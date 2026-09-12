@@ -2,7 +2,7 @@
 <html lang="pt">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 
     <title>HIMMIH — Plataforma Global de Imigração, Vistos e Mobilidade Internacional</title>
     <meta name="description" content="Planeie a sua emigração com especialistas verificados, alojamento, empregos e uma comunidade global de migrantes. Do planeamento à chegada, o HIMMIH acompanha todo o processo." />
@@ -29,9 +29,20 @@
     <script src="/boot-recovery.js"></script>
 
     <link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="apple-touch-icon" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#000000" />
+
+    <!-- iOS standalone-mode behavior. viewport-fit=cover (above) plus these two let
+         env(safe-area-inset-*) resolve to real values instead of 0, and let the
+         installed app draw edge-to-edge instead of showing a plain Safari chrome
+         bar — see src/index.css / Navigation.tsx for where the insets are actually
+         consumed (backgrounds go full-bleed, interactive controls stay padded
+         inside the safe area, per the "don't push the whole app down" rule). -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="HIMMIH" />
+    <meta name="mobile-web-app-capable" content="yes" />
 
     <!-- Open Graph -->
     <meta property="og:type" content="website" />

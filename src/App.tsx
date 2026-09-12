@@ -381,8 +381,16 @@ function Layout({ children }: { children: React.ReactNode }) {
   const hideNavbar = isAuthPage || location.pathname === '/admin';
 
   const searchParams = new URLSearchParams(location.search);
-  const isChatOpenOnMobile = (location.pathname === '/messages' && searchParams.has('id')) || 
+  const isChatOpenOnMobile = (location.pathname === '/messages' && searchParams.has('id')) ||
                            location.pathname.startsWith('/chat-group');
+  // Shorts renders its own edge-to-edge `100dvh` video canvas and draws it BEHIND
+  // the still-visible, floating (fixed-position) Navbar/BottomNav rather than boxed
+  // between them — see ShortsPage.tsx's header comment. That only works if `main`
+  // stops reserving top/bottom padding for those bars on this route specifically;
+  // Navbar/BottomNav still render (their own z-50 keeps them on top), so navigation
+  // stays available exactly as before, just floating over the video instead of
+  // beside a shrunk box.
+  const isShortsRoute = location.pathname.startsWith('/shorts');
 
   return (
     <div className="min-h-screen bg-background relative overflow-x-clip">
@@ -397,10 +405,14 @@ function Layout({ children }: { children: React.ReactNode }) {
           // Clears the fixed Sidebar: its own left offset plus its width, so the
           // content starts flush against the rail instead of under it.
           (!isAuthPage && location.pathname !== '/admin') && "md:pl-[296px] lg:pl-[392px]",
-          location.pathname !== '/admin' && "pb-20 md:pb-0",
+          // Matches BottomNav's own fixed offset (bottom-[1.25rem+inset] + its h-10)
+          // — grows past the plain 5rem only when a real safe-area inset is present
+          // (installed iOS standalone with a home indicator), a no-op everywhere else.
+          location.pathname !== '/admin' && !isShortsRoute && "pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0",
           "flex-grow relative transition-all duration-300",
-          !isChatOpenOnMobile && !hideNavbar && "pt-8",
-          (isChatOpenOnMobile || hideNavbar) && "pt-0"
+          // Matches Navbar's own fixed height (h-[2rem+inset]) — same reasoning.
+          !isChatOpenOnMobile && !hideNavbar && !isShortsRoute && "pt-[calc(2rem+env(safe-area-inset-top))]",
+          (isChatOpenOnMobile || hideNavbar || isShortsRoute) && "pt-0"
         )}>
           <div className={cn(location.pathname !== '/admin' && "max-w-screen-2xl mx-auto w-full")}>
             <div className={cn(!location.pathname.startsWith('/profile') && "platform-mobile-card-gutter")}>

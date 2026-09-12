@@ -132,7 +132,14 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
   // exactly.
   return (
     <nav className={cn(
-      "fixed top-0 left-0 right-0 h-8 bg-surface dark:bg-background border-b border-border dark:border-transparent z-50 flex items-center px-4 gap-4 transition-transform duration-300",
+      // h-8 is the actual content band (unchanged); pt-[env(...)] grows the bar
+      // by the safe-area inset ON TOP of that, so the bar draws edge-to-edge under
+      // an iOS notch/Dynamic Island in standalone mode while items-center still
+      // vertically centers the content within the original 32px. env() resolves to
+      // 0 in ordinary browser tabs and on non-notched devices, so this is a no-op
+      // there — see index.html's viewport-fit=cover, which is what makes env()
+      // resolve to anything but 0 in the first place.
+      "fixed top-0 left-0 right-0 h-[calc(2rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] bg-surface dark:bg-background border-b border-border dark:border-transparent z-50 flex items-center px-4 gap-4 transition-transform duration-300",
       // `max-md:` scopes the hide/show to mobile only — at `md` and up this class
       // never applies, so isNavVisible has no visual effect there and the header
       // stays put like before.
@@ -498,7 +505,7 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
   ];
 
   return (
-    <div className="fixed bottom-5 left-0 right-0 z-50 flex justify-center px-4 md:hidden pointer-events-none">
+    <div className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] left-0 right-0 z-50 flex justify-center px-4 md:hidden pointer-events-none">
       <motion.nav
         ref={navRef}
         animate={{ y: isVisible ? 0 : 24, opacity: isVisible ? 1 : 0 }}

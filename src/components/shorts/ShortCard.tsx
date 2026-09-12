@@ -511,8 +511,10 @@ export function ShortCard({
         pauseOverride={pathDrawer || comments}
       />
 
-      {/* Right-hand action rail */}
-      <div className="absolute bottom-24 right-2 z-20 flex flex-col items-center gap-3 md:bottom-8">
+      {/* Right-hand action rail. Bottom offset clears the floating BottomNav pill
+          (mobile only — it's `md:hidden`) plus the safe-area inset on top of that;
+          desktop has no BottomNav so it only needs the inset (normally 0). */}
+      <div className="absolute bottom-[calc(10.5rem+env(safe-area-inset-bottom))] right-2 z-20 flex flex-col items-center gap-3 md:bottom-[calc(2rem+env(safe-area-inset-bottom))]">
         {/* Sound toggle. Sits right above "Gostar", and only for the active card — muting
             an inactive neighbour's silent, non-playing video would toggle a state nobody
             can hear anything from. */}
@@ -575,8 +577,10 @@ export function ShortCard({
         </RailButton>
       </div>
 
-      {/* Creator identity + caption */}
-      <div className="absolute inset-x-0 bottom-0 z-10 p-3 pb-3 pr-14">
+      {/* Creator identity + caption. Same BottomNav + safe-area clearance as the
+          action rail above, mobile only — desktop keeps sitting flush at bottom-0
+          (plus the inset, normally 0) since there's no floating nav to clear there. */}
+      <div className="absolute inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 p-3 pb-3 pr-14 md:bottom-[env(safe-area-inset-bottom)]">
         {/* Sponsored card, directly above the creator row. Times itself against the active
             card and never pauses the video; it holds its slot even while hidden, so this
             block's contents never shift under the viewer. */}

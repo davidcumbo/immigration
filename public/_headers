@@ -120,3 +120,9 @@
   Cache-Control: public, max-age=0, must-revalidate
 /offline.js
   Cache-Control: public, max-age=0, must-revalidate
+
+# Manifest icons: unhashed filenames (the manifest references them by fixed path),
+# so same must-revalidate reasoning as manifest.webmanifest itself above — an
+# edge-cached stale icon after a rebrand would otherwise stick around indefinitely.
+/icons/*
+  Cache-Control: public, max-age=0, must-revalidate

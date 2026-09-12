@@ -18,10 +18,17 @@ type Tab = 'for_you' | 'following';
 /**
  * The Shorts surface.
  *
- * Sized against the app chrome rather than the raw viewport: the Layout already reserves
- * 32px for the navbar and 5rem for the mobile bottom nav, so the feed claims exactly what
- * is left. `dvh` rather than `vh` so an iOS address bar collapsing does not leave a card
- * cropped or a gap under it.
+ * Edge-to-edge: the video canvas is the full `100dvh` viewport, drawn BEHIND the
+ * floating Navbar/BottomNav (both `position: fixed`, so they overlay rather than
+ * reserve layout space) instead of a box shrunk by their height — that shrinking is
+ * what previously made an installed standalone PWA (no browser address bar eating
+ * into `100dvh`, so a taller box) upscale the same fixed-resolution video more than
+ * a browser tab did, which is the most likely cause of the "Shorts look worse
+ * installed" reports investigated in the 2026-09-12 PWA audit. `dvh` rather than
+ * `vh` so an iOS address bar collapsing does not leave a card cropped or a gap
+ * under it. The video itself stays full-bleed; ShortsFeed/ShortCard's own controls
+ * are what carry the safe-area + chrome-clearance padding so they don't sit under
+ * the Navbar/BottomNav or an iOS notch/home-indicator.
  */
 export function ShortsPage() {
   const { id: deepLinkId } = useParams<{ id?: string }>();
@@ -88,11 +95,13 @@ export function ShortsPage() {
   }
 
   return (
-    <div className="flex h-[calc(100dvh-32px-5rem)] w-full justify-center overflow-hidden bg-[#1a1a1b] md:h-[calc(100dvh-32px)]">
+    <div className="flex h-[100dvh] w-full justify-center overflow-hidden bg-[#1a1a1b]">
       <div className="relative h-full w-full overflow-hidden bg-black md:w-auto md:aspect-[9/16] md:border-x md:border-white/10">
       {/* Tabs float over the video rather than pushing it down, so a Short always fills
-          the full height it was shot for. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-center gap-1 p-3">
+          the full height it was shot for. top offset clears the fixed Navbar (h-8 = 2rem,
+          itself already safe-area-padded) plus the safe-area inset again here since this
+          sits behind it, not below it. */}
+      <div className="pointer-events-none absolute inset-x-0 top-[calc(2rem+env(safe-area-inset-top))] z-30 flex items-center justify-center gap-1 p-3">
         <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-black/40 p-1 backdrop-blur-sm">
           {(user ? (['for_you', 'following'] as Tab[]) : (['for_you'] as Tab[])).map((value) => (
             <button
@@ -121,7 +130,7 @@ export function ShortsPage() {
         <button
           type="button"
           onClick={() => setComposing(true)}
-          className="absolute left-3 top-3 z-30 flex h-8 w-8 items-center justify-center rounded-full bg-transparent text-white transition-colors hover:bg-black/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+          className="absolute left-3 top-[calc(2rem+env(safe-area-inset-top)+0.75rem)] z-30 flex h-8 w-8 items-center justify-center rounded-full bg-transparent text-white transition-colors hover:bg-black/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           aria-label="Publicar um Short"
         >
           <Plus size={17} strokeWidth={2.8} />

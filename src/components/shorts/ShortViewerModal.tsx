@@ -66,7 +66,7 @@ export function ShortViewerModal({
       <button
         type="button"
         onClick={onClose}
-        className="absolute right-3 top-3 z-[130] flex h-9 w-9 items-center justify-center rounded-full bg-transparent text-white hover:bg-black/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 md:right-5 md:top-5"
+        className="absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-[130] flex h-9 w-9 items-center justify-center rounded-full bg-transparent text-white hover:bg-black/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 md:right-5 md:top-5"
         aria-label="Fechar Short"
       >
         <X size={20} strokeWidth={2.8} />
