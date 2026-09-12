@@ -66,7 +66,7 @@ export function InstallPromptSheet() {
             </button>
 
             <div className="flex flex-col items-center px-5 pb-5 pt-8 text-center">
-              <img src={himmihIcon} alt="" className="mb-4 h-16 w-16 object-contain" />
+              <img src={himmihIcon} alt="" className="mb-4 h-12 w-auto object-contain" />
               <h2 className="text-base font-semibold text-foreground">{t('installSheetTitle')}</h2>
               <p className="mt-2 max-w-xs text-sm font-semibold leading-relaxed text-muted-foreground">
                 {t('installSheetDescription')}

@@ -106,7 +106,10 @@ export function PostEditModal({ post, session, onClose }: PostEditModalProps) {
         aria-label={t('editingPostBanner')}
         className="flex h-full w-full flex-col overflow-hidden bg-surface sm:h-auto sm:max-h-[92vh] sm:max-w-3xl sm:rounded-sm sm:border sm:border-border"
       >
-        <header className="shrink-0 border-b border-border px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
+        {/* pt grows by the safe-area inset on mobile only — see
+            CreatePostModal.tsx's identical header for the full reasoning
+            (same `items-stretch` full-screen-on-mobile pattern). */}
+        <header className="shrink-0 border-b border-border px-4 pb-3 pt-[calc(1rem+env(safe-area-inset-top))] sm:px-6 sm:pt-5">
           <div className="mb-3 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <h2 className="truncate text-base font-bold text-foreground">

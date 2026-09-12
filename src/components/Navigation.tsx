@@ -149,7 +149,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
           desktop-only (mobile shows the back+title header below instead) */}
       <div className={cn("items-center gap-2", isHome ? "flex" : "hidden md:flex")}>
         <Link to="/" className="flex items-center gap-3 pr-2">
-          <img src={himmihIcon} alt="" className="w-8 h-8 shrink-0 object-contain" />
+          <img src={himmihIcon} alt="" className="h-7 w-auto shrink-0 object-contain" />
           {/* Visible at every width on Home (mobile included, at the owner's request);
               other routes keep it icon-only until `lg`, unchanged. */}
           <span className={cn("font-bold text-foreground text-base", isHome ? "block" : "hidden lg:block")}>HIMMIH</span>

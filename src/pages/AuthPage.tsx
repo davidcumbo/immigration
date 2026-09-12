@@ -193,7 +193,7 @@ export function AuthPage() {
       {/* Top Header / Language Switcher */}
       <div className="p-6 flex items-center justify-between z-30 max-w-7xl w-full mx-auto">
         <Link to="/" className="flex items-center gap-3">
-          <img src={himmihIcon} alt={t('logoAlt')} className="w-10 h-10 object-contain" />
+          <img src={himmihIcon} alt={t('logoAlt')} className="h-9 w-auto object-contain" />
           <span className="font-semibold text-lg text-foreground hidden sm:inline">
             HIMMIH
           </span>

@@ -22,6 +22,7 @@ import {
   LifeBuoy
 } from 'lucide-react';
 import Markdown from 'react-markdown';
+import { cn } from '../../lib/utils';
 import { useLanguage } from '../../lib/LanguageContext';
 import { streamChat, generateAI, AiLimitError, getAiLanguageName } from '../../lib/aiClient';
 import {
@@ -1017,8 +1018,13 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
           >
             {/* Header com os seletores de Personagem e Modo — kept as tight as
                 possible (minimal padding/gaps) so the message list below gets
-                the most vertical room. */}
-            <div className="flex shrink-0 flex-col gap-1.5 border-b border-border/70 bg-background px-4 py-3">
+                the most vertical room. pt grows by the safe-area inset only
+                when isExpanded (mobile fixed inset-0, screen's physical top
+                edge/notch) — the compact inline mode isn't pinned there. */}
+            <div className={cn(
+              "flex shrink-0 flex-col gap-1.5 border-b border-border/70 bg-background px-4 py-3",
+              isExpanded && "pt-[calc(0.75rem+env(safe-area-inset-top))] md:pt-3"
+            )}>
               {/* Identity and the action buttons always share this one row —
                   they used to only line up from xl: up, stacking under the
                   name on every narrower width. */}

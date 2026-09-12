@@ -1306,7 +1306,11 @@ export function MessagesPage() {
                className="flex-1 flex flex-col min-h-0 h-full overflow-hidden text-left"
             >
                {/* Header */}
-              <header className="flex h-[68px] shrink-0 items-center justify-between border-b border-border bg-background px-3 sm:px-5">
+              {/* h-[68px] grows by the safe-area inset on mobile only, where the parent
+                  becomes `fixed inset-0` (see above) and this header sits flush against
+                  the screen's physical top edge/notch; desktop's `md:relative` parent
+                  never needs it, so it's dropped back to plain 68px there. */}
+              <header className="flex h-[calc(68px+env(safe-area-inset-top))] shrink-0 items-center justify-between border-b border-border bg-background px-3 pt-[env(safe-area-inset-top)] sm:px-5 md:h-[68px] md:pt-0">
                 <div className="flex min-w-0 items-center gap-3">
                   <button onClick={() => {
                     setSelectedConv(null);

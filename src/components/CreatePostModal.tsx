@@ -359,8 +359,13 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
         className="bg-surface border-0 sm:border border-border sm:rounded-md w-full max-w-5xl flex flex-col h-full sm:h-auto sm:max-h-[94vh] overflow-hidden shadow-2xl shadow-black/40"
       >
         {/* Word-style composer header: identity and document state stay
-            separate from the ribbon, so every tool remains easy to scan. */}
-        <div className="shrink-0 px-3 sm:px-5 pt-3 sm:pt-4 pb-2 sm:pb-3 border-b border-border bg-surface">
+            separate from the ribbon, so every tool remains easy to scan.
+            pt grows by the safe-area inset on mobile only, where this modal is
+            `items-stretch`/`p-0` (a true full-screen sheet, so this header sits
+            flush against the screen's physical top edge/notch); `sm:` and up
+            centers the dialog away from the edge, so it drops back to plain
+            padding there. */}
+        <div className="shrink-0 px-3 sm:px-5 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:pt-4 pb-2 sm:pb-3 border-b border-border bg-surface">
           <div className="flex items-center justify-between gap-3 mb-2 sm:mb-3">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full overflow-hidden border border-border bg-surface-2 shrink-0">

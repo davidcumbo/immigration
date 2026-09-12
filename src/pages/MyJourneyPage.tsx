@@ -3218,7 +3218,13 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     : "bg-background border border-border rounded-xl overflow-hidden"
                   }
                 >
-                  <div className="px-4 py-3.5 sm:px-5 border-b border-border/70 bg-background flex items-center justify-between gap-4 shrink-0">
+                  <div className={cn(
+                    "px-4 py-3.5 sm:px-5 border-b border-border/70 bg-background flex items-center justify-between gap-4 shrink-0",
+                    // Only the expanded (mobile fixed inset-0) mode needs this: the
+                    // compact inline-card mode below isn't pinned to the screen edge,
+                    // so it has nothing to clear.
+                    isDiscoveryExpanded && "pt-[calc(0.875rem+env(safe-area-inset-top))]"
+                  )}>
                     <div className="flex items-center gap-3 min-w-0">
                       <PanfiloAvatar className="w-9 h-9 border border-accent/20 shrink-0" />
                       <span className="text-sm font-semibold text-foreground truncate">Panfilo.ai</span>

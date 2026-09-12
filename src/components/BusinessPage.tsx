@@ -2307,8 +2307,11 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             className="bg-surface border-0 sm:border border-border sm:rounded-sm w-full max-w-3xl flex flex-col h-full sm:h-auto sm:max-h-[92vh] overflow-hidden"
           >
             {/* Sticky header: title row, then the single formatting toolbar. On a
-                phone they stack so neither gets squeezed. */}
-            <div className="shrink-0 px-4 sm:px-6 pt-4 sm:pt-6 pb-3 border-b border-border">
+                phone they stack so neither gets squeezed. pt grows by the
+                safe-area inset on mobile only — see CreatePostModal.tsx's
+                identical header for the full reasoning (same `items-stretch`
+                full-screen-on-mobile pattern). */}
+            <div className="shrink-0 px-4 sm:px-6 pt-[calc(1rem+env(safe-area-inset-top))] sm:pt-6 pb-3 border-b border-border">
               <div className="flex items-center justify-between gap-3 mb-3">
                 <h3 className="text-base font-semibold text-foreground truncate">
                   {t('createPost') || 'Criar Publicação'}

@@ -168,9 +168,11 @@ export function Feed() {
   // (Navbar) on Home; they now live in the mode bar below instead, so this
   // is the one place that needs the unread badges.
   const { hasNewMessages, hasNewNotifications } = useUnreadCounts();
-  // Drives the mode bar's sticky offset below: flush with the header (top-8)
-  // while it's showing, flush with the literal screen edge (top-0) once it hides
-  // on mobile scroll-down — reclaiming its 32px instead of leaving it blank.
+  // Drives the mode bar's sticky offset below: flush with the header (32px +
+  // safe-area) while it's showing, flush with just the safe-area inset once it
+  // hides on mobile scroll-down — reclaiming the header's 32px, but never the
+  // safe-area clearance itself, since the physical notch/status bar doesn't
+  // move just because our own header scrolled away.
   const isHeaderVisible = useHeaderScrollVisibility();
   const { t } = useLanguage();
   const loaderRef = useRef<HTMLDivElement>(null);
@@ -1163,8 +1165,14 @@ export function Feed() {
                 Centred with `mx-auto` within that slot. Mobile is unaffected. */}
             <div className={cn(
               "sticky z-20 mb-1 sm:mb-[10px] lg:max-w-[640px] lg:mx-auto bg-surface border border-border rounded-sm overflow-hidden transition-[top] duration-300",
-              isHeaderVisible ? "top-8" : "top-0",
-              "md:top-8"
+              // env(safe-area-inset-top) added on top of both branches — even when
+              // the Navbar itself has scrolled away (top-0 branch) reclaiming its
+              // 32px, the physical notch/status bar hasn't moved, so this still
+              // needs its own clearance from it. env() resolves to 0 in an
+              // ordinary browser tab, so this is a no-op there — see Navigation.tsx
+              // / index.html's viewport-fit=cover for the rest of this pattern.
+              isHeaderVisible ? "top-[calc(2rem+env(safe-area-inset-top))]" : "top-[env(safe-area-inset-top)]",
+              "md:top-[calc(2rem+env(safe-area-inset-top))]"
             )}>
               <AnimatePresence initial={false}>
                 {isCreateMenuOpen && (

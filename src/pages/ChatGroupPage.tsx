@@ -1741,7 +1741,16 @@ export function ChatGroupPage() {
                 {/* dark:border-transparent: header and body are both pure black in dark
                     mode now, so this divider is dropped there (see PageHeader.tsx for
                     the same reasoning); light mode keeps it. */}
-                <header className="h-14 border-b border-border dark:border-transparent bg-surface/95 dark:bg-background/95 flex items-center px-4 gap-3 backdrop-blur-md sticky top-0 z-10">
+                {/* Only isFullChat needs the safe-area growth: that's the mode where the
+                    panel above is `fixed inset-0` on mobile and this header sits flush
+                    against the screen's physical top edge/notch. The compact modal
+                    variant isn't pinned to the screen edge, so it has nothing to clear. */}
+                <header className={cn(
+                  "border-b border-border dark:border-transparent bg-surface/95 dark:bg-background/95 flex items-center px-4 gap-3 backdrop-blur-md sticky top-0 z-10",
+                  isFullChat
+                    ? "h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] md:h-14 md:pt-0"
+                    : "h-14"
+                )}>
                   <button 
                     onClick={() => {
                         setCurrentTopicId(null);
