@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Search as SearchIcon, Users, Briefcase, ArrowRight, FileText, GraduationCap, Home, User,
   MapPin, ShoppingBag, Calendar, Globe, Video, HeartHandshake, Newspaper, Compass, Loader2,
-  AlertTriangle, ThumbsUp, Eye, MessageCircle,
+  AlertTriangle, ThumbsUp, Eye, MessageCircle, Clapperboard,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -17,6 +17,9 @@ import { recordRecEvent, recordSearch } from '../lib/recommendations/signals';
 import type { RecEntityKind } from '../lib/recommendations/types';
 import { formatShortCount } from '../lib/shortsConfig';
 import { flagEmojiToCountryCode } from '../lib/flagEmoji';
+import {
+  fetchPlaybackTokens, isPlaybackTokenUsable, shortMediaUrl, type ShortPlaybackToken,
+} from '../lib/shortsClient';
 import {
   SEARCH_MIN_QUERY_LENGTH,
   runSearch,
@@ -84,7 +87,7 @@ const TYPE_LABEL_KEYS: Record<SearchEntityType, string> = {
   scholarship: 'scholarshipLabel',
   event: 'events',
   market_item: 'market',
-  short: 'videos',
+  short: 'shorts',
   post: 'postLabel',
   blog_post: 'articleLabel',
   help_request: 'help',
@@ -264,14 +267,31 @@ export function SearchPage() {
   const isDefaultView = sortBy === 'relevance' && activeCategory === 'all';
 
   /**
-   * The top image grid — the platform-equivalent of the mixed photo/short row a broad
-   * Facebook search opens with. Pulled from the WHOLE ranked result list (not per group),
-   * because relevance ordering, not content type, decides what leads a broad query. Capped
-   * at 6 so it reads as a highlight strip, not a second results page before the real one.
+   * The top image grid — the platform-equivalent of the mixed photo row a broad Facebook
+   * search opens with. Pulled from the WHOLE ranked result list (not per group), because
+   * relevance ordering, not content type, decides what leads a broad query. Capped at 6 so
+   * it reads as a highlight strip, not a second results page before the real one.
+   *
+   * Shorts are deliberately EXCLUDED here and given their own grid below: a Short is not a
+   * photo with a caption, it is vertical video, and this platform already treats Shorts as
+   * a distinct surface from both regular posts and the separate YouTube "Vídeos" tab
+   * (Home's own video tab points at the Shorts grid, not YouTube — see ShortsGrid.tsx).
+   * Mixing a 4:3-cropped Short thumbnail into the photo grid would blur a distinction the
+   * rest of the app is careful to keep.
    */
   const mediaResults = useMemo(() => {
     if (!isDefaultView) return [];
-    return results.filter((result) => Boolean(result.thumbnail)).slice(0, 6);
+    return results.filter((result) => Boolean(result.thumbnail) && result.type !== 'short').slice(0, 6);
+  }, [results, isDefaultView]);
+
+  /**
+   * Shorts get their own vertical grid — same shape as ShortsGrid.tsx's own browse grid
+   * (3 tight columns, 3:4 crop, one view-count badge), because a search result for a Short
+   * should look like a Short, not like a photo. Capped at 9 (a full 3x3 block).
+   */
+  const shortResults = useMemo(() => {
+    if (!isDefaultView) return [];
+    return results.filter((result) => result.type === 'short').slice(0, 9);
   }, [results, isDefaultView]);
 
   /** Only groups with results are rendered — an empty heading is noise, not structure. */
@@ -279,17 +299,19 @@ export function SearchPage() {
     if (!isDefaultView) {
       return [{ group: null as SearchGroup | null, results: visibleResults }];
     }
-    const mediaKeys = new Set(mediaResults.map((result) => `${result.type}:${result.id}`));
+    const pulledOutKeys = new Set(
+      [...mediaResults, ...shortResults].map((result) => `${result.type}:${result.id}`),
+    );
     const byKey = new Map(results.map((result) => [`${result.type}:${result.id}`, result]));
     return groups
       .map((section) => ({
         group: section.group,
         results: section.ids
           .map((key) => byKey.get(key))
-          .filter((value): value is SearchResult => Boolean(value) && !mediaKeys.has(`${value.type}:${value.id}`)),
+          .filter((value): value is SearchResult => Boolean(value) && !pulledOutKeys.has(`${value.type}:${value.id}`)),
       }))
       .filter((section) => section.results.length > 0);
-  }, [groups, results, visibleResults, isDefaultView, mediaResults]);
+  }, [groups, results, visibleResults, isDefaultView, mediaResults, shortResults]);
 
   const hasQuery = urlQuery.trim().length >= SEARCH_MIN_QUERY_LENGTH;
 
@@ -398,6 +420,13 @@ export function SearchPage() {
               </section>
             )}
 
+            {shortResults.length > 0 && (
+              <section>
+                <h2 className="mb-4 text-sm font-semibold text-foreground">{t('shorts') || 'Shorts'}</h2>
+                <ShortsResultGrid results={shortResults} onOpen={trackOpen} />
+              </section>
+            )}
+
             {sections.map((section, sectionIndex) => (
               <section key={section.group ?? `section-${sectionIndex}`}>
                 {section.group && (
@@ -419,7 +448,7 @@ export function SearchPage() {
                     ))}
                   </div>
                 ) : section.group === 'communities' ? (
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
                     {section.results.map((result, index) => (
                       <motion.div
                         key={`${result.type}-${result.id}`}
@@ -555,26 +584,26 @@ function GroupCard({ result, onOpen, t }: { result: SearchResult; onOpen: (resul
       onClick={() => onOpen(result)}
       className="group flex h-full flex-col overflow-hidden rounded-sm border border-border bg-surface transition-colors hover:border-accent/40"
     >
-      <div className="aspect-[4/3] w-full shrink-0 overflow-hidden bg-surface-2">
+      <div className="aspect-[16/9] w-full shrink-0 overflow-hidden bg-surface-2">
         {result.thumbnail ? (
           <img src={result.thumbnail} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
         ) : flagCode ? (
           <img src={`https://flagcdn.com/w160/${flagCode}.png`} alt="" className="h-full w-full object-cover" />
         ) : flag ? (
-          <div className="flex h-full w-full items-center justify-center text-4xl">{flag}</div>
+          <div className="flex h-full w-full items-center justify-center text-2xl">{flag}</div>
         ) : (
           <div className="flex h-full w-full items-center justify-center">
-            <Users size={28} className="text-accent" />
+            <Users size={20} className="text-accent" />
           </div>
         )}
       </div>
-      <div className="flex flex-1 flex-col justify-between p-3">
-        <h3 className="line-clamp-2 text-sm font-semibold text-foreground transition-colors group-hover:text-accent">
+      <div className="flex flex-1 flex-col justify-between p-2">
+        <h3 className="line-clamp-2 text-xs font-semibold leading-snug text-foreground transition-colors group-hover:text-accent">
           {result.title}
         </h3>
         {typeof members === 'number' && members > 0 && (
-          <p className="mt-1 flex items-center gap-1 text-xs font-bold text-muted-foreground">
-            <Users size={11} className="shrink-0 text-accent" />
+          <p className="mt-1 flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
+            <Users size={10} className="shrink-0 text-accent" />
             {formatShortCount(members)} {t('members')}
           </p>
         )}
@@ -617,6 +646,79 @@ function MediaTile({ result, index, onOpen }: { result: SearchResult; index: num
         </span>
       )}
     </Link>
+  );
+}
+
+/**
+ * Shorts get their own vertical grid, matching ShortsGrid.tsx's tile exactly (3 columns,
+ * 3:4 crop, one view-count badge over a flat scrim, no caption) — a search result for a
+ * Short should look like a Short, not like a photo card. Tapping one still opens the SAME
+ * `/shorts/:id` route every other Short link on the platform uses, which deep-links
+ * straight into the real full-screen player and continues into the normal swipeable feed
+ * from there — no second player is built for this surface.
+ *
+ * Posters are never a plain public URL on this platform (the bucket is not addressable
+ * directly) — they are served through a tokenized media route, minted client-side here the
+ * same way ShortsBrowseGrid does it, from the poster_path/video_path search_hydrate_v1
+ * exposes in `meta`.
+ */
+function ShortsResultGrid({ results, onOpen }: { results: SearchResult[]; onOpen: (result: SearchResult) => void }) {
+  const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>({});
+
+  useEffect(() => {
+    const ids = results
+      .filter((result) => {
+        const meta = result.meta as { posterPath?: unknown; videoPath?: unknown } | undefined;
+        return (meta?.posterPath || meta?.videoPath) && !isPlaybackTokenUsable(tokens[result.id]);
+      })
+      .map((result) => result.id);
+    if (ids.length === 0) return;
+    let cancelled = false;
+    fetchPlaybackTokens(ids)
+      .then((minted) => { if (!cancelled) setTokens((current) => ({ ...current, ...minted })); })
+      .catch(() => { /* a poster that never gets a token falls back to the placeholder icon */ });
+    return () => { cancelled = true; };
+    // `tokens` deliberately absent — same guard ShortsBrowseGrid uses for its identical effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [results]);
+
+  return (
+    <div className="grid grid-cols-3 gap-[2px] bg-background">
+      {results.map((result, index) => {
+        const meta = result.meta as { posterPath?: string | null; videoPath?: string | null } | undefined;
+        const posterUrl = shortMediaUrl(result.id, meta?.posterPath || meta?.videoPath || null, tokens[result.id]);
+        const views = typeof result.metrics?.views === 'number' ? result.metrics.views : 0;
+        return (
+          <Link
+            key={result.id}
+            to={result.link}
+            onClick={() => onOpen(result)}
+            aria-label={result.title}
+            className="group relative block aspect-[3/4] overflow-hidden bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+          >
+            {posterUrl ? (
+              <img
+                src={posterUrl}
+                alt=""
+                loading={index < 6 ? 'eager' : 'lazy'}
+                decoding="async"
+                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center">
+                <Clapperboard size={20} className="text-muted-foreground" />
+              </div>
+            )}
+            {views > 0 && (
+              <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-sm bg-black/55 px-1.5 py-0.5 text-[11px] font-bold text-white">
+                <Eye size={11} />
+                {formatShortCount(views)}
+              </span>
+            )}
+          </Link>
+        );
+      })}
+    </div>
   );
 }
 
