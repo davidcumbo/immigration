@@ -614,6 +614,7 @@ function AppContent() {
               <Route path="/jobs" element={<JobsPage />} />
               <Route path="/jobs/:id" element={<JobsPage />} />
               <Route path="/market" element={<MarketPage />} />
+              <Route path="/market/:id" element={<MarketPage />} />
               {/* A balance is never public: no session, no wallet. */}
               <Route path="/carteira" element={session ? <WalletPage /> : <Navigate to="/auth" replace />} />
               <Route path="/relationships" element={<RelationshipsPage />} />

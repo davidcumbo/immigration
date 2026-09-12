@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Search as SearchIcon, Users, Briefcase, ArrowRight, FileText, GraduationCap, Home, User,
   MapPin, ShoppingBag, Calendar, Globe, Video, HeartHandshake, Newspaper, Compass, Loader2,
-  AlertTriangle,
+  AlertTriangle, ThumbsUp, Eye, MessageCircle,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -15,6 +15,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 import { recordRecEvent, recordSearch } from '../lib/recommendations/signals';
 import type { RecEntityKind } from '../lib/recommendations/types';
+import { formatShortCount } from '../lib/shortsConfig';
 import {
   SEARCH_MIN_QUERY_LENGTH,
   runSearch,
@@ -110,6 +111,31 @@ function ResultIcon({ type }: { type: SearchEntityType }) {
     case 'turismo_journey': return <Compass size={18} className={className} />;
     default: return <SearchIcon size={18} className="text-muted-foreground" />;
   }
+}
+
+/**
+ * The primary engagement number shown on a media tile's badge — one number, the same way
+ * every existing card on this platform (ShortsGrid's view-count pill, PostCard's like
+ * count) shows exactly one headline stat rather than a cluster of them.
+ */
+const METRIC_PRIORITY: readonly [key: string, icon: typeof ThumbsUp][] = [
+  ['likes', ThumbsUp],
+  ['views', Eye],
+  ['members', Users],
+  ['participants', Users],
+  ['comments', MessageCircle],
+  ['sales', ShoppingBag],
+];
+
+function primaryMetric(result: SearchResult): { icon: typeof ThumbsUp; value: string } | null {
+  if (!result.metrics) return null;
+  for (const [key, icon] of METRIC_PRIORITY) {
+    const value = result.metrics[key];
+    if (typeof value === 'number' && value > 0) {
+      return { icon, value: formatShortCount(value) };
+    }
+  }
+  return null;
 }
 
 /** The recommendation engine's kinds, for the types that have one. */
@@ -234,19 +260,35 @@ export function SearchPage() {
     });
   }, [results, sortBy]);
 
+  const isDefaultView = sortBy === 'relevance' && activeCategory === 'all';
+
+  /**
+   * The top image grid — the platform-equivalent of the mixed photo/short row a broad
+   * Facebook search opens with. Pulled from the WHOLE ranked result list (not per group),
+   * because relevance ordering, not content type, decides what leads a broad query. Capped
+   * at 6 so it reads as a highlight strip, not a second results page before the real one.
+   */
+  const mediaResults = useMemo(() => {
+    if (!isDefaultView) return [];
+    return results.filter((result) => Boolean(result.thumbnail)).slice(0, 6);
+  }, [results, isDefaultView]);
+
   /** Only groups with results are rendered — an empty heading is noise, not structure. */
   const sections = useMemo(() => {
-    if (sortBy === 'new' || activeCategory !== 'all') {
+    if (!isDefaultView) {
       return [{ group: null as SearchGroup | null, results: visibleResults }];
     }
+    const mediaKeys = new Set(mediaResults.map((result) => `${result.type}:${result.id}`));
     const byKey = new Map(results.map((result) => [`${result.type}:${result.id}`, result]));
     return groups
       .map((section) => ({
         group: section.group,
-        results: section.ids.map((key) => byKey.get(key)).filter((value): value is SearchResult => Boolean(value)),
+        results: section.ids
+          .map((key) => byKey.get(key))
+          .filter((value): value is SearchResult => Boolean(value) && !mediaKeys.has(`${value.type}:${value.id}`)),
       }))
       .filter((section) => section.results.length > 0);
-  }, [groups, results, visibleResults, sortBy, activeCategory]);
+  }, [groups, results, visibleResults, isDefaultView, mediaResults]);
 
   const hasQuery = urlQuery.trim().length >= SEARCH_MIN_QUERY_LENGTH;
 
@@ -341,6 +383,20 @@ export function SearchPage() {
           />
         ) : (
           <div className="space-y-10">
+            {mediaResults.length > 0 && (
+              <section>
+                {/* Edge-to-edge, no per-tile border/padding — the same tight grid
+                    convention ShortsGrid.tsx already uses for Shorts, applied here to a
+                    mix of content types. Identification lives on the tile the tap lands
+                    on, not on a caption card; a search result exists to be opened. */}
+                <div className="grid grid-cols-2 gap-[2px] bg-background sm:grid-cols-3">
+                  {mediaResults.map((result, index) => (
+                    <MediaTile key={`${result.type}-${result.id}`} result={result} index={index} onOpen={trackOpen} />
+                  ))}
+                </div>
+              </section>
+            )}
+
             {sections.map((section, sectionIndex) => (
               <section key={section.group ?? `section-${sectionIndex}`}>
                 {section.group && (
@@ -348,20 +404,48 @@ export function SearchPage() {
                     {t(GROUP_LABEL_KEYS[section.group]) || section.group}
                   </h2>
                 )}
-                <div className="grid grid-cols-1 gap-4">
-                  {section.results.map((result, index) => (
-                    <motion.div
-                      key={`${result.type}-${result.id}`}
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: Math.min(index * 0.02, 0.2) }}
-                    >
-                      {result.type === 'profile'
-                        ? <PersonCard result={result} onOpen={trackOpen} t={t} />
-                        : <ResultCard result={result} onOpen={trackOpen} t={t} />}
-                    </motion.div>
-                  ))}
-                </div>
+                {section.group === 'people' ? (
+                  <div className="divide-y divide-border rounded-sm border border-border bg-surface">
+                    {section.results.map((result, index) => (
+                      <motion.div
+                        key={`${result.type}-${result.id}`}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: Math.min(index * 0.02, 0.2) }}
+                      >
+                        <PersonRow result={result} onOpen={trackOpen} t={t} />
+                      </motion.div>
+                    ))}
+                  </div>
+                ) : section.group === 'communities' ? (
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {section.results.map((result, index) => (
+                      <motion.div
+                        key={`${result.type}-${result.id}`}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: Math.min(index * 0.02, 0.2) }}
+                      >
+                        <GroupCard result={result} onOpen={trackOpen} t={t} />
+                      </motion.div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-4">
+                    {section.results.map((result, index) => (
+                      <motion.div
+                        key={`${result.type}-${result.id}`}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: Math.min(index * 0.02, 0.2) }}
+                      >
+                        {result.type === 'profile'
+                          ? <PersonRow result={result} onOpen={trackOpen} t={t} bordered />
+                          : <ResultCard result={result} onOpen={trackOpen} t={t} />}
+                      </motion.div>
+                    ))}
+                  </div>
+                )}
               </section>
             ))}
 
@@ -398,59 +482,126 @@ function EmptyState({ icon, title, description }: { icon: React.ReactNode; title
 }
 
 /**
- * People keep an inline card with Accompany/Message actions, because acting on a person is
- * the common next step after finding them. Every other type links straight to its real
- * page rather than re-rendering a copy of it here — the old inline detail views drifted
- * from the pages they imitated and needed raw database rows to work.
+ * The "Pessoas" row: one dense line per person — avatar, name, a location/profession
+ * subtitle, and the accompany action on the right — matching the compact list density a
+ * broad search's People section uses everywhere else on the platform (MyGroups' member
+ * rows, the specialists list), rather than the tall standalone card the old SearchPage
+ * built one-off for this single surface.
  */
-function PersonCard({ result, onOpen, t }: { result: SearchResult; onOpen: (result: SearchResult) => void; t: (key: string) => string }) {
+function PersonRow({
+  result, onOpen, t, bordered,
+}: { result: SearchResult; onOpen: (result: SearchResult) => void; t: (key: string) => string; bordered?: boolean }) {
   return (
-    <div className="rounded-sm border border-border bg-surface p-5">
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-        <Link
-          to={result.link}
-          onClick={() => onOpen(result)}
-          className="mx-auto h-20 w-20 shrink-0 overflow-hidden rounded-full border border-border bg-surface-2 sm:mx-0"
-        >
-          <Avatar src={result.thumbnail} className="h-full w-full object-cover" />
+    <div className={cn('flex items-center gap-3 p-4', bordered && 'rounded-sm border border-border bg-surface')}>
+      <Link
+        to={result.link}
+        onClick={() => onOpen(result)}
+        className="h-14 w-14 shrink-0 overflow-hidden rounded-full border border-border bg-surface-2"
+      >
+        <Avatar src={result.thumbnail} className="h-full w-full object-cover" />
+      </Link>
+      <div className="min-w-0 flex-1">
+        <Link to={result.link} onClick={() => onOpen(result)} className="block">
+          <h3 className="truncate text-sm font-semibold text-foreground">{result.title || t('user')}</h3>
         </Link>
-        <div className="min-w-0 flex-1 text-center sm:text-left">
-          <Link to={result.link} onClick={() => onOpen(result)} className="block">
-            <h3 className="truncate text-base font-semibold text-foreground">{result.title || t('user')}</h3>
-          </Link>
-          {result.description && (
-            <p className="mt-1 line-clamp-2 text-sm font-semibold text-muted-foreground">{result.description}</p>
-          )}
-          {result.location && (
-            <p className="mt-2 flex items-center justify-center gap-1.5 text-xs font-bold text-muted-foreground sm:justify-start">
-              <MapPin size={12} className="shrink-0 text-accent" />
-              {result.location}
-            </p>
-          )}
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <Link
-              to={result.link}
-              onClick={() => onOpen(result)}
-              className="min-h-10 flex-1 rounded-sm bg-cta px-5 py-2.5 text-center text-xs font-bold text-cta-foreground transition-colors hover:bg-cta-hover sm:flex-none"
-            >
-              {t('viewProfile')}
-            </Link>
-            <Link
-              to={`/messages?type=user&id=${result.id}`}
-              className="min-h-10 flex-1 rounded-sm border border-border bg-surface-2 px-5 py-2.5 text-center text-xs font-bold text-foreground transition-colors hover:bg-border sm:flex-none"
-            >
-              {t('messageBtn')}
-            </Link>
-            <AccompanyButton
-              userId={result.id}
-              userName={result.title}
-              surface="search"
-              className="flex-1 sm:flex-none [&>button]:w-full"
-            />
-          </div>
-        </div>
+        {(result.category || result.location) && (
+          <p className="mt-0.5 flex items-center gap-1 truncate text-xs font-bold text-muted-foreground">
+            {result.category && <span className="truncate">{result.category}</span>}
+            {result.category && result.location && <span>·</span>}
+            {result.location && (
+              <span className="flex items-center gap-1 truncate">
+                <MapPin size={10} className="shrink-0 text-accent" />
+                {result.location}
+              </span>
+            )}
+          </p>
+        )}
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <Link
+          to={`/messages?type=user&id=${result.id}`}
+          aria-label={t('messageBtn')}
+          className="hidden h-9 items-center justify-center rounded-sm border border-border bg-surface-2 px-3 text-xs font-bold text-foreground transition-colors hover:bg-border sm:flex"
+        >
+          {t('messageBtn')}
+        </Link>
+        <AccompanyButton userId={result.id} userName={result.title} surface="search" />
       </div>
     </div>
+  );
+}
+
+/**
+ * The community/group tile: cover image + name + member count, matching the platform's
+ * other cover-photo cards (TurismoFeedCard, EventFeedCard) rather than a generic icon row —
+ * a group is a place, and a place gets a photo.
+ */
+function GroupCard({ result, onOpen, t }: { result: SearchResult; onOpen: (result: SearchResult) => void; t: (key: string) => string }) {
+  const members = result.metrics?.members;
+  return (
+    <Link
+      to={result.link}
+      onClick={() => onOpen(result)}
+      className="group block overflow-hidden rounded-sm border border-border bg-surface transition-colors hover:border-accent/40"
+    >
+      <div className="aspect-[4/3] w-full overflow-hidden bg-surface-2">
+        {result.thumbnail ? (
+          <img src={result.thumbnail} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center">
+            <Users size={28} className="text-accent" />
+          </div>
+        )}
+      </div>
+      <div className="p-3">
+        <h3 className="line-clamp-2 text-sm font-semibold text-foreground transition-colors group-hover:text-accent">
+          {result.title}
+        </h3>
+        {typeof members === 'number' && members > 0 && (
+          <p className="mt-1 flex items-center gap-1 text-xs font-bold text-muted-foreground">
+            <Users size={11} className="shrink-0 text-accent" />
+            {formatShortCount(members)} {t('members')}
+          </p>
+        )}
+      </div>
+    </Link>
+  );
+}
+
+/**
+ * The top image grid's tile: image plus one engagement badge over a flat black scrim, and
+ * nothing else — the exact tile shape ShortsGrid.tsx already uses for its own view-count
+ * pill. No caption card, no author row, no border or rounding on the tile itself; the grid
+ * container's 2px gap is what separates tiles, same as ShortsGrid. A search result exists
+ * to be opened, not to be read in place, so identification rides on the tap, not the tile.
+ */
+function MediaTile({ result, index, onOpen }: { result: SearchResult; index: number; onOpen: (result: SearchResult) => void }) {
+  const metric = primaryMetric(result);
+  const MetricIcon = metric?.icon;
+
+  return (
+    <Link
+      to={result.link}
+      onClick={() => onOpen(result)}
+      aria-label={result.title}
+      className="group relative block aspect-[4/3] overflow-hidden bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+    >
+      <img
+        src={result.thumbnail}
+        alt=""
+        loading={index < 6 ? 'eager' : 'lazy'}
+        fetchPriority={index < 3 ? 'high' : 'auto'}
+        decoding="async"
+        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+        referrerPolicy="no-referrer"
+      />
+      {metric && MetricIcon && (
+        <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-sm bg-black/55 px-1.5 py-0.5 text-[11px] font-bold text-white">
+          <MetricIcon size={11} />
+          {metric.value}
+        </span>
+      )}
+    </Link>
   );
 }
 

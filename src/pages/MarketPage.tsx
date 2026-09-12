@@ -10,13 +10,14 @@ import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 import { Avatar } from '../components/Avatar';
 import { PageHeader } from '../components/ui/PageHeader';
+import { Skeleton } from '../components/ui/Skeleton';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { publicContentQueryOptions } from '../lib/queryOptions';
 import { COIN_NAME, COIN_SYMBOL } from '../lib/panfiloCoins';
 import { CoinAmount } from '../components/CoinAmount';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 
 interface MarketItem {
   id: string;
@@ -238,6 +239,11 @@ export function MarketPage() {
   const { session, profile: userProfile } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
+  // `/market/:id` is the item detail page (see the itemId branch before the main return,
+  // below). `/market` alone leaves this undefined and renders the browse/sell/shop tabs
+  // exactly as before — same page component handling both, matching how JobsPage and
+  // AccommodationsPage split a list route from its `:id` route.
+  const { id: itemId } = useParams<{ id?: string }>();
   const queryClient = useQueryClient();
   const marketItemsKey = queryKeys.market.list();
   const cachedMarketItems = queryClient.getQueryData<MarketItem[]>(marketItemsKey);
@@ -321,7 +327,6 @@ export function MarketPage() {
 
   // Selected item for Checkout modal
   const [selectedItemForCheckout, setSelectedItemForCheckout] = useState<MarketItem | null>(null);
-  const [selectedItemDetail, setSelectedItemDetail] = useState<MarketItem | null>(null);
   const [checkoutShippingAddress, setCheckoutShippingAddress] = useState('');
   const [checkoutContactPhone, setCheckoutContactPhone] = useState('');
   const [isProcessingCheckout, setIsProcessingCheckout] = useState(false);
@@ -697,6 +702,319 @@ export function MarketPage() {
   const userItems = marketItems.filter(item => item.seller.id === session?.user?.id);
   const totalUserSalesValue = salesRecords.reduce((acc, curr) => acc + curr.price, 0);
 
+  // The purchase-confirmation dialog. A payment confirmation IS a normal modal (the
+  // platform uses the same pattern for bookings and credit purchases) — only the item
+  // DETAIL view was asked to stop being one. Extracted to a variable, not duplicated,
+  // because both the browse-tab return below and the standalone detail page (itemId
+  // branch, right below) need to mount it: whichever one is on screen when "Comprar" is
+  // pressed is the one that should show the confirmation.
+  const checkoutModal = (
+    <AnimatePresence>
+      {selectedItemForCheckout && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setSelectedItemForCheckout(null)}
+            className="absolute inset-0 bg-black/85 backdrop-blur-sm"
+          />
+
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 20 }}
+            className="relative w-full max-w-md bg-surface border border-border rounded-sm overflow-hidden text-left flex flex-col"
+          >
+            {/* Checkout Header */}
+            <div className="p-4 border-b border-border flex items-center justify-between bg-surface-2">
+              <div className="flex items-center gap-2">
+                <CreditCard size={16} className="text-accent" />
+                <h3 className="text-xs font-semibold text-foreground">{t('confirmPayment')}</h3>
+              </div>
+              <button
+                onClick={() => setSelectedItemForCheckout(null)}
+                className="p-1.5 hover:bg-surface-2 rounded text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <X size={14} />
+              </button>
+            </div>
+
+            {/* Product Brief */}
+            <div className="p-4 bg-background border-b border-border flex gap-3 items-center">
+              <div className="w-14 h-14 bg-surface rounded-sm overflow-hidden border border-border shrink-0">
+                <img src={selectedItemForCheckout.image} alt={selectedItemForCheckout.name} className="w-full h-full object-cover" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-xs font-semibold text-muted-foreground">
+                  {selectedItemForCheckout.isDigital ? 'Produto Digital' : 'Produto Físico'}
+                </span>
+                <h4 className="text-sm font-semibold text-foreground truncate">{selectedItemForCheckout.name}</h4>
+                <p className="text-sm text-muted-foreground truncate">Por: {selectedItemForCheckout.seller.name}</p>
+              </div>
+            </div>
+
+            {/* Checkout Inputs (Address for Physical Item) */}
+            <div className="p-5 space-y-4">
+              {!selectedItemForCheckout.isDigital ? (
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-semibold text-foreground">
+                      {t('deliveryAddress')} <span className="text-accent">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={checkoutShippingAddress}
+                      onChange={(e) => setCheckoutShippingAddress(e.target.value)}
+                      placeholder={t('addressPlaceholder')}
+                      className="w-full bg-surface-2 border border-border focus:border-accent rounded-sm py-2 px-3 text-xs text-foreground outline-none transition-all"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-semibold text-foreground">
+                      {t('contactPhoneLabel')} <span className="text-accent">*</span>
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      value={checkoutContactPhone}
+                      onChange={(e) => setCheckoutContactPhone(e.target.value)}
+                      placeholder="+351 912 345 678"
+                      className="w-full bg-surface-2 border border-border focus:border-accent rounded-sm py-2 px-3 text-xs text-foreground outline-none transition-all"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-blue-900/10 border border-blue-900/30 p-3 rounded-sm flex gap-3 text-left">
+                  <Award size={18} className="text-blue-500 shrink-0 mt-0.5" />
+                  <div className="text-sm leading-relaxed text-muted-foreground">
+                    <span className="font-bold text-foreground block">{t('instantActivation')}</span>
+                    {t('digitalAvailableImmediately')}
+                  </div>
+                </div>
+              )}
+
+              {/* Ledger / Price Breakdowns */}
+              <div className="p-3 bg-surface-2/50 border border-border rounded-sm space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground font-semibold">{t('productPrice')}</span>
+                  <span className="font-bold text-foreground">
+                    {selectedItemForCheckout.currency && selectedItemForCheckout.currency !== 'E' ? (
+                      `${formatPriceInCurrency(selectedItemForCheckout.price, selectedItemForCheckout.currency)} (E ${selectedItemForCheckout.price.toFixed(1)})`
+                    ) : (
+                      `E ${selectedItemForCheckout.price.toFixed(1)}`
+                    )}
+                  </span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground font-semibold">{t('networkFeePanfilo')}</span>
+                  <span className="font-bold text-accent">{t('freeUppercase')}</span>
+                </div>
+                <div className="h-[1px] bg-border my-1" />
+                <div className="flex justify-between text-xs">
+                  <span className="text-foreground font-semibold">{t('totalToDebit')}</span>
+                  <CoinAmount value={selectedItemForCheckout.price} decimals={1} className="font-semibold text-accent" />
+                </div>
+              </div>
+
+              {/* Wallet Balance Check */}
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground font-semibold">{t('yourCurrentBalance')}</span>
+                <CoinAmount value={walletBalance} className="font-semibold text-foreground" />
+              </div>
+            </div>
+
+            {/* Checkout Actions */}
+            <div className="p-4 border-t border-border flex justify-end gap-3 bg-surface-2">
+              <button
+                type="button"
+                onClick={() => setSelectedItemForCheckout(null)}
+                className="px-4 py-2 bg-transparent hover:bg-surface-2 text-xs font-semibold rounded-sm text-muted-foreground hover:text-foreground transition-all"
+              >
+                {t('cancel')}
+              </button>
+              <button
+                onClick={handleProcessPurchase}
+                disabled={isProcessingCheckout}
+                className="px-6 py-2.5 bg-cta text-cta-foreground hover:bg-cta-hover font-semibold text-xs rounded-sm transition-all flex items-center justify-center gap-2"
+              >
+                {isProcessingCheckout ? (
+                  <>
+                    <div className="w-3.5 h-3.5 border-2 border-black border-t-transparent rounded-full animate-spin" />
+                    <span>{t('processingLabel')}</span>
+                  </>
+                ) : (
+                  <span>{t('confirmPurchase')}</span>
+                )}
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
+  );
+
+  // --- The item detail PAGE (/market/:id) ------------------------------------------------
+  //
+  // Was a modal ("ITEM DETAIL MODAL", opened by a card click) — moved to a real,
+  // navigable, back-button-able page: a search result, a shared link or a browser back/
+  // forward press must all land on real content, not on the browse tab with a dialog that
+  // never opens because the state that drove it lives on a page the visitor never loaded.
+  // Content and fields are unchanged from that modal — every one of them came from the
+  // listing form (name, price, currency, category, description, image, seller, rating,
+  // sales count, digital/physical) and nothing else was invented for this page.
+  if (itemId) {
+    const item = marketItems.find((candidate) => candidate.id === itemId) ?? null;
+
+    if (!item) {
+      return (
+        <div className="mx-auto min-h-screen max-w-3xl bg-background px-4 text-foreground sm:px-6 lg:px-8">
+          <PageHeader backTo="/market" icon={<ShoppingBag className="shrink-0 text-accent" size={28} />} title={t('market') || 'Mercado'} />
+          {isLoadingItems ? (
+            <div className="space-y-4 py-8">
+              <Skeleton className="aspect-video w-full rounded-sm" />
+              <Skeleton className="h-6 w-2/3" />
+              <Skeleton className="h-4 w-1/3" />
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full border border-border bg-surface-2">
+                <ShoppingBag size={28} className="text-muted-foreground" />
+              </div>
+              <h3 className="text-base font-semibold text-foreground">{t('listingNotFound') || 'Anúncio não encontrado'}</h3>
+              <p className="max-w-sm text-sm font-semibold text-muted-foreground">
+                {t('listingNotFoundDesc') || 'Este anúncio já não está disponível.'}
+              </p>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const isOwnListing = item.seller.id === session?.user?.id;
+
+    return (
+      <div className="mx-auto min-h-screen max-w-5xl bg-background px-4 pb-24 text-foreground sm:px-6 lg:px-8">
+        <PageHeader backTo="/market" icon={<ShoppingBag className="shrink-0 text-accent" size={28} />} title={item.name} />
+
+        <div className="grid grid-cols-1 gap-8 py-4 lg:grid-cols-2 lg:gap-10">
+          {/* Hero image */}
+          <div className="relative aspect-square w-full overflow-hidden rounded-sm border border-border bg-surface-2 lg:aspect-[4/5]">
+            <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
+            <div className="absolute left-3 top-3 flex gap-1.5">
+              <span className={cn(
+                'rounded-sm px-2.5 py-1 text-xs font-semibold text-foreground',
+                item.isDigital ? 'bg-blue-600/95' : 'bg-accent/95',
+              )}>
+                {item.isDigital ? 'Produto Digital' : 'Produto Físico'}
+              </span>
+              <span className="rounded-sm border border-accent/20 bg-black/90 px-2.5 py-1 text-xs font-semibold text-accent">
+                ★ {item.rating}
+              </span>
+            </div>
+          </div>
+
+          {/* Buy box — the Amazon-shaped column: title, price, seller, one clear CTA */}
+          <div className="flex flex-col gap-5">
+            <div className="space-y-2">
+              <span className="inline-block rounded-sm border border-accent/20 bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent">
+                {t(getCategoryLabelKey(item.displayCategory, item.category))}
+              </span>
+              <h1 className="text-lg font-semibold leading-snug tracking-tight text-foreground">{item.name}</h1>
+              <div className="flex items-center gap-3 text-sm font-semibold text-muted-foreground">
+                <span>★ {item.rating} {t('outOfFiveStars')}</span>
+                <span>·</span>
+                <span>{item.salesCount} vendas</span>
+              </div>
+            </div>
+
+            <div className="rounded-sm border border-border bg-surface-2 p-4">
+              <span className="block text-xs font-bold text-muted-foreground">{t('salePrice')}</span>
+              {item.currency && item.currency !== 'E' ? (
+                <div className="mt-1 space-y-0.5">
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-sm font-semibold text-accent">{getCurrencyObj(item.currency).symbol}</span>
+                    <span className="text-3xl font-semibold tracking-tighter text-foreground">
+                      {(item.price / getCurrencyObj(item.currency).rate).toFixed(2)}
+                    </span>
+                    <span className="ml-1 text-sm font-semibold text-muted-foreground">
+                      {t(getCurrencyObj(item.currency).labelKey).split(' (')[0]}
+                    </span>
+                  </div>
+                  <div className="text-sm font-bold text-muted-foreground">
+                    {t('equivalentTo')} <CoinAmount value={item.price} decimals={1} className="text-accent" /> {COIN_NAME}
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-1 flex items-baseline gap-1">
+                  <span className="text-[0.7em] font-normal text-accent opacity-60">{COIN_SYMBOL}</span>
+                  <span className="text-3xl font-semibold tracking-tighter text-foreground">{item.price.toFixed(1)}</span>
+                  <span className="ml-1 text-sm font-semibold text-muted-foreground">{COIN_NAME}</span>
+                </div>
+              )}
+              <p className="mt-2 text-xs font-bold text-accent">{t('noHiddenCosts')}</p>
+            </div>
+
+            {isOwnListing ? (
+              <button
+                disabled
+                className="w-full cursor-not-allowed rounded-sm border border-border bg-surface-2 px-6 py-3 text-xs font-semibold text-muted-foreground"
+              >
+                {t('yourListing')}
+              </button>
+            ) : (
+              <button
+                onClick={() => handleOpenCheckout(item)}
+                className="flex w-full items-center justify-center gap-1.5 rounded-sm bg-cta px-6 py-3 text-xs font-semibold text-cta-foreground transition-all hover:bg-cta-hover"
+              >
+                <span>
+                  Adquirir por {item.currency && item.currency !== 'E' ? formatPriceInCurrency(item.price, item.currency) : `E ${item.price.toFixed(1)}`}
+                </span>
+                <ArrowRight size={13} />
+              </button>
+            )}
+
+            {/* Seller info */}
+            <div className="space-y-1.5 border-t border-border pt-4">
+              <h4 className="text-sm font-semibold text-foreground">{t('sellerInformation')}</h4>
+              <div className="flex items-center justify-between pt-1">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface-2 text-xs font-semibold text-foreground">
+                    {item.seller.name.charAt(0)}
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-1">
+                      <span className="text-xs font-bold leading-none text-foreground">{item.seller.name}</span>
+                      {item.seller.isVerified && <Check size={14} className="text-accent" />}
+                    </div>
+                    <span className="text-xs font-bold text-muted-foreground">{t('registeredSeller')}</span>
+                  </div>
+                </div>
+                {item.seller.isVerified && (
+                  <span className="rounded-sm border border-accent/20 bg-accent/5 px-2 py-1 text-xs font-semibold text-accent">
+                    {t('verifiedByTeam')}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Description — full, unclipped, its own section below the fold like a real
+            product page, not a few lines squeezed under a scroll cap. */}
+        <div className="space-y-2 border-t border-border py-6">
+          <h4 className="text-sm font-semibold text-foreground">{t('productServiceDescription')}</h4>
+          <p className="whitespace-pre-line text-sm font-semibold leading-relaxed text-muted-foreground">
+            {item.description}
+          </p>
+        </div>
+
+        {checkoutModal}
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto min-h-screen max-w-7xl bg-background px-4 text-foreground sm:px-6 lg:px-8">
       {/* Header */}
@@ -824,7 +1142,7 @@ export function MarketPage() {
                     >
                       {/* Product image block */}
                       <div 
-                        onClick={() => setSelectedItemDetail(item)}
+                        onClick={() => navigate(`/market/${item.id}`)}
                         className="h-48 bg-background relative overflow-hidden border-b border-border cursor-pointer"
                       >
                         <img 
@@ -847,8 +1165,8 @@ export function MarketPage() {
 
                       {/* Content details */}
                       <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
-                        <div 
-                          onClick={() => setSelectedItemDetail(item)}
+                        <div
+                          onClick={() => navigate(`/market/${item.id}`)}
                           className="space-y-1.5 cursor-pointer"
                         >
                           <div className="flex items-center justify-between">
@@ -1448,336 +1766,7 @@ export function MarketPage() {
         </motion.div>
       </AnimatePresence>
 
-      {/* CHECKOUT MODAL */}
-      <AnimatePresence>
-        {selectedItemForCheckout && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setSelectedItemForCheckout(null)}
-              className="absolute inset-0 bg-black/85 backdrop-blur-sm"
-            />
-            
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-md bg-surface border border-border rounded-sm overflow-hidden text-left flex flex-col"
-            >
-              {/* Checkout Header */}
-              <div className="p-4 border-b border-border flex items-center justify-between bg-surface-2">
-                <div className="flex items-center gap-2">
-                  <CreditCard size={16} className="text-accent" />
-                  <h3 className="text-xs font-semibold text-foreground">{t('confirmPayment')}</h3>
-                </div>
-                <button 
-                  onClick={() => setSelectedItemForCheckout(null)}
-                  className="p-1.5 hover:bg-surface-2 rounded text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-
-              {/* Product Brief */}
-              <div className="p-4 bg-background border-b border-border flex gap-3 items-center">
-                <div className="w-14 h-14 bg-surface rounded-sm overflow-hidden border border-border shrink-0">
-                  <img src={selectedItemForCheckout.image} alt={selectedItemForCheckout.name} className="w-full h-full object-cover" />
-                </div>
-                <div className="min-w-0">
-                  <span className="text-xs font-semibold text-muted-foreground">
-                    {selectedItemForCheckout.isDigital ? 'Produto Digital' : 'Produto Físico'}
-                  </span>
-                  <h4 className="text-sm font-semibold text-foreground truncate">{selectedItemForCheckout.name}</h4>
-                  <p className="text-sm text-muted-foreground truncate">Por: {selectedItemForCheckout.seller.name}</p>
-                </div>
-              </div>
-
-              {/* Checkout Inputs (Address for Physical Item) */}
-              <div className="p-5 space-y-4">
-                {!selectedItemForCheckout.isDigital ? (
-                  <div className="space-y-3">
-                    <div className="space-y-1.5">
-                      <label className="text-sm font-semibold text-foreground">
-                        {t('deliveryAddress')} <span className="text-accent">*</span>
-                      </label>
-                      <input 
-                        type="text"
-                        required
-                        value={checkoutShippingAddress}
-                        onChange={(e) => setCheckoutShippingAddress(e.target.value)}
-                        placeholder={t('addressPlaceholder')}
-                        className="w-full bg-surface-2 border border-border focus:border-accent rounded-sm py-2 px-3 text-xs text-foreground outline-none transition-all"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-sm font-semibold text-foreground">
-                        {t('contactPhoneLabel')} <span className="text-accent">*</span>
-                      </label>
-                      <input 
-                        type="tel"
-                        required
-                        value={checkoutContactPhone}
-                        onChange={(e) => setCheckoutContactPhone(e.target.value)}
-                        placeholder="+351 912 345 678"
-                        className="w-full bg-surface-2 border border-border focus:border-accent rounded-sm py-2 px-3 text-xs text-foreground outline-none transition-all"
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="bg-blue-900/10 border border-blue-900/30 p-3 rounded-sm flex gap-3 text-left">
-                    <Award size={18} className="text-blue-500 shrink-0 mt-0.5" />
-                    <div className="text-sm leading-relaxed text-muted-foreground">
-                      <span className="font-bold text-foreground block">{t('instantActivation')}</span>
-                      {t('digitalAvailableImmediately')}
-                    </div>
-                  </div>
-                )}
-
-                {/* Ledger / Price Breakdowns */}
-                <div className="p-3 bg-surface-2/50 border border-border rounded-sm space-y-2">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground font-semibold">{t('productPrice')}</span>
-                    <span className="font-bold text-foreground">
-                      {selectedItemForCheckout.currency && selectedItemForCheckout.currency !== 'E' ? (
-                        `${formatPriceInCurrency(selectedItemForCheckout.price, selectedItemForCheckout.currency)} (E ${selectedItemForCheckout.price.toFixed(1)})`
-                      ) : (
-                        `E ${selectedItemForCheckout.price.toFixed(1)}`
-                      )}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground font-semibold">{t('networkFeePanfilo')}</span>
-                    <span className="font-bold text-accent">{t('freeUppercase')}</span>
-                  </div>
-                  <div className="h-[1px] bg-border my-1" />
-                  <div className="flex justify-between text-xs">
-                    <span className="text-foreground font-semibold">{t('totalToDebit')}</span>
-                    <CoinAmount value={selectedItemForCheckout.price} decimals={1} className="font-semibold text-accent" />
-                  </div>
-                </div>
-
-                {/* Wallet Balance Check */}
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground font-semibold">{t('yourCurrentBalance')}</span>
-                  <CoinAmount value={walletBalance} className="font-semibold text-foreground" />
-                </div>
-              </div>
-
-              {/* Checkout Actions */}
-              <div className="p-4 border-t border-border flex justify-end gap-3 bg-surface-2">
-                <button 
-                  type="button"
-                  onClick={() => setSelectedItemForCheckout(null)}
-                  className="px-4 py-2 bg-transparent hover:bg-surface-2 text-xs font-semibold rounded-sm text-muted-foreground hover:text-foreground transition-all"
-                >
-                  {t('cancel')}
-                </button>
-                <button 
-                  onClick={handleProcessPurchase}
-                  disabled={isProcessingCheckout}
-                  className="px-6 py-2.5 bg-cta text-cta-foreground hover:bg-cta-hover font-semibold text-xs rounded-sm transition-all flex items-center justify-center gap-2"
-                >
-                  {isProcessingCheckout ? (
-                    <>
-                      <div className="w-3.5 h-3.5 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                      <span>{t('processingLabel')}</span>
-                    </>
-                  ) : (
-                    <span>{t('confirmPurchase')}</span>
-                  )}
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
-      {/* ITEM DETAIL MODAL */}
-      <AnimatePresence>
-        {selectedItemDetail && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setSelectedItemDetail(null)}
-              className="absolute inset-0 bg-black/85 backdrop-blur-sm"
-            />
-            
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-xl bg-surface border border-border rounded-sm overflow-hidden text-left flex flex-col max-h-[90vh]"
-            >
-              {/* Detail Header */}
-              <div className="p-4 border-b border-border flex items-center justify-between bg-surface-2 shrink-0">
-                <div className="flex items-center gap-2">
-                  <ShoppingBag size={16} className="text-accent" />
-                  <h3 className="text-xs font-semibold text-foreground">{t('listingDetails')}</h3>
-                </div>
-                <button 
-                  onClick={() => setSelectedItemDetail(null)}
-                  className="p-1.5 hover:bg-surface-2 rounded text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-
-              {/* Detail Content (Scrollable) */}
-              <div className="p-0 overflow-y-auto flex-1 scrollbar-none">
-                {/* Hero Product Image */}
-                <div className="relative aspect-video bg-background border-b border-border">
-                  <img src={selectedItemDetail.image} alt={selectedItemDetail.name} className="w-full h-full object-cover" />
-                  <div className="absolute top-3 left-3 flex gap-1.5">
-                    <span className={cn(
-                      "px-2.5 py-1 text-xs font-semibold rounded-sm text-foreground",
-                      selectedItemDetail.isDigital ? "bg-blue-600/95" : "bg-accent/95"
-                    )}>
-                      {selectedItemDetail.isDigital ? 'Produto Digital' : 'Produto Físico'}
-                    </span>
-                    <span className="px-2.5 py-1 text-xs font-semibold rounded-sm bg-black/90 text-accent border border-accent/20">
-                      ★ {selectedItemDetail.rating}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Main information card */}
-                <div className="p-5 space-y-5">
-                  <div className="space-y-2">
-                    <span className="text-xs font-semibold text-accent bg-accent/10 px-2.5 py-1 rounded-sm border border-accent/20 inline-block">
-                      {t(getCategoryLabelKey(selectedItemDetail.displayCategory, selectedItemDetail.category))}
-                    </span>
-                    <h2 className="text-lg font-semibold text-foreground tracking-tight leading-snug">
-                      {selectedItemDetail.name}
-                    </h2>
-                    <div className="flex items-center gap-4 text-sm text-muted-foreground font-semibold">
-                      <span>{selectedItemDetail.salesCount} vendas</span>
-                      <span>•</span>
-                      <span>{t('ratingLabel')} {selectedItemDetail.rating} {t('outOfFiveStars')}</span>
-                    </div>
-                  </div>
-
-                  {/* Price Banner */}
-                  <div className="p-3 bg-surface-2 border border-border rounded-sm flex items-center justify-between">
-                    <div>
-                      <span className="text-xs font-bold text-muted-foreground block">{t('salePrice')}</span>
-                      {selectedItemDetail.currency && selectedItemDetail.currency !== 'E' ? (
-                        <div className="space-y-0.5">
-                          <div className="flex items-baseline gap-1 mt-0.5">
-                            <span className="text-xs font-semibold text-accent">
-                              {getCurrencyObj(selectedItemDetail.currency).symbol}
-                            </span>
-                            <span className="text-2xl font-semibold text-foreground tracking-tighter">
-                              {(selectedItemDetail.price / getCurrencyObj(selectedItemDetail.currency).rate).toFixed(2)}
-                            </span>
-                            <span className="text-sm text-muted-foreground font-semibold ml-1">
-                              {t(getCurrencyObj(selectedItemDetail.currency).labelKey).split(' (')[0]}
-                            </span>
-                          </div>
-                          <div className="text-sm text-muted-foreground font-bold">
-                            {t('equivalentTo')} <CoinAmount value={selectedItemDetail.price} decimals={1} className="text-accent" /> {COIN_NAME}
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="flex items-baseline gap-1 mt-0.5">
-                          <span className="text-[0.7em] font-normal text-accent opacity-60">{COIN_SYMBOL}</span>
-                          <span className="text-2xl font-semibold text-foreground tracking-tighter">
-                            {selectedItemDetail.price.toFixed(1)}
-                          </span>
-                          <span className="text-sm text-muted-foreground font-semibold ml-1">{COIN_NAME}</span>
-                        </div>
-                      )}
-                    </div>
-                    <div className="text-right text-sm text-muted-foreground">
-                      <span className="font-bold text-accent block">{t('feesLabel')}</span>
-                      {t('noHiddenCosts')}
-                    </div>
-                  </div>
-
-                  {/* Description Box */}
-                  <div className="space-y-1.5">
-                    <h4 className="text-sm font-semibold text-foreground border-b border-border pb-1">
-                      {t('productServiceDescription')}
-                    </h4>
-                    <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-line pt-1">
-                      {selectedItemDetail.description}
-                    </p>
-                  </div>
-
-                  {/* Seller info */}
-                  <div className="space-y-1.5 pt-1">
-                    <h4 className="text-sm font-semibold text-foreground border-b border-border pb-1">
-                      {t('sellerInformation')}
-                    </h4>
-                    <div className="flex items-center justify-between pt-2">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 bg-surface-2 rounded-full border border-border flex items-center justify-center font-semibold text-foreground text-xs">
-                          {selectedItemDetail.seller.name.charAt(0)}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-1">
-                            <span className="text-xs font-bold text-foreground leading-none">{selectedItemDetail.seller.name}</span>
-                            {selectedItemDetail.seller.isVerified && (
-                              <Check size={14} className="text-accent" />
-                            )}
-                          </div>
-                          <span className="text-xs text-muted-foreground font-bold">{t('registeredSeller')}</span>
-                        </div>
-                      </div>
-                      
-                      {selectedItemDetail.seller.isVerified && (
-                        <span className="text-xs font-semibold text-accent bg-accent/5 px-2 py-1 rounded-sm border border-accent/20">
-                          {t('verifiedByTeam')}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Detail Actions */}
-              <div className="p-4 border-t border-border flex justify-between items-center bg-surface-2 shrink-0">
-                <button 
-                  type="button"
-                  onClick={() => setSelectedItemDetail(null)}
-                  className="px-4 py-2 bg-transparent hover:bg-surface-2 text-xs font-semibold rounded-sm text-muted-foreground hover:text-foreground transition-all"
-                >
-                  {t('close')}
-                </button>
-                
-                {selectedItemDetail.seller.id === session?.user?.id ? (
-                  <button 
-                    disabled
-                    className="px-6 py-2.5 bg-surface-2 text-muted-foreground text-xs font-semibold rounded-sm border border-border cursor-not-allowed"
-                  >
-                    {t('yourListing')}
-                  </button>
-                ) : (
-                  <button 
-                    onClick={() => {
-                      setSelectedItemDetail(null);
-                      handleOpenCheckout(selectedItemDetail);
-                    }}
-                    className="px-6 py-2.5 bg-cta text-cta-foreground hover:bg-cta-hover font-semibold text-xs rounded-sm transition-all flex items-center gap-1.5"
-                  >
-                    <span>
-                      Adquirir por {selectedItemDetail.currency && selectedItemDetail.currency !== 'E' ? (
-                        formatPriceInCurrency(selectedItemDetail.price, selectedItemDetail.currency)
-                      ) : (
-                        `E ${selectedItemDetail.price.toFixed(1)}`
-                      )}
-                    </span>
-                    <ArrowRight size={13} />
-                  </button>
-                )}
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      {checkoutModal}
       {cropper}
     </div>
   );
