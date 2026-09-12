@@ -814,8 +814,24 @@ function ShortsResultGrid({ results, onOpen }: { results: SearchResult[]; onOpen
   );
 }
 
+/**
+ * A type-specific fact worth a line of its own — currently just the awarding institution
+ * on a scholarship (`meta.provider`, e.g. "Fundação The Cedav"), which is exactly the
+ * "instituição de ensino" information a scholarship search needs to show and which the
+ * generic category/location row has no slot for. Extend this, not ResultCard's markup
+ * directly, when another type gains a fact like this.
+ */
+function typeSpecificFact(result: SearchResult): string | null {
+  if (result.type === 'scholarship') {
+    const provider = (result.meta as { provider?: string } | undefined)?.provider;
+    return typeof provider === 'string' && provider.trim() ? provider : null;
+  }
+  return null;
+}
+
 function ResultCard({ result, onOpen, t }: { result: SearchResult; onOpen: (result: SearchResult) => void; t: (key: string) => string }) {
   const metricEntries = Object.entries(result.metrics ?? {}).slice(0, 2);
+  const fact = typeSpecificFact(result);
 
   return (
     <Link
@@ -849,6 +865,10 @@ function ResultCard({ result, onOpen, t }: { result: SearchResult; onOpen: (resu
           <h3 className="line-clamp-1 text-base font-semibold text-foreground transition-colors group-hover:text-accent">
             {result.title}
           </h3>
+
+          {fact && (
+            <p className="mt-0.5 truncate text-xs font-bold text-accent">{fact}</p>
+          )}
 
           {result.description && (
             <p className="mt-1 line-clamp-2 text-sm font-semibold text-muted-foreground">{result.description}</p>
