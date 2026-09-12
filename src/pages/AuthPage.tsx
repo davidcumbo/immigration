@@ -13,6 +13,7 @@ import { cn } from '../lib/utils';
 import { TurnstileWidget, TurnstileWidgetHandle } from '../components/TurnstileWidget';
 
 import logoImg from '../assets/images/regenerated_image_1778660882384.png';
+import himmihIcon from '../assets/images/himmih-icon.png';
 
 export function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -192,9 +193,7 @@ export function AuthPage() {
       {/* Top Header / Language Switcher */}
       <div className="p-6 flex items-center justify-between z-30 max-w-7xl w-full mx-auto">
         <Link to="/" className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-white rounded-sm border border-border flex items-center justify-center p-1.5">
-            <img src={logoImg} alt={t('logoAlt')} className="w-full h-full object-contain" />
-          </div>
+          <img src={himmihIcon} alt={t('logoAlt')} className="w-10 h-10 object-contain" />
           <span className="font-semibold text-lg text-foreground hidden sm:inline">
             HIMMIH
           </span>

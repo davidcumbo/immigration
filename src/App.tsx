@@ -109,6 +109,8 @@ import logoImg from './assets/images/regenerated_image_1778660882384.png';
 import { QueryProvider } from './components/QueryProvider';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { UpdateAvailableBanner } from './components/UpdateAvailableBanner';
+import { InstallPromptProvider } from './lib/InstallPromptContext';
+import { InstallPromptSheet } from './components/InstallPromptSheet';
 import { RoutePerformanceProbe } from './lib/performance/RoutePerformanceProbe';
 
 const BookingModal = lazy(() => import('./components/BookingModal').then(m => ({ default: m.BookingModal })));
@@ -691,16 +693,23 @@ export default function App() {
               online — see that component for why. */}
           <OfflineIndicator />
           <UpdateAvailableBanner />
-          <AuthProvider>
-            {/* One shared Realtime channel feeds every unread badge — see
-                hooks/useUnreadCounts.ts for why this must stay centralised. */}
-            <UnreadCountsProvider>
-              {/* Dev-only request/navigation accounting. Every call it makes is
-                  a no-op in a production build — see lib/performance/requestMetrics.ts. */}
-              <RoutePerformanceProbe />
-              <AppContent />
-            </UnreadCountsProvider>
-          </AuthProvider>
+          {/* Install recommendation sheet — global, like the two banners above.
+              Provider owns the beforeinstallprompt capture + session-scoped
+              visibility (see InstallPromptContext.tsx); needs no auth/session
+              state, so it sits outside AuthProvider. */}
+          <InstallPromptProvider>
+            <InstallPromptSheet />
+            <AuthProvider>
+              {/* One shared Realtime channel feeds every unread badge — see
+                  hooks/useUnreadCounts.ts for why this must stay centralised. */}
+              <UnreadCountsProvider>
+                {/* Dev-only request/navigation accounting. Every call it makes is
+                    a no-op in a production build — see lib/performance/requestMetrics.ts. */}
+                <RoutePerformanceProbe />
+                <AppContent />
+              </UnreadCountsProvider>
+            </AuthProvider>
+          </InstallPromptProvider>
         </LanguageProvider>
       </ThemeProvider>
     </QueryProvider>

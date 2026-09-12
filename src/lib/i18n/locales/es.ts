@@ -3747,7 +3747,23 @@ const es: Record<string, string> = {
   "weekday_thu": "Jue",
   "weekday_fri": "Vie",
   "weekday_sat": "Sáb",
-  "weekday_sun": "Dom"
+  "weekday_sun": "Dom",
+  "installSheetTitle": "Instalar HIMMIH",
+  "installSheetDescription": "Añade la app a tu pantalla de inicio. Se abre con un toque, más rápida y sin descargarla de una tienda.",
+  "installSheetFeatureFast": "Rápida",
+  "installSheetFeatureOffline": "Funciona sin conexión",
+  "installSheetFeatureSecure": "Segura",
+  "installSheetInstallButton": "Instalar app",
+  "installSheetDismiss": "Ahora no",
+  "installSheetClose": "Cerrar",
+  "installSheetIOSHeading": "En iPhone / iPad, hazlo así:",
+  "installSheetIOSStep1": "Toca ⋯ en la barra de Safari",
+  "installSheetIOSStep2": "Toca Compartir",
+  "installSheetIOSStep3": "Baja y toca Más",
+  "installSheetIOSStep4": "Toca Añadir a pantalla de inicio",
+  "installSheetAndroidFallback": "Toca el menú ⋮ del navegador y elige Instalar aplicación",
+  "settingsInstallApp": "Instalar aplicación",
+  "settingsInstallAppSubtitle": "Añade HIMMIH a la pantalla de inicio de tu teléfono"
 };
 
 export default es;

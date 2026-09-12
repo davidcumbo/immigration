@@ -24,12 +24,14 @@ import {
   Moon,
   Briefcase,
   Heart,
-  ShieldOff
+  ShieldOff,
+  Download
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Avatar } from '../components/Avatar';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
+import { useInstallPrompt } from '../lib/InstallPromptContext';
 import { useTheme } from '../lib/ThemeContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
@@ -137,6 +139,7 @@ export function SettingsPage() {
   const [activeSection, setActiveSection] = useState<'profile' | 'account' | 'preferences'>(
     requestedSection === 'preferences' || requestedSection === 'account' ? requestedSection : 'profile',
   );
+  const { installed: pwaInstalled, openManually: openInstallPrompt } = useInstallPrompt();
   const [datingParticipating, setDatingParticipating] = useState<boolean | null>(null);
   const [savingDating, setSavingDating] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -941,6 +944,31 @@ export function SettingsPage() {
                     </div>
 
                     <ContentPreferences />
+
+                    {/* Permanent manual entry point for the install sheet (InstallPromptSheet.tsx) —
+                        it also shows itself automatically on mobile, but this stays available
+                        regardless of that flow's session-scoped dismissal state. Hidden once
+                        actually installed: there is nothing left for this row to do then. */}
+                    {!pwaInstalled && (
+                      <div className="pt-8 border-t border-border">
+                        <div className="flex items-center justify-between gap-3 p-4 bg-surface-2 rounded-md border border-border">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <Download size={20} className="text-muted-foreground shrink-0" />
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-foreground">{t('settingsInstallApp')}</p>
+                              <p className="text-xs text-muted-foreground truncate">{t('settingsInstallAppSubtitle')}</p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={openInstallPrompt}
+                            className="shrink-0 px-3 py-2 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+                          >
+                            {t('installSheetInstallButton')}
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     <div className="pt-8 border-t border-border">
                       <h4 className="font-medium text-sm text-foreground mb-4 flex items-center gap-2">

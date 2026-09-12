@@ -13,7 +13,7 @@ import { useUnreadCounts } from '../hooks/useUnreadCounts';
 import { useHeaderScrollVisibility } from '../hooks/useHeaderScrollVisibility';
 import { AnimatePresence, animate as animateValue, motion, useMotionValue } from 'motion/react';
 import { emitFooterSwipe, hasFooterSwipeHandlers } from '../lib/footerSwipe';
-import logoImg from '../assets/images/regenerated_image_1778660882384.png';
+import himmihIcon from '../assets/images/himmih-icon.png';
 import { getPageTitleKey } from '../lib/pageTitles';
 import { getPageIcon } from '../lib/pageIcons';
 import { prefetchRoute, prefetchOnIdle, prefetchHomeOnIdle } from '../lib/routePrefetch';
@@ -149,9 +149,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
           desktop-only (mobile shows the back+title header below instead) */}
       <div className={cn("items-center gap-2", isHome ? "flex" : "hidden md:flex")}>
         <Link to="/" className="flex items-center gap-3 pr-2">
-          <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center overflow-hidden shrink-0 border border-accent-hover">
-            <span className="font-black text-black text-sm">I</span>
-          </div>
+          <img src={himmihIcon} alt="" className="w-8 h-8 shrink-0 object-contain" />
           {/* Visible at every width on Home (mobile included, at the owner's request);
               other routes keep it icon-only until `lg`, unchanged. */}
           <span className={cn("font-bold text-foreground text-base", isHome ? "block" : "hidden lg:block")}>HIMMIH</span>
