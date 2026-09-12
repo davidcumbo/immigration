@@ -41,10 +41,40 @@
     "run_worker_first": true
   },
 
-  // R2 bucket for all user media (replaces Supabase Storage).
+  // R2 buckets.
+  //
+  // MEDIA holds all user uploads. SEARCH_INDEX is deliberately a SEPARATE bucket, not a
+  // prefix inside MEDIA: MEDIA carries a lifecycle rule that expires the `stories/` prefix,
+  // and generated search documents must never share a lifecycle with user media. It is
+  // also the bucket Cloudflare AI Search is pointed at, and an AI Search data source
+  // indexes a whole bucket — pointing it at MEDIA would feed every private upload to it.
+  //
+  // SEARCH_INDEX holds the generated search documents (created 2026-09-12). The indexer
+  // still reports itself disabled until SUPABASE_SERVICE_ROLE_KEY exists, and search runs
+  // fully on the lexical strategy meanwhile — see docs/unified-search.md.
   "r2_buckets": [
-    { "binding": "MEDIA", "bucket_name": "immigration-media" }
+    { "binding": "MEDIA", "bucket_name": "immigration-media" },
+    { "binding": "SEARCH_INDEX", "bucket_name": "immigration-search-index" }
   ],
+
+  // Cloudflare AI Search instance binding — the semantic/hybrid retrieval tier.
+  //
+  // Commented out because the instance must be created in the dashboard first (the API
+  // token available to this project has no AI Search scope). With it absent the query
+  // planner selects the LEXICAL strategy for every request: one indexed query against the
+  // search_documents projection. Search works completely without it; enabling it adds
+  // semantic retrieval and requires no code change.
+  //
+  // "ai_search": [
+  //   { "binding": "AI_SEARCH", "instance_name": "immigration-search" }
+  // ],
+
+  // Drains the search-index outbox (search_documents.doc_version vs indexed_version) into
+  // R2 for AI Search to pick up. A no-op until SEARCH_INDEX and the service-role secret
+  // exist, so this is safe to deploy ahead of that configuration.
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
 
   // Persistent, global fail-open fallback for reviewed cache-aside resources.
   "kv_namespaces": [

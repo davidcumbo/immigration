@@ -90,6 +90,16 @@ import {
   storyVideoKeyFor,
   verifyStoryPlaybackToken,
 } from './storyVideo';
+import {
+  SEARCH_MAX_LIMIT,
+  executeSearch,
+  isValidationError,
+  parseSearchParams,
+  parseSuggestParams,
+  toPayload,
+} from './search/api';
+import { aiSearchAvailable, type AiSearchInstance } from './search/retrieval';
+import { drainSearchIndex, type SearchIndexerEnv } from './search/indexer';
 
 export interface Env {
   ASSETS: Fetcher;
@@ -126,6 +136,21 @@ export interface Env {
   // Producer binding only — this Worker never consumes it. The immigration-social Worker
   // (deployed separately, source under worker-social/) is the sole consumer.
   MODERACAO?: Queue<ModerationJobV1>;
+  // --- Unified search -------------------------------------------------------------
+  // Cloudflare AI Search instance binding. OPTIONAL, and the feature is designed around
+  // that: with the binding absent, the query planner selects the LEXICAL strategy for
+  // every request, which is one indexed query against the search_documents projection.
+  // Search therefore works fully before the instance is provisioned, and gains semantic
+  // retrieval when it is, with no code change. See docs/unified-search.md.
+  AI_SEARCH?: AiSearchInstance;
+  /** Kill switch: the string "false" disables semantic retrieval without a code deploy. */
+  SEARCH_AI_ENABLED?: string;
+  /**
+   * R2 bucket the AI Search instance indexes from. Separate from MEDIA on purpose: that
+   * bucket carries user uploads and a lifecycle rule that expires the `stories/` prefix,
+   * and search documents must not share a lifecycle with story media.
+   */
+  SEARCH_INDEX?: R2Bucket;
 }
 
 export type ModerationContentType = "comment" | "journey_comment";
@@ -213,6 +238,8 @@ const POST_API_PATHS = new Set([
 
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
 const GET_API_PATHS = new Set([
+  "/api/search",
+  "/api/search/suggestions",
   "/api/reference/geo",
   "/api/home/sidebar",
   "/api/feed/page",
@@ -2742,6 +2769,134 @@ async function handleBusinessSuggestions(request: Request, url: URL, env: Env): 
   return json(payload, 200, { "Cache-Control": "private, max-age=120", "Vary": "Authorization" });
 }
 
+// =====================================================================================
+// Unified search.
+//
+// Two rate-limit buckets, deliberately separate and deliberately different sizes:
+// a person types many more keystrokes than they press Enter, so autocomplete needs a
+// larger allowance than full search, and full search needs the tighter one because it is
+// the expensive path. Sharing one bucket would mean typing a query exhausts the budget to
+// run it.
+//
+// Both key the Durable Object by USER id (`idFromName("search:<uid>")`), so each user gets
+// their own limiter object. There is no global limiter instance anywhere on this path —
+// that would be a single-object bottleneck for the whole platform's search traffic.
+// Per-IP flooding is separately capped at the Pages edge (functions/api/[[path]].ts).
+//
+// FAIL-OPEN, unlike the AI limits: search spends no money and writes nothing, so a
+// Durable Object outage must not take search down for everyone. The per-IP edge cap and
+// Cloudflare's own DDoS protection remain in front either way.
+// =====================================================================================
+const SEARCH_RATE_LIMIT_MAX = 60;      // full searches per user per minute
+const SUGGEST_RATE_LIMIT_MAX = 180;    // autocomplete calls per user per minute
+
+async function allowSearchRequest(userId: string, kind: "search" | "suggest", env: Env): Promise<boolean> {
+  const max = kind === "search" ? SEARCH_RATE_LIMIT_MAX : SUGGEST_RATE_LIMIT_MAX;
+  try {
+    const id = env.RATE_LIMITER.idFromName(`${kind}:${userId}`);
+    const response = await env.RATE_LIMITER.get(id).fetch("https://rate-limit/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ windowSeconds: 60, max }),
+    });
+    if (!response.ok) return true;
+    return (await response.json() as { allowed?: boolean }).allowed !== false;
+  } catch (error) {
+    console.error("Search rate limiter unavailable:", kind, error);
+    return true; // fail open — see the header above
+  }
+}
+
+async function handleSearch(request: Request, url: URL, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  if (!(await allowSearchRequest(userId, "search", env))) {
+    return json({ error: "Too many searches. Please slow down." }, 429, { "Retry-After": "60" });
+  }
+
+  const params = parseSearchParams(url);
+  if (isValidationError(params)) return json({ error: params.error }, params.status);
+
+  const startedAt = Date.now();
+  try {
+    const outcome = await executeSearch(params, env, {
+      // The ONE database entry point for a search request. Everything else in this
+      // feature is pure computation.
+      callRpc: (fn, args) => callUserRpc(fn, args, token, env),
+    });
+
+    // Server-side observability. The raw query string is NEVER logged — a search term can
+    // contain a name, an address or a health condition, and this platform's logging policy
+    // keeps them out of the pipeline. Only its LENGTH and the derived intent are recorded.
+    console.log(JSON.stringify({
+      msg: "search",
+      intent: outcome.plan.intent,
+      strategy: outcome.strategy,
+      degraded: outcome.degraded,
+      query_length: params.q.length,
+      retrieval_calls: outcome.retrievalCalls,
+      db_round_trips: outcome.roundTrips,
+      results: outcome.results.length,
+      latency_ms: Date.now() - startedAt,
+    }));
+
+    return json({
+      results: outcome.results.map(toPayload),
+      groups: outcome.groups.map((section) => ({
+        group: section.group,
+        ids: section.results.map((result) => `${result.type}:${result.id}`),
+      })),
+      intent: outcome.plan.intent,
+      primaryTypes: outcome.plan.primaryTypes,
+      nextCursor: outcome.nextCursor,
+      // Surfaced so the UI can say "showing keyword results" during a semantic outage
+      // rather than silently returning different-looking results.
+      degraded: outcome.degraded,
+    }, 200, {
+      // private, never public: the result set has this caller's blocks and mutes applied,
+      // so a shared proxy must never keep a copy of it.
+      "Cache-Control": "private, max-age=30",
+      Vary: "Authorization",
+    });
+  } catch (error) {
+    console.error("Search failed:", (error as Error)?.message);
+    return json({ error: "Search is temporarily unavailable." }, 503);
+  }
+}
+
+/**
+ * Autocomplete. ONE index scan over the projection — no hydration, no source-table joins,
+ * no author or engagement reads. See search_suggest_v1 for why that is safe and why the
+ * result is deliberately not placed in a shared cache.
+ */
+async function handleSearchSuggestions(request: Request, url: URL, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  if (!(await allowSearchRequest(userId, "suggest", env))) {
+    return json({ error: "Too many requests. Please slow down." }, 429, { "Retry-After": "60" });
+  }
+
+  const params = parseSuggestParams(url);
+  if (isValidationError(params)) return json({ error: params.error }, params.status);
+
+  const result = await callUserRpc("search_suggest_v1", {
+    p_prefix: params.q,
+    p_types: params.types ?? null,
+    p_limit: params.limit,
+  }, token, env);
+
+  if (!result.ok) return json({ suggestions: [] }, 200, { "Cache-Control": "no-store" });
+  return json(
+    { suggestions: Array.isArray(result.data) ? result.data : [] },
+    200,
+    { "Cache-Control": "private, max-age=60", Vary: "Authorization" },
+  );
+}
+
 // --- Paths: YouTube metadata enrichment ----------------------------------------------------
 /**
  * The video id inside a stored `posts.youtube_url`.
@@ -4540,6 +4695,12 @@ export default {
       if (pathname === "/api/social/group-message" && request.method === "POST") {
         return await handleGroupMessageCreate(request, env);
       }
+      if (pathname === "/api/search" && request.method === "GET") {
+        return await handleSearch(request, url, env);
+      }
+      if (pathname === "/api/search/suggestions" && request.method === "GET") {
+        return await handleSearchSuggestions(request, url, env);
+      }
       if (pathname === "/api/reference/geo" && request.method === "GET") {
         return await handleReferenceGeo(request, env);
       }
@@ -4621,5 +4782,33 @@ export default {
       res.headers.set("Pragma", "no-cache");
     }
     return res;
+  },
+
+  /**
+   * Cron Trigger: drain the search-index outbox.
+   *
+   * This is the ONLY scheduled entry point in this Worker and it does exactly one thing.
+   * It is a no-op — returning `enabled: false` — until the owner provisions the AI Search
+   * instance, its R2 bucket and the service-role secret, so deploying it before that
+   * configuration exists is safe and changes nothing.
+   *
+   * `drainSearchIndex` is bounded (INDEX_BATCH_SIZE documents per tick) and idempotent, so
+   * a slow tick overlapping the next one converges rather than corrupts.
+   */
+  async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(
+      drainSearchIndex(env as SearchIndexerEnv).then(
+        (result) => {
+          if (!result.enabled) {
+            console.log(JSON.stringify({ msg: "search_index_skipped", reason: result.reason }));
+          }
+        },
+        (error) => {
+          // A failed drain must never throw out of the scheduled handler: the next tick
+          // retries the same unacknowledged documents, and the version pin makes that safe.
+          console.error("Search index drain failed:", (error as Error)?.message);
+        },
+      ),
+    );
   },
 };
