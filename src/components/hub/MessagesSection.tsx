@@ -8,6 +8,7 @@ import { QUERY_TIMING } from '../../lib/queryPolicy';
 import { fetchHubClients, hubQueryKeys } from '../../lib/professionalHub';
 import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
 import { cn } from '../../lib/utils';
+import { openMessages } from '../../lib/desktopMessages';
 import {
   SectionHeading, HubCard, EmptyState, RowSkeletons, HubButton, StatusBadge,
 } from './HubPrimitives';
@@ -77,7 +78,7 @@ export function MessagesSection({ business }: { business: HubBusinessProfile }) 
           || 'Uma camada profissional sobre as conversas HIMMIH. As mensagens continuam no mesmo sítio.'
         }
         right={
-          <HubButton onClick={() => navigate('/messages')}>
+          <HubButton onClick={() => openMessages(navigate)}>
             <Inbox size={12} />
             {t('hubOpenInbox') || 'Abrir caixa de entrada'}
           </HubButton>
@@ -132,7 +133,7 @@ export function MessagesSection({ business }: { business: HubBusinessProfile }) 
                 )}
                 <HubButton
                   onClick={() =>
-                    navigate(`/messages?type=user&id=${row.client_id}&businessId=${business.id}`)
+                    openMessages(navigate, `/messages?type=user&id=${row.client_id}&businessId=${business.id}`)
                   }
                   title={t('hubOpenConversation') || 'Abrir conversa'}
                 >

@@ -7,6 +7,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { safeHref } from '../lib/safeUrl';
+import { openMessages } from '../lib/desktopMessages';
 import { businessCache } from '../lib/businessCache';
 import { Skeleton, PostSkeleton, ProfileSkeleton } from '../components/ui/Skeleton';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
@@ -1381,7 +1382,7 @@ export function ProfilePage() {
                         the header icon is hidden and this is the only one left. */}
                     <button
                       type="button"
-                      onClick={() => navigate(`/messages?type=user&id=${profile.id}`)}
+                      onClick={() => openMessages(navigate, `/messages?type=user&id=${profile.id}`)}
                       className="hidden min-w-[132px] flex-1 rounded-sm bg-cta px-4 py-2 text-xs font-black text-cta-foreground transition-colors hover:bg-cta-hover sm:flex-none md:flex lg:hidden"
                     >
                       {t('message') || 'Mensagem'}
@@ -1741,7 +1742,7 @@ export function ProfilePage() {
                 {!isOwnProfile && (
                   <button
                     type="button"
-                    onClick={() => navigate(`/messages?type=user&id=${profile.id}`)}
+                    onClick={() => openMessages(navigate, `/messages?type=user&id=${profile.id}`)}
                     className="shrink-0 rounded-sm border border-cta bg-cta px-4 py-2 text-xs font-black text-cta-foreground transition-colors hover:bg-cta-hover"
                   >
                     {t('message') || 'Mensagem'}
@@ -1879,7 +1880,7 @@ export function ProfilePage() {
               <button 
                 onClick={() => {
                   setShowRejectedModal(false);
-                  navigate('/messages');
+                  openMessages(navigate);
                 }}
                 className="w-full py-3 bg-cta text-cta-foreground font-bold text-sm rounded-sm hover:bg-cta-hover transition-all flex items-center justify-center gap-2 active:scale-95"
               >

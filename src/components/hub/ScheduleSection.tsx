@@ -10,6 +10,7 @@ import { QUERY_TIMING } from '../../lib/queryPolicy';
 import { formatBookingSlot, hubQueryKeys } from '../../lib/professionalHub';
 import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
 import { cn } from '../../lib/utils';
+import { openMessages } from '../../lib/desktopMessages';
 import { Avatar } from '../Avatar';
 import {
   SectionHeading, HubCard, EmptyState, RowSkeletons, StatusBadge, HubButton,
@@ -188,7 +189,7 @@ export function ScheduleSection({ business }: { business: HubBusinessProfile }) 
                   {b.user_id && (
                     <HubButton
                       onClick={() =>
-                        navigate(`/messages?type=user&id=${b.user_id}&businessId=${business.id}`)
+                        openMessages(navigate, `/messages?type=user&id=${b.user_id}&businessId=${business.id}`)
                       }
                     >
                       <MessageSquare size={13} />

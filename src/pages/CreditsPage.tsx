@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
+import { openMessages } from '../lib/desktopMessages';
 import { Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { useQueryClient } from '@tanstack/react-query';
@@ -196,7 +197,7 @@ export function CreditsPage() {
       setRequestingPackageId(pkg.id);
       await requestCreditPurchase(pkg.id);
       addToast(t('aiCreditPurchaseRequestedToast'), 'success');
-      navigate('/messages?type=admin');
+      openMessages(navigate, '/messages?type=admin');
       await loadAll(true);
     } catch (err: any) {
       addToast(err.message || 'Não foi possível registar o pedido.', 'error');
@@ -226,7 +227,7 @@ export function CreditsPage() {
       setSubscribingId(plan.id);
       await requestSubscription(plan.id, 1);
       addToast(t('aiSubscribeRequestedToast'), 'success');
-      navigate('/messages?type=admin');
+      openMessages(navigate, '/messages?type=admin');
     } catch (err: any) {
       addToast(err.message || 'Não foi possível registar o pedido.', 'error');
     } finally {
@@ -464,7 +465,7 @@ export function CreditsPage() {
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <button
-                  onClick={() => navigate('/messages?type=admin')}
+                  onClick={() => openMessages(navigate, '/messages?type=admin')}
                   className="px-3 py-2 bg-cta text-cta-foreground border border-cta rounded-sm text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1.5"
                 >
                   <MessageSquare size={13} />
@@ -587,7 +588,7 @@ export function CreditsPage() {
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <button
-                  onClick={() => navigate('/messages?type=admin')}
+                  onClick={() => openMessages(navigate, '/messages?type=admin')}
                   className="px-3 py-2 bg-cta text-cta-foreground border border-cta rounded-sm text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1.5"
                 >
                   <MessageSquare size={13} />

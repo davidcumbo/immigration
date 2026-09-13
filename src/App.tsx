@@ -112,6 +112,7 @@ import { UpdateAvailableBanner } from './components/UpdateAvailableBanner';
 import { InstallPromptProvider } from './lib/InstallPromptContext';
 import { InstallPromptSheet } from './components/InstallPromptSheet';
 import { RoutePerformanceProbe } from './lib/performance/RoutePerformanceProbe';
+import { DesktopMessagesDock } from './components/DesktopMessagesDock';
 
 const BookingModal = lazy(() => import('./components/BookingModal').then(m => ({ default: m.BookingModal })));
 
@@ -427,6 +428,7 @@ function Layout({ children }: { children: React.ReactNode }) {
             <BottomNav onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
           </div>
         )}
+        {!isAuthPage && location.pathname !== '/admin' && <DesktopMessagesDock />}
       </div>
     </div>
   );

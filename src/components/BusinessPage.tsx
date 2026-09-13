@@ -14,6 +14,7 @@ import { useToast } from '../lib/ToastContext';
 import { businessCache } from '../lib/businessCache';
 import { fetchBusinessSuggestions, mapSuggestedServices } from '../lib/businessSuggestionsClient';
 import { WORKER_READ_ROUTES_ENABLED } from '../lib/workerReadRoutes';
+import { openMessages } from '../lib/desktopMessages';
 import { ShareMenu } from './ShareMenu';
 import { ImageUpload } from './ImageUpload';
 import { LoginRequiredModal } from './LoginRequiredModal';
@@ -1682,7 +1683,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   }}
                   onViewReviews={() => setActiveTab('reviews')}
                   onContactUser={(userId) => {
-                    navigate(`/messages?id=${userId}&type=user&businessId=${profile.id}`);
+                    openMessages(navigate, `/messages?id=${userId}&type=user&businessId=${profile.id}`);
                   }}
                 />
               </div>
@@ -1736,7 +1737,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           </div>
                           <div className="flex items-center gap-2">
                             <button 
-                              onClick={() => navigate(`/messages?type=user&id=${booking.user_id}&businessId=${profile.id}`)}
+                              onClick={() => openMessages(navigate, `/messages?type=user&id=${booking.user_id}&businessId=${profile.id}`)}
                               className="p-2 text-muted-foreground hover:text-foreground transition-colors"
                               title={t('message')}
                             >
@@ -1780,7 +1781,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           </div>
                           <div className="flex items-center gap-2">
                             <button 
-                              onClick={() => navigate(`/messages?type=user&id=${booking.user_id}&businessId=${profile.id}`)}
+                              onClick={() => openMessages(navigate, `/messages?type=user&id=${booking.user_id}&businessId=${profile.id}`)}
                               className="p-2 text-muted-foreground hover:text-foreground transition-colors"
                               title={t('message')}
                             >
@@ -2989,7 +2990,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <button 
                   onClick={() => {
                     setShowRejectedModal(false);
-                    navigate('/messages');
+                    openMessages(navigate);
                   }}
                   className="w-full py-3 bg-cta text-cta-foreground font-semibold text-sm rounded-sm hover:bg-cta transition-all flex items-center justify-center gap-2 active:scale-95"
                 >

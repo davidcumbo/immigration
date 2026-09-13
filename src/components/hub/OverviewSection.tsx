@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
+import { openMessages } from '../../lib/desktopMessages';
 import { QUERY_TIMING } from '../../lib/queryPolicy';
 import {
   fetchHubOverview, hubQueryKeys, formatBookingSlot, type HubSection,
@@ -168,7 +169,8 @@ export function OverviewSection({
                   {appt.client_id && (
                     <HubButton
                       onClick={() =>
-                        navigate(
+                        openMessages(
+                          navigate,
                           `/messages?type=user&id=${appt.client_id}&businessId=${business.id}`,
                         )
                       }

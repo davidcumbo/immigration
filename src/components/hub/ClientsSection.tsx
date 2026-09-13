@@ -15,6 +15,7 @@ import {
 } from '../../lib/professionalHub';
 import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
 import { cn } from '../../lib/utils';
+import { openMessages } from '../../lib/desktopMessages';
 import { Avatar } from '../Avatar';
 import {
   SectionHeading, HubCard, EmptyState, RowSkeletons, StatusBadge, HubButton,
@@ -133,7 +134,7 @@ function ClientDetail({
                 <HubButton
                   className="w-full"
                   onClick={() =>
-                    navigate(`/messages?type=user&id=${clientId}&businessId=${businessId}`)
+                    openMessages(navigate, `/messages?type=user&id=${clientId}&businessId=${businessId}`)
                   }
                 >
                   <MessageSquare size={13} />

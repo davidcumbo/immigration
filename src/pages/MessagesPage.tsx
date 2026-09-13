@@ -224,13 +224,26 @@ function AppointmentsModal({
   );
 }
 
-export function MessagesPage() {
+export function MessagesPage({
+  presentation = 'page',
+  initialSearch = '',
+}: {
+  presentation?: 'page' | 'dock';
+  initialSearch?: string;
+} = {}) {
   const { t } = useLanguage();
   const { addToast } = useToast();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [routeSearchParams, setRouteSearchParams] = useSearchParams();
+  const [dockSearchParams, setDockSearchParams] = useState(() => new URLSearchParams(initialSearch));
+  const isDock = presentation === 'dock';
+  const searchParams = isDock ? dockSearchParams : routeSearchParams;
+  const setSearchParams = (next: Record<string, string>, options?: { replace?: boolean }) => {
+    if (isDock) setDockSearchParams(new URLSearchParams(next));
+    else setRouteSearchParams(next, options);
+  };
   const cachedConversations = user
     ? queryClient.getQueryData<Conversation[]>(queryKeys.messages.conversations(user.id))
     : undefined;
@@ -1173,8 +1186,8 @@ export function MessagesPage() {
 
     if (loading) {
       return (
-        <div className="flex h-[calc(100vh-32px)] bg-background overflow-hidden">
-          <div className="w-full md:w-[360px] border-r border-border flex flex-col bg-surface">
+        <div className={cn('flex bg-background overflow-hidden', isDock ? 'h-full' : 'h-[calc(100vh-32px)]')}>
+          <div className={cn('w-full border-r border-border flex flex-col bg-surface', !isDock && 'md:w-[360px]')}>
             <div className="p-4 border-b border-border bg-surface shrink-0">
               <h1 className="mb-4 text-base font-black tracking-tight text-foreground">{t('messages')}</h1>
               <div className="relative"><Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" size={14} /><input disabled aria-label={t('search')} placeholder={t('search')} className="h-10 w-full rounded-sm border border-border bg-background pl-10 pr-3 text-sm" /></div>
@@ -1185,7 +1198,7 @@ export function MessagesPage() {
               ))}
             </div>
           </div>
-          <div className="flex-1 hidden md:flex flex-col bg-background p-8 justify-center items-center">
+          <div className={cn('flex-1 flex-col bg-background p-8 justify-center items-center', isDock ? 'hidden' : 'hidden md:flex')}>
             <MessageSquare className="mb-3 text-muted-foreground" size={32} />
             <span className="text-sm text-muted-foreground font-semibold">{t('loadingMessagesPanel')}</span>
           </div>
@@ -1194,15 +1207,19 @@ export function MessagesPage() {
     }
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-32px)] w-full max-w-[1440px] overflow-hidden border-x border-border bg-background">
+    <div className={cn(
+      'mx-auto flex w-full overflow-hidden bg-background',
+      isDock ? 'h-full' : 'h-[calc(100vh-32px)] max-w-[1440px] border-x border-border',
+    )}>
       {/* Sidebar */}
       <div className={cn(
-        "relative z-20 flex w-full flex-col border-r border-border bg-background md:w-[360px] lg:w-[390px]",
-        selectedConv && "hidden md:flex"
+        'relative z-20 flex w-full flex-col bg-background',
+        isDock ? 'border-r-0' : 'border-r border-border md:w-[360px] lg:w-[390px]',
+        selectedConv && (isDock ? 'hidden' : 'hidden md:flex')
       )}>
         <div className="shrink-0 border-b border-border bg-background px-4 pb-3 pt-4 sm:px-5">
-          <div className="mb-4 hidden items-center justify-between md:flex">
-             <h1 className="text-base font-black tracking-tight text-foreground">{t('messages')}</h1>
+          <div className="mb-4 flex items-center justify-between">
+             <h1 className="text-base font-black tracking-tight text-foreground">{isDock ? (t('conversations') || 'Conversas') : t('messages')}</h1>
              <span className="text-[11px] font-bold text-muted-foreground">{conversations.length}</span>
           </div>
           <div className="relative group">
@@ -1292,9 +1309,12 @@ export function MessagesPage() {
 
       {/* Main Chat Area */}
       <div className={cn(
-        "relative flex h-full flex-1 flex-col bg-background",
-        selectedConv && "fixed inset-0 z-[9999] h-[100dvh] md:relative md:inset-auto md:z-auto md:h-full",
-        !selectedConv && "hidden md:flex"
+        'relative h-full flex-1 flex-col bg-background',
+        isDock
+          ? (selectedConv ? 'flex' : 'hidden')
+          : selectedConv
+            ? 'fixed inset-0 z-[9999] flex h-[100dvh] md:relative md:inset-auto md:z-auto md:h-full'
+            : 'hidden md:flex'
       )}>
         <AnimatePresence mode="wait">
           {selectedConv ? (
@@ -1310,12 +1330,15 @@ export function MessagesPage() {
                   becomes `fixed inset-0` (see above) and this header sits flush against
                   the screen's physical top edge/notch; desktop's `md:relative` parent
                   never needs it, so it's dropped back to plain 68px there. */}
-              <header className="flex h-[calc(68px+env(safe-area-inset-top))] shrink-0 items-center justify-between border-b border-border bg-background px-3 pt-[env(safe-area-inset-top)] sm:px-5 md:h-[68px] md:pt-0">
+              <header className={cn(
+                'flex shrink-0 items-center justify-between border-b border-border bg-background px-3',
+                isDock ? 'h-[60px]' : 'h-[calc(68px+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] sm:px-5 md:h-[68px] md:pt-0',
+              )}>
                 <div className="flex min-w-0 items-center gap-3">
                   <button onClick={() => {
                     setSelectedConv(null);
                     setSearchParams({}, { replace: true });
-                  }} className="rounded-full p-2 text-foreground transition-colors hover:bg-surface-2 md:hidden">
+                  }} className={cn('rounded-full p-2 text-foreground transition-colors hover:bg-surface-2', !isDock && 'md:hidden')}>
                     <ArrowLeft size={20} />
                   </button>
                   <div 
@@ -1402,7 +1425,7 @@ export function MessagesPage() {
                 {/* Messages Area */}
                 <div
                   ref={messagesContainerRef}
-                  className="custom-scrollbar min-h-0 flex-1 overflow-y-auto bg-background px-3 py-4 sm:px-6 lg:px-10"
+                  className={cn('custom-scrollbar min-h-0 flex-1 overflow-y-auto bg-background px-3 py-4', !isDock && 'sm:px-6 lg:px-10')}
                   onClick={() => setActiveMessageActionsId(null)}
                 >
                   {loadingMessages ? (
@@ -1471,7 +1494,8 @@ export function MessagesPage() {
                                 </div>
                               )}
                               <div className={cn(
-                                "group relative flex max-w-[70%] flex-col sm:max-w-[68%] lg:max-w-[62%]",
+                                'group relative flex flex-col',
+                                isDock ? 'max-w-[82%]' : 'max-w-[70%] sm:max-w-[68%] lg:max-w-[62%]',
                                 isMe ? "items-end" : "items-start"
                               )}>
                                 {msg.reply_to_id && (
@@ -1637,7 +1661,7 @@ export function MessagesPage() {
               </div>
 
               {/* Input Area */}
-              <footer className="shrink-0 border-t border-border bg-background px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 sm:px-5">
+              <footer className={cn('shrink-0 border-t border-border bg-background px-3 pt-3', isDock ? 'pb-3' : 'pb-[max(12px,env(safe-area-inset-bottom))] sm:px-5')}>
                 {selectedConv.type === 'user' && messagingBlocked ? (
                   // A block disables the thread SILENTLY for the other party (they see
                   // their own composer as normal — the block contract never notifies
@@ -1698,10 +1722,10 @@ export function MessagesPage() {
                   <button 
                     onClick={() => handleSendMessage()} 
                     disabled={(!newMessage.trim() && !uploadingImage) || loadingMessages} 
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-cta text-cta-foreground transition-all hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto sm:px-5"
+                    className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-cta text-cta-foreground transition-all hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-40', !isDock && 'sm:w-auto sm:px-5')}
                   >
-                    <span className="hidden text-xs font-black sm:inline">{t('send')}</span>
-                    <Send size={16} className="sm:ml-2" />
+                    <span className={cn('text-xs font-black', isDock ? 'hidden' : 'hidden sm:inline')}>{t('send')}</span>
+                    <Send size={16} className={cn(!isDock && 'sm:ml-2')} />
                   </button>
                 </div>
                 </>
