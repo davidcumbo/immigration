@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { MapPin, Briefcase, Star, CheckCircle2, MessageSquare, Calendar, MoreHorizontal, Grid, FileText, StarHalf, X, Clock, DollarSign, Check, PlusCircle, Send, Image as ImageIcon, Loader2, User, Trash2, Shield, Mail, Phone, Bookmark, Share2, Bell, CheckCircle, AlertCircle, AlertTriangle, Edit3, Globe, Zap, Package, Copy, Video, Search, LayoutDashboard, Settings as LucideSettings, Plus, Clapperboard, Megaphone, BarChart3 } from 'lucide-react';
+import { ContactProfileHeader, ContactProfileAction } from './ContactProfileHeader';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, extractYouTubeUrl } from '../lib/utils';
@@ -1366,65 +1367,57 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       animate={{ opacity: 1, scale: 1 }}
       transition={{ type: "spring", stiffness: 260, damping: 20 }}
       className={cn(
-        "min-h-screen bg-background text-foreground overflow-x-hidden overflow-y-auto"
+        "contact-profile-page min-h-screen overflow-x-hidden overflow-y-auto"
       )}
     >
-        <div className="max-w-5xl mx-auto px-1 sm:px-4 lg:px-8 pt-4">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-20">
+        <div className="contact-profile-layout">
+          <div className="contact-profile-columns">
 
             {/* Main profile column */}
-            <main className="lg:col-span-8 min-w-0">
-              {/* The platform keeps its cover, while the information below follows
-                  the compact hierarchy users expect from an Instagram profile. */}
-              {/* Mobile: the cover is full-bleed. `-mx-1 -mt-4` cancel the wrapper's
-                  own `px-1 pt-4` (and the 0.25rem `platform-mobile-card-gutter`
-                  override, which resolves to the same 4px), so it reaches both screen
-                  edges and its top edge meets the fixed 32px navbar with no seam —
-                  hence `border-b` rather than `border-y` under sm. From sm up the
-                  card keeps its full border and radius.
-                  `h-32 md:h-48` is the group banner's height (ChatGroupPage), so every
-                  cover on the platform is the same size. */}
-              <section className="relative -mx-1 -mt-4 h-32 border-b sm:mx-0 sm:mt-0 sm:rounded-sm sm:border md:h-48 overflow-hidden bg-surface-2 border-border">
-                {profile.cover ? (
-                  <img
-                    src={profile.cover}
-                    alt={t('coverAlt')}
-                    className="h-full w-full object-cover"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <div className="h-full w-full bg-surface-2" />
-                )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/20" />
-                {/* The round back button that used to sit at the cover's top-left was
-                    removed at the owner's request, same as on ProfilePage — on mobile
-                    the fixed navbar already carries a back arrow for internal routes. */}
-                {isOwner && (
-                  <button
-                    onClick={handleEdit}
-                    title={t('editProfile') || 'Editar Perfil'}
-                    aria-label={t('editProfile') || 'Editar Perfil'}
-                    className="absolute right-3 top-3 z-20 hidden h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white backdrop-blur-md transition-colors hover:bg-black/75 md:flex"
-                  >
-                    <Edit3 size={19} />
-                  </button>
-                )}
-              </section>
+            <main className="min-w-0">
 
-              <section className="border-b border-border bg-background px-4 pb-0 sm:px-6">
-                <div className="flex items-end gap-4 sm:gap-6">
-                  <div className="relative -mt-10 shrink-0 sm:-mt-12">
-                    <div className="h-24 w-24 overflow-hidden rounded-full border-4 border-background bg-surface-2 sm:h-28 sm:w-28">
-                      <Avatar src={profile.avatar} className="h-full w-full object-cover" />
-                    </div>
-                    {profile.isVerified && (
-                      <span className="absolute bottom-1 right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-accent text-accent-foreground">
-                        <Check size={14} strokeWidth={3} />
-                      </span>
-                    )}
+              <ContactProfileHeader
+                name={profile.name}
+                avatar={profile.avatar}
+                backgroundImage={profile.cover || profile.avatar}
+                verified={profile.isVerified}
+                subtitle={translateValue(profile.categories[0]) || t('specialist')}
+                backLabel={t('back') || 'Voltar'}
+                optionsLabel={t('userOptions') || 'Opções'}
+                onBack={() => navigate(-1)}
+                options={<>
+                  {isOwner && <>
+                    <button type="button" onClick={handleEdit}><Edit3 size={18} />{t('editProfile') || 'Editar perfil'}</button>
+                    <button type="button" disabled={isDeactivated} onClick={() => navigate('/dashboard')}><LayoutDashboard size={18} />{t('hubOpenHub') || 'Hub Profissional'}</button>
+                    <button type="button" onClick={() => setActiveTab('appointments')}><Calendar size={18} />{t('appointments')}</button>
+                  </>}
+                  <button type="button" onClick={() => setActiveTab('reviews')}><Star size={18} />{t('reviewsLabel')}</button>
+                  <button type="button" onClick={() => setActiveSharePostId('profile')}><Share2 size={18} />{t('share')}</button>
+                </>}
+                actions={<>
+                  {isOwner ? <>
+                    <ContactProfileAction icon={<PlusCircle />} label={t('createPost') || 'Nova publicação'} onClick={() => setShowCreatePost(true)} />
+                    <ContactProfileAction icon={<LayoutDashboard />} label={t('hubOpenHub') || 'Hub Profissional'} disabled={isDeactivated} onClick={() => navigate('/dashboard')} />
+                  </> : <>
+                    <ContactProfileAction icon={<MessageSquare />} label={t('message')} onClick={() => setShowContactModal(true)} />
+                    <ContactProfileAction icon={<Calendar />} label={t('bookNow')} onClick={() => handleBookClick()} />
+                  </>}
+                  <ContactProfileAction icon={<Briefcase />} label={t('services')} onClick={() => setActiveTab('services')} />
+                  <ContactProfileAction icon={<Share2 />} label={t('share')} onClick={() => setActiveSharePostId('profile')} />
+                </>}
+              >
+                <div className="flex justify-center">
+                  <FollowBusinessButton businessId={profile.id} isOwner={isOwner} showCount={false} onCountChange={setFollowerCount} />
+                </div>
+                {(profile.bio || profile.location || profile.phone || profile.email) && (
+                  <div className="contact-profile-card">
+                    {profile.bio && <div><span className="contact-profile-card-label">{t('about') || 'Sobre'}</span><p className="whitespace-pre-line">{profile.bio}</p></div>}
+                    {profile.phone && <div className="contact-profile-row"><Phone size={20} /><div><span className="contact-profile-card-label">{t('phone') || 'Telefone'}</span><p>{profile.phone}</p></div></div>}
+                    {profile.email && <div className="contact-profile-row"><Mail size={20} /><div><span className="contact-profile-card-label">Email</span><p>{profile.email}</p></div></div>}
+                    {profile.location && <div className="contact-profile-row"><MapPin size={20} /><div><span className="contact-profile-card-label">{t('location') || 'Localização'}</span><p>{profile.location}</p></div></div>}
                   </div>
-
-                  <div className="grid min-w-0 flex-1 grid-cols-4 gap-x-1 pb-2 text-center sm:gap-x-2 sm:pb-6">
+                )}
+                <div className="contact-profile-card contact-profile-metrics contact-profile-metrics-business">
                     <button onClick={() => setActiveTab('posts')} className="min-w-0 px-1 py-2 transition-opacity hover:opacity-75">
                       <span className="block text-base font-bold text-foreground">{posts.length}</span>
                       <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('profilePostsMetric') || 'Posts'}</span>
@@ -1442,88 +1435,18 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('reviewsLabel')}</span>
                     </button>
                   </div>
-                </div>
+              </ContactProfileHeader>
+              <AnimatePresence>
+                {activeSharePostId === 'profile' && <ShareMenu url={window.location.href} title={profile.name} onClose={() => setActiveSharePostId(null)} />}
+              </AnimatePresence>
 
-                <div className="pt-3">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <h1 className="truncate text-lg font-bold leading-none text-foreground sm:text-xl">{profile.name}</h1>
-                  </div>
-                  <p className="-mt-4 text-sm font-medium leading-none text-muted-foreground">
-                    {translateValue(profile.categories[0]) || t('specialist')}
-                  </p>
-                  {profile.bio && (
-                    <p className="mt-0 max-w-2xl whitespace-pre-line text-sm font-normal leading-5 text-foreground">
-                      {profile.bio}
-                    </p>
-                  )}
-                  {profile.location && (
-                    <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                      <MapPin size={13} className="text-accent" />
-                      {profile.location}
-                    </p>
-                  )}
-                </div>
-
-                <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                  {!isOwner ? (
-                    <>
-                      {/* Icon-only on mobile — "just the symbol", the same fixed h-9 w-10
-                          shape as the Share/Message icon buttons rather than a flex-1 pill,
-                          so it takes no more room than any other icon button and never
-                          crowds Acompanhar/Share off the row. Text + normal pill shape
-                          return from sm up. */}
-                      <button
-                        onClick={() => handleBookClick()}
-                        aria-label={t('bookNow')}
-                        className="flex h-9 w-10 shrink-0 items-center justify-center rounded-sm bg-cta text-cta-foreground transition-colors hover:bg-cta-hover sm:h-auto sm:w-auto sm:min-w-[132px] sm:flex-none sm:gap-1.5 sm:px-4 sm:py-2 sm:text-xs sm:font-black"
-                      >
-                        <Calendar size={17} className="shrink-0 sm:hidden" />
-                        <span className="hidden sm:inline">{t('bookNow')}</span>
-                      </button>
-                      <FollowBusinessButton businessId={profile.id} showCount={false} onCountChange={setFollowerCount} className="min-w-0 flex-1 sm:flex-none" />
-                      {/* True mobile already has a Send icon for this in the page header
-                          (Navigation.tsx, viewedSpecialistId branch) — this stays only for
-                          the md-lg gap where that header icon is hidden, same fix as
-                          ProfilePage's own Mensagem button. */}
-                      <button
-                        onClick={() => setShowContactModal(true)}
-                        aria-label={t('message')}
-                        className="hidden h-9 w-10 items-center justify-center rounded-sm border border-border bg-surface-2 text-foreground transition-colors hover:bg-border md:flex lg:hidden"
-                      >
-                        <MessageSquare size={17} />
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        onClick={() => navigate('/dashboard')}
-                        className="min-w-[150px] flex-1 rounded-sm bg-cta px-4 py-2 text-xs font-black text-cta-foreground transition-colors hover:bg-cta-hover sm:flex-none"
-                      >
-                        {t('hubOpenHub') || 'Hub Profissional'}
-                      </button>
-
-                      <FollowBusinessButton businessId={profile.id} isOwner showCount={false} onCountChange={setFollowerCount} />
-                    </>
-                  )}
-                  <button
-                    onClick={() => setActiveSharePostId(activeSharePostId === 'profile' ? null : 'profile')}
-                    aria-label={t('share')}
-                    className="relative flex h-9 w-10 items-center justify-center rounded-sm border border-border bg-surface-2 text-foreground transition-colors hover:bg-border"
-                  >
-                    <Share2 size={17} />
-                    <AnimatePresence>
-                      {activeSharePostId === 'profile' && (
-                        <ShareMenu url={window.location.href} title={profile.name} onClose={() => setActiveSharePostId(null)} />
-                      )}
-                    </AnimatePresence>
-                  </button>
-                </div>
-
-                <nav aria-label={t('profileNavigation') || 'Conteúdo do especialista'} className="mt-5 border-t border-border">
+                              <nav aria-label={t('profileNavigation') || 'Conteúdo do especialista'} className="contact-profile-tabs">
                   <div className="flex items-center overflow-x-auto scrollbar-hide">
                     {(['posts', 'shorts', 'services', ...((interactiveMenu || activeTab === 'menu') ? ['menu'] : []), 'reviews', ...(isOwner ? ['appointments'] : [])] as const).map((tab) => (
                       <button
                         key={tab}
+                        aria-label={tab === 'reviews' ? t('reviewsLabel') : t(tab)}
+                        aria-current={activeTab === tab ? 'page' : undefined}
                         onClick={() => setActiveTab(tab as any)}
                         className={cn(
                           "relative flex min-w-[64px] flex-1 shrink-0 items-center justify-center gap-1.5 px-2 py-3 text-xs font-semibold transition-colors sm:gap-2",
@@ -1540,12 +1463,11 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         {tab === 'appointments' && (businessNotifications.some(n => !n.is_read) || bookings.some(b => b.status === 'pending')) && (
                           <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-accent" />
                         )}
-                        {activeTab === tab && <span className="absolute inset-x-0 bottom-0 h-0.5 bg-accent" />}
+
                       </button>
                     ))}
                   </div>
                 </nav>
-              </section>
               {/* Dynamic Content Area inside Left Column */}
               <div className="mt-6">
                 <AnimatePresence mode="wait">
@@ -1905,7 +1827,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
         </main> {/* Main profile column */}
 
         {/* Right Column: Sidebar Details & Suggestions (4 cols) */}
-        <aside className="hidden lg:col-span-4 lg:block lg:self-start lg:sticky lg:top-4 space-y-4">
+        <aside className="contact-profile-sidebar hidden lg:block lg:self-start lg:sticky lg:top-4 space-y-4">
           {/* Intro/About Card */}
           <div className="bg-surface border border-border rounded-sm p-6">
             <div className="mb-4 flex items-center justify-between gap-3">
@@ -2782,6 +2704,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     <ImageUpload 
                       label={t('businessCoverLabel')}
                       bucket="business_profile_images"
+                      preset="story"
                       onUpload={(url) => setEditForm({ ...editForm, cover_url: url })}
                     />
 

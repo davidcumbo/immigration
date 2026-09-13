@@ -394,12 +394,16 @@ function Layout({ children }: { children: React.ReactNode }) {
   // stays available exactly as before, just floating over the video instead of
   // beside a shrunk box.
   const isShortsRoute = location.pathname.startsWith('/shorts');
+  const isContactProfileRoute =
+    location.pathname === '/profile' ||
+    /^\/profile\/[^/]+$/.test(location.pathname) ||
+    /^\/specialists\/[^/]+$/.test(location.pathname);
 
   return (
     <div className="min-h-screen bg-background relative overflow-x-clip">
       <div className="relative z-10 flex flex-col min-h-screen">
         {!hideNavbar && (
-          <div className={cn(isChatOpenOnMobile ? "hidden md:block" : "block")}>
+          <div className={cn((isChatOpenOnMobile || isContactProfileRoute) ? "hidden md:block" : "block")}>
             <Navbar onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
           </div>
         )}
@@ -414,7 +418,8 @@ function Layout({ children }: { children: React.ReactNode }) {
           location.pathname !== '/admin' && !isShortsRoute && "pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0",
           "flex-grow relative transition-all duration-300",
           // Matches Navbar's own fixed height (h-[2rem+inset]) — same reasoning.
-          !isChatOpenOnMobile && !hideNavbar && !isShortsRoute && "pt-[calc(2rem+env(safe-area-inset-top))]",
+          !isChatOpenOnMobile && !hideNavbar && !isShortsRoute && !isContactProfileRoute && "pt-[calc(2rem+env(safe-area-inset-top))]",
+          isContactProfileRoute && !hideNavbar && !isShortsRoute && "pt-0 md:pt-[calc(2rem+env(safe-area-inset-top))]",
           (isChatOpenOnMobile || hideNavbar || isShortsRoute) && "pt-0"
         )}>
           <div className={cn(location.pathname !== '/admin' && "max-w-screen-2xl mx-auto w-full")}>
@@ -424,7 +429,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </main>
         {!isAuthPage && location.pathname !== '/admin' && (
-          <div className={cn(isChatOpenOnMobile ? "hidden md:block" : "block")}>
+          <div className={cn((isChatOpenOnMobile || isContactProfileRoute) ? "hidden md:block" : "block")}>
             <BottomNav onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
           </div>
         )}

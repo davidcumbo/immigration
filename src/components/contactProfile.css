@@ -1,0 +1,504 @@
+/* iOS Contacts-inspired glass profile. Scoped to the two profile routes. */
+.contact-profile-page {
+  --theme-background: transparent;
+  --theme-surface: rgba(112, 112, 114, 0.30);
+  --theme-surface-2: rgba(96, 96, 98, 0.24);
+  --theme-foreground: #ffffff;
+  --theme-muted-foreground: #d7dadc;
+  --theme-border: rgba(255, 255, 255, 0.16);
+  --color-background: transparent;
+  --color-surface: rgba(112, 112, 114, 0.30);
+  --color-surface-2: rgba(96, 96, 98, 0.24);
+  --color-foreground: #ffffff;
+  --color-muted-foreground: #d7dadc;
+  --color-border: rgba(255, 255, 255, 0.16);
+  --color-cta: #1d9bf0;
+  --color-cta-hover: #1a8cd8;
+  --color-cta-foreground: #000000;
+  --glass-bg-subtle: rgba(255, 255, 255, 0.12);
+  --glass-bg-regular: rgba(110, 110, 112, 0.28);
+  --glass-bg-prominent: rgba(5, 5, 6, 0.72);
+  --glass-border-subtle: rgba(255, 255, 255, 0.14);
+  --glass-border-light: rgba(255, 255, 255, 0.28);
+  --glass-blur-regular: 24px;
+  --glass-blur-prominent: 30px;
+  --glass-saturation: 150%;
+  --glass-shadow: 0 10px 35px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --profile-card-radius: 12px;
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  color-scheme: dark;
+  color: #ffffff;
+  background: #000000;
+}
+:root[data-theme="light"] .contact-profile-page {
+  background: #ffffff;
+}
+.contact-profile-page::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: transparent;
+}
+#root .contact-profile-page,
+#root .contact-profile-page :where(h1, h2, h3, h4, p, span, button, a, input, textarea, select) {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif !important;
+}
+.contact-profile-layout {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: max(18px, env(safe-area-inset-top)) 20px calc(112px + env(safe-area-inset-bottom));
+}
+.contact-profile-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+}
+.contact-profile-columns > main { position: relative; isolation: isolate; min-width: 0; }
+.contact-profile-header { display: contents; }
+.contact-profile-poster {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: var(--contact-poster-left, 0px);
+  z-index: -2;
+  width: var(--contact-poster-width, 100vw);
+  overflow: hidden;
+  pointer-events: none;
+  background: transparent;
+}
+.contact-profile-poster img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+.contact-profile-poster::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(8, 8, 8, 0.03) 0%, rgba(8, 8, 8, 0.12) 38%, rgba(6, 6, 6, 0.58) 100%),
+    linear-gradient(90deg, rgba(8, 8, 8, 0.16), transparent 25%, transparent 75%, rgba(8, 8, 8, 0.16));
+}
+.contact-profile-header--poster .contact-profile-identity h1 {
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.42);
+}
+.contact-profile-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -14px 54px;
+  padding: max(10px, env(safe-area-inset-top)) 14px 10px;
+  background: linear-gradient(90deg, transparent, rgba(124, 135, 151, 0.22) 18%, rgba(124, 135, 151, 0.22) 82%, transparent);
+  backdrop-filter: blur(20px) saturate(120%);
+  -webkit-backdrop-filter: blur(20px) saturate(120%);
+}
+#root .contact-profile-control {
+  width: 58px;
+  height: 58px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(220, 240, 255, 0.66);
+  border-radius: 999px;
+  color: #ffffff;
+  background: linear-gradient(145deg, rgba(24, 24, 26, 0.82), rgba(3, 3, 4, 0.68));
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.38), 0 8px 24px rgba(0, 0, 0, 0.26);
+  backdrop-filter: blur(22px) saturate(125%);
+  -webkit-backdrop-filter: blur(22px) saturate(125%);
+}
+.contact-profile-options { position: relative; z-index: 45; }
+.contact-profile-options-panel {
+  position: absolute;
+  right: 0;
+  top: 68px;
+  width: min(290px, calc(100vw - 40px));
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: var(--profile-card-radius);
+  background: var(--glass-bg-prominent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 18px 42px rgba(0, 0, 20, 0.38);
+  backdrop-filter: blur(30px) saturate(135%);
+  -webkit-backdrop-filter: blur(30px) saturate(135%);
+}
+#root .contact-profile-options-panel > :is(button, a) {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 12px;
+  border-radius: 16px;
+  color: #ffffff;
+  font-size: 14px;
+  text-align: left;
+}
+.contact-profile-options-panel > :is(button, a):hover { background: rgba(255, 255, 255, 0.12); }
+.contact-profile-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.contact-profile-avatar {
+  position: relative;
+  width: clamp(190px, 49vw, 260px);
+  height: clamp(190px, 49vw, 260px);
+  padding: 5px;
+  border: 1px solid rgba(229, 241, 255, 0.48);
+  border-radius: 50%;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.27), rgba(15, 15, 16, 0.30));
+  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.28), 0 8px 18px rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+.contact-profile-avatar > div { background: rgba(108, 108, 110, 0.44); }
+.contact-profile-avatar > div > svg {
+  width: 68%;
+  height: 68%;
+  color: #ffffff;
+  fill: #ffffff;
+  stroke-width: 0;
+}
+.contact-profile-verified {
+  position: absolute;
+  right: 13px;
+  bottom: 13px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 3px solid rgba(18, 18, 18, 0.88);
+  border-radius: 50%;
+  background: #1d9bf0;
+  color: #000000;
+}
+#root .contact-profile-identity h1 {
+  max-width: 100%;
+  margin: 24px 0 0;
+  font-size: clamp(30px, 7vw, 42px);
+  line-height: 1.08;
+  font-weight: 800;
+  letter-spacing: -1.2px;
+  overflow-wrap: anywhere;
+}
+.contact-profile-subtitle {
+  max-width: min(100%, 560px);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.contact-profile-actions {
+  position: sticky;
+  top: calc(78px + env(safe-area-inset-top));
+  z-index: 55;
+  display: flex;
+  justify-content: center;
+  width: calc(100% + 28px);
+  gap: clamp(8px, 2vw, 20px);
+  margin: 30px -14px 22px;
+  padding: 12px 14px 14px;
+  border-radius: var(--profile-card-radius);
+  background: linear-gradient(90deg, transparent, rgba(5, 5, 6, 0.40) 14%, rgba(5, 5, 6, 0.40) 86%, transparent);
+  backdrop-filter: blur(24px) saturate(125%);
+  -webkit-backdrop-filter: blur(24px) saturate(125%);
+}
+#root .contact-profile-action {
+  flex: 1 1 0;
+  max-width: 86px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 9px;
+  padding: 0;
+  color: #ffffff;
+  background: transparent;
+}
+.contact-profile-action-icon {
+  width: clamp(60px, 17vw, 78px);
+  height: clamp(60px, 17vw, 78px);
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.15), transparent 37%),
+    linear-gradient(145deg, rgba(22, 22, 24, 0.86), rgba(2, 2, 3, 0.74));
+  box-shadow:
+    inset 2px 2px 2px rgba(255, 255, 255, 0.13),
+    inset -3px -4px 7px rgba(0, 0, 0, 0.38),
+    0 7px 16px rgba(0, 0, 0, 0.30);
+  backdrop-filter: blur(20px) saturate(125%);
+  -webkit-backdrop-filter: blur(20px) saturate(125%);
+  transition: background 150ms, transform 150ms;
+}
+.contact-profile-action-icon svg {
+  width: 28px;
+  height: 28px;
+  color: rgba(215, 218, 220, 0.76);
+  fill: rgba(215, 218, 220, 0.16);
+  stroke-width: 2.35;
+  filter: drop-shadow(-1px -1px 0 rgba(255, 255, 255, 0.18)) drop-shadow(1px 2px 1px rgba(0, 0, 0, 0.38));
+}
+.contact-profile-action-label {
+  width: 100%;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.contact-profile-action:hover .contact-profile-action-icon,
+.contact-profile-control:hover { background: rgba(20, 20, 22, 0.86); }
+.contact-profile-action:active .contact-profile-action-icon { transform: scale(0.94); }
+.contact-profile-action:disabled { opacity: 0.42; cursor: not-allowed; }
+#root .contact-profile-page :is(button, a):focus-visible {
+  outline: 2px solid #1d9bf0;
+  outline-offset: 4px;
+}
+.contact-profile-details {
+  display: grid;
+  gap: 28px;
+}
+.contact-profile-card {
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: var(--profile-card-radius);
+  color: #ffffff;
+  background: var(--glass-bg-regular);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(var(--glass-blur-regular)) saturate(var(--glass-saturation));
+  -webkit-backdrop-filter: blur(var(--glass-blur-regular)) saturate(var(--glass-saturation));
+  overflow-wrap: anywhere;
+}
+.contact-profile-card p { margin: 0; line-height: 1.5; }
+#root .contact-profile-columns > main .bg-surface {
+  border-color: var(--glass-border-subtle) !important;
+  background: var(--glass-bg-regular) !important;
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(var(--glass-blur-regular)) saturate(var(--glass-saturation));
+  -webkit-backdrop-filter: blur(var(--glass-blur-regular)) saturate(var(--glass-saturation));
+}
+#root .contact-profile-columns > main .bg-surface-2 {
+  background: rgba(255, 255, 255, 0.10) !important;
+}
+.contact-profile-card-label {
+  display: block;
+  margin-bottom: 6px;
+  color: #d7dadc;
+  font-size: 14px;
+  font-weight: 700;
+}
+.contact-profile-card > * + .contact-profile-row {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.20);
+}
+.contact-profile-row {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.contact-profile-row > svg { flex-shrink: 0; color: rgba(255, 255, 255, 0.86); }
+.contact-profile-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  text-align: center;
+}
+.contact-profile-metrics-business { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#root .contact-profile-metrics > :is(button, div) { min-width: 0; padding: 8px 2px; }
+.contact-profile-metrics span { white-space: normal; overflow-wrap: anywhere; }
+.contact-profile-cover {
+  position: relative;
+  height: 150px;
+  margin-top: 28px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: var(--profile-card-radius);
+  background: rgba(8, 8, 9, 0.58);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+}
+.contact-profile-tabs {
+  position: fixed;
+  left: 50%;
+  width: calc(100% - 28px);
+  transform: translateX(-50%);
+  z-index: 35;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  max-width: 680px;
+  margin: 28px auto 0;
+  padding: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  border-radius: 36px;
+  background: var(--glass-bg-prominent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.17), 0 14px 34px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(30px) saturate(140%);
+  -webkit-backdrop-filter: blur(30px) saturate(140%);
+}
+.contact-profile-tabs > div {
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.contact-profile-tabs > div::-webkit-scrollbar { display: none; }
+#root .contact-profile-tabs button {
+  flex: 1 0 68px;
+  min-width: 0;
+  min-height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 8px;
+  border-radius: 29px;
+  color: rgba(255, 255, 255, 0.84);
+  background: transparent;
+  box-shadow: none;
+  font-size: 11px;
+  line-height: 1.15;
+}
+#root .contact-profile-tabs button[aria-current="page"] {
+  color: #000000;
+  font-weight: 800;
+  background: #1d9bf0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38);
+}
+.contact-profile-tabs button > span { display: inline; }
+#root .contact-profile-header .bg-cta {
+  border-radius: 999px;
+  font-weight: 800;
+}
+@media (max-width: 767px) {
+  .contact-profile-poster { left: 0; width: 100vw; }
+}
+@media (min-width: 768px) {
+  .contact-profile-poster { top: calc(2rem + env(safe-area-inset-top)); }
+  .contact-profile-toolbar { top: calc(2rem + env(safe-area-inset-top)); }
+  .contact-profile-actions { top: calc(108px + env(safe-area-inset-top)); }
+  .contact-profile-tabs { position: static; width: auto; transform: none; }
+}
+@media (min-width: 1024px) {
+  .contact-profile-layout { max-width: 1152px; padding: 32px 32px 84px; }
+  .contact-profile-sidebar {
+    color-scheme: dark;
+    --theme-background: #000000;
+    --theme-surface: #131315;
+    --theme-surface-2: #272729;
+    --theme-input: #0a0a0b;
+    --theme-border: #34353a;
+    --theme-foreground: #ffffff;
+    --theme-muted-foreground: #9a9ca3;
+    --color-background: var(--theme-background);
+    --color-surface: var(--theme-surface);
+    --color-surface-2: var(--theme-surface-2);
+    --color-input: var(--theme-input);
+    --color-border: var(--theme-border);
+    --color-foreground: var(--theme-foreground);
+    --color-muted-foreground: var(--theme-muted-foreground);
+  }
+  #root .contact-profile-sidebar,
+  #root .contact-profile-sidebar :where(h1, h2, h3, h4, p, span, button, a, input, textarea, select) {
+    font-family: "Newsreader", ui-serif, Georgia, serif !important;
+  }
+  .contact-profile-columns { grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 24px; }
+  .contact-profile-columns > main { width: 100%; max-width: 640px; justify-self: center; }
+  .contact-profile-actions { width: 100%; margin-right: 0; margin-left: 0; }
+  .contact-profile-toolbar { margin-right: 0; margin-bottom: 40px; margin-left: 0; }
+}
+:root[data-theme="light"] .contact-profile-sidebar {
+  color-scheme: light;
+  --theme-background: var(--paper-canvas);
+  --theme-surface: var(--paper-sheet);
+  --theme-surface-2: var(--paper-soft);
+  --theme-input: #ffffff;
+  --theme-border: var(--paper-border);
+  --theme-foreground: var(--paper-ink);
+  --theme-muted-foreground: var(--paper-muted);
+}
+@media (max-width: 420px) {
+  .contact-profile-layout { padding-inline: 14px; }
+  .contact-profile-toolbar { margin-bottom: 42px; }
+  .contact-profile-card { padding: 21px; }
+  .contact-profile-details { gap: 22px; }
+}
+@media (max-width: 350px) {
+  .contact-profile-action-label { font-size: 11px; }
+  .contact-profile-action-icon { width: 56px; height: 56px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .contact-profile-action-icon { transition: none; }
+}
+
+
+/* Shared material utilities for profile surfaces and future HIMMIH reuse. */
+.glass-subtle {
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border-light);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+}
+.glass-regular {
+  background: var(--glass-bg-regular);
+  border: 1px solid var(--glass-border-subtle);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(var(--glass-blur-regular)) saturate(var(--glass-saturation));
+  -webkit-backdrop-filter: blur(var(--glass-blur-regular)) saturate(var(--glass-saturation));
+}
+.glass-prominent,
+.glass-navigation {
+  background: var(--glass-bg-prominent);
+  border: 1px solid var(--glass-border-subtle);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(var(--glass-blur-prominent)) saturate(var(--glass-saturation));
+  -webkit-backdrop-filter: blur(var(--glass-blur-prominent)) saturate(var(--glass-saturation));
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .contact-profile-card,
+  .contact-profile-options-panel,
+  .contact-profile-tabs,
+  .contact-profile-toolbar,
+  .contact-profile-actions,
+  .glass-subtle,
+  .glass-regular,
+  .glass-prominent,
+  .glass-navigation {
+    background: rgba(35, 40, 42, 0.90);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .contact-profile-card,
+  .contact-profile-options-panel,
+  .contact-profile-tabs,
+  .contact-profile-toolbar,
+  .contact-profile-actions,
+  .glass-subtle,
+  .glass-regular,
+  .glass-prominent,
+  .glass-navigation {
+    background: rgba(35, 40, 42, 0.92);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

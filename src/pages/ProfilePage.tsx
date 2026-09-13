@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, Shield, MoreHorizontal, Copy, Check, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe, BarChart3 } from 'lucide-react';
+import { ContactProfileHeader, ContactProfileAction } from '../components/ContactProfileHeader';
 import { Avatar } from '../components/Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
@@ -1176,29 +1177,103 @@ export function ProfilePage() {
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ type: "spring", stiffness: 260, damping: 20 }}
-      className="min-h-screen bg-background text-foreground overflow-y-auto overflow-x-hidden"
+      className="contact-profile-page min-h-screen overflow-y-auto overflow-x-hidden"
     >
-      <div className="max-w-5xl mx-auto px-1 sm:px-4 lg:px-8 pt-4">
+      <div className="contact-profile-layout">
         {/* Main Content (Split Layout starting from top) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-20">
+        <div className="contact-profile-columns">
 
           {/* Main profile column. Same shell as the specialist page
               (BusinessPage.tsx): cover, identity block, tabs, content — so both
               profiles read identically. */}
-          <main className="lg:col-span-8 min-w-0">
-            {/* Cover publicity slideshow. Driven by the platform's own
-                PostCarousel rather than a bespoke fader, so it inherits swipe,
-                dot indicators, arrows and keyboard nav — and stays consistent
-                with the carousels in the feed. The timer above just moves the
-                controlled index; the carousel animates the transition. */}
-            {/* Mobile: full-bleed, same as the specialist page (BusinessPage.tsx).
-                `-mx-1 -mt-4` cancel the wrapper's `px-1 pt-4`, so the cover reaches
-                both screen edges and its top meets the fixed 32px navbar with no
-                seam — hence `border-b` instead of `border-y` under sm.
-                `h-32 md:h-48` is the group banner's height (ChatGroupPage), so every
-                cover on the platform is the same size. */}
-            <section
-              className="relative -mx-1 -mt-4 h-32 border-b sm:mx-0 sm:mt-0 sm:rounded-sm sm:border md:h-48 overflow-hidden bg-surface-2 border-border"
+          <main className="min-w-0">
+
+            <ContactProfileHeader
+              name={profile.full_name || 'Utilizador'}
+              avatar={profile.avatar_url}
+              backgroundImage={profile.avatar_url}
+              verified={profile.role === 'admin'}
+              backLabel={t('back') || 'Voltar'}
+              optionsLabel={t('userOptions') || 'Opções'}
+              onBack={() => navigate(-1)}
+              subtitle={<>                {(profile.platform_role === 'leader' || profile.platform_role === 'coordinator') ? (
+                  isOwnProfile ? (
+                    <button
+                      type="button"
+                      onClick={() => navigate('/community-management')}
+                      title={t('communityManagement')}
+                      className="text-sm text-muted-foreground"
+                    >
+                      {profile.platform_role === 'leader'
+                        ? `${t('officialNationalLeaderBadge')}${profile.leadership_country?.name ? ` — ${profile.leadership_country.name}` : ''}`
+                        : `${t('officialCoordinatorBadge')}${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).length ? ` — ${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).join(', ')}` : ''}`}
+                    </button>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      {profile.platform_role === 'leader'
+                        ? `${t('officialNationalLeaderBadge')}${profile.leadership_country?.name ? ` — ${profile.leadership_country.name}` : ''}`
+                        : `${t('officialCoordinatorBadge')}${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).length ? ` — ${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).join(', ')}` : ''}`}
+                    </p>
+                  )
+                ) : profile.profession ? (
+                  <p className="text-sm text-muted-foreground">{profile.profession}</p>
+                ) : null}</>}
+              options={<>
+                {isOwnProfile ? <>
+                  <button type="button" onClick={() => navigate('/settings')}><Edit3 size={18} />{t('editProfile') || 'Editar perfil'}</button>
+                  <button type="button" onClick={() => setActiveTab('reservations')}><Ticket size={18} />{t('reservations') || 'Reservas'}</button>
+                  <button type="button" onClick={() => setActiveTab('saved')}><Bookmark size={18} />{t('saved') || 'Salvos'}</button>
+                </> : (
+                  <button type="button" onClick={() => setShowUserActions(true)}><Shield size={18} />{t('userOptions') || 'Opções'}</button>
+                )}
+                <button type="button" onClick={() => setActiveTab('about')}><User size={18} />{t('about') || 'Sobre'}</button>
+                <button type="button" onClick={() => setShowProfileShare(true)}><Share2 size={18} />{t('share') || 'Partilhar'}</button>
+              </>}
+              actions={<>
+                {isOwnProfile ? <>
+                  <ContactProfileAction icon={<PlusCircle />} label={t('createPost') || 'Nova publicação'} onClick={() => setShowCreatePost(true)} />
+                  <ContactProfileAction icon={<Compass />} label={t('journey') || 'Jornada'} onClick={() => setActiveTab('journey')} />
+                  <ContactProfileAction icon={<Bookmark />} label={t('saved') || 'Salvos'} onClick={() => setActiveTab('saved')} />
+                </> : <>
+                  <ContactProfileAction icon={<MessageCircle />} label={t('message') || 'Mensagem'} onClick={() => openMessages(navigate, `/messages?type=user&id=${profile.id}`)} />
+                  <ContactProfileAction icon={<Users />} label={t('companions') || 'Companheiros'} onClick={() => setCompanionsSheet('companions')} />
+                  <ContactProfileAction icon={<Compass />} label={t('journey') || 'Jornada'} onClick={() => setActiveTab('journey')} />
+                </>}
+                <ContactProfileAction icon={<Share2 />} label={t('share') || 'Partilhar'} onClick={() => setShowProfileShare(true)} />
+              </>}
+            >
+              {!isOwnProfile && <div className="flex justify-center"><AccompanyButton userId={profile.id} userName={profile.full_name} surface="profile" /></div>}
+              {(profile.bio || profile.current_city || profile.country) && (
+                <div className="contact-profile-card">
+                  {profile.bio && <div><span className="contact-profile-card-label">{t('about') || 'Sobre'}</span><p className="whitespace-pre-line">{profile.bio}</p></div>}
+                  {(profile.current_city || profile.country) && <div className="contact-profile-row"><MapPin size={20} /><div><span className="contact-profile-card-label">{t('location') || 'Localização'}</span><p>{[profile.current_city, profile.country].filter(Boolean).join(', ')}</p></div></div>}
+                </div>
+              )}
+              <div className="contact-profile-card contact-profile-metrics">
+                  <button type="button" onClick={() => setActiveTab('posts')} className="min-w-0 px-1 py-2 transition-opacity hover:opacity-75">
+                    <span className="block text-base font-bold text-foreground">{userPosts?.length || 0}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('profilePostsMetric') || 'Posts'}</span>
+                  </button>
+                  <button type="button" onClick={() => setCompanionsSheet('accompanying')} className="min-w-0 px-1 py-2 transition-opacity hover:opacity-75">
+                    <span className="block text-base font-bold text-foreground">{accompanyRel.accompanyingCount ?? 0}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('accompanying') || 'Acompanhando'}</span>
+                  </button>
+                  <button type="button" onClick={() => setCompanionsSheet('companions')} className="min-w-0 px-1 py-2 transition-opacity hover:opacity-75">
+                    <span className="block text-base font-bold text-foreground">{accompanyRel.companionCount ?? 0}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('companions') || 'Companheiros'}</span>
+                  </button>
+                </div>
+              {((profile.community_visas || 0) > 0 || (communityStats?.eventsAttended || 0) > 0) && (
+                <button type="button" onClick={() => isOwnProfile && navigate('/profile/community')} disabled={!isOwnProfile} className="contact-profile-card flex items-center justify-center gap-3 text-sm font-bold">
+                  <Users size={20} />{t('inPersonCommunityMember') || 'Membro da Comunidade Presencial'}
+                </button>
+              )}
+            </ContactProfileHeader>
+            <AnimatePresence>
+              {showProfileShare && <ShareMenu url={window.location.href} title={profile.full_name || 'Utilizador'} onClose={() => setShowProfileShare(false)} />}
+            </AnimatePresence>
+            {coverSlides.length > 0 && (<>            <section
+              className="contact-profile-cover"
               onMouseEnter={() => setIsAdPaused(true)}
               onMouseLeave={() => setIsAdPaused(false)}
               onFocusCapture={() => setIsAdPaused(true)}
@@ -1262,191 +1337,10 @@ export function ProfilePage() {
                 </PostCarousel>
               )}
 
-              {/* Cover chrome, trimmed at the owner's request and matching the
-                  specialist page: the bottom-right slide label ("Patrocinado" /
-                  "Eventos") and the round back button on the left are both gone, so
-                  all that remains is the carousel indicator and the owner's edit
-                  shortcut below. On mobile the fixed navbar already carries a back
-                  arrow for internal routes. */}
-              {isOwnProfile && (
-                <button
-                  onClick={() => navigate('/settings')}
-                  title={t('editProfile') || 'Editar perfil'}
-                  aria-label={t('editProfile') || 'Editar perfil'}
-                  className="absolute right-3 top-3 z-30 hidden h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white backdrop-blur-md transition-colors hover:bg-black/75 md:flex"
-                >
-                  <Edit3 size={19} />
-                </button>
-              )}
-
-            </section>
-
-            {/* Instagram-inspired identity: avatar, real profile metrics, bio and actions. */}
-            <section className="border-b border-border bg-background px-4 pb-0 sm:px-6">
-              <div className="flex items-end gap-4 sm:gap-6">
-                <div className="relative -mt-10 shrink-0 sm:-mt-12">
-                  <div className="h-24 w-24 overflow-hidden rounded-full border-4 border-background bg-surface-2 sm:h-28 sm:w-28">
-                    <Avatar src={profile.avatar_url} className="h-full w-full object-cover" />
-                  </div>
-                  {profile.role === 'admin' && (
-                    <span className="absolute bottom-1 right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-accent text-accent-foreground">
-                      <Check size={14} strokeWidth={3} />
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid min-w-0 flex-1 grid-cols-3 gap-x-1 pb-2 text-center sm:gap-x-2 sm:pb-6">
-                  <button type="button" onClick={() => setActiveTab('posts')} className="min-w-0 px-1 py-2 transition-opacity hover:opacity-75">
-                    <span className="block text-base font-bold text-foreground">{userPosts?.length || 0}</span>
-                    <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('profilePostsMetric') || 'Posts'}</span>
-                  </button>
-                  <button type="button" onClick={() => setCompanionsSheet('accompanying')} className="min-w-0 px-1 py-2 transition-opacity hover:opacity-75">
-                    <span className="block text-base font-bold text-foreground">{accompanyRel.accompanyingCount ?? 0}</span>
-                    <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('accompanying') || 'Acompanhando'}</span>
-                  </button>
-                  <button type="button" onClick={() => setCompanionsSheet('companions')} className="min-w-0 px-1 py-2 transition-opacity hover:opacity-75">
-                    <span className="block text-base font-bold text-foreground">{accompanyRel.companionCount ?? 0}</span>
-                    <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('companions') || 'Companheiros'}</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="pt-3">
-                <div className="flex min-w-0 items-center gap-2">
-                  <h1 className="truncate text-lg font-bold leading-none text-foreground sm:text-xl">
-                    {profile.full_name || 'Utilizador'}
-                  </h1>
-                </div>
-
-                {/* Same slot the specialist page uses for its category line. */}
-                {(profile.platform_role === 'leader' || profile.platform_role === 'coordinator') ? (
-                  isOwnProfile ? (
-                    <button
-                      type="button"
-                      onClick={() => navigate('/community-management')}
-                      title={t('communityManagement')}
-                      className="-mt-4 block max-w-full truncate bg-transparent p-0 text-left text-sm font-medium leading-none text-accent transition-colors hover:text-accent-hover hover:underline focus:outline-none focus-visible:underline"
-                    >
-                      {profile.platform_role === 'leader'
-                        ? `${t('officialNationalLeaderBadge')}${profile.leadership_country?.name ? ` — ${profile.leadership_country.name}` : ''}`
-                        : `${t('officialCoordinatorBadge')}${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).length ? ` — ${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).join(', ')}` : ''}`}
-                    </button>
-                  ) : (
-                    <p className="-mt-4 max-w-full truncate text-sm font-medium leading-none text-accent">
-                      {profile.platform_role === 'leader'
-                        ? `${t('officialNationalLeaderBadge')}${profile.leadership_country?.name ? ` — ${profile.leadership_country.name}` : ''}`
-                        : `${t('officialCoordinatorBadge')}${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).length ? ` — ${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).join(', ')}` : ''}`}
-                    </p>
-                  )
-                ) : profile.profession ? (
-                  <p className="mt-0.5 text-sm font-medium text-muted-foreground">{profile.profession}</p>
-                ) : null}
-
-                {profile.bio && (
-                  <p className="mt-0 max-w-2xl whitespace-pre-line text-sm font-normal leading-5 text-foreground">
-                    {profile.bio}
-                  </p>
-                )}
-
-                {(profile.current_city || profile.country) && (
-                  <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                    <MapPin size={13} className="text-accent" />
-                    {[profile.current_city, profile.country].filter(Boolean).join(', ')}
-                  </p>
-                )}
-              </div>
-
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                {isOwnProfile ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => setShowCreatePost(true)}
-                      className="min-w-[132px] flex-1 rounded-sm bg-cta px-4 py-2 text-xs font-black text-cta-foreground transition-colors hover:bg-cta-hover sm:flex-none"
-                    >
-                      {t('createPost') || 'Nova publicação'}
-                    </button>
-                    {/* The "Editar perfil" button that sat here, next to the share
-                        control, was removed at the owner's request. /settings stays
-                        one tap away: the cover's round edit shortcut from md up, and
-                        the navbar's Edit3 link on mobile. */}
-                  </>
-                ) : (
-                  <>
-                    {/* Desktop keeps its "Mensagem" button in the sidebar About
-                        card, exactly as the specialist page does. True mobile
-                        already has a Send icon for this in the page header
-                        (Navigation.tsx, otherProfileId branch) — duplicating it
-                        here too would be two message entry points on the same
-                        screen, so this one is reserved for the md-lg gap where
-                        the header icon is hidden and this is the only one left. */}
-                    <button
-                      type="button"
-                      onClick={() => openMessages(navigate, `/messages?type=user&id=${profile.id}`)}
-                      className="hidden min-w-[132px] flex-1 rounded-sm bg-cta px-4 py-2 text-xs font-black text-cta-foreground transition-colors hover:bg-cta-hover sm:flex-none md:flex lg:hidden"
-                    >
-                      {t('message') || 'Mensagem'}
-                    </button>
-                    <AccompanyButton userId={profile.id} userName={profile.full_name} surface="profile" />
-                  </>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setShowProfileShare((open) => !open)}
-                  aria-label={t('share') || 'Partilhar'}
-                  className="relative flex h-9 w-10 items-center justify-center rounded-sm border border-border bg-surface-2 text-foreground transition-colors hover:bg-border"
-                >
-                  <Share2 size={17} />
-                  <AnimatePresence>
-                    {showProfileShare && (
-                      <ShareMenu
-                        url={window.location.href}
-                        title={profile.full_name || 'Utilizador'}
-                        onClose={() => setShowProfileShare(false)}
-                      />
-                    )}
-                  </AnimatePresence>
-                </button>
-                {!isOwnProfile && (
-                  <button
-                    type="button"
-                    onClick={() => setShowUserActions(true)}
-                    aria-label={t('userOptions') || 'Opções'}
-                    className="flex h-9 w-10 items-center justify-center rounded-sm border border-border bg-surface-2 text-foreground transition-colors hover:bg-border"
-                  >
-                    <MoreHorizontal size={17} />
-                  </button>
-                )}
-              </div>
-
-              {/* Membership badge, kept secondary to the profile identity. Full width to
-                  match the tabs nav directly below (same content column, no side padding
-                  of its own) and flush against its top border — no gap between the two, so
-                  they read as one attached piece. Always the inverse of the current theme
-                  (bg-foreground/text-background) rather than a fixed light/dark pair, so it
-                  reads as a light bar in dark mode and a dark bar in light mode with no
-                  per-theme override needed. */}
-              {((profile.community_visas || 0) > 0 || (communityStats?.eventsAttended || 0) > 0) && (
-                <button
-                  type="button"
-                  onClick={() => isOwnProfile && navigate('/profile/community')}
-                  disabled={!isOwnProfile}
-                  className="mt-4 flex w-full items-center justify-center rounded-t-sm bg-foreground px-3 py-2 text-[11px] font-black uppercase tracking-wide text-background transition-opacity enabled:hover:opacity-85"
-                >
-                  {t('inPersonCommunityMember') || 'Membro da Comunidade Presencial'}
-                </button>
-              )}
-
-              {/* Navigation Tabs — icon-only on mobile (not enough width for six
-                  full labels side by side), icon+label from sm: up. */}
-              <nav
+            </section></>)}
+                          <nav
                 aria-label={t('profileNavigation') || 'Conteúdo do perfil'}
-                className={cn(
-                  "border-t border-border",
-                  ((profile.community_visas || 0) > 0 || (communityStats?.eventsAttended || 0) > 0)
-                    ? "mt-0"
-                    : "mt-5"
-                )}
+                className="contact-profile-tabs"
               >
                 <div className="flex items-center overflow-x-auto scrollbar-hide">
                   {[
@@ -1463,6 +1357,8 @@ export function ProfilePage() {
                       key={tab.id}
                       onClick={() => setActiveTab(tab.id as any)}
                       title={tab.label}
+                      aria-label={tab.label}
+                      aria-current={activeTab === tab.id ? 'page' : undefined}
                       className={cn(
                         "relative flex min-w-[64px] flex-1 shrink-0 items-center justify-center gap-1.5 px-2 py-3 text-xs font-semibold transition-colors sm:gap-2",
                         tab.hideOnDesktop && "lg:hidden",
@@ -1473,12 +1369,12 @@ export function ProfilePage() {
                     >
                       <tab.icon size={16} className="shrink-0" />
                       <span className="hidden sm:inline">{tab.label}</span>
-                      {activeTab === tab.id && <span className="absolute inset-x-0 bottom-0 h-0.5 bg-accent" />}
+
                     </button>
                   ))}
                 </div>
               </nav>
-            </section>
+
 
             {/* Dynamic Content Area inside Left Column */}
             <div className="mt-6">
@@ -1730,7 +1626,7 @@ export function ProfilePage() {
           {/* Right sidebar — desktop-only and sticky, exactly like the specialist
               page's aside. Below lg it isn't rendered at all, so its cards ride
               along inside the "Sobre" tab instead (see sidebarCards above). */}
-          <aside className="hidden lg:col-span-4 lg:block lg:self-start lg:sticky lg:top-4 space-y-4">
+          <aside className="contact-profile-sidebar hidden lg:block lg:self-start lg:sticky lg:top-4 space-y-4">
             {/* About Card — the "Sobre" tab carries this same content below lg
                 (see aboutInfoRows above). Replaces what used to be a static
                 "join your country" promo card here. */}
