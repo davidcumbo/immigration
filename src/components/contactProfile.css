@@ -100,9 +100,9 @@
   justify-content: space-between;
   margin: 0 -14px 54px;
   padding: max(10px, env(safe-area-inset-top)) 14px 10px;
-  background: linear-gradient(90deg, transparent, rgba(124, 135, 151, 0.22) 18%, rgba(124, 135, 151, 0.22) 82%, transparent);
-  backdrop-filter: blur(20px) saturate(120%);
-  -webkit-backdrop-filter: blur(20px) saturate(120%);
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 #root .contact-profile-control {
   width: 58px;
@@ -478,7 +478,6 @@
   .contact-profile-card,
   .contact-profile-options-panel,
   .contact-profile-tabs,
-  .contact-profile-toolbar,
   .contact-profile-actions,
   .glass-subtle,
   .glass-regular,
@@ -491,7 +490,6 @@
   .contact-profile-card,
   .contact-profile-options-panel,
   .contact-profile-tabs,
-  .contact-profile-toolbar,
   .contact-profile-actions,
   .glass-subtle,
   .glass-regular,

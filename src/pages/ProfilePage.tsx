@@ -1244,12 +1244,7 @@ export function ProfilePage() {
               </>}
             >
               {!isOwnProfile && <div className="flex justify-center"><AccompanyButton userId={profile.id} userName={profile.full_name} surface="profile" /></div>}
-              {(profile.bio || profile.current_city || profile.country) && (
-                <div className="contact-profile-card">
-                  {profile.bio && <div><span className="contact-profile-card-label">{t('about') || 'Sobre'}</span><p className="whitespace-pre-line">{profile.bio}</p></div>}
-                  {(profile.current_city || profile.country) && <div className="contact-profile-row"><MapPin size={20} /><div><span className="contact-profile-card-label">{t('location') || 'Localização'}</span><p>{[profile.current_city, profile.country].filter(Boolean).join(', ')}</p></div></div>}
-                </div>
-              )}
+
               <div className="contact-profile-card contact-profile-metrics">
                   <button type="button" onClick={() => setActiveTab('posts')} className="min-w-0 px-1 py-2 transition-opacity hover:opacity-75">
                     <span className="block text-base font-bold text-foreground">{userPosts?.length || 0}</span>
