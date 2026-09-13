@@ -1226,20 +1226,21 @@ export function ProfilePage() {
                 </> : (
                   <button type="button" onClick={() => setShowUserActions(true)}><Shield size={18} />{t('userOptions') || 'Opções'}</button>
                 )}
-                <button type="button" onClick={() => setActiveTab('about')}><User size={18} />{t('about') || 'Sobre'}</button>
+                {!isOwnProfile && <button type="button" onClick={() => setActiveTab('about')}><User size={18} />{t('about') || 'Sobre'}</button>}
                 <button type="button" onClick={() => setShowProfileShare(true)}><Share2 size={18} />{t('share') || 'Partilhar'}</button>
               </>}
               actions={<>
                 {isOwnProfile ? <>
-                  <ContactProfileAction icon={<PlusCircle />} label={t('createPost') || 'Nova publicação'} onClick={() => setShowCreatePost(true)} />
+                  <ContactProfileAction icon={<Grid />} label={t('posts') || 'Publicações'} onClick={() => setActiveTab('posts')} />
+                  <ContactProfileAction icon={<User />} label={t('about') || 'Sobre'} onClick={() => setActiveTab('about')} />
+                  <ContactProfileAction icon={<Repeat2 />} label={t('reposts') || 'Reposts'} onClick={() => setActiveTab('reposts')} />
                   <ContactProfileAction icon={<Compass />} label={t('journey') || 'Jornada'} onClick={() => setActiveTab('journey')} />
-                  <ContactProfileAction icon={<Bookmark />} label={t('saved') || 'Salvos'} onClick={() => setActiveTab('saved')} />
                 </> : <>
                   <ContactProfileAction icon={<MessageCircle />} label={t('message') || 'Mensagem'} onClick={() => openMessages(navigate, `/messages?type=user&id=${profile.id}`)} />
                   <ContactProfileAction icon={<Users />} label={t('companions') || 'Companheiros'} onClick={() => setCompanionsSheet('companions')} />
                   <ContactProfileAction icon={<Compass />} label={t('journey') || 'Jornada'} onClick={() => setActiveTab('journey')} />
+                  <ContactProfileAction icon={<Share2 />} label={t('share') || 'Partilhar'} onClick={() => setShowProfileShare(true)} />
                 </>}
-                <ContactProfileAction icon={<Share2 />} label={t('share') || 'Partilhar'} onClick={() => setShowProfileShare(true)} />
               </>}
             >
               {!isOwnProfile && <div className="flex justify-center"><AccompanyButton userId={profile.id} userName={profile.full_name} surface="profile" /></div>}
