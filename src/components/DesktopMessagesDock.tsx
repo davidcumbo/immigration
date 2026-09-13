@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
-import { ChevronDown, Maximize2, MessageSquare, X } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { ChevronDown, MessageSquare, X } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import {
@@ -19,7 +19,6 @@ export function DesktopMessagesDock() {
   const { session } = useAuth();
   const { t } = useLanguage();
   const location = useLocation();
-  const navigate = useNavigate();
   const [target, setTarget] = useState('/messages');
   const [instance, setInstance] = useState(0);
   const [open, setOpen] = useState(false);
@@ -95,17 +94,6 @@ export function DesktopMessagesDock() {
           aria-label={minimized ? (t('open') || 'Abrir') : (t('minimize') || 'Minimizar')}
         >
           <ChevronDown size={17} className={cn('transition-transform', minimized && 'rotate-180')} />
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setOpen(false);
-            navigate(target);
-          }}
-          className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
-          aria-label={t('openFullPage') || 'Abrir em página inteira'}
-        >
-          <Maximize2 size={16} />
         </button>
         <button
           type="button"
