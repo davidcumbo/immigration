@@ -113,7 +113,7 @@ avifProbe.then((supported) => {
 /** Best-format URL for a given tier — AVIF where supported, WebP otherwise. Prefer
  *  <picture> with both sources when you control the markup (the picker does); this
  *  synchronous resolver exists only for call sites stuck with a plain `src` string —
- *  legacy shared components (TiledCoverImage, PostCoverView/Editor) and the canvas
+ *  legacy shared components (PostCoverView/Editor) and the canvas
  *  drawImage source used to rasterize a text story. Before the one-time AVIF probe
  *  settles it safely defaults to WebP, never to a stale/wrong guess. */
 export function resolveCanvasUrl(entry: CanvasBackground, tier: 'thumb' | 'preview' | 'full'): string {

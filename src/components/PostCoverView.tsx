@@ -2,7 +2,6 @@ import React from 'react';
 import { sanitizeHtml } from '../lib/sanitize';
 import { cn } from '../lib/utils';
 import { TextAlign, VerticalAlign, textAlignClass, verticalAlignClass } from '../lib/postSlides';
-import { TiledCoverImage } from './TiledCoverImage';
 
 /**
  * Deliberately tight — near the font's own line box, almost touching. Cover copy
@@ -52,7 +51,7 @@ export const PostCoverView: React.FC<{
    *  positioned over the bottom of the panel and would otherwise sit on the text. */
   reserveIndicatorSpace?: boolean;
   className?: string;
-  /** Above-the-fold cover (first card in the feed): load eager, not lazy — see TiledCoverImage. */
+  /** Above-the-fold cover (first card in the feed): load eager, not lazy. */
   priority?: boolean;
 }> = ({
   image,
@@ -69,12 +68,18 @@ export const PostCoverView: React.FC<{
   <div
     className={cn(
       "relative w-full overflow-hidden bg-background",
-      fillHeight ? "h-full" : "aspect-[3/2]",
+      fillHeight ? "h-full" : "aspect-[4/5]",
       className
     )}
   >
     <div className="absolute inset-0">
-      <TiledCoverImage src={image} alt="" priority={priority} />
+      <img
+        src={image}
+        alt=""
+        loading={priority ? 'eager' : 'lazy'}
+        decoding="async"
+        className="h-full w-full object-cover"
+      />
     </div>
     <div className={cn("absolute inset-0", coverScrimClass(verticalAlign))} />
 

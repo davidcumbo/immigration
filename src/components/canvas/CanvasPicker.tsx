@@ -43,7 +43,7 @@ export const CanvasPicker: React.FC<CanvasPickerProps> = ({ open, value, onSelec
   const tiles: Array<CanvasBackground | CanvasPopularEntry> =
     category === null ? manifest?.popular ?? [] : categoryEntries ?? [];
   const showSkeletons = category !== null && categoryLoading && tiles.length === 0;
-  const aspectClass = frame === 'story' ? 'aspect-[9/16]' : 'aspect-[3/2]';
+  const aspectClass = frame === 'story' ? 'aspect-[9/16]' : 'aspect-[4/5]';
 
   return (
     <AnimatePresence>

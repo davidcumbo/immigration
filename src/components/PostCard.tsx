@@ -22,7 +22,6 @@ import { PostCarousel } from './PostCarousel';
 import { PostSlideView } from './PostSlideView';
 import { PostSlide, TextAlign, VerticalAlign, resolvePostSlides, getSlidePosition, setSlidePosition, isBlankHtml } from '../lib/postSlides';
 import { PostCoverView } from './PostCoverView';
-import { TiledCoverImage } from './TiledCoverImage';
 import { isPickedCover } from '../lib/postCovers';
 import { useCanvasEntry } from '../hooks/useCanvasCatalog';
 import { resolveCanvasUrl } from '../lib/canvas/catalog';
@@ -136,7 +135,7 @@ const PostCardImpl: React.FC<{
   const [showVideoModal, setShowVideoModal] = useState(false);
 
   // Cover + slides. Video posts resolve to zero slides, so the player is untouched.
-  const slides = React.useMemo(() => resolvePostSlides(post), [post.id, post.slides, post.content, post.youtube_url]);
+  const slides = React.useMemo(() => resolvePostSlides(post), [post.id, post.slides, post.content, post.youtube_url, post.image, post.backgroundId]);
   const hasSlides = !embedUrl && slides.length > 0;
 
   // Panel 0 is the cover, panels 1..N are the slides.
@@ -238,14 +237,16 @@ const PostCardImpl: React.FC<{
               "w-full overflow-hidden bg-black",
               fillHeight
                 ? 'h-full min-h-0 flex-1'
-                : 'aspect-[3/2] max-h-[600px]'
+                : 'aspect-[4/5]'
             )}
           >
-            <TiledCoverImage
+            <img
               src={post.image}
               alt={t('postAlt')}
               referrerPolicy="no-referrer"
-              priority={priority}
+              loading={priority ? 'eager' : 'lazy'}
+              decoding="async"
+              className="h-full w-full object-cover"
             />
           </div>
         )}
@@ -646,17 +647,16 @@ const PostCardImpl: React.FC<{
 
   if (isDeleted) return null;
 
-  // Mobile-only height reduction below (owner's request) — md:h-[600px] is
-  // untouched. Safe to shrink: the header/footer overlays are fixed-height,
-  // absolutely positioned over the media, which is the only flexible
-  // (`flex-1`) part of this fixed-height box, so it just shows less image,
-  // nothing clips.
+  // A fixed 4:5 box, not a fixed pixel height: the header/footer overlays are
+  // absolutely positioned over the media, which is the only flexible (`flex-1`)
+  // part of this box, so every card reads as a consistent vertical cover at any
+  // viewport width instead of drifting toward square/landscape on wider screens.
   return (
     <motion.div
       layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={cn("h-[480px] md:h-[600px] bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors", className)}
+      className={cn("aspect-[4/5] bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors", className)}
     >
       <div className="flex-1 min-h-0 min-w-0 flex flex-col">
       <AnimatePresence>

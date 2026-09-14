@@ -14,7 +14,6 @@ import { RichTextEditor } from './RichTextEditor';
 import type { Editor } from '@tiptap/react';
 import { TextAlign, VerticalAlign, textAlignClass, verticalAlignClass } from '../lib/postSlides';
 import { COVER_TEXT_LINE_HEIGHT, coverScrimClass } from './PostCoverView';
-import { TiledCoverImage } from './TiledCoverImage';
 
 /**
  * The cover, written on directly.
@@ -79,7 +78,7 @@ export const PostCoverEditor: React.FC<{
       <button
         type="button"
         onClick={onPickCover}
-        className="w-full aspect-[3/2] rounded-sm border border-dashed border-border bg-surface-2 hover:border-accent/40 hover:bg-border transition-colors flex flex-col items-center justify-center gap-3 text-muted-foreground"
+        className="w-full aspect-[4/5] rounded-sm border border-dashed border-border bg-surface-2 hover:border-accent/40 hover:bg-border transition-colors flex flex-col items-center justify-center gap-3 text-muted-foreground"
       >
         <div className="w-12 h-12 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center">
           <ImageIcon size={22} className="text-accent" />
@@ -95,9 +94,9 @@ export const PostCoverEditor: React.FC<{
   );
 
   return (
-    <div className="relative w-full aspect-[3/2] rounded-sm overflow-hidden border border-border">
+    <div className="relative w-full aspect-[4/5] rounded-sm overflow-hidden border border-border">
       <div className="absolute inset-0">
-        <TiledCoverImage src={image} alt="" />
+        <img src={image} alt="" className="h-full w-full object-cover" decoding="async" />
       </div>
       <div className={cn("absolute inset-0", coverScrimClass(verticalAlign))} />
 

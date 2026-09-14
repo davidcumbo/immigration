@@ -120,7 +120,7 @@ describe('catalog fetch/cache behaviour', () => {
 
   it('getCanvasManifest fetches manifest.json exactly once even when called concurrently', async () => {
     const { calls } = mockFetchJson({ '/canvas/manifest.json': MANIFEST });
-    const mod = await import('./catalog?dedup-test-1');
+    const mod = await import('./catalog');
     const [a, b, c] = await Promise.all([mod.getCanvasManifest(), mod.getCanvasManifest(), mod.getCanvasManifest()]);
     expect(a).toEqual(MANIFEST);
     expect(b).toBe(a);
@@ -134,7 +134,7 @@ describe('catalog fetch/cache behaviour', () => {
       '/canvas/catalog/portugal.h1.json': PORTUGAL_SHARD,
       '/canvas/catalog/travel-airports.h2.json': TRAVEL_SHARD,
     });
-    const mod = await import('./catalog?dedup-test-2');
+    const mod = await import('./catalog');
     const entries = await mod.getCanvasCategory('portugal');
     expect(entries).toHaveLength(1);
     expect(entries[0].id).toBe('portugal-lisboa');
@@ -147,7 +147,7 @@ describe('catalog fetch/cache behaviour', () => {
       '/canvas/catalog/portugal.h1.json': PORTUGAL_SHARD,
       '/canvas/catalog/travel-airports.h2.json': TRAVEL_SHARD,
     });
-    const mod = await import('./catalog?dedup-test-3');
+    const mod = await import('./catalog');
     const entry = await mod.resolveCanvasEntry('travel-airports-check-in');
     expect(entry?.id).toBe('travel-airports-check-in');
     // The id-prefix match should go straight to the right shard, not scan every one.
@@ -160,14 +160,14 @@ describe('catalog fetch/cache behaviour', () => {
       '/canvas/catalog/portugal.h1.json': PORTUGAL_SHARD,
       '/canvas/catalog/travel-airports.h2.json': TRAVEL_SHARD,
     });
-    const mod = await import('./catalog?dedup-test-4');
+    const mod = await import('./catalog');
     const entry = await mod.resolveCanvasEntry('portugal-retired-photo-1234');
     expect(entry).toBeNull();
   });
 
   it('resolveCanvasEntry rejects a malformed/unsafe id before ever fetching anything', async () => {
     const { fn } = mockFetchJson({ '/canvas/manifest.json': MANIFEST });
-    const mod = await import('./catalog?dedup-test-5');
+    const mod = await import('./catalog');
     const entry = await mod.resolveCanvasEntry('../../etc/passwd');
     expect(entry).toBeNull();
     expect(fn).not.toHaveBeenCalled();
@@ -178,7 +178,7 @@ describe('catalog fetch/cache behaviour', () => {
       '/canvas/manifest.json': MANIFEST,
       '/canvas/catalog/portugal.h1.json': PORTUGAL_SHARD,
     });
-    const mod = await import('./catalog?dedup-test-6');
+    const mod = await import('./catalog');
     expect(mod.getCachedCanvasEntry('portugal-lisboa')).toBeNull();
     await mod.getCanvasCategory('portugal');
     expect(mod.getCachedCanvasEntry('portugal-lisboa')?.id).toBe('portugal-lisboa');
@@ -194,7 +194,7 @@ describe('catalog fetch/cache behaviour', () => {
         return new Response(JSON.stringify(MANIFEST), { status: 200 });
       })
     );
-    const mod = await import('./catalog?dedup-test-7');
+    const mod = await import('./catalog');
     await expect(mod.getCanvasManifest()).rejects.toThrow();
     const manifest = await mod.getCanvasManifest();
     expect(manifest).toEqual(MANIFEST);

@@ -90,6 +90,41 @@ describe('legacy post conversion', () => {
     expect(resolvePostSlides({ id: 'p5', content: '<p></p>' })).toHaveLength(0);
   });
 
+  // A picked cover (Canvas or the legacy /covers/... picker) already burns `content`
+  // onto the photo itself (PostCoverView) — synthesizing a second slide with the same
+  // text would show it twice, once on the cover and once as a redundant swipeable panel.
+  it('produces no derived slide for a post with a Canvas background_id', () => {
+    expect(
+      resolvePostSlides({ id: 'p7', content: '<p>caption</p>', backgroundId: 'portugal-lisboa' })
+    ).toHaveLength(0);
+  });
+
+  it('produces no derived slide for a post with a legacy /covers/... image', () => {
+    expect(
+      resolvePostSlides({ id: 'p8', content: '<p>caption</p>', image: '/covers/places-praia-tropical.webp' })
+    ).toHaveLength(0);
+  });
+
+  it('still derives a slide for a plain uploaded photo (not a picked cover)', () => {
+    const slides = resolvePostSlides({
+      id: 'p9',
+      content: '<p>caption</p>',
+      image: 'https://immi7.pages.dev/media/uploads/abc.jpg',
+    });
+    expect(slides).toHaveLength(1);
+  });
+
+  it('still derives a slide for a post with no image at all', () => {
+    expect(resolvePostSlides({ id: 'p10', content: '<p>plain text post</p>' })).toHaveLength(1);
+  });
+
+  it('prefers real slides over skipping entirely, even with a picked cover', () => {
+    const real = mapSlideRows([{ id: 's3', position: 0, background_color: '#1B4551', title: 'A', content: '<p>a</p>' }]);
+    const slides = resolvePostSlides({ id: 'p11', content: '<p>cover</p>', backgroundId: 'africa-baobab', slides: real });
+    expect(slides).toHaveLength(1);
+    expect(slides[0].title).toBe('A');
+  });
+
   it('prefers real slides over the derived one', () => {
     const real = mapSlideRows([
       { id: 's2', position: 1, background_color: '#16243F', title: 'B', content: '<p>b</p>' },

@@ -10,6 +10,7 @@
 
 import { extractYouTubeUrl } from './utils';
 import { DEFAULT_SLIDE_COLOR, normalizeHex } from './slideThemes';
+import { isPickedCover } from './postCovers';
 
 export const MAX_SLIDES_PER_POST = 20;
 
@@ -118,20 +119,32 @@ interface SlideSourcePost {
   content?: string | null;
   slides?: PostSlide[] | null;
   youtube_url?: string | null;
+  /** A picked cover (Canvas or the legacy /covers/... picker) already burns
+   *  `content` onto the image itself — see PostCoverView. Needed here so the
+   *  legacy-slide fallback below doesn't duplicate that same text as a second,
+   *  redundant swipeable panel. */
+  image?: string | null;
+  backgroundId?: string | null;
 }
 
 /**
  * The slides to display for a post.
  *
  * - Post saved with slides → those slides.
- * - Legacy post → one derived slide holding the full original content.
+ * - A picked cover (Canvas or legacy) → none: its content is already shown as
+ *   text overlaid on the cover photo itself (PostCoverView), so there is
+ *   nothing left for a slide to add.
+ * - Legacy post with a plain/uploaded image (or none) → one derived slide
+ *   holding the full original content, since that is otherwise the only
+ *   place its caption is shown in the feed card.
  * - Video post without slides → none, so the video player is left untouched.
  */
 export function resolvePostSlides(post: SlideSourcePost): PostSlide[] {
   if (post.slides && post.slides.length > 0) return post.slides;
 
   const isVideoPost = !!(post.youtube_url || extractYouTubeUrl(post.content || ''));
-  if (isVideoPost || isBlankHtml(post.content)) return [];
+  const hasPickedCover = !!post.backgroundId || isPickedCover(post.image);
+  if (isVideoPost || isBlankHtml(post.content) || hasPickedCover) return [];
 
   return [
     {
