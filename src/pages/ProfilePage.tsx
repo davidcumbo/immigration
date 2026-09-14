@@ -1218,6 +1218,22 @@ export function ProfilePage() {
                 ) : profile.profession ? (
                   <p className="text-sm text-muted-foreground">{profile.profession}</p>
                 ) : null}</>}
+              toolbarContent={
+                <div className="contact-profile-card contact-profile-metrics contact-profile-toolbar-metrics">
+                  <button type="button" onClick={() => setActiveTab('posts')}>
+                    <span>{userPosts?.length || 0}</span>
+                    <span>{t('profilePostsMetric') || 'Posts'}</span>
+                  </button>
+                  <button type="button" onClick={() => setCompanionsSheet('accompanying')}>
+                    <span>{accompanyRel.accompanyingCount ?? 0}</span>
+                    <span>{t('accompanying') || 'Acompanhando'}</span>
+                  </button>
+                  <button type="button" onClick={() => setCompanionsSheet('companions')}>
+                    <span>{accompanyRel.companionCount ?? 0}</span>
+                    <span>{t('companions') || 'Companheiros'}</span>
+                  </button>
+                </div>
+              }
               options={<>
                 {isOwnProfile ? <>
                   <button type="button" onClick={() => navigate('/settings')}><Edit3 size={18} />{t('editProfile') || 'Editar perfil'}</button>
@@ -1245,20 +1261,7 @@ export function ProfilePage() {
             >
               {!isOwnProfile && <div className="flex justify-center"><AccompanyButton userId={profile.id} userName={profile.full_name} surface="profile" /></div>}
 
-              <div className="contact-profile-card contact-profile-metrics">
-                  <button type="button" onClick={() => setActiveTab('posts')} className="min-w-0 px-1 py-2 transition-opacity hover:opacity-75">
-                    <span className="block text-base font-bold text-foreground">{userPosts?.length || 0}</span>
-                    <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('profilePostsMetric') || 'Posts'}</span>
-                  </button>
-                  <button type="button" onClick={() => setCompanionsSheet('accompanying')} className="min-w-0 px-1 py-2 transition-opacity hover:opacity-75">
-                    <span className="block text-base font-bold text-foreground">{accompanyRel.accompanyingCount ?? 0}</span>
-                    <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('accompanying') || 'Acompanhando'}</span>
-                  </button>
-                  <button type="button" onClick={() => setCompanionsSheet('companions')} className="min-w-0 px-1 py-2 transition-opacity hover:opacity-75">
-                    <span className="block text-base font-bold text-foreground">{accompanyRel.companionCount ?? 0}</span>
-                    <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('companions') || 'Companheiros'}</span>
-                  </button>
-                </div>
+
               {((profile.community_visas || 0) > 0 || (communityStats?.eventsAttended || 0) > 0) && (
                 <button type="button" onClick={() => isOwnProfile && navigate('/profile/community')} disabled={!isOwnProfile} className="contact-profile-card flex items-center justify-center gap-3 text-sm font-bold">
                   <Users size={20} />{t('inPersonCommunityMember') || 'Membro da Comunidade Presencial'}

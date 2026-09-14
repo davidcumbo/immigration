@@ -9,6 +9,7 @@ interface ContactProfileHeaderProps {
   backgroundImage?: string | null;
   verified?: boolean;
   subtitle?: React.ReactNode;
+  toolbarContent?: React.ReactNode;
   actions: React.ReactNode;
   children: React.ReactNode;
   options: React.ReactNode;
@@ -18,7 +19,7 @@ interface ContactProfileHeaderProps {
 }
 
 /** Presentation only: callers retain permissions and existing action handlers. */
-export function ContactProfileHeader({ name, avatar, backgroundImage, verified, subtitle, actions, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
+export function ContactProfileHeader({ name, avatar, backgroundImage, verified, subtitle, toolbarContent, actions, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -75,6 +76,7 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, verified, 
         <button type="button" className="contact-profile-control" onClick={onBack} aria-label={backLabel}>
           <ArrowLeft size={25} />
         </button>
+        {toolbarContent && <div className="contact-profile-toolbar-content">{toolbarContent}</div>}
         <div ref={container} className="contact-profile-options" onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
         }}>

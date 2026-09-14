@@ -1385,6 +1385,26 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 backLabel={t('back') || 'Voltar'}
                 optionsLabel={t('userOptions') || 'Opções'}
                 onBack={() => navigate(-1)}
+                toolbarContent={
+                  <div className="contact-profile-card contact-profile-metrics contact-profile-metrics-business contact-profile-toolbar-metrics">
+                    <button type="button" onClick={() => setActiveTab('posts')}>
+                      <span>{posts.length}</span>
+                      <span>{t('profilePostsMetric') || 'Posts'}</span>
+                    </button>
+                    <div>
+                      <span>{followerCount ?? '—'}</span>
+                      <span>{t('followers')}</span>
+                    </div>
+                    <button type="button" onClick={() => setActiveTab('services')}>
+                      <span>{profile.services?.length || 0}</span>
+                      <span>{t('services')}</span>
+                    </button>
+                    <button type="button" onClick={() => setActiveTab('reviews')}>
+                      <span>{averageRating}</span>
+                      <span>{t('reviewsLabel')}</span>
+                    </button>
+                  </div>
+                }
                 options={<>
                   {isOwner && <>
                     <button type="button" onClick={handleEdit}><Edit3 size={18} />{t('editProfile') || 'Editar perfil'}</button>
@@ -1401,9 +1421,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   </> : <>
                     <ContactProfileAction icon={<MessageSquare />} label={t('message')} onClick={() => setShowContactModal(true)} />
                     <ContactProfileAction icon={<Calendar />} label={t('bookNow')} onClick={() => handleBookClick()} />
+                    <ContactProfileAction icon={<Briefcase />} label={t('services')} onClick={() => setActiveTab('services')} />
+                    <ContactProfileAction icon={<Grid />} label={t('posts') || 'Publicações'} onClick={() => setActiveTab('posts')} />
+                    <ContactProfileAction icon={<Clapperboard />} label={t('shorts') || 'Shorts'} onClick={() => setActiveTab('shorts')} />
                   </>}
-                  <ContactProfileAction icon={<Briefcase />} label={t('services')} onClick={() => setActiveTab('services')} />
-                  <ContactProfileAction icon={<Share2 />} label={t('share')} onClick={() => setActiveSharePostId('profile')} />
+                  {isOwner && <>
+                    <ContactProfileAction icon={<Briefcase />} label={t('services')} onClick={() => setActiveTab('services')} />
+                    <ContactProfileAction icon={<Share2 />} label={t('share')} onClick={() => setActiveSharePostId('profile')} />
+                  </>}
                 </>}
               >
                 <div className="flex justify-center">
@@ -1417,24 +1442,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     {profile.location && <div className="contact-profile-row"><MapPin size={20} /><div><span className="contact-profile-card-label">{t('location') || 'Localização'}</span><p>{profile.location}</p></div></div>}
                   </div>
                 )}
-                <div className="contact-profile-card contact-profile-metrics contact-profile-metrics-business">
-                    <button onClick={() => setActiveTab('posts')} className="min-w-0 px-1 py-2 transition-opacity hover:opacity-75">
-                      <span className="block text-base font-bold text-foreground">{posts.length}</span>
-                      <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('profilePostsMetric') || 'Posts'}</span>
-                    </button>
-                    <div className="min-w-0 px-1 py-2">
-                      <span className="block text-base font-bold text-foreground">{followerCount ?? '—'}</span>
-                      <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('followers')}</span>
-                    </div>
-                    <button onClick={() => setActiveTab('services')} className="min-w-0 px-1 py-2 transition-opacity hover:opacity-75">
-                      <span className="block text-base font-bold text-foreground">{profile.services?.length || 0}</span>
-                      <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('services')}</span>
-                    </button>
-                    <button onClick={() => setActiveTab('reviews')} className="min-w-0 px-1 py-2 transition-opacity hover:opacity-75">
-                      <span className="block text-base font-bold text-foreground">{averageRating}</span>
-                      <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('reviewsLabel')}</span>
-                    </button>
-                  </div>
+
               </ContactProfileHeader>
               <AnimatePresence>
                 {activeSharePostId === 'profile' && <ShareMenu url={window.location.href} title={profile.name} onClose={() => setActiveSharePostId(null)} />}
