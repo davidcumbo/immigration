@@ -656,7 +656,7 @@ const PostCardImpl: React.FC<{
       layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={cn("aspect-[4/5] bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors", className)}
+      className={cn("aspect-[4/5] lg:max-w-[480px] lg:mx-auto bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors", className)}
     >
       <div className="flex-1 min-h-0 min-w-0 flex flex-col">
       <AnimatePresence>
