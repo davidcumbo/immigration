@@ -1419,11 +1419,11 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     <ContactProfileAction icon={<PlusCircle />} label={t('createPost') || 'Nova publicação'} onClick={() => setShowCreatePost(true)} />
                     <ContactProfileAction icon={<LayoutDashboard />} label={t('hubOpenHub') || 'Hub Profissional'} disabled={isDeactivated} onClick={() => navigate('/dashboard')} />
                   </> : <>
-                    <ContactProfileAction icon={<MessageSquare />} label={t('message')} onClick={() => setShowContactModal(true)} />
-                    <ContactProfileAction icon={<Calendar />} label={t('bookNow')} onClick={() => handleBookClick()} />
-                    <ContactProfileAction icon={<Briefcase />} label={t('services')} onClick={() => setActiveTab('services')} />
                     <ContactProfileAction icon={<Grid />} label={t('posts') || 'Publicações'} onClick={() => setActiveTab('posts')} />
                     <ContactProfileAction icon={<Clapperboard />} label={t('shorts') || 'Shorts'} onClick={() => setActiveTab('shorts')} />
+                    <ContactProfileAction icon={<Briefcase />} label={t('services')} onClick={() => setActiveTab('services')} />
+                    <ContactProfileAction icon={<Calendar />} label={t('bookNow')} onClick={() => handleBookClick()} />
+                    <ContactProfileAction icon={<MessageSquare />} label={t('message')} onClick={() => setShowContactModal(true)} />
                   </>}
                   {isOwner && <>
                     <ContactProfileAction icon={<Briefcase />} label={t('services')} onClick={() => setActiveTab('services')} />

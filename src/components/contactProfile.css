@@ -233,8 +233,8 @@
   background: transparent;
 }
 .contact-profile-action-icon {
-  width: clamp(56px, 15.5vw, 68px);
-  height: clamp(56px, 15.5vw, 68px);
+  width: clamp(48px, 15.5vw, 60px);
+  height: clamp(48px, 15.5vw, 60px);
   display: grid;
   place-items: center;
   border: 1px solid rgba(255, 255, 255, 0.30);
@@ -251,8 +251,8 @@
   transition: background 150ms, transform 150ms;
 }
 .contact-profile-action-icon svg {
-  width: 25px;
-  height: 25px;
+  width: 23px;
+  height: 23px;
   color: rgba(215, 218, 220, 0.76);
   fill: rgba(215, 218, 220, 0.16);
   stroke-width: 2.35;
@@ -261,10 +261,12 @@
 .contact-profile-action-label {
   width: 100%;
   color: rgba(255, 255, 255, 0.88);
-  font-size: 12px;
   line-height: 1.25;
   text-align: center;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  font-size: clamp(9px, 2.4vw, 12px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .contact-profile-action:hover .contact-profile-action-icon,
 .contact-profile-control:hover { background: rgba(156, 162, 168, 0.38); }
@@ -491,7 +493,7 @@
 @media (max-width: 350px) {
   .contact-profile-actions { gap: 4px; padding-inline: 8px; }
   .contact-profile-action-label { font-size: 10px; }
-  .contact-profile-action-icon { width: 52px; height: 52px; }
+  .contact-profile-action-icon { width: 48px; height: 48px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .contact-profile-action-icon { transition: none; }
