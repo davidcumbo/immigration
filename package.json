@@ -27,7 +27,9 @@
     "test:recommendations": "node supabase/tests/recommendations_authorization.mjs",
     "cf:bots": "node scripts/cloudflare-bot-defense.mjs",
     "load:worker-reads": "node scripts/load-worker-read-routes.mjs",
-    "bundle:budget": "node scripts/bundle-budget.mjs"
+    "bundle:budget": "node scripts/bundle-budget.mjs",
+    "canvas:build": "node scripts/canvas-build.mjs",
+    "canvas:build:clean": "node scripts/canvas-build.mjs --clean"
   },
   "dependencies": {
     "@google/genai": "^1.29.0",
@@ -82,6 +84,7 @@
     "fake-indexeddb": "^6.2.5",
     "jsdom": "^30.0.1",
     "rollup-plugin-visualizer": "^7.1.1",
+    "sharp": "0.35.2",
     "tailwindcss": "^4.1.14",
     "tsx": "^4.23.12",
     "typescript": "~5.8.2",

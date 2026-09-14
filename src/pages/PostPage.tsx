@@ -61,6 +61,7 @@ export function PostPage() {
           content: data.content,
           title: data.title,
           image: data.image_url,
+          backgroundId: data.background_id,
           youtube_url: data.youtube_url,
           // PostCard opens on the slide this reader last saw in the feed —
           // the position is remembered per post for the life of the tab.

@@ -9,8 +9,10 @@ import { PostSlidesEditor, COVER_KEY } from './PostSlidesEditor';
 import { SlideDraft, TextAlign, VerticalAlign, DEFAULT_TEXT_ALIGN, DEFAULT_VERTICAL_ALIGN, toSlidePayload, mapSlideRows, slidesToDrafts, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { PollComposer } from './PollComposer';
 import { PollDraft, createEmptyPollDraft, isPollDraftValid, toCreatePollParams, mapPollRow, POLL_SELECT } from '../lib/pollDraft';
-import { CoverPicker } from './CoverPicker';
+import { CanvasPicker } from './canvas/CanvasPicker';
 import { PostCoverEditor } from './PostCoverEditor';
+import { useCanvasEntry } from '../hooks/useCanvasCatalog';
+import { resolveCanvasUrl } from '../lib/canvas/catalog';
 import { cn, extractYouTubeUrl } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -40,6 +42,8 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
   const [newPostContent, setNewPostContent] = useState('');
   const [newPostTitle, setNewPostTitle] = useState('');
   const [newPostImage, setNewPostImage] = useState<string | null>(null);
+  const [newPostBackgroundId, setNewPostBackgroundId] = useState<string | null>(null);
+  const { data: newPostCanvasEntry } = useCanvasEntry(newPostBackgroundId);
   const [newPostTextAlign, setNewPostTextAlign] = useState<TextAlign>(DEFAULT_TEXT_ALIGN);
   const [newPostVerticalAlign, setNewPostVerticalAlign] = useState<VerticalAlign>(DEFAULT_VERTICAL_ALIGN);
   const [showCoverPicker, setShowCoverPicker] = useState(false);
@@ -109,7 +113,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
     (async () => {
       const { data, error } = await supabase
         .from('posts')
-        .select(`id, title, content, image_url, youtube_url, author_id, text_align, vertical_align, ${POST_SLIDES_SELECT}, ${POLL_SELECT}`)
+        .select(`id, title, content, image_url, background_id, youtube_url, author_id, text_align, vertical_align, ${POST_SLIDES_SELECT}, ${POLL_SELECT}`)
         .eq('id', editPostId)
         .maybeSingle();
 
@@ -145,6 +149,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
       setNewPostTitle(data.title || '');
       setNewPostContent(data.content || '');
       setNewPostImage(data.image_url || null);
+      setNewPostBackgroundId((data as any).background_id || null);
       setNewPostTextAlign((data as any).text_align === 'left' || (data as any).text_align === 'right' ? (data as any).text_align : DEFAULT_TEXT_ALIGN);
       setNewPostVerticalAlign((data as any).vertical_align === 'top' || (data as any).vertical_align === 'bottom' ? (data as any).vertical_align : DEFAULT_VERTICAL_ALIGN);
       setPostType('image');
@@ -163,6 +168,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
     setNewPostContent('');
     setNewPostTitle('');
     setNewPostImage(null);
+    setNewPostBackgroundId(null);
     setNewPostTextAlign(DEFAULT_TEXT_ALIGN);
     setNewPostVerticalAlign(DEFAULT_VERTICAL_ALIGN);
     setNewPostVideoUrl('');
@@ -178,14 +184,14 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
   };
 
   const createPostMutation = useMutation({
-    mutationFn: async ({ title, content, image, slides }: { title: string; content: string; image: string | null; slides: SlideDraft[] }) => {
+    mutationFn: async ({ title, content, image, backgroundId, slides }: { title: string; content: string; image: string | null; backgroundId: string | null; slides: SlideDraft[] }) => {
       if (!sessionUser) return;
       let postId = editingPostId;
 
       if (editingPostId) {
         const { error } = await supabase
           .from('posts')
-          .update({ title, content, image_url: image, text_align: newPostTextAlign, vertical_align: newPostVerticalAlign })
+          .update({ title, content, image_url: image, background_id: backgroundId, text_align: newPostTextAlign, vertical_align: newPostVerticalAlign })
           .eq('id', editingPostId);
         if (error) throw error;
       } else {
@@ -196,6 +202,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
             title: title,
             content: content,
             image_url: image,
+            background_id: backgroundId,
             text_align: newPostTextAlign,
             vertical_align: newPostVerticalAlign
           })
@@ -347,7 +354,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
         addToast(t('errorPosting'), 'error');
       }
     } else {
-      createPostMutation.mutate({ title: newPostTitle, content: newPostContent, image: newPostImage, slides: newPostSlides });
+      createPostMutation.mutate({ title: newPostTitle, content: newPostContent, image: newPostImage, backgroundId: newPostBackgroundId, slides: newPostSlides });
     }
   };
 
@@ -544,7 +551,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                   {/* The cover is written on directly — title and description
                       are typed over the artwork, not in fields above it. */}
                   <PostCoverEditor
-                    image={newPostImage}
+                    image={newPostCanvasEntry ? resolveCanvasUrl(newPostCanvasEntry, 'preview') : newPostImage}
                     title={newPostTitle}
                     onTitleChange={setNewPostTitle}
                     content={newPostContent}
@@ -633,11 +640,12 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
         </div>
       </motion.div>
 
-      <CoverPicker
+      <CanvasPicker
         open={showCoverPicker}
-        value={newPostImage}
-        onSelect={setNewPostImage}
+        value={newPostBackgroundId}
+        onSelect={(id) => { setNewPostBackgroundId(id); setNewPostImage(null); }}
         onClose={() => setShowCoverPicker(false)}
+        frame="post"
       />
     </div>
   );

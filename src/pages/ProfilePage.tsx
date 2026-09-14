@@ -18,6 +18,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { CreatePostModal } from '../components/CreatePostModal';
+import { getCachedCanvasEntry, getCanvasCategory, getCanvasManifest, resolveCanvasUrl } from '../lib/canvas/catalog';
 import { PostCarousel } from '../components/PostCarousel';
 import { ShareMenu } from '../components/ShareMenu';
 import { UserActionMenu } from '../components/UserActionMenu';
@@ -444,6 +445,7 @@ export function ProfilePage() {
           content: post.content,
           title: post.title,
           image: post.image_url,
+          backgroundId: post.background_id,
           youtube_url: post.youtube_url,
           slides: mapSlideRows(post.slides),
           poll: mapPollRow(post.poll),
@@ -541,6 +543,37 @@ export function ProfilePage() {
     enabled: !!effectiveId,
     staleTime: 1000 * 60 * 5,
   });
+
+  // Warms the Canvas catalog's per-category shard cache for whichever categories this
+  // profile's posts/reposts actually use, so renderProfilePostGrid's synchronous
+  // getCachedCanvasEntry lookup below has something to find. Imperative (not the
+  // useCanvasCategory hook) because the set of categories to load is itself derived
+  // from query data that only exists after render, and the grid function isn't a
+  // component — only the category shards actually referenced are fetched, never the
+  // whole catalog.
+  const [, forceCanvasCacheRerender] = useState(0);
+  useEffect(() => {
+    const ids = [...(userPosts ?? []), ...(userReposts ?? [])]
+      .map((p: any) => p.backgroundId as string | null | undefined)
+      .filter((id): id is string => !!id);
+    if (ids.length === 0) return;
+    let cancelled = false;
+    void getCanvasManifest().then(async (manifest) => {
+      // Category ids can themselves contain hyphens (e.g. "travel-airports"), so the
+      // real category list has to be matched against, not guessed from split('-')[0].
+      const categories = new Set(
+        ids
+          .map((id) => manifest.categories.find((c) => id.startsWith(`${c.id}-`))?.id)
+          .filter((c): c is string => !!c)
+      );
+      await Promise.all([...categories].map((category) => getCanvasCategory(category)));
+      // getCanvasCategory populates the module-level entry cache as a side effect,
+      // which getCachedCanvasEntry below reads synchronously — this tick is what
+      // makes the grid actually re-render and pick the now-cached photos up.
+      if (!cancelled) forceCanvasCacheRerender((n) => n + 1);
+    });
+    return () => { cancelled = true; };
+  }, [userPosts, userReposts]);
 
   const { data: userJourneys, isLoading: loadingJourneys } = useQuery({
     ...publicContentQueryOptions(),
@@ -1001,7 +1034,12 @@ export function ProfilePage() {
   const renderProfilePostGrid = (posts: any[]) => (
     <div className="grid grid-cols-3 gap-[2px] bg-background sm:gap-1">
       {posts.map((post: any) => {
-        const coverImage = post.image || post.cover_image || '';
+        // Best-effort synchronous lookup (no hook — this is a plain map callback, not
+        // a component): resolves instantly if the Canvas catalog is already warm from
+        // elsewhere in this session, otherwise this tile falls back to the plain-text
+        // treatment below until a full visit re-renders it with the photo.
+        const cachedCanvasEntry = post.backgroundId ? getCachedCanvasEntry(post.backgroundId) : null;
+        const coverImage = post.image || post.cover_image || (cachedCanvasEntry ? resolveCanvasUrl(cachedCanvasEntry, 'thumb') : '');
         const plainText = String(post.poll?.question || post.title || post.content || 'Publicação')
           .replace(/<[^>]*>/g, ' ')
           .replace(/\s+/g, ' ')
@@ -1219,7 +1257,7 @@ export function ProfilePage() {
                   <p className="text-sm text-muted-foreground">{profile.profession}</p>
                 ) : null}</>}
               toolbarContent={
-                <div className="contact-profile-card contact-profile-metrics contact-profile-toolbar-metrics">
+                <div className="contact-profile-metrics contact-profile-toolbar-metrics">
                   <button type="button" onClick={() => setActiveTab('posts')}>
                     <span>{userPosts?.length || 0}</span>
                     <span>{t('profilePostsMetric') || 'Posts'}</span>

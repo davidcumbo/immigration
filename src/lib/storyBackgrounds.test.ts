@@ -6,6 +6,8 @@ import {
   storyBackgroundById,
   storyBackgroundCss,
   storyTextScale,
+  isLegacyStoryGradientId,
+  wrapLines,
 } from './storyBackgrounds';
 
 describe('storyBackgroundById', () => {
@@ -59,6 +61,54 @@ describe('preset table', () => {
       expect(background.stops.length).toBeGreaterThanOrEqual(2);
       expect(background.foreground).toMatch(/^#[0-9A-Fa-f]{6}$/);
     }
+  });
+});
+
+describe('isLegacyStoryGradientId', () => {
+  // The single decision StoryText.tsx's whole compatibility branch rests on: every
+  // story published before the Canvas photo library existed must keep rendering its
+  // original flat-colour gradient exactly as before.
+  it('is true for every one of the 10 shipped gradient ids', () => {
+    for (const background of STORY_BACKGROUNDS) {
+      expect(isLegacyStoryGradientId(background.id)).toBe(true);
+    }
+  });
+
+  it('is false for a Canvas photo id, so StoryText falls through to the photo catalog', () => {
+    expect(isLegacyStoryGradientId('portugal-praca-comercio-lisboa')).toBe(false);
+  });
+
+  it('is false for null/undefined/unrecognised values', () => {
+    expect(isLegacyStoryGradientId(null)).toBe(false);
+    expect(isLegacyStoryGradientId(undefined)).toBe(false);
+    expect(isLegacyStoryGradientId('not-a-real-id')).toBe(false);
+  });
+});
+
+describe('wrapLines', () => {
+  // Exported specifically so src/lib/canvas/renderStoryCanvas.ts's photo-background
+  // renderer lays text out identically to this legacy gradient renderer.
+  it('never returns a line wider than maxWidth for whole words', () => {
+    // A tiny fake context: measureText width = character count * 10.
+    const context = {
+      measureText: (text: string) => ({ width: text.length * 10 }),
+    } as unknown as CanvasRenderingContext2D;
+    const lines = wrapLines(context, 'this is a reasonably long sentence to wrap', 100);
+    for (const line of lines) {
+      expect(line.length * 10).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it('preserves the author’s own explicit line breaks', () => {
+    const context = { measureText: (text: string) => ({ width: text.length }) } as unknown as CanvasRenderingContext2D;
+    const lines = wrapLines(context, 'first\nsecond', 1000);
+    expect(lines).toEqual(['first', 'second']);
+  });
+
+  it('keeps an empty paragraph as a blank line rather than collapsing it', () => {
+    const context = { measureText: (text: string) => ({ width: text.length }) } as unknown as CanvasRenderingContext2D;
+    const lines = wrapLines(context, 'first\n\nthird', 1000);
+    expect(lines).toEqual(['first', '', 'third']);
   });
 });
 

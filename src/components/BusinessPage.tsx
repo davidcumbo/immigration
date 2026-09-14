@@ -21,7 +21,9 @@ import { ImageUpload } from './ImageUpload';
 import { LoginRequiredModal } from './LoginRequiredModal';
 import { RichTextEditor, RichTextToolbar } from './RichTextEditor';
 import { PostSlidesEditor, COVER_KEY } from './PostSlidesEditor';
-import { CoverPicker } from './CoverPicker';
+import { CanvasPicker } from './canvas/CanvasPicker';
+import { useCanvasEntry } from '../hooks/useCanvasCatalog';
+import { resolveCanvasUrl } from '../lib/canvas/catalog';
 import { PostCoverEditor } from './PostCoverEditor';
 import { SlideDraft, TextAlign, VerticalAlign, DEFAULT_TEXT_ALIGN, DEFAULT_VERTICAL_ALIGN, toSlidePayload, mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
@@ -296,6 +298,8 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const [newPostContent, setNewPostContent] = useState('');
   const [newPostTitle, setNewPostTitle] = useState('');
   const [newPostImage, setNewPostImage] = useState<string | null>(null);
+  const [newPostBackgroundId, setNewPostBackgroundId] = useState<string | null>(null);
+  const { data: newPostCanvasEntry } = useCanvasEntry(newPostBackgroundId);
   const [newVideoUrl, setNewVideoUrl] = useState('');
   const [postType, setPostType] = useState<'image' | 'video'>('image');
   const [newPostSlides, setNewPostSlides] = useState<SlideDraft[]>([]);
@@ -766,6 +770,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     content: post.content,
     title: post.title,
     image: post.image_url,
+    backgroundId: post.background_id,
     youtube_url: post.youtube_url,
     slides: mapSlideRows(post.slides),
     poll: mapPollRow(post.poll),
@@ -1176,6 +1181,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             title: newPostTitle,
             content: newPostContent,
             image_url: newPostImage,
+            background_id: newPostBackgroundId,
             text_align: newPostTextAlign,
             vertical_align: newPostVerticalAlign,
             business_id: profile.id
@@ -1201,6 +1207,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       setNewPostContent('');
       setNewPostTitle('');
       setNewPostImage(null);
+      setNewPostBackgroundId(null);
       setNewPostSlides([]);
       setActiveSlideKey(COVER_KEY);
       setNewPostTextAlign(DEFAULT_TEXT_ALIGN);
@@ -1386,7 +1393,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 optionsLabel={t('userOptions') || 'Opções'}
                 onBack={() => navigate(-1)}
                 toolbarContent={
-                  <div className="contact-profile-card contact-profile-metrics contact-profile-metrics-business contact-profile-toolbar-metrics">
+                  <div className="contact-profile-metrics contact-profile-metrics-business contact-profile-toolbar-metrics">
                     <button type="button" onClick={() => setActiveTab('posts')}>
                       <span>{posts.length}</span>
                       <span>{t('profilePostsMetric') || 'Posts'}</span>
@@ -2355,7 +2362,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       {/* The cover is written on directly — title and description
                           are typed over the artwork, not in fields above it. */}
                       <PostCoverEditor
-                        image={newPostImage}
+                        image={newPostCanvasEntry ? resolveCanvasUrl(newPostCanvasEntry, 'preview') : newPostImage}
                         title={newPostTitle}
                         onTitleChange={setNewPostTitle}
                         content={newPostContent}
@@ -2436,11 +2443,12 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             </div>
           </motion.div>
 
-          <CoverPicker
+          <CanvasPicker
             open={showCoverPicker}
-            value={newPostImage}
-            onSelect={setNewPostImage}
+            value={newPostBackgroundId}
+            onSelect={(id) => { setNewPostBackgroundId(id); setNewPostImage(null); }}
             onClose={() => setShowCoverPicker(false)}
+            frame="post"
           />
         </div>
       )}

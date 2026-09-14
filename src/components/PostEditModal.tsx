@@ -20,8 +20,10 @@ import {
 } from '../lib/postSlides';
 import { supabase } from '../lib/supabase';
 import type { PostProps } from './PostCard';
-import { CoverPicker } from './CoverPicker';
+import { CanvasPicker } from './canvas/CanvasPicker';
 import { PostCoverEditor } from './PostCoverEditor';
+import { useCanvasEntry } from '../hooks/useCanvasCatalog';
+import { resolveCanvasUrl } from '../lib/canvas/catalog';
 import { COVER_KEY, PostSlidesEditor } from './PostSlidesEditor';
 import { RichTextToolbar } from './RichTextEditor';
 
@@ -38,6 +40,8 @@ export function PostEditModal({ post, session, onClose }: PostEditModalProps) {
   const [title, setTitle] = useState(post.title || '');
   const [content, setContent] = useState(post.content || '');
   const [image, setImage] = useState<string | null>(post.image || null);
+  const [backgroundId, setBackgroundId] = useState<string | null>(post.backgroundId || null);
+  const { data: canvasEntry } = useCanvasEntry(backgroundId);
   const [textAlign, setTextAlign] = useState<TextAlign>(post.text_align || DEFAULT_TEXT_ALIGN);
   const [verticalAlign, setVerticalAlign] = useState<VerticalAlign>(post.vertical_align || DEFAULT_VERTICAL_ALIGN);
   const [slides, setSlides] = useState<SlideDraft[]>(() => slidesToDrafts(post.slides || []));
@@ -65,6 +69,7 @@ export function PostEditModal({ post, session, onClose }: PostEditModalProps) {
           title,
           content,
           image_url: image,
+          background_id: backgroundId,
           text_align: textAlign,
           vertical_align: verticalAlign,
         })
@@ -141,7 +146,7 @@ export function PostEditModal({ post, session, onClose }: PostEditModalProps) {
             onEditorReady={setEditor}
           >
             <PostCoverEditor
-              image={image}
+              image={canvasEntry ? resolveCanvasUrl(canvasEntry, 'preview') : image}
               title={title}
               onTitleChange={setTitle}
               content={content}
@@ -190,11 +195,12 @@ export function PostEditModal({ post, session, onClose }: PostEditModalProps) {
         </main>
       </motion.div>
 
-      <CoverPicker
+      <CanvasPicker
         open={showCoverPicker}
-        value={image}
-        onSelect={setImage}
+        value={backgroundId}
+        onSelect={(id) => { setBackgroundId(id); setImage(null); }}
         onClose={() => setShowCoverPicker(false)}
+        frame="post"
       />
     </div>
   );

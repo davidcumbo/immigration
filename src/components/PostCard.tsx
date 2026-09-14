@@ -24,6 +24,8 @@ import { PostSlide, TextAlign, VerticalAlign, resolvePostSlides, getSlidePositio
 import { PostCoverView } from './PostCoverView';
 import { TiledCoverImage } from './TiledCoverImage';
 import { isPickedCover } from '../lib/postCovers';
+import { useCanvasEntry } from '../hooks/useCanvasCatalog';
+import { resolveCanvasUrl } from '../lib/canvas/catalog';
 import type { Poll } from '../lib/pollDraft';
 
 // Interaction panels are sizeable and closed for almost every feed render.
@@ -45,6 +47,9 @@ export interface PostProps {
   content: string;
   title?: string;
   image?: string;
+  /** A Canvas photo template picked via CanvasPicker — takes precedence over `image`
+   *  when set. Absent/null on posts written before the Canvas library existed. */
+  backgroundId?: string | null;
   youtube_url?: string;
   /** Cover text placement. DB default is 'center'/'center' for every post. */
   text_align?: TextAlign;
@@ -187,20 +192,26 @@ const PostCardImpl: React.FC<{
    * 600px) used by the plain non-carousel post, which remains unaffected by
    * the fixed feed-card height.
    */
+  // Resolved lazily and only when the post actually has one — every other post pays
+  // nothing for this (React Query's `enabled: !!id` short-circuits the fetch).
+  const { data: canvasEntry } = useCanvasEntry(post.backgroundId);
+
   const renderCover = (clamped: boolean, fillHeight = false) => {
     const hasText = !isBlankHtml(post.content);
 
-    // Picked templates are designed to be written on, so the copy sits over the
-    // image. Uploaded images keep the original stacked layout — they were framed
-    // by their author as standalone photos, and overlaying text on an arbitrary
-    // upload would cover whatever the photo was actually about.
-    if (isPickedCover(post.image)) {
+    // Picked templates (Canvas photo, or the legacy /covers/... pick) are designed to
+    // be written on, so the copy sits over the image. Uploaded images keep the
+    // original stacked layout — they were framed by their author as standalone
+    // photos, and overlaying text on an arbitrary upload would cover whatever the
+    // photo was actually about.
+    const coverImage = canvasEntry ? resolveCanvasUrl(canvasEntry, 'preview') : isPickedCover(post.image) ? post.image : null;
+    if (coverImage) {
       return (
         <div
           className={cn(fillHeight && "h-full")}
         >
           <PostCoverView
-            image={post.image!}
+            image={coverImage}
             title={post.title}
             contentHtml={hasText ? processedContent : undefined}
             textAlign={post.text_align}
@@ -830,9 +841,9 @@ const PostCardImpl: React.FC<{
         </div>
       )}
 
-      {/* A picked cover already sets the title over the artwork, so showing it
-          here as well would print it twice. */}
-      {post.title && !isPickedCover(post.image) && (
+      {/* A picked cover (Canvas photo or legacy template) already sets the title
+          over the artwork, so showing it here as well would print it twice. */}
+      {post.title && !canvasEntry && !isPickedCover(post.image) && (
         <div className="px-3 pb-2">
           <h3 className="text-lg font-bold text-foreground leading-snug tracking-tight">
             {post.title}

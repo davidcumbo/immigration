@@ -6491,6 +6491,7 @@ export type Database = {
       posts: {
         Row: {
           author_id: string | null
+          background_id: string | null
           business_id: string | null
           comments_count: number
           content: string | null
@@ -6511,6 +6512,7 @@ export type Database = {
         }
         Insert: {
           author_id?: string | null
+          background_id?: string | null
           business_id?: string | null
           comments_count?: number
           content?: string | null
@@ -6531,6 +6533,7 @@ export type Database = {
         }
         Update: {
           author_id?: string | null
+          background_id?: string | null
           business_id?: string | null
           comments_count?: number
           content?: string | null
@@ -7395,6 +7398,78 @@ export type Database = {
           provider?: string
           requirements?: string
           title?: string
+        }
+        Relationships: []
+      }
+      search_documents: {
+        Row: {
+          category: string | null
+          city: string | null
+          country: string | null
+          deleted_at: string | null
+          doc_version: number
+          entity_id: string
+          entity_type: string
+          indexed_at: string | null
+          indexed_version: number | null
+          language: string | null
+          lexeme: unknown
+          link_path: string
+          owner_id: string | null
+          search_text: string
+          source_created_at: string | null
+          source_updated_at: string
+          summary: string | null
+          thumbnail: string | null
+          title: string
+          title_norm: string
+          visibility: string
+        }
+        Insert: {
+          category?: string | null
+          city?: string | null
+          country?: string | null
+          deleted_at?: string | null
+          doc_version?: number
+          entity_id: string
+          entity_type: string
+          indexed_at?: string | null
+          indexed_version?: number | null
+          language?: string | null
+          lexeme?: unknown
+          link_path: string
+          owner_id?: string | null
+          search_text: string
+          source_created_at?: string | null
+          source_updated_at?: string
+          summary?: string | null
+          thumbnail?: string | null
+          title: string
+          title_norm: string
+          visibility?: string
+        }
+        Update: {
+          category?: string | null
+          city?: string | null
+          country?: string | null
+          deleted_at?: string | null
+          doc_version?: number
+          entity_id?: string
+          entity_type?: string
+          indexed_at?: string | null
+          indexed_version?: number | null
+          language?: string | null
+          lexeme?: unknown
+          link_path?: string
+          owner_id?: string | null
+          search_text?: string
+          source_created_at?: string | null
+          source_updated_at?: string
+          summary?: string | null
+          thumbnail?: string | null
+          title?: string
+          title_norm?: string
+          visibility?: string
         }
         Relationships: []
       }
@@ -11627,8 +11702,87 @@ export type Database = {
         Args: { p_post_id: string; p_slides: Json }
         Returns: number
       }
+      search_candidates_v1: {
+        Args: {
+          p_category?: string
+          p_city?: string
+          p_country?: string
+          p_limit?: number
+          p_offset?: number
+          p_query: string
+          p_type_weights?: Json
+          p_types?: string[]
+        }
+        Returns: Json
+      }
+      search_doc_clip: {
+        Args: { p_max: number; p_text: string }
+        Returns: string
+      }
+      search_doc_norm: { Args: { p_parts: string[] }; Returns: string }
+      search_doc_remove: {
+        Args: { p_entity_id: string; p_entity_type: string }
+        Returns: undefined
+      }
+      search_doc_upsert: {
+        Args: {
+          p_category: string
+          p_city: string
+          p_country: string
+          p_created_at: string
+          p_entity_id: string
+          p_entity_type: string
+          p_extra: string
+          p_language: string
+          p_link_path: string
+          p_owner_id: string
+          p_summary: string
+          p_thumbnail: string
+          p_title: string
+          p_updated_at: string
+          p_visibility: string
+        }
+        Returns: undefined
+      }
+      search_excluded_user_ids: { Args: never; Returns: string[] }
+      search_help_requests_suppressed: {
+        Args: { p_ids: string[] }
+        Returns: string[]
+      }
+      search_hydrate_v1: { Args: { p_candidates: Json }; Returns: Json }
+      search_index_ack: { Args: { p_done: Json }; Returns: number }
+      search_index_pending: { Args: { p_limit?: number }; Returns: Json }
       search_profiles: {
         Args: { p_limit?: number; p_query: string }
+        Returns: Json
+      }
+      search_profiles_suppressed: {
+        Args: { p_ids: string[] }
+        Returns: string[]
+      }
+      search_project_entity: {
+        Args: { p_entity_id: string; p_entity_type: string }
+        Returns: undefined
+      }
+      search_project_help_request: {
+        Args: { p_entity_id: string }
+        Returns: undefined
+      }
+      search_query_v1: {
+        Args: {
+          p_category?: string
+          p_city?: string
+          p_country?: string
+          p_limit?: number
+          p_offset?: number
+          p_query: string
+          p_type_weights?: Json
+          p_types?: string[]
+        }
+        Returns: Json
+      }
+      search_suggest_v1: {
+        Args: { p_limit?: number; p_prefix: string; p_types?: string[] }
         Returns: Json
       }
       shorts_abort_upload: {

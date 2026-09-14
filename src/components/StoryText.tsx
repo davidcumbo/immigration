@@ -1,10 +1,13 @@
 import React from 'react';
-import { storyBackgroundById, storyBackgroundCss, storyTextScale } from '../lib/storyBackgrounds';
+import { storyBackgroundById, storyBackgroundCss, storyTextScale, isLegacyStoryGradientId } from '../lib/storyBackgrounds';
+import { useCanvasEntry } from '../hooks/useCanvasCatalog';
+import { resolveVariantUrls } from '../lib/canvas/catalog';
 
 interface StoryTextProps {
   /** The story's text. For a text story this is `description` — the story itself, not a caption. */
   text: string | null;
-  /** Preset id from the database. An unknown or missing id degrades to the default. */
+  /** Preset id from the database. Either one of the 10 legacy gradient ids, or a Canvas
+   *  photo id. An unknown/missing id degrades to the default gradient. */
   backgroundId: string | null | undefined;
   className?: string;
 }
@@ -19,21 +22,58 @@ interface StoryTextProps {
  * be selected and translated, and a background that scales perfectly — not an upscaled
  * picture of words.
  *
- * Nothing here comes from the database except an id and the text. The background is looked
- * up from a fixed table, so no stored value ever reaches a style attribute.
+ * Two background kinds, resolved with no database query either way:
+ *   - a legacy gradient id (one of the original 10 presets) -> storyBackgroundCss, unchanged
+ *   - a Canvas photo id -> the static catalog (useCanvasEntry), a real photograph
+ * Nothing here ever reaches a `style` attribute from an untrusted value: a gradient id is
+ * looked up in a fixed table, and a Canvas id is resolved only against the static catalog.
  */
 export function StoryText({ text, backgroundId, className }: StoryTextProps) {
-  const background = storyBackgroundById(backgroundId);
+  const isLegacy = isLegacyStoryGradientId(backgroundId);
+  const { data: canvasEntry } = useCanvasEntry(isLegacy ? null : backgroundId);
   const content = (text ?? '').trim();
+  const frameClassName = className ?? 'absolute inset-0 h-full w-full';
 
+  if (!isLegacy && canvasEntry) {
+    const urls = resolveVariantUrls(canvasEntry.full);
+    return (
+      <div className={frameClassName} style={{ containerType: 'inline-size' }}>
+        <picture>
+          <source srcSet={urls.avif} type="image/avif" />
+          <img
+            src={urls.webp}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+            decoding="async"
+          />
+        </picture>
+        {canvasEntry.overlay === 'subtle-dark' && (
+          <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
+        )}
+        <div className="relative flex h-full w-full items-center justify-center px-[8%] py-[10%]">
+          <p
+            className="w-full whitespace-pre-wrap break-words text-center font-semibold leading-snug"
+            style={{
+              color: canvasEntry.textTheme === 'light' ? '#FFFFFF' : '#111111',
+              textShadow: canvasEntry.textTheme === 'light' ? '0 1px 6px rgba(0,0,0,0.55)' : '0 1px 6px rgba(255,255,255,0.55)',
+              fontSize: `clamp(13px, ${(storyTextScale(content) * 100).toFixed(2)}cqw, 52px)`,
+            }}
+          >
+            {content}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Legacy gradient (or a Canvas id still resolving / unrecognised) — same rendering as
+  // before the Canvas library existed. Never renders a blank story.
+  const background = storyBackgroundById(isLegacy ? backgroundId : null);
   return (
     <div
-      className={className ?? 'absolute inset-0 h-full w-full'}
+      className={frameClassName}
       style={{
         background: storyBackgroundCss(background),
-        // Establishes the container the text size below resolves against, so one story reads
-        // at the same proportions in the feed's small panel and in /turismo's full-height
-        // reader without either needing its own font sizes.
         containerType: 'inline-size',
       }}
     >

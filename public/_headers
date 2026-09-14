@@ -88,6 +88,23 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+# Canvas background library (scripts/canvas-build.mjs -> public/canvas/). Every image
+# derivative and every catalog shard is content-hashed into its filename — changing a
+# photo always produces a new URL, never overwrites one in place — so both are safe to
+# cache forever, same reasoning as /covers/* and /assets/* above.
+/canvas/img/*
+  Cache-Control: public, max-age=31536000, immutable
+/canvas/catalog/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# manifest.json is the one UNHASHED file in the library — the small, stable entry point
+# the picker fetches first to discover the current (hashed) catalog shards and their
+# version. It has to revalidate promptly after a rebuild+deploy, so a short cache
+# instead of the immutable rule above; still edge-cacheable between rebuilds, which
+# happen on a developer's release cadence, not per request.
+/canvas/manifest.json
+  Cache-Control: public, max-age=300, must-revalidate
+
 # Blog article cover photos, self-hosted (not hotlinked from images.unsplash.com)
 # specifically so they can never 404 or rate-limit on us — one of the reused
 # Unsplash photo IDs seeded into blog_posts.cover_image went dead in production

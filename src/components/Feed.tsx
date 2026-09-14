@@ -365,7 +365,7 @@ export function Feed() {
       // one source among four, not a feed rewrite.
       let postsFromSession = false;
       const postsProjection = `
-            id, title, content, image_url, youtube_url, created_at, author_id, business_id,
+            id, title, content, image_url, background_id, youtube_url, created_at, author_id, business_id,
             text_align, vertical_align, likes_count, comments_count, reposts_count,
             status, moderation_note,
             author:profiles(name:full_name, avatar:avatar_url, role),
@@ -468,7 +468,7 @@ export function Feed() {
         const postsQuery = supabase
           .from('posts')
           .select(`
-            id, title, content, image_url, youtube_url, created_at, author_id, business_id,
+            id, title, content, image_url, background_id, youtube_url, created_at, author_id, business_id,
             text_align, vertical_align, likes_count, comments_count, reposts_count,
             status, moderation_note,
             author:profiles(name:full_name, avatar:avatar_url, role),
@@ -592,6 +592,7 @@ export function Feed() {
           content: post.content,
           title: post.title,
           image: post.image_url,
+          backgroundId: post.background_id,
           youtube_url: post.youtube_url,
           text_align: post.text_align,
           vertical_align: post.vertical_align,

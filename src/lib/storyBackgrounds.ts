@@ -62,6 +62,17 @@ export function storyBackgroundById(id: string | null | undefined): StoryBackgro
   return STORY_BACKGROUNDS.find((background) => background.id === id) ?? DEFAULT_STORY_BACKGROUND;
 }
 
+/**
+ * True for one of the 10 ids above. The Canvas picker (src/components/canvas/) replaced
+ * this file as the source of NEW background choices — this module now exists purely so
+ * stories published before that switch keep rendering their original flat-colour
+ * gradient exactly as before. StoryText.tsx checks this first and only falls through to
+ * the Canvas photo catalog for an id that isn't a legacy gradient.
+ */
+export function isLegacyStoryGradientId(id: string | null | undefined): boolean {
+  return STORY_BACKGROUNDS.some((background) => background.id === id);
+}
+
 /** The preset as a CSS `background` value, for the DOM. */
 export function storyBackgroundCss(background: StoryBackground): string {
   const stops = background.stops
@@ -89,10 +100,14 @@ export function storyTextScale(text: string): number {
 /** The longest a text story may be. Matches the column's own truncation. */
 export const STORY_TEXT_MAX_LENGTH = 2000;
 
-const FONT_STACK = '600 {size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+/** Shared with src/lib/canvas/renderStoryCanvas.ts so a photo story's text lays out
+ *  pixel-identically to a legacy gradient one. */
+export const STORY_FONT_STACK = '600 {size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
-/** Breaks `text` into lines that fit `maxWidth`, honouring the author's own line breaks. */
-function wrapLines(
+/** Breaks `text` into lines that fit `maxWidth`, honouring the author's own line breaks.
+ *  Exported for src/lib/canvas/renderStoryCanvas.ts — the one other place text gets
+ *  painted onto a story canvas. */
+export function wrapLines(
   context: CanvasRenderingContext2D, text: string, maxWidth: number
 ): string[] {
   const lines: string[] = [];
@@ -170,7 +185,7 @@ export async function renderStoryTextToBlob(
       // short lines can overflow even at a size every individual line fits.
       let lines: string[] = [];
       for (let attempt = 0; attempt < 12; attempt++) {
-        context.font = FONT_STACK.replace('{size}', String(fontSize));
+        context.font = STORY_FONT_STACK.replace('{size}', String(fontSize));
         lines = wrapLines(context, trimmed, maxWidth);
         if (lines.length * fontSize * 1.28 <= height * 0.78) break;
         fontSize = Math.round(fontSize * 0.88);
