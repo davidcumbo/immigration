@@ -389,6 +389,49 @@ export function StoryLightbox({
     if (Math.abs(el.scrollTop - target) > 10) el.scrollTop = target;
   }, [index]);
 
+  // `scrollTop` is a PIXEL offset into a list whose slides are each exactly one container
+  // tall, so any change to the container's height silently invalidates it: the same number
+  // of pixels now lands partway into a different slide, and the reader sees the tail of one
+  // story with the head of the NEXT one (progress bar, avatar and all) shoved onto the same
+  // screen. Heights change more often than it looks — a mobile browser collapsing its URL
+  // bar, the on-screen keyboard, an orientation change, or this panel's own bottom bar
+  // swapping between the owner's chevron and the reply row. A ResizeObserver re-snaps to
+  // whichever story is actually active (`index`, the source of truth — not the stale pixel
+  // position) the moment that happens. Held in a ref so the observer is created once and
+  // never re-attached per page turn.
+  const indexRef = useRef(index);
+  indexRef.current = index;
+  useEffect(() => {
+    const el = scrollElRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      const i = indexRef.current;
+      if (i < 0 || !el.clientHeight) return;
+      const target = i * el.clientHeight;
+      if (Math.abs(el.scrollTop - target) > 1) el.scrollTop = target;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+    // Re-attached only when the panel itself mounts/unmounts — the scroll element does not
+    // exist while the viewer is closed.
+  }, [!!story]);
+
+  // ...and the same repair once a gesture settles, for anything scroll-snap itself let
+  // through (an interrupted fling, a momentum scroll cut short). This one snaps to the
+  // NEAREST slide by position rather than to `index`, so it can only ever finish a page
+  // turn the reader started — never undo one.
+  const settleTimer = useRef<number | undefined>(undefined);
+  const scheduleSettle = useCallback(() => {
+    window.clearTimeout(settleTimer.current);
+    settleTimer.current = window.setTimeout(() => {
+      const el = scrollElRef.current;
+      if (!el || !el.clientHeight) return;
+      const target = Math.round(el.scrollTop / el.clientHeight) * el.clientHeight;
+      if (Math.abs(el.scrollTop - target) > 1) el.scrollTo({ top: target, behavior: 'smooth' });
+    }, 220);
+  }, []);
+  useEffect(() => () => window.clearTimeout(settleTimer.current), []);
+
   /**
    * Turns the page by scrolling the container — arrows and the keyboard both go through
    * this rather than jumping straight to a different activeId, so a click settles exactly
@@ -636,11 +679,19 @@ export function StoryLightbox({
               top: box.top,
               width: box.width,
               height: box.height,
+              // The black band the phone's own status bar (clock/battery) sits over. The
+              // photo card below never reaches up into it — exactly like the reference,
+              // where the story is a rounded card BETWEEN two black strips rather than a
+              // full-bleed image with chrome floating on top of it.
+              paddingTop: 'env(safe-area-inset-top)',
             }}
-            className={
-              'overflow-hidden bg-black' + (box.isDesktop ? ' rounded-sm' : ' rounded-t-[28px]')
-            }
+            className="flex flex-col bg-black"
           >
+            {/* The photo itself: a rounded card, delimited top and bottom by the same
+                ultra-dark line the feed's comment card uses between its glass chrome and
+                its content. The progress bar and the header ride ON this card, over the
+                photo — not on a strip above it. */}
+            <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl border border-black/90">
             {/* The paging surface: every story mounted at once inside one vertical
                 scroll-snap list, exactly the mechanism /turismo's own viewer uses — the
                 browser does the actual scrolling/momentum/snapping, and onScroll below
@@ -658,6 +709,7 @@ export function StoryLightbox({
                 const i = Math.round(el.scrollTop / el.clientHeight);
                 const next = stories[i];
                 if (next && next.id !== activeId) onActiveIdChange(next.id);
+                scheduleSettle();
               }}
               className="h-full w-full overflow-y-scroll snap-y snap-mandatory scrollbar-hide"
             >
@@ -715,26 +767,10 @@ export function StoryLightbox({
                         own, so growing one into the other stays continuous. */}
                     <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/10 pointer-events-none" />
 
-                    {/* Same frosted-glass treatment as the bottom bar, sized to cover the
-                        safe area plus the progress bar/header row — the zone a phone's own
-                        status bar (clock/battery) sits over — instead of leaving it as a
-                        plain gradient tint. The ultra-dark border along its lower edge is the
-                        exact same divider CommentSection's own glass header/footer use
-                        (`border-black/90`) to separate a glass strip from what's behind it. */}
-                    <div
-                      className="pointer-events-none absolute inset-x-0 top-0 border-b border-black/90 bg-black/25 backdrop-blur-xl"
-                      style={{ height: 'calc(3.25rem + env(safe-area-inset-top))' }}
-                    />
-
-                    {/* `env(safe-area-inset-top)` — same convention as ShortViewerModal's own
-                        close button — so the progress bar and header sit below a phone's
-                        status bar/notch (or a standalone PWA's own inset) instead of drawing
-                        under it. A resize-only environment moves it toward 0, matching the
-                        desktop modal's own top-2 exactly. */}
-                    <div
-                      className="pointer-events-none absolute inset-x-2 z-10 flex gap-1"
-                      style={{ top: 'calc(0.5rem + env(safe-area-inset-top))' }}
-                    >
+                    {/* Straight onto the photo, near the card's own top edge — the card
+                        already starts below the status bar (see the panel's paddingTop), so
+                        nothing here needs its own safe-area offset. */}
+                    <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex gap-1">
                       {authorGroup.map((gs, i) => (
                         <div key={gs.id} className="h-0.5 flex-1 overflow-hidden rounded-full bg-white/30">
                           <div
@@ -752,10 +788,7 @@ export function StoryLightbox({
                       ))}
                     </div>
 
-                    <div
-                      className="absolute inset-x-3 flex items-start justify-between gap-2"
-                      style={{ top: 'calc(1.5rem + env(safe-area-inset-top))' }}
-                    >
+                    <div className="absolute inset-x-3 top-6 flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <button
                           onClick={() => goToProfile(s.user_id)}
@@ -814,17 +847,11 @@ export function StoryLightbox({
                       </div>
                     </div>
 
-                    {/* A frosted glass strip, not a flat black fill — same
-                        `backdrop-blur` language the rest of the app's story chrome always
-                        used for anything sitting on a photo, just applied to the whole
-                        bottom bar now instead of little pill chips. `pb-[...]` clears a
-                        phone's home-indicator safe area; the strip's own height simply
-                        follows its content (caption, help CTA, reply row), so it never
-                        needs a fixed height to guess at. */}
-                    <div
-                      className="absolute inset-x-0 bottom-0 flex flex-col gap-3 border-t border-black/90 bg-black/25 px-3 pt-6 backdrop-blur-xl"
-                      style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
-                    >
+                    {/* Caption and the help CTA stay ON the photo — they belong to the story
+                        itself. The reply row does NOT: it is chrome, and in the reference it
+                        lives in the black bar BELOW the card, so it is rendered once there
+                        rather than per slide. */}
+                    <div className="absolute inset-x-3 bottom-4 flex flex-col gap-3">
                       {/* Not for a text or poll story: there `description`/the question IS the
                           story, already filling the panel above, and repeating it as a caption
                           would show it twice. */}
@@ -840,59 +867,6 @@ export function StoryLightbox({
                         >
                           {t('cmHelpViewRequestCta')}
                         </button>
-                      )}
-
-                      {/* Counts are hidden until swiped up to see them — Instagram-style, and
-                          it is what lets the viewers query above stay deferred instead of
-                          firing on every story the owner opens. Only the active slide renders
-                          any of this: several slides are mounted at once, and reacting/replying
-                          on an off-screen neighbour makes no sense. */}
-                      {slideIsActive && (
-                        slideIsOwner ? (
-                          <button
-                            onClick={() => setViewersOpen(true)}
-                            onPointerDown={onViewersPointerDown}
-                            onPointerUp={onViewersPointerUp}
-                            onPointerCancel={() => { viewersDragStart.current = null; }}
-                            className="mx-auto flex flex-col items-center gap-0.5 text-white/80 transition-colors hover:text-white"
-                          >
-                            <ChevronUp size={16} />
-                            <span className="text-xs font-bold">{t('storyViewers')}</span>
-                          </button>
-                        ) : (
-                          <form
-                            onSubmit={(e) => { e.preventDefault(); sendReply(s); }}
-                            className="flex items-center gap-3"
-                          >
-                            <input
-                              type="text"
-                              value={replyText}
-                              onChange={(e) => setReplyText(e.target.value)}
-                              onFocus={() => setReplyFocused(true)}
-                              onBlur={() => setReplyFocused(false)}
-                              placeholder={`${t('storyReplyPlaceholder')} ${s.full_name || t('anonymous')}...`}
-                              disabled={sendingReply}
-                              className="flex-1 min-w-0 bg-white/10 backdrop-blur-md text-white placeholder:text-white/70 text-sm font-semibold rounded-full px-4 py-2.5 border border-white/25 focus:outline-none focus:border-white/50 disabled:opacity-60"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => react(s)}
-                              aria-pressed={!!reacted[s.id]}
-                              aria-label={t('react') || 'React'}
-                              className="shrink-0 text-white transition-transform active:scale-90"
-                            >
-                              <Heart size={24} className={reacted[s.id] ? 'text-cta fill-cta' : 'fill-transparent'} />
-                            </button>
-                            <button
-                              type="submit"
-                              disabled={!replyText.trim() || sendingReply}
-                              aria-label={t('sendMessage')}
-                              className="shrink-0 text-white transition-transform active:scale-90 disabled:opacity-40"
-                            >
-                              {sendingReply ? <Loader2 size={22} className="animate-spin" /> : <Send size={22} />}
-                            </button>
-                          </form>
-                        )
                       )}
                     </div>
                   </div>
@@ -923,6 +897,69 @@ export function StoryLightbox({
                 </button>
               </>
             )}
+            </div>
+
+            {/* The black bar below the card, holding the reply row — chrome, not part of the
+                story, so it is rendered once for the active story rather than per slide.
+                Counts stay hidden here (Instagram-style): the owner swipes up for them,
+                which is also what keeps the viewers query deferred. */}
+            <div
+              className="shrink-0 border-t border-black/90 bg-black/25 px-3 backdrop-blur-xl"
+              style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+            >
+              {/* Fixed height, NOT content height: the owner's chevron and the reply row are
+                  different sizes, so letting this bar size itself would change the card's
+                  height every time the reader crossed from their own story into someone
+                  else's — and a changed card height is exactly what leaves `scrollTop`
+                  pointing between two slides (see the ResizeObserver above). */}
+              <div className="flex h-16 items-center">
+              {isOwner ? (
+                <button
+                  onClick={() => setViewersOpen(true)}
+                  onPointerDown={onViewersPointerDown}
+                  onPointerUp={onViewersPointerUp}
+                  onPointerCancel={() => { viewersDragStart.current = null; }}
+                  className="mx-auto flex flex-col items-center gap-0.5 py-1 text-white/80 transition-colors hover:text-white"
+                >
+                  <ChevronUp size={16} />
+                  <span className="text-xs font-bold">{t('storyViewers')}</span>
+                </button>
+              ) : (
+                <form
+                  onSubmit={(e) => { e.preventDefault(); sendReply(story); }}
+                  className="flex w-full items-center gap-3"
+                >
+                  <input
+                    type="text"
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                    onFocus={() => setReplyFocused(true)}
+                    onBlur={() => setReplyFocused(false)}
+                    placeholder={`${t('storyReplyPlaceholder')} ${story.full_name || t('anonymous')}...`}
+                    disabled={sendingReply}
+                    className="flex-1 min-w-0 bg-transparent text-white placeholder:text-white/70 text-sm font-semibold rounded-full px-4 py-2.5 border border-white/40 focus:outline-none focus:border-white/70 disabled:opacity-60"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => react(story)}
+                    aria-pressed={!!reacted[story.id]}
+                    aria-label={t('react') || 'React'}
+                    className="shrink-0 text-white transition-transform active:scale-90"
+                  >
+                    <Heart size={26} className={reacted[story.id] ? 'text-cta fill-cta' : 'fill-transparent'} />
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={!replyText.trim() || sendingReply}
+                    aria-label={t('sendMessage')}
+                    className="shrink-0 text-white transition-transform active:scale-90 disabled:opacity-40"
+                  >
+                    {sendingReply ? <Loader2 size={24} className="animate-spin" /> : <Send size={24} />}
+                  </button>
+                </form>
+              )}
+              </div>
+            </div>
 
           {/* Owner-only: who viewed this story. Slides up over the photo
               itself (not a separate centred dialog) since the chip that
