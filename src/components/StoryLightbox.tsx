@@ -713,9 +713,17 @@ export function StoryLightbox({
                         row, and everything else sitting directly on the photo under one
                         top/bottom scrim — no frame around the panel and no surfaces of its
                         own, so growing one into the other stays continuous. */}
-                    <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/70 pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/10 pointer-events-none" />
 
-                    <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex gap-1">
+                    {/* `env(safe-area-inset-top)` — same convention as ShortViewerModal's own
+                        close button — so the progress bar and header sit below a phone's
+                        status bar/notch (or a standalone PWA's own inset) instead of drawing
+                        under it. A resize-only environment moves it toward 0, matching the
+                        desktop modal's own top-2 exactly. */}
+                    <div
+                      className="pointer-events-none absolute inset-x-2 z-10 flex gap-1"
+                      style={{ top: 'calc(0.5rem + env(safe-area-inset-top))' }}
+                    >
                       {authorGroup.map((gs, i) => (
                         <div key={gs.id} className="h-0.5 flex-1 overflow-hidden rounded-full bg-white/30">
                           <div
@@ -733,7 +741,10 @@ export function StoryLightbox({
                       ))}
                     </div>
 
-                    <div className="absolute inset-x-3 top-6 flex items-start justify-between gap-2">
+                    <div
+                      className="absolute inset-x-3 flex items-start justify-between gap-2"
+                      style={{ top: 'calc(1.5rem + env(safe-area-inset-top))' }}
+                    >
                       <div className="flex items-center gap-2 min-w-0">
                         <button
                           onClick={() => goToProfile(s.user_id)}
@@ -792,7 +803,17 @@ export function StoryLightbox({
                       </div>
                     </div>
 
-                    <div className="absolute inset-x-3 bottom-4 flex flex-col gap-3">
+                    {/* A frosted glass strip, not a flat black fill — same
+                        `backdrop-blur` language the rest of the app's story chrome always
+                        used for anything sitting on a photo, just applied to the whole
+                        bottom bar now instead of little pill chips. `pb-[...]` clears a
+                        phone's home-indicator safe area; the strip's own height simply
+                        follows its content (caption, help CTA, reply row), so it never
+                        needs a fixed height to guess at. */}
+                    <div
+                      className="absolute inset-x-0 bottom-0 flex flex-col gap-3 bg-black/25 px-3 pt-6 backdrop-blur-xl"
+                      style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
+                    >
                       {/* Not for a text or poll story: there `description`/the question IS the
                           story, already filling the panel above, and repeating it as a caption
                           would show it twice. */}
