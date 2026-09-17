@@ -638,7 +638,7 @@ export function StoryLightbox({
               height: box.height,
             }}
             className={
-              'overflow-hidden bg-black' + (box.isDesktop ? ' rounded-sm' : '')
+              'overflow-hidden bg-black' + (box.isDesktop ? ' rounded-sm' : ' rounded-t-[28px]')
             }
           >
             {/* The paging surface: every story mounted at once inside one vertical
@@ -714,6 +714,17 @@ export function StoryLightbox({
                         top/bottom scrim — no frame around the panel and no surfaces of its
                         own, so growing one into the other stays continuous. */}
                     <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/10 pointer-events-none" />
+
+                    {/* Same frosted-glass treatment as the bottom bar, sized to cover the
+                        safe area plus the progress bar/header row — the zone a phone's own
+                        status bar (clock/battery) sits over — instead of leaving it as a
+                        plain gradient tint. The ultra-dark border along its lower edge is the
+                        exact same divider CommentSection's own glass header/footer use
+                        (`border-black/90`) to separate a glass strip from what's behind it. */}
+                    <div
+                      className="pointer-events-none absolute inset-x-0 top-0 border-b border-black/90 bg-black/25 backdrop-blur-xl"
+                      style={{ height: 'calc(3.25rem + env(safe-area-inset-top))' }}
+                    />
 
                     {/* `env(safe-area-inset-top)` — same convention as ShortViewerModal's own
                         close button — so the progress bar and header sit below a phone's
@@ -811,7 +822,7 @@ export function StoryLightbox({
                         follows its content (caption, help CTA, reply row), so it never
                         needs a fixed height to guess at. */}
                     <div
-                      className="absolute inset-x-0 bottom-0 flex flex-col gap-3 bg-black/25 px-3 pt-6 backdrop-blur-xl"
+                      className="absolute inset-x-0 bottom-0 flex flex-col gap-3 border-t border-black/90 bg-black/25 px-3 pt-6 backdrop-blur-xl"
                       style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
                     >
                       {/* Not for a text or poll story: there `description`/the question IS the
