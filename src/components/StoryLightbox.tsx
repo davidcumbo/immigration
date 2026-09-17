@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Eye, Heart, Loader2, MoreHorizontal, Send, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronUp, Eye, Heart, Loader2, MoreHorizontal, Send, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { messageApi, describeSocialError } from '../lib/socialApi';
 import { useStoryPlaybackTokens } from '../hooks/useStoryPlaybackTokens';
@@ -92,37 +92,98 @@ interface StoryLightboxProps {
   onClose: () => void;
 }
 
-/** Largest the panel is ever drawn, before the viewport clamps it further. */
-const MAX_PANEL_WIDTH = 460;
-const PANEL_ASPECT = 16 / 9;
+function useViewportSize() {
+  const read = () => ({
+    vw: typeof window === 'undefined' ? 1024 : window.innerWidth,
+    vh: typeof window === 'undefined' ? 768 : window.innerHeight,
+  });
 
-function usePanelBox() {
-  const read = () => {
-    const vw = typeof window === 'undefined' ? 1024 : window.innerWidth;
-    const vh = typeof window === 'undefined' ? 768 : window.innerHeight;
-    const width = Math.min(vw - 24, MAX_PANEL_WIDTH);
-    const height = Math.min(vh - 24, Math.round(width * PANEL_ASPECT));
-    return { vw, vh, width, height, left: (vw - width) / 2, top: (vh - height) / 2 };
-  };
-
-  const [box, setBox] = useState(read);
+  const [size, setSize] = useState(read);
   useEffect(() => {
-    const onResize = () => setBox(read());
+    const onResize = () => setSize(read());
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
-  return box;
+  return size;
+}
+
+/** Photo/text/poll auto-advance timing, in ms — a poll gets longer to leave room to vote. */
+const AUTO_ADVANCE_MS: Record<string, number> = { text: 5000, poll: 7000, image: 5000 };
+
+/**
+ * Drives one slide's progress-bar fill via `requestAnimationFrame`, advancing (or looping
+ * back to 0 on a dependency change) when `durationMs` elapses. NOT used for video — a video
+ * story's fill instead tracks the real `<video>` element's own playback (see `onProgress` on
+ * `StoryVideo`), because playback is user-initiated (no autoplay) and a fixed timer would run
+ * whether or not anyone ever pressed play.
+ */
+function useAutoAdvanceProgress({
+  active,
+  durationMs,
+  paused,
+  resetKey,
+  onComplete,
+}: {
+  active: boolean;
+  durationMs: number;
+  paused: boolean;
+  resetKey: string | undefined;
+  onComplete: () => void;
+}) {
+  const [progress, setProgress] = useState(0);
+  const elapsedRef = useRef(0);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+
+  useEffect(() => {
+    setProgress(0);
+    elapsedRef.current = 0;
+  }, [resetKey]);
+
+  useEffect(() => {
+    if (!active || paused || durationMs <= 0) return;
+    let cancelled = false;
+    let raf = 0;
+    const start = performance.now() - elapsedRef.current;
+    const tick = (now: number) => {
+      if (cancelled) return;
+      elapsedRef.current = now - start;
+      const ratio = Math.min(1, elapsedRef.current / durationMs);
+      setProgress(ratio);
+      if (ratio >= 1) {
+        onCompleteRef.current();
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+    };
+    // `resetKey` has to be a dependency here too, not just on the reset effect above: two
+    // consecutive stories of the same type (the overwhelmingly common case — plain photo
+    // to plain photo, whether same author or the next one) leave `active`/`paused`/
+    // `durationMs` all unchanged, so without `resetKey` this effect would never re-run for
+    // the new story. The old run had already returned (its `ratio >= 1` branch stops
+    // rescheduling `requestAnimationFrame`) after firing `onComplete` once, so the new
+    // story would get no timer at all — auto-advance fires exactly once, into whatever
+    // comes after the first story, then freezes there forever.
+  }, [active, paused, durationMs, resetKey]);
+
+  return progress;
 }
 
 /**
  * The story viewer the feed opens in place, instead of routing to /turismo.
  *
- * The open/close animation is computed rather than left to a layout animation:
- * the panel's box is derived from the viewport up front, so the transform that
- * maps it onto the thumbnail is known on the very first frame. That matters
- * here because the thumbnail lives inside the coverflow's `preserve-3d` stage,
- * where a measured layout animation has a rotated, perspective-projected
- * ancestor to reason about and does not reliably land where it should.
+ * Full-screen, edge to edge — no rounded panel, no frosted frame. The open/close
+ * animation is still computed from the tapped thumbnail's rect rather than left to a
+ * layout animation (the transform that scales/translates the full-viewport container
+ * onto the thumbnail is known on the very first frame), because that thumbnail lives
+ * inside the coverflow's `preserve-3d` stage, where a measured layout animation has a
+ * rotated, perspective-projected ancestor to reason about and does not reliably land
+ * where it should. Once landed, the container simply covers the whole screen.
  *
  * Paging is the SAME vertical scroll-snap list /turismo's own viewer uses — every
  * story is mounted at once inside one `overflow-y-scroll snap-y snap-mandatory`
@@ -132,10 +193,15 @@ function usePanelBox() {
  * they drift apart — e.g. right after opening, or after an arrow/keyboard turn).
  * This used to be its own drag-threshold/wheel-lock scheme, which is what let a
  * paused video's tap-to-play control swallow the swipe meant to turn the page —
- * real scrolling has no threshold to fight. What stays genuinely different from
- * /turismo is the presentation around that list: growing out of the tapped
- * thumbnail instead of always filling the screen, and its own richer per-story
- * chrome (mute, report/delete menu, the owner's viewer list).
+ * real scrolling has no threshold to fight.
+ *
+ * Auto-advance mirrors Instagram: each slide fills a segmented progress bar (one
+ * segment per story the SAME author currently has loaded) and turns the page on its
+ * own — a fixed timer for photo/text/poll slides, real playback progress for video
+ * (which still never autoplays; the bar simply sits at 0 until someone taps play).
+ * It pauses while a sheet/menu is open, while typing a reply, or while the tab is
+ * hidden. Running past the last story in the list closes the viewer, same as
+ * finishing the last story of a tray returns you to the feed on Instagram.
  */
 export function StoryLightbox({
   stories,
@@ -149,7 +215,7 @@ export function StoryLightbox({
   const { addToast } = useToast();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const panel = usePanelBox();
+  const viewport = useViewportSize();
 
   const goToProfile = (userId: string) => {
     onClose();
@@ -187,6 +253,20 @@ export function StoryLightbox({
   // nothing left to work around. The speaker button below still turns it off.
   const [muted, setMuted] = useState(false);
 
+  // Auto-advance pauses while typing a reply — same as Instagram — so the story does not
+  // turn the page underneath someone mid-sentence.
+  const [replyFocused, setReplyFocused] = useState(false);
+  // ...and while the tab itself is in the background, so a story left open on an unfocused
+  // tab does not silently burn through every slide before anyone comes back to it.
+  const [tabHidden, setTabHidden] = useState(
+    typeof document === 'undefined' ? false : document.hidden
+  );
+  useEffect(() => {
+    const onVisibility = () => setTabHidden(document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
   const index = useMemo(
     () => stories.findIndex((s) => s.id === activeId),
     [stories, activeId]
@@ -205,9 +285,9 @@ export function StoryLightbox({
     setSendingReply(false);
   }, [story?.id]);
 
-  // Loaded as soon as the owner opens their own story, not on demand — the
-  // first few avatars sit directly on the photo (see the viewers chip below)
-  // so they need to already be there before anyone taps anything.
+  // Deferred until the owner actually swipes up to see it — counts and the viewer list are
+  // hidden by default (Instagram-style), so fetching them on every open of every own story
+  // was a query nobody was about to look at most of the time.
   const { data: viewers, isLoading: viewersLoading } = useQuery({
     queryKey: ['turismo-post-viewers', story?.id],
     queryFn: async () => {
@@ -217,7 +297,7 @@ export function StoryLightbox({
       if (error) throw error;
       return (data ?? []) as StoryViewer[];
     },
-    enabled: isOwner && !!story,
+    enabled: isOwner && !!story && viewersOpen,
     staleTime: 0,
     refetchOnMount: 'always',
   });
@@ -289,13 +369,49 @@ export function StoryLightbox({
     [index, stories.length]
   );
 
+  /** What auto-advance calls when a slide's timer (or video) runs out: turn the page, or —
+   *  past the last story in the list — close, the same way finishing the last story of a
+   *  tray returns you to the feed on Instagram. */
+  const advanceOrClose = useCallback(() => {
+    if (index < 0) return;
+    if (index + 1 >= stories.length) { onClose(); return; }
+    go(1);
+  }, [index, stories.length, go, onClose]);
+
+  // Paused for any reason a person is doing something OTHER than reading the current
+  // slide: a sheet/menu/dialog is open over it, or they are typing a reply, or the tab
+  // isn't even visible.
+  const advancePaused = showMenu || confirmDelete || viewersOpen || !!pollResultsFor || replyFocused || tabHidden;
+
+  const autoAdvanceDurationMs = isTextStory
+    ? AUTO_ADVANCE_MS.text
+    : story?.media_type === 'poll'
+      ? AUTO_ADVANCE_MS.poll
+      : AUTO_ADVANCE_MS.image;
+
+  const timedProgress = useAutoAdvanceProgress({
+    active: !!story && !isVideoStory,
+    durationMs: autoAdvanceDurationMs,
+    paused: advancePaused,
+    resetKey: story?.id,
+    onComplete: advanceOrClose,
+  });
+
+  // Video's own fill: real playback progress, reported by StoryVideo's onProgress. Reset
+  // whenever the active story changes so a new video starts its bar at 0, not wherever the
+  // previous one left off.
+  const [videoProgress, setVideoProgress] = useState(0);
+  useEffect(() => { setVideoProgress(0); }, [story?.id]);
+
+  const activeProgress = isVideoStory ? videoProgress : timedProgress;
+
   // Deliberately does NOT toggle `no-nav` — same as StoryComposer, which this
   // panel is dressed to match. That class forces `main`'s left rail padding to
   // 0 and hides the fixed sidebar/nav (see index.css), a layout recalculation
   // across the whole page that on desktop (a 392px rail collapsing, a sticky
-  // sidebar disappearing) is heavy enough, underneath an animating
-  // backdrop-blur overlay, to read as a flash. The panel is only ~460px wide;
-  // it never needed the header gone to make room for itself.
+  // sidebar disappearing) is heavy enough to read as a flash. Unnecessary
+  // regardless of panel size: this dialog is a fixed, full-viewport z-[100]
+  // layer, so the nav underneath is already fully covered without hiding it.
   useEffect(() => {
     if (!story) return;
     const onKey = (e: KeyboardEvent) => {
@@ -431,9 +547,9 @@ export function StoryLightbox({
   const from = originRect
     ? {
         opacity: 1,
-        scale: originRect.width / panel.width,
-        x: originRect.left + originRect.width / 2 - (panel.left + panel.width / 2),
-        y: originRect.top + originRect.height / 2 - (panel.top + panel.height / 2),
+        scale: originRect.width / viewport.vw,
+        x: originRect.left + originRect.width / 2 - viewport.vw / 2,
+        y: originRect.top + originRect.height / 2 - viewport.vh / 2,
       }
     : { opacity: 0, scale: 0.92, x: 0, y: 0 };
 
@@ -464,8 +580,7 @@ export function StoryLightbox({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={MOVE}
-            onClick={onClose}
-            className="absolute inset-0 bg-black/60 backdrop-blur-md"
+            className="absolute inset-0 bg-black"
           />
 
           <motion.div
@@ -474,14 +589,7 @@ export function StoryLightbox({
             exit={from}
             transition={MOVE}
             onClick={(e) => e.stopPropagation()}
-            style={{
-              position: 'fixed',
-              left: panel.left,
-              top: panel.top,
-              width: panel.width,
-              height: panel.height,
-            }}
-            className="relative overflow-hidden rounded-sm bg-white/10 backdrop-blur-2xl backdrop-saturate-150"
+            className="absolute inset-0 overflow-hidden bg-black"
           >
             {/* The paging surface: every story mounted at once inside one vertical
                 scroll-snap list, exactly the mechanism /turismo's own viewer uses — the
@@ -521,6 +629,12 @@ export function StoryLightbox({
                 const slidePollId = slideIsPoll ? pollIdByStoryId?.get(s.id) : undefined;
                 const slideIsOwner = !!user && user.id === s.user_id;
                 const slideIsActive = s.id === activeId;
+                // The progress bar is segmented by AUTHOR, not by the whole (mixed-author)
+                // list — one segment per story this same person currently has loaded, same
+                // as Instagram's tray. A solo story still renders, just as a single
+                // full-width segment.
+                const authorGroup = stories.filter((x) => x.user_id === s.user_id);
+                const groupIndex = authorGroup.findIndex((x) => x.id === s.id);
                 return (
                   <div key={s.id} className="relative h-full w-full snap-start">
                     {slideIsText ? (
@@ -543,24 +657,44 @@ export function StoryLightbox({
                         onError={retryOnError}
                         alt={s.description || t('storyVideoAlt')}
                         playLabel={t('playStoryVideo')}
+                        onProgress={slideIsActive ? setVideoProgress : undefined}
+                        onEnded={slideIsActive ? advanceOrClose : undefined}
                       />
                     ) : (
                       <img
                         src={s.media_url}
                         alt={s.description || t('storyAlt')}
                         referrerPolicy="no-referrer"
-                        className="absolute inset-0 w-full h-full object-contain"
+                        className="absolute inset-0 w-full h-full object-cover"
                       />
                     )}
 
-                    {/* From here down each slide is dressed exactly like a card in the
-                        strip: the same scrim, the same accent-ringed avatar, the same
-                        black/40 chips, the caption in the same white type. No frame
-                        around the panel and no surfaces of its own — everything simply
-                        sits on the photo, so growing one into the other is continuous. */}
-                    <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/80 pointer-events-none" />
+                    {/* From here down each slide is dressed like the real Instagram story
+                        reader: a segmented progress bar, a plain (no chip background) header
+                        row, and everything else sitting directly on the photo under one
+                        top/bottom scrim — no frame around the panel and no surfaces of its
+                        own, so growing one into the other stays continuous. */}
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/70 pointer-events-none" />
 
-                    <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+                    <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex gap-1">
+                      {authorGroup.map((gs, i) => (
+                        <div key={gs.id} className="h-0.5 flex-1 overflow-hidden rounded-full bg-white/30">
+                          <div
+                            className="h-full bg-white"
+                            style={{
+                              width:
+                                i < groupIndex
+                                  ? '100%'
+                                  : i === groupIndex && slideIsActive
+                                    ? `${activeProgress * 100}%`
+                                    : '0%',
+                            }}
+                          />
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="absolute inset-x-3 top-6 flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <button
                           onClick={() => goToProfile(s.user_id)}
@@ -568,58 +702,58 @@ export function StoryLightbox({
                         >
                           <Avatar
                             src={s.avatar_url}
-                            className="w-7 h-7 rounded-full border-2 border-accent overflow-hidden shrink-0"
+                            className="w-8 h-8 rounded-full border border-white/25 overflow-hidden shrink-0"
                           />
                           <span className="text-sm font-bold text-white truncate hover:underline">
                             {s.full_name || t('anonymous')}
                           </span>
                         </button>
-                        <span className="text-xs font-semibold text-white/60 shrink-0">
+                        <span className="text-xs font-semibold text-white/70 shrink-0">
                           {formatRelativeTime(s.created_at, language)}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-2.5 shrink-0">
                         {slideIsVideo && slideIsActive && (
                           <button
                             onClick={() => setMuted((m) => !m)}
                             aria-label={muted ? t('unmute') : t('mute')}
                             aria-pressed={!muted}
-                            className="w-7 h-7 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-sm text-white transition-colors hover:bg-black/60"
+                            className="p-1 text-white transition-opacity hover:opacity-70"
                           >
-                            {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+                            {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
                           </button>
                         )}
                         {slideIsOwner ? (
                           <button
                             onClick={() => setShowMenu(true)}
                             aria-label={t('more')}
-                            className="w-7 h-7 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-sm text-white transition-colors hover:bg-black/60"
+                            className="p-1 text-white transition-opacity hover:opacity-70"
                           >
-                            <MoreHorizontal size={14} />
+                            <MoreHorizontal size={18} />
                           </button>
                         ) : (
                           user && (
                             <button
                               onClick={() => setUserActionsTarget(s)}
                               aria-label={t('more')}
-                              className="w-7 h-7 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-sm text-white transition-colors hover:bg-black/60"
+                              className="p-1 text-white transition-opacity hover:opacity-70"
                             >
-                              <MoreHorizontal size={14} />
+                              <MoreHorizontal size={18} />
                             </button>
                           )
                         )}
                         <button
                           onClick={onClose}
                           aria-label={t('close')}
-                          className="w-7 h-7 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-sm text-white transition-colors hover:bg-black/60"
+                          className="p-1 text-white transition-opacity hover:opacity-70"
                         >
-                          <X size={14} />
+                          <X size={20} />
                         </button>
                       </div>
                     </div>
 
-                    <div className="absolute inset-x-3 bottom-3 flex flex-col gap-2">
+                    <div className="absolute inset-x-3 bottom-4 flex flex-col gap-3">
                       {/* Not for a text or poll story: there `description`/the question IS the
                           story, already filling the panel above, and repeating it as a caption
                           would show it twice. */}
@@ -636,80 +770,58 @@ export function StoryLightbox({
                           {t('cmHelpViewRequestCta')}
                         </button>
                       )}
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => react(s)}
-                          aria-pressed={!!reacted[s.id]}
-                          className={
-                            'flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-xs font-bold transition-all active:scale-95 ' +
-                            (reacted[s.id]
-                              ? 'bg-cta text-cta-foreground'
-                              : 'bg-black/40 backdrop-blur-md text-white hover:bg-black/60')
-                          }
-                        >
-                          <Heart size={10} className={reacted[s.id] ? 'fill-current' : 'fill-white'} />
-                          {(s.reactions_count ?? 0) + (bumps[s.id] ?? 0)}
-                        </button>
-                        {slideIsOwner ? (
-                          // Always visible, no tap needed — a swipe up (or a plain
-                          // tap) on the chip itself opens the full list.
+
+                      {/* Counts are hidden until swiped up to see them — Instagram-style, and
+                          it is what lets the viewers query above stay deferred instead of
+                          firing on every story the owner opens. Only the active slide renders
+                          any of this: several slides are mounted at once, and reacting/replying
+                          on an off-screen neighbour makes no sense. */}
+                      {slideIsActive && (
+                        slideIsOwner ? (
                           <button
                             onClick={() => setViewersOpen(true)}
                             onPointerDown={onViewersPointerDown}
                             onPointerUp={onViewersPointerUp}
                             onPointerCancel={() => { viewersDragStart.current = null; }}
-                            className="flex items-center gap-1.5 pl-1 pr-2 py-0.5 bg-black/40 backdrop-blur-md rounded-sm text-xs font-bold text-white transition-colors hover:bg-black/60"
+                            className="mx-auto flex flex-col items-center gap-0.5 text-white/80 transition-colors hover:text-white"
                           >
-                            {slideIsActive && viewers && viewers.length > 0 ? (
-                              <span className="flex -space-x-1.5">
-                                {viewers.slice(0, 3).map((v) => (
-                                  <Avatar
-                                    key={v.viewer_id}
-                                    src={v.avatar_url}
-                                    className="w-4 h-4 rounded-full border border-black overflow-hidden"
-                                  />
-                                ))}
-                              </span>
-                            ) : (
-                              <Eye size={10} />
-                            )}
-                            {s.views_count ?? 0}
+                            <ChevronUp size={16} />
+                            <span className="text-xs font-bold">{t('storyViewers')}</span>
                           </button>
                         ) : (
-                          <span className="flex items-center gap-1 px-1.5 py-0.5 bg-black/40 backdrop-blur-md rounded-sm text-xs font-bold text-white">
-                            <Eye size={10} />
-                            {s.views_count ?? 0}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Own row, below reactions/views — the composer sits closest to the
-                          keyboard, same as Instagram's story reply bar. Only the active,
-                          non-owner slide renders it, same restriction the mute button above
-                          uses: several slides are mounted at once, so without this every one
-                          of them would carry its own input sharing the same `replyText`. */}
-                      {!slideIsOwner && slideIsActive && (
-                        <form
-                          onSubmit={(e) => { e.preventDefault(); sendReply(s); }}
-                          className="flex items-center gap-2"
-                        >
-                          <input
-                            type="text"
-                            value={replyText}
-                            onChange={(e) => setReplyText(e.target.value)}
-                            placeholder={`${t('storyReplyPlaceholder')} ${s.full_name || t('anonymous')}...`}
-                            disabled={sendingReply}
-                            className="flex-1 min-w-0 bg-black/40 backdrop-blur-md text-white placeholder:text-white/70 text-sm font-semibold rounded-full px-4 py-2 border border-white/10 focus:outline-none focus:border-white/40 disabled:opacity-60"
-                          />
-                          <button
-                            type="submit"
-                            disabled={!replyText.trim() || sendingReply}
-                            aria-label={t('sendMessage')}
-                            className="w-9 h-9 flex items-center justify-center bg-cta text-cta-foreground rounded-full transition-all disabled:opacity-40 shrink-0"
+                          <form
+                            onSubmit={(e) => { e.preventDefault(); sendReply(s); }}
+                            className="flex items-center gap-3"
                           >
-                            {sendingReply ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
-                          </button>
-                        </form>
+                            <input
+                              type="text"
+                              value={replyText}
+                              onChange={(e) => setReplyText(e.target.value)}
+                              onFocus={() => setReplyFocused(true)}
+                              onBlur={() => setReplyFocused(false)}
+                              placeholder={`${t('storyReplyPlaceholder')} ${s.full_name || t('anonymous')}...`}
+                              disabled={sendingReply}
+                              className="flex-1 min-w-0 bg-white/10 backdrop-blur-md text-white placeholder:text-white/70 text-sm font-semibold rounded-full px-4 py-2.5 border border-white/25 focus:outline-none focus:border-white/50 disabled:opacity-60"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => react(s)}
+                              aria-pressed={!!reacted[s.id]}
+                              aria-label={t('react') || 'React'}
+                              className="shrink-0 text-white transition-transform active:scale-90"
+                            >
+                              <Heart size={24} className={reacted[s.id] ? 'text-cta fill-cta' : 'fill-transparent'} />
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={!replyText.trim() || sendingReply}
+                              aria-label={t('sendMessage')}
+                              className="shrink-0 text-white transition-transform active:scale-90 disabled:opacity-40"
+                            >
+                              {sendingReply ? <Loader2 size={22} className="animate-spin" /> : <Send size={22} />}
+                            </button>
+                          </form>
+                        )
                       )}
                     </div>
                   </div>
@@ -776,9 +888,14 @@ export function StoryLightbox({
                   </div>
 
                   <div className="flex items-center justify-between gap-4 px-4 pb-2 shrink-0">
-                    <h3 className="text-sm font-semibold text-foreground">
-                      {t('storyViewers')} · {story.views_count ?? 0}
-                    </h3>
+                    <div className="flex items-center gap-3">
+                      <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                        <Eye size={13} /> {story.views_count ?? 0}
+                      </h3>
+                      <span className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+                        <Heart size={13} /> {(story.reactions_count ?? 0) + (bumps[story.id] ?? 0)}
+                      </span>
+                    </div>
                     <button
                       onClick={() => setViewersOpen(false)}
                       aria-label={t('close')}

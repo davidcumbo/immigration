@@ -25,6 +25,18 @@ interface StoryVideoProps {
   /** Label for the play control. */
   playLabel: string;
   className?: string;
+  /**
+   * Fires on every `timeupdate` with `currentTime / duration` — how the story lightbox's
+   * progress bar tracks a video in real time instead of running its own fixed timer. Omit
+   * it (as /turismo's own reader does) and the video plays exactly as before.
+   */
+  onProgress?: (ratio: number) => void;
+  /**
+   * Fires once, on `ended`. Also switches `loop` off for this element: a caller that wants
+   * to know when playback finishes wants it to actually finish, not restart under it. Omit
+   * it and the video loops forever, same as always.
+   */
+  onEnded?: () => void;
 }
 
 /**
@@ -56,6 +68,8 @@ export function StoryVideo({
   alt,
   playLabel,
   className = 'absolute inset-0 w-full h-full object-contain',
+  onProgress,
+  onEnded,
 }: StoryVideoProps) {
   const src = storyVideoUrl(storyId, token);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -121,6 +135,17 @@ export function StoryVideo({
     toggle();
   }, [toggle]);
 
+  const handleTimeUpdate = useCallback(() => {
+    const video = videoRef.current;
+    if (!video || !onProgress || !video.duration || Number.isNaN(video.duration)) return;
+    onProgress(Math.min(1, video.currentTime / video.duration));
+  }, [onProgress]);
+
+  const handleEnded = useCallback(() => {
+    setPaused(true);
+    onEnded?.();
+  }, [onEnded]);
+
   // No token yet (still minting), or refused (expired/deleted/draft) — show the poster.
   // Deliberately not an error state: the poster is a real frame of the story, so this
   // degrades to "the story, not moving" rather than to a broken tile.
@@ -139,7 +164,7 @@ export function StoryVideo({
         key={storyId}
         src={src}
         poster={posterUrl || undefined}
-        loop
+        loop={!onEnded}
         muted={muted}
         playsInline
         // Nothing but the header until the viewer asks for the video. With no autoplay there
@@ -147,6 +172,8 @@ export function StoryVideo({
         preload="metadata"
         onPlay={() => setPaused(false)}
         onPause={() => setPaused(true)}
+        onTimeUpdate={handleTimeUpdate}
+        onEnded={handleEnded}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onClick={activate}
