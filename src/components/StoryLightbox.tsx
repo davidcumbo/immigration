@@ -92,19 +92,38 @@ interface StoryLightboxProps {
   onClose: () => void;
 }
 
-function useViewportSize() {
-  const read = () => ({
-    vw: typeof window === 'undefined' ? 1024 : window.innerWidth,
-    vh: typeof window === 'undefined' ? 768 : window.innerHeight,
-  });
+/**
+ * Below this width the viewer is genuinely full-screen (a phone IS the screen, so that's
+ * what "exactly like Instagram" means there). At or above it — a real desktop window — a
+ * full-bleed story stretched across the whole browser width looked broken, not immersive,
+ * so it goes back to what this viewer always did on desktop: a centred, phone-proportioned
+ * card over a dimmed backdrop. Same breakpoint the rest of the app treats as "desktop"
+ * (Tailwind's `md`).
+ */
+const DESKTOP_BREAKPOINT = 768;
+const MODAL_MAX_WIDTH = 420;
+const MODAL_ASPECT = 16 / 9;
 
-  const [size, setSize] = useState(read);
+function useStoryBox() {
+  const read = () => {
+    const vw = typeof window === 'undefined' ? 1024 : window.innerWidth;
+    const vh = typeof window === 'undefined' ? 768 : window.innerHeight;
+    const isDesktop = vw >= DESKTOP_BREAKPOINT;
+    if (!isDesktop) {
+      return { isDesktop, left: 0, top: 0, width: vw, height: vh };
+    }
+    const width = Math.min(vw - 48, MODAL_MAX_WIDTH);
+    const height = Math.min(vh - 48, Math.round(width * MODAL_ASPECT));
+    return { isDesktop, left: (vw - width) / 2, top: (vh - height) / 2, width, height };
+  };
+
+  const [box, setBox] = useState(read);
   useEffect(() => {
-    const onResize = () => setSize(read());
+    const onResize = () => setBox(read());
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
-  return size;
+  return box;
 }
 
 /** Photo/text/poll auto-advance timing, in ms — a poll gets longer to leave room to vote. */
@@ -177,13 +196,16 @@ function useAutoAdvanceProgress({
 /**
  * The story viewer the feed opens in place, instead of routing to /turismo.
  *
- * Full-screen, edge to edge — no rounded panel, no frosted frame. The open/close
- * animation is still computed from the tapped thumbnail's rect rather than left to a
- * layout animation (the transform that scales/translates the full-viewport container
- * onto the thumbnail is known on the very first frame), because that thumbnail lives
- * inside the coverflow's `preserve-3d` stage, where a measured layout animation has a
- * rotated, perspective-projected ancestor to reason about and does not reliably land
- * where it should. Once landed, the container simply covers the whole screen.
+ * Full-screen below the desktop breakpoint — edge to edge, no rounded panel — because on a
+ * phone the screen IS the frame, same as the real Instagram app. At/above it, a full-bleed
+ * story stretched across an entire desktop browser window looked broken rather than
+ * immersive, so there it stays what this viewer always was: a centred, phone-proportioned
+ * card over a dimmed backdrop (see `useStoryBox`). The open/close animation is computed
+ * from the tapped thumbnail's rect either way, rather than left to a layout animation (the
+ * transform that scales/translates the target box onto the thumbnail is known on the very
+ * first frame), because that thumbnail lives inside the coverflow's `preserve-3d` stage,
+ * where a measured layout animation has a rotated, perspective-projected ancestor to
+ * reason about and does not reliably land where it should.
  *
  * Paging is the SAME vertical scroll-snap list /turismo's own viewer uses — every
  * story is mounted at once inside one `overflow-y-scroll snap-y snap-mandatory`
@@ -215,7 +237,7 @@ export function StoryLightbox({
   const { addToast } = useToast();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const viewport = useViewportSize();
+  const box = useStoryBox();
 
   const goToProfile = (userId: string) => {
     onClose();
@@ -348,6 +370,24 @@ export function StoryLightbox({
   };
 
   const scrollElRef = useRef<HTMLDivElement | null>(null);
+
+  // Keeps the scroll position in sync with `activeId` whenever they drift apart without
+  // it — right after opening, or after an arrow/keyboard page-turn. This used to live in
+  // the scroll container's `ref` callback, which — because it was a fresh inline function
+  // every render — actually re-ran on EVERY render, not just when `index` changed. That
+  // was harmless before auto-advance existed (the component barely re-rendered while idle),
+  // but the progress bar's `requestAnimationFrame` loop re-renders ~60 times a second, so
+  // this "correction" was firing 60 times a second too — snapping `scrollTop` straight back
+  // to the OLD story the instant a manual drag/swipe crossed 10px, which is what made
+  // scrolling feel stuck. Tying it to `index` in a real effect means it only fires when the
+  // active story has actually changed. The >10px slack is slack for sub-pixel scroll
+  // positions, not a deliberate gesture threshold.
+  useEffect(() => {
+    const el = scrollElRef.current;
+    if (!el || index < 0) return;
+    const target = index * el.clientHeight;
+    if (Math.abs(el.scrollTop - target) > 10) el.scrollTop = target;
+  }, [index]);
 
   /**
    * Turns the page by scrolling the container — arrows and the keyboard both go through
@@ -547,9 +587,9 @@ export function StoryLightbox({
   const from = originRect
     ? {
         opacity: 1,
-        scale: originRect.width / viewport.vw,
-        x: originRect.left + originRect.width / 2 - viewport.vw / 2,
-        y: originRect.top + originRect.height / 2 - viewport.vh / 2,
+        scale: originRect.width / box.width,
+        x: originRect.left + originRect.width / 2 - (box.left + box.width / 2),
+        y: originRect.top + originRect.height / 2 - (box.top + box.height / 2),
       }
     : { opacity: 0, scale: 0.92, x: 0, y: 0 };
 
@@ -580,7 +620,8 @@ export function StoryLightbox({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={MOVE}
-            className="absolute inset-0 bg-black"
+            onClick={onClose}
+            className="absolute inset-0 bg-black/70 backdrop-blur-md"
           />
 
           <motion.div
@@ -589,7 +630,16 @@ export function StoryLightbox({
             exit={from}
             transition={MOVE}
             onClick={(e) => e.stopPropagation()}
-            className="absolute inset-0 overflow-hidden bg-black"
+            style={{
+              position: 'fixed',
+              left: box.left,
+              top: box.top,
+              width: box.width,
+              height: box.height,
+            }}
+            className={
+              'overflow-hidden bg-black' + (box.isDesktop ? ' rounded-sm' : '')
+            }
           >
             {/* The paging surface: every story mounted at once inside one vertical
                 scroll-snap list, exactly the mechanism /turismo's own viewer uses — the
@@ -602,18 +652,7 @@ export function StoryLightbox({
                 own `active` prop) — a page full of decoders is what kills a mid-range
                 Android device. */}
             <div
-              ref={(el) => {
-                scrollElRef.current = el;
-                // Keeps the scroll position in sync with `activeId` whenever they drift
-                // apart without it — right after opening, or after an arrow/keyboard
-                // page-turn — the same ref-as-effect correction /turismo's own viewer
-                // uses. The >10px slack is slack for sub-pixel scroll positions, not a
-                // deliberate gesture threshold.
-                if (el && index >= 0) {
-                  const target = index * el.clientHeight;
-                  if (Math.abs(el.scrollTop - target) > 10) el.scrollTop = target;
-                }
-              }}
+              ref={scrollElRef}
               onScroll={(e) => {
                 const el = e.currentTarget;
                 const i = Math.round(el.scrollTop / el.clientHeight);
