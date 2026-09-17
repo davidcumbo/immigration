@@ -118,6 +118,16 @@ export const cacheKeys = {
    */
   businessSuggestions: (businessId: string): string => key('business', 'suggestions', businessId),
 
+  /**
+   * A story's public comment thread (worker/cache/storyComments.ts). Keyed by story only,
+   * with no viewer in it: the backing RPC (get_story_comments) excludes every per-viewer
+   * field — no "did I like this" flag — precisely so this payload is byte-identical for
+   * every caller who can see the story at all, which is what makes one shared entry safe.
+   * Blocking is applied after this cache answers (see stripBlockedFromComments), the same
+   * place feedPage/profileView apply it, never baked into the cached payload itself.
+   */
+  storyComments: (storyId: string): string => key('story', 'comments', storyId),
+
   /** Anti-stampede lock companion for any key. Never holds a value, only presence. */
   lock: (forKey: string): string => `${forKey}:lock`,
 } as const;

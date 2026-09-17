@@ -95,6 +95,8 @@ export const commentApi = {
     authedWorkerPost<CommentCreateResult>('/api/social/comment', { id, postId, parentId, content }),
   createOnShort: (id: string, shortId: string, parentId: string | null, content: string) =>
     authedWorkerPost<CommentCreateResult>('/api/social/comment', { id, shortId, parentId, content }),
+  createOnStory: (id: string, storyId: string, parentId: string | null, content: string) =>
+    authedWorkerPost<CommentCreateResult>('/api/social/comment', { id, storyId, parentId, content }),
   createOnJourney: (id: string, journeyId: string, parentId: string | null, content: string) =>
     authedWorkerPost<CommentCreateResult>('/api/social/journey-comment', { id, journeyId, parentId, content }),
   deleteOnPostOrShort: (commentId: string) =>

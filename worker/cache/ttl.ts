@@ -79,6 +79,14 @@ export const TTL = {
   BUSINESS_SUGGESTIONS: 10 * 60,
 
   /**
+   * A story's public comment thread. Short-lived by design AND explicitly invalidated the
+   * moment a new comment is written (see handleCommentCreate) — the TTL here only bounds
+   * how stale a read can ever be if that invalidation is somehow missed (a Worker isolate
+   * killed between the Postgres insert and the invalidation call), not the normal case.
+   */
+  STORY_COMMENTS: 60,
+
+  /**
    * Negative cache for a public resource that resolved to "not found". Kept very short so
    * a newly created row becomes visible almost immediately.
    */

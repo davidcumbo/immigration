@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, ChevronUp, Eye, Heart, Loader2, MoreHorizontal, Send, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronUp, Eye, Heart, Loader2, MessageCircle, MoreHorizontal, Send, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { messageApi, describeSocialError } from '../lib/socialApi';
 import { useStoryPlaybackTokens } from '../hooks/useStoryPlaybackTokens';
@@ -22,6 +22,11 @@ import { recordRecEvent } from '../lib/recommendations/signals';
 // creator ever taps into it) — same lazy pattern PostCard uses for its own
 // heavier, rarely-opened modals.
 const PollResultsModal = React.lazy(() => import('./PollResultsModal').then(m => ({ default: m.PollResultsModal })));
+
+// Same lazy pattern, for the same reason: opened by a small fraction of stories, and
+// carries its own thread-fetching/posting logic that a viewer who never taps the comment
+// field should not have to download.
+const CommentSection = React.lazy(() => import('./CommentSection').then(m => ({ default: m.CommentSection })));
 
 interface StoryViewer {
   viewer_id: string;
@@ -233,7 +238,7 @@ export function StoryLightbox({
   onClose,
 }: StoryLightboxProps) {
   const { t, language } = useLanguage();
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const { addToast } = useToast();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -263,6 +268,15 @@ export function StoryLightbox({
   const [showMenu, setShowMenu] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // Public comments, visible to anyone — a separate concept from `replyText`/`sendReply`
+  // below, which stays a private DM to the story's owner. Tapping the (read-only) comment
+  // field or the send icon opens this; CommentSection reads/writes the thread itself.
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  // The bottom bar defaults to "compose a public comment" (tap opens `commentsOpen`).
+  // Tapping the message icon swaps it, in place, for the private-DM form this bar used to
+  // show unconditionally — same `replyText`/`sendReply` plumbing as before, just no longer
+  // the default action.
+  const [dmComposerOpen, setDmComposerOpen] = useState(false);
   // The whole story (not just an id) so the menu targets whichever SLIDE's button was
   // actually clicked. Several slides are mounted at once in the scroll-snap list, so
   // capturing the per-slide `s` here — rather than reading the single, currently-"active"
@@ -322,6 +336,8 @@ export function StoryLightbox({
     setConfirmDelete(false);
     setReplyText('');
     setSendingReply(false);
+    setCommentsOpen(false);
+    setDmComposerOpen(false);
   }, [story?.id]);
 
   // Deferred until the owner actually swipes up to see it — counts and the viewer list are
@@ -495,7 +511,7 @@ export function StoryLightbox({
   // Paused for any reason a person is doing something OTHER than reading the current
   // slide: a sheet/menu/dialog is open over it, or they are typing a reply, or the tab
   // isn't even visible.
-  const advancePaused = showMenu || confirmDelete || viewersOpen || !!pollResultsFor || replyFocused || tabHidden || holding;
+  const advancePaused = showMenu || confirmDelete || viewersOpen || !!pollResultsFor || replyFocused || tabHidden || holding || commentsOpen;
 
   const autoAdvanceDurationMs = isTextStory
     ? AUTO_ADVANCE_MS.text
@@ -989,11 +1005,21 @@ export function StoryLightbox({
                   <ChevronUp size={16} />
                   <span className="text-xs font-bold">{t('storyViewers')}</span>
                 </button>
-              ) : (
+              ) : dmComposerOpen ? (
+                // The old default: a private DM to the story's owner. Demoted behind the
+                // message icon below, but otherwise unchanged — same replyText/sendReply.
                 <form
                   onSubmit={(e) => { e.preventDefault(); sendReply(story); }}
                   className="flex w-full items-center gap-3"
                 >
+                  <button
+                    type="button"
+                    onClick={() => setDmComposerOpen(false)}
+                    aria-label={t('cancel')}
+                    className="shrink-0 text-white/70 transition-colors hover:text-white"
+                  >
+                    <X size={20} />
+                  </button>
                   <input
                     type="text"
                     value={replyText}
@@ -1002,17 +1028,9 @@ export function StoryLightbox({
                     onBlur={() => setReplyFocused(false)}
                     placeholder={`${t('storyReplyPlaceholder')} ${story.full_name || t('anonymous')}...`}
                     disabled={sendingReply}
+                    autoFocus
                     className="flex-1 min-w-0 bg-transparent text-white placeholder:text-white/70 text-sm font-semibold rounded-full px-4 py-2.5 border border-white/40 focus:outline-none focus:border-white/70 disabled:opacity-60"
                   />
-                  <button
-                    type="button"
-                    onClick={() => react(story)}
-                    aria-pressed={!!reacted[story.id]}
-                    aria-label={t('react') || 'React'}
-                    className="shrink-0 text-white transition-transform active:scale-90"
-                  >
-                    <Heart size={26} className={reacted[story.id] ? 'text-cta fill-cta' : 'fill-transparent'} />
-                  </button>
                   <button
                     type="submit"
                     disabled={!replyText.trim() || sendingReply}
@@ -1022,6 +1040,44 @@ export function StoryLightbox({
                     {sendingReply ? <Loader2 size={24} className="animate-spin" /> : <Send size={24} />}
                   </button>
                 </form>
+              ) : (
+                // Default row: a public comment (tap the field or Send opens the thread —
+                // everyone can read it, same as tapping a post's comment field on the feed),
+                // react, or switch to the private DM above via the message icon.
+                <div className="flex w-full items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setCommentsOpen(true)}
+                    className="min-w-0 flex-1 truncate rounded-full border border-white/40 bg-transparent px-4 py-2.5 text-left text-sm font-semibold text-white/60"
+                  >
+                    {t('addCommentPlaceholder')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => react(story)}
+                    aria-pressed={!!reacted[story.id]}
+                    aria-label={t('react') || 'React'}
+                    className="shrink-0 text-white transition-transform active:scale-90"
+                  >
+                    <Heart size={24} className={reacted[story.id] ? 'text-cta fill-cta' : 'fill-transparent'} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDmComposerOpen(true)}
+                    aria-label={t('sendPrivateMessage')}
+                    className="shrink-0 text-white transition-transform active:scale-90"
+                  >
+                    <MessageCircle size={24} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCommentsOpen(true)}
+                    aria-label={t('comment')}
+                    className="shrink-0 text-white transition-transform active:scale-90"
+                  >
+                    <Send size={24} />
+                  </button>
+                </div>
               )}
               </div>
             </div>
@@ -1225,6 +1281,20 @@ export function StoryLightbox({
                 viewerId={user?.id}
                 onClose={() => setPollResultsFor(null)}
                 onDeleted={() => setPollResultsFor(null)}
+              />
+            </React.Suspense>
+          )}
+
+          {/* Public comments — visible to anyone, distinct from the private DM above.
+              Renders its own fixed(z-[10000])/full-screen sheet, same shape PostCard already
+              opens for a feed post's comments; nothing here needs to size or position it. */}
+          {commentsOpen && story && (
+            <React.Suspense fallback={null}>
+              <CommentSection
+                postId={story.id}
+                session={session}
+                resourceType="story"
+                onClose={() => setCommentsOpen(false)}
               />
             </React.Suspense>
           )}

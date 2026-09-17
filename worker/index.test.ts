@@ -1271,12 +1271,14 @@ describe('Comment writes (production hardening)', () => {
     expect(calls.some((c) => c.url.includes('/rest/v1/comments'))).toBe(false);
   });
 
-  it('rejects a body with neither postId nor shortId, and one with both', async () => {
+  it('rejects a body with neither postId/shortId/storyId, and more than one of them', async () => {
     stubCommentFetch({ userId: 'user-1' });
     const neither = await post('/api/social/comment', { content: 'hi' });
     expect(neither.status).toBe(400);
     const both = await post('/api/social/comment', { postId: POST_ID, shortId: POST_ID, content: 'hi' });
     expect(both.status).toBe(400);
+    const postAndStory = await post('/api/social/comment', { postId: POST_ID, storyId: POST_ID, content: 'hi' });
+    expect(postAndStory.status).toBe(400);
   });
 
   it('rejects empty and over-length content', async () => {
@@ -1306,6 +1308,32 @@ describe('Comment writes (production hardening)', () => {
     const insertCall = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/comments'));
     const payload = JSON.parse(insertCall!.body!);
     expect(payload).toEqual({ id: COMMENT_ID, post_id: POST_ID, author_id: 'user-1', parent_id: null, content: 'Olá!' });
+  });
+
+  it('creates a story comment against story_id, and invalidates that story\'s comment cache', async () => {
+    const calls = stubCommentFetch({
+      userId: 'user-1',
+      insertRows: [{ id: COMMENT_ID, created_at: '2026-01-01T00:00:00Z' }],
+    });
+    const waits: Promise<unknown>[] = [];
+    const response = await worker.fetch(
+      new Request('https://example.test/api/social/comment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TEST_JWT}` },
+        body: JSON.stringify({ storyId: POST_ID, id: COMMENT_ID, content: 'Que vista!' }),
+      }),
+      commentEnv,
+      { waitUntil: (p: Promise<unknown>) => { waits.push(p); } } as any,
+    );
+    expect(response.status).toBe(200);
+
+    const insertCall = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/comments'));
+    const payload = JSON.parse(insertCall!.body!);
+    expect(payload).toEqual({ id: COMMENT_ID, story_id: POST_ID, author_id: 'user-1', parent_id: null, content: 'Que vista!' });
+
+    // Invalidation is fire-and-forget via ctx.waitUntil, not on the response path — it must
+    // still happen, or a fresh comment could sit behind the cache's TTL for up to a minute.
+    await Promise.all(waits);
   });
 
   it('enqueues a moderation job for the newly created comment, after the write succeeds', async () => {

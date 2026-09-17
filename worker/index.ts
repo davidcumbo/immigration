@@ -59,6 +59,7 @@ import { loadHomeSidebar } from './cache/homeSidebar';
 import { loadFeedPage, type FeedPagePayload } from './cache/feed';
 import { loadProfileView } from './cache/profileView';
 import { loadBusinessSuggestions } from './cache/businessSuggestions';
+import { loadStoryComments, invalidateStoryComments } from './cache/storyComments';
 import {
   isSeoEntity,
   loadPublicFeedAds,
@@ -244,6 +245,7 @@ const GET_API_PATHS = new Set([
   "/api/home/sidebar",
   "/api/feed/page",
   "/api/profile/view",
+  "/api/social/story-comments",
   "/api/business/suggestions",
   "/api/public/reference/geo",
   "/api/public/sitemap-data",
@@ -1101,10 +1103,14 @@ export async function enqueueModeration(
 function resolvePostOrShortTarget(body: Record<string, unknown>): { column: string; value: string } | null {
   const postId = body.postId;
   const shortId = body.shortId;
+  const storyId = body.storyId;
   const postValid = typeof postId === "string" && UUID_RE.test(postId);
   const shortValid = typeof shortId === "string" && UUID_RE.test(shortId);
-  if (postValid === shortValid) return null; // exactly one of postId/shortId is required
-  return postValid ? { column: "post_id", value: postId as string } : { column: "short_id", value: shortId as string };
+  const storyValid = typeof storyId === "string" && UUID_RE.test(storyId);
+  if (Number(postValid) + Number(shortValid) + Number(storyValid) !== 1) return null; // exactly one target
+  if (postValid) return { column: "post_id", value: postId as string };
+  if (shortValid) return { column: "short_id", value: shortId as string };
+  return { column: "story_id", value: storyId as string };
 }
 
 function resolveJourneyTarget(body: Record<string, unknown>): { column: string; value: string } | null {
@@ -1190,6 +1196,13 @@ async function handleCommentCreate(request: Request, env: Env, ctx: ExecutionCon
   // Enqueue only after the write is confirmed durable, and never let a moderation-queue
   // hiccup affect the response the commenter sees.
   ctx.waitUntil(enqueueModeration(env, userId, cfg.contentType, finalId, trimmed));
+  // Same rule: only after the insert is confirmed durable (cache.ts's contract), so a
+  // failed insert can never invalidate a cache entry that still correctly reflects the
+  // database. Fire-and-forget — a missed invalidation just means the next reader waits out
+  // TTL.STORY_COMMENTS instead of seeing the new comment immediately.
+  if (target.column === "story_id") {
+    ctx.waitUntil(invalidateStoryComments(env, target.value));
+  }
   return json({ success: true, id: finalId, created_at: row?.created_at ?? new Date().toISOString() });
 }
 
@@ -1203,7 +1216,7 @@ const handleJourneyComment = (request: Request, env: Env, ctx: ExecutionContext)
  * inherently bounded by how much of it you could have created, which the burst/
  * sustained caps above already limit.
  */
-async function handleCommentDelete(request: Request, env: Env, table: string): Promise<Response> {
+async function handleCommentDelete(request: Request, env: Env, ctx: ExecutionContext, table: string): Promise<Response> {
   const token = getBearerToken(request);
   const userId = await getUserId(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
@@ -1223,20 +1236,30 @@ async function handleCommentDelete(request: Request, env: Env, table: string): P
   }
 
   const params = new URLSearchParams({ id: `eq.${commentId}`, author_id: `eq.${userId}` });
+  // `return=representation` only matters for the "comments" table, so a story comment's
+  // deletion can be told apart from a post/short one and invalidate the right cache entry —
+  // but it costs nothing extra for turismo_journey_comments, so it is not worth a branch.
   const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${table}?${params.toString()}`, {
     method: "DELETE",
-    headers: { Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY, Prefer: "return=minimal" },
+    headers: { Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY, Prefer: "return=representation" },
     signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
   });
   if (!r.ok) {
     console.error(`${table} delete failed:`, r.status, await r.text().catch(() => ""));
     return json({ error: "Could not delete the comment.", code: "SERVER_ERROR" }, 502);
   }
+  const rows = (await r.json().catch(() => [])) as Array<{ story_id?: string | null }>;
+  const storyId = rows[0]?.story_id;
+  if (typeof storyId === "string") {
+    ctx.waitUntil(invalidateStoryComments(env, storyId));
+  }
   return json({ success: true });
 }
 
-const handleCommentDeleteRoute = (request: Request, env: Env) => handleCommentDelete(request, env, "comments");
-const handleJourneyCommentDeleteRoute = (request: Request, env: Env) => handleCommentDelete(request, env, "turismo_journey_comments");
+const handleCommentDeleteRoute = (request: Request, env: Env, ctx: ExecutionContext) =>
+  handleCommentDelete(request, env, ctx, "comments");
+const handleJourneyCommentDeleteRoute = (request: Request, env: Env, ctx: ExecutionContext) =>
+  handleCommentDelete(request, env, ctx, "turismo_journey_comments");
 
 // =====================================================================================
 // Production hardening — direct message writes.
@@ -2704,6 +2727,53 @@ async function stripBlockedFromFeedPage(
       return typeof id !== "string" || !blocked.has(id);
     }),
   };
+}
+
+/**
+ * A story's public comment thread — see worker/cache/storyComments.ts. Comments are
+ * genuinely public to every viewer who can see the story (unlike posts/shorts, a story has
+ * no author/moderator visibility carve-out), which is exactly what makes this cacheable
+ * behind one shared key. Requires a session anyway: stories themselves hold no anonymous
+ * grant (public browsing was fully revoked — see the anon-hardening migration), so an
+ * unauthenticated caller could never reach a real story id here regardless.
+ */
+async function handleStoryComments(request: Request, url: URL, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  const storyId = url.searchParams.get("storyId");
+  if (!storyId || !UUID_RE.test(storyId)) return json({ error: "Missing or invalid storyId." }, 400);
+
+  const comments = await loadStoryComments(env, token, storyId);
+  const filtered = await stripBlockedFromComments(comments, token, env);
+  // Private, not public: gated behind a verified session on every request, same reasoning
+  // as handleFeedPage — the payload itself carries no per-caller data, but a shared proxy
+  // must still never hold a copy of a response that required a session to obtain.
+  return json({ comments: filtered }, 200, { "Cache-Control": "private, max-age=30", "Vary": "Authorization" });
+}
+
+/**
+ * Removes a blocked author's comments from an already-loaded (and possibly cache-shared)
+ * story comment thread, per request — the same place (after the cache, never baked into
+ * the cached payload) stripBlockedFromFeedPage applies the same rule for feed posts/stories.
+ */
+async function stripBlockedFromComments<T extends { author_id: string }>(
+  comments: T[],
+  token: string,
+  env: Env,
+): Promise<T[]> {
+  const authorIds = Array.from(new Set(comments.map((c) => c.author_id)));
+  if (authorIds.length === 0) return comments;
+
+  // Best-effort: a transient failure here must not take the whole thread down.
+  const blockCheck = await callUserRpc("rec_blocked_among", { p_ids: authorIds }, token, env)
+    .catch(() => ({ ok: false, status: 0, data: null }));
+  if (!blockCheck.ok || !Array.isArray(blockCheck.data) || blockCheck.data.length === 0) {
+    return comments;
+  }
+  const blocked = new Set(blockCheck.data as string[]);
+  return comments.filter((c) => !blocked.has(c.author_id));
 }
 
 /**
@@ -4701,10 +4771,10 @@ export default {
         return await handleJourneyComment(request, env, ctx);
       }
       if (pathname === "/api/social/comment-delete" && request.method === "POST") {
-        return await handleCommentDeleteRoute(request, env);
+        return await handleCommentDeleteRoute(request, env, ctx);
       }
       if (pathname === "/api/social/journey-comment-delete" && request.method === "POST") {
-        return await handleJourneyCommentDeleteRoute(request, env);
+        return await handleJourneyCommentDeleteRoute(request, env, ctx);
       }
       if (pathname === "/api/social/message" && request.method === "POST") {
         return await handleDirectMessage(request, env);
@@ -4732,6 +4802,9 @@ export default {
       }
       if (pathname === "/api/profile/view" && request.method === "GET") {
         return await handleProfileView(request, url, env);
+      }
+      if (pathname === "/api/social/story-comments" && request.method === "GET") {
+        return await handleStoryComments(request, url, env);
       }
       if (pathname === "/api/business/suggestions" && request.method === "GET") {
         return await handleBusinessSuggestions(request, url, env);

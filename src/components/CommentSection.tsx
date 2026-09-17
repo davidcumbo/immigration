@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { openSafeExternalUrl } from '../lib/safeUrl';
 import { supabase } from '../lib/supabase';
 import { commentApi, socialApi, describeSocialError } from '../lib/socialApi';
+import { fetchStoryComments } from '../lib/storyCommentsClient';
 import { Session } from '@supabase/supabase-js';
 import { Send, Heart, X } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -39,10 +40,11 @@ interface CommentSectionProps {
   onClose: () => void;
   /**
    * Which entity the thread hangs off. 'journey' swaps to the journey-specific social
-   * tables; 'short' stays on public.comments and targets its short_id column instead of
-   * post_id. Either way the UI is identical.
+   * tables; 'short' and 'story' stay on public.comments and target their own nullable
+   * column (short_id / story_id) instead of post_id. The UI is identical for all four —
+   * 'story' only differs in HOW it reads the thread (see fetchComments below).
    */
-  resourceType?: 'post' | 'journey' | 'short';
+  resourceType?: 'post' | 'journey' | 'short' | 'story';
   /** Lets the post card keep its own comment count in step the moment an add/delete lands, without waiting on a refetch. */
   onCommentCountChange?: (delta: number) => void;
 }
@@ -111,7 +113,13 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
   // differs.
   const commentsTable = isJourney ? 'turismo_journey_comments' : 'comments';
   const commentLikesTable = isJourney ? 'turismo_journey_comment_likes' : 'comment_likes';
-  const resourceColumn = isJourney ? 'journey_id' : resourceType === 'short' ? 'short_id' : 'post_id';
+  const resourceColumn = isJourney
+    ? 'journey_id'
+    : resourceType === 'short'
+      ? 'short_id'
+      : resourceType === 'story'
+        ? 'story_id'
+        : 'post_id';
 
   useEffect(() => {
     fetchComments();
@@ -120,17 +128,37 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
   const fetchComments = async () => {
     try {
       setLoading(true);
-      const { data, error } = await (supabase as any)
-        .from(commentsTable)
-        .select(`
-          *,
-          author:profiles(full_name, avatar_url)
-        `)
-        .eq(resourceColumn, postId)
-        .order('created_at', { ascending: true });
+      let commentRows: any[];
 
-      if (error) throw error;
-      const commentRows = data || [];
+      if (resourceType === 'story') {
+        // The one thread read through the cached Worker route instead of a direct
+        // Supabase select — see storyCommentsClient.ts's header for why a story's
+        // comments specifically are worth fronting with a cache. No session, no
+        // comments: story reads have never had an anonymous grant.
+        const rows = session ? await fetchStoryComments(postId, session.access_token) : null;
+        commentRows = (rows ?? []).map((r) => ({
+          id: r.id,
+          post_id: postId,
+          author_id: r.author_id,
+          parent_id: r.parent_id,
+          content: r.content,
+          created_at: r.created_at,
+          likes_count: r.likes_count,
+          author: { full_name: r.full_name ?? '', avatar_url: r.avatar_url ?? '' },
+        }));
+      } else {
+        const { data, error } = await (supabase as any)
+          .from(commentsTable)
+          .select(`
+            *,
+            author:profiles(full_name, avatar_url)
+          `)
+          .eq(resourceColumn, postId)
+          .order('created_at', { ascending: true });
+
+        if (error) throw error;
+        commentRows = data || [];
+      }
 
       // Batched "did I like this comment?" — one query for the whole thread
       // instead of one per comment, same pattern the feed uses for post likes.
@@ -232,7 +260,9 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         ? await commentApi.createOnJourney(tempId, postId, parentId, content)
         : resourceType === 'short'
           ? await commentApi.createOnShort(tempId, postId, parentId, content)
-          : await commentApi.createOnPost(tempId, postId, parentId, content);
+          : resourceType === 'story'
+            ? await commentApi.createOnStory(tempId, postId, parentId, content)
+            : await commentApi.createOnPost(tempId, postId, parentId, content);
 
       setComments((prev) =>
         updateCommentInTree(prev, tempId, (c) => ({
