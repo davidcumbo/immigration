@@ -12,7 +12,7 @@ interface ContactProfileHeaderProps {
   toolbarContent?: React.ReactNode;
   actions: React.ReactNode;
   children: React.ReactNode;
-  options: React.ReactNode;
+  options?: React.ReactNode;
   optionsLabel: string;
   backLabel: string;
   onBack: () => void;
@@ -74,16 +74,20 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, verified, 
       )}
       <div className="contact-profile-toolbar">
         <button type="button" className="contact-profile-control" onClick={onBack} aria-label={backLabel}>
-          <ArrowLeft size={25} />
+          <ArrowLeft size={20} />
         </button>
         {toolbarContent && <div className="contact-profile-toolbar-content">{toolbarContent}</div>}
         <div ref={container} className="contact-profile-options" onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
         }}>
-          <button ref={trigger} type="button" className="contact-profile-control" aria-label={optionsLabel} aria-expanded={open} aria-controls={optionsId} onClick={() => setOpen(!open)}>
-            <MoreHorizontal size={27} />
-          </button>
-          {open && (
+          {options ? (
+            <button ref={trigger} type="button" className="contact-profile-control" aria-label={optionsLabel} aria-expanded={open} aria-controls={optionsId} onClick={() => setOpen(!open)}>
+              <MoreHorizontal size={22} />
+            </button>
+          ) : (
+            <span className="contact-profile-control-spacer" aria-hidden="true" />
+          )}
+          {open && options && (
             <div id={optionsId} className="contact-profile-options-panel" onClick={(event) => {
               if ((event.target as Element).closest('button, a')) setOpen(false);
             }}>

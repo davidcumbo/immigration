@@ -531,17 +531,18 @@ export function RegisterBusinessPage() {
                       </div>
 
                       <div className="space-y-4">
-                        <label className="text-sm font-bold text-muted-foreground block">{t('coverImage')}</label>
+                        <label className="text-sm font-bold text-muted-foreground block">{t('posterImage')}</label>
                         <div className="flex flex-col items-center gap-4 p-6 bg-surface-2 border border-border rounded-sm">
-                          <div className="w-full h-28 rounded-sm bg-background border border-border overflow-hidden flex items-center justify-center">
+                          <div className="w-28 aspect-[9/16] rounded-sm bg-background border border-border overflow-hidden flex items-center justify-center">
                             {formData.cover_url ? (
-                              <img src={formData.cover_url} alt={t('coverAlt')} className="w-full h-full object-cover" />
+                              <img src={formData.cover_url} alt={t('posterImage')} className="w-full h-full object-cover" />
                             ) : (
                               <ImageIcon size={36} className="text-muted-foreground" />
                             )}
                           </div>
-                          <ImageUpload 
-                            bucket="business_profile_images" 
+                          <ImageUpload
+                            bucket="business_profile_images"
+                            preset="poster"
                             onUpload={(url) => setFormData({ ...formData, cover_url: url })}
                           />
                         </div>
@@ -661,10 +662,10 @@ export function RegisterBusinessPage() {
                             </div>
                           </div>
                           <div className="flex items-center gap-3 flex-1">
-                            <span className="text-sm font-semibold text-muted-foreground">{t('coverImage')}:</span>
-                            <div className="w-full max-w-[120px] h-12 rounded-sm bg-background border border-border overflow-hidden flex items-center justify-center">
+                            <span className="text-sm font-semibold text-muted-foreground">{t('posterImage')}:</span>
+                            <div className="w-12 aspect-[9/16] rounded-sm bg-background border border-border overflow-hidden flex items-center justify-center">
                               {formData.cover_url ? (
-                                <img src={formData.cover_url} alt={t('coverAlt')} className="w-full h-full object-cover" />
+                                <img src={formData.cover_url} alt={t('posterImage')} className="w-full h-full object-cover" />
                               ) : (
                                 <ImageIcon size={20} className="text-muted-foreground" />
                               )}

@@ -65,7 +65,7 @@ describe('contact profile header', () => {
     act(() => host.querySelector('button')?.click());
     expect(action).toHaveBeenCalledTimes(1);
   });
-  it('keeps the iOS glass, gradient and responsive floating navigation styles', () => {
+  it('keeps the iOS glass, gradient and responsive inline navigation styles', () => {
     const css = fs.readFileSync('src/components/contactProfile.css', 'utf8');
     expect(css).toContain('background: #000000');
     expect(css).toContain(':root[data-theme="light"] .contact-profile-page');
@@ -74,8 +74,8 @@ describe('contact profile header', () => {
     expect(css).toContain('.contact-profile-header { display: contents; }');
     expect(css).toContain('.contact-profile-toolbar {\n  position: sticky');
     expect(css).toContain('.contact-profile-actions {\n  position: sticky');
-    expect(css).toContain('.contact-profile-tabs {\n  position: fixed');
-    expect(css).toContain('top: calc(78px + env(safe-area-inset-top))');
+    expect(css).toContain('.contact-profile-tabs {\n  position: static');
+    expect(css).toContain('top: calc(66px + env(safe-area-inset-top))');
     expect(css).toContain('.contact-profile-poster img');
     expect(css).toContain('position: sticky');
     expect(css).toContain('object-fit: cover');

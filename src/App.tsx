@@ -46,6 +46,7 @@ const SearchPage = lazy(() => import('./pages/SearchPage').then(m => ({ default:
 const PostPage = lazy(() => import('./pages/PostPage').then(m => ({ default: m.PostPage })));
 const ProfilePage = lazy(routeImporters['/profile']);
 const InPersonCommunityPage = lazy(() => import('./pages/InPersonCommunityPage').then(m => ({ default: m.InPersonCommunityPage })));
+const ProfileEditPage = lazy(() => import('./pages/ProfileEditPage').then(m => ({ default: m.ProfileEditPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
 const SpecialistSettingsPage = lazy(() => import('./pages/SpecialistSettingsPage').then(m => ({ default: m.SpecialistSettingsPage })));
 const JobsPage = lazy(() => import('./pages/JobsPage').then(m => ({ default: m.JobsPage })));
@@ -662,6 +663,7 @@ function AppContent() {
               <Route path="/countries/:id" element={<CountriesPage />} />
               <Route path="/profile" element={session ? <ProfilePage /> : <Navigate to="/auth" replace />} />
               <Route path="/profile/community" element={session ? <InPersonCommunityPage /> : <Navigate to="/auth" replace />} />
+              <Route path="/profile/edit" element={session ? <ProfileEditPage /> : <Navigate to="/auth" replace />} />
               <Route path="/profile/:id" element={<ProfilePage />} />
               <Route path="/settings" element={session ? <SettingsPage /> : <Navigate to="/auth" replace />} />
               <Route path="/specialist-settings" element={session ? <SpecialistSettingsPage /> : <Navigate to="/auth" replace />} />

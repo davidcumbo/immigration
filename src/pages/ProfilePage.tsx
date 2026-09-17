@@ -132,7 +132,7 @@ export function ProfilePage() {
         .from('profiles')
         // Named columns, not `*`: profiles is column-restricted, and a public
         // profile page has no business reading email or the moderation fields.
-        .select('id, username, full_name, created_at, role, avatar_url, continent, country, language, preferred_language, theme, gender, birth_date, bio, origin_continent, origin_country, origin_city, current_city, spoken_languages, profession, interests, platform_role, leadership_country_id, leadership_city, appointed_at, appointed_by, community_visas, leadership_country:countries!leadership_country_id(name)')
+        .select('id, username, full_name, created_at, role, avatar_url, poster_url, continent, country, language, preferred_language, theme, gender, birth_date, bio, origin_continent, origin_country, origin_city, current_city, spoken_languages, profession, interests, platform_role, leadership_country_id, leadership_city, appointed_at, appointed_by, community_visas, leadership_country:countries!leadership_country_id(name)')
         .eq('id', effectiveId)
         .single();
       if (error) throw error;
@@ -1226,10 +1226,13 @@ export function ProfilePage() {
               profiles read identically. */}
           <main className="min-w-0">
 
+            {/* Action row = real actions only; the tab bar owns navigation, so a
+                button never appears in both. Own-only sections sit in the menu
+                to keep the tab bar identical for visitors. */}
             <ContactProfileHeader
               name={profile.full_name || 'Utilizador'}
               avatar={profile.avatar_url}
-              backgroundImage={profile.avatar_url}
+              backgroundImage={profile.poster_url || profile.avatar_url}
               verified={profile.role === 'admin'}
               backLabel={t('back') || 'Voltar'}
               optionsLabel={t('userOptions') || 'Opções'}
@@ -1272,29 +1275,18 @@ export function ProfilePage() {
                   </button>
                 </div>
               }
-              options={<>
-                {isOwnProfile ? <>
-                  <button type="button" onClick={() => navigate('/settings')}><Edit3 size={18} />{t('editProfile') || 'Editar perfil'}</button>
-                  <button type="button" onClick={() => setActiveTab('reservations')}><Ticket size={18} />{t('reservations') || 'Reservas'}</button>
-                  <button type="button" onClick={() => setActiveTab('saved')}><Bookmark size={18} />{t('saved') || 'Salvos'}</button>
-                </> : (
-                  <button type="button" onClick={() => setShowUserActions(true)}><Shield size={18} />{t('userOptions') || 'Opções'}</button>
-                )}
-                {!isOwnProfile && <button type="button" onClick={() => setActiveTab('about')}><User size={18} />{t('about') || 'Sobre'}</button>}
-                <button type="button" onClick={() => setShowProfileShare(true)}><Share2 size={18} />{t('share') || 'Partilhar'}</button>
-              </>}
-              actions={<>
-                {isOwnProfile ? <>
-                  <ContactProfileAction icon={<Grid />} label={t('posts') || 'Publicações'} onClick={() => setActiveTab('posts')} />
-                  <ContactProfileAction icon={<User />} label={t('about') || 'Sobre'} onClick={() => setActiveTab('about')} />
-                  <ContactProfileAction icon={<Repeat2 />} label={t('reposts') || 'Reposts'} onClick={() => setActiveTab('reposts')} />
-                  <ContactProfileAction icon={<Compass />} label={t('journey') || 'Jornada'} onClick={() => setActiveTab('journey')} />
-                </> : <>
-                  <ContactProfileAction icon={<MessageCircle />} label={t('message') || 'Mensagem'} onClick={() => openMessages(navigate, `/messages?type=user&id=${profile.id}`)} />
-                  <ContactProfileAction icon={<Users />} label={t('companions') || 'Companheiros'} onClick={() => setCompanionsSheet('companions')} />
-                  <ContactProfileAction icon={<Compass />} label={t('journey') || 'Jornada'} onClick={() => setActiveTab('journey')} />
-                  <ContactProfileAction icon={<Share2 />} label={t('share') || 'Partilhar'} onClick={() => setShowProfileShare(true)} />
-                </>}
+              options={isOwnProfile ? <>
+                <button type="button" onClick={() => setActiveTab('reservations')}><Ticket size={18} />{t('reservations') || 'Reservas'}</button>
+                <button type="button" onClick={() => setActiveTab('saved')}><Bookmark size={18} />{t('saved') || 'Salvos'}</button>
+              </> : (
+                <button type="button" onClick={() => setShowUserActions(true)}><Shield size={18} />{t('userOptions') || 'Opções'}</button>
+              )}
+              actions={isOwnProfile ? <>
+                <ContactProfileAction icon={<Edit3 />} label={t('editProfile') || 'Editar perfil'} onClick={() => navigate('/profile/edit')} />
+                <ContactProfileAction icon={<Share2 />} label={t('share') || 'Partilhar'} onClick={() => setShowProfileShare(true)} />
+              </> : <>
+                <ContactProfileAction icon={<MessageCircle />} label={t('message') || 'Mensagem'} onClick={() => openMessages(navigate, `/messages?type=user&id=${profile.id}`)} />
+                <ContactProfileAction icon={<Share2 />} label={t('share') || 'Partilhar'} onClick={() => setShowProfileShare(true)} />
               </>}
             >
               {!isOwnProfile && <div className="flex justify-center"><AccompanyButton userId={profile.id} userName={profile.full_name} surface="profile" /></div>}
@@ -1387,8 +1379,10 @@ export function ProfilePage() {
                     { id: 'about', label: t('about') || 'Sobre', icon: User, hideOnDesktop: true },
                     { id: 'reposts', label: t('reposts') || 'Reposts', icon: Repeat2, hideOnDesktop: false },
                     { id: 'journey', label: t('journey') || 'Jornada', icon: Compass, hideOnDesktop: false },
-                    isOwnProfile && { id: 'saved', label: t('saved') || 'Salvos', icon: Bookmark, hideOnDesktop: false },
-                    isOwnProfile && { id: 'reservations', label: t('reservations') || 'Reservas', icon: Ticket, hideOnDesktop: false }
+                    // Own-only sections are opened from the "…" menu; the tab
+                    // only joins the bar once selected, so it can stay highlighted.
+                    isOwnProfile && activeTab === 'saved' && { id: 'saved', label: t('saved') || 'Salvos', icon: Bookmark, hideOnDesktop: false },
+                    isOwnProfile && activeTab === 'reservations' && { id: 'reservations', label: t('reservations') || 'Reservas', icon: Ticket, hideOnDesktop: false }
                   ].filter((tab): tab is { id: string; label: string; icon: typeof Grid; hideOnDesktop: boolean } => !!tab).map((tab) => (
                     <button
                       key={tab.id}

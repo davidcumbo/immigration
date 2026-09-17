@@ -207,9 +207,9 @@ export function SpecialistSettingsPage() {
     e.target.value = '';
     if (!file) return;
 
-    // The logo sits in a square Avatar tile, the cover in a wide banner — each is framed
-    // to the shape it will actually be displayed in.
-    const cropped = await requestCrop(file, type === 'logo' ? 'avatar' : 'cover');
+    // The logo sits in a square Avatar tile; the cartaz is the full-height backdrop
+    // behind the profile — each is framed to the shape it will actually be displayed in.
+    const cropped = await requestCrop(file, type === 'logo' ? 'avatar' : 'poster');
     if (!cropped) return;
 
     try {
@@ -454,11 +454,11 @@ export function SpecialistSettingsPage() {
 
                     {/* Cover Upload */}
                     <div className="pt-8 border-t border-border">
-                      <label className="text-sm font-semibold text-muted-foreground mb-4 block">{t('coverImage')}</label>
+                      <label className="text-sm font-semibold text-muted-foreground mb-4 block">{t('posterImage')}</label>
                       <div className="space-y-4">
-                        <div className="relative w-full h-40 rounded-sm bg-surface overflow-hidden border border-border group">
+                        <div className="relative w-40 aspect-[9/16] rounded-sm bg-surface overflow-hidden border border-border group">
                           {formData.cover_url ? (
-                            <img src={formData.cover_url} alt={t('coverAlt')} className="w-full h-full object-cover" />
+                            <img src={formData.cover_url} alt={t('posterImage')} className="w-full h-full object-cover" />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center">
                               <ImageIcon size={48} className="text-muted-foreground" />
@@ -476,7 +476,7 @@ export function SpecialistSettingsPage() {
                             className="inline-flex items-center gap-2 px-6 py-3.5 bg-accent/10 hover:bg-accent/20 text-accent rounded-sm text-xs font-semibold transition-all cursor-pointer border border-accent/20"
                           >
                             <ImageIcon size={14} />
-                            {t('btFundo')}
+                            {t('posterImage')}
                           </label>
                           <input 
                             type="file" 

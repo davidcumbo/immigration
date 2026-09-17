@@ -1412,30 +1412,17 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     </button>
                   </div>
                 }
-                options={<>
-                  {isOwner && <>
-                    <button type="button" onClick={handleEdit}><Edit3 size={18} />{t('editProfile') || 'Editar perfil'}</button>
-                    <button type="button" disabled={isDeactivated} onClick={() => navigate('/dashboard')}><LayoutDashboard size={18} />{t('hubOpenHub') || 'Hub Profissional'}</button>
-                    <button type="button" onClick={() => setActiveTab('appointments')}><Calendar size={18} />{t('appointments')}</button>
-                  </>}
-                  <button type="button" onClick={() => setActiveTab('reviews')}><Star size={18} />{t('reviewsLabel')}</button>
-                  <button type="button" onClick={() => setActiveSharePostId('profile')}><Share2 size={18} />{t('share')}</button>
-                </>}
-                actions={<>
-                  {isOwner ? <>
-                    <ContactProfileAction icon={<PlusCircle />} label={t('createPost') || 'Nova publicação'} onClick={() => setShowCreatePost(true)} />
-                    <ContactProfileAction icon={<LayoutDashboard />} label={t('hubOpenHub') || 'Hub Profissional'} disabled={isDeactivated} onClick={() => navigate('/dashboard')} />
-                  </> : <>
-                    <ContactProfileAction icon={<Grid />} label={t('posts') || 'Publicações'} onClick={() => setActiveTab('posts')} />
-                    <ContactProfileAction icon={<Clapperboard />} label={t('shorts') || 'Shorts'} onClick={() => setActiveTab('shorts')} />
-                    <ContactProfileAction icon={<Briefcase />} label={t('services')} onClick={() => setActiveTab('services')} />
-                    <ContactProfileAction icon={<Calendar />} label={t('bookNow')} onClick={() => handleBookClick()} />
-                    <ContactProfileAction icon={<MessageSquare />} label={t('message')} onClick={() => setShowContactModal(true)} />
-                  </>}
-                  {isOwner && <>
-                    <ContactProfileAction icon={<Briefcase />} label={t('services')} onClick={() => setActiveTab('services')} />
-                    <ContactProfileAction icon={<Share2 />} label={t('share')} onClick={() => setActiveSharePostId('profile')} />
-                  </>}
+                options={isOwner ? (
+                  <button type="button" onClick={handleEdit}><Edit3 size={18} />{t('editProfile') || 'Editar perfil'}</button>
+                ) : null}
+                actions={isOwner ? <>
+                  <ContactProfileAction icon={<PlusCircle />} label={t('createPost') || 'Nova publicação'} onClick={() => setShowCreatePost(true)} />
+                  <ContactProfileAction icon={<LayoutDashboard />} label={t('hubOpenHub') || 'Hub Profissional'} disabled={isDeactivated} onClick={() => navigate('/dashboard')} />
+                  <ContactProfileAction icon={<Share2 />} label={t('share')} onClick={() => setActiveSharePostId('profile')} />
+                </> : <>
+                  <ContactProfileAction icon={<Calendar />} label={t('bookNow')} onClick={() => handleBookClick()} />
+                  <ContactProfileAction icon={<MessageSquare />} label={t('message')} onClick={() => setShowContactModal(true)} />
+                  <ContactProfileAction icon={<Share2 />} label={t('share')} onClick={() => setActiveSharePostId('profile')} />
                 </>}
               >
                 <div className="flex justify-center">
@@ -2718,9 +2705,9 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     />
                     
                     <ImageUpload 
-                      label={t('businessCoverLabel')}
+                      label={t('posterImage')}
                       bucket="business_profile_images"
-                      preset="story"
+                      preset="poster"
                       onUpload={(url) => setEditForm({ ...editForm, cover_url: url })}
                     />
 

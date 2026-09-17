@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { 
   User, 
-  MapPin, 
   Shield, 
   Settings, 
   Bell, 
@@ -9,12 +8,8 @@ import {
   Eye, 
   Globe, 
   Trash2, 
-  Save, 
   ChevronRight, 
-  Loader2, 
-  Image as ImageIcon, 
   Check,
-  Languages,
   Mail,
   Smartphone,
   CreditCard,
@@ -22,86 +17,27 @@ import {
   Star,
   Sun,
   Moon,
-  Briefcase,
   Heart,
   ShieldOff,
   Download
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { Avatar } from '../components/Avatar';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useInstallPrompt } from '../lib/InstallPromptContext';
 import { useTheme } from '../lib/ThemeContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
-import { fetchContinents as fetchContinentsReference, fetchCountriesByContinent } from '../lib/referenceGeo';
-import { uploadToR2 } from '../lib/storage';
-import { useImageCropper } from '../components/useImageCropper';
 import { useAuth } from '../lib/AuthContext';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useQueryClient, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { COIN_NAME } from '../lib/panfiloCoins';
 import { CoinAmount } from '../components/CoinAmount';
-import { queryKeys } from '../lib/queryKeys';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { TwoFactorSettings } from '../components/settings/TwoFactorSettings';
 import { BlockedAccounts } from '../components/settings/BlockedAccounts';
 import { ContentPreferences } from '../components/settings/ContentPreferences';
-
-const LANGUAGE_OPTIONS = ['Português', 'Inglês', 'Francês', 'Espanhol', 'Árabe', 'Mandarim', 'Suaíli', 'Lingala', 'Africâner'];
-
-const INTEREST_OPTIONS = [
-  'interestEmployment',
-  'interestStudy',
-  'interestTourism',
-  'interestInvestment',
-  'interestEntrepreneurship',
-  'interestImmigration',
-  'interestFamily',
-  'interestBusiness',
-  'interestTechnology',
-  'interestOther'
-];
-
-// Field styling shared with the RelationshipsPage "Meu Perfil" card, so both
-// profile forms in the app look and feel identical.
-const FIELD_LABEL = "text-sm font-semibold text-gray-400";
-const FIELD_BOX = "w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all";
-const FIELD_SELECT = "w-full bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3.5 py-2.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer appearance-none disabled:opacity-50";
-const FIELD_ROW = "grid grid-cols-1 sm:grid-cols-2 gap-4";
-
-function MultiSelectGrid({ options, selected, onToggle, renderLabel }: {
-  options: string[];
-  selected: string[];
-  onToggle: (value: string) => void;
-  renderLabel: (value: string) => string;
-}) {
-  return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-      {options.map((value) => {
-        const isSelected = selected.includes(value);
-        return (
-          <button
-            key={value}
-            type="button"
-            onClick={() => onToggle(value)}
-            className={cn(
-              "flex items-center justify-between gap-2 px-3 py-2.5 rounded-sm border text-sm font-medium transition-all",
-              isSelected
-                ? "bg-accent/10 border-accent text-accent"
-                : "bg-surface-2 border-border text-muted-foreground hover:border-accent/40"
-            )}
-          >
-            <span className="truncate">{renderLabel(value)}</span>
-            {isSelected && <Check size={14} className="shrink-0" />}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 export function SettingsPage() {
   const { t, setLanguage, language: currentLanguage } = useLanguage();
@@ -113,7 +49,6 @@ export function SettingsPage() {
   const hasGoogleIdentity =
     user?.identities?.some((identity) => identity.provider === 'google') ?? false;
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
 
   // The digital wallet, surfaced in account settings as well as in the Market.
   // Balance only: the wallet itself owns the full picture, and repeating
@@ -136,41 +71,15 @@ export function SettingsPage() {
   // ?section=preferences lets other pages (e.g. Relationships) deep-link straight
   // to the preference that lives here.
   const requestedSection = searchParams.get('section');
-  const [activeSection, setActiveSection] = useState<'profile' | 'account' | 'preferences'>(
-    requestedSection === 'preferences' || requestedSection === 'account' ? requestedSection : 'profile',
+  // The profile form now lives on its own page (/profile/edit), so Settings opens
+  // on the account section and the "profile" menu item navigates away.
+  const [activeSection, setActiveSection] = useState<'account' | 'preferences'>(
+    requestedSection === 'preferences' ? 'preferences' : 'account',
   );
   const { installed: pwaInstalled, openManually: openInstallPrompt } = useInstallPrompt();
   const [datingParticipating, setDatingParticipating] = useState<boolean | null>(null);
   const [savingDating, setSavingDating] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
-  const { requestCrop, cropper } = useImageCropper();
-  const [continents, setContinents] = useState<any[]>([]);
-  const [countries, setCountries] = useState<any[]>([]);
-  const [loadingLocations, setLoadingLocations] = useState(false);
-  const [originContinents, setOriginContinents] = useState<any[]>([]);
-  const [originCountries, setOriginCountries] = useState<any[]>([]);
-  const [loadingOriginLocations, setLoadingOriginLocations] = useState(false);
   const [hasBusinessProfile, setHasBusinessProfile] = useState(false);
-
-  const [editForm, setEditForm] = useState({
-    full_name: '',
-    username: '',
-    continent: '',
-    country: '',
-    current_city: '',
-    avatar_url: '',
-    language: 'en',
-    gender: '',
-    birth_date: '',
-    bio: '',
-    origin_continent: '',
-    origin_country: '',
-    origin_city: '',
-    profession: '',
-    spoken_languages: [] as string[],
-    interests: [] as string[]
-  });
 
   // Relationship mode = dating_profiles.participating, the switch that decides
   // whether this account appears in other people's Discover tab. It lives here
@@ -214,31 +123,6 @@ export function SettingsPage() {
   };
 
   useEffect(() => {
-    if (profile) {
-      setEditForm({
-        full_name: profile.full_name || '',
-        username: profile.username || '',
-        continent: profile.continent || '',
-        country: profile.country || '',
-        current_city: profile.current_city || '',
-        avatar_url: profile.avatar_url || '',
-        language: profile.language || currentLanguage,
-        gender: profile.gender || '',
-        birth_date: profile.birth_date || '',
-        bio: profile.bio || '',
-        origin_continent: profile.origin_continent || '',
-        origin_country: profile.origin_country || '',
-        origin_city: profile.origin_city || '',
-        profession: profile.profession || '',
-        spoken_languages: profile.spoken_languages || [],
-        interests: profile.interests || []
-      });
-    }
-  }, [profile, currentLanguage]);
-
-  useEffect(() => {
-    fetchContinents();
-    fetchOriginContinents();
     checkBusinessProfile();
   }, []);
 
@@ -258,159 +142,6 @@ export function SettingsPage() {
     } catch (err) {
       console.error('Error checking business profile:', err);
     }
-  };
-
-  const fetchContinents = async () => {
-    try {
-      const data = await fetchContinentsReference();
-      setContinents(data);
-
-      if (profile?.continent) {
-        const continent = data.find(c => c.name === profile.continent);
-        if (continent) {
-          fetchCountries(continent.id);
-        }
-      }
-    } catch (err) {
-      console.error('Error fetching continents:', err);
-    }
-  };
-
-  const fetchCountries = async (continentId: string) => {
-    try {
-      setLoadingLocations(true);
-      setCountries(await fetchCountriesByContinent(continentId));
-    } catch (err) {
-      console.error('Error fetching countries:', err);
-    } finally {
-      setLoadingLocations(false);
-    }
-  };
-
-  const handleContinentChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const continentName = e.target.value;
-    const continent = continents.find(c => c.name === continentName);
-    setEditForm({ ...editForm, continent: continentName, country: '' });
-    if (continent) {
-      fetchCountries(continent.id);
-    } else {
-      setCountries([]);
-    }
-  };
-
-  const fetchOriginContinents = async () => {
-    try {
-      const data = await fetchContinentsReference();
-      setOriginContinents(data);
-
-      if (profile?.origin_continent) {
-        const continent = data.find(c => c.name === profile.origin_continent);
-        if (continent) {
-          fetchOriginCountries(continent.id);
-        }
-      }
-    } catch (err) {
-      console.error('Error fetching origin continents:', err);
-    }
-  };
-
-  const fetchOriginCountries = async (continentId: string) => {
-    try {
-      setLoadingOriginLocations(true);
-      setOriginCountries(await fetchCountriesByContinent(continentId));
-    } catch (err) {
-      console.error('Error fetching origin countries:', err);
-    } finally {
-      setLoadingOriginLocations(false);
-    }
-  };
-
-  const handleOriginContinentChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const continentName = e.target.value;
-    const continent = originContinents.find(c => c.name === continentName);
-    setEditForm({ ...editForm, origin_continent: continentName, origin_country: '' });
-    if (continent) {
-      fetchOriginCountries(continent.id);
-    } else {
-      setOriginCountries([]);
-    }
-  };
-
-  const handleSaveProfile = async () => {
-    try {
-      setSaving(true);
-      if (!user) return;
-
-      const payload = {
-        ...editForm,
-        // "date" and unique-constrained columns reject '' — unset means null, not empty string.
-        birth_date: editForm.birth_date || null,
-        username: editForm.username || null
-      };
-
-      const { error } = await supabase
-        .from('profiles')
-        .update(payload)
-        .eq('id', user.id);
-
-      if (error) throw error;
-      
-      if (editForm.language && ['en', 'pt', 'fr', 'es'].includes(editForm.language)) {
-        setLanguage(editForm.language as any);
-      }
-
-      await refreshProfile();
-      queryClient.invalidateQueries({ queryKey: queryKeys.profiles.detail(user.id) });
-      addToast(t('profileSavedSuccessfully'), 'success');
-    } catch (err: any) {
-      console.error('Error saving profile:', err);
-      if (err?.code === '23505' && err?.message?.includes('username')) {
-        addToast(t('usernameTaken'), 'error');
-      } else {
-        addToast(t('errorSavingProfile'), 'error');
-      }
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
-    // Avatars render in a circle everywhere, so they are framed square before upload.
-    const cropped = await requestCrop(file, 'avatar');
-    if (!cropped) return;
-
-    try {
-      setIsUploading(true);
-      const { url: publicUrl } = await uploadToR2('avatars', cropped);
-      setEditForm({ ...editForm, avatar_url: publicUrl });
-    } catch (err) {
-      console.error('Error uploading avatar:', err);
-      addToast(t('errorUploadingAvatar'), 'error');
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
-  const toggleLanguage = (lang: string) => {
-    setEditForm(prev => ({
-      ...prev,
-      spoken_languages: prev.spoken_languages.includes(lang)
-        ? prev.spoken_languages.filter(l => l !== lang)
-        : [...prev.spoken_languages, lang]
-    }));
-  };
-
-  const toggleInterest = (key: string) => {
-    setEditForm(prev => ({
-      ...prev,
-      interests: prev.interests.includes(key)
-        ? prev.interests.filter(i => i !== key)
-        : [...prev.interests, key]
-    }));
   };
 
   const menuItems = [
@@ -449,11 +180,9 @@ export function SettingsPage() {
                   <button
                     key={item.id}
                     onClick={() => {
-                      if (item.id === 'specialist') {
-                        navigate('/specialist-settings');
-                      } else {
-                        setActiveSection(item.id as any);
-                      }
+                      if (item.id === 'specialist') navigate('/specialist-settings');
+                      else if (item.id === 'profile') navigate('/profile/edit');
+                      else setActiveSection(item.id as any);
                     }}
                     className={cn(
                       "w-full flex items-center gap-3 px-4 py-3.5 rounded-md text-sm font-medium transition-all",
@@ -474,272 +203,6 @@ export function SettingsPage() {
           {/* Settings Content */}
           <main className="lg:col-span-9">
             <div className="bg-surface rounded-lg border border-border overflow-hidden">
-              {activeSection === 'profile' && (
-                <div className="p-8">
-                  <h2 className="text-lg font-sans font-semibold mb-6 flex items-center gap-2 text-foreground">
-                    <User size={20} className="text-accent" />
-                    {t('profileInfo')}
-                  </h2>
-
-                  <div className="space-y-8">
-                    {/* Avatar Section */}
-                    <div className="flex flex-col sm:flex-row items-center gap-6 pb-8 border-b border-border">
-                      <div className="relative group">
-                        <div className="w-24 h-24 rounded-full bg-surface-2 overflow-hidden border-2 border-border">
-                          <Avatar src={editForm.avatar_url} className="w-full h-full" />
-                        </div>
-                        {isUploading && (
-                          <div className="absolute inset-0 bg-black/60 rounded-full flex items-center justify-center">
-                            <Loader2 className="animate-spin text-foreground" size={24} />
-                          </div>
-                        )}
-                      </div>
-                      <div className="text-center sm:text-left space-y-3">
-                        <label
-                          htmlFor="settings-avatar-upload"
-                          className="inline-flex items-center gap-2 px-6 py-3 bg-accent/10 hover:bg-accent/20 text-accent rounded-md text-sm font-medium transition-all cursor-pointer border border-accent/20"
-                        >
-                          <ImageIcon size={14} />
-                          {t('changePhoto')}
-                        </label>
-                        <input
-                          type="file"
-                          id="settings-avatar-upload"
-                          className="hidden"
-                          accept="image/*"
-                          onChange={handleAvatarUpload}
-                        />
-                        <p className="text-xs text-muted-foreground">
-                          {t('avatarRequirements')}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Informações Pessoais */}
-                    <div>
-                      <h3 className="text-sm font-semibold text-foreground mb-4">{t('personalInfo')}</h3>
-                      <div className="space-y-4">
-                        <div className={FIELD_ROW}>
-                          <div className="space-y-1.5">
-                            <label className={FIELD_LABEL}>{t('fullName')} *</label>
-                            <input
-                              type="text"
-                              value={editForm.full_name}
-                              onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })}
-                              className={FIELD_BOX}
-                              placeholder={t('fullName')}
-                            />
-                          </div>
-
-                          <div className="space-y-1.5">
-                            <label className={FIELD_LABEL}>{t('username')}</label>
-                            <input
-                              type="text"
-                              value={editForm.username}
-                              onChange={(e) => setEditForm({ ...editForm, username: e.target.value })}
-                              className={FIELD_BOX}
-                              placeholder={t('username')}
-                            />
-                          </div>
-                        </div>
-
-                        <div className={FIELD_ROW}>
-                          <div className="space-y-1.5">
-                            <label className={FIELD_LABEL}>{t('birthDate')}</label>
-                            <input
-                              type="date"
-                              value={editForm.birth_date}
-                              onChange={(e) => setEditForm({ ...editForm, birth_date: e.target.value })}
-                              className={FIELD_BOX}
-                            />
-                          </div>
-
-                          <div className="space-y-1.5">
-                            <label className={FIELD_LABEL}>{t('gender')} *</label>
-                            <select
-                              value={editForm.gender}
-                              onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })}
-                              className={FIELD_SELECT}
-                            >
-                              <option value="masculino">{t('male')}</option>
-                              <option value="feminino">{t('female')}</option>
-                            </select>
-                          </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <label className={FIELD_LABEL}>{t('bio')}</label>
-                          <textarea
-                            rows={4}
-                            value={editForm.bio}
-                            onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
-                            className={cn(FIELD_BOX, "resize-none leading-relaxed")}
-                            placeholder={t('bio')}
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Local de Origem */}
-                    <div className="pt-8 border-t border-border">
-                      <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-                        <MapPin size={16} className="text-muted-foreground" />
-                        {t('placeOfOrigin')}
-                      </h3>
-                      <div className="space-y-4">
-                        <div className={FIELD_ROW}>
-                          <div className="space-y-1.5">
-                            <label className={FIELD_LABEL}>{t('continent')}</label>
-                            <select
-                              value={editForm.origin_continent}
-                              onChange={handleOriginContinentChange}
-                              className={FIELD_SELECT}
-                            >
-                              <option value="">{t('selectContinent')}</option>
-                              {originContinents.map(c => (
-                                <option key={c.id} value={c.name}>{c.name}</option>
-                              ))}
-                            </select>
-                          </div>
-
-                          <div className="space-y-1.5">
-                            <label className={FIELD_LABEL}>{t('originCountry')} *</label>
-                            <select
-                              value={editForm.origin_country}
-                              disabled={!editForm.origin_continent || loadingOriginLocations}
-                              onChange={(e) => setEditForm({ ...editForm, origin_country: e.target.value })}
-                              className={FIELD_SELECT}
-                            >
-                              <option value="">{t('selectCountry')}</option>
-                              {originCountries.map(c => (
-                                <option key={c.id} value={c.name}>{c.name}</option>
-                              ))}
-                            </select>
-                          </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <label className={FIELD_LABEL}>{t('originCity')}</label>
-                          <input
-                            type="text"
-                            value={editForm.origin_city}
-                            onChange={(e) => setEditForm({ ...editForm, origin_city: e.target.value })}
-                            className={FIELD_BOX}
-                            placeholder={t('originCity')}
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Localização Atual */}
-                    <div className="pt-8 border-t border-border">
-                      <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-                        <Globe size={16} className="text-muted-foreground" />
-                        {t('currentLocationLabel')}
-                      </h3>
-                      <div className="space-y-4">
-                        <div className={FIELD_ROW}>
-                          <div className="space-y-1.5">
-                            <label className={FIELD_LABEL}>{t('continent')}</label>
-                            <select
-                              value={editForm.continent}
-                              onChange={handleContinentChange}
-                              className={FIELD_SELECT}
-                            >
-                              <option value="">{t('selectContinent')}</option>
-                              {continents.map(c => (
-                                <option key={c.id} value={c.name}>{c.name}</option>
-                              ))}
-                            </select>
-                          </div>
-
-                          <div className="space-y-1.5">
-                            <label className={FIELD_LABEL}>{t('country')} *</label>
-                            <select
-                              value={editForm.country}
-                              disabled={!editForm.continent || loadingLocations}
-                              onChange={(e) => setEditForm({ ...editForm, country: e.target.value })}
-                              className={FIELD_SELECT}
-                            >
-                              <option value="">{t('selectCountry')}</option>
-                              {countries.map(c => (
-                                <option key={c.id} value={c.name}>{c.name}</option>
-                              ))}
-                            </select>
-                          </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <label className={FIELD_LABEL}>{t('currentCity')} *</label>
-                          <input
-                            type="text"
-                            value={editForm.current_city}
-                            onChange={(e) => setEditForm({ ...editForm, current_city: e.target.value })}
-                            className={FIELD_BOX}
-                            placeholder={t('currentCity')}
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Idiomas */}
-                    <div className="pt-8 border-t border-border">
-                      <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-                        <Languages size={16} className="text-muted-foreground" />
-                        {t('spokenLanguages')}
-                      </h3>
-                      <MultiSelectGrid
-                        options={LANGUAGE_OPTIONS}
-                        selected={editForm.spoken_languages}
-                        onToggle={toggleLanguage}
-                        renderLabel={(v) => v}
-                      />
-                    </div>
-
-                    {/* Profissão */}
-                    <div className="pt-8 border-t border-border">
-                      <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-                        <Briefcase size={16} className="text-muted-foreground" />
-                        {t('profession')}
-                      </h3>
-                      <input
-                        type="text"
-                        value={editForm.profession}
-                        onChange={(e) => setEditForm({ ...editForm, profession: e.target.value })}
-                        className={FIELD_BOX}
-                        placeholder={t('profession')}
-                      />
-                    </div>
-
-                    {/* Área de Interesse */}
-                    <div className="pt-8 border-t border-border">
-                      <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-                        <Heart size={16} className="text-muted-foreground" />
-                        {t('areaOfInterest')}
-                      </h3>
-                      <MultiSelectGrid
-                        options={INTEREST_OPTIONS}
-                        selected={editForm.interests}
-                        onToggle={toggleInterest}
-                        renderLabel={(v) => t(v)}
-                      />
-                    </div>
-
-                    <div className="pt-6 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={handleSaveProfile}
-                        disabled={saving}
-                        className="flex items-center gap-2 px-6 py-3 bg-cta text-cta-foreground rounded-md text-sm font-medium transition-all hover:opacity-90 disabled:opacity-50"
-                      >
-                        {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-                        {t('saveChanges')}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
               {activeSection === 'account' && (
                 <div className="p-8">
                   <h2 className="text-lg font-sans font-semibold mb-6 flex items-center gap-2 text-foreground">
@@ -860,9 +323,18 @@ export function SettingsPage() {
                         ].map((lang) => (
                           <button
                             key={lang.id}
-                            onClick={() => {
+                            onClick={async () => {
                               setLanguage(lang.id as any);
-                              setEditForm({ ...editForm, language: lang.id });
+                              if (!user) return;
+                              const { error } = await supabase
+                                .from('profiles')
+                                .update({ language: lang.id })
+                                .eq('id', user.id);
+                              if (error) {
+                                console.error('Error saving language:', error);
+                                return;
+                              }
+                              await refreshProfile();
                             }}
                             className={cn(
                               "flex items-center gap-3 p-4 rounded-md border transition-all",
@@ -999,7 +471,6 @@ export function SettingsPage() {
           </main>
         </div>
       </div>
-      {cropper}
     </div>
   );
 }

@@ -6714,6 +6714,7 @@ export type Database = {
           origin_continent: string | null
           origin_country: string | null
           platform_role: string
+          poster_url: string | null
           preferred_language: string | null
           profession: string | null
           role: string | null
@@ -6750,6 +6751,7 @@ export type Database = {
           origin_continent?: string | null
           origin_country?: string | null
           platform_role?: string
+          poster_url?: string | null
           preferred_language?: string | null
           profession?: string | null
           role?: string | null
@@ -6786,6 +6788,7 @@ export type Database = {
           origin_continent?: string | null
           origin_country?: string | null
           platform_role?: string
+          poster_url?: string | null
           preferred_language?: string | null
           profession?: string | null
           role?: string | null
@@ -9857,6 +9860,7 @@ export type Database = {
           origin_continent: string | null
           origin_country: string | null
           platform_role: string | null
+          poster_url: string | null
           preferred_language: string | null
           profession: string | null
           role: string | null
@@ -9891,6 +9895,7 @@ export type Database = {
           origin_continent?: string | null
           origin_country?: string | null
           platform_role?: string | null
+          poster_url?: string | null
           preferred_language?: string | null
           profession?: string | null
           role?: string | null
@@ -9925,6 +9930,7 @@ export type Database = {
           origin_continent?: string | null
           origin_country?: string | null
           platform_role?: string | null
+          poster_url?: string | null
           preferred_language?: string | null
           profession?: string | null
           role?: string | null

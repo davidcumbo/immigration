@@ -47,6 +47,9 @@ export const IMAGE_CROP_PRESETS = {
   /** Stories and publicity screens — the vertical phone frame. */
   story: { aspectRatio: 9 / 16, targetWidth: 1080, targetHeight: 1920 },
 
+  /** The "cartaz" behind a user or specialist profile: a full-height backdrop, never a wide banner. */
+  poster: { aspectRatio: 9 / 16, targetWidth: 1080, targetHeight: 1920 },
+
   /** Chat attachments render at their natural aspect, so only reframing and trimming apply. */
   chatImage: { aspectRatio: 'original', maxDimension: 1600 },
 
