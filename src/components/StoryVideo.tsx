@@ -37,6 +37,12 @@ interface StoryVideoProps {
    * it and the video loops forever, same as always.
    */
   onEnded?: () => void;
+  /**
+   * The viewer's press-and-hold pause. Holds playback while true and picks it back up when
+   * released — but only if it was actually playing, so this never starts a video the way
+   * autoplay would.
+   */
+  holdPaused?: boolean;
 }
 
 /**
@@ -70,6 +76,7 @@ export function StoryVideo({
   className = 'absolute inset-0 w-full h-full object-contain',
   onProgress,
   onEnded,
+  holdPaused = false,
 }: StoryVideoProps) {
   const src = storyVideoUrl(storyId, token);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -87,6 +94,21 @@ export function StoryVideo({
 
   // A new story in the same element must not inherit the previous one's playing state.
   useEffect(() => setPaused(true), [storyId, src]);
+
+  // Press-and-hold: hold the frame while the finger is down, resume on release. Only what
+  // was already playing is resumed, so a held-then-released poster stays a poster.
+  const resumeOnRelease = useRef(false);
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !active) return;
+    if (holdPaused) {
+      resumeOnRelease.current = !video.paused;
+      if (!video.paused) video.pause();
+    } else if (resumeOnRelease.current) {
+      resumeOnRelease.current = false;
+      void video.play().catch(() => {});
+    }
+  }, [holdPaused, active]);
 
   const toggle = useCallback(() => {
     const video = videoRef.current;

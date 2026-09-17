@@ -275,6 +275,23 @@ export function StoryLightbox({
   // nothing left to work around. The speaker button below still turns it off.
   const [muted, setMuted] = useState(false);
 
+  // Press-and-hold anywhere on the story holds it still, and lets go when the finger or
+  // button does. Released from `window` rather than from the element that was pressed: a
+  // finger that slides off the photo before lifting (onto the reply bar, past the edge of
+  // the screen) would otherwise never deliver its `pointerup` here, and the story would
+  // stay frozen with nothing left to un-freeze it.
+  const [holding, setHolding] = useState(false);
+  useEffect(() => {
+    if (!holding) return;
+    const release = () => setHolding(false);
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    return () => {
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+    };
+  }, [holding]);
+
   // Auto-advance pauses while typing a reply — same as Instagram — so the story does not
   // turn the page underneath someone mid-sentence.
   const [replyFocused, setReplyFocused] = useState(false);
@@ -371,50 +388,64 @@ export function StoryLightbox({
 
   const scrollElRef = useRef<HTMLDivElement | null>(null);
 
-  // Keeps the scroll position in sync with `activeId` whenever they drift apart without
-  // it — right after opening, or after an arrow/keyboard page-turn. This used to live in
-  // the scroll container's `ref` callback, which — because it was a fresh inline function
-  // every render — actually re-ran on EVERY render, not just when `index` changed. That
-  // was harmless before auto-advance existed (the component barely re-rendered while idle),
-  // but the progress bar's `requestAnimationFrame` loop re-renders ~60 times a second, so
-  // this "correction" was firing 60 times a second too — snapping `scrollTop` straight back
-  // to the OLD story the instant a manual drag/swipe crossed 10px, which is what made
-  // scrolling feel stuck. Tying it to `index` in a real effect means it only fires when the
-  // active story has actually changed. The >10px slack is slack for sub-pixel scroll
-  // positions, not a deliberate gesture threshold.
-  useEffect(() => {
-    const el = scrollElRef.current;
-    if (!el || index < 0) return;
-    const target = index * el.clientHeight;
-    if (Math.abs(el.scrollTop - target) > 10) el.scrollTop = target;
-  }, [index]);
-
-  // `scrollTop` is a PIXEL offset into a list whose slides are each exactly one container
-  // tall, so any change to the container's height silently invalidates it: the same number
-  // of pixels now lands partway into a different slide, and the reader sees the tail of one
-  // story with the head of the NEXT one (progress bar, avatar and all) shoved onto the same
-  // screen. Heights change more often than it looks — a mobile browser collapsing its URL
-  // bar, the on-screen keyboard, an orientation change, or this panel's own bottom bar
-  // swapping between the owner's chevron and the reply row. A ResizeObserver re-snaps to
-  // whichever story is actually active (`index`, the source of truth — not the stale pixel
-  // position) the moment that happens. Held in a ref so the observer is created once and
-  // never re-attached per page turn.
-  const indexRef = useRef(index);
-  indexRef.current = index;
+  /**
+   * The measured height of the scroll viewport, which every slide is then sized to IN
+   * PIXELS.
+   *
+   * A slide used to be `h-full` — `height: 100%` — which only resolves the way this list
+   * needs it to if every ancestor between it and the panel hands down a definite height.
+   * Through a `flex-1` card that is not reliable, and when it under-resolves the slides end
+   * up SHORTER than the viewport scrolling them: two stories then fit on screen at once,
+   * the reader sees the tail of one with the head of the next (progress bar, avatar and
+   * all) below it, and `scrollTop` — a pixel offset that assumes slide == viewport — points
+   * at neither. Measuring once and sizing the slides explicitly makes that impossible by
+   * construction: slide height IS viewport height, so exactly one is ever on screen at rest.
+   */
+  const [slideHeight, setSlideHeight] = useState(0);
   useEffect(() => {
     const el = scrollElRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
-      const i = indexRef.current;
-      if (i < 0 || !el.clientHeight) return;
-      const target = i * el.clientHeight;
-      if (Math.abs(el.scrollTop - target) > 1) el.scrollTop = target;
-    });
+    const observer = new ResizeObserver(() => setSlideHeight(el.clientHeight));
     observer.observe(el);
+    setSlideHeight(el.clientHeight);
     return () => observer.disconnect();
     // Re-attached only when the panel itself mounts/unmounts — the scroll element does not
     // exist while the viewer is closed.
   }, [!!story]);
+
+  const snapToActive = useCallback(() => {
+    const el = scrollElRef.current;
+    const height = el?.clientHeight ?? 0;
+    if (!el || index < 0 || !height) return;
+    const target = index * height;
+    if (Math.abs(el.scrollTop - target) > 1) el.scrollTop = target;
+  }, [index]);
+
+  // Whether the index change React is about to render came from the reader's own scrolling.
+  // If it did, the effect below MUST leave the scroll alone: the browser is mid-gesture and
+  // yanking `scrollTop` to the new slide's exact top is what made scrolling feel stuck.
+  const indexFromScroll = useRef(false);
+
+  // Every other reason the active story changes — opening the viewer, an arrow or keyboard
+  // turn, the parent handing down a different activeId — has no scroll position behind it
+  // yet, so it snaps.
+  useEffect(() => {
+    if (indexFromScroll.current) {
+      indexFromScroll.current = false;
+      return;
+    }
+    snapToActive();
+  }, [index, snapToActive]);
+
+  // A height change silently invalidates `scrollTop` (a pixel offset into slides that just
+  // changed size), so re-snap whenever the measurement moves — a mobile browser collapsing
+  // its URL bar, the on-screen keyboard, an orientation change, a desktop window resize.
+  // This runs AFTER the render that applied the new height to the slides, so the arithmetic
+  // is against the layout the reader is actually looking at.
+  useEffect(() => {
+    if (!slideHeight) return;
+    snapToActive();
+  }, [slideHeight, snapToActive]);
 
   // ...and the same repair once a gesture settles, for anything scroll-snap itself let
   // through (an interrupted fling, a momentum scroll cut short). This one snaps to the
@@ -428,7 +459,7 @@ export function StoryLightbox({
       if (!el || !el.clientHeight) return;
       const target = Math.round(el.scrollTop / el.clientHeight) * el.clientHeight;
       if (Math.abs(el.scrollTop - target) > 1) el.scrollTo({ top: target, behavior: 'smooth' });
-    }, 220);
+    }, 160);
   }, []);
   useEffect(() => () => window.clearTimeout(settleTimer.current), []);
 
@@ -464,7 +495,7 @@ export function StoryLightbox({
   // Paused for any reason a person is doing something OTHER than reading the current
   // slide: a sheet/menu/dialog is open over it, or they are typing a reply, or the tab
   // isn't even visible.
-  const advancePaused = showMenu || confirmDelete || viewersOpen || !!pollResultsFor || replyFocused || tabHidden;
+  const advancePaused = showMenu || confirmDelete || viewersOpen || !!pollResultsFor || replyFocused || tabHidden || holding;
 
   const autoAdvanceDurationMs = isTextStory
     ? AUTO_ADVANCE_MS.text
@@ -664,7 +695,12 @@ export function StoryLightbox({
             exit={{ opacity: 0 }}
             transition={MOVE}
             onClick={onClose}
-            className="absolute inset-0 bg-black/70 backdrop-blur-md"
+            // Opaque on mobile, dimmed-and-blurred only for the desktop modal. The panel
+            // is sized from `window.innerHeight`, which SHRINKS when the on-screen keyboard
+            // opens — so on a phone there is a live strip of screen the panel no longer
+            // covers, and a translucent backdrop there showed the page (or another story)
+            // blurred through it. Black is black.
+            className={box.isDesktop ? 'absolute inset-0 bg-black/70 backdrop-blur-md' : 'absolute inset-0 bg-black'}
           />
 
           <motion.div
@@ -683,7 +719,14 @@ export function StoryLightbox({
               // photo card below never reaches up into it — exactly like the reference,
               // where the story is a rounded card BETWEEN two black strips rather than a
               // full-bleed image with chrome floating on top of it.
-              paddingTop: 'env(safe-area-inset-top)',
+              //
+              // `max(..., 1.75rem)` because the inset cannot be trusted to be reported:
+              // installed on a phone with no notch, this app runs full-bleed under the
+              // status bar while `env(safe-area-inset-top)` still answers 0, which put the
+              // progress bar and avatar underneath the clock. The floor is what actually
+              // clears a status bar; a device that does report an inset (a notch, a
+              // dynamic island) is larger than the floor and wins.
+              paddingTop: box.isDesktop ? undefined : 'max(env(safe-area-inset-top), 1.75rem)',
             }}
             className="flex flex-col bg-black"
           >
@@ -708,10 +751,25 @@ export function StoryLightbox({
                 const el = e.currentTarget;
                 const i = Math.round(el.scrollTop / el.clientHeight);
                 const next = stories[i];
-                if (next && next.id !== activeId) onActiveIdChange(next.id);
+                if (next && next.id !== activeId) {
+                  // Flagged so the index effect knows this change came from the reader's
+                  // own scrolling and must not snap the position out from under them.
+                  indexFromScroll.current = true;
+                  onActiveIdChange(next.id);
+                }
                 scheduleSettle();
               }}
-              className="h-full w-full overflow-y-scroll snap-y snap-mandatory scrollbar-hide"
+              onPointerDown={() => setHolding(true)}
+              // `absolute inset-0`, not `h-full w-full`: against the card's `relative` box
+              // this is a definite size with no percentage chain to resolve, so the viewport
+              // the slides are measured against can never come out wrong. `select-none`
+              // only while held: a press long enough to pause the story is also long enough
+              // for a browser to start selecting the caption under the finger, but a text
+              // story is meant to stay selectable the rest of the time.
+              className={
+                'absolute inset-0 overflow-y-scroll snap-y snap-mandatory scrollbar-hide' +
+                (holding ? ' select-none' : '')
+              }
             >
               {stories.map((s) => {
                 const slideIsVideo = s.media_type === 'video';
@@ -727,7 +785,13 @@ export function StoryLightbox({
                 const authorGroup = stories.filter((x) => x.user_id === s.user_id);
                 const groupIndex = authorGroup.findIndex((x) => x.id === s.id);
                 return (
-                  <div key={s.id} className="relative h-full w-full snap-start">
+                  <div
+                    key={s.id}
+                    // Explicit pixels once measured — see `slideHeight`. `h-full` stays only
+                    // as the first-paint fallback, before the measurement exists.
+                    style={slideHeight ? { height: slideHeight } : undefined}
+                    className="relative h-full w-full snap-start"
+                  >
                     {slideIsText ? (
                       <StoryText text={s.description} backgroundId={s.background_id} />
                     ) : slideIsPoll && slidePollId ? (
@@ -750,6 +814,7 @@ export function StoryLightbox({
                         playLabel={t('playStoryVideo')}
                         onProgress={slideIsActive ? setVideoProgress : undefined}
                         onEnded={slideIsActive ? advanceOrClose : undefined}
+                        holdPaused={holding}
                       />
                     ) : (
                       <img
