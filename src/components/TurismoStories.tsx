@@ -684,7 +684,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
 
                       {/* Header Info (Per Slide) */}
                       <div className="absolute top-6 left-6 pointer-events-auto">
-                        <div className="ui-card ui-card--flush flex items-center gap-3 bg-surface/95 px-4 py-2">
+                        <div className="flex items-center gap-3 bg-surface/95 px-4 py-2">
                           <div className="w-8 h-8 rounded-sm overflow-hidden border border-border">
                             <Avatar src={post.avatar_url} className="w-full h-full object-cover" />
                           </div>
@@ -698,11 +698,11 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                       {/* Footer Info */}
                       <div className="absolute bottom-0 left-0 right-0 p-6 pt-16 bg-background/90 border-t border-border/40 pointer-events-auto">
                         <div className="flex items-center gap-4 mb-3 text-foreground">
-                          <div className="flex items-center gap-1.5 p-1 px-2.5 bg-surface/95 border border-border rounded-sm text-xs font-semibold">
+                          <div className="ui-chip ui-chip--sm">
                             <Heart size={13} className="fill-current text-[#f4212e]" />
                             <span>{post.reactions_count || 0}</span>
                           </div>
-                          <div className="flex items-center gap-1.5 p-1 px-2.5 bg-surface/95 border border-border rounded-sm text-xs font-semibold">
+                          <div className="ui-chip ui-chip--sm">
                              <Globe size={11} className="text-accent" />
                              <span>{post.views_count || 0} {t('views') || 'views'}</span>
                           </div>
@@ -733,7 +733,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                   setSelectedPost(null);
                   setSearchParams({}, { replace: true });
                 }} 
-                className="ui-card ui-card--flush ui-card--padded absolute top-6 right-6 hover:bg-surface-2 text-muted-foreground hover:text-foreground transition-colors z-20"
+                className="p-4 absolute top-6 right-6 hover:bg-surface-2 text-muted-foreground hover:text-foreground transition-colors z-20"
               >
                 <X size={14} />
               </button>
@@ -785,7 +785,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                  customAlert.type === 'confirm' ? <Trash2 size={20} /> : <User size={20} />}
               </div>
               
-              <h3 className="text-sm font-semibold text-foreground mb-2">
+              <h3 className="ui-section-label">
                 {customAlert.type === 'error' ? t('error') : 
                  customAlert.type === 'confirm' ? t('confirm') : t('warning')}
               </h3>
@@ -797,7 +797,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                 {customAlert.type === 'confirm' && (
                   <button
                     onClick={() => setCustomAlert(null)}
-                    className="flex-1 px-4 py-3 rounded-sm bg-surface border border-border hover:bg-surface-2 text-foreground text-sm font-semibold transition-colors"
+                    className="ui-pill flex-1"
                   >
                     {t('cancel')}
                   </button>

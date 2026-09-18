@@ -671,7 +671,7 @@ export function BlogPage() {
                           className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-500"
                           onError={handleCoverImageError}
                         />
-                        <span className="absolute bottom-3 left-3 px-2 py-0.5 bg-surface text-foreground text-xs font-semibold rounded-sm border border-border">
+                        <span className="ui-chip ui-chip--sm absolute bottom-3 left-3">
                           {post.category}
                         </span>
                       </div>
@@ -841,7 +841,7 @@ export function BlogPage() {
                         )}>
                           {post.urgency === 'alta' ? 'Urgente' : post.urgency === 'media' ? 'Alerta' : 'Notícia'}
                         </span>
-                        <span className="absolute bottom-3 left-3 px-2 py-0.5 bg-surface text-foreground text-xs font-semibold rounded-sm border border-border">
+                        <span className="ui-chip ui-chip--sm absolute bottom-3 left-3">
                           {post.category}
                         </span>
                       </div>

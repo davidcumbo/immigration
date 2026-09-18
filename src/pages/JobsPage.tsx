@@ -367,7 +367,7 @@ export function JobsPage() {
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
               className="ui-card ui-card--flush w-full max-w-4xl max-h-[90vh] flex flex-col relative z-[1000]"
             >
-              <div className="p-6 border-b border-border flex items-center justify-between bg-surface shrink-0">
+              <div className="ui-bar" style={{ position: 'static', margin: 0 }}>
                 <div className="flex items-center gap-4">
                   <div className="w-10 h-10 rounded-sm bg-surface-2 border border-border flex items-center justify-center shrink-0">
                     <Building2 size={24} className="text-accent" />

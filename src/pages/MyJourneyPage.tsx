@@ -3043,8 +3043,8 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
           </UiRow>
         </UiCard>
         {/* One guided command centre for the entire emigration process. */}
-        <section className="ui-card mb-4">
-          <div className="p-4 sm:p-5">
+        <section className="ui-card ui-card--padded mb-4">
+          <div>
             <div className="flex min-w-0 items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="ui-chip ui-chip--sm ui-chip--accent shrink-0">
@@ -3145,7 +3145,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     </button>
                     <button
                       onClick={handleChooseHasPlans}
-                      className="ui-card ui-card--flush ui-card--padded group flex items-start gap-3 text-left transition-colors hover:border-accent/50"
+                      className="p-4 group flex items-start gap-3 text-left transition-colors hover:border-accent/50"
                     >
                       <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-accent" />
                       <span><strong className="block text-sm font-bold">Já tenho destino ou plano</strong><span className="mt-1 block text-xs font-medium leading-5 text-muted-foreground">Preencho os dados que já conheço e recebo a checklist completa para continuar.</span></span>
@@ -3634,12 +3634,12 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                   </div>
 
                   {/* Profile Completion Bar */}
-                  <div className="ui-card ui-card--flush ui-card--padded space-y-3">
+                  <div className="p-4 space-y-3">
                     <div className="flex justify-between items-end">
                       <span className="text-xs font-semibold text-muted-foreground">{t('profileReadinessAI')}</span>
                       <span className="text-xs font-semibold text-accent">{completionPercentage}%</span>
                     </div>
-                    <div className="ui-card ui-card--flush h-1.5 border-border/30">
+                    <div className="h-1.5 border-border/30">
                       <motion.div
                         initial={{ width: 0 }}
                         animate={{ width: `${completionPercentage}%` }}
@@ -4230,8 +4230,8 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               exit={{ opacity: 0, x: -20 }}
               className="space-y-8"
             >
-              <section className="ui-card">
-                <div className="grid gap-4 p-4 sm:p-5 md:grid-cols-[minmax(0,1fr)_260px] md:items-start">
+              <section className="ui-card ui-card--padded">
+                <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_260px] md:items-start">
                   <div className="min-w-0">
                     <div className="flex items-start gap-3">
                       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
@@ -4428,14 +4428,14 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     <motion.div 
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="ui-card ui-card--flush ui-card--padded mt-12 space-y-6 bg-background/40"
+                      className="p-4 mt-12 space-y-6 bg-background/40"
                     >
                       <div className="flex items-center justify-between p-4 border-b border-border">
                         <h3 className="ui-section-label">{t('documentGeneratedWithAI')}</h3>
                         <div className="flex gap-2">
                           <button 
                             onClick={handleCopyToClipboard}
-                            className="ui-card ui-card--flush ui-card--padded hover:opacity-85 transition-all text-foreground"
+                            className="p-4 hover:opacity-85 transition-all text-foreground"
                             title={t('copyTextBtn')}
                           >
                             <Copy size={14} />
@@ -4449,7 +4449,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                           </button>
                         </div>
                       </div>
-                      <div className="ui-card ui-card--flush ui-card--padded font-sans text-sm leading-relaxed text-foreground whitespace-pre-wrap m-4 border-border/40">
+                      <div className="p-4 font-sans text-sm leading-relaxed text-foreground whitespace-pre-wrap m-4 border-border/40">
                         {generatedDoc}
                       </div>
                     </motion.div>
@@ -4599,7 +4599,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                   <Eye size={12} />
                                   {t('view')}
                                 </button>
-                                <label className="ui-card ui-card--flush ui-card--padded text-muted-foreground hover:text-accent transition-all hover:opacity-85 cursor-pointer" title={t('editReupload')}>
+                                <label className="p-4 text-muted-foreground hover:text-accent transition-all hover:opacity-85 cursor-pointer" title={t('editReupload')}>
                                   <Edit2 size={12} />
                                   <input 
                                     type="file" 
@@ -4619,7 +4619,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                 </label>
                                 <button 
                                   onClick={() => analyzeDocument(doc.id, doc.image_url!)}
-                                  className="ui-card ui-card--flush ui-card--padded text-muted-foreground hover:text-accent transition-all hover:opacity-85"
+                                  className="p-4 text-muted-foreground hover:text-accent transition-all hover:opacity-85"
                                   title={t('reanalyse')}
                                 >
                                   <RefreshCw size={12} className={doc.status === 'analyzing' ? "animate-spin" : ""} />
@@ -4840,7 +4840,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                   <Eye size={12} />
                                   {t('view')}
                                 </button>
-                                <label className="ui-card ui-card--flush ui-card--padded text-muted-foreground hover:text-accent transition-all hover:opacity-85 cursor-pointer" title={t('editReupload')}>
+                                <label className="p-4 text-muted-foreground hover:text-accent transition-all hover:opacity-85 cursor-pointer" title={t('editReupload')}>
                                   <Edit2 size={12} />
                                   <input 
                                     type="file" 
@@ -4860,7 +4860,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                 </label>
                                 <button 
                                   onClick={() => analyzeDocument(doc.id, doc.image_url!)}
-                                  className="ui-card ui-card--flush ui-card--padded text-muted-foreground hover:text-accent transition-all hover:opacity-85"
+                                  className="p-4 text-muted-foreground hover:text-accent transition-all hover:opacity-85"
                                   title={t('reanalyse')}
                                 >
                                   <RefreshCw size={12} className={isAnalyzing ? "animate-spin" : ""} />
@@ -5057,7 +5057,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
               className="ui-card ui-card--flush relative w-full max-w-md text-left"
             >
-              <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
+              <div className="ui-bar" style={{ position: 'static', margin: 0 }}>
                 <h3 className="ui-section-label">
                   {t('viewGuide')}
                 </h3>
@@ -5099,7 +5099,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
               className="ui-card ui-card--flush relative w-full max-w-md text-left"
             >
-              <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
+              <div className="ui-bar" style={{ position: 'static', margin: 0 }}>
                 <h3 className="ui-section-label">{t('addDocument')}</h3>
                 <button 
                   onClick={() => setIsAddingDocument(null)} 
@@ -5179,7 +5179,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
               className="ui-card ui-card--flush relative w-full max-w-4xl max-h-[85vh] flex flex-col text-left"
             >
-              <div className="flex items-center justify-between p-5 border-b border-border bg-surface shrink-0">
+              <div className="ui-bar" style={{ position: 'static', margin: 0 }}>
                 <div>
                   <h3 className="ui-section-label">{viewingDocument.title}</h3>
                   <p className="text-xs text-muted-foreground font-semibold">{t('protectedPreview')}</p>
@@ -5278,7 +5278,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
               className="ui-card ui-card--flush relative w-full max-w-4xl max-h-[85vh] flex flex-col text-left"
             >
-              <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
+              <div className="ui-bar" style={{ position: 'static', margin: 0 }}>
                 <h3 className="ui-section-label">
                   {t('aiDocumentPreview')}
                 </h3>
@@ -5321,7 +5321,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
               className="ui-card ui-card--flush relative w-full max-w-md text-left"
             >
-              <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
+              <div className="ui-bar" style={{ position: 'static', margin: 0 }}>
                 <h3 className="ui-section-label">
                   {financialModalType === 'income' ? (t('addIncome') || 'Adicionar Entrada') : (t('addExpense') || 'Adicionar Despesa')}
                 </h3>

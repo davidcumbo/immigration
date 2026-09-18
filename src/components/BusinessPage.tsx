@@ -1929,7 +1929,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             ) : (
               <div className="space-y-4">
                 {suggestedSpecialists.map((spec) => (
-                  <div key={spec.id} className="ui-card ui-card--flush ui-card--padded flex items-center justify-between gap-3 bg-surface-2/30 border-border/50 hover:border-accent/30 transition-all">
+                  <div key={spec.id} className="p-4 flex items-center justify-between gap-3 bg-surface-2/30 border-border/50 hover:border-accent/30 transition-all">
                     <Link to={`/specialists/${spec.id}`} className="flex items-center gap-3 min-w-0 flex-1">
                       <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 border border-border bg-surface-2">
                         <Avatar src={spec.logo_url || spec.avatar} className="w-full h-full" />
@@ -1977,7 +1977,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             ) : (
               <div className="space-y-3">
                 {suggestedServices.slice(0, 3).map((service, idx) => (
-                  <div key={idx} className="ui-card ui-card--flush ui-card--padded bg-surface-2/30 border-border/50 hover:border-accent/30 transition-all flex flex-col justify-between">
+                  <div key={idx} className="p-4 bg-surface-2/30 border-border/50 hover:border-accent/30 transition-all flex flex-col justify-between">
                     <div>
                       <div className="flex items-center gap-2 mb-1.5">
                         <span className="text-xs font-semibold text-accent bg-accent/10 px-1.5 py-0.5 rounded-sm">Recomendado</span>
@@ -2028,7 +2028,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             ) : (
               <div className="space-y-3">
                 {relatedCommunities.slice(0, 3).map((group) => (
-                  <div key={group.id} className="ui-card ui-card--flush ui-card--padded flex items-center justify-between gap-3 bg-surface-2/30 border-border/50 hover:border-accent/30 transition-all">
+                  <div key={group.id} className="p-4 flex items-center justify-between gap-3 bg-surface-2/30 border-border/50 hover:border-accent/30 transition-all">
                     <Link to={`/groups?id=${group.id}`} className="flex items-center gap-2.5 min-w-0 flex-1">
                       <div className="w-8 h-8 rounded-sm bg-accent/10 text-accent border border-accent/20 flex items-center justify-center shrink-0">
                         <Globe size={14} />
@@ -2276,7 +2276,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <div className="ui-card ui-card--flush ui-card--padded">
                         <div className="flex items-center justify-between mb-4">
                           <p className="text-sm font-semibold text-muted-foreground">{t('selectGroups')}</p>
-                          <div className="ui-card ui-card--flush flex items-center gap-2 px-3 py-1">
+                          <div className="flex items-center gap-2 px-3 py-1">
                             <Search size={14} className="text-muted-foreground" />
                             <input
                               type="text"

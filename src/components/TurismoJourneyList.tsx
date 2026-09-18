@@ -664,7 +664,7 @@ export function TurismoJourneyList({
                       </div>
 
                       {/* Card Content */}
-                      <div className="ui-card ui-card--flush ui-card--padded space-y-4 transition-all">
+                      <div className="p-4 space-y-4 transition-all">
                         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-surface pb-3">
                           <div>
                             <span className="text-xs font-semibold text-accent">
@@ -677,7 +677,7 @@ export function TurismoJourneyList({
                           
                           {/* Stars and Add Sub-step */}
                           <div className="flex items-center gap-2 flex-wrap">
-                            <div className="ui-card ui-card--flush flex items-center gap-2 px-3 py-1 border-surface-2">
+                            <div className="flex items-center gap-2 px-3 py-1 border-surface-2">
                               <span className="text-xs font-semibold text-muted-foreground">{t('difficulty')}</span>
                               {renderStars(step.difficulty)}
                             </div>
@@ -739,7 +739,7 @@ export function TurismoJourneyList({
                                return (
                                  <div className="space-y-4">
                                    {parsed.text && (
-                                     <p className="ui-row-desc ui-card ui-card--flush ui-card--padded">
+                                     <p className="p-4 ui-row-desc">
                                        {parsed.text}
                                      </p>
                                    )}
