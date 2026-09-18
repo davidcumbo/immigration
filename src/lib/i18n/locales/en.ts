@@ -652,6 +652,8 @@ const en: Record<string, string> = {
   "fullName": "Full Name",
   "manageAccountSettingsDesc": "Manage your account settings and preferences.",
   "avatarRequirements": "JPG, PNG or WebP. Max 5MB.",
+  "editStepDetails": "Edit step details",
+  "newJourneyStep": "New journey step",
   "posterImage": "Poster",
   "posterHint": "JPG, PNG or WebP. Vertical, 9:16.",
   "chooseAvatar": "Choose an avatar",

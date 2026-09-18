@@ -14,12 +14,15 @@ import { turismoJourneyDetailQueryOptions } from '../lib/turismoJourneyQuery';
 
 interface TurismoJourneyListProps {
   onActiveJourneyChange?: (hasActive: boolean) => void;
+  /** The editor draws its own bar, so the page must drop its header while it is open. */
+  onEditingChange?: (editing: boolean) => void;
   activeJourney?: TurismoJourney | null;
   setActiveJourney?: (journey: TurismoJourney | null) => void;
 }
 
 export function TurismoJourneyList({ 
   onActiveJourneyChange,
+  onEditingChange,
   activeJourney: propActiveJourney,
   setActiveJourney: propSetActiveJourney
 }: TurismoJourneyListProps = {}) {
@@ -78,6 +81,10 @@ export function TurismoJourneyList({
   useEffect(() => {
     onActiveJourneyChange?.(activeJourney !== null);
   }, [activeJourney, onActiveJourneyChange]);
+
+  useEffect(() => {
+    onEditingChange?.(isEditing);
+  }, [isEditing, onEditingChange]);
 
   const getCurrentUser = async () => {
     const { data: { user } } = await supabase.auth.getUser();

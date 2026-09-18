@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { useLanguage } from '../lib/LanguageContext';
 import { useImageCropper } from './useImageCropper';
+import { UiSectionLabel, UiCard, UiField, UiSegmented } from './ui/Surface';
 
 interface TurismoJourneyEditorProps {
   initialJourney?: TurismoJourney | null;
@@ -332,202 +333,124 @@ export function TurismoJourneyEditor({
   const stepsLimitReached = steps.length >= 30;
 
   return (
-    <div className="space-y-8 bg-black/40 p-1 md:p-6 rounded-sm border border-surface text-left">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-6 border-b border-surface-2">
-        <div>
-          <h2 className="text-xl font-semibold text-foreground flex items-center gap-2">
-            <span className="text-accent">🕸️</span> {initialJourney ? t('editInteractiveJourney') : t('createInteractiveJourney')}
-          </h2>
-          <p className="text-xs text-muted-foreground font-semibold mt-1">
-            {t('transformTripIntoWeb')}
-          </p>
-        </div>
-        <div className="flex gap-3 shrink-0">
-          <button
-            onClick={onCancel}
-            className="px-4 py-2.5 bg-surface border border-border hover:bg-surface-2 rounded-sm text-sm font-semibold text-foreground transition-all active:scale-95"
-          >
-            {t('cancel')}
-          </button>
-          <button
-            onClick={handleSubmitJourney}
-            disabled={isSaving}
-            className="px-5 py-2.5 bg-cta border border-accent/20 text-cta-foreground rounded-sm text-sm font-semibold hover:opacity-90 transition-all active:scale-95 disabled:opacity-30 flex items-center gap-1.5"
-          >
-            {isSaving ? (
-              <Loader2 size={12} className="animate-spin text-foreground" />
-            ) : (
-              <Save size={12} />
-            )}
-            <span>{initialJourney ? t('saveChanges') : t('publishJourney')}</span>
-          </button>
-        </div>
-      </div>
+    // Laid out as /profile/edit is: the bar carries cancel and save as the two round
+    // controls, and every field is a row in a card rather than a label stacked on
+    // top of its own input.
+    <div className="text-left">
+      <header className="ui-bar">
+        <button type="button" className="ui-control" onClick={onCancel} aria-label={t('cancel')}>
+          <X size={20} />
+        </button>
+        <h1>{initialJourney ? t('editInteractiveJourney') : t('createInteractiveJourney')}</h1>
+        <button
+          type="button"
+          className="ui-control ui-control--primary"
+          onClick={handleSubmitJourney}
+          disabled={isSaving}
+          aria-label={initialJourney ? t('saveChanges') : t('publishJourney')}
+        >
+          {isSaving ? <Loader2 size={20} className="animate-spin" /> : <Check size={20} />}
+        </button>
+      </header>
 
-      <div className="space-y-6">
-        {/* SECTION 1: Detalhes da Experiência */}
-        <div className="bg-background border border-surface rounded-sm p-5 space-y-4">
-          <h3 className="text-xs font-semibold text-accent pb-2 border-b border-surface">
-            {t('step1ExperienceDetails')}
-          </h3>
+      <div>
+        <UiSectionLabel>{t('step1ExperienceDetails')}</UiSectionLabel>
+        <UiCard>
+          <UiField label={t('experienceTitleRequired')}>
+            <input
+              type="text"
+              value={title}
+              onChange={e => setTitle(e.target.value)}
+              placeholder={t('journeyTitleExample')}
+            />
+          </UiField>
+          <UiField label={t('finalGoalRequired')}>
+            <input
+              type="text"
+              value={objective}
+              onChange={e => setObjective(e.target.value)}
+              placeholder={t('journeyGoalExample')}
+            />
+          </UiField>
+          <UiField label={t('generalDescription')}>
+            <textarea
+              value={description}
+              onChange={e => setDescription(e.target.value)}
+              placeholder={t('summariseExperiencePlaceholder')}
+              rows={3}
+            />
+          </UiField>
+        </UiCard>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Left Col: Setup Info Fields */}
-            <div className="space-y-4">
-              {/* Title */}
-              <div className="space-y-1.5">
-                <label className="text-sm font-semibold text-muted-foreground">
-                  {t('experienceTitleRequired')}
-                </label>
-                <input
-                  type="text"
-                  value={title}
-                  onChange={e => setTitle(e.target.value)}
-                  placeholder={t('journeyTitleExample')}
-                  className="w-full bg-surface border border-border rounded-sm p-3 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-accent/40 font-bold tracking-tight"
-                />
-              </div>
-
-              {/* Objective */}
-              <div className="space-y-1.5">
-                <label className="text-sm font-semibold text-muted-foreground">
-                  {t('finalGoalRequired')}
-                </label>
-                <input
-                  type="text"
-                  value={objective}
-                  onChange={e => setObjective(e.target.value)}
-                  placeholder={t('journeyGoalExample')}
-                  className="w-full bg-surface border border-border rounded-sm p-3 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-accent/40 font-bold tracking-tight"
-                />
-              </div>
-
-              {/* Description */}
-              <div className="space-y-1.5">
-                <label className="text-sm font-semibold text-muted-foreground">
-                  {t('generalDescription')}
-                </label>
-                <textarea
-                  value={description}
-                  onChange={e => setDescription(e.target.value)}
-                  placeholder={t('summariseExperiencePlaceholder')}
-                  rows={3}
-                  className="w-full bg-surface border border-border rounded-sm p-3 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-accent/40 font-medium resize-none"
-                />
+        {/* The photo row mirrors the editor's cartaz row: label left, thumbnail right,
+            the format hint underneath the card's last row. */}
+        <UiCard>
+          {mediaUrl ? (
+            <div className="ui-row">
+              <span className="ui-field-label" style={{ paddingTop: 0 }}>{t('mainPhotoBanner')}</span>
+              <div className="flex items-center gap-2">
+                <img src={mediaUrl} alt={t('mainAlt')} className="h-[42px] w-[74px] rounded-[8px] border border-border object-cover" />
+                <button type="button" onClick={() => setMediaUrl('')} className="ui-control" aria-label={t('cancel')}>
+                  <X size={18} />
+                </button>
               </div>
             </div>
+          ) : (
+            <label className="ui-row cursor-pointer">
+              <span className="ui-field-label" style={{ paddingTop: 0 }}>{t('mainPhotoBanner')}</span>
+              <span className="ui-pill">{t('selectMainPhoto')}</span>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={async e => {
+                  const picked = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!picked) return;
+                  // The journey's main photo sits in an aspect-video frame.
+                  const cropped = await requestCrop(picked, 'cover');
+                  if (cropped) handleFileUpload(cropped, true);
+                }}
+              />
+            </label>
+          )}
 
-            {/* Right Col: Photo Upload and Publication Status */}
-            <div className="flex flex-col justify-between space-y-4">
-              {/* Main Photo Upload */}
-              <div className="space-y-2 flex-1 flex flex-col">
-                <label className="text-sm font-semibold text-muted-foreground block">
-                  {t('mainPhotoBanner')}
-                </label>
-                {mediaUrl ? (
-                  <div className="w-full aspect-video rounded-sm overflow-hidden relative border border-border group flex-1 min-h-[160px]">
-                    <img src={mediaUrl} alt={t('mainAlt')} className="w-full h-full object-cover" />
-                    <button
-                      onClick={() => setMediaUrl('')}
-                      className="absolute top-2 right-2 p-1.5 bg-black/80 hover:bg-cta rounded-sm text-cta-foreground transition-colors"
-                    >
-                      <X size={12} />
-                    </button>
-                  </div>
-                ) : (
-                  <label className="w-full aspect-video rounded-sm border border-dashed border-border bg-surface hover:bg-surface-2 hover:border-accent/30 transition-all flex flex-col items-center justify-center cursor-pointer gap-2 flex-1 min-h-[160px]">
-                    <Camera size={24} className="text-accent/50" />
-                    <span className="text-xs font-semibold text-muted-foreground">
-                      {t('selectMainPhoto')}
-                    </span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={async e => {
-                        const picked = e.target.files?.[0];
-                        e.target.value = '';
-                        if (!picked) return;
-                        // The journey's main photo sits in an aspect-video frame.
-                        const cropped = await requestCrop(picked, 'cover');
-                        if (cropped) handleFileUpload(cropped, true);
-                      }}
-                    />
-                  </label>
-                )}
-              </div>
-
-              {/* Status (Draft vs Published) */}
-              <div className="flex items-center justify-between border-t border-surface pt-4">
-                <label className="text-sm font-semibold text-muted-foreground">
-                  {t('publicationStatus')}
-                </label>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setStatus('draft')}
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-sm transition-all border ${
-                      status === 'draft'
-                        ? 'bg-surface border-accent/30 text-foreground'
-                        : 'bg-transparent border-surface-2 text-muted-foreground'
-                    }`}
-                  >
-                    {t('draft')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStatus('published')}
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-sm transition-all border ${
-                      status === 'published'
-                        ? 'bg-cta border-accent/20 text-cta-foreground'
-                        : 'bg-transparent border-surface-2 text-muted-foreground'
-                    }`}
-                  >
-                    {t('publicVisibility')}
-                  </button>
-                </div>
-              </div>
-            </div>
+          <div className="ui-row">
+            <span className="ui-field-label" style={{ paddingTop: 0 }}>{t('publicationStatus')}</span>
+            <UiSegmented<'draft' | 'published'>
+              options={['draft', 'published']}
+              value={status}
+              onChange={setStatus}
+              renderLabel={(value) => (value === 'draft' ? t('draft') : t('publicVisibility'))}
+            />
           </div>
+        </UiCard>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <UiSectionLabel>{t('step2JourneySteps')}</UiSectionLabel>
+          <button
+            type="button"
+            onClick={() => handleOpenStepModal(null, null)}
+            disabled={stepsLimitReached}
+            className="ui-pill disabled:opacity-35"
+          >
+            {t('addStep')}
+          </button>
         </div>
 
-        {/* SECTION 2 & MAP PREVIEW: Moved below */}
         <div className="space-y-6">
-          {/* Stages builder */}
           <div className="space-y-6">
-            {/* Steps List Card */}
-            <div className="bg-background border border-surface rounded-sm p-5 space-y-4">
-              <div className="flex justify-between items-center pb-2 border-b border-surface">
-                <div>
-                  <h3 className="text-xs font-semibold text-accent">
-                    {t('step2JourneySteps')}
-                  </h3>
-                  <p className="text-sm font-semibold text-muted-foreground mt-0.5">
-                    {t('stepsLabel')} <span className="text-foreground">{steps.length}/30</span>
-                  </p>
-                </div>
-
-              <button
-                type="button"
-                onClick={() => handleOpenStepModal(null, null)}
-                disabled={stepsLimitReached}
-                className="px-3.5 py-2 bg-surface border border-border hover:bg-accent/10 hover:border-accent/30 hover:text-foreground rounded-sm text-xs font-semibold text-accent transition-all disabled:opacity-35 flex items-center gap-1"
-              >
-                <Plus size={11} />
-                {t('addStep')}
-              </button>
-            </div>
+            <UiCard padded className="space-y-4">
+              <p className="ui-row-desc">
+                {t('stepsLabel')} <span className="text-foreground">{steps.length}/30</span>
+              </p>
 
             {stepsLimitReached && (
-              <div className="p-3 bg-red-950/20 border border-red-900/40 rounded-sm text-accent text-xs font-semibold flex items-center gap-2">
-                <AlertCircle size={14} />
-                <span>{t('maxThirtyStepsReached')}</span>
-              </div>
+              <p className="ui-row-desc" style={{ color: '#f4212e' }}>{t('maxThirtyStepsReached')}</p>
             )}
 
             {steps.length === 0 ? (
-              <div className="py-12 text-center border border-dashed border-surface rounded-sm text-muted-foreground">
-                <ImageIcon size={32} className="mx-auto text-muted-foreground mb-2" />
+              <div className="ui-card ui-card--flush border-dashed py-12 text-center text-muted-foreground">
                 <p className="text-sm font-semibold">
                   {t('noStepAddedToJourney')}
                 </p>
@@ -742,15 +665,13 @@ export function TurismoJourneyEditor({
                 })}
               </div>
             )}
+            </UiCard>
           </div>
         </div>
 
-        {/* Real-time Mindmap Preview */}
-        <div className="space-y-2">
-          <span className="text-sm font-semibold text-muted-foreground">
-            {t('realTimeMapPreview')}
-          </span>
-          <div className="opacity-85 hover:opacity-100 transition-opacity border border-surface">
+        <UiSectionLabel>{t('realTimeMapPreview')}</UiSectionLabel>
+        <UiCard>
+          <div className="opacity-85 hover:opacity-100 transition-opacity">
             <TurismoJourneyMap
               journey={{
                 id: 'preview',
@@ -764,89 +685,60 @@ export function TurismoJourneyEditor({
               onUpdateStepPosition={handleUpdateStepPositionInEditor}
             />
           </div>
-        </div>
+        </UiCard>
       </div>
-    </div>
 
       {/* STEP DETAILS MODAL */}
       {isStepModalOpen && (
         <div className="fixed inset-0 z-[110] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-background border border-border w-full max-w-lg rounded-sm overflow-hidden flex flex-col text-left">
-            <div className="p-4 border-b border-border flex items-center justify-between bg-surface">
-              <h4 className="text-sm font-semibold text-foreground">
-                {editingStep ? 'Editar Detalhes da Etapa' : 'Nova Etapa da Jornada'}
-              </h4>
-              <button
-                onClick={() => setIsStepModalOpen(false)}
-                className="p-1.5 text-muted-foreground hover:text-foreground rounded-sm"
-              >
-                <X size={14} />
+          <div className="ui-card ui-card--flush w-full max-w-lg flex flex-col text-left">
+            <header className="ui-bar" style={{ position: 'static', margin: 0, padding: '10px 14px' }}>
+              <button type="button" className="ui-control" onClick={() => setIsStepModalOpen(false)} aria-label={t('cancel')}>
+                <X size={20} />
               </button>
-            </div>
+              <h1>{editingStep ? t('editStepDetails') : t('newJourneyStep')}</h1>
+              <span className="ui-control-spacer" aria-hidden="true" />
+            </header>
 
-            <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto custom-scrollbar bg-background text-foreground">
-              {/* Step Title */}
-              <div className="space-y-1.5">
-                <label className="text-sm font-semibold text-muted-foreground">
-                  {t('stepTitleRequired')}
-                </label>
+            <div className="max-h-[70vh] overflow-y-auto custom-scrollbar">
+              <UiField label={t('stepTitleRequired')}>
                 <input
                   type="text"
                   value={stepTitle}
                   onChange={e => setStepTitle(e.target.value)}
                   placeholder={t('gatherDocsPlaceholder')}
-                  className="w-full bg-surface border border-border rounded-sm p-3 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-accent/40 font-bold"
                 />
-              </div>
-
-              {/* Step Description */}
-              <div className="space-y-1.5">
-                <label className="text-sm font-semibold text-muted-foreground">
-                  {t('stepDescription')}
-                </label>
+              </UiField>
+              <UiField label={t('stepDescription')}>
                 <textarea
                   value={stepDesc}
                   onChange={e => setStepDesc(e.target.value)}
                   placeholder={t('describeStepDetailPlaceholder')}
                   rows={3}
-                  className="w-full bg-surface border border-border rounded-sm p-3 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-accent/40 font-medium resize-none"
                 />
-              </div>
-
-              {/* Date & Location Grid */}
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-sm font-semibold text-muted-foreground">
-                    {t('stepDate')}
-                  </label>
+              </UiField>
+              <div>
+                <UiField label={t('stepDate')}>
                   <input
                     type="text"
                     value={stepDate}
                     onChange={e => setStepDate(e.target.value)}
                     placeholder={t('monthYearExample')}
-                    className="w-full bg-surface border border-border rounded-sm p-3 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-accent/40 font-bold"
                   />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-sm font-semibold text-muted-foreground">
-                    {t('placeCity')}
-                  </label>
+                </UiField>
+                <UiField label={t('placeCity')}>
                   <input
                     type="text"
                     value={stepLocation}
                     onChange={e => setStepLocation(e.target.value)}
                     placeholder={t('luandaAngolaPlaceholder')}
-                    className="w-full bg-surface border border-border rounded-sm p-3 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-accent/40 font-bold"
                   />
-                </div>
+                </UiField>
               </div>
 
-              {/* Difficulty Star Selector */}
-              <div className="space-y-2">
-                <label className="text-sm font-semibold text-muted-foreground block">
-                  {t('difficultyLevel')}
-                </label>
-                <div className="flex gap-2 items-center bg-surface border border-surface-2 rounded-sm p-3">
+              <div className="ui-row">
+                <span className="ui-field-label" style={{ paddingTop: 0 }}>{t('difficultyLevel')}</span>
+                <div className="flex gap-2 items-center">
                   <div className="flex gap-1.5">
                     {[1, 2, 3, 4, 5].map((level) => (
                       <button

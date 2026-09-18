@@ -25,6 +25,9 @@ export function TurismoPage() {
   );
   const [hasActiveJourney, setHasActiveJourney] = React.useState(false);
   const [activeJourney, setActiveJourney] = React.useState<TurismoJourney | null>(null);
+  // The journey editor draws the reference screen's own bar (cancel, title, save).
+  // A page never shows two headers, so this one stands down while that is open.
+  const [isEditingJourney, setIsEditingJourney] = React.useState(false);
 
   // Preserve old shared links without mounting the journey list (and therefore
   // without querying every journey) before opening the dedicated detail route.
@@ -40,26 +43,28 @@ export function TurismoPage() {
           views centred under it, then the content. The editor puts no subtitle in
           its bar and neither does this. */}
       <div className="ui-shell ui-shell--wide">
-        <PageHeader
-          backTo={hasActiveJourney ? undefined : '/'}
-          onBack={() => {
-            setActiveJourney(null);
-            setHasActiveJourney(false);
-          }}
-          title={t('turismo')}
-          right={activeTab === 'stories' ? (
-            <button
-              type="button"
-              onClick={() => setIsPosting(true)}
-              className="ui-control ui-control--primary"
-              aria-label={t('newPostBtn')}
-            >
-              <Plus size={20} strokeWidth={2.5} />
-            </button>
-          ) : undefined}
-        />
+        {!isEditingJourney && (
+          <PageHeader
+            backTo={hasActiveJourney ? undefined : '/'}
+            onBack={() => {
+              setActiveJourney(null);
+              setHasActiveJourney(false);
+            }}
+            title={t('turismo')}
+            right={activeTab === 'stories' ? (
+              <button
+                type="button"
+                onClick={() => setIsPosting(true)}
+                className="ui-control ui-control--primary"
+                aria-label={t('newPostBtn')}
+              >
+                <Plus size={20} strokeWidth={2.5} />
+              </button>
+            ) : undefined}
+          />
+        )}
 
-        {!hasActiveJourney && (
+        {!hasActiveJourney && !isEditingJourney && (
           <div className="mb-4 flex justify-center">
             <UiSegmented<'journeys' | 'stories'>
               options={['journeys', 'stories']}
@@ -78,6 +83,7 @@ export function TurismoPage() {
         ) : (
           <TurismoJourneyList
             onActiveJourneyChange={setHasActiveJourney}
+            onEditingChange={setIsEditingJourney}
             activeJourney={activeJourney}
             setActiveJourney={setActiveJourney}
           />
