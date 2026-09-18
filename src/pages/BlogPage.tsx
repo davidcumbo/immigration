@@ -37,6 +37,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 import { PageHeader } from '../components/ui/PageHeader';
+import { UiField } from '../components/ui/Surface';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 import { openSafeExternalUrl } from '../lib/safeUrl';
 import { ImageUpload } from '../components/ImageUpload';
@@ -132,7 +133,7 @@ function NewsTicker({ headlines }: { headlines: string[] }) {
   if (!headline) return null;
 
   return (
-    <div id="news-ticker-bar" className="bg-surface border border-accent/20 rounded-sm p-4 mb-8 flex items-center gap-3 text-xs">
+    <div id="news-ticker-bar" className="ui-card ui-card--padded mb-8 flex items-center gap-3">
       <span className="flex items-center gap-1.5 font-semibold text-xs bg-accent text-accent-foreground px-2.5 py-1.5 rounded-sm flex-shrink-0">
         <Rss size={12} className="animate-pulse text-foreground" /> {t('breakingNews24h')}
       </span>
@@ -454,7 +455,7 @@ export function BlogPage() {
         </button>
 
         {/* Cover Image */}
-        <div id="blog-reader-cover" className="relative w-full h-[250px] md:h-[420px] rounded-sm overflow-hidden border border-border mb-8 bg-surface">
+        <div id="blog-reader-cover" className="ui-card relative w-full h-[250px] md:h-[420px] mb-8">
           <img
             src={activeReadingPost.cover_image}
             alt={activeReadingPost.title}
@@ -463,7 +464,7 @@ export function BlogPage() {
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
           <div className="absolute bottom-6 left-6 right-6">
-            <span className="inline-block px-2.5 py-1 bg-accent text-accent-foreground text-sm font-semibold rounded-sm mb-3">
+            <span className="ui-chip ui-chip--on mb-3">
               {activeReadingPost.category}
             </span>
             <h1 className="text-xl md:text-3xl font-semibold text-foreground leading-tight tracking-tight">
@@ -497,7 +498,7 @@ export function BlogPage() {
             <button
               id="btn-translate-post"
               onClick={() => handleTranslate(activeReadingPost)}
-              className="p-2 bg-surface border border-border text-muted-foreground hover:text-foreground rounded-sm transition-colors"
+              className="ui-control"
               title={t('translate')}
               aria-label={t('translate')}
             >
@@ -506,7 +507,7 @@ export function BlogPage() {
             <button
               id="btn-share-post"
               onClick={() => handleShare(activeReadingPost)}
-              className="p-2 bg-surface border border-border text-muted-foreground hover:text-foreground rounded-sm transition-colors flex items-center gap-2 text-sm font-semibold"
+              className="ui-pill"
             >
               <Share2 size={16} />
               <span className="hidden md:inline">{copySuccess ? 'Copiado!' : 'Compartilhar'}</span>
@@ -520,10 +521,9 @@ export function BlogPage() {
         </div>
 
         {/* Call To Action Box */}
-        <div id="blog-reader-cta" className="mt-10 bg-surface border border-border rounded-sm p-6 flex flex-col md:flex-row items-center justify-between gap-6">
+        <div id="blog-reader-cta" className="ui-card ui-card--padded mt-10 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="space-y-1.5 text-center md:text-left">
-            <h4 className="text-sm font-semibold text-foreground flex items-center justify-center md:justify-start gap-2">
-              <Sparkles size={16} className="text-accent" />
+            <h4 className="ui-section-label">
               {t('needHelpWithProcess')}
             </h4>
             <p className="text-xs text-muted-foreground max-w-md">{t('qualifiedSpecialistsReady')}</p>
@@ -531,7 +531,7 @@ export function BlogPage() {
           <Link 
             id="link-blog-cta-specialists"
             to="/specialists"
-            className="px-5 py-2.5 bg-cta text-cta-foreground rounded-sm text-xs font-semibold hover:brightness-110 active:scale-95 transition-all text-center whitespace-nowrap"
+            className="ui-pill ui-pill--primary"
           >
             {t('talkToSpecialists')}
           </Link>
@@ -541,14 +541,9 @@ export function BlogPage() {
   }
 
   return (
-    <div id="blog-container" className="mx-auto mb-12 max-w-7xl px-4 sm:px-6 lg:px-8">
+    <div id="blog-container" className="ui-shell ui-shell--wide mb-12">
       {/* Header Panel */}
-      <PageHeader
-        backTo="/"
-        icon={<BookOpen className="text-accent shrink-0" size={28} />}
-        title={t('emigrationBlogTitle')}
-        subtitle={t('emigrationBlogDesc')}
-      />
+      <PageHeader backTo="/" title={t('emigrationBlogTitle')} />
 
       <PageFilterBar
         label={t('filters') || 'Filtrar por:'}
@@ -598,7 +593,7 @@ export function BlogPage() {
           <Newspaper size={16} className={cn(activeSection === 'noticias' ? "text-accent" : "text-muted-foreground")} />
           {t('newsCentre24h')}
           <span className="flex h-2 w-2 relative">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75"></span>
             <span className="relative inline-flex rounded-full h-2 w-2 bg-accent"></span>
           </span>
         </button>
@@ -608,16 +603,16 @@ export function BlogPage() {
         <>
           {/* Featured / Empty Banner */}
           {filteredPosts.length === 0 ? (
-            <div id="blog-empty-state" className="text-center py-20 bg-surface border border-border rounded-sm">
+            <div id="blog-empty-state" className="ui-card ui-card--padded text-center py-20">
               <FileText size={48} className="mx-auto text-muted-foreground mb-4" />
-              <h3 className="text-lg font-bold text-foreground">{t('noArticleFound')}</h3>
+              <p className="ui-row-title">{t('noArticleFound')}</p>
               <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">{t('noArticlesMatchFilters')}</p>
             </div>
           ) : (
             <div className="space-y-10">
               {/* Main Featured Post Card */}
               {featuredPost && selectedCategory === 'Todos' && !searchQuery && (
-                <div id="blog-featured-card" className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col lg:flex-row group transition-all hover:border-muted-foreground">
+                <div id="blog-featured-card" className="ui-card ui-card--flush flex flex-col lg:flex-row group transition-all hover:border-muted-foreground">
                   <div className="lg:w-3/5 h-[280px] lg:h-[450px] overflow-hidden relative">
                     <img
                       src={featuredPost.cover_image}
@@ -630,16 +625,16 @@ export function BlogPage() {
                   <div className="lg:w-2/5 p-6 md:p-10 flex flex-col justify-between">
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
-                        <span className="px-2.5 py-1 bg-accent/10 text-accent text-xs font-semibold rounded-sm border border-accent/20">
-                          ★ DESTAQUE • {featuredPost.category}
+                        <span className="ui-chip ui-chip--sm ui-chip--accent">
+                          {t('blogFeatured')} • {featuredPost.category}
                         </span>
                         <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
                           <Clock size={12} /> {featuredPost.read_time} min
                         </span>
                       </div>
-                      <h2 className="text-xl md:text-2xl font-semibold text-foreground leading-tight tracking-tight">
+                      <p className="ui-row-title text-xl md:text-2xl font-semibold leading-tight">
                         {featuredPost.title}
-                      </h2>
+                      </p>
                       <p className="text-xs md:text-sm text-muted-foreground leading-relaxed">
                         {featuredPost.summary}
                       </p>
@@ -666,7 +661,7 @@ export function BlogPage() {
                 {(selectedCategory === 'Todos' && !searchQuery ? remainingPosts : filteredPosts).map((post) => (
                   <div 
                     key={post.id}
-                    className="h-[456px] bg-surface border border-border rounded-sm overflow-hidden flex flex-col justify-between hover:border-muted-foreground transition-all group"
+                    className="ui-card ui-card--flush h-[456px] flex flex-col justify-between hover:border-muted-foreground transition-all group"
                   >
                     <div>
                       <div className="h-[200px] overflow-hidden relative border-b border-border">
@@ -685,9 +680,9 @@ export function BlogPage() {
                           <span className="flex items-center gap-1"><Calendar size={12} /> {new Date(post.created_at).toLocaleDateString('pt-BR')}</span>
                           <span className="flex items-center gap-1"><Clock size={12} /> {post.read_time} min</span>
                         </div>
-                        <h3 className="text-sm font-semibold text-foreground leading-snug line-clamp-2 tracking-tight hover:text-accent transition-colors cursor-pointer" onClick={() => setSelectedPostId(post.id)}>
+                        <p className="ui-row-title line-clamp-2 hover:text-accent transition-colors cursor-pointer" onClick={() => setSelectedPostId(post.id)}>
                           {post.title}
-                        </h3>
+                        </p>
                         <p className="text-xs text-muted-foreground line-clamp-3 leading-relaxed">
                           {post.summary}
                         </p>
@@ -727,7 +722,7 @@ export function BlogPage() {
               <button
                 id="btn-create-news"
                 onClick={openCreateNewsModal}
-                className="px-6 py-3 bg-cta hover:opacity-95 text-cta-foreground font-semibold rounded-sm text-xs transition-all flex items-center gap-2 active:scale-95 whitespace-nowrap"
+                className="ui-pill ui-pill--primary"
               >
                 <Plus size={16} /> {t('createNews')}
               </button>
@@ -736,16 +731,16 @@ export function BlogPage() {
 
           {/* News Grid / Content list */}
           {filteredNews.length === 0 ? (
-            <div id="news-empty-state" className="text-center py-20 bg-surface border border-border rounded-sm">
+            <div id="news-empty-state" className="ui-card ui-card--padded text-center py-20">
               <FileText size={48} className="mx-auto text-muted-foreground mb-4" />
-              <h3 className="text-lg font-bold text-foreground">{t('noNewsFound')}</h3>
+              <p className="ui-row-title">{t('noNewsFound')}</p>
               <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">{t('noNewsMatchSearch')}</p>
             </div>
           ) : (
             <div className="space-y-10">
               {/* Highlight News Card */}
               {featuredNews && newsCategory === 'Todos' && !searchQuery && (
-                <div id="news-featured-card" className="bg-surface border-2 border-accent/20 rounded-sm overflow-hidden flex flex-col lg:flex-row group transition-all hover:border-accent/40">
+                <div id="news-featured-card" className="ui-card ui-card--flush flex flex-col lg:flex-row group transition-all hover:border-accent/40">
                   <div className="lg:w-3/5 h-[280px] lg:h-[450px] overflow-hidden relative">
                     <img 
                       src={featuredNews.cover_image}
@@ -770,15 +765,15 @@ export function BlogPage() {
                               ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
                               : "bg-blue-500/10 text-blue-400 border-blue-500/20"
                         )}>
-                          {featuredNews.urgency === 'alta' ? '★ Urgente' : featuredNews.urgency === 'media' ? '⚠ Alerta' : 'ℹ Informação'} • {featuredNews.category}
+                          {featuredNews.urgency === 'alta' ? t('newsUrgent') : featuredNews.urgency === 'media' ? t('newsAlert') : t('newsInfo')} • {featuredNews.category}
                         </span>
                         <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
                           <Clock size={12} /> {featuredNews.read_time} min
                         </span>
                       </div>
-                      <h2 className="text-xl md:text-2xl font-semibold text-foreground leading-tight tracking-tight hover:text-accent transition-colors cursor-pointer" onClick={() => setSelectedPostId(featuredNews.id)}>
+                      <p className="ui-row-title text-xl md:text-2xl font-semibold leading-tight hover:text-accent transition-colors cursor-pointer" onClick={() => setSelectedPostId(featuredNews.id)}>
                         {featuredNews.title}
-                      </h2>
+                      </p>
                       <p className="text-xs md:text-sm text-muted-foreground leading-relaxed">
                         {featuredNews.summary}
                       </p>
@@ -826,7 +821,7 @@ export function BlogPage() {
                 {(newsCategory === 'Todos' && !searchQuery ? remainingNews : filteredNews).map((post) => (
                   <div 
                     key={post.id}
-                    className="h-[456px] bg-surface border border-border rounded-sm overflow-hidden flex flex-col justify-between hover:border-accent/20 transition-all group"
+                    className="ui-card ui-card--flush h-[456px] flex flex-col justify-between hover:border-accent/20 transition-all group"
                   >
                     <div>
                       <div className="h-[200px] overflow-hidden relative border-b border-border">
@@ -855,9 +850,9 @@ export function BlogPage() {
                           <span className="flex items-center gap-1"><Calendar size={12} /> {new Date(post.created_at).toLocaleDateString('pt-BR')}</span>
                           <span className="flex items-center gap-1"><Clock size={12} /> {post.read_time} min</span>
                         </div>
-                        <h3 className="text-sm font-semibold text-foreground leading-snug line-clamp-2 tracking-tight hover:text-accent transition-colors cursor-pointer" onClick={() => setSelectedPostId(post.id)}>
+                        <p className="ui-row-title line-clamp-2 hover:text-accent transition-colors cursor-pointer" onClick={() => setSelectedPostId(post.id)}>
                           {post.title}
-                        </h3>
+                        </p>
                         <p className="text-xs text-muted-foreground line-clamp-3 leading-relaxed">
                           {post.summary}
                         </p>
@@ -919,7 +914,7 @@ export function BlogPage() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-surface border border-border rounded-sm w-full max-w-2xl max-h-[90vh] overflow-y-auto p-8 relative text-left"
+              className="ui-card ui-card--flush ui-card--padded w-full max-w-2xl max-h-[90vh] overflow-y-auto relative text-left"
             >
               <button
                 onClick={() => setShowNewsModal(false)}
@@ -928,8 +923,7 @@ export function BlogPage() {
                 <X size={20} />
               </button>
 
-              <h4 className="text-base font-semibold text-foreground mb-6 flex items-center gap-2">
-                <Newspaper className="text-accent" size={20} />
+              <h4 className="ui-section-label">
                 {editingNewsId ? t('newsModalEditTitle') : t('newsModalCreateTitle')}
               </h4>
 
@@ -942,22 +936,19 @@ export function BlogPage() {
                   onUpload={(url) => setNewsForm(prev => ({ ...prev, cover_image: url }))}
                 />
 
-                <div className="space-y-2">
-                  <label className="text-sm font-semibold text-muted-foreground">{t('articleTitle')}</label>
+                <UiField label={t('articleTitle')}>
                   <input
                     type="text"
                     required
-                    className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors"
+                    className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
                     value={newsForm.title}
                     onChange={(e) => setNewsForm(prev => ({ ...prev, title: e.target.value }))}
                   />
-                </div>
+                </UiField>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <label className="text-sm font-semibold text-muted-foreground">{t('category')}</label>
+                  <UiField label={t('category')}>
                     <select
-                      className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors appearance-none"
                       value={newsForm.category}
                       onChange={(e) => setNewsForm(prev => ({ ...prev, category: e.target.value }))}
                     >
@@ -965,12 +956,10 @@ export function BlogPage() {
                         <option key={cat} value={cat}>{cat}</option>
                       ))}
                     </select>
-                  </div>
+                  </UiField>
 
-                  <div className="space-y-2">
-                    <label className="text-sm font-semibold text-muted-foreground">{t('urgency')}</label>
+                  <UiField label={t('urgency')}>
                     <select
-                      className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors appearance-none"
                       value={newsForm.urgency}
                       onChange={(e) => setNewsForm(prev => ({ ...prev, urgency: e.target.value }))}
                     >
@@ -978,44 +967,40 @@ export function BlogPage() {
                         <option key={opt.value} value={opt.value}>{opt.label}</option>
                       ))}
                     </select>
-                  </div>
+                  </UiField>
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-sm font-semibold text-muted-foreground">{t('newsSummaryLabel')}</label>
+                <UiField label={t('newsSummaryLabel')}>
                   <textarea
                     required
                     rows={2}
-                    className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors resize-none"
                     value={newsForm.summary}
                     onChange={(e) => setNewsForm(prev => ({ ...prev, summary: e.target.value }))}
                   />
-                </div>
+                </UiField>
 
-                <div className="space-y-2">
-                  <label className="text-sm font-semibold text-muted-foreground">{t('newsContentLabel')}</label>
+                <UiField label={t('newsContentLabel')}>
                   <textarea
                     required
                     rows={8}
                     placeholder={t('newsContentPlaceholder')}
-                    className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors resize-none"
                     value={newsForm.content}
                     onChange={(e) => setNewsForm(prev => ({ ...prev, content: e.target.value }))}
                   />
-                </div>
+                </UiField>
 
                 <div className="flex items-center justify-end gap-3 pt-2">
                   <button
                     type="button"
                     onClick={() => setShowNewsModal(false)}
-                    className="px-5 py-2.5 bg-surface-2 text-foreground border border-border font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+                    className="ui-pill"
                   >
                     {t('cancel')}
                   </button>
                   <button
                     type="submit"
                     disabled={savingNews}
-                    className="px-5 py-2.5 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90 disabled:opacity-50 flex items-center gap-2"
+                    className="ui-pill ui-pill--primary disabled:opacity-50"
                   >
                     {savingNews && <Loader2 size={14} className="animate-spin" />}
                     {t('publish')}

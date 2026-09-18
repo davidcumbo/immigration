@@ -32,8 +32,24 @@ const FORBID = [
   {
     id: 'card-in-card',
     why: 'A card never contains another card. Flatten the inner one.',
-    re: /className="[^"]*\bui-card\b[^"]*"[\s\S]{0,600}?className="[^"]*\bui-card\b[^"]*"/g,
-    guard: (m) => /ui-card--padded/.test(m),
+    // Two cards close together are usually siblings, not a nest, so proximity is the
+    // wrong test. Indentation is the honest one: a card indented deeper than an open
+    // card, before that card's own closing tag, is inside it.
+    check: (source) => {
+      const lines = source.split('\n');
+      const open = [];
+      let count = 0;
+      lines.forEach((line) => {
+        const indent = line.search(/\S/);
+        if (indent < 0) return;
+        while (open.length && indent <= open[open.length - 1]) open.pop();
+        if (/className="[^"]*\bui-card\b/.test(line)) {
+          if (open.length) count += 1;
+          open.push(indent);
+        }
+      });
+      return count;
+    },
   },
   {
     id: 'stacked-label',
@@ -71,7 +87,10 @@ const FORBID = [
   {
     id: 'legacy-section-title',
     why: 'Section and card titles are UiSectionLabel: 1.25rem/700 uppercase, foreground.',
-    re: /<h[234][^>]*className="[^"]*text-(xs|sm|base|lg|xl|2xl)\b[^"]*"/g,
+    re: /<h[234][^>]*className="[^"]*text-(xs|sm|base|lg|xl|2xl)\b[^"]*"[^>]*>/g,
+    // A heading with an id is a heading in rendered prose (an article's own h2/h3, with
+    // an anchor). That is content, and content keeps its own heading levels.
+    guard: (m) => !/\bid=\{/.test(m),
   },
   {
     id: 'icon-in-section-title',
@@ -182,6 +201,11 @@ for (const file of files) {
   const hits = [];
 
   for (const rule of FORBID) {
+    if (rule.check) {
+      const count = rule.check(source);
+      if (count) hits.push({ id: rule.id, count, why: rule.why });
+      continue;
+    }
     rule.re.lastIndex = 0;
     const found = [...source.matchAll(rule.re)].filter((m) => !rule.guard || rule.guard(m[0]));
     if (found.length) hits.push({ id: rule.id, count: found.length, why: rule.why });
