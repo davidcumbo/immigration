@@ -141,11 +141,13 @@
 /* Every control is the editor's pill: one height, one label size, one radius, so a
    button never changes size from page to page.
 
-   Matched by what a control looks like in markup — a horizontal padding utility and
-   no heading, paragraph or image inside it. That second half is the important one:
-   a list item rendered as a <button> (a country, a specialist, a service) carries
-   padding too, and squeezing one into a 38px pill would clip its own content. */
-#root .ui-page :where(button, a[class*="bg-"], label[class*="bg-"])[class*="px-"]:not([class*="ui-"]):not([class*="rounded-full"]):not([class*="flex-col"]):not([class*="w-full"]):not(:has(:where(h1, h2, h3, h4, p, img))) {
+   Matched by what a control looks like in markup — a horizontal padding utility, no
+   explicit height, and no heading, paragraph or image inside it. Those last two are
+   the important ones: a list item rendered as a <button> (a country, a specialist, a
+   service) carries padding too and would have its content clipped by a 38px pill, and
+   a control that sets its own height is in a dense row that was measured to fit — the
+   feed's action bar puts four of them on one line of a phone. */
+#root .ui-page :where(button, a[class*="bg-"], label[class*="bg-"])[class*="px-"]:not([class*="ui-"]):not([class*="rounded-full"]):not([class*="flex-col"]):not([class*="w-full"]):not([class*="h-"]):not(:has(:where(h1, h2, h3, h4, p, img))) {
   min-height: 38px;
   padding-block: 0;
   padding-inline: 18px;
@@ -160,7 +162,7 @@
 }
 /* A full-width button keeps its width and its block shape; only its height, label
    and radius come into line. */
-#root .ui-page :where(button, a[class*="bg-"])[class*="px-"][class*="w-full"]:not([class*="ui-"]):not(:has(:where(h1, h2, h3, h4, p, img))) {
+#root .ui-page :where(button, a[class*="bg-"])[class*="px-"][class*="w-full"]:not([class*="ui-"]):not([class*="h-"]):not(:has(:where(h1, h2, h3, h4, p, img))) {
   min-height: 38px;
   border-radius: 999px;
   font-size: 13px;
