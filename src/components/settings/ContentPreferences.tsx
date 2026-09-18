@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Sparkles, Activity, Loader2, Globe2, Target as TargetIcon } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
 import { cn } from '../../lib/utils';
+import { UiSectionLabel, UiCard, UiRow, UiChips } from '../ui/Surface';
 import {
   fetchRecPreferences,
   fetchRecProfile,
@@ -149,20 +150,10 @@ export function ContentPreferences() {
   }
 
   return (
-    <div className="pt-8 border-t border-border">
-      <h4 className="font-medium text-sm text-foreground mb-4 flex items-center gap-2">
-        <Sparkles size={18} className="text-muted-foreground" />
-        {t('recSectionTitle')}
-      </h4>
-
-      <div className="space-y-4">
-        <div className="flex items-center justify-between gap-4 p-4 bg-surface-2 rounded-md border border-border">
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-foreground">{t('recPersonalizedLabel')}</p>
-            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-              {t('recPersonalizedDesc')}
-            </p>
-          </div>
+    <>
+      <UiSectionLabel>{t('recSectionTitle')}</UiSectionLabel>
+      <UiCard>
+        <UiRow title={t('recPersonalizedLabel')} desc={t('recPersonalizedDesc')}>
           <Toggle
             checked={prefs.personalizedRecommendations}
             disabled={saving}
@@ -171,97 +162,58 @@ export function ContentPreferences() {
               void patch({ personalizedRecommendations: !prefs.personalizedRecommendations })
             }
           />
-        </div>
-
-        <div className="flex items-center justify-between gap-4 p-4 bg-surface-2 rounded-md border border-border">
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-foreground flex items-center gap-2">
-              <Activity size={14} className="text-muted-foreground shrink-0" />
-              {t('recUseActivityLabel')}
-            </p>
-            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-              {t('recUseActivityDesc')}
-            </p>
-          </div>
+        </UiRow>
+        <UiRow title={t('recUseActivityLabel')} desc={t('recUseActivityDesc')}>
           <Toggle
             checked={prefs.useActivity}
             disabled={saving}
             label={t('recUseActivityLabel')}
             onToggle={() => void patch({ useActivity: !prefs.useActivity })}
           />
-        </div>
+        </UiRow>
+      </UiCard>
 
-        {/* Explicit objectives. These work even with activity learning off, which is what
-            keeps personalization useful for someone who has opted out of tracking. */}
-        <div className="p-4 bg-surface-2 rounded-md border border-border">
-          <p className="text-sm font-medium text-foreground flex items-center gap-2 mb-3">
-            <TargetIcon size={14} className="text-muted-foreground shrink-0" />
-            {t('recGoalsLabel')}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {GOAL_OPTIONS.map((goal) => {
-              const active = prefs.goals.includes(goal);
-              return (
-                <button
-                  key={goal}
-                  type="button"
-                  disabled={saving}
-                  onClick={() => toggleGoal(goal)}
-                  className={cn(
-                    'px-3 py-1.5 rounded-sm text-xs font-semibold border transition-colors disabled:opacity-50',
-                    active
-                      ? 'bg-cta border-transparent text-cta-foreground font-bold'
-                      : 'bg-surface border-border text-foreground hover:border-muted-foreground'
-                  )}
-                >
-                  {t(goal) || goal.replace(/_/g, ' ')}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+      {/* Explicit objectives. These work even with activity learning off, which is what
+          keeps personalization useful for someone who has opted out of tracking. */}
+      <UiSectionLabel>{t('recGoalsLabel')}</UiSectionLabel>
+      <UiCard padded>
+        <UiChips
+          options={GOAL_OPTIONS}
+          selected={prefs.goals}
+          onToggle={(goal) => toggleGoal(goal as RecIntentType)}
+          renderLabel={(goal) => t(goal) || goal.replace(/_/g, ' ')}
+        />
+      </UiCard>
 
-        {/* What the engine currently believes. Labels only — no scores, no counts, and
-            nothing about how any of it was inferred. */}
-        {(inferredTopics.length > 0 || inferredCountries.length > 0) && (
-          <div className="p-4 bg-surface-2 rounded-md border border-border">
-            <p className="text-sm font-medium text-foreground flex items-center gap-2 mb-3">
-              <Globe2 size={14} className="text-muted-foreground shrink-0" />
-              {t('recWhyThis')}
-            </p>
+      {/* What the engine currently believes. Labels only — no scores, no counts, and
+          nothing about how any of it was inferred. */}
+      {(inferredTopics.length > 0 || inferredCountries.length > 0) && (
+        <>
+          <UiSectionLabel>{t('recWhyThis')}</UiSectionLabel>
+          <UiCard padded>
             {inferredCountries.length > 0 && (
               <div className="mb-3">
-                <p className="text-xs text-muted-foreground mb-2">{t('recDestinationsLabel')}</p>
-                <div className="flex flex-wrap gap-2">
+                <p className="ui-row-desc mb-2">{t('recDestinationsLabel')}</p>
+                <div className="ui-chips">
                   {inferredCountries.map((country) => (
-                    <span
-                      key={country.id}
-                      className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-surface border border-border text-foreground"
-                    >
-                      {country.name}
-                    </span>
+                    <span key={country.id} className="ui-chip">{country.name}</span>
                   ))}
                 </div>
               </div>
             )}
             {inferredTopics.length > 0 && (
               <div>
-                <p className="text-xs text-muted-foreground mb-2">{t('recTopicsLabel')}</p>
-                <div className="flex flex-wrap gap-2">
+                <p className="ui-row-desc mb-2">{t('recTopicsLabel')}</p>
+                <div className="ui-chips">
                   {inferredTopics.map((topic) => (
-                    <span
-                      key={topic}
-                      className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-surface border border-border text-muted-foreground"
-                    >
-                      {t(topic) || topic.replace(/_/g, ' ')}
-                    </span>
+                    <span key={topic} className="ui-chip">{t(topic) || topic.replace(/_/g, ' ')}</span>
                   ))}
                 </div>
               </div>
             )}
-          </div>
-        )}
-      </div>
-    </div>
+          </UiCard>
+        </>
+      )}
+    </>
   );
 }
