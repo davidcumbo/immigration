@@ -22,8 +22,9 @@ interface TotpFactor {
 
 type EnrollState = { factorId: string; qrSvg: string; secret: string } | null;
 
-// Matches the surrounding account-section cards (rounded-lg surfaces, rounded-md buttons).
-const CARD = 'p-6 bg-surface-2 rounded-lg border border-border';
+// This renders as Settings > Account's ONLY card for this section — Settings wraps it
+// with just a section label, no card of its own, so this must never be nested inside one.
+const CARD = 'ui-card ui-card--padded';
 const CODE_INPUT =
   'w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-md ' +
   'text-center text-lg font-semibold tracking-[0.4em] px-3.5 py-2.5 text-foreground transition-all';

@@ -44,6 +44,18 @@ export function UiField({ label, children }: { label: React.ReactNode; children:
   );
 }
 
+export function UiRow({ title, desc, children }: { title: React.ReactNode; desc?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="ui-row">
+      <div className="min-w-0">
+        <p className="ui-row-title">{title}</p>
+        {desc && <p className="ui-row-desc">{desc}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 export function UiChips({ options, selected, onToggle, renderLabel }: {
   options: string[];
   selected: string[];

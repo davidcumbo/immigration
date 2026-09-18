@@ -19,7 +19,9 @@ import { fetchBlockedUsers, unblockUser, type BlockedUser } from '../../lib/reco
  * same discipline the old inline version had.
  */
 
-const CARD = 'p-6 bg-surface-2 rounded-lg border border-border';
+// This renders as Settings > Account's ONLY card for this section — Settings wraps it
+// with just a section label, no card of its own, so this must never be nested inside one.
+const CARD = 'ui-card ui-card--padded';
 
 export function BlockedAccounts() {
   const { t } = useLanguage();

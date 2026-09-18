@@ -1,27 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  User, 
-  Shield, 
-  Settings, 
-  Bell, 
-  Lock, 
-  Eye, 
-  Globe, 
-  Trash2, 
-  ChevronRight, 
-  Check,
-  Mail,
-  Smartphone,
-  CreditCard,
-  Target,
-  Star,
-  Sun,
-  Moon,
-  Heart,
-  ShieldOff,
-  Download
-} from 'lucide-react';
-import { motion } from 'motion/react';
+import { User, Shield, Settings, Trash2, ChevronRight, Target, Star } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useInstallPrompt } from '../lib/InstallPromptContext';
@@ -34,7 +12,7 @@ import { useQuery } from '@tanstack/react-query';
 import { COIN_NAME } from '../lib/panfiloCoins';
 import { CoinAmount } from '../components/CoinAmount';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
-import { UiPage, UiShell } from '../components/ui/Surface';
+import { UiPage, UiShell, UiSectionLabel, UiCard, UiField, UiRow, UiChips } from '../components/ui/Surface';
 import { PageHeader } from '../components/ui/PageHeader';
 import { TwoFactorSettings } from '../components/settings/TwoFactorSettings';
 import { BlockedAccounts } from '../components/settings/BlockedAccounts';
@@ -166,12 +144,6 @@ export function SettingsPage() {
           title={t('accountSettings')}
           subtitle={t('manageAccountSettings')}
         />
-        <header className="hidden">
-          <div className="absolute top-0 right-0 w-1/4 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />
-          <h1 className="text-2xl font-sans font-semibold text-foreground">{t('accountSettings')}</h1>
-          <p className="text-muted-foreground text-sm mt-2 block">{t('manageAccountSettings')}</p>
-        </header>
-
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Sidebar Navigation */}
           <aside className="lg:col-span-3">
@@ -204,272 +176,144 @@ export function SettingsPage() {
 
           {/* Settings Content */}
           <main className="lg:col-span-9">
-            <div className="ui-card">
-              {activeSection === 'account' && (
-                <div className="p-4">
-                  <h2 className="text-base font-bold mb-5 flex items-center gap-2 text-foreground">
-                    <Shield size={20} className="text-accent" />
-                    {t('accountSecurity')}
-                  </h2>
+            {activeSection === 'account' && (
+              <>
+                <UiSectionLabel>{t('accountSecurity')}</UiSectionLabel>
+                <UiCard>
+                  <UiRow
+                    title={t('yourDigitalWallet') || 'Sua Carteira Digital'}
+                    desc={<><CoinAmount value={coinWallet?.balance} /> {COIN_NAME}</>}
+                  >
+                    <button type="button" onClick={() => navigate('/carteira')} className="ui-pill">
+                      {t('hubOpenWallet') || 'Abrir carteira'}
+                    </button>
+                  </UiRow>
+                  <UiRow title={t('emailAddress')} desc={user?.email}>
+                    <span className="ui-chip ui-chip--on">{t('verified')}</span>
+                  </UiRow>
+                  {hasGoogleIdentity && (
+                    <UiRow title="Google" desc={t('loginViaGoogle')}>
+                      <span className="ui-row-desc">{t('active') || 'Ativo'}</span>
+                    </UiRow>
+                  )}
+                </UiCard>
 
-                  <div className="space-y-6">
-                    {/* Matches the rounded-lg siblings in this legacy section on
-                        purpose -- a lone rounded-sm card here would read as a
-                        mistake rather than as the newer standard. */}
-                    <div className="p-6 bg-surface-2 rounded-lg border border-border">
-                      <div className="flex flex-wrap items-center justify-between gap-4">
-                        <div className="min-w-0">
-                          <h4 className="font-medium text-sm text-foreground">{t('yourDigitalWallet') || 'Sua Carteira Digital'}</h4>
-                          <p className="text-2xl font-semibold text-foreground mt-1 tabular-nums">
-                            <CoinAmount value={coinWallet?.balance} />
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-1">{COIN_NAME}</p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => navigate('/carteira')}
-                          className="px-4 py-2.5 rounded-md border border-border bg-surface text-foreground text-xs font-semibold hover:bg-surface-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                        >
-                          {t('hubOpenWallet') || 'Abrir carteira'}
-                        </button>
-                      </div>
-                    </div>
+                {/* Two-factor authentication (TOTP) — enroll/manage. The login-time challenge
+                    that enforces it lives in App.tsx / MfaChallengeGate. */}
+                <UiSectionLabel>{t('mfaSectionTitle') || 'Autenticação de dois fatores'}</UiSectionLabel>
+                <TwoFactorSettings />
 
-                    <div className="p-6 bg-surface-2 rounded-lg border border-border space-y-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <h4 className="font-medium text-sm text-foreground">{t('emailAddress')}</h4>
-                          <p className="text-sm text-muted-foreground mt-1">{user?.email}</p>
-                        </div>
-                        <span className="text-xs font-medium text-accent bg-accent/10 px-2 py-1 rounded-md border border-accent/20">
-                          {t('verified')}
-                        </span>
-                      </div>
-                    </div>
+                {/* Blocked/muted profiles — moved here from Settings > Preferences: this
+                    is a privacy and safety control, not a content-personalization one. */}
+                <UiSectionLabel>{t('recBlockedLabel')}</UiSectionLabel>
+                <BlockedAccounts />
 
-                    {hasGoogleIdentity && (
-                      <div className="p-6 bg-surface-2 rounded-lg border border-border">
-                        <h4 className="font-medium text-sm text-foreground mb-4">{t('connectedAccounts')}</h4>
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <img src="https://www.google.com/favicon.ico" alt="Google" className="w-5 h-5" />
-                            <div>
-                              <p className="text-sm font-medium text-foreground">Google</p>
-                              <p className="text-xs text-muted-foreground">{t('loginViaGoogle')}</p>
-                            </div>
-                          </div>
-                          <span className="text-xs text-muted-foreground">{t('active') || 'Ativo'}</span>
-                        </div>
-                      </div>
-                    )}
+                <UiSectionLabel>{t('dangerZone')}</UiSectionLabel>
+                <UiCard padded>
+                  <p className="ui-row-desc mb-3">{t('permanentAccountAction')}</p>
+                  <button
+                    type="button"
+                    className="ui-pill ui-pill--danger"
+                    onClick={() => {
+                      if (confirm(t('confirmAccountDeactivation'))) {
+                        addToast(t('contactSupportToDeactivate'), 'info');
+                      }
+                    }}
+                  >
+                    <Trash2 size={16} />
+                    {t('deactivateAccount')}
+                  </button>
+                </UiCard>
+              </>
+            )}
 
-                    {/* Two-factor authentication (TOTP) — enroll/manage. The login-time challenge
-                        that enforces it lives in App.tsx / MfaChallengeGate. */}
-                    <div>
-                      <h4 className="font-medium text-sm text-foreground mb-4 flex items-center gap-2">
-                        <Lock size={16} className="text-muted-foreground" />
-                        {t('mfaSectionTitle') || 'Autenticação de dois fatores'}
-                      </h4>
-                      <TwoFactorSettings />
-                    </div>
+            {activeSection === 'preferences' && (
+              <>
+                <UiSectionLabel>{t('language')}</UiSectionLabel>
+                <UiCard padded>
+                  <UiChips
+                    options={['en', 'pt', 'fr', 'es']}
+                    selected={[currentLanguage]}
+                    onToggle={async (id) => {
+                      setLanguage(id as any);
+                      if (!user) return;
+                      const { error } = await supabase.from('profiles').update({ language: id }).eq('id', user.id);
+                      if (error) { console.error('Error saving language:', error); return; }
+                      await refreshProfile();
+                    }}
+                    renderLabel={(id) => ({ en: '🇬🇧 English', pt: '🇵🇹 Português', fr: '🇫🇷 Français', es: '🇪🇸 Español' }[id] || id)}
+                  />
+                </UiCard>
 
-                    {/* Blocked/muted profiles — moved here from Settings > Preferences: this
-                        is a privacy and safety control, not a content-personalization one. */}
-                    <div>
-                      <h4 className="font-medium text-sm text-foreground mb-4 flex items-center gap-2">
-                        <ShieldOff size={16} className="text-muted-foreground" />
-                        {t('recBlockedLabel')}
-                      </h4>
-                      <BlockedAccounts />
-                    </div>
+                <UiSectionLabel>{t('appearance')}</UiSectionLabel>
+                <UiCard padded>
+                  <UiChips
+                    options={['dark', 'light']}
+                    selected={[theme]}
+                    onToggle={(id) => setTheme(id as any)}
+                    renderLabel={(id) => (id === 'dark' ? t('darkMode') : t('lightMode'))}
+                  />
+                </UiCard>
 
-                    <div className="pt-8 border-t border-border">
-                      <h4 className="font-medium text-sm text-danger mb-2">{t('dangerZone')}</h4>
-                      <p className="text-sm text-muted-foreground mb-6">{t('permanentAccountAction')}</p>
+                <UiSectionLabel>{t('relationshipMode')}</UiSectionLabel>
+                <UiCard>
+                  <UiRow
+                    title={datingParticipating ? t('relationshipModeVisible') : t('relationshipModeHidden')}
+                    desc={t('relationshipModeDesc')}
+                  >
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={datingParticipating === true}
+                      aria-label={t('relationshipMode')}
+                      onClick={toggleRelationshipMode}
+                      disabled={!user || datingParticipating === null || savingDating}
+                      className={cn(
+                        'w-12 h-6 rounded-full relative shrink-0 transition-colors disabled:opacity-50',
+                        datingParticipating ? 'bg-accent' : 'bg-border'
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'absolute top-1 w-4 h-4 bg-white rounded-full transition-all',
+                          datingParticipating ? 'left-7' : 'left-1'
+                        )}
+                      />
+                    </button>
+                  </UiRow>
+                </UiCard>
 
-                      <button
-                        className="flex items-center gap-2 px-6 py-4 bg-danger/10 hover:bg-danger/20 text-danger rounded-md text-sm font-medium transition-all border border-danger/20"
-                        onClick={() => {
-                          if (confirm(t('confirmAccountDeactivation'))) {
-                            addToast(t('contactSupportToDeactivate'), 'info');
-                          }
-                        }}
-                      >
-                        <Trash2 size={16} />
-                        {t('deactivateAccount')}
+                <ContentPreferences />
+
+                {/* Permanent manual entry point for the install sheet (InstallPromptSheet.tsx) —
+                    it also shows itself automatically on mobile, but this stays available
+                    regardless of that flow's session-scoped dismissal state. Hidden once
+                    actually installed: there is nothing left for this row to do then. */}
+                {!pwaInstalled && (
+                  <UiCard>
+                    <UiRow title={t('settingsInstallApp')} desc={t('settingsInstallAppSubtitle')}>
+                      <button type="button" onClick={openInstallPrompt} className="ui-pill ui-pill--primary">
+                        {t('installSheetInstallButton')}
                       </button>
+                    </UiRow>
+                  </UiCard>
+                )}
+
+                <UiSectionLabel>{t('notifications')}</UiSectionLabel>
+                <UiCard>
+                  <UiRow title={t('emailNotifications')}>
+                    <div className="w-12 h-6 bg-accent rounded-full relative cursor-pointer shrink-0">
+                      <div className="absolute right-1 top-1 w-4 h-4 bg-white rounded-full" />
                     </div>
-                  </div>
-                </div>
-              )}
-
-              {activeSection === 'preferences' && (
-                <div className="p-4">
-                  <h2 className="text-base font-bold mb-5 flex items-center gap-2 text-foreground">
-                    <Target size={20} className="text-accent" />
-                    {t('preferences')}
-                  </h2>
-
-                  <div className="space-y-8">
-                    <div>
-                      <h4 className="font-medium text-sm text-foreground mb-4 flex items-center gap-2">
-                        <Globe size={18} className="text-muted-foreground" />
-                        {t('language')}
-                      </h4>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                        {[
-                          { id: 'en', label: 'English', flag: '🇬🇧' },
-                          { id: 'pt', label: 'Português', flag: '🇵🇹' },
-                          { id: 'fr', label: 'Français', flag: '🇫🇷' },
-                          { id: 'es', label: 'Español', flag: '🇪🇸' }
-                        ].map((lang) => (
-                          <button
-                            key={lang.id}
-                            onClick={async () => {
-                              setLanguage(lang.id as any);
-                              if (!user) return;
-                              const { error } = await supabase
-                                .from('profiles')
-                                .update({ language: lang.id })
-                                .eq('id', user.id);
-                              if (error) {
-                                console.error('Error saving language:', error);
-                                return;
-                              }
-                              await refreshProfile();
-                            }}
-                            className={cn(
-                              "flex items-center gap-3 p-4 rounded-md border transition-all",
-                              currentLanguage === lang.id
-                                ? "bg-accent/10 border-accent text-accent"
-                                : "bg-surface-2 border-border text-muted-foreground hover:border-accent/40"
-                            )}
-                          >
-                            <span className="text-xl">{lang.flag}</span>
-                            <span className="font-medium text-sm">{lang.label}</span>
-                            {currentLanguage === lang.id && <Check size={16} className="ml-auto" />}
-                          </button>
-                        ))}
-                      </div>
+                  </UiRow>
+                  <UiRow title={t('pushNotifications')}>
+                    <div className="w-12 h-6 bg-accent rounded-full relative cursor-pointer shrink-0">
+                      <div className="absolute right-1 top-1 w-4 h-4 bg-white rounded-full" />
                     </div>
-
-                    <div className="pt-8 border-t border-border">
-                      <h4 className="font-medium text-sm text-foreground mb-4 flex items-center gap-2">
-                        <Sun size={18} className="text-muted-foreground" />
-                        {t('appearance')}
-                      </h4>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        {[
-                          { id: 'dark' as const, label: t('darkMode'), icon: Moon },
-                          { id: 'light' as const, label: t('lightMode'), icon: Sun }
-                        ].map((mode) => (
-                          <button
-                            key={mode.id}
-                            onClick={() => setTheme(mode.id)}
-                            className={cn(
-                              "flex items-center gap-3 p-4 rounded-md border transition-all",
-                              theme === mode.id
-                                ? "bg-accent/10 border-accent text-accent"
-                                : "bg-surface-2 border-border text-muted-foreground hover:border-accent/40"
-                            )}
-                          >
-                            <mode.icon size={18} />
-                            <span className="font-medium text-sm">{mode.label}</span>
-                            {theme === mode.id && <Check size={16} className="ml-auto" />}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="pt-8 border-t border-border">
-                      <h4 className="font-medium text-sm text-foreground mb-4 flex items-center gap-2">
-                        <Heart size={18} className="text-muted-foreground" />
-                        {t('relationshipMode')}
-                      </h4>
-                      <div className="flex items-center justify-between gap-4 p-4 bg-surface-2 rounded-md border border-border">
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium text-foreground">
-                            {datingParticipating ? t('relationshipModeVisible') : t('relationshipModeHidden')}
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                            {t('relationshipModeDesc')}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={datingParticipating === true}
-                          aria-label={t('relationshipMode')}
-                          onClick={toggleRelationshipMode}
-                          disabled={!user || datingParticipating === null || savingDating}
-                          className={cn(
-                            'w-12 h-6 rounded-full relative shrink-0 transition-colors disabled:opacity-50',
-                            datingParticipating ? 'bg-accent' : 'bg-border'
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              'absolute top-1 w-4 h-4 bg-white rounded-full transition-all',
-                              datingParticipating ? 'left-7' : 'left-1'
-                            )}
-                          />
-                        </button>
-                      </div>
-                    </div>
-
-                    <ContentPreferences />
-
-                    {/* Permanent manual entry point for the install sheet (InstallPromptSheet.tsx) —
-                        it also shows itself automatically on mobile, but this stays available
-                        regardless of that flow's session-scoped dismissal state. Hidden once
-                        actually installed: there is nothing left for this row to do then. */}
-                    {!pwaInstalled && (
-                      <div className="pt-8 border-t border-border">
-                        <div className="flex items-center justify-between gap-3 p-4 bg-surface-2 rounded-md border border-border">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <Download size={20} className="text-muted-foreground shrink-0" />
-                            <div className="min-w-0">
-                              <p className="text-sm font-medium text-foreground">{t('settingsInstallApp')}</p>
-                              <p className="text-xs text-muted-foreground truncate">{t('settingsInstallAppSubtitle')}</p>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={openInstallPrompt}
-                            className="shrink-0 px-3 py-2 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
-                          >
-                            {t('installSheetInstallButton')}
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="pt-8 border-t border-border">
-                      <h4 className="font-medium text-sm text-foreground mb-4 flex items-center gap-2">
-                        <Bell size={18} className="text-muted-foreground" />
-                        {t('notifications')}
-                      </h4>
-                      <div className="space-y-4">
-                        {[
-                          { id: 'email', label: t('emailNotifications'), icon: Mail },
-                          { id: 'push', label: t('pushNotifications'), icon: Smartphone }
-                        ].map((notif) => (
-                          <div key={notif.id} className="flex items-center justify-between p-4 bg-surface-2 rounded-md border border-border">
-                            <div className="flex items-center gap-3">
-                              <notif.icon size={20} className="text-muted-foreground" />
-                              <span className="text-sm font-medium text-foreground">{notif.label}</span>
-                            </div>
-                            <div className="w-12 h-6 bg-accent rounded-full relative cursor-pointer">
-                              <div className="absolute right-1 top-1 w-4 h-4 bg-white rounded-full" />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
+                  </UiRow>
+                </UiCard>
+              </>
+            )}
           </main>
         </div>
       </UiShell>
