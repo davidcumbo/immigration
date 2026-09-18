@@ -5,6 +5,13 @@
    whole language (gutter, card, field, heading) in one step and an unconverted page
    is never half-converted. Typography is deliberately NOT set here: index.css already
    gives the whole platform one face, and the reference screen inherits it too. */
+/* Scoping note: every rule below is prefixed with `body`, never `#root`. The
+   prefix exists only to out-specify a Tailwind utility (0,1,1 beats 0,1,0), and
+   `#root` did that too — but a modal opened with `createPortal(…, document.body)`
+   is a SIBLING of #root, not a child, so none of those rules reached it. The
+   comment sheet, the share menu and the post-options sheet all portal that way,
+   which is why a converted screen still showed unconverted controls the moment
+   you opened one. `body` covers both. */
 .ui-page {
   --ui-radius: 14px;
   /* Same 4px gutter the feed gives its cards on a phone (`px-1 sm:px-4`). */
@@ -64,8 +71,8 @@
    navbar stands down and `main` gives back the height reserved for it — otherwise the
    page shows either two headers or one that is not the editor's. */
 @media (max-width: 767px) {
-  #root:has(main .ui-bar:not(.ui-bar--desktop)) .site-navbar { display: none; }
-  #root:has(main .ui-bar:not(.ui-bar--desktop)) main { padding-top: 0; }
+  body:has(main .ui-bar:not(.ui-bar--desktop)) .site-navbar { display: none; }
+  body:has(main .ui-bar:not(.ui-bar--desktop)) main { padding-top: 0; }
 }
 .ui-bar-side {
   flex: 0 0 auto;
@@ -84,7 +91,7 @@
   line-height: 1.45;
   text-align: center;
 }
-#root .ui-control {
+body .ui-control {
   width: 38px;
   height: 38px;
   flex-shrink: 0;
@@ -97,28 +104,30 @@
   background: var(--color-surface-2);
   transition: opacity 150ms, transform 150ms;
 }
-#root .ui-control--primary {
+body .ui-control--primary {
   border-color: transparent;
   color: #ffffff;
   background: #1d9bf0;
 }
-#root .ui-control--danger { color: #f4212e; }
-#root .ui-control:disabled { opacity: 0.4; }
-#root .ui-control:not(:disabled):active { transform: scale(0.94); }
+body .ui-control--danger { color: #f4212e; }
+body .ui-control:disabled { opacity: 0.4; }
+body .ui-control:not(:disabled):active { transform: scale(0.94); }
 .ui-control-spacer { display: block; width: 38px; height: 38px; }
 
 /* Section and card titles. The size is stated here rather than inherited from
-   `#root h2` (1.25rem), so a title reads the same whatever element carries it. */
-#root .ui-section-label,
-#root .ui-page .ui-card > :where(h2, h3),
-#root .ui-page :where(.bg-surface, .bg-surface-2)[class*="border"] > :where(h2, h3) {
+   index.css's `#root h2` (1.25rem), so a title reads the same whatever element
+   carries it — and so it still reads that way inside a portal, which `#root`
+   does not reach. */
+body .ui-section-label,
+body .ui-page .ui-card > :where(h2, h3),
+body .ui-page :where(.bg-surface, .bg-surface-2)[class*="border"] > :where(h2, h3) {
   color: var(--color-foreground);
   font-size: 1.25rem;
   font-weight: 700;
   line-height: 1.35;
   text-transform: uppercase;
 }
-#root .ui-section-label { margin: 26px 4px 8px; }
+body .ui-section-label { margin: 26px 4px 8px; }
 .ui-card {
   margin-bottom: 14px;
   overflow: hidden;
@@ -141,9 +150,9 @@
    top, a joined input group) are left alone — overriding those flattens a shape
    the page is drawing on purpose — and so is `rounded-full`, which is an avatar,
    a pill or a toggle and must stay a circle. */
-#root .ui-page [class*="rounded-"]:not([class*="rounded-full"]):not([class*="rounded-t"]):not([class*="rounded-b"]):not([class*="rounded-l"]):not([class*="rounded-r"]):not([class*="ui-"]),
-#root .ui-page :where(.bg-surface, .bg-surface-2)[class*="border"],
-#root .ui-page :where(input:not([type="checkbox"]):not([type="radio"]), textarea, select):not([class*="ui-"]) {
+body .ui-page [class*="rounded-"]:not([class*="rounded-full"]):not([class*="rounded-t"]):not([class*="rounded-b"]):not([class*="rounded-l"]):not([class*="rounded-r"]):not([class*="ui-"]),
+body .ui-page :where(.bg-surface, .bg-surface-2)[class*="border"],
+body .ui-page :where(input:not([type="checkbox"]):not([type="radio"]), textarea, select):not([class*="ui-"]) {
   border-radius: var(--ui-radius);
 }
 
@@ -156,7 +165,7 @@
    service) carries padding too and would have its content clipped by a 38px pill, and
    a control that sets its own height is in a dense row that was measured to fit — the
    feed's action bar puts four of them on one line of a phone. */
-#root .ui-page :where(button, a[class*="bg-"], label[class*="bg-"])[class*="px-"]:not([class*="ui-"]):not([class*="rounded-full"]):not([class*="flex-col"]):not([class*="w-full"]):not([class*="h-"]):not(:has(:where(h1, h2, h3, h4, p, img))) {
+body .ui-page :where(button, a[class*="bg-"], label[class*="bg-"])[class*="px-"]:not([class*="ui-"]):not([class*="rounded-full"]):not([class*="flex-col"]):not([class*="w-full"]):not([class*="h-"]):not(:has(:where(h1, h2, h3, h4, p, img))) {
   min-height: 38px;
   padding-block: 0;
   padding-inline: 18px;
@@ -171,7 +180,7 @@
 }
 /* A full-width button keeps its width and its block shape; only its height, label
    and radius come into line. */
-#root .ui-page :where(button, a[class*="bg-"])[class*="px-"][class*="w-full"]:not([class*="ui-"]):not([class*="h-"]):not(:has(:where(h1, h2, h3, h4, p, img))) {
+body .ui-page :where(button, a[class*="bg-"])[class*="px-"][class*="w-full"]:not([class*="ui-"]):not([class*="h-"]):not(:has(:where(h1, h2, h3, h4, p, img))) {
   min-height: 38px;
   border-radius: 999px;
   font-size: 13px;
@@ -183,7 +192,7 @@
    is the card — anything nested inside it renders flat, keeping its padding so the
    grouping survives while the second frame disappears. Dividers are untouched: a row
    separator carries a border but no surface of its own, so it is not matched here. */
-#root .ui-page :where(.ui-card, .bg-surface[class*="border-"], .bg-surface-2[class*="border-"]) :where(.ui-card, .bg-surface[class*="border-"], .bg-surface-2[class*="border-"]) {
+body .ui-page :where(.ui-card, .bg-surface[class*="border-"], .bg-surface-2[class*="border-"]) :where(.ui-card, .bg-surface[class*="border-"], .bg-surface-2[class*="border-"]) {
   border-color: transparent;
   border-radius: 0;
   background: transparent;
@@ -194,33 +203,33 @@
    for. Only stacks and grids whose own children are cards are touched — a
    `space-y-*` inside a card is holding lines of text apart, not cards, and pulling
    that to 14px would just add air where the page wanted none. */
-#root .ui-page [class*="space-y-"]:has(> :where(.ui-card, .bg-surface[class*="border-"], .bg-surface-2[class*="border-"])) > * + * {
+body .ui-page [class*="space-y-"]:has(> :where(.ui-card, .bg-surface[class*="border-"], .bg-surface-2[class*="border-"])) > * + * {
   margin-top: 14px;
 }
-#root .ui-page :where(.grid, .flex)[class*="gap-"]:has(> :where(.ui-card, .bg-surface[class*="border-"], .bg-surface-2[class*="border-"])) {
+body .ui-page :where(.grid, .flex)[class*="gap-"]:has(> :where(.ui-card, .bg-surface[class*="border-"], .bg-surface-2[class*="border-"])) {
   gap: 14px;
 }
 /* A card in one of those stacks must not add its own margin on top of the gap the
    parent now owns, or every pair sits 28px apart instead of 14. */
-#root .ui-page :where([class*="space-y-"], .grid, .flex) > .ui-card { margin-bottom: 0; }
+body .ui-page :where([class*="space-y-"], .grid, .flex) > .ui-card { margin-bottom: 0; }
 
 /* An icon and its label sit on one optical line. What a flex row aligns is the
    label's line box, not its glyphs, so a 20px line-height on 13px text drops the
    words below a 16px icon unless the row centres them. Scoped to controls, whose
    label is single-line by definition — in a paragraph the icon belongs on the
    first line, not centred against three, so those are left alone. */
-#root .ui-page :where(button, a, label)[class*="flex"]:not([class*="flex-col"]) {
+body .ui-page :where(button, a, label)[class*="flex"]:not([class*="flex-col"]) {
   align-items: center;
 }
-#root .ui-page :where(button, a, label) > svg { flex-shrink: 0; }
+body .ui-page :where(button, a, label) > svg { flex-shrink: 0; }
 
 /* Responsive guards. The editor holds together at any width because nothing in it
    can push past its column; these give the same floor to every other page. */
-#root .ui-page :where(img, video, canvas, iframe) { max-width: 100%; }
-#root .ui-page :where(h1, h2, h3, h4, p, li) { overflow-wrap: break-word; }
+body .ui-page :where(img, video, canvas, iframe) { max-width: 100%; }
+body .ui-page :where(h1, h2, h3, h4, p, li) { overflow-wrap: break-word; }
 /* A grid/flex child defaults to min-width:auto, so one long word or a wide table
    makes the whole row wider than the screen instead of wrapping inside it. */
-#root .ui-page :where(.grid, .flex) > * { min-width: 0; }
+body .ui-page :where(.grid, .flex) > * { min-width: 0; }
 .ui-card-hint {
   margin: 0;
   padding: 0 16px 13px;
@@ -271,13 +280,13 @@
   font-weight: 500;
   line-height: 1.4;
 }
-#root .ui-card > :where(.ui-field, .ui-row) + :where(.ui-field, .ui-row) {
+body .ui-card > :where(.ui-field, .ui-row) + :where(.ui-field, .ui-row) {
   border-top: 1px solid var(--color-border);
 }
 /* index.css paints every input with `background-color: var(--color-input) !important`,
    so a field is always a visible box — it gets the card's own radius and real inner
    padding rather than text sitting against its edge. */
-#root .ui-field :is(input, textarea, select) {
+body .ui-field :is(input, textarea, select) {
   width: 100%;
   min-width: 0;
   padding: 10px 14px;
@@ -288,12 +297,12 @@
   font-weight: 500;
   line-height: 1.35;
 }
-#root .ui-field textarea { resize: vertical; }
-#root .ui-field :is(input, textarea, select):focus { outline: none; }
-#root .ui-field :is(input, textarea)::placeholder { color: var(--color-muted-foreground); opacity: 0.7; }
-#root .ui-field select:disabled { opacity: 0.45; }
+body .ui-field textarea { resize: vertical; }
+body .ui-field :is(input, textarea, select):focus { outline: none; }
+body .ui-field :is(input, textarea)::placeholder { color: var(--color-muted-foreground); opacity: 0.7; }
+body .ui-field select:disabled { opacity: 0.45; }
 
-#root .ui-pill {
+body .ui-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -316,18 +325,18 @@
    right after. A pill whose words carry meaning an icon cannot opts out with
    `ui-pill--keep-label`. */
 @media (max-width: 639px) {
-  #root .ui-pill:has(> svg):not(.ui-pill--keep-label) {
+  body .ui-pill:has(> svg):not(.ui-pill--keep-label) {
     width: 38px;
     padding-inline: 0;
     gap: 0;
     font-size: 0;
   }
-  #root .ui-pill:has(> svg):not(.ui-pill--keep-label) > svg { font-size: 13px; }
-  #root .ui-pill:has(> svg):not(.ui-pill--keep-label) .ui-pill-label { display: none; }
+  body .ui-pill:has(> svg):not(.ui-pill--keep-label) > svg { font-size: 13px; }
+  body .ui-pill:has(> svg):not(.ui-pill--keep-label) .ui-pill-label { display: none; }
 }
-#root .ui-pill--primary { border-color: transparent; color: #ffffff; background: #1d9bf0; }
-#root .ui-pill--danger { color: #f4212e; }
-#root .ui-pill:active { transform: scale(0.97); }
+body .ui-pill--primary { border-color: transparent; color: #ffffff; background: #1d9bf0; }
+body .ui-pill--danger { color: #f4212e; }
+body .ui-pill:active { transform: scale(0.97); }
 
 /* Two or three mutually exclusive views — the editor's Avatar|Cartaz switch. A chip
    group is for picking several things; this is for picking which one thing you are
@@ -340,7 +349,7 @@
   border-radius: 999px;
   background: var(--color-surface-2);
 }
-#root .ui-segmented > button {
+body .ui-segmented > button {
   min-width: 96px;
   height: 34px;
   padding: 0 16px;
@@ -350,8 +359,8 @@
   font-size: 14px;
   font-weight: 600;
 }
-#root .ui-segmented > button[aria-pressed="true"],
-#root .ui-segmented > button[aria-selected="true"] {
+body .ui-segmented > button[aria-pressed="true"],
+body .ui-segmented > button[aria-selected="true"] {
   color: var(--color-foreground);
   background: var(--color-surface);
 }
@@ -359,14 +368,14 @@
    centre/right, photo/video. The 96px above is the width a LABEL needs; an icon
    needs the chip's own 34px square, and forcing the label width would push a
    three-option toolbar past the screen on a phone. */
-#root .ui-segmented--icons > button {
+body .ui-segmented--icons > button {
   min-width: 34px;
   width: 34px;
   padding: 0;
 }
 
 .ui-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-#root .ui-chip {
+body .ui-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -379,13 +388,13 @@
   font-size: 13px;
   font-weight: 600;
 }
-#root .ui-chip--on { border-color: #1d9bf0; color: #ffffff; background: #1d9bf0; }
+body .ui-chip--on { border-color: #1d9bf0; color: #ffffff; background: #1d9bf0; }
 /* For a chip that labels something rather than selecting it — a status next to a
    row's title, where a 34px control would out-weigh the text it describes. */
-#root .ui-chip--sm { height: 26px; padding: 0 10px; font-size: 12px; }
-#root .ui-chip--accent { border-color: rgba(29, 155, 240, 0.25); color: #1d9bf0; background: rgba(29, 155, 240, 0.12); }
+body .ui-chip--sm { height: 26px; padding: 0 10px; font-size: 12px; }
+body .ui-chip--accent { border-color: rgba(29, 155, 240, 0.25); color: #1d9bf0; background: rgba(29, 155, 240, 0.12); }
 
-#root .ui-page :is(button, input, textarea, select, a):focus-visible {
+body .ui-page :is(button, input, textarea, select, a):focus-visible {
   outline: 2px solid #1d9bf0;
   outline-offset: 3px;
 }

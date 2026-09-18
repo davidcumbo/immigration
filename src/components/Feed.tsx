@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
-import { Heart, MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Calendar, ArrowRight, Shield, Plus, Bed, ChevronRight, FileText, Search, MessageSquare, Bell } from 'lucide-react';
+import { Heart, MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Calendar, ArrowRight, Shield, Plus, Bed, ChevronRight, FileText, Search, MessageSquare, Bell, Youtube } from 'lucide-react';
 import { cn, getYouTubeEmbedUrl } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { Session } from '@supabase/supabase-js';
@@ -1078,20 +1078,14 @@ export function Feed() {
       <div data-static-shell="home-feed" aria-busy="true" className="max-w-6xl mx-auto px-1 sm:px-4 lg:px-8 py-4">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-8 space-y-4">
-            {/* Same two rows the loaded bar draws — round controls, then the
-                switch centred under them — so nothing moves when data lands. */}
-            <nav aria-label="Modos do feed" className="ui-card">
-              <div className="p-2 flex items-center justify-between gap-2">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <button key={i} type="button" disabled aria-hidden="true" className="ui-control" />
-                ))}
-              </div>
-              <div className="px-2 pb-2 flex justify-center">
-                <div className="ui-segmented">
-                  <button type="button" disabled aria-selected="true">Texto</button>
-                  <button type="button" disabled aria-selected="false">Vídeos</button>
-                </div>
-              </div>
+            {/* The same single row the loaded bar draws, so nothing moves when
+                the data lands. */}
+            <nav aria-label="Modos do feed" className="ui-card p-2 flex items-center gap-1.5">
+              <button type="button" disabled className="ui-pill ui-pill--primary flex-1"><FileText size={14} /><span className="ui-pill-label">Texto</span></button>
+              {Array.from({ length: 5 }).map((_, i) => (
+                <button key={i} type="button" disabled aria-hidden="true" className="ui-control" />
+              ))}
+              <button type="button" disabled className="ui-pill flex-1 text-muted-foreground"><Youtube size={14} /><span className="ui-pill-label">Vídeos</span></button>
             </nav>
             <PostSkeleton />
             <PostSkeleton />
@@ -1169,7 +1163,9 @@ export function Feed() {
                 column reads better than one stretched to fill a wide sidebar layout.
                 Centred with `mx-auto` within that slot. Mobile is unaffected. */}
             <div className={cn(
-              "ui-card ui-card--flush sticky z-20 mb-1 sm:mb-[10px] lg:max-w-[480px] lg:mx-auto overflow-hidden transition-[top] duration-300",
+              // 14px to the first card — the reference's own gap between cards,
+              // not the 4px that left the bar sitting on top of the post.
+              "ui-card ui-card--flush sticky z-20 mb-[14px] lg:max-w-[480px] lg:mx-auto overflow-hidden transition-[top] duration-300",
               // env(safe-area-inset-top) added on top of both branches — even when
               // the Navbar itself has scrolled away (top-0 branch) reclaiming its
               // 32px, the physical notch/status bar hasn't moved, so this still
@@ -1201,16 +1197,27 @@ export function Feed() {
                 )}
               </AnimatePresence>
 
-              {/* Laid out exactly as the reference screen: a row of round controls,
-                  and the switch between the page's two views centred BELOW it —
-                  the same shape /profile/edit gives its own bar and its
-                  Avatar|Cartaz switch. The tabs used to be two stretched pills at
-                  the extremities with these icons squeezed between them, which is a
-                  control the reference does not have.
+              {/* ONE bar (the owner's word: "deve ter uma unica barra"): the
+                  Texto|Vídeos switch and the five round controls on a single row.
+                  The switch is the reference's own segmented control — the same
+                  track as Avatar|Cartaz, with the selected option lit — sharing
+                  the row via `--fill`, because 2×96px plus 5×38px does not fit a
+                  phone. It used to be two stretched pills at the extremities with
+                  the controls squeezed between them, which is not a control the
+                  reference has.
 
                   Search, messages, create, notifications and profile live here
                   rather than in the site header (see Navigation.tsx's `isHome`). */}
-              <div className="p-2 flex items-center justify-between gap-2">
+              <div className="p-2 flex items-center gap-1.5">
+                <button
+                  onClick={() => { setFeedMode('text'); setIsCreateMenuOpen(false); }}
+                  aria-pressed={feedMode === 'text'}
+                  className={cn("ui-pill flex-1", feedMode === 'text' ? "ui-pill--primary" : "text-muted-foreground hover:text-foreground")}
+                >
+                  <FileText size={14} className="shrink-0" />
+                  <span className="ui-pill-label">{t('feedTabText') || 'Texto'}</span>
+                </button>
+
                 <Link to="/search" title={t('search') || 'Pesquisar'} className="ui-control">
                   <Search size={15} />
                 </Link>
@@ -1247,15 +1254,15 @@ export function Feed() {
                 <Link to="/profile" title={t('profile') || 'Perfil'} className="ui-control overflow-hidden p-0">
                   <Avatar src={profile?.avatar_url} className="w-full h-full" />
                 </Link>
-              </div>
 
-              <div className="px-2 pb-2 flex justify-center">
-                <UiSegmented<FeedMode>
-                  options={FEED_MODES}
-                  value={feedMode}
-                  onChange={(mode) => { setFeedMode(mode); setIsCreateMenuOpen(false); }}
-                  renderLabel={(mode) => (mode === 'text' ? (t('feedTabText') || 'Texto') : (t('feedTabVideos') || 'Vídeos'))}
-                />
+                <button
+                  onClick={() => { setFeedMode('video'); setIsCreateMenuOpen(false); }}
+                  aria-pressed={feedMode === 'video'}
+                  className={cn("ui-pill flex-1", feedMode === 'video' ? "ui-pill--primary" : "text-muted-foreground hover:text-foreground")}
+                >
+                  <Youtube size={14} className="shrink-0" />
+                  <span className="ui-pill-label">{t('feedTabVideos') || 'Vídeos'}</span>
+                </button>
               </div>
 
               <AnimatePresence initial={false}>
@@ -1317,13 +1324,13 @@ export function Feed() {
               </div>
             ) : (
             <div
-              className="flex flex-col gap-1 sm:gap-[10px] relative overflow-hidden lg:max-w-[480px] lg:mx-auto"
+              className="flex flex-col gap-[14px] relative overflow-hidden lg:max-w-[480px] lg:mx-auto"
             >
               {/* Mobile keeps every card's own rounded corners/border/container
                   inset — only the gap between cards shrinks (10px -> 4px) so
                   they read as tightly packed instead of loosely scattered.
                   Desktop (sm+) is unchanged at the original 10px gap. */}
-              <div className="relative z-10 flex flex-col gap-1 sm:gap-[10px]">
+              <div className="relative z-10 flex flex-col gap-[14px]">
                 {visibleItems.map((item, index) => {
                   // Match each type explicitly. A catch-all `else` here is what made a
                   // stale cached item render as the wrong card entirely — an unknown

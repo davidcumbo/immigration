@@ -323,7 +323,10 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
 
 export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; profile?: any }) {
   const location = useLocation();
-  const { session } = useAuth();
+  // App renders this without a `profile` prop, so the avatar at the end of the bar
+  // reads the signed-in one from context; the prop still wins where it is passed.
+  const { session, profile: authProfile } = useAuth();
+  const navProfile = profile ?? authProfile;
   const { t } = useLanguage();
   const { addToast } = useToast();
 
@@ -519,10 +522,12 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
         // forma, por isso é seguro deixar sempre posto.
         style={{ x: dragX, touchAction: 'pan-y' }}
         className={cn(
-          // h-10 (was h-14, then h-12) at the owner's request for an even more
-          // compact bar — the icon buttons below dropped their padding to match
-          // (p-2.5 -> p-1.5, 22px icon + padding = 34px), so they still clear it.
-          "h-10 w-full max-w-sm bg-surface/95 dark:bg-surface/50 backdrop-blur-xl border rounded-sm flex items-center justify-around px-2 select-none transition-colors",
+          // A floating capsule, per the reference screenshot the owner sent: fully
+          // round, 56px tall, its items evenly spread, the current one solid rather
+          // than sitting in a tinted box. This replaces the 40px square-cornered
+          // strip — the height went back up because the shape in that image only
+          // reads right with room around the icons.
+          "h-14 w-full max-w-sm bg-surface/95 dark:bg-surface/50 backdrop-blur-xl border rounded-full flex items-center justify-around px-3 select-none transition-colors",
           swipeArmed ? "border-accent" : "border-border",
           isVisible ? "pointer-events-auto" : "pointer-events-none"
         )}
@@ -536,9 +541,10 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
               <button
                 key={item.label}
                 onClick={item.onClick}
-                className="flex flex-col items-center justify-center p-1.5 rounded-sm transition-all active:scale-90 text-muted-foreground hover:bg-foreground/5"
+                aria-label={item.label}
+                className="grid size-10 place-items-center rounded-full transition-all active:scale-90 text-muted-foreground hover:bg-foreground/5"
               >
-                <item.icon size={22} />
+                <item.icon size={24} />
               </button>
             );
           }
@@ -547,23 +553,39 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
             <Link
               key={item.label}
               to={item.path!}
+              aria-label={item.label}
+              aria-current={isActive ? 'page' : undefined}
               className={cn(
-                "flex flex-col items-center justify-center transition-all p-1.5 rounded-sm active:scale-90 relative",
-                isActive
-                  ? "text-accent bg-accent/10"
-                  : "text-muted-foreground hover:bg-foreground/5"
+                "grid size-10 place-items-center rounded-full transition-all active:scale-90 relative",
+                isActive ? "text-foreground" : "text-muted-foreground hover:bg-foreground/5"
               )}
             >
               <item.icon
-                size={22}
+                size={24}
                 className={cn(
-                  isActive && (isHeart ? "fill-red-500/20" : "fill-accent/20"),
+                  // The current destination is filled, the rest are outlines —
+                  // the same way the reference marks it.
+                  isActive && (isHeart ? "fill-current" : "fill-current"),
                   !isActive && isHeart && "animate-pulse text-accent"
                 )}
               />
             </Link>
           );
         })}
+
+        {/* The image ends the bar with the reader's own face, and it is the one
+            destination the icons above cannot stand in for. */}
+        <Link
+          to="/profile"
+          aria-label={t('profile') || 'Perfil'}
+          aria-current={location.pathname === '/profile' ? 'page' : undefined}
+          className={cn(
+            "size-9 shrink-0 overflow-hidden rounded-full border transition-all active:scale-90",
+            location.pathname === '/profile' ? "border-foreground" : "border-border"
+          )}
+        >
+          <Avatar src={navProfile?.avatar_url} className="h-full w-full" />
+        </Link>
       </motion.nav>
     </div>
   );
