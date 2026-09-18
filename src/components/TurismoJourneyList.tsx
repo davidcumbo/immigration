@@ -677,7 +677,7 @@ export function TurismoJourneyList({
                           
                           {/* Stars and Add Sub-step */}
                           <div className="flex items-center gap-2 flex-wrap">
-                            <div className="flex items-center gap-2 bg-surface px-3 py-1 rounded-sm border border-surface-2">
+                            <div className="ui-card ui-card--flush flex items-center gap-2 px-3 py-1 border-surface-2">
                               <span className="text-xs font-semibold text-muted-foreground">{t('difficulty')}</span>
                               {renderStars(step.difficulty)}
                             </div>

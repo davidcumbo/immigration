@@ -304,7 +304,7 @@ export function JobsPage() {
             ))}
           </div>
         ) : filteredJobs.length === 0 ? (
-          <div className="py-32 text-center flex flex-col items-center justify-center bg-surface rounded-sm border border-dashed border-border">
+          <div className="ui-card ui-card--flush py-32 text-center flex flex-col items-center justify-center border-dashed">
             <div className="w-24 h-24 rounded-sm bg-surface-2 flex items-center justify-center text-muted-foreground mb-8 opacity-40 border border-border">
               <Briefcase size={64} />
             </div>
@@ -365,7 +365,7 @@ export function JobsPage() {
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="bg-surface w-full max-w-4xl max-h-[90vh] rounded-sm border border-border overflow-hidden flex flex-col relative z-[1000]"
+              className="ui-card ui-card--flush w-full max-w-4xl max-h-[90vh] flex flex-col relative z-[1000]"
             >
               <div className="p-6 border-b border-border flex items-center justify-between bg-surface shrink-0">
                 <div className="flex items-center gap-4">
@@ -431,7 +431,7 @@ export function JobsPage() {
                          <div className="w-1.5 h-6 bg-accent rounded-sm" />
                          <h3 className="ui-section-label">{t('jobDescription')}</h3>
                       </div>
-                      <div className="text-muted-foreground leading-relaxed whitespace-pre-wrap text-sm font-semibold bg-surface-2 p-8 rounded-sm border border-border opacity-90">
+                      <div className="ui-card ui-card--flush ui-card--padded text-muted-foreground leading-relaxed whitespace-pre-wrap text-sm font-semibold opacity-90">
                         {selectedJob.description}
                       </div>
                     </div>

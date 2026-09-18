@@ -541,7 +541,7 @@ export function TurismoJourneyEditor({
                           <button
                             type="button"
                             onClick={() => handleOpenStepModal(step, idx)}
-                            className="p-1.5 bg-surface-2 border border-border text-foreground hover:border-accent/40 rounded-sm transition-all ml-1"
+                            className="ui-card ui-card--flush ui-card--padded text-foreground hover:border-accent/40 transition-all ml-1"
                             title={t('editStep')}
                           >
                             <Edit3 size={11} />
@@ -562,7 +562,7 @@ export function TurismoJourneyEditor({
                       {(parsed.sub_steps.length > 0 || isAddingSub) && (
                         <div className="ml-8 pl-4 border-l border-border space-y-2 mt-2">
                           {parsed.sub_steps.map((sub, sIdx) => (
-                            <div key={sub.id} className="flex items-center justify-between p-2.5 bg-background border border-surface-2/60 rounded-sm">
+                            <div key={sub.id} className="ui-card ui-card--flush ui-card--padded flex items-center justify-between border-surface-2/60">
                               <div className="text-left flex-1 min-w-0 pr-4">
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <span className="text-xs font-semibold bg-accent/10 text-accent px-1 py-0.5 rounded-sm">
@@ -589,7 +589,7 @@ export function TurismoJourneyEditor({
 
                           {/* Inline Sub-step Add Form */}
                           {isAddingSub && (
-                            <div className="bg-surface-2 p-3 border border-border rounded-sm space-y-2.5 text-left">
+                            <div className="ui-card ui-card--flush ui-card--padded space-y-2.5 text-left">
                               <span className="text-[8.5px] font-semibold text-accent block">
                                 {t('newSubStepForStep')} {idx + 1}
                               </span>
@@ -795,7 +795,7 @@ export function TurismoJourneyEditor({
 
                 {/* Tab: Upload new */}
                 {!stepMedia && imageTab === 'upload' && (
-                  <label className="w-full h-24 rounded-sm border border-dashed border-border bg-surface hover:bg-surface-2 hover:border-accent/20 transition-all flex flex-col items-center justify-center cursor-pointer gap-1 text-center">
+                  <label className="ui-card ui-card--flush w-full h-24 border-dashed hover:bg-surface-2 hover:border-accent/20 transition-all flex flex-col items-center justify-center cursor-pointer gap-1 text-center">
                     {isUploading ? (
                       <Loader2 size={16} className="animate-spin text-accent" />
                     ) : (
@@ -822,7 +822,7 @@ export function TurismoJourneyEditor({
 
                 {/* Tab: Pick from personal gallery */}
                 {!stepMedia && imageTab === 'gallery' && (
-                  <div className="border border-surface-2 rounded-sm p-3 bg-background max-h-[140px] overflow-y-auto custom-scrollbar">
+                  <div className="ui-card ui-card--flush ui-card--padded border-surface-2 max-h-[140px] overflow-y-auto custom-scrollbar">
                     {personalGallery.length === 0 ? (
                       <p className="text-xs font-semibold text-center text-muted-foreground py-4">
                         {t('noPreviousPhotoInGallery')}
@@ -833,7 +833,7 @@ export function TurismoJourneyEditor({
                           <div
                             key={uidx}
                             onClick={() => setStepMedia(url)}
-                            className="aspect-square bg-surface-2 rounded-sm overflow-hidden border border-surface-2 hover:border-accent transition-all cursor-pointer"
+                            className="ui-card ui-card--flush aspect-square border-surface-2 hover:border-accent transition-all cursor-pointer"
                           >
                             <img src={url} alt="" className="w-full h-full object-cover" />
                           </div>
@@ -853,7 +853,7 @@ export function TurismoJourneyEditor({
                     {t('addOneMoreStepForConnections')}
                   </p>
                 ) : (
-                  <div className="grid grid-cols-2 gap-2 border border-surface-2 bg-background p-3 rounded-sm max-h-[140px] overflow-y-auto custom-scrollbar">
+                  <div className="ui-card ui-card--flush ui-card--padded grid grid-cols-2 gap-2 border-surface-2 max-h-[140px] overflow-y-auto custom-scrollbar">
                     {steps
                       .map((s, idx) => ({ s, idx }))
                       .filter(({ idx }) => idx !== editingIndex)

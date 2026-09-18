@@ -22,12 +22,24 @@ const FORBID = [
   {
     id: 'legacy-card',
     why: 'A card is `ui-card`: 14px radius, one padding, 14px gap. Any surface + border + corner is one.',
-    // Deliberately does NOT require a padding class: a panel whose padding sits on an
-    // inner div is still a card, and requiring `p-N` here is what let those through.
-    // Both class orders occur, so match either.
-    re: /className="[^"]*(?:\bbg-(?:surface|surface-2|background)\b[^"]*\bborder\b[^"]*\brounded-(?:sm|md|lg|xl)\b|\brounded-(?:sm|md|lg|xl)\b[^"]*\bborder\b[^"]*\bbg-(?:surface|surface-2|background)\b)[^"]*"/g,
-    // A fixed-size box (a checkbox, an icon tile) is not a card, whatever it is made of.
-    guard: (m) => !/\bui-card\b/.test(m) && !/\bw-\d+\b[^"]*\bh-\d+\b|\bh-\d+\b[^"]*\bw-\d+\b/.test(m),
+    // Order-independent on purpose. An earlier version spelled out the orders it knew
+    // (bg→border→rounded, rounded→border→bg) and missed `bg-surface rounded-sm border`,
+    // which is how the accommodation list wrote its cards. The three tokens are what
+    // makes a card, not the sequence someone typed them in.
+    check: (source) => {
+      let count = 0;
+      for (const m of source.matchAll(/className="([^"]*)"/g)) {
+        const cls = m[1];
+        if (!/\bbg-(?:surface|surface-2|background)\b/.test(cls)) continue;
+        if (!/\bborder(?![-\w])/.test(cls)) continue;
+        if (!/\brounded-(?:sm|md|lg|xl)\b/.test(cls)) continue;
+        if (/\bui-(?:card|pill|chip|control|segmented)\b/.test(cls)) continue;
+        // A fixed-size box (a checkbox, an icon tile) is not a card.
+        if (/\bw-\d+\b/.test(cls) && /\bh-\d+\b/.test(cls)) continue;
+        count += 1;
+      }
+      return count;
+    },
   },
   {
     id: 'card-in-card',

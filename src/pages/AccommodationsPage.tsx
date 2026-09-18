@@ -310,7 +310,7 @@ export function AccommodationsPage() {
             ))}
           </div>
         ) : filteredAccommodations.length === 0 ? (
-          <div className="py-24 text-center flex flex-col items-center justify-center bg-surface rounded-sm border border-dashed border-border">
+          <div className="ui-card ui-card--flush py-24 text-center flex flex-col items-center justify-center border-dashed">
             <div className="w-16 h-16 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-muted-foreground mb-6 opacity-40">
               <Home size={40} />
             </div>
@@ -326,7 +326,7 @@ export function AccommodationsPage() {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.05 }}
-                className="group bg-surface rounded-sm overflow-hidden border border-border hover:border-accent/30 transition-all duration-300 flex flex-col"
+                className="ui-card ui-card--flush group hover:border-accent/30 transition-all duration-300 flex flex-col"
               >
                 {/* Image Container */}
                 <div className="relative h-64 overflow-hidden">
@@ -385,7 +385,7 @@ export function AccommodationsPage() {
                       {acc.title}
                     </p>
                     
-                    <div className="flex items-center justify-between mb-6 text-muted-foreground bg-surface-2 rounded-sm p-4 border border-border">
+                    <div className="ui-card ui-card--flush ui-card--padded flex items-center justify-between mb-6 text-muted-foreground">
                       <div className="flex flex-col items-center gap-1.5">
                         <Bed size={18} className="text-accent" />
                         <span className="text-xs font-semibold">{acc.rooms} {t('rooms')}</span>
@@ -554,20 +554,20 @@ function AccommodationDetailPage({ accommodation, isOwner }: { accommodation: Ac
             </div>
 
             <div className="grid grid-cols-2 gap-4 mb-8">
-              <div className="p-4 bg-surface-2 rounded-sm border border-border flex flex-col items-center text-center">
+              <div className="ui-card ui-card--flush ui-card--padded flex flex-col items-center text-center">
                 <Bed className="text-accent mb-2" size={20} />
                 <span className="text-xs font-semibold text-muted-foreground">{accommodation.rooms} {t('rooms')}</span>
               </div>
-              <div className="p-4 bg-surface-2 rounded-sm border border-border flex flex-col items-center text-center">
+              <div className="ui-card ui-card--flush ui-card--padded flex flex-col items-center text-center">
                 <Bath className="text-accent mb-2" size={20} />
                 <span className="text-xs font-semibold text-muted-foreground">{accommodation.bathrooms} {t('bathrooms')}</span>
               </div>
-              <div className="p-4 bg-surface-2 rounded-sm border border-border flex flex-col items-center text-center">
+              <div className="ui-card ui-card--flush ui-card--padded flex flex-col items-center text-center">
                 <CheckCircle2 className={cn("mb-2", accommodation.expenses_included ? "text-accent" : "text-muted-foreground")} size={20} />
                 <span className="text-xs font-semibold text-muted-foreground">{t('expensesIncluded')}</span>
                 <span className="text-xs font-semibold text-muted-foreground opacity-80 mt-0.5">{accommodation.expenses_included ? t('yes') : t('no')}</span>
               </div>
-              <div className="p-4 bg-surface-2 rounded-sm border border-border flex flex-col items-center text-center">
+              <div className="ui-card ui-card--flush ui-card--padded flex flex-col items-center text-center">
                 <FileText className={cn("mb-2", accommodation.rental_contract ? "text-accent" : "text-muted-foreground")} size={20} />
                 <span className="text-xs font-semibold text-muted-foreground">{t('rentalContract')}</span>
                 <span className="text-xs font-semibold text-muted-foreground opacity-80 mt-0.5">{accommodation.rental_contract ? t('yes') : t('no')}</span>

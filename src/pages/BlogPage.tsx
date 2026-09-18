@@ -516,7 +516,7 @@ export function BlogPage() {
         </div>
 
         {/* Article Body */}
-        <div id="blog-reader-body" className="prose dark:prose-invert max-w-none text-foreground border border-border bg-surface rounded-sm p-6 md:p-10">
+        <div id="blog-reader-body" className="ui-card ui-card--flush ui-card--padded prose dark:prose-invert max-w-none text-foreground md:p-10">
           {renderFormattedContent(activeReadingPost.content)}
         </div>
 

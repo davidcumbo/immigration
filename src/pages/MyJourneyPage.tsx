@@ -3634,12 +3634,12 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                   </div>
 
                   {/* Profile Completion Bar */}
-                  <div className="space-y-3 bg-background p-4 rounded-sm border border-border">
+                  <div className="ui-card ui-card--flush ui-card--padded space-y-3">
                     <div className="flex justify-between items-end">
                       <span className="text-xs font-semibold text-muted-foreground">{t('profileReadinessAI')}</span>
                       <span className="text-xs font-semibold text-accent">{completionPercentage}%</span>
                     </div>
-                    <div className="h-1.5 bg-surface rounded-sm overflow-hidden border border-border/30">
+                    <div className="ui-card ui-card--flush h-1.5 border-border/30">
                       <motion.div
                         initial={{ width: 0 }}
                         animate={{ width: `${completionPercentage}%` }}
@@ -4428,14 +4428,14 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     <motion.div 
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="mt-12 space-y-6 bg-background/40 rounded-sm p-1 border border-border"
+                      className="ui-card ui-card--flush ui-card--padded mt-12 space-y-6 bg-background/40"
                     >
                       <div className="flex items-center justify-between p-4 border-b border-border">
                         <h3 className="ui-section-label">{t('documentGeneratedWithAI')}</h3>
                         <div className="flex gap-2">
                           <button 
                             onClick={handleCopyToClipboard}
-                            className="p-3 bg-background hover:opacity-85 rounded-sm transition-all text-foreground border border-border"
+                            className="ui-card ui-card--flush ui-card--padded hover:opacity-85 transition-all text-foreground"
                             title={t('copyTextBtn')}
                           >
                             <Copy size={14} />
@@ -4449,7 +4449,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                           </button>
                         </div>
                       </div>
-                      <div className="p-8 font-sans text-sm leading-relaxed text-foreground whitespace-pre-wrap bg-background rounded-sm m-4 border border-border/40">
+                      <div className="ui-card ui-card--flush ui-card--padded font-sans text-sm leading-relaxed text-foreground whitespace-pre-wrap m-4 border-border/40">
                         {generatedDoc}
                       </div>
                     </motion.div>
@@ -4469,7 +4469,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                           {Math.round((docMetrics.l1Approved.length / Math.max(1, docMetrics.l1.length)) * 100)}% {t('completed') || 'Concluído'}
                         </div>
                       </div>
-                      <div className="w-full h-1.5 bg-background rounded-sm overflow-hidden border border-border p-[1px]">
+                      <div className="ui-card ui-card--flush w-full h-1.5 p-[1px]">
                         <motion.div 
                           initial={{ width: 0 }}
                           animate={{ width: `${(docMetrics.l1Approved.length / Math.max(1, docMetrics.l1.length)) * 100}%` }}
@@ -4599,7 +4599,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                   <Eye size={12} />
                                   {t('view')}
                                 </button>
-                                <label className="p-2.5 bg-background text-muted-foreground hover:text-accent rounded-sm transition-all hover:opacity-85 border border-border cursor-pointer" title={t('editReupload')}>
+                                <label className="ui-card ui-card--flush ui-card--padded text-muted-foreground hover:text-accent transition-all hover:opacity-85 cursor-pointer" title={t('editReupload')}>
                                   <Edit2 size={12} />
                                   <input 
                                     type="file" 
@@ -4619,7 +4619,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                 </label>
                                 <button 
                                   onClick={() => analyzeDocument(doc.id, doc.image_url!)}
-                                  className="p-2.5 bg-background text-muted-foreground hover:text-accent rounded-sm transition-all hover:opacity-85 border border-border"
+                                  className="ui-card ui-card--flush ui-card--padded text-muted-foreground hover:text-accent transition-all hover:opacity-85"
                                   title={t('reanalyse')}
                                 >
                                   <RefreshCw size={12} className={doc.status === 'analyzing' ? "animate-spin" : ""} />
@@ -4840,7 +4840,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                   <Eye size={12} />
                                   {t('view')}
                                 </button>
-                                <label className="p-2.5 bg-background text-muted-foreground hover:text-accent rounded-sm transition-all hover:opacity-85 border border-border cursor-pointer" title={t('editReupload')}>
+                                <label className="ui-card ui-card--flush ui-card--padded text-muted-foreground hover:text-accent transition-all hover:opacity-85 cursor-pointer" title={t('editReupload')}>
                                   <Edit2 size={12} />
                                   <input 
                                     type="file" 
@@ -4860,7 +4860,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                 </label>
                                 <button 
                                   onClick={() => analyzeDocument(doc.id, doc.image_url!)}
-                                  className="p-2.5 bg-background text-muted-foreground hover:text-accent rounded-sm transition-all hover:opacity-85 border border-border"
+                                  className="ui-card ui-card--flush ui-card--padded text-muted-foreground hover:text-accent transition-all hover:opacity-85"
                                   title={t('reanalyse')}
                                 >
                                   <RefreshCw size={12} className={isAnalyzing ? "animate-spin" : ""} />

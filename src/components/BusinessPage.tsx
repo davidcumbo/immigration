@@ -1360,7 +1360,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           <p className="text-muted-foreground mb-8">{t('businessDeactivatedByAdmin') || 'Esta página foi desativada pela administração.'}</p>
           <button 
             onClick={() => navigate('/specialists')}
-            className="w-full py-3 bg-surface-2 text-foreground font-bold rounded-xl hover:bg-foreground/20 transition-all active:scale-95 border border-border"
+            className="ui-card ui-card--flush w-full py-3 text-foreground font-bold hover:bg-foreground/20 transition-all active:scale-95"
           >
             {t('backToSpecialists') || 'Voltar para Especialistas'}
           </button>
@@ -1616,7 +1616,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               </div>
             )}
               {activeTab === 'menu' && !interactiveMenu && (
-              <div id="empty-menu-message" className="py-20 text-center px-4 bg-surface rounded-sm border border-border animate-in fade-in slide-in-from-bottom-4 duration-500">
+              <div id="empty-menu-message" className="ui-card ui-card--flush py-20 text-center px-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
                 <AlertCircle className="text-accent mx-auto mb-6" size={40} />
                 <h3 className="ui-section-label">{t('noMenuAvailable')}</h3>
                 <p className="text-muted-foreground max-w-md mx-auto font-medium">"{t('noMenuContactInfo')}"</p>
@@ -1929,7 +1929,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             ) : (
               <div className="space-y-4">
                 {suggestedSpecialists.map((spec) => (
-                  <div key={spec.id} className="flex items-center justify-between gap-3 bg-surface-2/30 p-2.5 rounded-sm border border-border/50 hover:border-accent/30 transition-all">
+                  <div key={spec.id} className="ui-card ui-card--flush ui-card--padded flex items-center justify-between gap-3 bg-surface-2/30 border-border/50 hover:border-accent/30 transition-all">
                     <Link to={`/specialists/${spec.id}`} className="flex items-center gap-3 min-w-0 flex-1">
                       <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 border border-border bg-surface-2">
                         <Avatar src={spec.logo_url || spec.avatar} className="w-full h-full" />
@@ -1977,7 +1977,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             ) : (
               <div className="space-y-3">
                 {suggestedServices.slice(0, 3).map((service, idx) => (
-                  <div key={idx} className="bg-surface-2/30 p-3 rounded-sm border border-border/50 hover:border-accent/30 transition-all flex flex-col justify-between">
+                  <div key={idx} className="ui-card ui-card--flush ui-card--padded bg-surface-2/30 border-border/50 hover:border-accent/30 transition-all flex flex-col justify-between">
                     <div>
                       <div className="flex items-center gap-2 mb-1.5">
                         <span className="text-xs font-semibold text-accent bg-accent/10 px-1.5 py-0.5 rounded-sm">Recomendado</span>
@@ -2028,7 +2028,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             ) : (
               <div className="space-y-3">
                 {relatedCommunities.slice(0, 3).map((group) => (
-                  <div key={group.id} className="flex items-center justify-between gap-3 bg-surface-2/30 p-2.5 rounded-sm border border-border/50 hover:border-accent/30 transition-all">
+                  <div key={group.id} className="ui-card ui-card--flush ui-card--padded flex items-center justify-between gap-3 bg-surface-2/30 border-border/50 hover:border-accent/30 transition-all">
                     <Link to={`/groups?id=${group.id}`} className="flex items-center gap-2.5 min-w-0 flex-1">
                       <div className="w-8 h-8 rounded-sm bg-accent/10 text-accent border border-accent/20 flex items-center justify-center shrink-0">
                         <Globe size={14} />
@@ -2273,10 +2273,10 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                   {postType === 'video' ? (
                     <div className="space-y-4">
-                      <div className="bg-surface-2 rounded-sm border border-border p-4">
+                      <div className="ui-card ui-card--flush ui-card--padded">
                         <div className="flex items-center justify-between mb-4">
                           <p className="text-sm font-semibold text-muted-foreground">{t('selectGroups')}</p>
-                          <div className="flex items-center gap-2 bg-surface rounded-sm px-3 py-1 border border-border">
+                          <div className="ui-card ui-card--flush flex items-center gap-2 px-3 py-1">
                             <Search size={14} className="text-muted-foreground" />
                             <input
                               type="text"
@@ -2327,7 +2327,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         </div>
                       </div>
 
-                      <div className="bg-surface-2 rounded-sm border border-border p-4">
+                      <div className="ui-card ui-card--flush ui-card--padded">
                         <p className="text-sm font-semibold text-muted-foreground mb-2">{t('descriptionOptional')}</p>
                         <RichTextEditor
                           content={newPostContent}
@@ -2595,7 +2595,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             <motion.div 
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="bg-surface border border-border rounded-sm w-full max-w-4xl max-h-[90vh] overflow-y-auto scrollbar-hide"
+              className="ui-card ui-card--flush w-full max-w-4xl max-h-[90vh] overflow-y-auto scrollbar-hide"
             >
               <div className="p-6 border-b border-border flex items-center justify-between sticky top-0 bg-surface z-10">
                 <h2 className="ui-section-label">{t('editBusinessProfile')}</h2>
@@ -2746,7 +2746,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             <motion.div 
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="bg-surface border border-border rounded-sm w-full max-w-md p-8 text-center"
+              className="ui-card ui-card--flush ui-card--padded w-full max-w-md text-center"
             >
               <AlertCircle className="text-accent mx-auto mb-6" size={40} />
               <h2 className="ui-section-label">{t('editConfirmationTitle')}</h2>
@@ -2829,7 +2829,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               exit={{ opacity: 0, scale: 0.98 }}
               role="dialog"
               aria-modal="true"
-              className="relative z-10 flex max-h-[96vh] w-full max-w-2xl flex-col overflow-hidden bg-background sm:rounded-sm sm:border sm:border-border"
+              className="ui-card ui-card--flush relative z-10 flex max-h-[96vh] w-full max-w-2xl flex-col sm:rounded-sm sm:border sm:border-border"
             >
               <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
                 <span className="truncate text-sm font-bold text-foreground">{profile.name}</span>
@@ -2901,7 +2901,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               initial={{ scale: 0.9, opacity: 0, y: 20 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.9, opacity: 0, y: 20 }}
-              className="relative w-full max-w-md bg-surface border border-border rounded-sm p-8 text-center z-10"
+              className="ui-card ui-card--flush ui-card--padded relative w-full max-w-md text-center z-10"
               onClick={(e) => e.stopPropagation()}
             >
               <AlertTriangle className="text-accent mx-auto mb-6" size={40} />

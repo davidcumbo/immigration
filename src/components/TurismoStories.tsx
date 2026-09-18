@@ -531,7 +531,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
             onWheel={(event) => event.stopPropagation()}
             className="fixed inset-0 z-[100] flex items-center justify-center overscroll-none bg-black/90 p-0 backdrop-blur-sm md:p-4"
           >
-            <div className="relative w-full max-w-md h-full md:max-h-[90vh] overflow-hidden bg-background md:rounded-sm border border-border">
+            <div className="ui-card ui-card--flush relative w-full max-w-md h-full md:max-h-[90vh] md:rounded-sm">
               {/* Vertical Scroll Container */}
               <div 
                 className="h-full overflow-y-scroll snap-y snap-mandatory scrollbar-hide"
@@ -684,7 +684,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
 
                       {/* Header Info (Per Slide) */}
                       <div className="absolute top-6 left-6 pointer-events-auto">
-                        <div className="flex items-center gap-3 bg-surface/95 border border-border px-4 py-2 rounded-sm">
+                        <div className="ui-card ui-card--flush flex items-center gap-3 bg-surface/95 px-4 py-2">
                           <div className="w-8 h-8 rounded-sm overflow-hidden border border-border">
                             <Avatar src={post.avatar_url} className="w-full h-full object-cover" />
                           </div>
@@ -733,7 +733,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                   setSelectedPost(null);
                   setSearchParams({}, { replace: true });
                 }} 
-                className="absolute top-6 right-6 p-3 bg-surface border border-border hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors z-20"
+                className="ui-card ui-card--flush ui-card--padded absolute top-6 right-6 hover:bg-surface-2 text-muted-foreground hover:text-foreground transition-colors z-20"
               >
                 <X size={14} />
               </button>
