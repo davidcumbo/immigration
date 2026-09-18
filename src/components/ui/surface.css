@@ -1,0 +1,173 @@
+/* The platform's surface language, extracted from the profile editor so every page
+   states these sizes once instead of retyping them.
+
+   Applied per page through `.ui-page` rather than globally, so a page adopts the
+   whole language (font, gutter, card, field, heading) in one step and an
+   unconverted page is never half-converted. */
+.ui-page {
+  --ui-radius: 14px;
+  /* Same 4px gutter the feed gives its cards on a phone (`px-1 sm:px-4`). */
+  --ui-gutter: 4px;
+  min-height: 100dvh;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+#root .ui-page,
+#root .ui-page :where(h1, h2, h3, p, span, button, a, input, textarea, select, label, li, td, th) {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+}
+@media (min-width: 640px) {
+  .ui-page { --ui-gutter: 16px; }
+}
+.ui-shell {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: max(10px, env(safe-area-inset-top)) var(--ui-gutter) calc(40px + env(safe-area-inset-bottom));
+}
+.ui-shell--wide { max-width: 1120px; }
+
+/* Sticky page bar: a control on each side, the title between them. */
+.ui-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 calc(-1 * var(--ui-gutter)) 18px;
+  padding: 10px var(--ui-gutter);
+  background: var(--color-background);
+}
+.ui-bar h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+}
+#root .ui-control {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-foreground);
+  background: var(--color-surface-2);
+  transition: opacity 150ms, transform 150ms;
+}
+#root .ui-control--primary {
+  border-color: transparent;
+  color: #ffffff;
+  background: #1d9bf0;
+}
+#root .ui-control:disabled { opacity: 0.4; }
+#root .ui-control:not(:disabled):active { transform: scale(0.94); }
+.ui-control-spacer { display: block; width: 38px; height: 38px; }
+
+.ui-section-label {
+  margin: 26px 4px 8px;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+.ui-card {
+  margin-bottom: 14px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--ui-radius);
+  background: var(--color-surface);
+}
+.ui-card--padded { padding: 14px; }
+.ui-card-hint {
+  margin: 0;
+  padding: 0 16px 13px;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* One field per row: label left, control right, hairline between rows. */
+.ui-field {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 13px 16px;
+}
+.ui-field + .ui-field { border-top: 1px solid var(--color-border); }
+.ui-field-label {
+  padding-top: 11px;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+/* index.css paints every input with `background-color: var(--color-input) !important`,
+   so a field is always a visible box — it gets the card's own radius and real inner
+   padding rather than text sitting against its edge. */
+#root .ui-field :is(input, textarea, select) {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: var(--ui-radius);
+  color: var(--color-foreground);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+#root .ui-field textarea { resize: vertical; }
+#root .ui-field :is(input, textarea, select):focus { outline: none; }
+#root .ui-field :is(input, textarea)::placeholder { color: var(--color-muted-foreground); opacity: 0.7; }
+#root .ui-field select:disabled { opacity: 0.45; }
+
+#root .ui-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-foreground);
+  background: var(--color-surface-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+#root .ui-pill--primary { border-color: transparent; color: #ffffff; background: #1d9bf0; }
+#root .ui-pill--danger { color: #f4212e; }
+#root .ui-pill:active { transform: scale(0.97); }
+
+.ui-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+#root .ui-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-muted-foreground);
+  background: var(--color-surface-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+#root .ui-chip--on { border-color: #1d9bf0; color: #ffffff; background: #1d9bf0; }
+
+#root .ui-page :is(button, input, textarea, select, a):focus-visible {
+  outline: 2px solid #1d9bf0;
+  outline-offset: 3px;
+}
+@media (max-width: 380px) {
+  .ui-field { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .ui-field-label { padding-top: 0; }
+}

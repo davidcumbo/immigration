@@ -34,6 +34,7 @@ import { useQuery } from '@tanstack/react-query';
 import { COIN_NAME } from '../lib/panfiloCoins';
 import { CoinAmount } from '../components/CoinAmount';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
+import { UiPage, UiShell } from '../components/ui/Surface';
 import { PageHeader } from '../components/ui/PageHeader';
 import { TwoFactorSettings } from '../components/settings/TwoFactorSettings';
 import { BlockedAccounts } from '../components/settings/BlockedAccounts';
@@ -156,8 +157,8 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <div className="max-w-6xl mx-auto px-1 sm:px-4 pb-16">
+    <UiPage>
+      <UiShell wide className="pb-16">
         <PageHeader
           backTo="/"
           icon={<Settings className="text-accent shrink-0" size={28} />}
@@ -173,7 +174,7 @@ export function SettingsPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Sidebar Navigation */}
           <aside className="lg:col-span-3">
-            <nav className="space-y-1 bg-surface-2 p-2 rounded-lg border border-border">
+            <nav className="ui-card ui-card--padded space-y-1">
                   {menuItems.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -185,10 +186,10 @@ export function SettingsPage() {
                       else setActiveSection(item.id as any);
                     }}
                     className={cn(
-                      "w-full flex items-center gap-3 px-4 py-3.5 rounded-md text-sm font-medium transition-all",
+                      "w-full flex items-center gap-3 px-4 h-[42px] rounded-full text-[13px] font-semibold transition-all",
                       activeSection === item.id
-                        ? "bg-cta text-cta-foreground"
-                        : "text-muted-foreground hover:bg-surface hover:text-foreground"
+                        ? "bg-[#1d9bf0] text-white"
+                        : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
                     )}
                   >
                     <Icon size={18} />
@@ -202,10 +203,10 @@ export function SettingsPage() {
 
           {/* Settings Content */}
           <main className="lg:col-span-9">
-            <div className="bg-surface rounded-lg border border-border overflow-hidden">
+            <div className="ui-card">
               {activeSection === 'account' && (
-                <div className="p-8">
-                  <h2 className="text-lg font-sans font-semibold mb-6 flex items-center gap-2 text-foreground">
+                <div className="p-4">
+                  <h2 className="text-base font-bold mb-5 flex items-center gap-2 text-foreground">
                     <Shield size={20} className="text-accent" />
                     {t('accountSecurity')}
                   </h2>
@@ -302,8 +303,8 @@ export function SettingsPage() {
               )}
 
               {activeSection === 'preferences' && (
-                <div className="p-8">
-                  <h2 className="text-lg font-sans font-semibold mb-6 flex items-center gap-2 text-foreground">
+                <div className="p-4">
+                  <h2 className="text-base font-bold mb-5 flex items-center gap-2 text-foreground">
                     <Target size={20} className="text-accent" />
                     {t('preferences')}
                   </h2>
@@ -470,7 +471,7 @@ export function SettingsPage() {
             </div>
           </main>
         </div>
-      </div>
-    </div>
+      </UiShell>
+    </UiPage>
   );
 }

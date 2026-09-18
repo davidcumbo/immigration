@@ -12,6 +12,7 @@ import { fetchContinents, fetchCountriesByContinent } from '../lib/referenceGeo'
 import { uploadToR2 } from '../lib/storage';
 import { queryKeys } from '../lib/queryKeys';
 import { cn } from '../lib/utils';
+import { UiField, UiChips } from '../components/ui/Surface';
 import './profileEdit.css';
 
 const LANGUAGE_OPTIONS = ['Português', 'Inglês', 'Francês', 'Espanhol', 'Árabe', 'Mandarim', 'Suaíli', 'Lingala', 'Africâner'];
@@ -31,36 +32,6 @@ const EMPTY_FORM = {
 
 type Form = typeof EMPTY_FORM;
 type ImageKind = 'avatar' | 'poster';
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="profile-edit-field">
-      <span className="profile-edit-field-label">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function Chips({ options, selected, onToggle, renderLabel }: {
-  options: string[]; selected: string[]; onToggle: (value: string) => void; renderLabel: (value: string) => string;
-}) {
-  return (
-    <div className="profile-edit-chips">
-      {options.map((value) => (
-        <button
-          key={value}
-          type="button"
-          aria-pressed={selected.includes(value)}
-          onClick={() => onToggle(value)}
-          className={cn('profile-edit-chip', selected.includes(value) && 'profile-edit-chip--on')}
-        >
-          {renderLabel(value)}
-          {selected.includes(value) && <Check size={13} />}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 export function ProfileEditPage() {
   const { t } = useLanguage();
@@ -192,16 +163,16 @@ export function ProfileEditPage() {
   const pickerValue = picker === 'poster' ? form.poster_url : form.avatar_url;
 
   return (
-    <div className="profile-edit-page">
-      <div className="profile-edit-shell">
-        <header className="profile-edit-bar">
-          <button type="button" className="profile-edit-control" onClick={handleClose} aria-label={t('cancel')}>
+    <div className="ui-page">
+      <div className="ui-shell">
+        <header className="ui-bar">
+          <button type="button" className="ui-control" onClick={handleClose} aria-label={t('cancel')}>
             <X size={20} />
           </button>
           <h1>{t('editProfile')}</h1>
           <button
             type="button"
-            className="profile-edit-control profile-edit-control--confirm"
+            className="ui-control ui-control--primary"
             onClick={handleSave}
             disabled={saving || !dirty}
             aria-label={t('saveChanges')}
@@ -215,29 +186,29 @@ export function ProfileEditPage() {
             <Avatar src={form.avatar_url} alt={form.full_name} className="h-full w-full rounded-full object-cover" />
             {uploading === 'avatar' && <div className="profile-edit-avatar-busy"><Loader2 size={24} className="animate-spin" /></div>}
           </div>
-          <button type="button" className="profile-edit-pill" onClick={() => setPicker('avatar')}>
+          <button type="button" className="ui-pill" onClick={() => setPicker('avatar')}>
             {t('addPhoto')}
           </button>
         </section>
 
-        <section className="profile-edit-card">
-          <Field label={t('fullName')}>
+        <section className="ui-card">
+          <UiField label={t('fullName')}>
             <input value={form.full_name} onChange={(e) => set('full_name', e.target.value)} placeholder={t('fullName')} />
-          </Field>
-          <Field label={t('username')}>
+          </UiField>
+          <UiField label={t('username')}>
             <input value={form.username} onChange={(e) => set('username', e.target.value)} placeholder={t('username')} />
-          </Field>
-          <Field label={t('profession')}>
+          </UiField>
+          <UiField label={t('profession')}>
             <input value={form.profession} onChange={(e) => set('profession', e.target.value)} placeholder={t('profession')} />
-          </Field>
-          <Field label={t('bio')}>
+          </UiField>
+          <UiField label={t('bio')}>
             <textarea rows={3} value={form.bio} onChange={(e) => set('bio', e.target.value)} placeholder={t('bio')} />
-          </Field>
+          </UiField>
         </section>
 
-        <section className="profile-edit-card">
+        <section className="ui-card">
           <button type="button" className="profile-edit-poster-row" onClick={() => setPicker('poster')}>
-            <span className="profile-edit-field-label">{t('posterImage')}</span>
+            <span className="ui-field-label">{t('posterImage')}</span>
             <span className="profile-edit-poster-thumb">
               {form.poster_url
                 ? <img src={form.poster_url} alt={t('posterImage')} referrerPolicy="no-referrer" />
@@ -245,82 +216,82 @@ export function ProfileEditPage() {
               {uploading === 'poster' && <span className="profile-edit-avatar-busy"><Loader2 size={18} className="animate-spin" /></span>}
             </span>
           </button>
-          <p className="profile-edit-hint">{t('posterHint')}</p>
+          <p className="ui-card-hint">{t('posterHint')}</p>
         </section>
 
-        <section className="profile-edit-card">
-          <Field label={t('birthDate')}>
+        <section className="ui-card">
+          <UiField label={t('birthDate')}>
             <input type="date" value={form.birth_date} onChange={(e) => set('birth_date', e.target.value)} />
-          </Field>
-          <Field label={t('gender')}>
+          </UiField>
+          <UiField label={t('gender')}>
             <select value={form.gender} onChange={(e) => set('gender', e.target.value)}>
               <option value="">—</option>
               <option value="masculino">{t('male')}</option>
               <option value="feminino">{t('female')}</option>
             </select>
-          </Field>
+          </UiField>
         </section>
 
-        <h2 className="profile-edit-heading">{t('placeOfOrigin')}</h2>
-        <section className="profile-edit-card">
-          <Field label={t('continent')}>
+        <h2 className="ui-section-label">{t('placeOfOrigin')}</h2>
+        <section className="ui-card">
+          <UiField label={t('continent')}>
             <select value={form.origin_continent} onChange={(e) => pickContinent('origin', e.target.value)}>
               <option value="">{t('selectContinent')}</option>
               {continents.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
             </select>
-          </Field>
-          <Field label={t('originCountry')}>
+          </UiField>
+          <UiField label={t('originCountry')}>
             <select value={form.origin_country} disabled={!form.origin_continent} onChange={(e) => set('origin_country', e.target.value)}>
               <option value="">{t('selectCountry')}</option>
               {originCountries.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
             </select>
-          </Field>
-          <Field label={t('originCity')}>
+          </UiField>
+          <UiField label={t('originCity')}>
             <input value={form.origin_city} onChange={(e) => set('origin_city', e.target.value)} placeholder={t('originCity')} />
-          </Field>
+          </UiField>
         </section>
 
-        <h2 className="profile-edit-heading">{t('currentLocationLabel')}</h2>
-        <section className="profile-edit-card">
-          <Field label={t('continent')}>
+        <h2 className="ui-section-label">{t('currentLocationLabel')}</h2>
+        <section className="ui-card">
+          <UiField label={t('continent')}>
             <select value={form.continent} onChange={(e) => pickContinent('current', e.target.value)}>
               <option value="">{t('selectContinent')}</option>
               {continents.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
             </select>
-          </Field>
-          <Field label={t('country')}>
+          </UiField>
+          <UiField label={t('country')}>
             <select value={form.country} disabled={!form.continent} onChange={(e) => set('country', e.target.value)}>
               <option value="">{t('selectCountry')}</option>
               {countries.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
             </select>
-          </Field>
-          <Field label={t('currentCity')}>
+          </UiField>
+          <UiField label={t('currentCity')}>
             <input value={form.current_city} onChange={(e) => set('current_city', e.target.value)} placeholder={t('currentCity')} />
-          </Field>
+          </UiField>
         </section>
 
-        <h2 className="profile-edit-heading">{t('spokenLanguages')}</h2>
-        <section className="profile-edit-card profile-edit-card--chips">
-          <Chips options={LANGUAGE_OPTIONS} selected={form.spoken_languages} onToggle={(v) => toggle('spoken_languages', v)} renderLabel={(v) => v} />
+        <h2 className="ui-section-label">{t('spokenLanguages')}</h2>
+        <section className="ui-card ui-card--padded">
+          <UiChips options={LANGUAGE_OPTIONS} selected={form.spoken_languages} onToggle={(v) => toggle('spoken_languages', v)} renderLabel={(v) => v} />
         </section>
 
-        <h2 className="profile-edit-heading">{t('areaOfInterest')}</h2>
-        <section className="profile-edit-card profile-edit-card--chips">
-          <Chips options={INTEREST_OPTIONS} selected={form.interests} onToggle={(v) => toggle('interests', v)} renderLabel={(v) => t(v)} />
+        <h2 className="ui-section-label">{t('areaOfInterest')}</h2>
+        <section className="ui-card ui-card--padded">
+          <UiChips options={INTEREST_OPTIONS} selected={form.interests} onToggle={(v) => toggle('interests', v)} renderLabel={(v) => t(v)} />
         </section>
       </div>
 
       {picker && (
         <div className="profile-edit-picker" role="dialog" aria-modal="true">
           <div className="profile-edit-picker-bar">
-            <button type="button" className="profile-edit-control" onClick={() => setPicker(null)} aria-label={t('close')}>
+            <button type="button" className="ui-control" onClick={() => setPicker(null)} aria-label={t('close')}>
               <X size={20} />
             </button>
             <div className="profile-edit-segmented">
               <button type="button" aria-pressed={picker === 'avatar'} onClick={() => setPicker('avatar')}>{t('avatar')}</button>
               <button type="button" aria-pressed={picker === 'poster'} onClick={() => setPicker('poster')}>{t('posterImage')}</button>
             </div>
-            <span className="profile-edit-control-spacer" aria-hidden="true" />
+            <span className="ui-control-spacer" aria-hidden="true" />
           </div>
 
           <h2>{picker === 'poster' ? t('choosePoster') : t('chooseAvatar')}</h2>
@@ -332,13 +303,13 @@ export function ProfileEditPage() {
           </div>
 
           <div className="profile-edit-picker-actions">
-            <button type="button" className="profile-edit-pill" onClick={() => fileInput.current?.click()}>
+            <button type="button" className="ui-pill" onClick={() => fileInput.current?.click()}>
               <ImagePlus size={16} />{t('photosSource')}
             </button>
             {pickerValue && (
               <button
                 type="button"
-                className="profile-edit-pill profile-edit-pill--danger"
+                className="ui-pill ui-pill--danger"
                 onClick={() => set(picker === 'poster' ? 'poster_url' : 'avatar_url', '')}
               >
                 <Trash2 size={16} />{t('removeImage')}

@@ -1,66 +1,6 @@
-/* Isolated profile editor: grouped cards, one field per row, iOS-style controls.
-   Shares the profile's radius and glass language so /profile → /profile/edit reads
-   as the same surface. */
-.profile-edit-page {
-  --profile-edit-radius: 14px;
-  /* Same 4px gutter the feed gives its cards on a phone (`px-1 sm:px-4`), so the
-     cards sit as close to the screen edge here as a post does there. */
-  --profile-edit-gutter: 4px;
-  min-height: 100dvh;
-  background: var(--color-background);
-  color: var(--color-foreground);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-#root .profile-edit-page,
-#root .profile-edit-page :where(h1, h2, p, span, button, a, input, textarea, select, label) {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
-}
-.profile-edit-shell {
-  width: 100%;
-  max-width: 640px;
-  margin: 0 auto;
-  padding: max(10px, env(safe-area-inset-top)) var(--profile-edit-gutter) calc(40px + env(safe-area-inset-bottom));
-}
-.profile-edit-bar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 calc(-1 * var(--profile-edit-gutter)) 18px;
-  padding: 10px var(--profile-edit-gutter);
-  background: var(--color-background);
-}
-.profile-edit-bar h1 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.2px;
-}
-#root .profile-edit-control {
-  width: 38px;
-  height: 38px;
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  color: var(--color-foreground);
-  background: var(--color-surface-2);
-  transition: opacity 150ms, transform 150ms;
-}
-#root .profile-edit-control--confirm {
-  border-color: transparent;
-  color: #ffffff;
-  background: #1d9bf0;
-}
-#root .profile-edit-control:disabled { opacity: 0.4; }
-#root .profile-edit-control:not(:disabled):active { transform: scale(0.94); }
-.profile-edit-control-spacer { display: block; width: 38px; height: 38px; }
+/* Only what is specific to the profile editor. The page shell, cards, fields,
+   headings, pills and chips come from the shared surface language — see
+   src/components/ui/surface.css. */
 .profile-edit-identity {
   display: flex;
   flex-direction: column;
@@ -85,71 +25,6 @@
   color: #ffffff;
   background: rgba(0, 0, 0, 0.55);
 }
-#root .profile-edit-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 18px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  color: var(--color-foreground);
-  background: var(--color-surface-2);
-  font-size: 13px;
-  font-weight: 600;
-}
-#root .profile-edit-pill--danger { color: #f4212e; }
-#root .profile-edit-pill:active { transform: scale(0.97); }
-.profile-edit-heading {
-  margin: 26px 4px 8px;
-  color: var(--color-muted-foreground);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
-}
-.profile-edit-card {
-  margin-bottom: 14px;
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--profile-edit-radius);
-  background: var(--color-surface);
-}
-.profile-edit-card--chips { padding: 14px; }
-.profile-edit-field {
-  display: grid;
-  grid-template-columns: 116px minmax(0, 1fr);
-  align-items: start;
-  gap: 12px;
-  padding: 13px 16px;
-}
-.profile-edit-field + .profile-edit-field { border-top: 1px solid var(--color-border); }
-.profile-edit-field-label {
-  padding-top: 11px;
-  color: var(--color-muted-foreground);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.2;
-}
-/* index.css paints every input with `background-color: var(--color-input) !important`,
-   so a field is always a visible box here — it gets the card's own radius and real
-   inner padding rather than text sitting against its edge. */
-#root .profile-edit-field :is(input, textarea, select) {
-  width: 100%;
-  min-width: 0;
-  padding: 10px 14px;
-  border: 0;
-  border-radius: var(--profile-edit-radius);
-  color: var(--color-foreground);
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1.35;
-}
-#root .profile-edit-field textarea { resize: vertical; }
-#root .profile-edit-field :is(input, textarea, select):focus { outline: none; }
-#root .profile-edit-field :is(input, textarea)::placeholder { color: var(--color-muted-foreground); opacity: 0.7; }
-#root .profile-edit-field select:disabled { opacity: 0.45; }
 #root .profile-edit-poster-row {
   width: 100%;
   display: grid;
@@ -173,32 +48,6 @@
   background: var(--color-surface-2);
 }
 .profile-edit-poster-thumb img { width: 100%; height: 100%; object-fit: cover; }
-.profile-edit-hint {
-  margin: 0;
-  padding: 0 16px 13px;
-  color: var(--color-muted-foreground);
-  font-size: 12px;
-  font-weight: 500;
-}
-.profile-edit-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-#root .profile-edit-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 14px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  color: var(--color-muted-foreground);
-  background: var(--color-surface-2);
-  font-size: 13px;
-  font-weight: 600;
-}
-#root .profile-edit-chip--on {
-  border-color: #1d9bf0;
-  color: #ffffff;
-  background: #1d9bf0;
-}
 .profile-edit-picker {
   position: fixed;
   inset: 0;
@@ -264,14 +113,3 @@
 }
 .profile-edit-preview img { width: 100%; height: 100%; object-fit: cover; }
 .profile-edit-picker-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-#root .profile-edit-page :is(button, input, textarea, select):focus-visible {
-  outline: 2px solid #1d9bf0;
-  outline-offset: 3px;
-}
-@media (min-width: 640px) {
-  .profile-edit-page { --profile-edit-gutter: 16px; }
-}
-@media (max-width: 380px) {
-  .profile-edit-field { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-  .profile-edit-field-label { padding-top: 0; }
-}
