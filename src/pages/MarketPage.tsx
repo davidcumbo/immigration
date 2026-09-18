@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ShoppingBag, Tag, Search, CreditCard, ChevronRight, Store, Calendar, TrendingUp, DollarSign, Wallet, ArrowRight, Download, Package, Check, X, ShieldAlert, Award, FileText, Sparkles, Plus, Trash2, Upload, Filter } from 'lucide-react';
+import { ShoppingBag, Star, Tag, Search, CreditCard, ChevronRight, Store, Calendar, TrendingUp, DollarSign, Wallet, ArrowRight, Download, Package, Check, X, ShieldAlert, Award, FileText, Sparkles, Plus, Trash2, Upload, Filter } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
@@ -10,6 +10,7 @@ import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 import { Avatar } from '../components/Avatar';
 import { PageHeader } from '../components/ui/PageHeader';
+import { UiField } from '../components/ui/Surface';
 import { Skeleton } from '../components/ui/Skeleton';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 import { useQueryClient } from '@tanstack/react-query';
@@ -724,13 +725,13 @@ export function MarketPage() {
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className="relative w-full max-w-md bg-surface border border-border rounded-sm overflow-hidden text-left flex flex-col"
+            className="ui-card ui-card--flush relative w-full max-w-md text-left flex flex-col"
           >
             {/* Checkout Header */}
             <div className="p-4 border-b border-border flex items-center justify-between bg-surface-2">
               <div className="flex items-center gap-2">
                 <CreditCard size={16} className="text-accent" />
-                <h3 className="text-xs font-semibold text-foreground">{t('confirmPayment')}</h3>
+                <h3 className="ui-section-label">{t('confirmPayment')}</h3>
               </div>
               <button
                 onClick={() => setSelectedItemForCheckout(null)}
@@ -749,7 +750,7 @@ export function MarketPage() {
                 <span className="text-xs font-semibold text-muted-foreground">
                   {selectedItemForCheckout.isDigital ? 'Produto Digital' : 'Produto Físico'}
                 </span>
-                <h4 className="text-sm font-semibold text-foreground truncate">{selectedItemForCheckout.name}</h4>
+                <p className="ui-row-title">{selectedItemForCheckout.name}</p>
                 <p className="text-sm text-muted-foreground truncate">Por: {selectedItemForCheckout.seller.name}</p>
               </div>
             </div>
@@ -758,36 +759,30 @@ export function MarketPage() {
             <div className="p-5 space-y-4">
               {!selectedItemForCheckout.isDigital ? (
                 <div className="space-y-3">
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-semibold text-foreground">
-                      {t('deliveryAddress')} <span className="text-accent">*</span>
-                    </label>
+                  <UiField label={<>{t('deliveryAddress')} <span className="text-accent">*</span></>}>
                     <input
                       type="text"
                       required
                       value={checkoutShippingAddress}
                       onChange={(e) => setCheckoutShippingAddress(e.target.value)}
                       placeholder={t('addressPlaceholder')}
-                      className="w-full bg-surface-2 border border-border focus:border-accent rounded-sm py-2 px-3 text-xs text-foreground outline-none transition-all"
+                      className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
                     />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-semibold text-foreground">
-                      {t('contactPhoneLabel')} <span className="text-accent">*</span>
-                    </label>
+                  </UiField>
+                  <UiField label={<>{t('contactPhoneLabel')} <span className="text-accent">*</span></>}>
                     <input
                       type="tel"
                       required
                       value={checkoutContactPhone}
                       onChange={(e) => setCheckoutContactPhone(e.target.value)}
                       placeholder="+351 912 345 678"
-                      className="w-full bg-surface-2 border border-border focus:border-accent rounded-sm py-2 px-3 text-xs text-foreground outline-none transition-all"
+                      className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
                     />
-                  </div>
+                  </UiField>
                 </div>
               ) : (
-                <div className="bg-blue-900/10 border border-blue-900/30 p-3 rounded-sm flex gap-3 text-left">
-                  <Award size={18} className="text-blue-500 shrink-0 mt-0.5" />
+                <div className="ui-card ui-card--flush ui-card--padded flex gap-3 text-left">
+                  <Award size={18} className="text-accent shrink-0 mt-0.5" />
                   <div className="text-sm leading-relaxed text-muted-foreground">
                     <span className="font-bold text-foreground block">{t('instantActivation')}</span>
                     {t('digitalAvailableImmediately')}
@@ -796,7 +791,7 @@ export function MarketPage() {
               )}
 
               {/* Ledger / Price Breakdowns */}
-              <div className="p-3 bg-surface-2/50 border border-border rounded-sm space-y-2">
+              <div className="ui-card ui-card--flush ui-card--padded bg-surface-2/50 space-y-2">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground font-semibold">{t('productPrice')}</span>
                   <span className="font-bold text-foreground">
@@ -830,14 +825,14 @@ export function MarketPage() {
               <button
                 type="button"
                 onClick={() => setSelectedItemForCheckout(null)}
-                className="px-4 py-2 bg-transparent hover:bg-surface-2 text-xs font-semibold rounded-sm text-muted-foreground hover:text-foreground transition-all"
+                className="ui-pill"
               >
                 {t('cancel')}
               </button>
               <button
                 onClick={handleProcessPurchase}
                 disabled={isProcessingCheckout}
-                className="px-6 py-2.5 bg-cta text-cta-foreground hover:bg-cta-hover font-semibold text-xs rounded-sm transition-all flex items-center justify-center gap-2"
+                className="ui-pill ui-pill--primary"
               >
                 {isProcessingCheckout ? (
                   <>
@@ -882,7 +877,7 @@ export function MarketPage() {
               <div className="flex h-16 w-16 items-center justify-center rounded-full border border-border bg-surface-2">
                 <ShoppingBag size={28} className="text-muted-foreground" />
               </div>
-              <h3 className="text-base font-semibold text-foreground">{t('listingNotFound') || 'Anúncio não encontrado'}</h3>
+              <h3 className="ui-section-label">{t('listingNotFound') || 'Anúncio não encontrado'}</h3>
               <p className="max-w-sm text-sm font-semibold text-muted-foreground">
                 {t('listingNotFoundDesc') || 'Este anúncio já não está disponível.'}
               </p>
@@ -900,7 +895,7 @@ export function MarketPage() {
 
         <div className="grid grid-cols-1 gap-8 py-4 lg:grid-cols-2 lg:gap-10">
           {/* Hero image */}
-          <div className="relative aspect-square w-full overflow-hidden rounded-sm border border-border bg-surface-2 lg:aspect-[4/5]">
+          <div className="ui-card ui-card--flush relative aspect-square w-full lg:aspect-[4/5]">
             <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
             <div className="absolute left-3 top-3 flex gap-1.5">
               <span className={cn(
@@ -910,7 +905,7 @@ export function MarketPage() {
                 {item.isDigital ? 'Produto Digital' : 'Produto Físico'}
               </span>
               <span className="rounded-sm border border-accent/20 bg-black/90 px-2.5 py-1 text-xs font-semibold text-accent">
-                ★ {item.rating}
+                <Star size={12} className="fill-current" /> {item.rating}
               </span>
             </div>
           </div>
@@ -923,13 +918,13 @@ export function MarketPage() {
               </span>
               <h1 className="text-lg font-semibold leading-snug tracking-tight text-foreground">{item.name}</h1>
               <div className="flex items-center gap-3 text-sm font-semibold text-muted-foreground">
-                <span>★ {item.rating} {t('outOfFiveStars')}</span>
+                <span><Star size={12} className="fill-current" /> {item.rating} {t('outOfFiveStars')}</span>
                 <span>·</span>
                 <span>{item.salesCount} vendas</span>
               </div>
             </div>
 
-            <div className="rounded-sm border border-border bg-surface-2 p-4">
+            <div className="ui-card ui-card--flush ui-card--padded">
               <span className="block text-xs font-bold text-muted-foreground">{t('salePrice')}</span>
               {item.currency && item.currency !== 'E' ? (
                 <div className="mt-1 space-y-0.5">
@@ -959,7 +954,7 @@ export function MarketPage() {
             {isOwnListing ? (
               <button
                 disabled
-                className="w-full cursor-not-allowed rounded-sm border border-border bg-surface-2 px-6 py-3 text-xs font-semibold text-muted-foreground"
+                className="ui-pill w-full cursor-not-allowed"
               >
                 {t('yourListing')}
               </button>
@@ -977,7 +972,7 @@ export function MarketPage() {
 
             {/* Seller info */}
             <div className="space-y-1.5 border-t border-border pt-4">
-              <h4 className="text-sm font-semibold text-foreground">{t('sellerInformation')}</h4>
+              <h4 className="ui-section-label">{t('sellerInformation')}</h4>
               <div className="flex items-center justify-between pt-1">
                 <div className="flex items-center gap-2">
                   <div className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface-2 text-xs font-semibold text-foreground">
@@ -1004,7 +999,7 @@ export function MarketPage() {
         {/* Description — full, unclipped, its own section below the fold like a real
             product page, not a few lines squeezed under a scroll cap. */}
         <div className="space-y-2 border-t border-border py-6">
-          <h4 className="text-sm font-semibold text-foreground">{t('productServiceDescription')}</h4>
+          <h4 className="ui-section-label">{t('productServiceDescription')}</h4>
           <p className="whitespace-pre-line text-sm font-semibold leading-relaxed text-muted-foreground">
             {item.description}
           </p>
@@ -1016,13 +1011,11 @@ export function MarketPage() {
   }
 
   return (
-    <div className="mx-auto min-h-screen max-w-7xl bg-background px-4 text-foreground sm:px-6 lg:px-8">
+    <div className="ui-shell ui-shell--wide">
       {/* Header */}
       <PageHeader
         backTo="/"
-        icon={<ShoppingBag className="text-accent shrink-0" size={28} />}
         title={t('migrantMarketTitle')}
-        subtitle={t('marketEcosystemDesc')}
       />
 
       {/* The wallet used to sit beside this banner in a third column. It lives
@@ -1031,7 +1024,7 @@ export function MarketPage() {
       <div className="mb-8">
 
         {/* Welcome and store introduction */}
-        <div className="bg-surface border border-border p-6 rounded-sm flex flex-col justify-between relative overflow-hidden">
+        <div className="ui-card ui-card--flush ui-card--padded flex flex-col justify-between relative">
           <div className="absolute right-0 bottom-0 opacity-10 pointer-events-none translate-x-12 translate-y-12">
             <ShoppingBag size={240} className="text-accent" />
           </div>
@@ -1115,20 +1108,20 @@ export function MarketPage() {
             <div className="space-y-6">
               {/* Products list grid */}
               {isLoadingItems ? (
-                <div className="text-center py-24 bg-surface border border-border rounded-sm flex flex-col items-center justify-center">
+                <div className="ui-card ui-card--flush text-center py-24 flex flex-col items-center justify-center">
                   <div className="w-10 h-10 border-4 border-accent border-t-transparent rounded-full animate-spin mb-4" />
                   <p className="text-xs font-semibold text-muted-foreground">{t('searchingRealAds')}</p>
                 </div>
               ) : filteredItems.length === 0 ? (
-                <div className="text-center py-16 bg-surface border border-border rounded-sm">
+                <div className="ui-card ui-card--flush text-center py-16">
                   <ShoppingBag className="text-accent mx-auto mb-4" size={32} />
-                  <h3 className="text-sm font-semibold text-foreground mb-1">{t('noProductFound')}</h3>
+                  <h3 className="ui-section-label">{t('noProductFound')}</h3>
                   <p className="text-sm text-muted-foreground font-semibold max-w-sm mx-auto mb-4">
                     {t('noResultsForFilter')}
                   </p>
                   <button
                     onClick={() => setActiveTab('sell')}
-                    className="px-4 py-2 bg-white hover:bg-cta text-cta-foreground text-sm font-semibold rounded-sm transition-colors"
+                    className="ui-pill ui-pill--primary"
                   >
                     {t('beFirstToPost')}
                   </button>
@@ -1138,7 +1131,7 @@ export function MarketPage() {
                   {filteredItems.map(item => (
                     <div 
                       key={item.id}
-                      className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col justify-between group hover:border-accent/40 transition-all"
+                      className="ui-card ui-card--flush flex flex-col justify-between group hover:border-accent/40 transition-all"
                     >
                       {/* Product image block */}
                       <div 
@@ -1158,7 +1151,7 @@ export function MarketPage() {
                             {item.isDigital ? 'Digital' : 'Físico'}
                           </span>
                           <span className="px-2 py-0.5 text-xs font-semibold rounded-sm bg-black/70 text-accent">
-                            ★ {item.rating}
+                            <Star size={12} className="fill-current" /> {item.rating}
                           </span>
                         </div>
                       </div>
@@ -1178,9 +1171,9 @@ export function MarketPage() {
                             </span>
                           </div>
                           
-                          <h3 className="text-sm font-semibold text-foreground group-hover:text-accent tracking-tight line-clamp-1 transition-colors">
+                          <p className="ui-row-title">
                             {item.name}
-                          </h3>
+                          </p>
                           
                           <p className="text-sm text-muted-foreground line-clamp-2 leading-relaxed">
                             {item.description}
@@ -1222,14 +1215,14 @@ export function MarketPage() {
                           {item.seller.id === session?.user.id ? (
                             <button 
                               disabled
-                              className="px-3 py-1.5 bg-surface-2 text-muted-foreground text-xs font-semibold rounded-sm border border-border cursor-not-allowed"
+                              className="ui-chip ui-chip--sm cursor-not-allowed"
                             >
                               {t('yourItem')}
                             </button>
                           ) : (
                             <button
                               onClick={() => handleOpenCheckout(item)}
-                              className="px-4 py-2 bg-cta text-cta-foreground border border-cta text-xs font-semibold rounded-sm hover:opacity-90 transition-all flex items-center gap-1.5"
+                              className="ui-pill ui-pill--primary"
                             >
                               <span>{t('acquire')}</span>
                               <ArrowRight size={12} />
@@ -1266,7 +1259,7 @@ export function MarketPage() {
 
           {/* TAB 2: SELL ITEM FORM */}
           {activeTab === 'sell' && (
-            <div className="max-w-2xl mx-auto bg-surface border border-border rounded-sm overflow-hidden p-6">
+            <div className="ui-card ui-card--flush ui-card--padded max-w-2xl mx-auto">
               <div className="border-b border-border pb-4 mb-6">
                 <div className="flex items-center gap-2 text-accent text-xs font-bold">
                   <Store size={14} />
@@ -1281,46 +1274,37 @@ export function MarketPage() {
               <form onSubmit={handleCreateListing} className="space-y-5">
                 
                 {/* Item Name */}
-                <div className="space-y-1.5">
-                  <label className="text-sm font-semibold text-foreground">
-                    {t('itemName')} <span className="text-accent">*</span>
-                  </label>
+                <UiField label={<>{t('itemName')} <span className="text-accent">*</span></>}>
                   <input 
                     type="text"
                     required
                     value={newItemName}
                     onChange={(e) => setNewItemName(e.target.value)}
                     placeholder={t('itemNamePlaceholder')}
-                    className="w-full bg-surface-2 border border-border focus:border-accent rounded-sm py-2 px-3 text-xs text-foreground outline-none transition-all"
+                    className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
                   />
-                </div>
+                </UiField>
 
                 {/* Grid Category & Price */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-semibold text-foreground">
-                      {t('category')} <span className="text-accent">*</span>
-                    </label>
+                  <UiField label={<>{t('category')} <span className="text-accent">*</span></>}>
                     <select 
                       value={newItemCategory}
                       onChange={(e) => setNewItemCategory(e.target.value)}
-                      className="w-full bg-surface-2 border border-border focus:border-accent rounded-sm py-2 px-3 text-xs text-foreground outline-none transition-all"
+                      className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
                     >
                       {ECOMMERCE_CATEGORIES.map(cat => (
                         <option key={cat.id} value={cat.id}>{t(cat.labelKey)}</option>
                       ))}
                     </select>
-                  </div>
+                  </UiField>
 
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-semibold text-foreground">
-                      {t('priceAndCurrency')} <span className="text-accent">*</span>
-                    </label>
+                  <UiField label={<>{t('priceAndCurrency')} <span className="text-accent">*</span></>}>
                     <div className="flex gap-2">
                       <select
                         value={newItemCurrency}
                         onChange={(e) => setNewItemCurrency(e.target.value)}
-                        className="bg-surface-2 border border-border focus:border-accent rounded-sm py-2 px-2 text-xs text-accent font-semibold outline-none transition-all cursor-pointer"
+                        className="rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
                       >
                         {ECOMMERCE_CURRENCIES.map(cur => (
                           <option key={cur.id} value={cur.id} className="text-foreground bg-surface">
@@ -1340,7 +1324,7 @@ export function MarketPage() {
                           value={newItemPrice}
                           onChange={(e) => setNewItemPrice(e.target.value)}
                           placeholder={t('pricePlaceholderExample')}
-                          className="w-full bg-surface-2 border border-border focus:border-accent rounded-sm py-2 pl-8 pr-3 text-xs text-foreground outline-none transition-all"
+                          className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none pl-8"
                         />
                       </div>
                     </div>
@@ -1350,11 +1334,11 @@ export function MarketPage() {
                         <span className="font-semibold text-accent"><CoinAmount value={parseFloat(newItemPrice) * getCurrencyObj(newItemCurrency).rate} decimals={1} /> {COIN_NAME}</span>
                       </div>
                     )}
-                  </div>
+                  </UiField>
                 </div>
 
                 {/* Digital Item Checkbox */}
-                <div className="flex items-center gap-3 bg-surface-2/40 p-3 border border-border rounded-sm">
+                <div className="p-4 flex items-center gap-3 bg-surface-2/40">
                   <input 
                     type="checkbox"
                     id="isDigital"
@@ -1363,7 +1347,7 @@ export function MarketPage() {
                     className="w-4 h-4 text-accent bg-surface-2 border-border rounded focus:ring-0"
                   />
                   <div className="text-left">
-                    <label htmlFor="isDigital" className="text-sm font-semibold text-foreground cursor-pointer block">
+                    <label htmlFor="isDigital" className="ui-field-label ui-field-label--inline cursor-pointer block">
                       {t('isDigitalItemQ')}
                     </label>
                     <span className="text-sm text-muted-foreground leading-relaxed block mt-0.5">
@@ -1373,26 +1357,20 @@ export function MarketPage() {
                 </div>
 
                 {/* Description */}
-                <div className="space-y-1.5">
-                  <label className="text-sm font-semibold text-foreground">
-                    {t('detailedItemDescription')} <span className="text-accent">*</span>
-                  </label>
+                <UiField label={<>{t('detailedItemDescription')} <span className="text-accent">*</span></>}>
                   <textarea 
                     required
                     rows={4}
                     value={newItemDesc}
                     onChange={(e) => setNewItemDesc(e.target.value)}
                     placeholder={t('describeProductPlaceholder')}
-                    className="w-full bg-surface-2 border border-border focus:border-accent rounded-sm py-2 px-3 text-xs text-foreground outline-none transition-all resize-none"
+                    className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
                   />
-                </div>
+                </UiField>
 
                 {/* Image Selection & Upload Section */}
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between border-b border-border pb-2">
-                    <label className="text-sm font-semibold text-foreground">
-                      {t('listingCoverImage')} <span className="text-accent">*</span>
-                    </label>
+                  <UiField label={<>{t('listingCoverImage')} <span className="text-accent">*</span></>}>
                     <div className="flex gap-2">
                       <button 
                         type="button"
@@ -1415,12 +1393,12 @@ export function MarketPage() {
                         {t('usePreset')}
                       </button>
                     </div>
-                  </div>
+                  </UiField>
 
                   {customImageActive ? (
                     <div className="space-y-3">
                       {customImageUrl ? (
-                        <div className="relative aspect-video rounded-sm overflow-hidden border border-border bg-surface">
+                        <div className="relative aspect-video">
                           <img src={customImageUrl} alt={t('coverUploadedAlt')} className="w-full h-full object-cover" />
                           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end justify-between p-3">
                             <span className="text-xs font-semibold text-accent bg-black/80 px-2.5 py-1 rounded-sm border border-accent/20">
@@ -1517,13 +1495,13 @@ export function MarketPage() {
                   <button 
                     type="button"
                     onClick={() => setActiveTab('browse')}
-                    className="px-4 py-2 bg-transparent hover:bg-surface-2 text-xs font-semibold rounded-sm text-muted-foreground hover:text-foreground transition-all border border-transparent"
+                    className="ui-pill"
                   >
                     {t('cancel')}
                   </button>
                   <button 
                     type="submit"
-                    className="px-6 py-2.5 bg-white text-cta-foreground hover:bg-cta hover:text-foreground text-xs font-semibold rounded-sm transition-all"
+                    className="ui-pill ui-pill--primary"
                   >
                     {t('publishListing')}
                   </button>
@@ -1539,32 +1517,32 @@ export function MarketPage() {
               {/* Seller metrics grid */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                 
-                <div className="bg-surface border border-border p-5 rounded-sm">
+                <div className="ui-card ui-card--flush ui-card--padded">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-semibold text-muted-foreground">{t('totalAdvertised')}</span>
                     <Store size={14} className="text-accent" />
                   </div>
-                  <h3 className="text-xl font-semibold text-foreground">{userItems.length} Itens</h3>
+                  <p className="ui-row-title">{userItems.length} Itens</p>
                   <p className="text-sm text-muted-foreground font-semibold mt-1">{t('activeMarketListings')}</p>
                 </div>
 
-                <div className="bg-surface border border-border p-5 rounded-sm">
+                <div className="ui-card ui-card--flush ui-card--padded">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-semibold text-muted-foreground">{t('salesMade')}</span>
                     <ShoppingBag size={14} className="text-accent" />
                   </div>
-                  <h3 className="text-xl font-semibold text-foreground">{salesRecords.length} Pedidos</h3>
+                  <p className="ui-row-title">{salesRecords.length} Pedidos</p>
                   <p className="text-sm text-muted-foreground font-semibold mt-1">{t('communityOrderSimulation')}</p>
                 </div>
 
-                <div className="bg-surface border border-accent/20 p-5 rounded-sm bg-gradient-to-br from-surface to-[#1e1c15]">
+                <div className="ui-card ui-card--flush ui-card--padded border-accent/20 bg-gradient-to-br from-surface to-[#1e1c15]">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-semibold text-accent">{t('storeEarnings')}</span>
                     <DollarSign size={14} className="text-accent" />
                   </div>
                   <div className="flex items-baseline gap-1">
                     <span className="text-[0.7em] font-normal text-accent opacity-60">{COIN_SYMBOL}</span>
-                    <h3 className="text-xl font-semibold text-foreground">{totalUserSalesValue.toFixed(1)}</h3>
+                    <p className="ui-row-title">{totalUserSalesValue.toFixed(1)}</p>
                   </div>
                   <p className="text-sm text-muted-foreground font-semibold mt-1">{t('volumeInEmigrantCoins')}</p>
                 </div>
@@ -1574,10 +1552,10 @@ export function MarketPage() {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 
                 {/* Active Listings Column */}
-                <div className="bg-surface border border-border p-5 rounded-sm flex flex-col justify-between">
+                <div className="ui-card ui-card--flush ui-card--padded flex flex-col justify-between">
                   <div>
                     <div className="border-b border-border pb-3 mb-4 flex items-center justify-between">
-                      <h3 className="text-xs font-semibold text-foreground">{t('myActiveListings')}</h3>
+                      <h3 className="ui-section-label">{t('myActiveListings')}</h3>
                       <button 
                         onClick={() => setActiveTab('sell')}
                         className="text-xs font-semibold text-accent hover:underline flex items-center gap-1"
@@ -1595,13 +1573,13 @@ export function MarketPage() {
                     ) : (
                       <div className="space-y-3">
                         {userItems.map(item => (
-                          <div key={item.id} className="p-3 bg-surface-2 border border-border rounded-sm flex gap-3 items-center justify-between">
+                          <div key={item.id} className="p-4 flex gap-3 items-center justify-between">
                             <div className="flex items-center gap-3 min-w-0">
                               <div className="w-10 h-10 bg-surface rounded-sm overflow-hidden shrink-0">
                                 <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
                               </div>
                               <div className="min-w-0">
-                                <h4 className="text-sm font-semibold text-foreground truncate">{item.name}</h4>
+                                <p className="ui-row-title">{item.name}</p>
                                 <span className="text-xs font-semibold text-muted-foreground block mt-0.5">
                                   {item.isDigital ? 'Digital' : 'Físico'} • {item.salesCount} vendas
                                 </span>
@@ -1648,10 +1626,10 @@ export function MarketPage() {
                 </div>
 
                 {/* Simulated recent sales Column */}
-                <div className="bg-surface border border-border p-5 rounded-sm flex flex-col justify-between">
+                <div className="ui-card ui-card--flush ui-card--padded flex flex-col justify-between">
                   <div>
                     <div className="border-b border-border pb-3 mb-4">
-                      <h3 className="text-xs font-semibold text-foreground">{t('salesHistory')}</h3>
+                      <h3 className="ui-section-label">{t('salesHistory')}</h3>
                     </div>
 
                     {salesRecords.length === 0 ? (
@@ -1662,7 +1640,7 @@ export function MarketPage() {
                     ) : (
                       <div className="space-y-3">
                         {salesRecords.map(sale => (
-                          <div key={sale.id} className="p-3 bg-surface-2 border border-border rounded-sm flex items-center justify-between text-xs">
+                          <div key={sale.id} className="p-4 flex items-center justify-between text-xs">
                             <div className="text-left space-y-0.5">
                               <p className="font-semibold text-foreground">{sale.itemName}</p>
                               <p className="text-sm text-muted-foreground">{t('byLabel')} <span className="font-bold text-foreground">{sale.buyerName}</span> • {sale.date}</p>
@@ -1683,29 +1661,29 @@ export function MarketPage() {
 
           {/* TAB 4: MY PURCHASES */}
           {activeTab === 'purchases' && (
-            <div className="bg-surface border border-border p-6 rounded-sm">
+            <div className="ui-card ui-card--flush ui-card--padded">
               <div className="border-b border-border pb-3 mb-6">
-                <h3 className="text-sm font-semibold text-foreground">{t('myPurchaseHistory')}</h3>
+                <h3 className="ui-section-label">{t('myPurchaseHistory')}</h3>
                 <p className="text-sm text-muted-foreground font-semibold mt-0.5">
                   {t('accessDigitalGuidesDesc')}
                 </p>
               </div>
 
               {isLoadingPurchases ? (
-                <div className="text-center py-24 bg-surface border border-border rounded-sm flex flex-col items-center justify-center">
+                <div className="text-center py-24 flex flex-col items-center justify-center">
                   <div className="w-10 h-10 border-4 border-accent border-t-transparent rounded-full animate-spin mb-4" />
                   <p className="text-xs font-semibold text-muted-foreground">{t('searchingPurchaseHistory')}</p>
                 </div>
               ) : purchasedItems.length === 0 ? (
                 <div className="text-center py-16 text-muted-foreground">
                   <Package className="text-accent mx-auto mb-4" size={32} />
-                  <h3 className="text-sm font-semibold text-foreground mb-1">{t('noPurchasesMade')}</h3>
+                  <h3 className="ui-section-label">{t('noPurchasesMade')}</h3>
                   <p className="text-sm text-muted-foreground font-semibold max-w-sm mx-auto">
                     {t('noPurchasesDesc')}
                   </p>
                   <button 
                     onClick={() => setActiveTab('browse')}
-                    className="mt-6 px-5 py-2.5 bg-white text-cta-foreground text-sm font-semibold rounded-sm hover:bg-cta transition-colors"
+                    className="ui-pill ui-pill--primary mt-6"
                   >
                     {t('goToMarket')}
                   </button>
@@ -1715,7 +1693,7 @@ export function MarketPage() {
                   {purchasedItems.map(record => (
                     <div 
                       key={record.id}
-                      className="p-4 bg-surface-2 border border-border hover:border-accent/30 rounded-sm flex gap-4 transition-colors"
+                      className="p-4 hover:border-accent/30 flex gap-4 transition-colors"
                     >
                       <div className="w-16 h-16 bg-surface border border-border rounded-sm overflow-hidden shrink-0">
                         <img src={record.image} alt={record.itemName} className="w-full h-full object-cover" />
@@ -1728,7 +1706,7 @@ export function MarketPage() {
                             </span>
                             <span className="text-sm text-muted-foreground">{record.date}</span>
                           </div>
-                          <h4 className="text-sm font-semibold text-foreground truncate pt-1">{record.itemName}</h4>
+                          <p className="ui-row-title">{record.itemName}</p>
                           <p className="text-sm text-muted-foreground">{t('sellerLabel')} <span className="font-bold text-foreground">{record.sellerName}</span></p>
                         </div>
 
@@ -1744,7 +1722,7 @@ export function MarketPage() {
                                 alert(`${t('simulatedDownloadPrefix')} ${record.itemName}.pdf ${t('simulatedDownloadSuffix')}`);
                                 addToast(t('toastGuideDownloaded'), 'success');
                               }}
-                              className="px-3 py-1 bg-blue-600 hover:bg-blue-500 text-black text-xs font-semibold rounded-sm transition-colors flex items-center gap-1"
+                              className="ui-pill ui-pill--primary"
                             >
                               <Download size={11} />
                               <span>{t('downloadGuide')}</span>
