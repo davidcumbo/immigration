@@ -14,6 +14,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useEntityView } from '../lib/recommendations/useEntityView';
 import { AccommodationCardSkeleton, Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
+import { UiField } from '../components/ui/Surface';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
@@ -255,7 +256,7 @@ export function AccommodationsPage() {
               <div className="flex h-16 w-16 items-center justify-center rounded-full border border-border bg-surface-2">
                 <Home size={28} className="text-muted-foreground" />
               </div>
-              <h3 className="text-base font-semibold text-foreground">{t('noAccommodationsFound')}</h3>
+              <h3 className="ui-section-label">{t('noAccommodationsFound')}</h3>
               <p className="max-w-sm text-sm font-semibold text-muted-foreground">{t('tryDifferentSearchDesc')}</p>
             </div>
           )}
@@ -267,17 +268,16 @@ export function AccommodationsPage() {
 
   return (
     <div className="ui-page min-h-screen bg-background pb-20 text-foreground">
-      <div className="max-w-7xl mx-auto px-4 relative z-10">
+      <div className="ui-shell ui-shell--wide relative z-10">
         {/* Header */}
         <PageHeader
           backTo="/"
           icon={<Home className="text-accent shrink-0" size={28} />}
           title={t('accommodations')}
-          subtitle={t('findHomeDesc')}
           right={session && (
             <button
               onClick={() => setShowCreateModal(true)}
-              className="px-8 py-4 bg-cta text-cta-foreground font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3"
+              className="ui-pill ui-pill--primary"
             >
               <Plus size={18} />
               {t('postRoom')}
@@ -302,7 +302,7 @@ export function AccommodationsPage() {
         </PageFilterBar>
       </div>
 
-      <div className="relative z-20 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="ui-shell ui-shell--wide relative z-20">
         {loading ? (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -314,7 +314,7 @@ export function AccommodationsPage() {
             <div className="w-16 h-16 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-muted-foreground mb-6 opacity-40">
               <Home size={40} />
             </div>
-            <h3 className="text-xl font-semibold text-foreground mb-2">{t('noAccommodationsFound')}</h3>
+            <h3 className="ui-section-label">{t('noAccommodationsFound')}</h3>
             <p className="text-muted-foreground text-sm font-semibold opacity-70">{t('tryDifferentSearchDesc')}</p>
           </div>
         ) : (
@@ -381,9 +381,9 @@ export function AccommodationsPage() {
                       <MapPin size={14} />
                       <span>{acc.location_city}, {acc.location_country}</span>
                     </div>
-                    <h3 className="text-base font-semibold mb-5 line-clamp-1 group-hover:text-accent transition-colors text-foreground">
+                    <p className="ui-row-title">
                       {acc.title}
-                    </h3>
+                    </p>
                     
                     <div className="flex items-center justify-between mb-6 text-muted-foreground bg-surface-2 rounded-sm p-4 border border-border">
                       <div className="flex flex-col items-center gap-1.5">
@@ -414,7 +414,7 @@ export function AccommodationsPage() {
                       </div>
                     </div>
                     <button 
-                      className="px-4 py-3 bg-surface-2 border border-border hover:bg-border text-foreground font-semibold text-xs rounded-sm transition-all flex items-center gap-2 active:scale-95" 
+                      className="ui-pill" 
                       onClick={() => navigate(`/accommodations/${acc.id}`)}
                     >
                       {t('viewDetails')}
@@ -499,7 +499,7 @@ function AccommodationDetailPage({ accommodation, isOwner }: { accommodation: Ac
       <div className="px-4 sm:px-6 lg:px-8">
         <PageHeader backTo="/accommodations" icon={<Home className="shrink-0 text-accent" size={28} />} title={accommodation.title} />
       </div>
-      <div className="overflow-hidden rounded-sm border border-border bg-surface md:flex">
+      <div className="ui-card ui-card--flush md:flex">
         {/* Left Side: Photos — a fixed height here, not flex-1: in a modal, flex-1 could
             expand into the dialog's own max-h-[90vh] viewport clamp, but a normal page
             has no such ceiling to fill, so this needs its own explicit size. */}
@@ -546,7 +546,7 @@ function AccommodationDetailPage({ accommodation, isOwner }: { accommodation: Ac
               <span>{accommodation.location_city}, {accommodation.location_country}</span>
             </div>
             
-            <h2 className="text-lg font-semibold mb-4 text-foreground leading-snug">{accommodation.title}</h2>
+            <p className="ui-row-title">{accommodation.title}</p>
             
             <div className="flex items-baseline gap-2 mb-8">
               <span className="text-2xl font-semibold text-foreground">{accommodation.currency} {accommodation.price}</span>
@@ -585,18 +585,18 @@ function AccommodationDetailPage({ accommodation, isOwner }: { accommodation: Ac
             )}
 
             <div className="mb-8 border-t border-border pt-6">
-              <h4 className="text-sm font-semibold text-muted-foreground mb-4">{t('description')}</h4>
+              <h4 className="ui-section-label">{t('description')}</h4>
               <p className="text-muted-foreground text-sm font-semibold tracking-wide leading-relaxed whitespace-pre-wrap">
                 {accommodation.description}
               </p>
             </div>
 
             <div className="mb-8 border-t border-border pt-6">
-              <h4 className="text-sm font-semibold text-muted-foreground mb-4">{t('amenities')}</h4>
+              <h4 className="ui-section-label">{t('amenities')}</h4>
               <div className="flex flex-wrap gap-2">
                 {accommodation.amenities && accommodation.amenities.length > 0 ? (
                   accommodation.amenities.map((item, idx) => (
-                    <span key={idx} className="px-3 py-1.5 bg-surface-2 border border-border rounded-sm text-xs font-semibold text-muted-foreground">
+                    <span key={idx} className="ui-chip ui-chip--sm">
                       {item}
                     </span>
                   ))
@@ -623,7 +623,7 @@ function AccommodationDetailPage({ accommodation, isOwner }: { accommodation: Ac
 
             <AnimatePresence>
               {isOwner ? (
-                <div className="w-full cursor-not-allowed rounded-sm border border-border bg-surface-2 py-3 text-center text-sm font-semibold text-muted-foreground">
+                <div className="ui-pill w-full cursor-not-allowed">
                   {t('yourListing')}
                 </div>
               ) : showChat ? (
@@ -634,9 +634,9 @@ function AccommodationDetailPage({ accommodation, isOwner }: { accommodation: Ac
                   onSubmit={handleSendMessage}
                   className="space-y-4"
                 >
-                  <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-sm flex gap-3">
-                    <AlertTriangle className="text-amber-500 shrink-0" size={16} />
-                    <p className="text-xs text-amber-500/80 leading-tight font-semibold">
+                  <div className="p-3 bg-accent/10 border border-accent/20 rounded-sm flex gap-3">
+                    <AlertTriangle className="text-accent shrink-0" size={16} />
+                    <p className="text-xs text-accent/80 leading-tight font-semibold">
                       {t('chatWarning')}
                     </p>
                   </div>
@@ -646,7 +646,7 @@ function AccommodationDetailPage({ accommodation, isOwner }: { accommodation: Ac
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       placeholder={t('typeMessage')}
-                      className="w-full bg-surface border border-border rounded-sm py-4 px-4 text-sm font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent resize-none h-32 placeholder-muted-foreground"
+                      className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
                     />
                     <button 
                       type="submit"
@@ -824,33 +824,26 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
         initial={{ opacity: 0, scale: 0.98, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.98, y: 10 }}
-        className="relative w-full max-w-3xl bg-surface-2 border border-border rounded-md overflow-hidden max-h-[90vh] flex flex-col"
+        className="ui-card ui-card--flush relative w-full max-w-3xl max-h-[90vh] flex flex-col"
       >
-        <div className="p-5 border-b border-border flex items-center justify-between bg-surface-2">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-md bg-blue-600/20 flex items-center justify-center">
-              <Plus className="text-blue-500" size={16} />
-            </div>
-            <div>
-              <h2 className="text-base font-semibold tracking-tight text-foreground">{t('postAccommodation')}</h2>
-              <p className="text-xs text-slate-500 font-semibold">{t('accommodationFormDesc') || 'Preencha os detalhes do seu imóvel'}</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="p-2 hover:bg-foreground/10 rounded-md transition-colors text-slate-400">
-            <X size={18} />
+        <header className="ui-bar" style={{ position: 'static', margin: 0 }}>
+          <button type="button" onClick={onClose} className="ui-control" aria-label={t('close')}>
+            <X size={20} />
           </button>
-        </div>
+          <h1>{t('postAccommodation')}</h1>
+          <span className="ui-control-spacer" aria-hidden="true" />
+        </header>
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-8 custom-scrollbar bg-surface-2">
           {/* Basic Info */}
           <div className="space-y-6">
-            <h3 className="text-xs font-semibold tracking-[0.2em] text-blue-500 flex items-center gap-2">
+            <p className="ui-row-title">
               <Info size={14} />
               {t('basicInfo')}
-            </h3>
+            </p>
             <div className="grid grid-cols-1 gap-6">
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('jobTitle') /* Reuse job title or add new */ || t('adTitleLabel')}</label>
+                <label className="ui-field-label ui-field-label--inline block">{t('jobTitle') /* Reuse job title or add new */ || t('adTitleLabel')}</label>
                 <input 
                   required
                   type="text"
@@ -861,7 +854,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('description')}</label>
+                <label className="ui-field-label ui-field-label--inline block">{t('description')}</label>
                 <textarea 
                   required
                   rows={4}
@@ -876,13 +869,13 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
 
           {/* Location & Type */}
           <div className="space-y-6">
-            <h3 className="text-xs font-semibold tracking-[0.2em] text-blue-500 flex items-center gap-2">
+            <p className="ui-row-title">
               <MapPin size={14} />
               {t('locationAndContact')}
-            </h3>
+            </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('country')}</label>
+                <label className="ui-field-label ui-field-label--inline block">{t('country')}</label>
                 <input 
                   required
                   type="text"
@@ -893,7 +886,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('jobLocation')}</label>
+                <label className="ui-field-label ui-field-label--inline block">{t('jobLocation')}</label>
                 <input 
                   required
                   type="text"
@@ -904,7 +897,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('propertyType')}</label>
+                <label className="ui-field-label ui-field-label--inline block">{t('propertyType')}</label>
                 <select 
                   value={formData.property_type}
                   onChange={(e) => setFormData({ ...formData, property_type: e.target.value })}
@@ -918,7 +911,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('rooms')}</label>
+                  <label className="ui-field-label ui-field-label--inline block">{t('rooms')}</label>
                   <input 
                     type="number"
                     min="0"
@@ -928,7 +921,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('bathrooms')}</label>
+                  <label className="ui-field-label ui-field-label--inline block">{t('bathrooms')}</label>
                   <input 
                     type="number"
                     min="0"
@@ -943,14 +936,14 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
 
           {/* Pricing & Contact */}
           <div className="space-y-6">
-            <h3 className="text-xs font-semibold tracking-[0.2em] text-blue-500 flex items-center gap-2">
+            <p className="ui-row-title">
               <DollarSign size={14} />
               {t('price')} & {t('contact')}
-            </h3>
+            </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="flex gap-2">
                 <div className="flex-1">
-                  <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('price')}</label>
+                  <label className="ui-field-label ui-field-label--inline block">{t('price')}</label>
                   <input 
                     required
                     type="number"
@@ -961,7 +954,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   />
                 </div>
                 <div className="flex-1">
-                  <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('securityDeposit')}</label>
+                  <label className="ui-field-label ui-field-label--inline block">{t('securityDeposit')}</label>
                   <input 
                     type="number"
                     value={formData.security_deposit}
@@ -971,7 +964,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   />
                 </div>
                 <div className="w-20">
-                  <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('currency')}</label>
+                  <label className="ui-field-label ui-field-label--inline block">{t('currency')}</label>
                   <select 
                     value={formData.currency}
                     onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
@@ -987,7 +980,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('emailContact')}</label>
+                <label className="ui-field-label ui-field-label--inline block">{t('emailContact')}</label>
                 <input 
                   required
                   type="email"
@@ -998,7 +991,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('phoneContact')}</label>
+                <label className="ui-field-label ui-field-label--inline block">{t('phoneContact')}</label>
                 <input 
                   required
                   type="tel"
@@ -1013,10 +1006,10 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
 
           {/* Image Upload */}
           <div className="space-y-6">
-            <h3 className="text-xs font-semibold tracking-[0.2em] text-blue-500 flex items-center gap-2">
+            <p className="ui-row-title">
               <Camera size={14} />
               {t('accommodationPhotos') || 'Imagens do Alojamento'} (Máx. 5)
-            </h3>
+            </p>
             
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
               {selectedFiles.map((file, index) => (
@@ -1037,9 +1030,9 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
               ))}
               
               {selectedFiles.length < 5 && (
-                <label className="aspect-square bg-border border-2 border-dashed border-border rounded-md flex flex-col items-center justify-center cursor-pointer hover:border-blue-500/50 hover:bg-blue-500/5 transition-all group active:scale-95">
-                  <Plus size={20} className="text-slate-500 group-hover:text-blue-500 transition-colors mb-2" />
-                  <span className="text-xs font-semibold text-slate-500 group-hover:text-foreground transition-colors">{t('add')}</span>
+                <label className="aspect-square rounded-[var(--ui-radius)] border-2 border-dashed border-border bg-surface-2 flex flex-col items-center justify-center cursor-pointer">
+                  <Plus size={20} className="text-muted-foreground group-hover:text-accent transition-colors mb-2" />
+                  <span className="text-xs font-semibold text-muted-foreground group-hover:text-foreground transition-colors">{t('add')}</span>
                   <input 
                     type="file"
                     accept="image/*"
@@ -1054,14 +1047,14 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
 
           {/* Toggles at the end */}
           <div className="space-y-6">
-            <h3 className="text-xs font-semibold tracking-[0.2em] text-blue-500 flex items-center gap-2">
+            <p className="ui-row-title">
               <CheckCircle2 size={14} />
               {t('services')} & {t('rentalContract')}
-            </h3>
+            </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="flex items-center justify-between p-4 bg-border rounded-md border border-border">
                 <div className="flex items-center gap-3">
-                  <CheckCircle2 size={16} className={formData.expenses_included ? "text-blue-500" : "text-slate-500"} />
+                  <CheckCircle2 size={16} className={formData.expenses_included ? "text-accent" : "text-muted-foreground"} />
                   <span className="text-sm font-semibold text-foreground">{t('expensesIncluded')}</span>
                 </div>
                 <button 
@@ -1069,7 +1062,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   onClick={() => setFormData({ ...formData, expenses_included: !formData.expenses_included })}
                   className={cn(
                     "w-10 h-5 rounded-full transition-all relative",
-                    formData.expenses_included ? "bg-blue-600" : "bg-foreground/10"
+                    formData.expenses_included ? "bg-accent" : "bg-foreground/10"
                   )}
                 >
                   <div className={cn(
@@ -1081,7 +1074,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
 
               <div className="flex items-center justify-between p-4 bg-border rounded-md border border-border">
                 <div className="flex items-center gap-3">
-                  <FileText size={16} className={formData.rental_contract ? "text-blue-500" : "text-slate-500"} />
+                  <FileText size={16} className={formData.rental_contract ? "text-accent" : "text-muted-foreground"} />
                   <span className="text-sm font-semibold text-foreground">{t('rentalContract')}</span>
                 </div>
                 <button 
@@ -1089,7 +1082,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   onClick={() => setFormData({ ...formData, rental_contract: !formData.rental_contract })}
                   className={cn(
                     "w-10 h-5 rounded-full transition-all relative",
-                    formData.rental_contract ? "bg-blue-600" : "bg-foreground/10"
+                    formData.rental_contract ? "bg-accent" : "bg-foreground/10"
                   )}
                 >
                   <div className={cn(
@@ -1112,7 +1105,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
             <button 
               type="submit"
               disabled={loading}
-              className="px-8 py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-black rounded-md font-semibold text-sm transition-all flex items-center gap-2"
+              className="ui-pill ui-pill--primary disabled:opacity-50"
             >
               {loading ? <Loader2 className="animate-spin" size={16} /> : <CheckCircle2 size={16} />}
               {t('postAccommodation')}
