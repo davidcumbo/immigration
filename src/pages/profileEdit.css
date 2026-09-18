@@ -3,6 +3,9 @@
    as the same surface. */
 .profile-edit-page {
   --profile-edit-radius: 14px;
+  /* Same 4px gutter the feed gives its cards on a phone (`px-1 sm:px-4`), so the
+     cards sit as close to the screen edge here as a post does there. */
+  --profile-edit-gutter: 4px;
   min-height: 100dvh;
   background: var(--color-background);
   color: var(--color-foreground);
@@ -17,7 +20,7 @@
   width: 100%;
   max-width: 640px;
   margin: 0 auto;
-  padding: max(10px, env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom));
+  padding: max(10px, env(safe-area-inset-top)) var(--profile-edit-gutter) calc(40px + env(safe-area-inset-bottom));
 }
 .profile-edit-bar {
   position: sticky;
@@ -27,8 +30,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 0 -16px 18px;
-  padding: 10px 16px;
+  margin: 0 calc(-1 * var(--profile-edit-gutter)) 18px;
+  padding: 10px var(--profile-edit-gutter);
   background: var(--color-background);
 }
 .profile-edit-bar h1 {
@@ -262,6 +265,9 @@
 #root .profile-edit-page :is(button, input, textarea, select):focus-visible {
   outline: 2px solid #1d9bf0;
   outline-offset: 3px;
+}
+@media (min-width: 640px) {
+  .profile-edit-page { --profile-edit-gutter: 16px; }
 }
 @media (max-width: 380px) {
   .profile-edit-field { grid-template-columns: minmax(0, 1fr); gap: 2px; }
