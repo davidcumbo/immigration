@@ -59,6 +59,14 @@
 @media (min-width: 768px) {
   .ui-bar--desktop { display: flex; }
 }
+/* On a phone the Navbar draws its own back+title strip above the page. The reference
+   screen has nothing above its bar, so on a page that renders this bar the whole
+   navbar stands down and `main` gives back the height reserved for it — otherwise the
+   page shows either two headers or one that is not the editor's. */
+@media (max-width: 767px) {
+  #root:has(main .ui-bar:not(.ui-bar--desktop)) .site-navbar { display: none; }
+  #root:has(main .ui-bar:not(.ui-bar--desktop)) main { padding-top: 0; }
+}
 .ui-bar-side {
   flex: 0 0 auto;
   min-width: 38px;

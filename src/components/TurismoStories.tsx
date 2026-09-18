@@ -451,7 +451,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
           <p className="text-muted-foreground text-sm font-semibold">{t('errorLoadingTourismPosts')}</p>
           <button 
             onClick={() => queryClient.invalidateQueries({ queryKey: ['turismo-posts'] })}
-            className="mt-4 px-4 py-2 bg-surface border border-border text-accent text-sm font-semibold rounded-sm hover:bg-surface-2 transition-colors"
+            className="ui-pill mt-4"
           >
             {t('tryAgain')}
           </button>
@@ -464,11 +464,11 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
           <p className="text-sm text-muted-foreground font-semibold opacity-85">{t('noPostsYet')}</p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-4 bg-transparent p-4">
+        <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-4">
           {posts.map((post: any) => (
             <div 
               key={post.id} 
-              className="aspect-square w-full overflow-hidden relative group cursor-pointer bg-surface border border-border hover:border-accent/30 rounded-sm transition-all"
+              className="ui-card ui-card--flush aspect-square w-full relative group cursor-pointer hover:border-accent/30 transition-all"
               onClick={() => handlePostSelect(post)}
             >
               <img
@@ -500,7 +500,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
               {currentUserId === post.user_id && (
                 <button 
                   onClick={(e) => handleDelete(post.id, e)}
-                  className="absolute top-2 right-2 p-1.5 bg-surface/90 text-accent rounded-sm border border-border opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                  className="ui-control absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity z-10"
                 >
                   <Trash2 size={12} />
                 </button>
@@ -774,7 +774,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
               initial={{ scale: 0.95, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, y: 20 }}
-              className="bg-surface border border-border rounded-sm p-6 max-w-xs w-full text-left"
+              className="ui-card ui-card--flush p-6 max-w-xs w-full text-left"
             >
               <div className={cn(
                 "w-12 h-12 rounded-sm mb-4 flex items-center justify-center border",

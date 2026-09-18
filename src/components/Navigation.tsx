@@ -139,7 +139,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
       // 0 in ordinary browser tabs and on non-notched devices, so this is a no-op
       // there — see index.html's viewport-fit=cover, which is what makes env()
       // resolve to anything but 0 in the first place.
-      "fixed top-0 left-0 right-0 h-[calc(2rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] bg-surface dark:bg-background border-b border-border dark:border-transparent z-50 flex items-center px-4 gap-4 transition-transform duration-300",
+      "site-navbar fixed top-0 left-0 right-0 h-[calc(2rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] bg-surface dark:bg-background border-b border-border dark:border-transparent z-50 flex items-center px-4 gap-4 transition-transform duration-300",
       // `max-md:` scopes the hide/show to mobile only — at `md` and up this class
       // never applies, so isNavVisible has no visual effect there and the header
       // stays put like before.
@@ -158,8 +158,11 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
 
       {/* Mobile-only internal-page header: back arrow + current page name.
           Replaces the Home logo/icons bar on every route except "/". */}
+      {/* `mobile-page-header`: surface.css hides this strip on a page that draws the
+          shared bar itself, so a phone never shows two headers or a header that
+          differs from /profile/edit's. */}
       {!isHome && (
-        <div className="flex md:hidden items-center gap-3 flex-1 min-w-0">
+        <div className="mobile-page-header flex md:hidden items-center gap-3 flex-1 min-w-0">
           <button
             type="button"
             onClick={handleBack}

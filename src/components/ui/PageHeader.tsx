@@ -26,7 +26,13 @@ interface PageHeaderProps {
  * has one control per side, and a third mark next to the title is what made the
  * old header read as a different screen from the editor.
  */
-export function PageHeader({ title, subtitle, backTo, onBack, right, className, showOnMobile = false, suppressMobileRightContainer = false }: PageHeaderProps) {
+/**
+ * `showOnMobile` defaults to true: the reference screen draws its bar at every width,
+ * and a page that hid it fell back to the Navbar's own back+title strip on a phone —
+ * which is a different header, so the page stopped matching the editor exactly there.
+ * The strip hides itself when this bar is present (see surface.css).
+ */
+export function PageHeader({ title, subtitle, backTo, onBack, right, className, showOnMobile = true, suppressMobileRightContainer = false }: PageHeaderProps) {
   const control = 'ui-control';
 
   return (

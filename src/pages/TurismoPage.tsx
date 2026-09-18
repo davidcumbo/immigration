@@ -34,8 +34,12 @@ export function TurismoPage() {
   }
 
   return (
-    <div className="ui-page min-h-screen bg-background pb-24 sm:pb-28">
-      <div className="relative z-10 mx-auto max-w-7xl px-3 sm:px-5 lg:px-8">
+    <div className="ui-page">
+      {/* Laid out exactly as /profile/edit: the bar (a round control, the title, a
+          round control's worth of space), then the switch between the page's two
+          views centred under it, then the content. The editor puts no subtitle in
+          its bar and neither does this. */}
+      <div className="ui-shell ui-shell--wide">
         <PageHeader
           backTo={hasActiveJourney ? undefined : '/'}
           onBack={() => {
@@ -43,44 +47,41 @@ export function TurismoPage() {
             setHasActiveJourney(false);
           }}
           title={t('turismo')}
-          subtitle={t('tourismExperiencesTitle')}
-          right={(
-            <div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:justify-end">
-              {/* Same switch the editor uses for Avatar|Cartaz: two views of one page. */}
-              {!hasActiveJourney && (
-                <UiSegmented<'journeys' | 'stories'>
-                  options={['journeys', 'stories']}
-                  value={activeTab}
-                  onChange={setActiveTab}
-                  renderLabel={(tab) => (tab === 'journeys' ? t('journeysTab') : t('storiesTab'))}
-                />
-              )}
-
-              {activeTab === 'stories' && (
-                <button type="button" onClick={() => setIsPosting(true)} className="ui-pill ui-pill--primary">
-                  <Plus size={15} strokeWidth={2.5} /> {t('newPostBtn')}
-                </button>
-              )}
-            </div>
-          )}
+          right={activeTab === 'stories' ? (
+            <button
+              type="button"
+              onClick={() => setIsPosting(true)}
+              className="ui-control ui-control--primary"
+              aria-label={t('newPostBtn')}
+            >
+              <Plus size={20} strokeWidth={2.5} />
+            </button>
+          ) : undefined}
         />
-      </div>
 
-      <div className="mx-auto max-w-7xl px-3 sm:px-5 lg:px-8">
-        <div className="pb-10 pt-3 sm:pt-5">
-          {activeTab === 'stories' ? (
-            <TurismoStories 
-              isPostingExternal={isPosting} 
-              onClosePosting={() => setIsPosting(false)} 
+        {!hasActiveJourney && (
+          <div className="mb-4 flex justify-center">
+            <UiSegmented<'journeys' | 'stories'>
+              options={['journeys', 'stories']}
+              value={activeTab}
+              onChange={setActiveTab}
+              renderLabel={(tab) => (tab === 'journeys' ? t('journeysTab') : t('storiesTab'))}
             />
-          ) : (
-            <TurismoJourneyList 
-              onActiveJourneyChange={setHasActiveJourney} 
-              activeJourney={activeJourney}
-              setActiveJourney={setActiveJourney}
-            />
-          )}
-        </div>
+          </div>
+        )}
+
+        {activeTab === 'stories' ? (
+          <TurismoStories
+            isPostingExternal={isPosting}
+            onClosePosting={() => setIsPosting(false)}
+          />
+        ) : (
+          <TurismoJourneyList
+            onActiveJourneyChange={setHasActiveJourney}
+            activeJourney={activeJourney}
+            setActiveJourney={setActiveJourney}
+          />
+        )}
       </div>
     </div>
   );
