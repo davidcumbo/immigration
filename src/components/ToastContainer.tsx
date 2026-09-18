@@ -25,8 +25,8 @@ const ToastItem: React.FC<{ toast: Toast; onRemove: () => void }> = ({ toast, on
   const icons = {
     success: <CheckCircle2 className="text-accent" size={20} />,
     error: <AlertCircle className="text-accent" size={20} />,
-    info: <Info className="text-blue-500" size={20} />,
-    warning: <AlertTriangle className="text-amber-500" size={20} />,
+    info: <Info className="text-accent" size={20} />,
+    warning: <AlertTriangle className="text-foreground" size={20} />,
   };
 
   const bgColors = {

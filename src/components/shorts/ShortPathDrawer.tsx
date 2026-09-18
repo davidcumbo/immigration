@@ -220,11 +220,13 @@ export function ShortPathDrawer({
             {/* Title block. Icon + name + optional stage labels — mirrors ContextualPathCard
                 so a reader who saw it on a long video recognises the shape here. */}
             <div className="flex items-start gap-3">
-              <span aria-hidden="true" className="text-2xl leading-none mt-0.5 shrink-0">
-                {activePath.icon || '🧭'}
-              </span>
+              {activePath.icon && (
+                <span aria-hidden="true" className="text-2xl leading-none mt-0.5 shrink-0">
+                  {activePath.icon}
+                </span>
+              )}
               <div className="min-w-0 flex-1">
-                <h2 id="short-path-title" className="text-base font-semibold text-foreground leading-snug">
+                <h2 id="short-path-title" className="ui-section-label">
                   {title}
                 </h2>
                 {stageLabels.length > 0 && (
@@ -251,7 +253,7 @@ export function ShortPathDrawer({
               onClick={() =>
                 recordPathSignal({ type: 'path_contextual_open', pathId: activePath.id }, 'shorts')
               }
-              className="mt-5 w-full flex items-center justify-center gap-2 px-4 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+              className="ui-pill ui-pill--primary ui-pill--keep-label mt-5 w-full font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
             >
               {t('pathsExplorePath') || 'Explorar'}
             </Link>
@@ -261,7 +263,7 @@ export function ShortPathDrawer({
                 report surface='shorts' consistently. */}
             {actions.length > 0 && (
               <div className="mt-6">
-                <h3 className="text-xs font-bold text-muted-foreground mb-3">
+                <h3 className="ui-section-label">
                   {t('pathsTakeAction') || 'Passar à ação'}
                 </h3>
                 <div className="grid grid-cols-2 gap-2">
@@ -279,7 +281,7 @@ export function ShortPathDrawer({
                           'shorts',
                         );
                       }}
-                      className="flex items-center justify-center gap-1.5 px-3 py-2.5 bg-surface-2 border border-border font-semibold text-xs text-foreground rounded-sm transition-all active:scale-95 hover:border-accent/30"
+                      className="ui-pill ui-pill--keep-label text-foreground rounded-sm transition-all active:scale-95 hover:border-accent/30"
                     >
                       <span aria-hidden="true">{action.icon}</span>
                       <span className="truncate">{t(action.labelKey) || action.key}</span>

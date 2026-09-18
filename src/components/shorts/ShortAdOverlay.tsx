@@ -93,7 +93,7 @@ export function ShortAdOverlay({ ad, isActive }: ShortAdOverlayProps) {
             {/* Rendered as text, never as HTML — same rule the caption follows. */}
             <span className="block truncate text-xs font-semibold text-white sm:text-sm">{title}</span>
             {subtitle && (
-              <span className="mt-0.5 block truncate text-[11px] font-semibold text-white/70 sm:text-xs">
+              <span className="mt-0.5 block truncate text-xs font-semibold text-white/70 sm:text-xs">
                 {subtitle}
               </span>
             )}

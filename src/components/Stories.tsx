@@ -531,7 +531,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                                     setSelectedPublicity(null);
                                     navigate(`/profile/${item.publicId}`);
                                   }}
-                                  className="flex-1 flex items-center justify-center gap-2 text-sm font-semibold text-white bg-zinc-800/80 backdrop-blur-md p-3 rounded-sm border border-white/5"
+                                  className="ui-pill ui-pill--keep-label flex-1 border-white/20 bg-black/50 text-white backdrop-blur-md"
                                 >
                                   <User size={14} className="text-accent" /> {item.publicId}
                                 </button>
@@ -552,7 +552,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
               {/* Static Controls (Top) */}
               <div className="absolute top-6 left-6 right-6 z-20 flex items-center justify-between pointer-events-none">
                 <div className="bg-black/20 backdrop-blur-md px-4 py-2 rounded-full border border-white/10 pointer-events-auto">
-                   <h2 className="text-foreground text-xs font-semibold tracking-[0.2em]">{t('publicity')}</h2>
+                   <h2 className="ui-section-label">{t('publicity')}</h2>
                 </div>
                 <button 
                   onClick={() => setSelectedPublicity(null)} 
@@ -592,10 +592,10 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="bg-surface border border-border rounded-sm w-full max-w-md overflow-hidden"
+              className="ui-card ui-card--flush w-full max-w-md"
             >
               <div className="p-4 border-b border-border flex items-center justify-between">
-                <h3 className="text-base font-semibold text-foreground">{t('postPublicity')}</h3>
+                <h3 className="ui-section-label">{t('postPublicity')}</h3>
                 <button onClick={() => setIsPosting(false)} className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground">
                   <X size={20} />
                 </button>
@@ -620,9 +620,9 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
 
                     <div className="space-y-4">
                       <div className="space-y-2">
-                        <label className="text-sm font-semibold text-muted-foreground ml-1">{t('targetScreen')}</label>
+                        <label className="ui-field-label ml-1">{t('targetScreen')}</label>
                         <select
-                          className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm font-semibold text-foreground appearance-none"
+                          className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors text-[15px] font-medium text-foreground appearance-none"
                           value={newPublicityScreen}
                           onChange={(e) => setNewPublicityScreen(e.target.value)}
                         >
@@ -634,21 +634,21 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                       </div>
 
                       <div className="space-y-2">
-                        <label className="text-sm font-semibold text-muted-foreground ml-1">{t('shortDescription')}</label>
+                        <label className="ui-field-label ml-1">{t('shortDescription')}</label>
                         <textarea
                           placeholder={t('descriptionPlaceholder')}
-                          className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm font-semibold text-foreground min-h-[80px] resize-none"
+                          className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors text-[15px] font-medium text-foreground min-h-[80px] resize-none"
                           value={newPublicityDescription}
                           onChange={(e) => setNewPublicityDescription(e.target.value)}
                         />
                       </div>
 
                       <div className="space-y-2">
-                        <label className="text-sm font-semibold text-muted-foreground ml-1">{t('contact')}</label>
+                        <label className="ui-field-label ml-1">{t('contact')}</label>
                         <input
                           type="text"
                           placeholder={t('contactPlaceholder')}
-                          className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm font-semibold text-foreground"
+                          className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors text-[15px] font-medium text-foreground"
                           value={newPublicityContact}
                           onChange={(e) => setNewPublicityContact(e.target.value)}
                         />
@@ -656,21 +656,21 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
 
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
-                          <label className="text-sm font-semibold text-muted-foreground ml-1">{t('link')}</label>
+                          <label className="ui-field-label ml-1">{t('link')}</label>
                           <input
                             type="text"
                             placeholder="https://..."
-                            className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm font-semibold text-foreground"
+                            className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors text-[15px] font-medium text-foreground"
                             value={newPublicityLink}
                             onChange={(e) => setNewPublicityLink(e.target.value)}
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-sm font-semibold text-muted-foreground ml-1">{t('publicId')}</label>
+                          <label className="ui-field-label ml-1">{t('publicId')}</label>
                           <input
                             type="text"
                             placeholder="EDX-USR-..."
-                            className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm font-semibold text-foreground"
+                            className="w-full px-4 py-3 bg-surface-2 rounded-[14px] focus:outline-none transition-colors text-[15px] font-medium text-foreground"
                             value={newPublicityPublicId}
                             onChange={(e) => setNewPublicityPublicId(e.target.value)}
                           />
@@ -690,12 +690,12 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                     </div>
 
                     <div className="grid grid-cols-2 gap-4 w-full">
-                      <label className="flex flex-col items-center gap-3 p-4 bg-surface-2 border border-border rounded-sm hover:border-accent/30 transition-all cursor-pointer">
+                      <label className="ui-card ui-card--flush ui-card--padded flex flex-col items-center gap-3 bg-surface-2 hover:border-accent/30 transition-all cursor-pointer">
                         <Camera className="text-accent" />
                         <span className="text-xs font-bold text-foreground">{t('photo')}</span>
                         <input type="file" accept="image/*" className="hidden" onChange={handleFileSelect} />
                       </label>
-                      <label className="flex flex-col items-center gap-3 p-4 bg-surface-2 border border-border rounded-sm hover:border-accent/30 transition-all cursor-pointer">
+                      <label className="ui-card ui-card--flush ui-card--padded flex flex-col items-center gap-3 bg-surface-2 hover:border-accent/30 transition-all cursor-pointer">
                         <Video className="text-accent" />
                         <span className="text-xs font-bold text-foreground">{t('video')}</span>
                         <input type="file" accept="video/*" className="hidden" onChange={handleFileSelect} />
@@ -719,7 +719,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                 <button
                   onClick={handlePost}
                   disabled={!newPublicityMedia || isUploading}
-                  className="flex items-center justify-center gap-2 px-6 py-2 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="ui-pill ui-pill--primary ui-pill--keep-label disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isUploading ? (
                     <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />

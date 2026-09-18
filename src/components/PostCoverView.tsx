@@ -96,9 +96,9 @@ export const PostCoverView: React.FC<{
       >
         <div className={cn("max-h-full overflow-hidden", textAlignClass(textAlign))}>
           {title && (
-            <h3 className="text-white text-xl md:text-2xl font-bold leading-[1.05] tracking-tight mb-1 drop-shadow-sm line-clamp-2">
+            <p className="ui-row-title text-white text-xl md:text-2xl font-semibold leading-[1.05] mb-1 drop-shadow-sm line-clamp-2">
               {title}
-            </h3>
+            </p>
           )}
           {contentHtml && (
             <div

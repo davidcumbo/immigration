@@ -110,7 +110,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
   const groupLabelClass = 'hidden sm:block px-1 text-[9px] leading-none font-bold uppercase tracking-[0.12em] text-muted-foreground';
 
   return (
-    <div className="relative flex flex-nowrap items-end gap-1 sm:gap-1.5 p-1.5 sm:p-2 bg-surface-2 border border-border rounded-md overflow-x-auto scrollbar-hide">
+    <div className="relative flex flex-nowrap items-end gap-1 sm:gap-1.5 p-1.5 sm:p-2 bg-surface-2 rounded-[14px] overflow-x-auto scrollbar-hide">
       <div className="shrink-0 space-y-1">
         <span className={groupLabelClass}>{t('editorHistory')}</span>
         <div className="flex items-center gap-0.5">
@@ -184,7 +184,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
           <div
             ref={tablePopoverRef}
             style={{ top: tablePopoverPos.top, left: Math.min(tablePopoverPos.left, window.innerWidth - 224 - 8) }}
-            className="fixed p-3 bg-surface border border-border rounded-md z-[120] w-56 shadow-xl shadow-black/30"
+            className="ui-card ui-card--flush ui-card--padded fixed z-[120] w-56 shadow-xl shadow-black/30"
           >
             <div className="flex items-center justify-between gap-3 mb-3">
               <p className="text-xs font-bold text-foreground">{t('insertTable')}</p>
@@ -211,7 +211,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
                 );
               })}
             </div>
-            <p className="mt-2 text-[10px] text-muted-foreground">{t('tableSize')}</p>
+            <p className="mt-2 text-xs text-muted-foreground">{t('tableSize')}</p>
           </div>,
           document.body
         )}
@@ -305,7 +305,7 @@ export function RichTextEditor({
 
   return (
     <div
-      className="relative border border-border rounded-sm overflow-hidden bg-surface"
+      className="ui-card ui-card--flush relative"
       style={surfaceStyle}
     >
       {!hideToolbar && <RichTextToolbar editor={editor} />}

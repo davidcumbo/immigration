@@ -170,7 +170,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
           Mobile-first: a horizontal strip of tabs above the editor, so the
           editing surface keeps the full width of a phone. From md up it
           becomes the vertical sidebar. */}
-      <div className="w-full md:w-60 shrink-0 md:bg-surface-2 md:border md:border-border md:rounded-md md:p-3 md:self-start">
+      <div className="w-full md:w-60 shrink-0 md:bg-surface-2 md:rounded-[14px] md:p-3 md:self-start">
         <div className="flex items-center justify-between mb-2">
           <p className="text-xs font-bold text-muted-foreground">
             {t('slidesPlural') || 'Slides'}
@@ -240,7 +240,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                       if (e.key === 'Enter' || e.key === 'Escape') setRenamingKey(null);
                     }}
                     placeholder={`${t('slideSingular') || 'Slide'} ${index + 1}`}
-                    className="w-28 md:flex-1 md:w-auto min-w-0 bg-background border border-border rounded-sm px-1.5 py-1 text-sm font-semibold text-foreground outline-none focus:border-accent"
+                    className="w-28 md:flex-1 md:w-auto min-w-0 bg-background rounded-[14px] px-1.5 py-1 text-[13px] font-medium text-foreground outline-none focus:border-accent"
                   />
                 ) : (
                   <button
@@ -314,10 +314,10 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
         {activeSlide ? (
           <>
           <div className="flex items-center justify-between gap-3 mb-2 px-1">
-            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">
               {t('slideSingular') || 'Slide'} {activeIndex + 1}
             </p>
-            <span className="text-[10px] font-bold tabular-nums text-muted-foreground">
+            <span className="text-xs font-bold tabular-nums text-muted-foreground">
               {textLength}/{SLIDE_LENGTH_HINT}
             </span>
           </div>
@@ -363,14 +363,14 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
           {/* One compact toolbar instead of two stacked boxes: alignment on top,
               colour beneath, sharing a single border/background so the panel
               reads as one control strip, not a pile of separate cards. */}
-          <div className="mt-3 p-2.5 bg-surface-2 border border-border rounded-md space-y-2">
+          <div className="mt-3 p-2.5 bg-surface-2 rounded-[14px] space-y-2">
             {/* Alignment — horizontal text-align and where the block sits in the
                 slide (top/center/bottom). New slides always start centered. */}
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="hidden sm:inline text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground shrink-0">
+              <span className="hidden sm:inline text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground shrink-0">
                 {t('editorAlignment')}
               </span>
-              <div className="flex items-center gap-1 p-0.5 bg-surface border border-border rounded-sm">
+              <div className="ui-segmented flex items-center gap-1">
                 {([
                   ['left', AlignLeft] as [TextAlign, typeof AlignLeft],
                   ['center', AlignCenter] as [TextAlign, typeof AlignCenter],
@@ -391,7 +391,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                   </button>
                 ))}
               </div>
-              <div className="flex items-center gap-1 p-0.5 bg-surface border border-border rounded-sm">
+              <div className="ui-segmented flex items-center gap-1">
                 {([
                   ['top', AlignVerticalJustifyStart] as [VerticalAlign, typeof AlignVerticalJustifyStart],
                   ['center', AlignVerticalJustifyCenter] as [VerticalAlign, typeof AlignVerticalJustifyCenter],
@@ -418,7 +418,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                 horizontally on a phone rather than wrapping into a tall block. */}
             <div className="flex items-center gap-2 pt-2 border-t border-border">
             <Palette size={14} className="text-muted-foreground shrink-0" />
-            <span className="hidden lg:block text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground shrink-0">
+            <span className="hidden lg:block text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground shrink-0">
               {t('editorColors')}
             </span>
 

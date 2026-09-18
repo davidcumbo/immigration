@@ -331,7 +331,7 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
             role="dialog"
             aria-modal="true"
             aria-label={t('postOnTurismo')}
-            className="flex max-h-[100dvh] w-full max-w-md flex-col overflow-hidden rounded-t-sm border border-b-0 border-border bg-surface text-left sm:max-h-[calc(100dvh-2rem)] sm:rounded-sm sm:border-b"
+            className="ui-card ui-card--flush flex max-h-[100dvh] w-full max-w-md flex-col rounded-t-[14px] text-left sm:max-h-[calc(100dvh-2rem)] sm:rounded-sm sm:border-b"
           >
             <div className="grid min-h-12 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-surface px-3 py-2 sm:min-h-14 sm:px-4">
               <button
@@ -344,7 +344,7 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
                 <X size={16} className="sm:hidden" />
                 <span className="hidden sm:inline">{t('cancel')}</span>
               </button>
-              <h3 className="min-w-0 truncate text-center text-sm font-bold text-foreground">
+              <h3 className="ui-section-label min-w-0 truncate text-center">
                 {t('postOnTurismo')}
               </h3>
               <button
@@ -361,7 +361,7 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
                   if (file) uploadMutation.mutate({ kind: 'media', file, description, isVideo });
                 }}
                 disabled={(mode === 'poll' ? !isPollDraftValid(pollDraft) : mode === 'text' ? !text.trim() : !media) || busy}
-                className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-sm border border-accent/20 bg-cta px-2.5 text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:opacity-30 sm:px-3"
+                className="ui-pill ui-pill--primary ui-pill--keep-label whitespace-nowrap text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:opacity-30 sm:px-3"
               >
                 {busy && <Loader2 size={12} className="animate-spin" />}
                 <span>{t('postNow')}</span>
@@ -411,7 +411,7 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
                     {!busy && (
                       <button
                         onClick={() => { releasePreview(); setMedia(null); setFile(null); setIsVideo(false); }}
-                        className="absolute top-3 right-3 p-2 bg-surface/80 border border-border backdrop-blur-md rounded-sm text-muted-foreground hover:text-foreground transition-colors"
+                        className="ui-control absolute top-3 right-3 backdrop-blur-md hover:text-foreground transition-colors"
                       >
                         <X size={14} />
                       </button>
@@ -436,11 +436,11 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
                   )}
 
                   <div className="space-y-1.5">
-                    <label className="text-sm font-semibold text-muted-foreground ml-1">{t('whereIsThisPlace') || 'Onde é este lugar?'}</label>
+                    <label className="ui-field-label ml-1">{t('whereIsThisPlace') || 'Onde é este lugar?'}</label>
                     <textarea
                       placeholder={t('whereIsThisPlace')}
                       disabled={busy}
-                      className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-accent/50 focus:border-accent/50 focus:ring-0 transition-all font-semibold min-h-[100px] resize-none disabled:opacity-60"
+                      className="w-full bg-surface rounded-[14px] p-3.5 text-[15px] text-foreground placeholder-muted-foreground/50 outline-accent/50 focus:border-accent/50 focus:ring-0 transition-all font-semibold min-h-[100px] resize-none disabled:opacity-60"
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                     />
@@ -497,7 +497,7 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
                     />
                     <span
                       aria-hidden
-                      className="pointer-events-none absolute bottom-2 right-3 text-[10px] font-bold"
+                      className="pointer-events-none absolute bottom-2 right-3 text-xs font-bold"
                       style={{ color: canvasEntry?.textTheme === 'dark' ? '#111111' : '#FFFFFF', opacity: 0.7 }}
                     >
                       {text.length}/{STORY_TEXT_MAX_LENGTH}
@@ -508,7 +508,7 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
                     type="button"
                     disabled={busy}
                     onClick={() => setShowCanvasPicker(true)}
-                    className="flex w-full items-center justify-center gap-2 rounded-sm border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-surface-2 disabled:opacity-50"
+                    className="ui-pill ui-pill--keep-label w-full text-foreground transition-colors hover:bg-surface-2 disabled:opacity-50"
                   >
                     {t('storyTextBackground') || 'Fundo'}
                   </button>
@@ -540,14 +540,14 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
                     <Camera size={22} />
                   </div>
                   <div className="max-w-xs">
-                    <h4 className="mb-1 text-sm font-bold text-foreground">{t('shareYourMoment')}</h4>
+                    <p className="ui-row-title mb-1">{t('shareYourMoment')}</p>
                     <p className="text-xs font-medium leading-relaxed text-muted-foreground">{t('photoVisible48h')}</p>
-                    <p className="mt-0.5 text-[11px] font-medium leading-relaxed text-muted-foreground/80">
+                    <p className="mt-0.5 text-xs font-medium leading-relaxed text-muted-foreground/80">
                       {t('storyVideoHint')}
                     </p>
                   </div>
                   <div className="flex w-full max-w-xs flex-col gap-2">
-                    <label className="flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-sm border border-accent/20 bg-cta px-3 text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] active:scale-[0.99]">
+                    <label className="ui-pill ui-pill--primary ui-pill--keep-label w-full cursor-pointer text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] active:scale-[0.99]">
                       <Plus size={13} />
                       <span>{t('selectPhotoOrVideo')}</span>
                       <input
@@ -560,7 +560,7 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
                     <button
                       type="button"
                       onClick={() => { setError(null); setMode('text'); }}
-                      className="flex h-10 w-full items-center justify-center gap-2 rounded-sm border border-border bg-surface px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface-2 active:scale-[0.99]"
+                      className="ui-pill ui-pill--keep-label w-full text-foreground transition-colors hover:bg-surface-2 active:scale-[0.99]"
                     >
                       <Type size={13} />
                       <span>{t('storyWriteText')}</span>
@@ -568,7 +568,7 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
                     <button
                       type="button"
                       onClick={() => { setError(null); setMode('poll'); }}
-                      className="flex h-10 w-full items-center justify-center gap-2 rounded-sm border border-border bg-surface px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface-2 active:scale-[0.99]"
+                      className="ui-pill ui-pill--keep-label w-full text-foreground transition-colors hover:bg-surface-2 active:scale-[0.99]"
                     >
                       <BarChart3 size={13} />
                       <span>{t('storyCreatePoll') || 'Criar sondagem'}</span>

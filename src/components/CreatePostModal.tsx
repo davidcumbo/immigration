@@ -363,7 +363,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
       <motion.div
         initial={{ opacity: 0, scale: 0.98, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        className="bg-surface border-0 sm:border border-border sm:rounded-md w-full max-w-5xl flex flex-col h-full sm:h-auto sm:max-h-[94vh] overflow-hidden shadow-2xl shadow-black/40"
+        className="ui-card ui-card--flush w-full max-w-5xl flex flex-col h-full sm:h-auto sm:max-h-[94vh] overflow-hidden shadow-2xl shadow-black/40"
       >
         {/* Word-style composer header: identity and document state stay
             separate from the ribbon, so every tool remains easy to scan.
@@ -379,7 +379,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                 <Avatar src={avatarUrl} className="w-full h-full" />
               </div>
               <div className="min-w-0">
-                <h3 className="text-base font-bold text-foreground truncate">
+                <h3 className="ui-section-label truncate">
                   {editingPostId ? (t('editingPostBanner') || 'A editar publicação') : t('createPost')}
                 </h3>
                 <p className="hidden sm:block text-xs text-muted-foreground truncate">
@@ -411,20 +411,20 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
               {postType === 'video' && (
                 <div className="space-y-3">
                   <div>
-                    <label className="mb-1.5 flex items-center gap-1 text-sm font-semibold text-muted-foreground">
+                    <label className="ui-field-label mb-1.5 flex items-center gap-1">
                       {t('postTitlePlaceholder')}
                       <span className="text-danger">*</span>
                     </label>
                     <input
                       type="text"
                       placeholder={t('postTitlePlaceholder')}
-                      className="w-full bg-surface-2 border border-border rounded-sm px-3 sm:px-4 py-1.5 sm:py-2.5 text-sm sm:text-base font-bold text-foreground focus:border-accent outline-none transition-all placeholder:font-normal placeholder:text-muted-foreground/50"
+                      className="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 text-[15px] font-medium text-foreground focus:border-accent outline-none transition-all placeholder:font-normal placeholder:text-muted-foreground/50"
                       value={newPostTitle}
                       onChange={(e) => setNewPostTitle(e.target.value)}
                     />
                   </div>
                   <div>
-                    <label className="mb-1.5 flex items-center gap-1 text-sm font-semibold text-muted-foreground">
+                    <label className="ui-field-label mb-1.5 flex items-center gap-1">
                       {t('youtubeLinkPlaceholder')}
                       <span className="text-danger">*</span>
                     </label>
@@ -433,7 +433,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                       placeholder={t('youtubeLinkPlaceholder')}
                       value={newPostVideoUrl}
                       onChange={(e) => setNewPostVideoUrl(e.target.value)}
-                      className="w-full bg-surface-2 border border-border rounded-sm px-3 sm:px-4 py-1.5 sm:py-2.5 text-sm text-foreground focus:border-accent outline-none transition-all"
+                      className="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 text-[15px] text-foreground outline-none transition-all"
                     />
                   </div>
                 </div>
@@ -453,7 +453,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                       and picking one is optional, so it stays out of the way
                       until the author actually wants it instead of always
                       claiming a few hundred pixels of the composer. */}
-                  <div className="bg-surface-2 rounded-sm border border-border overflow-hidden">
+                  <div className="ui-card ui-card--flush bg-surface-2">
                     <button
                       type="button"
                       onClick={() => setShowGroupsPanel((open) => !open)}
@@ -463,7 +463,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                       <span className="flex items-center gap-2 min-w-0 text-sm font-semibold text-muted-foreground">
                         {t('selectGroups')}
                         {selectedGroupIds.length > 0 && (
-                          <span className="shrink-0 px-1.5 py-0.5 rounded-sm bg-accent/10 text-accent text-xs font-bold">
+                          <span className="ui-chip ui-chip--sm ui-chip--accent shrink-0">
                             {selectedGroupIds.length}
                           </span>
                         )}
@@ -476,7 +476,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
 
                     {showGroupsPanel && (
                       <div className="px-2.5 sm:px-4 pb-2.5 sm:pb-4">
-                        <div className="flex items-center gap-2 bg-surface rounded-sm px-3 py-1 border border-border mb-3 sm:mb-4">
+                        <div className="ui-card ui-card--flush flex items-center gap-2 px-3 py-1 mb-3 sm:mb-4">
                           <Search size={14} className="text-muted-foreground shrink-0" />
                           <input
                             type="text"
@@ -528,7 +528,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                     )}
                   </div>
 
-                  <div className="bg-surface-2 rounded-sm border border-border p-2.5 sm:p-4">
+                  <div className="ui-card ui-card--flush ui-card--padded bg-surface-2">
                     <p className="text-sm font-semibold text-muted-foreground mb-2">{t('descriptionOptional')}</p>
                     <RichTextEditor
                       content={newPostContent}
@@ -582,7 +582,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                     <span className="hidden sm:inline">{t('photo')}</span>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-0.5 sm:gap-1 p-0.5 bg-surface-2 border border-border rounded-sm shrink-0">
+                  <div className="ui-segmented flex items-center gap-1 shrink-0">
                     <button
                       onClick={() => setPostType('image')}
                       title={t('photo')}
@@ -628,7 +628,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                     (postType === 'video' && (!newPostTitle.trim() || !newPostVideoUrl.trim())) ||
                     (postType === 'poll' && !isPollDraftValid(pollDraft))
                   }
-                  className="shrink-0 px-4 sm:px-6 py-1.5 sm:py-2 bg-cta text-cta-foreground border border-cta font-bold rounded-sm hover:bg-[#1a8cd8] transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
+                  className="ui-pill ui-pill--primary ui-pill--keep-label shrink-0 hover:bg-[#1a8cd8] transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
                 >
                   {createPostMutation.isPending || createPollPostMutation.isPending
                     ? t('posting')

@@ -14,7 +14,7 @@ export function Skeleton({ className, ...props }: SkeletonProps) {
 
 export function PostSkeleton() {
   return (
-    <article data-static-shell="post-card" aria-busy="true" className="bg-surface border border-border rounded-sm p-4 space-y-4">
+    <article data-static-shell="post-card" aria-busy="true" className="ui-card ui-card--flush ui-card--padded space-y-4">
       <div className="flex items-center gap-3">
         <Skeleton className="h-10 w-10 rounded-full" />
         <div className="min-w-0 flex-1 space-y-2">
@@ -25,9 +25,9 @@ export function PostSkeleton() {
       </div>
       <Skeleton className="h-40 w-full rounded-sm" />
       <div className="flex items-center justify-around border-t border-border pt-2" aria-label="Ações da publicação">
-        <button type="button" disabled className="flex min-h-9 items-center gap-2 px-3 text-sm font-semibold text-muted-foreground"><Heart size={18} />Curtir</button>
-        <button type="button" disabled className="flex min-h-9 items-center gap-2 px-3 text-sm font-semibold text-muted-foreground"><MessageCircle size={18} />Comentar</button>
-        <button type="button" disabled className="flex min-h-9 items-center gap-2 px-3 text-sm font-semibold text-muted-foreground"><Share2 size={18} />Compartilhar</button>
+        <button type="button" disabled className="ui-pill ui-pill--keep-label text-muted-foreground"><Heart size={18} />Curtir</button>
+        <button type="button" disabled className="ui-pill ui-pill--keep-label text-muted-foreground"><MessageCircle size={18} />Comentar</button>
+        <button type="button" disabled className="ui-pill ui-pill--keep-label text-muted-foreground"><Share2 size={18} />Compartilhar</button>
       </div>
     </article>
   );
@@ -35,10 +35,10 @@ export function PostSkeleton() {
 
 export function ProfileSkeleton() {
   return (
-    <section data-static-shell="profile-card" aria-busy="true" className="space-y-6">
+    <section data-static-shell="profile-card" aria-busy="true" className="space-y-[14px]">
       {/* Same height as the real cover it stands in for (ProfilePage / BusinessPage,
           which in turn track the group banner in ChatGroupPage). */}
-      <div className="h-32 md:h-48 w-full rounded-sm bg-surface overflow-hidden relative border border-border">
+      <div className="ui-card ui-card--flush h-32 md:h-48 w-full relative">
         <Skeleton className="w-full h-full" />
         <div className="absolute -bottom-12 left-8">
           <Skeleton className="w-24 h-24 rounded-full border-4 border-surface" />
@@ -48,8 +48,8 @@ export function ProfileSkeleton() {
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-4 w-96" />
         <div className="flex gap-3">
-          <button type="button" disabled className="min-h-10 rounded-sm bg-cta px-5 font-bold text-cta-foreground disabled:opacity-60">Seguir</button>
-          <button type="button" disabled className="min-h-10 rounded-sm border border-border bg-surface px-5 font-bold text-foreground disabled:opacity-60">Mensagem</button>
+          <button type="button" disabled className="ui-pill ui-pill--primary ui-pill--keep-label disabled:opacity-60">Seguir</button>
+          <button type="button" disabled className="ui-pill ui-pill--keep-label disabled:opacity-60">Mensagem</button>
         </div>
       </div>
       <nav aria-label="Seções do perfil" className="flex overflow-x-auto border-y border-border bg-surface px-4">
@@ -65,11 +65,11 @@ export function StaticRouteShell() {
       <div className="mx-auto w-full max-w-6xl px-4 py-6">
         <header className="mb-6 flex min-h-14 items-center justify-between border-b border-border pb-4">
           <div className="space-y-2"><Skeleton className="h-6 w-40" /><Skeleton className="h-3 w-64 max-w-[65vw]" /></div>
-          <button type="button" disabled className="min-h-10 rounded-sm border border-border bg-surface px-4 text-sm font-bold text-foreground disabled:opacity-60">Opções</button>
+          <button type="button" disabled className="ui-pill ui-pill--keep-label disabled:opacity-60">Opções</button>
         </header>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <section className="space-y-4 lg:col-span-8"><PostSkeleton /><PostSkeleton /></section>
-          <aside className="hidden space-y-4 lg:col-span-4"><div className="min-h-48 rounded-sm border border-border bg-surface p-5 space-y-3"><Skeleton className="h-5 w-32" /><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-4/5" /></div></aside>
+          <aside className="hidden space-y-4 lg:col-span-4"><div className="ui-card ui-card--flush ui-card--padded min-h-48 space-y-3"><Skeleton className="h-5 w-32" /><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-4/5" /></div></aside>
         </div>
       </div>
     </main>
@@ -78,7 +78,7 @@ export function StaticRouteShell() {
 
 export function CardSkeleton() {
   return (
-    <div className="bg-surface border border-border rounded-sm overflow-hidden">
+    <div className="ui-card ui-card--flush">
       <Skeleton className="h-40 w-full rounded-none" />
       <div className="p-4 space-y-3">
         <Skeleton className="h-5 w-3/4" />
@@ -111,7 +111,7 @@ export function DashboardSkeleton() {
         <div className="lg:col-span-2">
           <Skeleton className="h-96 rounded-sm border border-border" />
         </div>
-        <div className="space-y-6">
+        <div className="space-y-[14px]">
           <Skeleton className="h-64 rounded-sm border border-border" />
           <Skeleton className="h-64 rounded-sm border border-border" />
         </div>
@@ -137,7 +137,7 @@ export function ConversationSkeleton() {
 
 export function MessageSkeleton() {
   return (
-    <div data-static-shell="messages" aria-busy="true" className="space-y-6">
+    <div data-static-shell="messages" aria-busy="true" className="space-y-[14px]">
       {[1, 2, 3, 4].map((i) => (
         <div key={i} className={cn("flex", i % 2 === 0 ? "justify-end" : "justify-start")}>
           <div className={cn("max-w-[70%] space-y-2", i % 2 === 0 ? "items-end" : "items-start")}>
@@ -152,7 +152,7 @@ export function MessageSkeleton() {
 
 export function JobCardSkeleton() {
   return (
-    <article data-static-shell="job-card" aria-busy="true" className="p-8 rounded-sm border border-border bg-surface space-y-6">
+    <article data-static-shell="job-card" aria-busy="true" className="ui-card ui-card--flush ui-card--padded space-y-[14px]">
       <div className="flex gap-6">
         <Skeleton className="w-16 h-16 rounded-sm" />
         <div className="flex-1 space-y-2">
@@ -170,7 +170,7 @@ export function JobCardSkeleton() {
 
 export function SearchResultSkeleton() {
   return (
-    <div data-static-shell="search-result" aria-busy="true" className="p-4 bg-surface border border-border rounded-sm space-y-4">
+    <div data-static-shell="search-result" aria-busy="true" className="ui-card ui-card--flush ui-card--padded space-y-4">
       <div className="flex items-center gap-4">
         <Skeleton className="w-12 h-12 rounded-sm" />
         <div className="flex-1 space-y-2">
@@ -184,12 +184,12 @@ export function SearchResultSkeleton() {
 
 export function AccommodationCardSkeleton() {
   return (
-    <article data-static-shell="accommodation-card" aria-busy="true" className="bg-surface rounded-sm overflow-hidden border border-border space-y-6">
+    <article data-static-shell="accommodation-card" aria-busy="true" className="ui-card ui-card--flush space-y-[14px]">
       <Skeleton className="h-64 w-full rounded-none" />
-      <div className="p-6 space-y-4">
+      <div className="p-4 space-y-4">
         <Skeleton className="h-3 w-1/3" />
         <Skeleton className="h-5 w-3/4" />
-        <div className="flex justify-between items-center bg-surface-2 p-4 rounded-sm border border-border">
+        <div className="flex justify-between items-center bg-surface-2 p-4 rounded-[14px]">
           <Skeleton className="h-10 w-10 rounded-sm" />
           <Skeleton className="h-10 w-10 rounded-sm" />
           <Skeleton className="h-10 w-10 rounded-sm" />
@@ -208,7 +208,7 @@ export function AccommodationCardSkeleton() {
 
 export function ScholarshipCardSkeleton() {
   return (
-    <article data-static-shell="scholarship-card" aria-busy="true" className="bg-surface rounded-sm overflow-hidden border border-border space-y-8 p-8 flex flex-col">
+    <article data-static-shell="scholarship-card" aria-busy="true" className="ui-card ui-card--flush ui-card--padded space-y-[14px] flex flex-col">
       <div className="flex items-center justify-between mb-8">
         <Skeleton className="w-14 h-14 rounded-sm" />
         <Skeleton className="h-8 w-24 rounded-sm" />
@@ -244,7 +244,7 @@ export function TurismoGridSkeleton() {
 
 export function AdminDashboardSkeleton() {
   return (
-    <div data-static-shell="admin-dashboard" aria-busy="true" className="space-y-8">
+    <div data-static-shell="admin-dashboard" aria-busy="true" className="space-y-[14px]">
       <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
         {Array.from({ length: 6 }).map((_, i) => (
           <div key={i} className="bg-surface-2 p-6 rounded-2xl border border-border h-32 flex flex-col justify-between">
@@ -312,7 +312,7 @@ export function SettingsSkeleton() {
 
 export function ServiceCardSkeleton() {
   return (
-    <article data-static-shell="service-card" aria-busy="true" className="bg-surface-2 border border-border rounded-lg p-8 flex flex-col lg:flex-row gap-8">
+    <article data-static-shell="service-card" aria-busy="true" className="ui-card ui-card--flush ui-card--padded flex flex-col lg:flex-row gap-8">
       <div className="lg:w-1/4 flex flex-col items-center lg:items-start border-b lg:border-b-0 lg:border-r border-border pb-8 lg:pb-0 lg:pr-8">
         <Skeleton className="w-20 h-20 rounded-lg mb-4" />
         <Skeleton className="h-4 w-32 mb-2" />
@@ -344,7 +344,7 @@ export function ServiceCardSkeleton() {
 
 export function CommunityGroupSkeleton() {
   return (
-    <article data-static-shell="community-card" aria-busy="true" className="bg-surface border border-border rounded-sm p-8 flex flex-col h-full">
+    <article data-static-shell="community-card" aria-busy="true" className="ui-card ui-card--flush ui-card--padded flex flex-col h-full">
       <div className="flex items-center gap-6 mb-6">
         <Skeleton className="w-16 h-16 rounded-sm border border-border" />
         <div className="space-y-2">
@@ -388,14 +388,14 @@ export function JourneySkeleton() {
           </div>
         </div>
       </header>
-      <div className="max-w-7xl mx-auto p-4 md:p-8 space-y-8">
-        <div className="flex gap-1 overflow-hidden bg-surface p-1 rounded-sm border border-border">
+      <div className="max-w-7xl mx-auto p-4 md:p-8 space-y-[14px]">
+        <div className="ui-segmented flex gap-1 overflow-hidden">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-12 flex-1 rounded-sm" />
           ))}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="space-y-8">
+          <div className="space-y-[14px]">
             <Skeleton className="h-64 rounded-sm border border-border" />
             <Skeleton className="h-48 rounded-sm border border-border" />
           </div>
@@ -415,7 +415,7 @@ export function JourneySkeleton() {
 
 export function BookingCardSkeleton() {
   return (
-    <article data-static-shell="booking-card" aria-busy="true" className="bg-surface border border-border rounded-sm p-6 flex flex-col gap-6">
+    <article data-static-shell="booking-card" aria-busy="true" className="ui-card ui-card--flush ui-card--padded flex flex-col gap-[14px]">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
           <Skeleton className="w-16 h-16 rounded-sm border border-border" />

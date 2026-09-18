@@ -71,11 +71,10 @@ export function PollResultsModal({ pollId, viewerId, onClose, onDeleted }: PollR
           initial={{ opacity: 0, scale: 0.97, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.97, y: 20 }}
-          className="relative flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-t-sm border border-b-0 border-border bg-surface sm:max-h-[80vh] sm:rounded-sm sm:border-b"
+          className="ui-card ui-card--flush relative flex max-h-[85vh] w-full max-w-md flex-col rounded-t-[14px] bg-surface sm:max-h-[80vh] sm:rounded-sm sm:border-b"
         >
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3">
-            <h3 className="flex min-w-0 items-center gap-2 truncate text-sm font-bold text-foreground">
-              <BarChart3 size={16} className="shrink-0 text-accent" />
+            <h3 className="ui-section-label min-w-0 truncate">
               {t('pollResultsTitle') || 'Resultados da sondagem'}
             </h3>
             <button
@@ -152,7 +151,7 @@ export function PollResultsModal({ pollId, viewerId, onClose, onDeleted }: PollR
                                   <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">
                                     {voter.fullName || t('unknownUser') || 'Utilizador'}
                                   </span>
-                                  <span className="shrink-0 text-[10px] text-muted-foreground">
+                                  <span className="shrink-0 text-xs text-muted-foreground">
                                     {formatRelativeTime(voter.votedAt)}
                                   </span>
                                 </div>
@@ -183,7 +182,7 @@ export function PollResultsModal({ pollId, viewerId, onClose, onDeleted }: PollR
                       <button
                         onClick={() => setConfirmingDelete(false)}
                         disabled={deleteMutation.isPending}
-                        className="flex-1 rounded-sm border border-border bg-surface-2 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-border disabled:opacity-50"
+                        className="ui-pill ui-pill--keep-label flex-1 transition-colors hover:bg-border disabled:opacity-50"
                       >
                         {t('cancel') || 'Cancelar'}
                       </button>

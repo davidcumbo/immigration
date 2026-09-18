@@ -109,7 +109,7 @@ export function PostEditModal({ post, session, onClose }: PostEditModalProps) {
         role="dialog"
         aria-modal="true"
         aria-label={t('editingPostBanner')}
-        className="flex h-full w-full flex-col overflow-hidden bg-surface sm:h-auto sm:max-h-[92vh] sm:max-w-3xl sm:rounded-sm sm:border sm:border-border"
+        className="ui-card ui-card--flush flex h-full w-full flex-col sm:h-auto sm:max-h-[92vh] sm:max-w-3xl sm:border-border"
       >
         {/* pt grows by the safe-area inset on mobile only — see
             CreatePostModal.tsx's identical header for the full reasoning
@@ -117,7 +117,7 @@ export function PostEditModal({ post, session, onClose }: PostEditModalProps) {
         <header className="shrink-0 border-b border-border px-4 pb-3 pt-[calc(1rem+env(safe-area-inset-top))] sm:px-6 sm:pt-5">
           <div className="mb-3 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="truncate text-base font-bold text-foreground">
+              <h2 className="ui-section-label truncate">
                 {t('editingPostBanner') || 'Editar publicação'}
               </h2>
               <p className="mt-0.5 text-xs font-semibold text-muted-foreground">
@@ -165,7 +165,7 @@ export function PostEditModal({ post, session, onClose }: PostEditModalProps) {
               <button
                 type="button"
                 onClick={() => setShowCoverPicker(true)}
-                className="inline-flex h-9 items-center gap-2 rounded-sm border border-border bg-surface-2 px-3 text-sm font-semibold text-foreground transition-colors hover:bg-border"
+                className="ui-pill ui-pill--keep-label text-foreground transition-colors hover:bg-border"
               >
                 <ImageIcon size={16} className="text-accent" />
                 {t('chooseCover')}
@@ -178,7 +178,7 @@ export function PostEditModal({ post, session, onClose }: PostEditModalProps) {
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="ml-auto h-9 rounded-sm border border-border bg-surface-2 px-4 text-sm font-semibold text-foreground transition-colors hover:bg-border disabled:opacity-50"
+              className="ui-pill ui-pill--keep-label ml-auto transition-colors hover:bg-border disabled:opacity-50"
             >
               {t('cancel')}
             </button>
@@ -186,7 +186,7 @@ export function PostEditModal({ post, session, onClose }: PostEditModalProps) {
               type="button"
               onClick={handleSave}
               disabled={saving || !canSave}
-              className="inline-flex h-9 items-center justify-center gap-2 rounded-sm bg-cta px-5 text-sm font-bold text-cta-foreground transition-colors hover:bg-cta-hover disabled:cursor-not-allowed disabled:opacity-50"
+              className="ui-pill ui-pill--primary ui-pill--keep-label text-cta-foreground transition-colors hover:bg-cta-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
               {saving ? t('posting') : t('saveChanges')}

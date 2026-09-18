@@ -220,20 +220,20 @@ export function ImageCropperModal({
 
   return (
     <div className="fixed inset-0 z-[200] bg-black/90 backdrop-blur-sm flex flex-col items-center justify-center p-4">
-      <div className="bg-background border border-surface-2 rounded-sm w-full max-w-2xl overflow-hidden flex flex-col">
+      <div className="ui-card ui-card--flush w-full max-w-2xl flex flex-col">
         {/* Modal Header */}
         <div className="p-4 border-b border-surface-2 bg-surface flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <span className="text-xs font-semibold text-accent">{t('organiseCropImage')}</span>
             {/* The shape being framed to, so the ratio is never a surprise after upload.
                 Digits and a colon read the same in all four languages. */}
-            <span className="px-1.5 py-0.5 rounded-sm border border-border bg-surface-2 text-[10px] font-mono font-bold text-muted-foreground">
+            <span className="ui-chip ui-chip--sm font-mono">
               {ratioLabel ?? 'Original'}
             </span>
           </div>
           <button
             onClick={onCancel}
-            className="p-1 hover:bg-surface-2 text-zinc-400 hover:text-foreground rounded-sm transition-colors"
+            className="p-1 hover:bg-surface-2 text-muted-foreground hover:text-foreground rounded-sm transition-colors"
           >
             <X size={16} />
           </button>
@@ -241,7 +241,7 @@ export function ImageCropperModal({
 
         {/* Crop Viewport Box */}
         <div className="p-6 bg-background flex flex-col items-center justify-center">
-          <p className="text-sm font-semibold text-zinc-500 mb-4 flex items-center gap-1.5">
+          <p className="ui-row-desc mb-4 flex items-center gap-1.5">
             <Move size={12} className="text-accent" />
             {t('dragToAdjustPhoto')}
           </p>
@@ -332,7 +332,7 @@ export function ImageCropperModal({
           {/* Zoom Control Slider */}
           <div className="flex items-center gap-4">
             <span className="text-sm font-semibold text-muted-foreground min-w-[40px]">{t('zoomLabelPlain')}</span>
-            <ZoomOut size={14} className="text-zinc-500" />
+            <ZoomOut size={14} className="text-muted-foreground" />
             <input
               type="range"
               min="1"
@@ -342,8 +342,8 @@ export function ImageCropperModal({
               onChange={(e) => setZoom(parseFloat(e.target.value))}
               className="flex-1 h-1 bg-surface-2 rounded-lg appearance-none cursor-pointer accent-accent"
             />
-            <ZoomIn size={14} className="text-zinc-500" />
-            <span className="text-sm font-mono text-zinc-400 font-bold w-12 text-right">
+            <ZoomIn size={14} className="text-muted-foreground" />
+            <span className="text-xs font-mono text-muted-foreground font-bold w-12 text-right">
               {Math.round(zoom * 100)}%
             </span>
           </div>
@@ -352,7 +352,7 @@ export function ImageCropperModal({
           <div className="flex justify-between items-center pt-2">
             <button
               onClick={handleReset}
-              className="px-3 py-2 bg-surface border border-surface-2 text-zinc-400 hover:text-foreground rounded-sm text-sm font-semibold flex items-center gap-1.5 transition-colors"
+              className="ui-pill ui-pill--keep-label hover:text-foreground flex items-center gap-1.5 transition-colors"
             >
               <RotateCcw size={12} />
               <span>{t('resetBtn')}</span>
@@ -361,13 +361,13 @@ export function ImageCropperModal({
             <div className="flex gap-3">
               <button
                 onClick={onCancel}
-                className="px-4 py-2 bg-surface border border-border text-foreground text-sm font-semibold rounded-sm transition-colors"
+                className="ui-pill ui-pill--keep-label transition-colors"
               >
                 {t('cancel')}
               </button>
               <button
                 onClick={handleConfirmCrop}
-                className="px-4 py-2 bg-cta border border-accent/20 text-cta-foreground text-sm font-semibold rounded-sm flex items-center gap-1.5 hover:opacity-95 transition-all"
+                className="ui-pill ui-pill--primary ui-pill--keep-label flex items-center gap-1.5 hover:opacity-95 transition-all"
               >
                 <Check size={12} />
                 <span>{t('cropAndApply')}</span>

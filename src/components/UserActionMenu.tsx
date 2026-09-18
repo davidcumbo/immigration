@@ -197,11 +197,11 @@ export function UserActionMenu({
                 aria-modal="true"
                 aria-label={t('userOptions') || 'Opções'}
                 onClick={(e) => e.stopPropagation()}
-                className="relative flex w-full flex-col overflow-hidden rounded-t-sm border-t border-border bg-surface sm:max-w-lg sm:rounded-sm sm:border"
+                className="ui-card ui-card--flush relative flex w-full flex-col rounded-t-[14px] sm:max-w-lg sm:border"
               >
                 <div className="relative shrink-0 border-b border-border pb-3 pt-2">
                   <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" />
-                  <h3 className="truncate px-6 text-center text-sm font-semibold text-foreground">
+                  <h3 className="ui-section-label truncate px-6 text-center">
                     {userName}
                   </h3>
                 </div>
@@ -270,13 +270,13 @@ export function UserActionMenu({
                 initial={{ opacity: 0, scale: 0.95, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                className="relative w-full max-w-sm overflow-hidden rounded-sm border border-border bg-surface p-6"
+                className="ui-card ui-card--flush ui-card--padded relative w-full max-w-sm"
               >
                 <div className="text-center">
                   <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-sm border border-border bg-surface-2">
                     <Ban className="text-foreground" size={28} />
                   </div>
-                  <h3 className="mb-2 text-xl font-semibold tracking-tighter text-foreground">
+                  <h3 className="ui-section-label">
                     {t('recBlockConfirmTitle') || `Bloquear ${userName}?`}
                   </h3>
                   <ul className="mb-6 space-y-1.5 text-left text-sm font-semibold leading-relaxed text-muted-foreground">
@@ -288,7 +288,7 @@ export function UserActionMenu({
                     <button
                       onClick={() => setConfirmingBlock(false)}
                       disabled={busy}
-                      className="flex-1 rounded-sm border border-border bg-surface-2 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-border disabled:opacity-50"
+                      className="ui-pill ui-pill--keep-label flex-1 transition-colors hover:bg-border disabled:opacity-50"
                     >
                       {t('cancel') || 'Cancelar'}
                     </button>
@@ -325,9 +325,9 @@ export function UserActionMenu({
                 initial={{ opacity: 0, scale: 0.95, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                className="relative w-full max-w-sm overflow-hidden rounded-sm border border-border bg-surface p-6"
+                className="ui-card ui-card--flush ui-card--padded relative w-full max-w-sm"
               >
-                <h3 className="mb-4 text-center text-xl font-semibold tracking-tighter text-foreground">
+                <h3 className="ui-section-label text-center">
                   {t('report') || 'Denunciar'}
                 </h3>
                 <div className="mb-4 space-y-1.5 max-h-64 overflow-y-auto">
@@ -353,14 +353,14 @@ export function UserActionMenu({
                     placeholder={t('reportReasonOtherPlaceholder') || 'Descreva o motivo...'}
                     maxLength={500}
                     rows={3}
-                    className="mb-4 w-full rounded-sm border border-border bg-surface-2 p-3 text-sm text-foreground outline-none focus:border-muted-foreground"
+                    className="mb-4 w-full rounded-[14px] bg-surface-2 p-3 text-[15px] text-foreground outline-none focus:border-muted-foreground"
                   />
                 )}
                 <div className="flex gap-3">
                   <button
                     onClick={() => setReporting(false)}
                     disabled={busy}
-                    className="flex-1 rounded-sm border border-border bg-surface-2 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-border disabled:opacity-50"
+                    className="ui-pill ui-pill--keep-label flex-1 transition-colors hover:bg-border disabled:opacity-50"
                   >
                     {t('cancel') || 'Cancelar'}
                   </button>

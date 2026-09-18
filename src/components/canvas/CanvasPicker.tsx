@@ -63,11 +63,11 @@ export const CanvasPicker: React.FC<CanvasPickerProps> = ({ open, value, onSelec
             role="dialog"
             aria-modal="true"
             aria-label={t('canvasPickerTitle') || 'Fundos'}
-            className="relative w-full max-w-3xl bg-surface border border-border rounded-sm overflow-hidden max-h-[85vh] flex flex-col"
+            className="ui-card ui-card--flush relative w-full max-w-3xl max-h-[85vh] flex flex-col"
           >
-            <div className="p-5 border-b border-border flex items-start justify-between gap-4 shrink-0">
+            <div className="p-4 border-b border-border flex items-start justify-between gap-4 shrink-0">
               <div className="min-w-0">
-                <h3 className="text-base font-semibold text-foreground">{t('canvasPickerTitle') || 'Fundos'}</h3>
+                <h3 className="ui-section-label">{t('canvasPickerTitle') || 'Fundos'}</h3>
                 <p className="text-sm font-semibold text-muted-foreground mt-0.5 leading-relaxed">
                   {t('canvasPickerHint') || 'Escolha uma fotografia para o fundo.'}
                 </p>

@@ -85,7 +85,7 @@ function RailButton({
         {children}
       </button>
       {typeof count === 'number' && (
-        <span className="text-[11px] font-black text-white/90 drop-shadow">{formatShortCount(count)}</span>
+        <span className="text-xs font-black text-white/90 drop-shadow">{formatShortCount(count)}</span>
       )}
     </div>
   );
@@ -610,7 +610,7 @@ export function ShortCard({
               type="button"
               onClick={onFollow}
               disabled={busy === 'follow'}
-              className="flex h-7 items-center gap-1 rounded-md bg-black/35 px-2 text-[11px] font-bold text-white transition-colors hover:bg-black/55 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              className="flex h-7 items-center gap-1 rounded-full bg-black/35 px-2 text-xs font-bold text-white transition-colors hover:bg-black/55 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             >
               {busy === 'follow'
                 ? <Loader2 size={12} strokeWidth={2.8} className="animate-spin" />
@@ -621,7 +621,7 @@ export function ShortCard({
 
           {short.is_sponsored && (
             // Paid placement is labelled and is excluded from organic ranking server-side.
-            <span className="rounded-sm border border-white/30 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white/85">
+            <span className="rounded-full border border-white/30 px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide text-white/85">
               Patrocinado
             </span>
           )}
@@ -656,7 +656,7 @@ export function ShortCard({
             onClick={(event) => event.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-foreground">
+              <h2 className="ui-section-label">
                 {reporting ? t('report') : t('shortsOptions')}
               </h2>
               <button

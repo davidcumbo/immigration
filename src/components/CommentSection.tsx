@@ -10,6 +10,7 @@ import { Avatar } from './Avatar';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn, formatRelativeTime } from '../lib/utils';
+import { QUICK_REACTIONS } from '../lib/quickReactions';
 
 interface Comment {
   id: string;
@@ -49,7 +50,6 @@ interface CommentSectionProps {
   onCommentCountChange?: (delta: number) => void;
 }
 
-const QUICK_REACTIONS = ['❤️', '🙌', '🔥', '👏', '😢', '😍', '😮', '😂'];
 
 // Total node count of a reply subtree — parent_id cascades ON DELETE, so
 // deleting a comment with replies removes all of them too, and the count
@@ -416,20 +416,20 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
                   placeholder={t('writeReply')}
-                  className="min-w-0 flex-1 rounded-sm border border-border bg-surface-2 px-3 py-2 text-xs font-semibold text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-accent"
+                  className="min-w-0 flex-1 rounded-[14px] bg-surface-2 px-3 py-2 text-[13px] font-semibold text-foreground outline-none transition-colors placeholder:text-muted-foreground"
                   onKeyDown={(e) => e.key === 'Enter' && handleSubmit(comment.id, replyText)}
                   autoFocus
                 />
                 <button
                   onClick={() => handleSubmit(comment.id, replyText)}
                   disabled={!replyText.trim()}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-cta bg-cta text-cta-foreground transition-all hover:bg-cta-hover active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="ui-control ui-control--primary disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Send size={14} />
                 </button>
                 <button
                   onClick={() => { setReplyingTo(null); setReplyText(''); }}
-                  className="h-8 shrink-0 rounded-sm border border-border bg-surface-2 px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-border"
+                  className="ui-pill ui-pill--keep-label shrink-0"
                 >
                   {t('cancel')}
                 </button>
@@ -440,11 +440,11 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
 
           <button
             onClick={() => handleToggleLike(comment)}
-            className="flex w-7 shrink-0 flex-col items-center gap-1 rounded-sm border border-transparent p-1 pt-0.5 transition-colors hover:border-border hover:bg-surface-2"
+            className="flex w-7 shrink-0 flex-col items-center gap-1 rounded-full p-1 pt-0.5 transition-colors hover:bg-surface-2"
           >
             <Heart size={13} className={cn("transition-colors", comment.isLiked ? "fill-accent text-accent" : "text-[#272729]/70 dark:text-[#d7dadc]/70")} />
             {comment.likes_count > 0 && (
-              <span className="text-[11px] font-bold text-[#272729] dark:text-[#d7dadc]">{comment.likes_count}</span>
+              <span className="text-xs font-bold text-foreground">{comment.likes_count}</span>
             )}
           </button>
         </div>
@@ -503,10 +503,10 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
             comment sheet chrome but in the platform's own surface/border tokens. */}
         <div className="relative shrink-0 border-b border-black/25 bg-[rgba(255,255,255,0.16)] pb-3 pt-2 backdrop-blur-xl dark:border-black/90 dark:bg-[rgba(0,0,0,0.10)]">
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-black/25 dark:bg-white/20 sm:hidden" />
-          <h3 className="text-sm font-semibold text-foreground text-center">{t('comments')}</h3>
+          <h3 className="ui-section-label text-center">{t('comments')}</h3>
           <button
             onClick={onClose}
-            className="absolute right-3 top-2 rounded-sm border border-transparent p-1.5 text-muted-foreground transition-colors hover:border-border hover:bg-surface-2 hover:text-foreground"
+            className="ui-control absolute right-3 top-2"
           >
             <X size={18} />
           </button>
@@ -536,7 +536,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
               <button
                 key={emoji}
                 onClick={() => insertEmoji(emoji)}
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-transparent text-lg transition-all hover:border-border hover:bg-surface-2 active:scale-95"
+                className="ui-control shrink-0 border-transparent bg-transparent text-lg"
               >
                 {emoji}
               </button>
@@ -551,13 +551,13 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
               value={newComment}
               onChange={(e) => setNewComment(e.target.value)}
               placeholder={t('writeComment')}
-              className="min-w-0 flex-1 rounded-sm border border-border bg-surface-2 px-3 py-2.5 text-sm font-semibold text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-accent"
+              className="min-w-0 flex-1 rounded-[14px] bg-surface-2 px-3 py-2.5 text-[15px] font-medium text-foreground outline-none transition-colors placeholder:text-muted-foreground"
               onKeyDown={(e) => e.key === 'Enter' && handleSubmit(null, newComment)}
             />
             <button
               onClick={() => handleSubmit(null, newComment)}
               disabled={!newComment.trim()}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-cta bg-cta text-cta-foreground transition-all hover:bg-cta-hover active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+              className="ui-control ui-control--primary disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send size={18} />
             </button>

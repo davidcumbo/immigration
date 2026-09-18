@@ -78,7 +78,7 @@ export const PostCoverEditor: React.FC<{
       <button
         type="button"
         onClick={onPickCover}
-        className="w-full aspect-[4/5] rounded-sm border border-dashed border-border bg-surface-2 hover:border-accent/40 hover:bg-border transition-colors flex flex-col items-center justify-center gap-3 text-muted-foreground"
+        className="w-full aspect-[4/5] rounded-[14px] border-dashed border-border bg-surface-2 hover:border-accent/40 hover:bg-border transition-colors flex flex-col items-center justify-center gap-3 text-muted-foreground"
       >
         <div className="w-12 h-12 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center">
           <ImageIcon size={22} className="text-accent" />
@@ -184,7 +184,7 @@ export const PostCoverEditor: React.FC<{
       <button
         type="button"
         onClick={onPickCover}
-        className="absolute top-3 right-3 flex items-center gap-1.5 px-3 py-1.5 bg-black/60 hover:bg-black/80 text-white rounded-sm text-xs font-semibold transition-colors backdrop-blur-sm"
+        className="ui-chip ui-chip--sm absolute top-3 right-3 border-transparent bg-black/60 hover:bg-black/80 text-white font-semibold transition-colors backdrop-blur-sm"
       >
         <ImageIcon size={14} />
         {t('chooseCover')}

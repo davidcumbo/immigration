@@ -1133,9 +1133,11 @@ export function StoryLightbox({
 
                   <div className="flex items-center justify-between gap-4 px-4 pb-2 shrink-0">
                     <div className="flex items-center gap-3">
-                      <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                      {/* A view count is a stat beside the reaction count, not a
+                          heading — same markup as its sibling. */}
+                      <span className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
                         <Eye size={13} /> {story.views_count ?? 0}
-                      </h3>
+                      </span>
                       <span className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
                         <Heart size={13} /> {(story.reactions_count ?? 0) + (bumps[story.id] ?? 0)}
                       </span>
@@ -1209,11 +1211,11 @@ export function StoryLightbox({
                   aria-modal="true"
                   aria-label={t('storyOptions')}
                   onClick={(e) => e.stopPropagation()}
-                  className="relative flex w-full flex-col overflow-hidden rounded-t-sm border-t border-border bg-surface sm:max-w-sm sm:rounded-sm sm:border"
+                  className="ui-card ui-card--flush relative flex w-full flex-col rounded-t-[14px] sm:max-w-sm sm:border"
                 >
                   <div className="relative shrink-0 border-b border-border pb-3 pt-2">
                     <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" />
-                    <h3 className="text-center text-sm font-semibold text-foreground">{t('storyOptions')}</h3>
+                    <h3 className="ui-section-label text-center">{t('storyOptions')}</h3>
                     <button
                       onClick={() => setShowMenu(false)}
                       className="absolute right-3 top-2 rounded-sm p-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
@@ -1255,13 +1257,13 @@ export function StoryLightbox({
                   initial={{ opacity: 0, scale: 0.95, y: 20 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                  className="relative w-full max-w-sm bg-surface rounded-sm p-6 border border-border overflow-hidden"
+                  className="ui-card ui-card--flush ui-card--padded relative w-full max-w-sm"
                 >
                   <div className="text-center">
                     <div className="w-16 h-16 bg-danger/10 rounded-sm border border-danger/20 flex items-center justify-center mx-auto mb-4">
                       <Trash2 className="text-danger" size={28} />
                     </div>
-                    <h3 className="text-xl font-semibold text-foreground mb-2 tracking-tighter">{t('deleteStory')}</h3>
+                    <h3 className="ui-section-label">{t('deleteStory')}</h3>
                     <p className="text-muted-foreground text-sm leading-relaxed mb-6 font-semibold">
                       {t('confirmDeleteStory')}
                     </p>
@@ -1269,7 +1271,7 @@ export function StoryLightbox({
                       <button
                         onClick={() => setConfirmDelete(false)}
                         disabled={deleting}
-                        className="flex-1 py-3 bg-surface-2 text-foreground font-semibold text-sm rounded-sm hover:bg-border transition-colors border border-border disabled:opacity-50"
+                        className="ui-pill ui-pill--keep-label flex-1 transition-colors border-border disabled:opacity-50"
                       >
                         {t('cancel')}
                       </button>
