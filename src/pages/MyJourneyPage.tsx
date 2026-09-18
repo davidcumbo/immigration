@@ -59,6 +59,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { JourneySkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
+import { UiSectionLabel, UiCard, UiField, UiRow, UiSegmented } from '../components/ui/Surface';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
@@ -3073,8 +3074,8 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
 
             <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-accent">Próxima ação</p>
-                <h2 className="mt-1 truncate text-sm font-bold text-foreground sm:text-base">{journeyNextAction.title}</h2>
+                <p className="ui-section-label" style={{ margin: 0 }}>{t('journeyNextAction')}</p>
+                <p className="ui-row-title mt-1 truncate">{journeyNextAction.title}</p>
                 <p className="mt-0.5 hidden truncate text-xs text-muted-foreground sm:block">{journeyNextAction.description}</p>
               </div>
               <button
@@ -3132,7 +3133,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     <div className="flex items-start gap-3">
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-black text-accent-foreground">1</span>
                       <div>
-                        <h2 className="text-base font-bold text-foreground">Começa pela tua situação atual</h2>
+                        <h2 className="ui-section-label">Começa pela tua situação atual</h2>
                         <p className="mt-1 text-sm leading-6 text-muted-foreground">Não precisas de conhecer vistos, países ou documentos. Escolhe o ponto de partida e nós orientamos o resto.</p>
                       </div>
                     </div>
@@ -3160,14 +3161,14 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               {profile?.planning_stage === 'exploring' && discoveryMessages.length === 0 && (
                 <section className="bg-surface border border-border rounded-sm p-8 text-center">
                   <PanfiloAvatar className="w-16 h-16 border border-accent/20 mx-auto mb-6" />
-                  <h2 className="text-base font-semibold text-foreground mb-2">{t('organiseIdeaWithPanfilo')}</h2>
+                  <h2 className="ui-section-label">{t('organiseIdeaWithPanfilo')}</h2>
                   <p className="text-muted-foreground text-sm font-semibold leading-relaxed mb-8 max-w-xl mx-auto">
                     {t('buildPlanTogether')}
                   </p>
                   <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
                     <button
                       onClick={handleStartDiscoveryChat}
-                      className="flex items-center justify-center gap-2 px-8 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+                      className="ui-pill ui-pill--primary"
                     >
                       <MessageSquare size={14} /> {t('startConversation')}
                     </button>
@@ -3187,14 +3188,14 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                   <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20 mx-auto mb-6">
                     <MessageSquare size={32} className="text-accent" />
                   </div>
-                  <h2 className="text-base font-semibold text-foreground mb-2">{t('organiseIdeaWithPanfilo')}</h2>
+                  <h2 className="ui-section-label">{t('organiseIdeaWithPanfilo')}</h2>
                   <p className="text-muted-foreground text-sm font-semibold leading-relaxed mb-8 max-w-xl mx-auto">
                     {t('continueConversationDesc')}
                   </p>
                   <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
                     <button
                       onClick={() => setIsDiscoveryChatOpen(true)}
-                      className="flex items-center justify-center gap-2 px-8 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+                      className="ui-pill ui-pill--primary"
                     >
                       <MessageSquare size={14} /> {t('continueConversation')}
                     </button>
@@ -3351,7 +3352,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                               return (
                                 <div className="mt-3 pt-3 border-t border-border/60 space-y-2">
                                   {!showYesNo && (
-                                    <label className="text-xs font-semibold text-muted-foreground block">
+                                    <label className="ui-field-label ui-field-label--inline block">
                                       {t(spec.labelKey)}
                                     </label>
                                   )}
@@ -3363,7 +3364,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                             ? handleSubmitDiscoveryField(activeField, 'true')
                                             : setFieldGatesPassed(prev => ({ ...prev, [activeField]: true }))
                                         )}
-                                        className="flex-1 px-6 py-2.5 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+                                        className="ui-pill ui-pill--primary flex-1"
                                       >
                                         {t('yes')}
                                       </button>
@@ -3384,7 +3385,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                         <select
                                           value={draft}
                                           onChange={(e) => setDraft(e.target.value)}
-                                          className="flex-1 bg-surface-2 border border-border rounded-sm p-2.5 text-xs text-foreground font-semibold outline-none focus:border-accent transition-colors"
+                                          className="flex-1 rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
                                         >
                                           <option value="">{t('selectOption')}</option>
                                           {spec.options?.map(opt => <option key={opt} value={opt}>{opt}</option>)}
@@ -3397,7 +3398,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                           rows={6}
                                           autoFocus
                                           placeholder={spec.placeholderKey ? t(spec.placeholderKey) : undefined}
-                                          className="flex-1 bg-surface-2 border border-border rounded-sm p-2.5 text-xs text-foreground font-semibold outline-none focus:border-accent transition-colors resize-none placeholder:text-muted-foreground placeholder:font-normal"
+                                          className="flex-1 rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
                                         />
                                       )}
                                       {(spec.kind === 'text' || spec.kind === 'number' || spec.kind === 'date') && (
@@ -3412,13 +3413,13 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                             }
                                           }}
                                           autoFocus
-                                          className="flex-1 bg-surface-2 border border-border rounded-sm p-2.5 text-xs text-foreground font-semibold outline-none focus:border-accent transition-colors"
+                                          className="flex-1 rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
                                         />
                                       )}
                                       <button
                                         onClick={() => handleSubmitDiscoveryField(activeField)}
                                         disabled={!draft}
-                                        className="px-6 py-2.5 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-35 shrink-0"
+                                        className="ui-pill ui-pill--primary shrink-0 disabled:opacity-35"
                                       >
                                         OK
                                       </button>
@@ -3444,10 +3445,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                     const draft = fieldRequestDrafts[field] || '';
                                     const setDraft = (v: string) => setFieldRequestDrafts(prev => ({ ...prev, [field]: v }));
                                     return (
-                                      <div key={field} className="space-y-2">
-                                        <label className="text-xs font-semibold text-muted-foreground block">
-                                          {t(spec.labelKey)}
-                                        </label>
+                                      <UiField label={t(spec.labelKey)}>
                                         {spec.kind === 'boolean' ? (
                                           <div className="flex gap-2">
                                             <button
@@ -3477,7 +3475,6 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                           <select
                                             value={draft}
                                             onChange={(e) => setDraft(e.target.value)}
-                                            className="w-full bg-surface-2 border border-border rounded-sm p-2.5 text-xs text-foreground font-semibold outline-none focus:border-accent transition-colors"
                                           >
                                             <option value="">{t('selectOption')}</option>
                                             {spec.options?.map(opt => <option key={opt} value={opt}>{opt}</option>)}
@@ -3488,17 +3485,15 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                             onChange={(e) => setDraft(e.target.value)}
                                             rows={4}
                                             placeholder={spec.placeholderKey ? t(spec.placeholderKey) : undefined}
-                                            className="w-full bg-surface-2 border border-border rounded-sm p-2.5 text-xs text-foreground font-semibold outline-none focus:border-accent transition-colors resize-none placeholder:text-muted-foreground placeholder:font-normal"
                                           />
                                         ) : (
                                           <input
                                             type={spec.kind === 'text' ? 'text' : spec.kind}
                                             value={draft}
                                             onChange={(e) => setDraft(e.target.value)}
-                                            className="w-full bg-surface-2 border border-border rounded-sm p-2.5 text-xs text-foreground font-semibold outline-none focus:border-accent transition-colors"
                                           />
                                         )}
-                                      </div>
+                                      </UiField>
                                     );
                                   })}
                                   <p className="text-xs text-muted-foreground font-semibold">
@@ -3507,7 +3502,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                   <button
                                     onClick={() => handleSubmitDiscoveryFields(activeFields)}
                                     disabled={!anyFilled}
-                                    className="w-full px-6 py-2.5 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-35"
+                                    className="ui-pill ui-pill--primary w-full disabled:opacity-35"
                                   >
                                     OK
                                   </button>
@@ -3520,7 +3515,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                               <div className="mt-3 pt-3 border-t border-border/60 flex gap-2">
                                 <button
                                   onClick={() => handleAnswerYesNoCheck('yes')}
-                                  className="flex-1 px-6 py-2.5 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+                                  className="ui-pill ui-pill--primary flex-1"
                                 >
                                   {t('yes')}
                                 </button>
@@ -3626,8 +3621,8 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 {/* Profile Card - Elegant Dark Style */}
                 <section className="bg-surface border border-border rounded-sm p-6 h-full flex-1">
                   <div className="flex items-center justify-between mb-6">
-                    <h3 className="text-xs font-semibold flex items-center gap-2.5 text-foreground">
-                      <User size={13} className="text-accent" /> {t('profile')}
+                    <h3 className="ui-section-label">
+                      {t('profile')}
                       <button onClick={() => setActiveGuide('overview')} className="text-muted-foreground hover:text-foreground transition-colors">
                         <AlertCircle size={12} />
                       </button>
@@ -3708,7 +3703,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
                 <div className="bg-surface border border-border rounded-sm w-full max-w-md overflow-hidden flex flex-col">
                   <div className="p-4 border-b border-border flex items-center justify-between">
-                    <h4 className="text-base font-semibold text-foreground">{t('restartProcess')}</h4>
+                    <h4 className="ui-section-label">{t('restartProcess')}</h4>
                     <button
                       onClick={() => setIsResetConfirmOpen(false)}
                       className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
@@ -3737,7 +3732,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     <button
                       onClick={handleResetJourney}
                       disabled={isResetting}
-                      className="flex items-center justify-center gap-2 px-6 py-2.5 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-50"
+                      className="ui-pill ui-pill--primary disabled:opacity-50"
                     >
                       {isResetting ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />}
                       {t('confirmRestart')}
@@ -3753,7 +3748,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 <div className="bg-surface border border-border rounded-sm w-full max-w-lg overflow-hidden flex flex-col max-h-[85vh]">
                   <div className="p-4 border-b border-border flex items-center justify-between">
                     <div>
-                      <h4 className="text-base font-semibold text-foreground">{t('profile')}</h4>
+                      <h4 className="ui-section-label">{t('profile')}</h4>
                       <p className="text-xs font-semibold text-muted-foreground mt-0.5">
                         {t('step')} {wizardStep + 1}/{PROFILE_WIZARD_STEPS.length} · {PROFILE_WIZARD_STEPS[wizardStep].label}
                       </p>
@@ -3783,56 +3778,46 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     {/* Step: Dados Pessoais */}
                     {PROFILE_WIZARD_STEPS[wizardStep].id === 'personal' && (
                       <div className="space-y-4">
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('fullNameField')}</label>
+                        <UiField label={t('fullNameField')}>
                           <input
                             type="text"
-                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
                             value={editProfileData.full_name || ''}
                             onChange={(e) => setEditProfileData({ ...editProfileData, full_name: e.target.value })}
                           />
-                        </div>
+                        </UiField>
                         <div className="grid grid-cols-2 gap-4">
-                          <div>
-                            <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('dateOfBirth')}</label>
+                          <UiField label={t('dateOfBirth')}>
                             <input
                               type="date"
-                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
                               value={editProfileData.date_of_birth || ''}
                               onChange={(e) => setEditProfileData({ ...editProfileData, date_of_birth: e.target.value })}
                             />
-                          </div>
-                          <div>
-                            <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('nationality')}</label>
+                          </UiField>
+                          <UiField label={t('nationality')}>
                             <input
                               type="text"
-                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
                               value={editProfileData.nationality || ''}
                               onChange={(e) => setEditProfileData({ ...editProfileData, nationality: e.target.value })}
                             />
-                          </div>
+                          </UiField>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
-                          <div>
-                            <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('maritalStatus')}</label>
+                          <UiField label={t('maritalStatus')}>
                             <select
-                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors appearance-none text-foreground font-semibold"
                               value={editProfileData.marital_status || ''}
                               onChange={(e) => setEditProfileData({ ...editProfileData, marital_status: e.target.value })}
                             >
                               <option value="">{t('selectOption')}</option>
                               {MARITAL_STATUS_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                             </select>
-                          </div>
-                          <div>
-                            <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('dependents')}</label>
+                          </UiField>
+                          <UiField label={t('dependents')}>
                             <input
                               type="number"
-                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
                               value={editProfileData.number_of_dependents || 0}
                               onChange={(e) => setEditProfileData({ ...editProfileData, number_of_dependents: parseInt(e.target.value) })}
                             />
-                          </div>
+                          </UiField>
                         </div>
                       </div>
                     )}
@@ -3841,11 +3826,9 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     {PROFILE_WIZARD_STEPS[wizardStep].id === 'goal' && (
                       <div className="space-y-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          <div>
-                            <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('goalsObjective')}</label>
+                          <UiField label={t('goalsObjective')}>
                             <div className="relative group">
                               <select
-                                className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors appearance-none text-foreground font-semibold"
                                 value={editProfileData.goal_type || ''}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, goal_type: e.target.value })}
                               >
@@ -3854,12 +3837,10 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                               </select>
                               <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none group-focus-within:text-accent" size={14} />
                             </div>
-                          </div>
-                          <div>
-                            <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('timeExpectation')}</label>
+                          </UiField>
+                          <UiField label={t('timeExpectation')}>
                             <div className="relative group">
                               <select
-                                className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors appearance-none text-foreground font-semibold"
                                 value={editProfileData.timeline || ''}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, timeline: e.target.value })}
                               >
@@ -3868,56 +3849,46 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                               </select>
                               <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none group-focus-within:text-accent" size={14} />
                             </div>
-                          </div>
+                          </UiField>
                         </div>
 
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('detailedReport')}</label>
+                        <UiField label={t('detailedReport')}>
                           <textarea
-                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs leading-relaxed min-h-[160px] outline-none focus:border-accent/50 transition-colors text-foreground resize-none font-semibold"
                             placeholder={t('purposePlaceholder')}
                             value={editProfileData.purpose || ''}
                             onChange={(e) => setEditProfileData({ ...editProfileData, purpose: e.target.value })}
                           />
-                        </div>
+                        </UiField>
                       </div>
                     )}
 
                     {/* Step: Informações Básicas / Destino */}
                     {PROFILE_WIZARD_STEPS[wizardStep].id === 'basic' && (
                       <div className="space-y-4">
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('originCountry')}</label>
+                        <UiField label={t('originCountry')}>
                           <input
                             type="text"
-                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
                             value={editProfileData.origin_country || ''}
                             onChange={(e) => setEditProfileData({ ...editProfileData, origin_country: e.target.value })}
                           />
-                        </div>
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('destinationCountry')}</label>
+                        </UiField>
+                        <UiField label={t('destinationCountry')}>
                           <input
                             type="text"
-                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
                             value={editProfileData.destination_country || ''}
                             onChange={(e) => setEditProfileData({ ...editProfileData, destination_country: e.target.value })}
                           />
-                        </div>
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('visaType')}</label>
+                        </UiField>
+                        <UiField label={t('visaType')}>
                           <input
                             type="text"
-                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
                             value={editProfileData.visa_type || ''}
                             onChange={(e) => setEditProfileData({ ...editProfileData, visa_type: e.target.value })}
                           />
-                        </div>
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('currentSituation')}</label>
+                        </UiField>
+                        <UiField label={t('currentSituation')}>
                           <div className="relative">
                             <select
-                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors appearance-none text-foreground font-semibold"
                               value={editProfileData.current_status || ''}
                               onChange={(e) => setEditProfileData({ ...editProfileData, current_status: e.target.value })}
                             >
@@ -3930,7 +3901,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                             </select>
                             <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" size={14} />
                           </div>
-                        </div>
+                        </UiField>
                       </div>
                     )}
 
@@ -3938,36 +3909,30 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     {PROFILE_WIZARD_STEPS[wizardStep].id === 'location' && (
                       <div className="space-y-4">
                         <div className="grid grid-cols-2 gap-4">
-                          <div>
-                            <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('currentCountry')}</label>
+                          <UiField label={t('currentCountry')}>
                             <input
                               type="text"
-                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
                               value={editProfileData.current_country || ''}
                               onChange={(e) => setEditProfileData({ ...editProfileData, current_country: e.target.value })}
                             />
-                          </div>
-                          <div>
-                            <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('currentCity')}</label>
+                          </UiField>
+                          <UiField label={t('currentCity')}>
                             <input
                               type="text"
-                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
                               value={editProfileData.current_city || ''}
                               onChange={(e) => setEditProfileData({ ...editProfileData, current_city: e.target.value })}
                             />
-                          </div>
+                          </UiField>
                         </div>
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('currentLegalStatus')}</label>
+                        <UiField label={t('currentLegalStatus')}>
                           <select
-                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
                             value={editProfileData.legal_status || ''}
                             onChange={(e) => setEditProfileData({ ...editProfileData, legal_status: e.target.value })}
                           >
                             <option value="">{t('selectOption')}</option>
                             {LEGAL_STATUS_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                           </select>
-                        </div>
+                        </UiField>
                         <div className="flex items-center gap-3">
                           <input
                             type="checkbox"
@@ -3976,7 +3941,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                             checked={editProfileData.has_been_in_destination_country || false}
                             onChange={(e) => setEditProfileData({ ...editProfileData, has_been_in_destination_country: e.target.checked })}
                           />
-                          <label htmlFor="has_been_in_destination_country" className="text-xs font-semibold text-muted-foreground">{t('beenToDestination')}</label>
+                          <label htmlFor="has_been_in_destination_country" className="ui-field-label ui-field-label--inline">{t('beenToDestination')}</label>
                         </div>
                       </div>
                     )}
@@ -3984,69 +3949,57 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     {/* Step: Educação */}
                     {PROFILE_WIZARD_STEPS[wizardStep].id === 'education' && (
                       <div className="space-y-4">
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('educationLevelLabel2')}</label>
+                        <UiField label={t('educationLevelLabel2')}>
                           <select
-                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
                             value={editProfileData.education_level || ''}
                             onChange={(e) => setEditProfileData({ ...editProfileData, education_level: e.target.value })}
                           >
                             <option value="">{t('selectOption')}</option>
                             {EDUCATION_LEVEL_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                           </select>
-                        </div>
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('fieldOfStudy')}</label>
+                        </UiField>
+                        <UiField label={t('fieldOfStudy')}>
                           <input
                             type="text"
-                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
                             value={editProfileData.field_of_study || ''}
                             onChange={(e) => setEditProfileData({ ...editProfileData, field_of_study: e.target.value })}
                           />
-                        </div>
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('institutionName')}</label>
+                        </UiField>
+                        <UiField label={t('institutionName')}>
                           <input
                             type="text"
-                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
                             value={editProfileData.institution_name || ''}
                             onChange={(e) => setEditProfileData({ ...editProfileData, institution_name: e.target.value })}
                           />
-                        </div>
+                        </UiField>
                       </div>
                     )}
 
                     {/* Step: Experiência Profissional */}
                     {PROFILE_WIZARD_STEPS[wizardStep].id === 'professional' && (
                       <div className="space-y-4">
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('currentRole')}</label>
+                        <UiField label={t('currentRole')}>
                           <input
                             type="text"
-                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
                             value={editProfileData.current_job_title || ''}
                             onChange={(e) => setEditProfileData({ ...editProfileData, current_job_title: e.target.value })}
                           />
-                        </div>
+                        </UiField>
                         <div className="grid grid-cols-2 gap-4">
-                          <div>
-                            <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('yearsExpShort')}</label>
+                          <UiField label={t('yearsExpShort')}>
                             <input
                               type="number"
-                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
                               value={editProfileData.years_of_experience || 0}
                               onChange={(e) => setEditProfileData({ ...editProfileData, years_of_experience: parseInt(e.target.value) })}
                             />
-                          </div>
-                          <div>
-                            <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('professionalField')}</label>
+                          </UiField>
+                          <UiField label={t('professionalField')}>
                             <input
                               type="text"
-                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
                               value={editProfileData.professional_field || ''}
                               onChange={(e) => setEditProfileData({ ...editProfileData, professional_field: e.target.value })}
                             />
-                          </div>
+                          </UiField>
                         </div>
                         <div className="flex items-center gap-3">
                           <input
@@ -4056,7 +4009,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                             checked={editProfileData.has_job_offer_in_destination || false}
                             onChange={(e) => setEditProfileData({ ...editProfileData, has_job_offer_in_destination: e.target.checked })}
                           />
-                          <label htmlFor="has_job_offer_in_destination" className="text-xs font-semibold text-muted-foreground">{t('hasJobOfferDestination')}</label>
+                          <label htmlFor="has_job_offer_in_destination" className="ui-field-label ui-field-label--inline">{t('hasJobOfferDestination')}</label>
                         </div>
                       </div>
                     )}
@@ -4064,13 +4017,11 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     {/* Step: Situação Financeira */}
                     {PROFILE_WIZARD_STEPS[wizardStep].id === 'financial' && (
                       <div className="space-y-4">
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('monthlyIncome')}</label>
+                        <UiField label={t('monthlyIncome')}>
                           <div className="grid grid-cols-2 gap-3">
                             <input
                               type="text"
                               placeholder={t('currency')}
-                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
                               value={parseMoneyValue(editProfileData.monthly_income_range).currency}
                               onChange={(e) => setEditProfileData({
                                 ...editProfileData,
@@ -4080,7 +4031,6 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                             <input
                               type="text"
                               placeholder={t('amount')}
-                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
                               value={parseMoneyValue(editProfileData.monthly_income_range).amount}
                               onChange={(e) => setEditProfileData({
                                 ...editProfileData,
@@ -4088,14 +4038,12 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                               })}
                             />
                           </div>
-                        </div>
-                        <div>
-                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('availableSavings')}</label>
+                        </UiField>
+                        <UiField label={t('availableSavings')}>
                           <div className="grid grid-cols-2 gap-3">
                             <input
                               type="text"
                               placeholder={t('currency')}
-                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
                               value={parseMoneyValue(editProfileData.savings_range).currency}
                               onChange={(e) => setEditProfileData({
                                 ...editProfileData,
@@ -4105,7 +4053,6 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                             <input
                               type="text"
                               placeholder={t('amount')}
-                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
                               value={parseMoneyValue(editProfileData.savings_range).amount}
                               onChange={(e) => setEditProfileData({
                                 ...editProfileData,
@@ -4113,7 +4060,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                               })}
                             />
                           </div>
-                        </div>
+                        </UiField>
                         <div className="flex items-center gap-3">
                           <input
                             type="checkbox"
@@ -4122,7 +4069,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                             checked={editProfileData.has_sponsor || false}
                             onChange={(e) => setEditProfileData({ ...editProfileData, has_sponsor: e.target.checked })}
                           />
-                          <label htmlFor="has_sponsor" className="text-xs font-semibold text-muted-foreground">{t('hasSponsorQ')}</label>
+                          <label htmlFor="has_sponsor" className="ui-field-label ui-field-label--inline">{t('hasSponsorQ')}</label>
                         </div>
                       </div>
                     )}
@@ -4155,7 +4102,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                               checked={(editProfileData as any)[item.id] || false}
                               onChange={(e) => setEditProfileData({ ...editProfileData, [item.id]: e.target.checked })}
                             />
-                            <label htmlFor={item.id} className="text-xs font-semibold text-muted-foreground">{item.label}</label>
+                            <label htmlFor={item.id} className="ui-field-label ui-field-label--inline">{item.label}</label>
                           </div>
                         ))}
                       </div>
@@ -4173,7 +4120,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     {wizardStep < PROFILE_WIZARD_STEPS.length - 1 ? (
                       <button
                         onClick={() => setWizardStep((s) => Math.min(PROFILE_WIZARD_STEPS.length - 1, s + 1))}
-                        className="flex items-center justify-center px-6 py-2.5 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+                        className="ui-pill ui-pill--primary"
                       >
                         {t('next')}
                       </button>
@@ -4294,7 +4241,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       </div>
                       <div className="min-w-0">
                         <p className="text-[11px] font-bold uppercase tracking-wider text-accent">Centro de documentação</p>
-                        <h2 className="mt-0.5 text-base font-bold text-foreground">Documentos pela ordem certa</h2>
+                        <h2 className="ui-section-label">Documentos pela ordem certa</h2>
                         <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">
                           Checklist personalizada para recolher, enviar e validar cada documento antes da submissão.
                         </p>
@@ -4416,54 +4363,46 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       <FilePlus className="text-accent" size={22} />
                     </div>
                     <div>
-                      <h2 className="text-xs font-semibold text-foreground">{t('documentGenerator')}</h2>
+                      <h2 className="ui-section-label">{t('documentGenerator')}</h2>
                       <p className="text-xs text-muted-foreground font-semibold mt-1">{t('documentGeneratorDesc')}</p>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                     <div className="space-y-6">
-                      <div>
-                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('documentName')}</label>
+                      <UiField label={t('documentName')}>
                         <input 
                           type="text" 
                           placeholder={t('documentNamePlaceholder')}
-                          className="w-full bg-background border border-border rounded-sm p-4 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
                           value={genDocName}
                           onChange={(e) => setGenDocName(e.target.value)}
                         />
-                      </div>
-                      <div>
-                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('documentCountry')}</label>
+                      </UiField>
+                      <UiField label={t('documentCountry')}>
                         <input 
                           type="text" 
                           placeholder={t('countryListPlaceholder')}
-                          className="w-full bg-background border border-border rounded-sm p-4 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
                           value={genDocCountry}
                           onChange={(e) => setGenDocCountry(e.target.value)}
                         />
-                      </div>
-                      <div>
-                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('areaContext')}</label>
+                      </UiField>
+                      <UiField label={t('areaContext')}>
                         <input 
                           type="text" 
                           placeholder={t('areaContextPlaceholder')}
-                          className="w-full bg-background border border-border rounded-sm p-4 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
                           value={genDocArea}
                           onChange={(e) => setGenDocArea(e.target.value)}
                         />
-                      </div>
+                      </UiField>
                     </div>
                     <div className="space-y-6">
-                      <div>
-                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('additionalInformation')}</label>
+                      <UiField label={t('additionalInformation')}>
                         <textarea 
                           placeholder={t('additionalInfoPlaceholder')}
-                          className="w-full bg-background border border-border rounded-sm p-4 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 focus:ring-0 transition-all min-h-[220px] resize-none font-semibold"
                           value={genDocAdditionalInfo}
                           onChange={(e) => setGenDocAdditionalInfo(e.target.value)}
                         />
-                      </div>
+                      </UiField>
                     </div>
                   </div>
 
@@ -4471,7 +4410,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     <button 
                       onClick={handleGenerateDocument}
                       disabled={isGenerating || !genDocName}
-                      className="px-10 py-3 bg-cta text-cta-foreground text-sm font-semibold rounded-sm hover:opacity-95 transition-all disabled:opacity-35 flex items-center gap-3 transform active:scale-95"
+                      className="ui-pill ui-pill--primary disabled:opacity-35"
                     >
                       {isGenerating ? (
                         <>
@@ -4494,7 +4433,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       className="mt-12 space-y-6 bg-background/40 rounded-sm p-1 border border-border"
                     >
                       <div className="flex items-center justify-between p-4 border-b border-border">
-                        <h3 className="text-xs font-semibold text-accent">{t('documentGeneratedWithAI')}</h3>
+                        <h3 className="ui-section-label">{t('documentGeneratedWithAI')}</h3>
                         <div className="flex gap-2">
                           <button 
                             onClick={handleCopyToClipboard}
@@ -4525,10 +4464,10 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
                     <div className="flex-1">
                       <div className="flex items-center gap-3 mb-3">
-                        <h2 className="text-xs font-semibold text-foreground">
+                        <h2 className="ui-section-label">
                           {t('level1Progress')}
                         </h2>
-                        <div className="px-2.5 py-1 bg-accent/10 border border-accent/20 rounded-sm text-xs font-semibold text-accent">
+                        <div className="ui-chip ui-chip--sm ui-chip--accent">
                           {Math.round((docMetrics.l1Approved.length / Math.max(1, docMetrics.l1.length)) * 100)}% {t('completed') || 'Concluído'}
                         </div>
                       </div>
@@ -4545,7 +4484,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                         <>
                           <button 
                             onClick={handleDeleteAllDocuments}
-                            className="flex items-center gap-2 px-4 py-2 bg-accent/10 border border-accent/20 text-accent text-xs font-semibold hover:bg-accent/20 transition-all rounded-sm"
+                            className="ui-pill"
                           >
                             <Trash2 size={12} /> {t('deleteAll') || 'Deletar Tudo'}
                           </button>
@@ -4560,7 +4499,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       )}
                       <button 
                         onClick={() => setIsAddingDocument({ level: 1 })}
-                        className="flex items-center gap-2 px-4 py-2 bg-cta border border-accent/20 text-cta-foreground text-xs font-semibold hover:opacity-95 transition-all rounded-sm"
+                        className="ui-pill ui-pill--primary"
                       >
                         <Plus size={12} /> {t('addDocument')}
                       </button>
@@ -4616,7 +4555,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                               <img src={doc.image_url} alt={doc.title} className="w-full h-full object-cover opacity-45 group-hover:opacity-100 transition-all duration-500 scale-105 group-hover:scale-100" referrerPolicy="no-referrer" />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center">
-                                <FileText size={20} className="text-slate-600 group-hover:text-accent/50 transition-colors" />
+                                <FileText size={20} className="text-muted-foreground group-hover:text-accent/50 transition-colors" />
                               </div>
                             )}
                             {doc.status === 'approved' && (
@@ -4631,19 +4570,12 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                             <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-2">
                               {doc.status && (
                                 <div className="flex">
-                                  <span className={cn(
-                                    "px-2.5 py-0.5 rounded-sm text-xs font-semibold border transition-all duration-300",
-                                    doc.status === 'approved' ? "bg-accent/10 text-accent border-accent/20" :
-                                    doc.status === 'rejected' ? "bg-accent/10 text-accent border-accent/20" :
-                                    doc.status === 'needs_correction' ? "bg-accent/10 text-accent border-accent/20" :
-                                    doc.status === 'analyzing' ? "bg-accent/10 text-accent border-accent/20" :
-                                    "bg-accent/10 text-accent border-accent/20"
-                                  )}>
-                                    {doc.status === 'approved' ? '✅ Aprovado' : 
-                                     doc.status === 'rejected' ? '❌ Rejeitado' :
-                                     doc.status === 'needs_correction' ? '⚠️ Correção' :
-                                     doc.status === 'analyzing' ? '⏳ Analisando' : 
-                                     doc.status === 'uploaded' ? '⏳ Enviado' : '⚠️ Pendente'}
+                                  <span className="ui-chip ui-chip--sm ui-chip--accent">
+                                    {doc.status === 'approved' ? t('docStatusApproved') :
+                                     doc.status === 'rejected' ? t('docStatusRejected') :
+                                     doc.status === 'needs_correction' ? t('docStatusNeedsCorrection') :
+                                     doc.status === 'analyzing' ? t('docStatusAnalyzing') :
+                                     doc.status === 'uploaded' ? t('docStatusUploaded') : t('docStatusPending')}
                                   </span>
                                 </div>
                               )}
@@ -4663,7 +4595,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                               <>
                                 <button 
                                   onClick={() => setViewingDocument(doc)}
-                                  className="flex items-center gap-2 px-4 py-2 bg-accent/10 text-accent hover:bg-accent hover:text-foreground rounded-sm transition-all border border-accent/20 text-xs font-semibold"
+                                  className="ui-pill"
                                   title={t('view')}
                                 >
                                   <Eye size={12} />
@@ -4697,7 +4629,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                               </>
                             )}
                             {!doc.image_url && (
-                              <label className="flex items-center gap-2 px-4 py-2 bg-accent/10 text-accent hover:bg-accent hover:text-foreground rounded-sm transition-all border border-accent/20 text-xs font-semibold cursor-pointer">
+                              <label className="ui-pill cursor-pointer">
                                 <Upload size={12} />
                                 {t('upload')}
                                 <input 
@@ -4766,7 +4698,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                   className="flex flex-wrap gap-2"
                                 >
                                   {doc.ai_suggestions.map((suggestion, idx) => (
-                                    <span key={idx} className="px-3 py-1.5 bg-accent/5 border border-accent/10 rounded-sm text-xs text-accent font-extrabold">
+                                    <span key={idx} className="ui-chip ui-chip--sm ui-chip--accent">
                                       • {suggestion}
                                     </span>
                                   ))}
@@ -4790,7 +4722,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       <div className="w-16 h-16 bg-background border border-border rounded-sm flex items-center justify-center mx-auto mb-6 group-hover:scale-105 transition-transform duration-500">
                         <Plane size={24} className="text-accent" />
                       </div>
-                      <h3 className="text-xs font-semibold text-foreground mb-2">{t('allSetForLevel1')}</h3>
+                      <h3 className="ui-section-label">{t('allSetForLevel1')}</h3>
                       <p className="text-muted-foreground text-xs max-w-sm mx-auto mb-8 font-semibold leading-relaxed">
                         {t('docsApprovedCanStart')}
                       </p>
@@ -4821,8 +4753,8 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 <section className="space-y-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h2 className="text-xs font-semibold flex items-center gap-2 text-foreground">
-                        <MapPin size={14} className="text-accent" /> {t('level2Progress')}
+                      <h2 className="ui-section-label">
+                        {t('level2Progress')}
                         <button onClick={() => setActiveGuide('documents')} className="text-muted-foreground hover:text-foreground transition-colors">
                           <AlertCircle size={12} />
                         </button>
@@ -4833,7 +4765,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                         <>
                           <button 
                             onClick={handleDeleteAllDocuments}
-                            className="flex items-center gap-2 px-4 py-2 bg-accent/10 border border-accent/20 text-accent text-xs font-semibold hover:bg-accent/20 transition-all rounded-sm"
+                            className="ui-pill"
                           >
                             <Trash2 size={12} /> {t('deleteAll') || 'Deletar Tudo'}
                           </button>
@@ -4848,7 +4780,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       )}
                       <button 
                         onClick={() => setIsAddingDocument({ level: 2 })}
-                        className="flex items-center gap-2 px-4 py-2 bg-cta border border-accent/20 text-cta-foreground text-xs font-semibold hover:opacity-95 transition-all rounded-sm"
+                        className="ui-pill ui-pill--primary"
                       >
                         <Plus size={12} /> {t('addDocument')}
                       </button>
@@ -4865,7 +4797,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                               <img src={doc.image_url} alt={doc.title} className="w-full h-full object-cover opacity-45 group-hover:opacity-100 transition-all duration-500 scale-105 group-hover:scale-100" referrerPolicy="no-referrer" />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center">
-                                <FileText size={20} className="text-slate-600 group-hover:text-accent/50 transition-colors" />
+                                <FileText size={20} className="text-muted-foreground group-hover:text-accent/50 transition-colors" />
                               </div>
                             )}
                             {doc.is_completed && (
@@ -4880,17 +4812,11 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                             <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-2">
                               {doc.status && (
                                 <div className="flex">
-                                  <span className={cn(
-                                    "px-2.5 py-0.5 rounded-sm text-xs font-semibold border transition-all",
-                                    doc.status === 'approved' ? "bg-accent/10 text-accent border-accent/20" :
-                                    doc.status === 'rejected' ? "bg-accent/10 text-accent border-accent/20" :
-                                    doc.status === 'needs_correction' ? "bg-accent/10 text-accent border-accent/20" :
-                                    "bg-accent/10 text-accent border-accent/20"
-                                  )}>
-                                    {doc.status === 'approved' ? '✅ Aprovado' : 
-                                     doc.status === 'rejected' ? '❌ Rejeitado' :
-                                     doc.status === 'needs_correction' ? '⚠️ Correção' :
-                                     doc.status === 'uploaded' ? '⏳ Analisando' : '⚠️ Pendente'}
+                                  <span className="ui-chip ui-chip--sm ui-chip--accent">
+                                    {doc.status === 'approved' ? t('docStatusApproved') :
+                                     doc.status === 'rejected' ? t('docStatusRejected') :
+                                     doc.status === 'needs_correction' ? t('docStatusNeedsCorrection') :
+                                     doc.status === 'uploaded' ? t('docStatusAnalyzing') : t('docStatusPending')}
                                   </span>
                                 </div>
                               )}
@@ -4910,7 +4836,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                               <>
                                 <button 
                                   onClick={() => setViewingDocument(doc)}
-                                  className="flex items-center gap-2 px-4 py-2 bg-accent/10 text-accent hover:bg-accent hover:text-foreground rounded-sm transition-all border border-accent/20 text-xs font-semibold"
+                                  className="ui-pill"
                                   title={t('view')}
                                 >
                                   <Eye size={12} />
@@ -4944,7 +4870,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                               </>
                             )}
                             {!doc.image_url && (
-                              <label className="flex items-center gap-2 px-4 py-2 bg-accent/10 text-accent hover:bg-accent hover:text-foreground rounded-sm transition-all border border-accent/20 text-xs font-semibold cursor-pointer">
+                              <label className="ui-pill cursor-pointer">
                                 <Upload size={12} />
                                 {t('upload')}
                                 <input 
@@ -5022,7 +4948,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                   className="flex flex-wrap gap-2"
                                 >
                                   {doc.ai_suggestions.map((suggestion, idx) => (
-                                    <span key={idx} className="px-3 py-1.5 bg-accent/5 border border-accent/10 rounded-sm text-xs text-accent font-extrabold">
+                                    <span key={idx} className="ui-chip ui-chip--sm ui-chip--accent">
                                       • {suggestion}
                                     </span>
                                   ))}
@@ -5134,8 +5060,8 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               className="relative bg-surface border border-border rounded-sm w-full max-w-md overflow-hidden text-left"
             >
               <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
-                <h3 className="text-xs font-semibold flex items-center gap-2.5 text-foreground">
-                  <AlertCircle className="text-accent" size={14} /> {t('viewGuide')}
+                <h3 className="ui-section-label">
+                  {t('viewGuide')}
                 </h3>
                 <button 
                   onClick={() => setActiveGuide(null)} 
@@ -5157,7 +5083,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               <div className="p-4 border-t border-border bg-surface flex justify-end">
                 <button 
                   onClick={() => setActiveGuide(null)} 
-                  className="px-6 py-2.5 bg-cta border border-accent/20 text-cta-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm"
+                  className="ui-pill ui-pill--primary"
                 >
                   {t('understood') || 'Entendido'}
                 </button>
@@ -5176,7 +5102,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               className="relative bg-surface border border-border rounded-sm w-full max-w-md overflow-hidden text-left"
             >
               <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
-                <h3 className="text-xs font-semibold text-foreground">{t('addDocument')}</h3>
+                <h3 className="ui-section-label">{t('addDocument')}</h3>
                 <button 
                   onClick={() => setIsAddingDocument(null)} 
                   className="p-2.5 bg-surface border border-border hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors"
@@ -5185,27 +5111,22 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 </button>
               </div>
               <div className="p-6 space-y-5 bg-background">
-                <div>
-                  <label className="text-sm font-semibold text-muted-foreground mb-1.5 block">{t('title')}</label>
+                <UiField label={t('title')}>
                   <input 
-                    type="text" 
-                    className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
+                    type="text"
                     value={newDocTitle}
                     onChange={(e) => setNewDocTitle(e.target.value)}
                     placeholder={t('docTypePlaceholder')}
                   />
-                </div>
-                <div>
-                  <label className="text-sm font-semibold text-muted-foreground mb-1.5 block">{t('description')}</label>
-                  <textarea 
-                    className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold h-24 resize-none"
+                </UiField>
+                <UiField label={t('description')}>
+                  <textarea
                     value={newDocDesc}
                     onChange={(e) => setNewDocDesc(e.target.value)}
                     placeholder={t('shortDocDescPlaceholder')}
                   />
-                </div>
-                <div>
-                  <label className="text-sm font-semibold text-muted-foreground mb-1.5 block">{t('imageUpload')}</label>
+                </UiField>
+                <UiField label={t('imageUpload')}>
                   <div className="relative">
                     <input 
                       type="file" 
@@ -5230,7 +5151,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       </span>
                     </label>
                   </div>
-                </div>
+                </UiField>
               </div>
               <div className="p-4 border-t border-border flex justify-end gap-3 bg-surface">
                 <button 
@@ -5242,7 +5163,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 <button 
                   onClick={handleAddDocument}
                   disabled={!newDocTitle}
-                  className="px-6 py-2.5 bg-cta border border-accent/20 text-cta-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm disabled:opacity-35"
+                  className="ui-pill ui-pill--primary disabled:opacity-35"
                 >
                   {t('addNow') || 'Adicionar Agora'}
                 </button>
@@ -5262,7 +5183,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
             >
               <div className="flex items-center justify-between p-5 border-b border-border bg-surface shrink-0">
                 <div>
-                  <h3 className="text-xs font-semibold text-foreground mb-1">{viewingDocument.title}</h3>
+                  <h3 className="ui-section-label">{viewingDocument.title}</h3>
                   <p className="text-xs text-muted-foreground font-semibold">{t('protectedPreview')}</p>
                 </div>
                 <div className="flex items-center gap-2.5">
@@ -5338,7 +5259,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                   <div className="flex items-start gap-4">
                     <PanfiloAvatar className="w-9 h-9 border border-accent/20 shrink-0" />
                     <div>
-                      <h4 className="text-sm font-semibold text-accent mb-1.5">{t('panfiloAnalysis')}</h4>
+                      <h4 className="ui-section-label">{t('panfiloAnalysis')}</h4>
                       <p className="text-sm text-foreground leading-relaxed font-semibold opacity-85">
                         {viewingDocument.ai_feedback}
                       </p>
@@ -5360,8 +5281,8 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               className="relative bg-surface border border-border rounded-sm w-full max-w-4xl max-h-[85vh] overflow-hidden flex flex-col text-left"
             >
               <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
-                <h3 className="text-xs font-semibold flex items-center gap-2.5 text-foreground">
-                  <FilePlus className="text-accent" size={14} /> {t('aiDocumentPreview')}
+                <h3 className="ui-section-label">
+                  {t('aiDocumentPreview')}
                 </h3>
                 <button 
                   onClick={() => setGeneratedDoc(null)} 
@@ -5384,7 +5305,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 </button>
                 <button 
                   onClick={handleDownloadPDF}
-                  className="px-6 py-2.5 bg-cta border border-accent/20 text-cta-foreground rounded-sm font-semibold text-sm hover:opacity-90 transition-all"
+                  className="ui-pill ui-pill--primary"
                 >
                   {t('downloadAsPdf')}
                 </button>
@@ -5403,7 +5324,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               className="relative bg-surface border border-border rounded-sm w-full max-w-md overflow-hidden text-left"
             >
               <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
-                <h3 className="text-xs font-semibold text-foreground">
+                <h3 className="ui-section-label">
                   {financialModalType === 'income' ? (t('addIncome') || 'Adicionar Entrada') : (t('addExpense') || 'Adicionar Despesa')}
                 </h3>
                 <button 
@@ -5414,39 +5335,27 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 </button>
               </div>
               <div className="p-6 space-y-5 bg-background">
-                <div>
-                  <label className="text-sm font-semibold text-muted-foreground mb-1.5 block">
-                    {t('description') || 'Descrição'}
-                  </label>
+                <UiField label={t('description') || 'Descrição'}>
                   <input 
-                    type="text" 
-                    className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
+                    type="text"
                     value={financialDescription}
                     onChange={(e) => setFinancialDescription(e.target.value)}
                     placeholder={t('expenseNamePlaceholder')}
                   />
-                </div>
-                <div>
-                  <label className="text-sm font-semibold text-muted-foreground mb-1.5 block">
-                    {t('amount') || 'Valor'}
-                  </label>
+                </UiField>
+                <UiField label={t('amount') || 'Valor'}>
                   <input 
                     type="number" 
                     step="any"
                     min="0"
-                    className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
                     value={financialAmount}
                     onChange={(e) => setFinancialAmount(e.target.value)}
                     placeholder="0.00"
                   />
-                </div>
+                </UiField>
                 {financialModalType === 'expense' && (
-                  <div>
-                    <label className="text-sm font-semibold text-muted-foreground mb-1.5 block">
-                      {t('category')}
-                    </label>
+                  <UiField label={t('category')}>
                     <select
-                      className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold bg-surface"
                       value={financialCategory}
                       onChange={(e) => setFinancialCategory(e.target.value)}
                     >
@@ -5459,7 +5368,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       <option value="leisure">{t('catLeisureTravel')}</option>
                       <option value="other">{t('catOthers')}</option>
                     </select>
-                  </div>
+                  </UiField>
                 )}
               </div>
               <div className="p-4 border-t border-border flex justify-end gap-3 bg-surface">
@@ -5472,7 +5381,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 <button 
                   onClick={handleSaveFinancialTransaction}
                   disabled={!financialDescription || !financialAmount}
-                  className="px-6 py-2.5 bg-cta border border-accent/20 text-cta-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm disabled:opacity-35"
+                  className="ui-pill ui-pill--primary disabled:opacity-35"
                 >
                   {t('addNow') || 'Adicionar Agora'}
                 </button>

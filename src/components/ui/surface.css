@@ -237,6 +237,10 @@
   gap: 12px;
   padding: 13px 16px;
 }
+/* For a label that sits beside its control rather than above a boxed field — a
+   checkbox row, a thumbnail row — where the field box's top padding would push it
+   off the control's centre line. */
+.ui-field-label--inline { padding-top: 0 !important; }
 .ui-field-label {
   padding-top: 11px;
   color: var(--color-muted-foreground);

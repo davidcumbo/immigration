@@ -43,7 +43,9 @@ const RULES = [
   {
     id: 'emoji',
     why: 'No emojis in the interface.',
-    re: /[\u{1F300}-\u{1FAFF}\u{2190}-\u{21FF}\u{2600}-\u{27BF}]/gu,
+    // Plain arrows (U+2190–U+21FF) are excluded: they appear inside AI prompt text,
+    // where they are content rather than interface.
+    re: /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]/gu,
   },
   {
     id: 'card-in-card',
