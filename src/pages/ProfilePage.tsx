@@ -806,7 +806,7 @@ export function ProfilePage() {
   }
 
   const hasAboutInfo = !!(
-    profile.profession || profile.current_city || profile.country ||
+    profile.bio || profile.profession || profile.current_city || profile.country ||
     profile.origin_city || profile.origin_country ||
     profile.spoken_languages?.length || profile.interests?.length
   );
@@ -841,8 +841,7 @@ export function ProfilePage() {
     )
   );
 
-  // Everything about the profile except bio (that sits by itself right under
-  // the avatar instead — see the identity section below). Rendered in two
+  // Everything about the profile, bio first. Rendered in two
   // different spots depending on width: the desktop sidebar card replaces what
   // used to be a static "join your country" promo there; below lg, the sidebar
   // isn't shown at all, so the "Sobre" tab carries the exact same content
@@ -852,6 +851,16 @@ export function ProfilePage() {
   // viewer.
   const aboutInfoRows = (
     <>
+      {profile.bio && (
+        <div className="flex items-start gap-3">
+          <BookOpen size={16} className="text-muted-foreground shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-muted-foreground">{t('bio')}</p>
+            <p className="text-sm font-semibold text-foreground whitespace-pre-line">{profile.bio}</p>
+          </div>
+        </div>
+      )}
+
       {profile.profession && (
         <div className="flex items-start gap-3">
           <Briefcase size={16} className="text-muted-foreground shrink-0 mt-0.5" />

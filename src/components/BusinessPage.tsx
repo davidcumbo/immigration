@@ -1428,8 +1428,10 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <div className="flex justify-center">
                   <FollowBusinessButton businessId={profile.id} isOwner={isOwner} showCount={false} onCountChange={setFollowerCount} />
                 </div>
+                {/* Below lg only: the sidebar's "Sobre" card isn't rendered there,
+                    so this carries the same content. Above lg it would repeat it. */}
                 {(profile.bio || profile.location || profile.phone || profile.email) && (
-                  <div className="contact-profile-card">
+                  <div className="contact-profile-card lg:hidden">
                     {profile.bio && <div><span className="contact-profile-card-label">{t('about') || 'Sobre'}</span><p className="whitespace-pre-line">{profile.bio}</p></div>}
                     {profile.phone && <div className="contact-profile-row"><Phone size={20} /><div><span className="contact-profile-card-label">{t('phone') || 'Telefone'}</span><p>{profile.phone}</p></div></div>}
                     {profile.email && <div className="contact-profile-row"><Mail size={20} /><div><span className="contact-profile-card-label">Email</span><p>{profile.email}</p></div></div>}
@@ -1846,6 +1848,10 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             </div>
 
             <div className="space-y-4 py-2">
+              {profile.bio && (
+                <p className="whitespace-pre-line text-sm font-semibold text-foreground">{profile.bio}</p>
+              )}
+
               <div className="flex items-center gap-3 text-sm text-foreground">
                 <MapPin size={20} className="text-muted-foreground" />
                 <div className="min-w-0">
