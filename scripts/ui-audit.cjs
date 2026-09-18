@@ -82,7 +82,17 @@ const FORBID = [
     id: 'fixed-control-height',
     why: 'A control is 38px (pill/round) or 34px (chip); h-8/9/10/11 is a second size.',
     re: /className="[^"]*\bh-(?:8|9|10|11)\b[^"]*\b(?:px-|py-|gap-)[\d.]+[^"]*"/g,
-    guard: (m) => !/\bui-(?:chip|pill|control)\b/.test(m) && !/\bw-(?:8|9|10|11)\b/.test(m),
+    // A field box already carries the reference's own radius, and a square icon box
+    // (w-N h-N) is not a control either.
+    guard: (m) => !/\bui-(?:chip|pill|control)\b/.test(m)
+      && !/var\(--ui-radius\)/.test(m)
+      && !/\bw-(?:8|9|10|11)\b/.test(m),
+  },
+  {
+    id: 'card-owns-padding',
+    why: 'A card holds its padding once (`ui-card--padded`). A child with its own p-5/6/7/8 makes a second, uneven inset.',
+    re: /className="[^"]*\bui-card\b[^"]*"[\s\S]{0,200}?className="[^"]*\bp-(?:5|6|7|8)\b[^"]*"/g,
+    guard: (m) => !/ui-card--padded/.test(m.split('\n')[0]),
   },
   {
     id: 'legacy-section-title',

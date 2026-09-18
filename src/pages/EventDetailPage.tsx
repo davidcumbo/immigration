@@ -286,11 +286,11 @@ export function EventDetailPage() {
   const participateBlock = (
     <div className="space-y-3">
       {event.contributions_enabled && (
-        <div className="space-y-2 rounded-sm border border-accent/20 bg-surface p-4">
+        <div className="ui-card ui-card--flush ui-card--padded space-y-2">
           <div className="flex items-center gap-2 text-sm font-bold text-accent">
             <Coins size={16} /> {t('evContributionRequired')}
           </div>
-          <label className="block text-xs font-semibold text-muted-foreground">
+          <label className="ui-field-label ui-field-label--inline block">
             {t('evContributionAmount')}
           </label>
           <div className="flex items-center gap-2">
@@ -301,7 +301,7 @@ export function EventDetailPage() {
               inputMode="decimal"
               value={contributionInput}
               onChange={(e) => setContributionInput(e.target.value)}
-              className="h-10 w-full rounded-sm border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none transition-colors focus:border-accent focus:ring-1 focus:ring-accent/40"
+              className="h-10 w-full rounded-[var(--ui-radius)] border border-border bg-background px-3.5 text-[15px] font-medium text-foreground outline-none"
               placeholder="0.00"
             />
             <span className="shrink-0 text-sm font-bold text-muted-foreground">
@@ -321,7 +321,7 @@ export function EventDetailPage() {
       <button
         onClick={handleParticipate}
         disabled={isSubmitting || isFull}
-        className="flex h-11 w-full items-center justify-center gap-2 rounded-sm bg-cta px-4 text-sm font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-40"
+        className="ui-pill ui-pill--primary w-full disabled:opacity-50"
       >
         {isSubmitting && <Loader2 size={16} className="animate-spin" />}
         {isFull ? t('eventFull')
@@ -332,14 +332,14 @@ export function EventDetailPage() {
   );
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 pb-28 sm:px-6 md:py-8">
+    <div className="ui-shell ui-shell--wide pb-28">
       <PageHeader backTo="/eventos" title={t('events')} />
 
-      <article className="overflow-hidden rounded-sm border border-border bg-surface">
-        <header className="border-b border-border p-5 sm:p-7">
+      <article>
+        <header className="ui-card ui-card--padded">
           <div className="flex items-start justify-between gap-4 sm:gap-6">
             <div className="min-w-0">
-              <span className="mb-4 inline-flex rounded-sm border border-accent/20 bg-accent/10 px-2.5 py-1 text-xs font-bold text-accent">
+              <span className="ui-chip ui-chip--sm ui-chip--accent mb-4">
                 {t(`eventCategory_${event.category}`)}
               </span>
               <h1 className="text-2xl font-bold leading-tight text-foreground sm:text-3xl">{event.title}</h1>
@@ -356,42 +356,42 @@ export function EventDetailPage() {
                 )}
               </div>
             </div>
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-sm border border-accent/20 bg-accent/10 sm:h-14 sm:w-14">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--ui-radius)] border border-accent/20 bg-accent/10">
               <Calendar size={25} className="text-accent" />
             </div>
           </div>
         </header>
 
-        <div className="grid lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid gap-[14px] lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="p-5 sm:p-7">
             <section aria-labelledby="event-details-heading">
-              <h2 id="event-details-heading" className="mb-4 text-base font-bold text-foreground">{t('detailsLabel')}</h2>
+              <h2 id="event-details-heading" className="ui-section-label">{t('detailsLabel')}</h2>
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="flex min-w-0 items-start gap-3 rounded-sm border border-border bg-surface-2 p-4">
+                <div className="ui-card ui-card--flush ui-card--padded flex min-w-0 items-start gap-3">
                   <Calendar size={18} className="mt-0.5 shrink-0 text-accent" />
                   <div className="min-w-0">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('eventDate')}</p>
+                    <p className="ui-row-desc uppercase">{t('eventDate')}</p>
                     <p className="mt-1 text-sm font-semibold capitalize text-foreground">{eventDateLabel || '—'}</p>
                   </div>
                 </div>
-                <div className="flex min-w-0 items-start gap-3 rounded-sm border border-border bg-surface-2 p-4">
+                <div className="ui-card ui-card--flush ui-card--padded flex min-w-0 items-start gap-3">
                   <Clock size={18} className="mt-0.5 shrink-0 text-accent" />
                   <div className="min-w-0">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('time')}</p>
+                    <p className="ui-row-desc uppercase">{t('time')}</p>
                     <p className="mt-1 text-sm font-semibold text-foreground">{timeLabel || '—'}</p>
                   </div>
                 </div>
-                <div className="flex min-w-0 items-start gap-3 rounded-sm border border-border bg-surface-2 p-4">
+                <div className="ui-card ui-card--flush ui-card--padded flex min-w-0 items-start gap-3">
                   <MapPin size={18} className="mt-0.5 shrink-0 text-accent" />
                   <div className="min-w-0">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('location')}</p>
+                    <p className="ui-row-desc uppercase">{t('location')}</p>
                     <p className="mt-1 break-words text-sm font-semibold text-foreground">{locationLabel || '—'}</p>
                   </div>
                 </div>
-                <div className="flex min-w-0 items-start gap-3 rounded-sm border border-border bg-surface-2 p-4">
+                <div className="ui-card ui-card--flush ui-card--padded flex min-w-0 items-start gap-3">
                   <UserIcon size={18} className="mt-0.5 shrink-0 text-accent" />
                   <div className="min-w-0">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('organizer')}</p>
+                    <p className="ui-row-desc uppercase">{t('organizer')}</p>
                     <p className="mt-1 break-words text-sm font-semibold text-foreground">{event.organizer?.full_name || t('organizer')}</p>
                   </div>
                 </div>
@@ -399,18 +399,18 @@ export function EventDetailPage() {
             </section>
 
             {event.description && (
-              <section className="mt-6 border-t border-border pt-6" aria-labelledby="event-about-heading">
-                <h2 id="event-about-heading" className="mb-3 text-base font-bold text-foreground">{t('about')}</h2>
+              <section aria-labelledby="event-about-heading">
+                <h2 id="event-about-heading" className="ui-section-label">{t('about')}</h2>
                 <p className="whitespace-pre-line text-sm leading-7 text-muted-foreground">{event.description}</p>
               </section>
             )}
           </div>
 
           <aside className="border-t border-border bg-surface-2 p-5 sm:p-7 lg:border-l lg:border-t-0" aria-label={t('participantsList')}>
-            <div className="rounded-sm border border-border bg-surface p-4">
+            <div className="ui-card ui-card--flush ui-card--padded">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('participantsList')}</p>
+                  <p className="ui-row-desc uppercase">{t('participantsList')}</p>
                   <p className="mt-1 text-lg font-bold text-foreground">
                     {participantCount}{hasCapacityLimit ? ` / ${maxParticipants}` : ''}
                   </p>
@@ -430,14 +430,14 @@ export function EventDetailPage() {
 
             <div className="mt-4">
               {isRegistrationLoading ? (
-                <div className="flex h-11 items-center justify-center gap-2 rounded-sm border border-border bg-surface px-4 text-xs font-semibold text-muted-foreground">
+                <div className="ui-pill">
                   <Loader2 size={15} className="animate-spin text-accent" />
                   {t('loading')}
                 </div>
               ) : (
                 <>
               {!registration && isPastEvent && (
-                <div className="rounded-sm border border-border bg-surface p-4 text-center">
+                <div className="ui-card ui-card--flush ui-card--padded text-center">
                   <p className="text-sm font-semibold text-muted-foreground">{t('eventEnded')}</p>
                 </div>
               )}
@@ -445,7 +445,7 @@ export function EventDetailPage() {
               {!registration && !isPastEvent && participateBlock}
 
               {registration?.status === 'pendente' && (
-                <div className="space-y-3 rounded-sm border border-border bg-surface p-4 text-center">
+                <div className="ui-card ui-card--flush ui-card--padded space-y-3 text-center">
                   <div className="flex items-center justify-center gap-2 text-sm font-bold text-foreground">
                     <Clock size={16} /> {t('evRequestPending')}
                   </div>
@@ -462,30 +462,30 @@ export function EventDetailPage() {
               )}
 
               {registration?.status === 'rejeitado' && (
-                <div className="rounded-sm border border-border bg-surface p-4 text-center">
+                <div className="ui-card ui-card--flush ui-card--padded text-center">
                   <p className="text-sm font-semibold text-muted-foreground">{t('evRequestRejected')}</p>
                 </div>
               )}
 
               {registration?.status === 'inscrito' && (
-                <div className="space-y-5 rounded-sm border border-accent/20 bg-surface p-4 text-center">
+                <div className="ui-card ui-card--flush ui-card--padded space-y-5 text-center">
                   <div className="flex items-center justify-center gap-2 text-sm font-bold text-accent">
                     <CheckCircle2 size={18} /> {t('evAlreadyParticipant')}
                   </div>
                   {qrDataUrl && (
                     <div>
-                      <img src={qrDataUrl} alt="QR Code" className="mx-auto w-full max-w-[220px] rounded-sm border border-border bg-white" />
+                      <img src={qrDataUrl} alt="QR Code" className="mx-auto w-full max-w-[220px] rounded-[var(--ui-radius)] border border-border bg-white" />
                       <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{t('oneTimeUseQr')}</p>
                       <div className="mt-4 grid grid-cols-2 gap-2">
                         <button
                           onClick={handleDownloadImage}
-                          className="flex h-9 items-center justify-center gap-1.5 rounded-sm border border-border bg-surface-2 px-2 text-xs font-semibold text-foreground transition-colors hover:border-accent/40"
+                          className="ui-pill"
                         >
                           <Download size={14} /> {t('downloadImage')}
                         </button>
                         <button
                           onClick={handleDownloadPdf}
-                          className="flex h-9 items-center justify-center gap-1.5 rounded-sm border border-border bg-surface-2 px-2 text-xs font-semibold text-foreground transition-colors hover:border-accent/40"
+                          className="ui-pill"
                         >
                           <FileDown size={14} /> {t('downloadPdf')}
                         </button>
@@ -495,7 +495,7 @@ export function EventDetailPage() {
                   <button
                     onClick={handleCancel}
                     disabled={isSubmitting}
-                    className="h-10 w-full rounded-sm border border-border bg-surface-2 px-4 text-xs font-semibold text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground disabled:opacity-40"
+                    className="ui-pill w-full disabled:opacity-50"
                   >
                     {t('cancelRegistration')}
                   </button>
@@ -503,7 +503,7 @@ export function EventDetailPage() {
               )}
 
               {registration?.status === 'presente' && (
-                <div className="flex items-center justify-center gap-2 rounded-sm border border-accent/20 bg-surface p-4 text-sm font-bold text-accent">
+                <div className="ui-card ui-card--flush ui-card--padded flex items-center justify-center gap-2 text-accent">
                   <CheckCircle2 size={18} /> {t('statusPresente')}
                 </div>
               )}
@@ -512,7 +512,7 @@ export function EventDetailPage() {
                   place again — a cancellation is a decision the page reports
                   back, not a state it invites you straight out of. */}
               {registration?.status === 'cancelou' && (
-                <div className="rounded-sm border border-border bg-surface p-4 text-center">
+                <div className="ui-card ui-card--flush ui-card--padded text-center">
                   <p className="text-sm font-semibold text-muted-foreground">
                     {isPastEvent ? t('eventEnded') : t('evYouCancelled')}
                   </p>
@@ -529,7 +529,7 @@ export function EventDetailPage() {
               {canManage && (
                 <button
                   onClick={() => navigate(`/eventos/${id}/gerir`)}
-                  className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-sm border border-border bg-surface px-4 text-sm font-semibold text-foreground transition-colors hover:border-accent/40"
+                  className="ui-pill w-full mt-3"
                 >
                   <Settings size={16} /> {t('manageEvent')}
                 </button>
