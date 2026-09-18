@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import './surface.css';
 
 interface PageHeaderProps {
   icon: React.ReactNode;
@@ -15,43 +16,41 @@ interface PageHeaderProps {
   suppressMobileRightContainer?: boolean;
 }
 
-export function PageHeader({ icon, title, subtitle, backTo, onBack, right, className, showOnMobile = false, suppressMobileRightContainer = false }: PageHeaderProps) {
-  const backButtonClassName = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50';
+/**
+ * Every page's header, in the surface language: a round back control, the title
+ * between the two sides, the subtitle under it. /profile/edit is the reference
+ * screen — this is the same bar it uses, so a page gets that header for free.
+ *
+ * `icon` is still accepted (32 pages pass one) but is no longer rendered: the bar
+ * has one control per side, and a third mark next to the title is what made the
+ * old header read as a different screen from the editor.
+ */
+export function PageHeader({ title, subtitle, backTo, onBack, right, className, showOnMobile = false, suppressMobileRightContainer = false }: PageHeaderProps) {
+  const control = 'ui-control';
 
   return (
     <>
-      {/* `dark:border-transparent`: in dark mode the page background is pure black
-          (see index.css), so this divider no longer separates two different
-          surfaces — it just reads as a stray light line across solid black. Light
-          mode keeps the line; it still separates the title from the paper canvas. */}
-      <header className={cn(showOnMobile ? 'flex' : 'hidden md:flex', 'mb-8 flex-col items-start justify-between gap-5 border-b border-border dark:border-transparent pb-7 pt-10 md:flex-row md:items-center', className)}>
-        <div className="flex min-w-0 flex-col gap-2.5">
-          <div className="flex items-center gap-3.5">
-            {backTo ? (
-              <Link to={backTo} className={backButtonClassName}>
-                <ArrowLeft size={20} />
-              </Link>
-            ) : (
-              <button type="button" onClick={onBack} className={backButtonClassName}>
-                <ArrowLeft size={20} />
-              </button>
-            )}
-            {icon}
-            <h1 className="m-0 text-2xl font-bold leading-tight tracking-tight text-foreground">
-              {title}
-            </h1>
-          </div>
-          {subtitle && (
-            <p className="m-0 ml-[3.375rem] flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 text-sm font-normal leading-6 text-muted-foreground">
-              {subtitle}
-            </p>
+      <header className={cn('ui-bar', !showOnMobile && 'ui-bar--desktop', className)}>
+        <div className="ui-bar-side">
+          {backTo ? (
+            <Link to={backTo} className={control} aria-label="Back">
+              <ArrowLeft size={20} />
+            </Link>
+          ) : (
+            <button type="button" onClick={onBack} className={control} aria-label="Back">
+              <ArrowLeft size={20} />
+            </button>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <h1>{title}</h1>
+        <div className="ui-bar-side">
           {right}
           <div id="page-header-filter-actions" className="flex items-center" />
         </div>
       </header>
+      {subtitle && (
+        <p className={cn(showOnMobile ? 'block' : 'hidden md:block', 'ui-subtitle')}>{subtitle}</p>
+      )}
       {!showOnMobile && !suppressMobileRightContainer && (
         <div className={cn('md:hidden pt-4', right && 'mb-8')} aria-hidden={!right || undefined}>
           {right}

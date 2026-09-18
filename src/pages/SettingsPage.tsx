@@ -160,6 +160,7 @@ export function SettingsPage() {
     <UiPage>
       <UiShell wide className="pb-16">
         <PageHeader
+          showOnMobile
           backTo="/"
           icon={<Settings className="text-accent shrink-0" size={28} />}
           title={t('accountSettings')}

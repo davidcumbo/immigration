@@ -2,8 +2,9 @@
    states these sizes once instead of retyping them.
 
    Applied per page through `.ui-page` rather than globally, so a page adopts the
-   whole language (font, gutter, card, field, heading) in one step and an
-   unconverted page is never half-converted. */
+   whole language (gutter, card, field, heading) in one step and an unconverted page
+   is never half-converted. Typography is deliberately NOT set here: index.css already
+   gives the whole platform one face, and the reference screen inherits it too. */
 .ui-page {
   --ui-radius: 14px;
   /* Same 4px gutter the feed gives its cards on a phone (`px-1 sm:px-4`). */
@@ -13,10 +14,6 @@
   color: var(--color-foreground);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-}
-#root .ui-page,
-#root .ui-page :where(h1, h2, h3, p, span, button, a, input, textarea, select, label, li, td, th) {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
 }
 @media (min-width: 640px) {
   .ui-page { --ui-gutter: 16px; }
@@ -29,7 +26,8 @@
 }
 .ui-shell--wide { max-width: 1120px; }
 
-/* Sticky page bar: a control on each side, the title between them. */
+/* Sticky page bar: a control on each side, the title between them. The gutter
+   falls back so the bar also works on a page not yet wrapped in `.ui-page`. */
 .ui-bar {
   position: sticky;
   top: 0;
@@ -38,15 +36,45 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 0 calc(-1 * var(--ui-gutter)) 18px;
-  padding: 10px var(--ui-gutter);
+  margin: 0 calc(-1 * var(--ui-gutter, 4px)) 18px;
+  padding: 10px var(--ui-gutter, 4px);
   background: var(--color-background);
 }
 .ui-bar h1 {
   margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
   font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.2px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Responsive visibility lives here, not in a Tailwind `hidden md:flex`: both are
+   single-class selectors, so whichever stylesheet loads last would win — which is
+   what put two headers on one phone screen. */
+.ui-bar--desktop { display: none; }
+@media (min-width: 768px) {
+  .ui-bar--desktop { display: flex; }
+}
+.ui-bar-side {
+  flex: 0 0 auto;
+  min-width: 38px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ui-bar-side:last-child { justify-content: flex-end; }
+.ui-subtitle {
+  margin: -8px 0 18px;
+  padding: 0 var(--ui-gutter, 4px);
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: center;
 }
 #root .ui-control {
   width: 38px;

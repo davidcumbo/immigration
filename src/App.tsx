@@ -395,10 +395,14 @@ function Layout({ children }: { children: React.ReactNode }) {
   // stays available exactly as before, just floating over the video instead of
   // beside a shrunk box.
   const isShortsRoute = location.pathname.startsWith('/shorts');
+  // Pages that draw their own header bar. On mobile the Navbar's back+title strip
+  // would sit right on top of it, so it is hidden there and these pages carry the
+  // only header — /profile/edit is the reference for how that reads.
   const isContactProfileRoute =
     location.pathname === '/profile' ||
     /^\/profile\/[^/]+$/.test(location.pathname) ||
-    /^\/specialists\/[^/]+$/.test(location.pathname);
+    /^\/specialists\/[^/]+$/.test(location.pathname) ||
+    location.pathname === '/settings';
 
   return (
     <div className="min-h-screen bg-background relative overflow-x-clip">
