@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { PageHeader } from '../components/ui/PageHeader';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, ScanLine, CheckCircle2, Loader2, ShieldAlert, Users, Coins, CalendarCheck, Pencil, Save, X } from 'lucide-react';
+import { ScanLine, CheckCircle2, Loader2, ShieldAlert, Users, Coins, CalendarCheck, Pencil, Save, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';

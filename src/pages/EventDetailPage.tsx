@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { PageHeader } from '../components/ui/PageHeader';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useEntityView } from '../lib/recommendations/useEntityView';
-import { Calendar, MapPin, Users, Clock, ArrowLeft, CheckCircle2, Settings, Loader2, User as UserIcon, Download, FileDown, Coins } from 'lucide-react';
+import { Calendar, MapPin, Users, Clock, CheckCircle2, Settings, Loader2, User as UserIcon, Download, FileDown, Coins } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { fetchPublicEvent } from '../lib/publicSeoDetail';
 import { useAuth } from '../lib/AuthContext';

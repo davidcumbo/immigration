@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { PageHeader } from '../components/ui/PageHeader';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, HandHeart, MapPin, Users } from 'lucide-react';
+import { HandHeart, MapPin, Users } from 'lucide-react';
 import { useEntityView } from '../lib/recommendations/useEntityView';
 import { useLanguage } from '../lib/LanguageContext';
 import { useHelpDetail } from '../hooks/queries/useCommunityManagement';
