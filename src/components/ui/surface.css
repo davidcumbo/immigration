@@ -307,6 +307,18 @@
   font-size: 13px;
   font-weight: 600;
 }
+/* A long label would push a row of pills off a phone screen, so on a phone the pill
+   keeps its icon and drops the words, becoming the same 38px circle as `ui-control`.
+   Opt-in by wrapping the words in `ui-pill-label`: a short label ("Sim", "Guardar")
+   says more than an icon does and should stay. */
+@media (max-width: 639px) {
+  #root .ui-pill:has(> svg) .ui-pill-label { display: none; }
+  #root .ui-pill:has(> svg):has(.ui-pill-label) {
+    width: 38px;
+    padding-inline: 0;
+    gap: 0;
+  }
+}
 #root .ui-pill--primary { border-color: transparent; color: #ffffff; background: #1d9bf0; }
 #root .ui-pill--danger { color: #f4212e; }
 #root .ui-pill:active { transform: scale(0.97); }

@@ -3043,7 +3043,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
           </UiRow>
         </UiCard>
         {/* One guided command centre for the entire emigration process. */}
-        <section className="mb-4 overflow-hidden rounded-xl border border-border bg-surface">
+        <section className="ui-card mb-4">
           <div className="p-4 sm:p-5">
             <div className="flex min-w-0 items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">
@@ -3088,7 +3088,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
         </section>
 
         {/* Clear, labelled navigation on every screen size. */}
-        <div className="mb-8 grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface p-1 sm:grid-cols-4 lg:grid-cols-8">
+        <div className="ui-segmented mb-8 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8">
           {[
             { id: 'overview', label: t('home'), icon: Globe },
             { id: 'planning', label: t('stagePlanning'), icon: Compass },
@@ -3126,7 +3126,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
             >
               {/* Entry flow: which path is this user on? Asked once, stored on the profile. */}
               {!profile?.planning_stage && (
-                <section className="rounded-xl border border-border bg-surface p-5 sm:p-7">
+                <section className="ui-card ui-card--padded">
                   <div className="mx-auto max-w-4xl">
                     <div className="flex items-start gap-3">
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-black text-accent-foreground">1</span>
@@ -3145,7 +3145,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     </button>
                     <button
                       onClick={handleChooseHasPlans}
-                      className="group flex items-start gap-3 rounded-xl border border-border bg-background p-5 text-left text-foreground transition-colors hover:border-accent/50 hover:bg-surface-2"
+                      className="ui-card ui-card--flush ui-card--padded group flex items-start gap-3 text-left transition-colors hover:border-accent/50"
                     >
                       <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-accent" />
                       <span><strong className="block text-sm font-bold">Já tenho destino ou plano</strong><span className="mt-1 block text-xs font-medium leading-5 text-muted-foreground">Preencho os dados que já conheço e recebo a checklist completa para continuar.</span></span>
@@ -3168,7 +3168,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       onClick={handleStartDiscoveryChat}
                       className="ui-pill ui-pill--primary"
                     >
-                      <MessageSquare size={14} /> {t('startConversation')}
+                      <MessageSquare size={14} /> <span className="ui-pill-label">{t('startConversation')}</span>
                     </button>
                     <button
                       onClick={() => handleUpdateProfile({ planning_stage: null })}
@@ -3372,7 +3372,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                             ? handleSubmitDiscoveryField(activeField, 'false')
                                             : handleSubmitDiscoveryField(activeField, '0')
                                         )}
-                                        className="flex-1 px-6 py-2.5 bg-surface-2 border border-border hover:border-accent/40 text-foreground font-semibold text-xs rounded-sm transition-all active:scale-95"
+                                        className="ui-pill flex-1"
                                       >
                                         {t('no')}
                                       </button>
@@ -3519,7 +3519,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                 </button>
                                 <button
                                   onClick={() => handleAnswerYesNoCheck('no')}
-                                  className="flex-1 px-6 py-2.5 bg-surface-2 border border-border hover:border-accent/40 text-foreground font-semibold text-xs rounded-sm transition-all active:scale-95"
+                                  className="ui-pill flex-1"
                                 >
                                   {t('no')}
                                 </button>
@@ -3699,7 +3699,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 deliberately explicit about what is about to be lost. */}
             {isResetConfirmOpen && (
               <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-                <div className="bg-surface border border-border rounded-sm w-full max-w-md overflow-hidden flex flex-col">
+                <div className="ui-card ui-card--flush w-full max-w-md flex flex-col">
                   <div className="p-4 border-b border-border flex items-center justify-between">
                     <h4 className="ui-section-label">{t('restartProcess')}</h4>
                     <button
@@ -3743,7 +3743,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
             {/* Unified Profile + Goal Wizard Modal */}
             {isProfileWizardOpen && (
               <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-                <div className="bg-surface border border-border rounded-sm w-full max-w-lg overflow-hidden flex flex-col max-h-[85vh]">
+                <div className="ui-card ui-card--flush w-full max-w-lg flex flex-col max-h-[85vh]">
                   <div className="p-4 border-b border-border flex items-center justify-between">
                     <div>
                       <h4 className="ui-section-label">{t('profile')}</h4>
@@ -4146,7 +4146,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               animate={{ opacity: 1, x: 0 }}
               className="space-y-6"
             >
-              <section className="rounded-xl border border-border bg-surface-2 p-3 dark:bg-[#111113] sm:p-6 lg:p-8">
+              <section className="ui-card ui-card--padded">
                 <article className="mx-auto min-h-[70vh] max-w-4xl overflow-hidden rounded-sm border border-[var(--paper-border)] border-t-4 border-t-accent bg-[var(--paper-sheet)] text-[var(--paper-ink)]">
                   <header className="border-b border-[var(--paper-border)] px-5 py-6 sm:px-10 sm:py-8">
                     <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
@@ -4230,7 +4230,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               exit={{ opacity: 0, x: -20 }}
               className="space-y-8"
             >
-              <section className="overflow-hidden rounded-xl border border-border bg-surface">
+              <section className="ui-card">
                 <div className="grid gap-4 p-4 sm:p-5 md:grid-cols-[minmax(0,1fr)_260px] md:items-start">
                   <div className="min-w-0">
                     <div className="flex items-start gap-3">
@@ -4324,7 +4324,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               </section>
 
               {/* Document Tabs - Elegant Dark style */}
-              <div className="grid grid-cols-3 rounded-xl border border-border bg-surface p-1">
+              <div className="ui-segmented grid grid-cols-3">
                 <button 
                   onClick={() => { setDocLevel(1); setIsDocGeneratorActive(false); }}
                   className={cn(
@@ -4484,12 +4484,12 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                             onClick={handleDeleteAllDocuments}
                             className="ui-pill"
                           >
-                            <Trash2 size={12} /> {t('deleteAll') || 'Deletar Tudo'}
+                            <Trash2 size={12} /> <span className="ui-pill-label">{t('deleteAll')}</span>
                           </button>
                           <button 
                             onClick={() => void handleAutoListDocuments()}
                             disabled={isAutoListing}
-                            className="flex items-center gap-2 px-4 py-2 bg-background border border-border text-accent text-xs font-semibold hover:opacity-85 transition-all rounded-sm"
+                            className="ui-pill"
                           >
                             <Sparkles size={12} /> {isAutoListing ? '...' : 'Auto-List'}
                           </button>
@@ -4659,7 +4659,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                             </button>
                             <button 
                               onClick={() => handleDeleteDocument(doc.id)}
-                              className="p-2.5 bg-background border border-border text-muted-foreground hover:text-accent rounded-sm transition-all hover:opacity-85"
+                              className="ui-control"
                             >
                               <Trash2 size={12} />
                             </button>
@@ -4714,10 +4714,10 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     initial={{ opacity: 0, y: 20 }}
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true }}
-                    className="mt-12 p-8 bg-surface border border-border rounded-sm text-center relative overflow-hidden group"
+                    className="ui-card ui-card--padded mt-12 text-center relative group"
                   >
                     <div className="relative z-10">
-                      <div className="w-16 h-16 bg-background border border-border rounded-sm flex items-center justify-center mx-auto mb-6 group-hover:scale-105 transition-transform duration-500">
+                      <div className="w-16 h-16 bg-background border border-border rounded-[var(--ui-radius)] flex items-center justify-center mx-auto mb-6 group-hover:scale-105 transition-transform duration-500">
                         <Plane size={24} className="text-accent" />
                       </div>
                       <h3 className="ui-section-label">{t('allSetForLevel1')}</h3>
@@ -4765,12 +4765,12 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                             onClick={handleDeleteAllDocuments}
                             className="ui-pill"
                           >
-                            <Trash2 size={12} /> {t('deleteAll') || 'Deletar Tudo'}
+                            <Trash2 size={12} /> <span className="ui-pill-label">{t('deleteAll')}</span>
                           </button>
                           <button 
                             onClick={() => void handleAutoListDocuments()}
                             disabled={isAutoListing}
-                            className="flex items-center gap-2 px-4 py-2 bg-background border border-border text-accent text-xs font-semibold hover:opacity-85 transition-all rounded-sm"
+                            className="ui-pill"
                           >
                             <Sparkles size={12} /> {isAutoListing ? '...' : 'Auto-List'}
                           </button>
@@ -4909,7 +4909,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                             </button>
                             <button 
                               onClick={() => handleDeleteDocument(doc.id)}
-                              className="p-2.5 bg-background border border-border text-muted-foreground hover:text-accent rounded-sm transition-all hover:opacity-85"
+                              className="ui-control"
                             >
                               <Trash2 size={12} />
                             </button>
@@ -4962,7 +4962,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                   <div className="pt-8">
                     <button
                       onClick={() => setDocLevel(1)}
-                      className="w-full py-3 bg-background border border-border text-foreground font-semibold text-xs hover:opacity-85 transition-all flex items-center justify-center gap-3 rounded-sm"
+                      className="ui-pill w-full"
                     >
                       <ArrowLeft size={14} />
                       {t('backToLevel')} {t('levelOne')}
@@ -5055,7 +5055,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="relative bg-surface border border-border rounded-sm w-full max-w-md overflow-hidden text-left"
+              className="ui-card ui-card--flush relative w-full max-w-md text-left"
             >
               <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
                 <h3 className="ui-section-label">
@@ -5063,7 +5063,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 </h3>
                 <button 
                   onClick={() => setActiveGuide(null)} 
-                  className="p-2.5 bg-surface border border-border hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors"
+                  className="ui-control"
                 >
                   <X size={12} />
                 </button>
@@ -5097,13 +5097,13 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="relative bg-surface border border-border rounded-sm w-full max-w-md overflow-hidden text-left"
+              className="ui-card ui-card--flush relative w-full max-w-md text-left"
             >
               <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
                 <h3 className="ui-section-label">{t('addDocument')}</h3>
                 <button 
                   onClick={() => setIsAddingDocument(null)} 
-                  className="p-2.5 bg-surface border border-border hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors"
+                  className="ui-control"
                 >
                   <X size={12} />
                 </button>
@@ -5141,7 +5141,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     />
                     <label 
                       htmlFor="doc-file-upload"
-                      className="w-full h-24 border border-dashed border-border rounded-sm flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-surface hover:border-accent/50 transition-all bg-surface/45"
+                      className="w-full h-24 border border-dashed border-border rounded-[var(--ui-radius)] flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-surface hover:border-accent/50 transition-all bg-surface/45"
                     >
                       <Upload size={18} className="text-muted-foreground" />
                       <span className="text-sm text-muted-foreground font-semibold text-center px-4 truncate max-w-full">
@@ -5154,7 +5154,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               <div className="p-4 border-t border-border flex justify-end gap-3 bg-surface">
                 <button 
                   onClick={() => setIsAddingDocument(null)} 
-                  className="px-4 py-2.5 text-sm bg-surface border border-border text-muted-foreground hover:text-foreground rounded-sm hover:bg-surface-2 font-semibold transition-colors"
+                  className="ui-pill"
                 >
                   {t('cancel') || 'Cancelar'}
                 </button>
@@ -5177,7 +5177,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="relative w-full max-w-4xl max-h-[85vh] bg-surface border border-border rounded-sm overflow-hidden flex flex-col text-left"
+              className="ui-card ui-card--flush relative w-full max-w-4xl max-h-[85vh] flex flex-col text-left"
             >
               <div className="flex items-center justify-between p-5 border-b border-border bg-surface shrink-0">
                 <div>
@@ -5190,14 +5190,14 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     download 
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="p-2.5 bg-surface border border-border text-muted-foreground hover:text-foreground hover:bg-surface-2 rounded-sm transition-colors flex items-center justify-center"
+                    className="ui-control"
                     title={t('downloadOriginal')}
                   >
                     <Download size={13} />
                   </a>
                   <button 
                     onClick={() => setViewingDocument(null)}
-                    className="p-2.5 bg-surface border border-border text-muted-foreground hover:text-accent hover:bg-surface-2 rounded-sm transition-all flex items-center justify-center"
+                    className="ui-control"
                   >
                     <X size={13} />
                   </button>
@@ -5276,7 +5276,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="relative bg-surface border border-border rounded-sm w-full max-w-4xl max-h-[85vh] overflow-hidden flex flex-col text-left"
+              className="ui-card ui-card--flush relative w-full max-w-4xl max-h-[85vh] flex flex-col text-left"
             >
               <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
                 <h3 className="ui-section-label">
@@ -5284,7 +5284,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 </h3>
                 <button 
                   onClick={() => setGeneratedDoc(null)} 
-                  className="p-2.5 bg-surface border border-border hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors"
+                  className="ui-control"
                 >
                   <X size={12} />
                 </button>
@@ -5297,7 +5297,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               <div className="p-4 border-t border-border flex justify-end gap-3 bg-surface">
                 <button 
                   onClick={handleCopyToClipboard}
-                  className="px-6 py-2.5 bg-surface border border-border hover:bg-surface-2 text-muted-foreground hover:text-foreground rounded-sm font-semibold text-sm transition-colors"
+                  className="ui-pill"
                 >
                   {t('copyTextBtn')}
                 </button>
@@ -5319,7 +5319,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="relative bg-surface border border-border rounded-sm w-full max-w-md overflow-hidden text-left"
+              className="ui-card ui-card--flush relative w-full max-w-md text-left"
             >
               <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
                 <h3 className="ui-section-label">
@@ -5327,7 +5327,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 </h3>
                 <button 
                   onClick={() => setIsFinancialModalOpen(false)} 
-                  className="p-2.5 bg-surface border border-border hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors"
+                  className="ui-control"
                 >
                   <X size={12} />
                 </button>
@@ -5372,7 +5372,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               <div className="p-4 border-t border-border flex justify-end gap-3 bg-surface">
                 <button 
                   onClick={() => setIsFinancialModalOpen(false)} 
-                  className="px-4 py-2.5 text-sm bg-surface border border-border text-muted-foreground hover:text-foreground rounded-sm hover:bg-surface-2 font-semibold transition-colors"
+                  className="ui-pill"
                 >
                   {t('cancel') || 'Cancelar'}
                 </button>

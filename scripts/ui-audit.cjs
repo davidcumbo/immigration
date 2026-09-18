@@ -21,8 +21,13 @@ const path = require('node:path');
 const FORBID = [
   {
     id: 'legacy-card',
-    why: 'A card is `ui-card`: 14px radius, one padding, 14px gap.',
-    re: /className="[^"]*\bbg-(?:surface|surface-2|background)\b[^"]*\bborder\b[^"]*\brounded-(?:sm|md|lg|xl)\b[^"]*\bp-\d/g,
+    why: 'A card is `ui-card`: 14px radius, one padding, 14px gap. Any surface + border + corner is one.',
+    // Deliberately does NOT require a padding class: a panel whose padding sits on an
+    // inner div is still a card, and requiring `p-N` here is what let those through.
+    // Both class orders occur, so match either.
+    re: /className="[^"]*(?:\bbg-(?:surface|surface-2|background)\b[^"]*\bborder\b[^"]*\brounded-(?:sm|md|lg|xl)\b|\brounded-(?:sm|md|lg|xl)\b[^"]*\bborder\b[^"]*\bbg-(?:surface|surface-2|background)\b)[^"]*"/g,
+    // A fixed-size box (a checkbox, an icon tile) is not a card, whatever it is made of.
+    guard: (m) => !/\bui-card\b/.test(m) && !/\bw-\d+\b[^"]*\bh-\d+\b|\bh-\d+\b[^"]*\bw-\d+\b/.test(m),
   },
   {
     id: 'card-in-card',
