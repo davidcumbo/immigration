@@ -126,20 +126,22 @@
 }
 .profile-edit-field + .profile-edit-field { border-top: 1px solid var(--color-border); }
 .profile-edit-field-label {
-  padding-top: 7px;
+  padding-top: 11px;
   color: var(--color-muted-foreground);
   font-size: 13px;
   font-weight: 600;
   line-height: 1.2;
 }
+/* index.css paints every input with `background-color: var(--color-input) !important`,
+   so a field is always a visible box here — it gets the card's own radius and real
+   inner padding rather than text sitting against its edge. */
 #root .profile-edit-field :is(input, textarea, select) {
   width: 100%;
   min-width: 0;
-  padding: 6px 0;
+  padding: 10px 14px;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--profile-edit-radius);
   color: var(--color-foreground);
-  background: transparent;
   font-size: 15px;
   font-weight: 500;
   line-height: 1.35;
