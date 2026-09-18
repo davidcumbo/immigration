@@ -3015,41 +3015,39 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
 
   return (
     <div className="ui-page min-h-screen bg-background text-foreground pb-20 relative overflow-hidden font-sans" data-loading={loading}>
-      {/* Header */}
-      <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
+      <main className="ui-shell ui-shell--wide">
+        {/* The bar carries the title between two controls, as the reference does. The
+            route and the restart action belong to the page, not to the header. */}
         <PageHeader
           backTo="/"
-          icon={
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-              <Compass size={16} />
-            </div>
-          }
           title={t('myJourney')}
-          subtitle={
-            <>
-              <span className="flex items-center gap-2 text-muted-foreground">
-                <span className="font-semibold text-foreground">{user?.user_metadata.full_name || t('mockUserName')}</span>
-                <span className="text-border">•</span>
-                <Flag size={11} className="text-accent" /> {profile?.origin_country || 'Origem por definir'} <ArrowRight size={8} /> {profile?.destination_country || 'Destino por definir'}
-              </span>
-              <button
-                onClick={() => setIsResetConfirmOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-surface-2 border border-border hover:border-accent/40 text-muted-foreground hover:text-foreground font-semibold text-xs rounded-sm transition-all active:scale-95"
-              >
-                <RotateCcw size={11} /> {t('restartProcess')}
-              </button>
-            </>
+          right={
+            <button
+              type="button"
+              onClick={() => setIsResetConfirmOpen(true)}
+              className="ui-control"
+              aria-label={t('restartProcess')}
+              title={t('restartProcess')}
+            >
+              <RotateCcw size={18} />
+            </button>
           }
         />
-      </div>
 
-      <main className="mx-auto max-w-7xl px-4 py-4 sm:px-6 md:p-6 lg:p-8">
+        <UiCard>
+          <UiRow
+            title={user?.user_metadata.full_name || t('mockUserName')}
+            desc={`${profile?.origin_country || t('originTBD')} — ${profile?.destination_country || t('destinationTBD')}`}
+          >
+            <span />
+          </UiRow>
+        </UiCard>
         {/* One guided command centre for the entire emigration process. */}
         <section className="mb-4 overflow-hidden rounded-xl border border-border bg-surface">
           <div className="p-4 sm:p-5">
             <div className="flex min-w-0 items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">
-                <span className="shrink-0 rounded-full bg-accent/10 px-2.5 py-1 text-[11px] font-bold text-accent">
+                <span className="ui-chip ui-chip--sm ui-chip--accent shrink-0">
                   Etapa {currentJourneyPhaseIndex + 1}/{journeyPhases.length}
                 </span>
                 <span className="truncate text-xs font-semibold text-muted-foreground">{currentJourneyPhase.label}</span>
@@ -3159,7 +3157,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
 
               {/* Path 2: no plan yet — Panfilo.ai builds one with the user, right here in Home. */}
               {profile?.planning_stage === 'exploring' && discoveryMessages.length === 0 && (
-                <section className="bg-surface border border-border rounded-sm p-8 text-center">
+                <section className="ui-card ui-card--flush ui-card--padded text-center">
                   <PanfiloAvatar className="w-16 h-16 border border-accent/20 mx-auto mb-6" />
                   <h2 className="ui-section-label">{t('organiseIdeaWithPanfilo')}</h2>
                   <p className="text-muted-foreground text-sm font-semibold leading-relaxed mb-8 max-w-xl mx-auto">
@@ -3184,7 +3182,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
 
               {/* Conversation already started but collapsed: a compact card to reopen it. */}
               {profile?.planning_stage === 'exploring' && discoveryMessages.length > 0 && !isDiscoveryChatOpen && (
-                <section className="bg-surface border border-border rounded-sm p-8 text-center">
+                <section className="ui-card ui-card--flush ui-card--padded text-center">
                   <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20 mx-auto mb-6">
                     <MessageSquare size={32} className="text-accent" />
                   </div>
@@ -3619,7 +3617,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               {/* Left Column: Profile & Countdown */}
               <div className="lg:col-span-1 flex flex-col">
                 {/* Profile Card - Elegant Dark Style */}
-                <section className="bg-surface border border-border rounded-sm p-6 h-full flex-1">
+                <section className="ui-card ui-card--flush ui-card--padded h-full flex-1">
                   <div className="flex items-center justify-between mb-6">
                     <h3 className="ui-section-label">
                       {t('profile')}
@@ -3669,7 +3667,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                         animate={{ opacity: 1, x: 0 }}
                         className="bg-accent/5 border border-accent/10 rounded-sm p-5 flex items-start gap-4"
                       >
-                        <div className="w-10 h-10 rounded-sm bg-accent/10 flex items-center justify-center shrink-0 border border-accent/20">
+                        <div className="w-10 h-10 rounded-[var(--ui-radius)] bg-accent/10 flex items-center justify-center shrink-0 border border-accent/20">
                           <AlertCircle className="text-accent" size={20} />
                         </div>
                         <div>
@@ -3682,13 +3680,13 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       <motion.div 
                         initial={{ opacity: 0, x: -20 }}
                         animate={{ opacity: 1, x: 0 }}
-                        className="bg-orange-500/5 border border-orange-500/10 rounded-sm p-5 flex items-start gap-4"
+                        className="ui-card ui-card--flush ui-card--padded flex items-start gap-4"
                       >
-                        <div className="w-10 h-10 rounded-sm bg-orange-500/10 flex items-center justify-center shrink-0 border border-orange-500/20">
-                          <DollarSign className="text-orange-500" size={20} />
+                        <div className="w-10 h-10 rounded-[var(--ui-radius)] bg-accent/10 flex items-center justify-center shrink-0 border border-accent/20">
+                          <DollarSign className="text-accent" size={20} />
                         </div>
                         <div>
-                          <p className="text-xs font-semibold text-orange-500">{t('lowBalanceAlert')}</p>
+                          <p className="ui-row-desc text-accent">{t('lowBalanceAlert')}</p>
                           <p className="text-xs text-muted-foreground mt-1 font-semibold">{t('yourCurrentBalanceIs')} {currentBalance.toLocaleString(undefined, { style: 'currency', currency: 'USD' })}.</p>
                         </div>
                       </motion.div>
@@ -4155,7 +4153,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       <div className="flex min-w-0 items-start gap-3">
                         <PanfiloAvatar className="h-11 w-11 shrink-0 border border-[var(--paper-border)]" />
                         <div className="min-w-0">
-                          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#1a8cd8]">HIMMIH · Panfilo.ai</p>
+                          <p className="ui-row-desc uppercase text-accent">HIMMIH · Panfilo.ai</p>
                           <h1 className="mt-1 font-serif text-xl font-bold leading-tight text-[var(--paper-ink-strong)] sm:text-2xl">
                             Plano Estratégico de Emigração
                           </h1>
@@ -4182,7 +4180,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                         { label: 'Via de imigração', value: profile?.visa_type || profile?.goal_type || 'Em avaliação' },
                       ].map(item => (
                         <div key={item.label} className="min-w-0">
-                          <dt className="text-[9px] font-black uppercase tracking-[0.14em] text-[var(--paper-muted)]">{item.label}</dt>
+                          <dt className="ui-row-desc uppercase">{item.label}</dt>
                           <dd className="mt-1 truncate font-bold text-[var(--paper-ink)]">{item.value}</dd>
                         </div>
                       ))}
@@ -4192,7 +4190,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                   <div className="px-5 py-8 sm:px-10 sm:py-12 lg:px-14">
                     <div className="mb-8 flex items-center justify-between gap-4 border-b border-[var(--paper-border)] pb-3">
                       <p className="font-serif text-sm font-bold uppercase tracking-[0.08em] text-[var(--paper-ink)]">Relatório de orientação</p>
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--paper-muted)]">
+                      <p className="ui-row-desc uppercase">
                         Emitido em {new Date().toLocaleDateString()}
                       </p>
                     </div>
@@ -4205,7 +4203,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                   </div>
 
                   <footer className="border-t border-[var(--paper-border)] bg-[var(--paper-canvas)] px-5 py-4 sm:px-10">
-                    <div className="flex flex-col gap-2 text-[10px] leading-4 text-[var(--paper-muted)] sm:flex-row sm:items-center sm:justify-between">
+                    <div className="ui-row-desc flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                       <p className="font-semibold">Documento personalizado de orientação · HIMMIH</p>
                       <p>Confirma requisitos legais finais nas autoridades oficiais competentes.</p>
                     </div>
@@ -4240,7 +4238,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                         <FileText size={16} />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-accent">Centro de documentação</p>
+                        <p className="ui-row-desc uppercase text-accent">Centro de documentação</p>
                         <h2 className="ui-section-label">Documentos pela ordem certa</h2>
                         <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">
                           Checklist personalizada para recolher, enviar e validar cada documento antes da submissão.
@@ -4261,8 +4259,8 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                           index > 0 && "sm:border-l sm:border-border",
                           index > 1 && "border-t border-border sm:border-t-0"
                         )}>
-                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-[10px] font-black text-accent-foreground">{step.number}</span>
-                          <p className="truncate text-[11px] font-bold text-foreground">{step.title}</p>
+                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-black text-accent-foreground">{step.number}</span>
+                          <p className="ui-row-title truncate">{step.title}</p>
                         </div>
                       ))}
                     </div>
@@ -4281,7 +4279,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
 
                   <div className="border-t border-border pt-4 md:border-l md:border-t-0 md:pl-4 md:pt-0">
                     <div className="flex items-center justify-between gap-3">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Estado</p>
+                      <p className="ui-row-desc uppercase">Estado</p>
                       <span className="text-xs font-bold text-accent">{documentApprovalProgress}% preparado</span>
                     </div>
                     <div className="mt-3 grid grid-cols-4 gap-2 md:grid-cols-2">
@@ -4292,7 +4290,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                         { label: 'A corrigir', value: documents.filter(d => d.status === 'rejected' || d.status === 'needs_correction').length, accent: false },
                       ].map(metric => (
                         <div key={metric.label} className="min-w-0 rounded-lg bg-background px-2.5 py-2">
-                          <p className="truncate text-[10px] text-muted-foreground">{metric.label}</p>
+                          <p className="ui-row-desc truncate">{metric.label}</p>
                           <strong className={cn("mt-0.5 block text-sm", metric.accent ? "text-accent" : "text-foreground")}>{metric.value}</strong>
                         </div>
                       ))}
@@ -4318,7 +4316,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                         {documents.length === 0 ? 'Gerar lista personalizada' : 'Atualizar lista personalizada'}
                       </button>
                     )}
-                    <p className="mt-2 line-clamp-2 text-[10px] leading-4 text-muted-foreground">
+                    <p className="ui-row-desc mt-2 line-clamp-2">
                       Confirma sempre os requisitos finais na embaixada, consulado ou autoridade competente.
                     </p>
                   </div>
@@ -4357,7 +4355,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               </div>
 
               {isDocGeneratorActive ? (
-                <section className="bg-surface border border-border rounded-sm p-8 space-y-8">
+                <section className="ui-card ui-card--flush ui-card--padded space-y-8">
                   <div className="flex items-center gap-4 mb-2">
                     <div className="w-12 h-12 rounded-sm bg-accent/10 flex items-center justify-center border border-accent/20">
                       <FilePlus className="text-accent" size={22} />
@@ -4547,7 +4545,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
 
                   <div className="grid grid-cols-1 gap-4">
                     {docMetrics.l1.map((doc) => (
-                      <div key={doc.id} className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col p-6 group hover:border-accent/40 transition-all duration-300 gap-6">
+                      <div key={doc.id} className="ui-card ui-card--flush ui-card--padded flex flex-col group hover:border-accent/40 transition-all duration-300 gap-6">
                         <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
                           {/* Compact Thumbnail */}
                           <div className="hidden sm:block w-16 h-16 rounded-sm bg-background shrink-0 overflow-hidden relative border border-border group-hover:border-accent/30 transition-all">
@@ -4789,7 +4787,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
 
                   <div className="grid grid-cols-1 gap-4">
                     {docMetrics.l2.map((doc) => (
-                      <div key={doc.id} className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col p-6 group hover:border-accent/40 transition-all gap-6">
+                      <div key={doc.id} className="ui-card ui-card--flush ui-card--padded flex flex-col group hover:border-accent/40 transition-all gap-6">
                         <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
                           {/* Compact Thumbnail */}
                           <div className="hidden sm:block w-16 h-16 rounded-sm bg-background shrink-0 overflow-hidden relative border border-border group-hover:border-accent/30 transition-all">

@@ -652,6 +652,7 @@ const pt: Record<string, string> = {
   "fullName": "Nome Completo",
   "manageAccountSettingsDesc": "Gira as definições da sua conta e preferências.",
   "avatarRequirements": "JPG, PNG ou WebP. Máx 5MB.",
+  "originTBD": "Origem por definir",
   "journeyNextAction": "Próxima ação",
   "docStatusApproved": "Aprovado",
   "docStatusRejected": "Rejeitado",

@@ -652,6 +652,7 @@ const en: Record<string, string> = {
   "fullName": "Full Name",
   "manageAccountSettingsDesc": "Manage your account settings and preferences.",
   "avatarRequirements": "JPG, PNG or WebP. Max 5MB.",
+  "originTBD": "Origin to be set",
   "journeyNextAction": "Next action",
   "docStatusApproved": "Approved",
   "docStatusRejected": "Rejected",

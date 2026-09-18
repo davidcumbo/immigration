@@ -2,64 +2,160 @@
 /**
  * Checks a screen against the reference screen, /profile/edit.
  *
- * The rules below are the owner's, written down so a conversion is verified by running
- * something rather than by remembering. Each one is a pattern that only exists in markup
- * that has NOT been converted, so a clean run means the file no longer contains the old
- * language — not that the screen is perfect. Looking at it at both widths is still the
- * last step, always.
+ * The rules are the owner's, written down so a conversion is verified by running
+ * something rather than by remembering. They come in two halves:
  *
- *   node scripts/ui-audit.cjs                 # every page and its components
- *   node scripts/ui-audit.cjs Turismo         # only files matching "Turismo"
+ *   FORBID   a pattern that only exists in markup that has not been converted.
+ *   REQUIRE  something the reference screen has, that a page is therefore missing.
+ *
+ * A clean run means the markup no longer says the old language and says the new one.
+ * It does not mean the screen looks right — open it at phone and desktop width, always.
+ *
+ *   npm run ui:audit                 # every page and component
+ *   npm run ui:audit -- Turismo      # only files matching "Turismo"
  */
 const fs = require('node:fs');
 const path = require('node:path');
 
-const RULES = [
+// ── What the reference forbids ────────────────────────────────────────────────
+const FORBID = [
   {
-    id: 'stacked-label',
-    why: 'A field is a row: label in the left column, control on the right (UiField). Never a label stacked above its input.',
-    re: /<label[^>]*className="[^"]*text-(xs|sm)[^"]*(text-muted-foreground|font-semibold)[^"]*"[^>]*>\s*\{?t\(/g,
-  },
-  {
-    id: 'legacy-field',
-    why: 'Inputs take the field box: 15px/500, padding 10px 14px, the card radius (UiField or filterInputClassName).',
-    re: /className="[^"]*\b(bg-surface|bg-background)\b[^"]*\bborder\b[^"]*\brounded-(sm|md|lg)\b[^"]*\b(p-3|px-3\.5|py-2\.5)\b[^"]*"\s*\/?>?\s*$/gm,
-  },
-  {
-    id: 'legacy-button',
-    why: 'Every control is the editor pill/chip/round control (ui-pill, ui-chip, ui-control).',
-    re: /className="[^"]*\bpx-\d[^"]*\bbg-(cta|accent)\b[^"]*\brounded-(sm|md|lg)\b[^"]*"/g,
-  },
-  {
-    id: 'legacy-section-title',
-    why: 'Section and card titles are UiSectionLabel (1.25rem/700 uppercase).',
-    re: /<h[234][^>]*className="[^"]*text-(xs|sm|base|lg|xl|2xl)\b[^"]*"/g,
-  },
-  {
-    id: 'hardcoded-colour',
-    why: 'Use the theme tokens. Hardcoded palette colours do not follow the light/dark themes.',
-    re: /className="[^"]*\b(?:text|bg|border)-(?:zinc|violet|slate|emerald|rose|amber|sky|indigo)-\d{2,3}\b/g,
-  },
-  {
-    id: 'emoji',
-    why: 'No emojis in the interface.',
-    // Plain arrows (U+2190–U+21FF) are excluded: they appear inside AI prompt text,
-    // where they are content rather than interface.
-    re: /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]/gu,
+    id: 'legacy-card',
+    why: 'A card is `ui-card`: 14px radius, one padding, 14px gap.',
+    re: /className="[^"]*\bbg-(?:surface|surface-2|background)\b[^"]*\bborder\b[^"]*\brounded-(?:sm|md|lg|xl)\b[^"]*\bp-\d/g,
   },
   {
     id: 'card-in-card',
     why: 'A card never contains another card. Flatten the inner one.',
     re: /className="[^"]*\bui-card\b[^"]*"[\s\S]{0,600}?className="[^"]*\bui-card\b[^"]*"/g,
-    // Only reported when the outer one is padded — that is the nesting that actually shows.
     guard: (m) => /ui-card--padded/.test(m),
+  },
+  {
+    id: 'stacked-label',
+    why: 'A field is a row: label in the left column, control on the right (UiField). Never stacked.',
+    re: /<label[^>]*className="[^"]*text-(xs|sm)[^"]*(text-muted-foreground|font-semibold)[^"]*"[^>]*>\s*\{?t\(/g,
+  },
+  {
+    id: 'legacy-field',
+    why: 'An input is the field box: 15px/500, 10px/14px padding, the card radius.',
+    re: /className="[^"]*\b(bg-surface|bg-surface-2|bg-background)\b[^"]*\bborder\b[^"]*\brounded-(sm|md|lg)\b[^"]*\b(p-3|p-3\.5|p-2\.5|px-3\.5|py-2\.5)\b[^"]*"/g,
+  },
+  {
+    id: 'legacy-button',
+    why: 'Every control is ui-pill / ui-chip / ui-control. Same size on every page.',
+    re: /className="[^"]*\bpx-\d[^"]*\bbg-(cta|accent)\b[^"]*\brounded-(sm|md|lg)\b[^"]*"/g,
+  },
+  {
+    id: 'legacy-badge',
+    why: 'A status or count badge is a chip (ui-chip ui-chip--sm).',
+    re: /className="[^"]*\bpx-[\d.]+\b[^"]*\bpy-[\d.]+\b[^"]*\brounded-(?:sm|md|lg|full)\b[^"]*\btext-(?:xs|\[\d+px\])\b[^"]*\bfont-(?:bold|semibold|extrabold)\b[^"]*"/g,
+    guard: (m) => !/\bui-(?:chip|pill|control)\b/.test(m),
+  },
+  {
+    id: 'legacy-tab-track',
+    why: 'A two/three-way view switch is the segmented control (ui-segmented), like Avatar|Cartaz.',
+    re: /className="[^"]*\b(?:inline-)?flex\b[^"]*\bgap-[\d.]+\b[^"]*\bbg-surface(?:-2)?\b[^"]*\bp-[\d.]+\b[^"]*\brounded-(?:sm|md|lg|full)\b[^"]*"/g,
+    guard: (m) => !/ui-segmented/.test(m),
+  },
+  {
+    id: 'fixed-control-height',
+    why: 'A control is 38px (pill/round) or 34px (chip); h-8/9/10/11 is a second size.',
+    re: /className="[^"]*\bh-(?:8|9|10|11)\b[^"]*\b(?:px-|py-|gap-)[\d.]+[^"]*"/g,
+    guard: (m) => !/\bui-(?:chip|pill|control)\b/.test(m) && !/\bw-(?:8|9|10|11)\b/.test(m),
+  },
+  {
+    id: 'legacy-section-title',
+    why: 'Section and card titles are UiSectionLabel: 1.25rem/700 uppercase, foreground.',
+    re: /<h[234][^>]*className="[^"]*text-(xs|sm|base|lg|xl|2xl)\b[^"]*"/g,
+  },
+  {
+    id: 'icon-in-section-title',
+    why: 'A section title carries no icon — the reference puts none beside a heading.',
+    re: /<h[234][^>]*>\s*(?:\{[^}]*\}\s*)?<[A-Z][A-Za-z0-9]*\s/g,
+  },
+  {
+    id: 'legacy-card-gap',
+    why: 'Cards sit 14px apart. A space-y-6/8 stack of cards invents its own rhythm.',
+    re: /className="[^"]*\bspace-y-(?:5|6|7|8|10|12)\b[^"]*"[\s\S]{0,300}?\bbg-surface\b[^"]*\bborder\b/g,
+  },
+  {
+    id: 'micro-text',
+    why: 'The scale is 15px value, 13px label, 12px hint. Smaller is off the scale.',
+    re: /className="[^"]*\btext-\[(?:[0-9]|10|11)(?:\.\d+)?px\]/g,
+  },
+  {
+    id: 'hardcoded-colour',
+    why: 'Use the theme tokens; a palette colour does not follow the light/dark themes.',
+    re: /className="[^"]*\b(?:text|bg|border)-(?:zinc|violet|slate|emerald|rose|amber|sky|indigo|red|green|blue|yellow|purple|pink|orange|teal|cyan|lime|fuchsia)-\d{2,3}\b/g,
+  },
+  {
+    id: 'emoji',
+    // Plain arrows (U+2190–U+21FF) are excluded: they appear inside AI prompt text.
+    why: 'No emojis in the interface.',
+    re: /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]/gu,
+  },
+  {
+    id: 'header-subtitle',
+    why: 'The reference bar has no subtitle. Say it in the page, not in the header.',
+    re: /<PageHeader[\s\S]{0,400}?\bsubtitle=/g,
   },
 ];
 
-const roots = ['src/pages', 'src/components'];
-const filter = process.argv[2];
+// ── The reference's own vocabulary, read from its stylesheet ──────────────────
+// Every `ui-*` class surface.css defines is part of the language, so nothing in the
+// reference can be invisible to this check: add a class there and it appears here.
+const VOCABULARY = [...new Set(
+  fs.readFileSync(path.join('src', 'components', 'ui', 'surface.css'), 'utf8')
+    .match(/\.(ui-[a-z0-9-]+)/g) || [],
+)].map((c) => c.slice(1)).sort();
+
+// The ones a page cannot be without, whatever it shows.
+const ESSENTIAL = new Set(['ui-bar', 'ui-shell', 'ui-card', 'ui-section-label']);
+
+// ── What the reference has, so a page must have it too ────────────────────────
+// Page files only: a component renders inside a page and does not own these.
+const REQUIRE = [
+  {
+    id: 'no-header',
+    why: 'Every screen draws the shared bar (PageHeader/UiBar): round control, centred title, round control.',
+    has: (s) => /<PageHeader|<UiBar|ui-bar/.test(s),
+  },
+  {
+    id: 'no-shell',
+    why: 'The page body sits in `ui-shell` (640px form / 1120px browse), with the 4px→16px gutter.',
+    has: (s) => /ui-shell/.test(s),
+  },
+  {
+    id: 'no-section-label',
+    why: 'Groups are introduced by UiSectionLabel, the way the editor introduces each of its.',
+    has: (s) => /UiSectionLabel|ui-section-label/.test(s),
+  },
+  {
+    id: 'no-card',
+    why: 'Content is grouped in UiCard.',
+    has: (s) => /<UiCard|ui-card/.test(s),
+  },
+  {
+    id: 'no-shared-control',
+    why: 'Controls are the shared ones (ui-pill / ui-chip / ui-control / ui-segmented).',
+    has: (s) => /ui-pill|ui-chip|ui-control|ui-segmented/.test(s),
+  },
+];
+
+// Screens that deliberately do not follow the page shape, each for a stated reason.
+const EXEMPT = new Map([
+  ['ProfileEditPage.tsx', 'the reference itself'],
+  ['ProfilePage.tsx', 'own canvas (contactProfile.css)'],
+  ['ShortsPage.tsx', 'full-bleed video player'],
+  ['AuthPage.tsx', 'auth screen, headerless by design'],
+  ['ResetPassword.tsx', 'auth screen, headerless by design'],
+  ['MfaResetPage.tsx', 'auth screen, headerless by design'],
+  ['CompleteProfilePage.tsx', 'auth screen, headerless by design'],
+  ['DeactivatedPage.tsx', 'auth screen, headerless by design'],
+]);
+
 const files = [];
-for (const root of roots) {
+for (const root of ['src/pages', 'src/components']) {
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
@@ -70,30 +166,77 @@ for (const root of roots) {
   walk(root);
 }
 
+const filter = process.argv[2];
 let total = 0;
-const perFile = [];
+const report = [];
 for (const file of files) {
+  const name = path.basename(file);
   if (filter && !file.toLowerCase().includes(filter.toLowerCase())) continue;
+  if (EXEMPT.has(name)) continue;
   const source = fs.readFileSync(file, 'utf8');
   const hits = [];
-  for (const rule of RULES) {
+
+  for (const rule of FORBID) {
     rule.re.lastIndex = 0;
-    const matches = [...source.matchAll(rule.re)].filter((m) => !rule.guard || rule.guard(m[0]));
-    if (matches.length) hits.push({ id: rule.id, count: matches.length, why: rule.why });
+    const found = [...source.matchAll(rule.re)].filter((m) => !rule.guard || rule.guard(m[0]));
+    if (found.length) hits.push({ id: rule.id, count: found.length, why: rule.why });
   }
+  // A page owns the page shape; a component does not.
+  if (file.includes(`src${path.sep}pages${path.sep}`)) {
+    for (const rule of REQUIRE) {
+      if (!rule.has(source)) hits.push({ id: rule.id, count: 1, why: rule.why });
+    }
+  }
+
   if (hits.length) {
     total += hits.reduce((sum, h) => sum + h.count, 0);
-    perFile.push({ file, hits });
+    report.push({ file, hits });
   }
 }
 
-perFile.sort((a, b) => {
-  const score = (entry) => entry.hits.reduce((sum, h) => sum + h.count, 0);
+report.sort((a, b) => {
+  const score = (e) => e.hits.reduce((sum, h) => sum + h.count, 0);
   return score(b) - score(a);
 });
-for (const { file, hits } of perFile) {
+for (const { file, hits } of report) {
   console.log(`\n${file}`);
   for (const hit of hits) console.log(`  ${String(hit.count).padStart(3)}  ${hit.id.padEnd(22)} ${hit.why}`);
 }
-console.log(`\n${total} finding(s) in ${perFile.length} file(s)${filter ? ` matching "${filter}"` : ''}.`);
-console.log('A clean run means the old language is gone. Open the screen at phone and desktop width before calling it done.');
+console.log(`\n${total} finding(s) in ${report.length} file(s)${filter ? ` matching "${filter}"` : ''}.`);
+
+// Coverage: which of the reference's vocabulary each page actually speaks. A page
+// legitimately skips parts of it (a browse grid has no field rows), so this is a list
+// to read rather than a list of errors — but nothing in the reference goes unreported.
+if (filter) {
+  for (const file of files) {
+    if (!file.toLowerCase().includes(filter.toLowerCase())) continue;
+    if (!file.includes(`src${path.sep}pages${path.sep}`)) continue;
+    if (EXEMPT.has(path.basename(file))) continue;
+    // A component renders the class without the file naming it, so count those too.
+    const RENDERS = {
+      'ui-bar': /<PageHeader|<UiBar/,
+      'ui-shell': /<UiShell/,
+      'ui-page': /<UiPage/,
+      'ui-card': /<UiCard/,
+      'ui-card--padded': /<UiCard[^>]*\bpadded\b/,
+      'ui-section-label': /<UiSectionLabel/,
+      'ui-field': /<UiField/,
+      'ui-field-label': /<UiField/,
+      'ui-row': /<UiRow/,
+      'ui-row-title': /<UiRow/,
+      'ui-row-desc': /<UiRow[^>]*\bdesc=/,
+      'ui-chips': /<UiChips/,
+      'ui-chip': /<UiChips/,
+      'ui-chip--on': /<UiChips/,
+      'ui-segmented': /<UiSegmented/,
+      'ui-control-spacer': /<PageHeader|<UiBar/,
+    };
+    const source = fs.readFileSync(file, 'utf8');
+    const unused = VOCABULARY.filter((c) => !source.includes(c) && !(RENDERS[c]?.test(source)));
+    if (!unused.length) continue;
+    console.log(`\n${file} — reference vocabulary not used here:`);
+    console.log(`  ${unused.map((c) => (ESSENTIAL.has(c) ? `${c} (REQUIRED)` : c)).join(', ')}`);
+  }
+}
+
+console.log('\nMarkup only. Open the screen at phone and desktop width before calling it done.');
