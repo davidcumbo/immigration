@@ -5,7 +5,8 @@ import { cn } from '../../lib/utils';
 import './surface.css';
 
 interface PageHeaderProps {
-  icon: React.ReactNode;
+  /** Accepted so the 32 existing call sites keep compiling; the bar does not draw it. */
+  icon?: React.ReactNode;
   title: React.ReactNode;
   subtitle?: React.ReactNode;
   backTo?: string;

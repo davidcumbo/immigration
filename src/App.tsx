@@ -398,11 +398,11 @@ function Layout({ children }: { children: React.ReactNode }) {
   // Pages that draw their own header bar. On mobile the Navbar's back+title strip
   // would sit right on top of it, so it is hidden there and these pages carry the
   // only header — /profile/edit is the reference for how that reads.
-  const isContactProfileRoute =
+  const isProfileSurfaceRoute =
     location.pathname === '/profile' ||
     /^\/profile\/[^/]+$/.test(location.pathname) ||
-    /^\/specialists\/[^/]+$/.test(location.pathname) ||
-    location.pathname === '/settings';
+    /^\/specialists\/[^/]+$/.test(location.pathname);
+  const isContactProfileRoute = isProfileSurfaceRoute || location.pathname === '/settings';
 
   return (
     <div className="min-h-screen bg-background relative overflow-x-clip">
@@ -414,6 +414,12 @@ function Layout({ children }: { children: React.ReactNode }) {
         )}
         {!isAuthPage && location.pathname !== '/admin' && <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />}
         <main className={cn(
+          // Every route adopts the surface language here rather than page by page, so
+          // none is left behind — /profile/edit is the screen it describes. Two draw
+          // their own canvas instead: the Shorts player, and the profile pages
+          // (contactProfile.css). Settings is in `isContactProfileRoute` only to hide
+          // the mobile navbar, and brings the language itself via `<UiPage>`.
+          !isShortsRoute && !isProfileSurfaceRoute && "ui-page",
           // Clears the fixed Sidebar: its own left offset plus its width, so the
           // content starts flush against the rail instead of under it.
           (!isAuthPage && location.pathname !== '/admin') && "md:pl-[296px] lg:pl-[392px]",

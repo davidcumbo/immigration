@@ -118,12 +118,74 @@
   background: var(--color-surface);
 }
 .ui-card--padded { padding: 14px; }
-/* A converted page's existing cards take the surface radius without every one of
-   them being rewritten: a page opts in by carrying `ui-page`, and the cards it
-   already renders (bg-surface + a border) round like the editor's. */
-#root .ui-page :where(.bg-surface, .bg-surface-2)[class*="border"] {
+/* For a card inside a grid or a `space-y-*` stack, where the parent already owns
+   the gap and the card's own bottom margin would double it. */
+.ui-card--flush { margin-bottom: 0; }
+/* ── Compatibility layer ──────────────────────────────────────────────────────
+   Everything below describes the values the primitives above already set. It is
+   here so a page that still renders its original markup gets the reference
+   screen's geometry anyway, instead of the platform having two shapes at once
+   while pages are rewritten one at a time. A page rebuilt on the primitives is
+   unaffected by any of it. */
+
+/* One radius for everything that has one. Directional corners (a card's rounded
+   top, a joined input group) are left alone — overriding those flattens a shape
+   the page is drawing on purpose — and so is `rounded-full`, which is an avatar,
+   a pill or a toggle and must stay a circle. */
+#root .ui-page [class*="rounded-"]:not([class*="rounded-full"]):not([class*="rounded-t"]):not([class*="rounded-b"]):not([class*="rounded-l"]):not([class*="rounded-r"]):not([class*="ui-"]),
+#root .ui-page :where(.bg-surface, .bg-surface-2)[class*="border"],
+#root .ui-page :where(input:not([type="checkbox"]):not([type="radio"]), textarea, select):not([class*="ui-"]) {
   border-radius: var(--ui-radius);
 }
+
+/* Every control is the editor's pill: one height, one label size, one radius, so a
+   button never changes size from page to page.
+
+   Matched by what a control looks like in markup — a horizontal padding utility and
+   no heading, paragraph or image inside it. That second half is the important one:
+   a list item rendered as a <button> (a country, a specialist, a service) carries
+   padding too, and squeezing one into a 38px pill would clip its own content. */
+#root .ui-page :where(button, a[class*="bg-"], label[class*="bg-"])[class*="px-"]:not([class*="ui-"]):not([class*="rounded-full"]):not([class*="flex-col"]):not([class*="w-full"]):not(:has(:where(h1, h2, h3, h4, p, img))) {
+  min-height: 38px;
+  padding-block: 0;
+  padding-inline: 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+/* A full-width button keeps its width and its block shape; only its height, label
+   and radius come into line. */
+#root .ui-page :where(button, a[class*="bg-"])[class*="px-"][class*="w-full"]:not([class*="ui-"]):not(:has(:where(h1, h2, h3, h4, p, img))) {
+  min-height: 38px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* A card inside a card is never the intent: the inner one repeats the outer's border
+   and surface, and the pair reads as a seam rather than as structure. The outer card
+   is the card — anything nested inside it renders flat, keeping its padding so the
+   grouping survives while the second frame disappears. Dividers are untouched: a row
+   separator carries a border but no surface of its own, so it is not matched here. */
+#root .ui-page :where(.ui-card, .bg-surface[class*="border-"], .bg-surface-2[class*="border-"]) :where(.ui-card, .bg-surface[class*="border-"], .bg-surface-2[class*="border-"]) {
+  border-color: transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Responsive guards. The editor holds together at any width because nothing in it
+   can push past its column; these give the same floor to every other page. */
+#root .ui-page :where(img, video, canvas, iframe) { max-width: 100%; }
+#root .ui-page :where(h1, h2, h3, h4, p, li) { overflow-wrap: break-word; }
+/* A grid/flex child defaults to min-width:auto, so one long word or a wide table
+   makes the whole row wider than the screen instead of wrapping inside it. */
+#root .ui-page :where(.grid, .flex) > * { min-width: 0; }
 .ui-card-hint {
   margin: 0;
   padding: 0 16px 13px;
@@ -225,6 +287,10 @@
   font-weight: 600;
 }
 #root .ui-chip--on { border-color: #1d9bf0; color: #ffffff; background: #1d9bf0; }
+/* For a chip that labels something rather than selecting it — a status next to a
+   row's title, where a 34px control would out-weigh the text it describes. */
+#root .ui-chip--sm { height: 26px; padding: 0 10px; font-size: 12px; }
+#root .ui-chip--accent { border-color: rgba(29, 155, 240, 0.25); color: #1d9bf0; background: rgba(29, 155, 240, 0.12); }
 
 #root .ui-page :is(button, input, textarea, select, a):focus-visible {
   outline: 2px solid #1d9bf0;

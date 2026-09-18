@@ -1,7 +1,7 @@
-import { Clapperboard } from 'lucide-react';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { ShortsBrowseGrid } from '../components/shorts/ShortsBrowseGrid';
+import { PageHeader } from '../components/ui/PageHeader';
 
 /**
  * The Shorts browse grid.
@@ -27,17 +27,11 @@ export function VideosPage() {
   return (
     <main className="ui-page min-h-screen bg-background px-1 pb-24 pt-3 text-foreground sm:px-4 sm:pt-4 lg:px-8">
       <div className="mx-auto w-full max-w-3xl">
-        <header className="mb-4 hidden items-center gap-2.5 border-b border-border pb-3 md:flex">
-          <span className="flex h-9 w-9 items-center justify-center rounded-sm border border-border bg-surface-2 text-accent">
-            <Clapperboard size={18} />
-          </span>
-          <div>
-            <h1 className="text-base font-bold leading-tight">{t('shorts') || 'Shorts'}</h1>
-            <p className="text-xs leading-tight text-muted-foreground">
-              {t('shortsGridPageDesc') || 'Os Shorts da comunidade num só lugar'}
-            </p>
-          </div>
-        </header>
+        <PageHeader
+          backTo="/"
+          title={t('shorts') || 'Shorts'}
+          subtitle={t('shortsGridPageDesc') || 'Os Shorts da comunidade num só lugar'}
+        />
 
         <ShortsBrowseGrid
           enabled={Boolean(session)}

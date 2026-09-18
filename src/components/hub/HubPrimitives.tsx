@@ -2,12 +2,12 @@ import React from 'react';
 import { cn } from '../../lib/utils';
 import { Skeleton } from '../ui/Skeleton';
 
-// Shared building blocks for the Professional Hub.
+// Shared building blocks for the Professional Hub and the wallet.
 //
-// These keep the platform's tokens (bg-surface / border-border / text-accent,
-// rounded-sm, flat surfaces) but run tighter than the marketing-style pages:
-// this is a workspace someone keeps open, so padding is p-3/p-4 rather than
-// p-8 and sections stack on gap-6 rather than mb-20.
+// They are the surface language (src/components/ui/surface.css) in the shapes this
+// workspace needs — the same card, section title, pill and chip /profile/edit uses,
+// so a hub section and a settings section read as the same product. Converting them
+// here rather than in each screen is what carries the Hub's ten sections at once.
 
 export function SectionHeading({
   title,
@@ -19,14 +19,12 @@ export function SectionHeading({
   right?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+    <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h2 className="text-base font-semibold text-foreground">{title}</h2>
-        {description && (
-          <p className="text-sm font-semibold text-muted-foreground mt-0.5">{description}</p>
-        )}
+        <h2 className="ui-section-label">{title}</h2>
+        {description && <p className="ui-row-desc mb-2">{description}</p>}
       </div>
-      {right && <div className="flex items-center gap-2 shrink-0">{right}</div>}
+      {right && <div className="flex items-center gap-2 shrink-0 self-center">{right}</div>}
     </div>
   );
 }
@@ -65,7 +63,7 @@ export function MetricCard({
     </>
   );
 
-  const shared = 'bg-surface border border-border rounded-sm p-3 sm:p-4 text-left w-full min-w-0';
+  const shared = 'ui-card ui-card--flush p-3 sm:p-4 text-left w-full min-w-0';
 
   // A card that filters a section is a real control, so it is a button with a
   // focus ring. A card that only reports a number stays a div -- a button that
@@ -99,7 +97,7 @@ export function EmptyState({
 }) {
   // Compact by design: an empty list should not open a canyon in the layout.
   return (
-    <div className="flex flex-wrap items-center gap-2 sm:gap-3 rounded-sm border border-dashed border-border bg-surface px-3 sm:px-4 py-4">
+    <div className="ui-card ui-card--flush flex flex-wrap items-center gap-2 sm:gap-3 border-dashed px-3 sm:px-4 py-4">
       {icon && <span className="text-muted-foreground shrink-0">{icon}</span>}
       <p className="text-sm font-semibold text-muted-foreground min-w-0 flex-1">{title}</p>
       {action && <div className="shrink-0">{action}</div>}
@@ -115,7 +113,7 @@ export function HubCard({
   className?: string;
 }) {
   return (
-    <div className={cn('bg-surface border border-border rounded-sm', className)}>{children}</div>
+    <div className={cn('ui-card ui-card--flush', className)}>{children}</div>
   );
 }
 
@@ -132,10 +130,8 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-xs font-bold',
-        tone === 'accent'
-          ? 'bg-accent/10 text-accent border-accent/20'
-          : 'bg-surface-2 text-muted-foreground border-border',
+        'ui-chip ui-chip--sm',
+        tone === 'accent' && 'ui-chip--accent',
       )}
     >
       {icon}
@@ -168,10 +164,8 @@ export function HubButton({
       disabled={disabled}
       title={title}
       className={cn(
-        'inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-sm border text-xs font-semibold transition-all active:scale-95 disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
-        variant === 'primary'
-          ? 'bg-accent text-accent-foreground border-accent hover:opacity-90'
-          : 'bg-surface text-foreground border-border hover:bg-surface-2',
+        'ui-pill transition-all active:scale-95 disabled:opacity-50 disabled:pointer-events-none',
+        variant === 'primary' && 'ui-pill--primary',
         className,
       )}
     >
@@ -200,7 +194,7 @@ export function MetricSkeletons({ count = 4 }: { count?: number }) {
   return (
     <>
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="bg-surface border border-border rounded-sm p-3 sm:p-4">
+        <div key={i} className="ui-card ui-card--flush p-3 sm:p-4">
           <Skeleton className="h-3 w-20 mb-3" />
           <Skeleton className="h-8 w-14" />
         </div>

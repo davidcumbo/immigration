@@ -19,6 +19,7 @@ import { QUERY_TIMING } from '../lib/queryPolicy';
 import { useAuth } from '../lib/AuthContext';
 import { ProfessionalHub, useHubBusinessProfile } from './ProfessionalHub';
 import { formatBookingSlot } from '../lib/professionalHub';
+import { PageHeader } from '../components/ui/PageHeader';
 
 // Shape returned by the `get_user_stats` RPC.
 interface UserStats {
@@ -221,25 +222,23 @@ export function Dashboard() {
 
   return (
     <div className="ui-page min-h-screen bg-background px-4 py-4 pb-20 text-foreground sm:px-6 md:p-6 lg:p-8 overflow-x-hidden">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 pb-6 border-b border-border max-w-6xl mx-auto">
-        <div>
-          <h1 className="text-base font-semibold text-foreground mb-1">Dashboard</h1>
-          <p className="text-muted-foreground text-sm font-semibold opacity-85">{t('manageJourney')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            onClick={() => navigate('/settings')}
-            className="px-6 py-4 bg-surface border border-border hover:bg-surface-2 rounded-sm font-semibold text-sm text-foreground transition-all flex items-center gap-2"
-          >
-            <Settings size={14} /> {t('settings')}
-          </button>
-          <button
-            onClick={() => { void signOut(); }}
-            className="px-6 py-4 bg-accent/10 text-accent border border-accent/20 hover:bg-accent hover:text-accent-foreground rounded-sm font-semibold text-sm transition-all flex items-center gap-2"
-          >
-            <LogOut size={14} /> {t('logout')}
-          </button>
-        </div>
+      <div className="max-w-6xl mx-auto">
+        <PageHeader
+          showOnMobile
+          backTo="/"
+          title="Dashboard"
+          subtitle={t('manageJourney')}
+          right={
+            <>
+              <button type="button" onClick={() => navigate('/settings')} className="ui-pill">
+                <Settings size={14} /> {t('settings')}
+              </button>
+              <button type="button" onClick={() => { void signOut(); }} className="ui-pill ui-pill--danger">
+                <LogOut size={14} /> {t('logout')}
+              </button>
+            </>
+          }
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 max-w-6xl mx-auto text-left">
