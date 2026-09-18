@@ -34,7 +34,7 @@ export function ServicesPage() {
   );
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="ui-page min-h-screen bg-background text-foreground">
       <div className="max-w-7xl mx-auto px-4 relative z-10">
         {/* Header */}
         <PageHeader

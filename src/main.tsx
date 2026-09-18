@@ -11,6 +11,9 @@ import { installTextInputSecurity } from './lib/installTextInputSecurity';
 import { registerServiceWorker } from './lib/serviceWorker';
 import { hideBootSplash } from './lib/bootSplash';
 import './index.css';
+// After index.css on purpose: the surface language refines what the base
+// stylesheet sets, and a page opts into it with `ui-page`.
+import './components/ui/surface.css';
 
 // Note: no QueryClientProvider here. App.tsx wraps its entire tree in
 // <QueryProvider> (src/components/QueryProvider.tsx), which is the actual

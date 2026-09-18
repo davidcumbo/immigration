@@ -165,7 +165,7 @@ export function MyReservationsPage() {
     );
 
   return (
-    <div className="min-h-screen bg-background pb-20 md:pb-10 text-foreground">
+    <div className="ui-page min-h-screen bg-background pb-20 md:pb-10 text-foreground">
       {/* Header */}
       <div className="bg-background">
         <div className="max-w-4xl mx-auto px-1 sm:px-4">

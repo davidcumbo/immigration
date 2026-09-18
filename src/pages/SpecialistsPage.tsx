@@ -118,7 +118,7 @@ export function SpecialistsPage() {
   const locations = Array.from(new Set(specialists.map(s => s.location)));
 
   return (
-    <div className="min-h-screen bg-background" data-loading={loading}>
+    <div className="ui-page min-h-screen bg-background" data-loading={loading}>
       <div className="max-w-5xl mx-auto px-1 sm:px-4 lg:px-8 relative z-10">
         {/* Header */}
         <PageHeader

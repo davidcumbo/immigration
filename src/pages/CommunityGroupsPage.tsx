@@ -72,7 +72,7 @@ export function CommunityGroupsPage() {
   });
 
   return (
-    <div className="min-h-screen bg-background px-4 pb-20 text-foreground sm:px-6 lg:px-10">
+    <div className="ui-page min-h-screen bg-background px-4 pb-20 text-foreground sm:px-6 lg:px-10">
       <div className="max-w-7xl mx-auto">
         <PageHeader
           backTo="/"

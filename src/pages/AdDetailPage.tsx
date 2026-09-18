@@ -86,7 +86,7 @@ export function AdDetailPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="ui-page min-h-screen bg-background text-foreground">
       <div className="mx-auto max-w-7xl px-4 pb-20">
         <PageHeader
           icon={<Megaphone className="shrink-0 text-accent" size={28} />}

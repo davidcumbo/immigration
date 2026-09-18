@@ -128,7 +128,7 @@ export function NotificationsPage() {
   const locale = { en: 'en-US', pt: 'pt-PT', fr: 'fr-FR', es: 'es-ES' }[language];
 
   return (
-    <main className="min-h-screen bg-background pb-24 md:pb-12">
+    <main className="ui-page min-h-screen bg-background pb-24 md:pb-12">
       <div className="mx-auto w-full max-w-3xl">
         <PageHeader
           onBack={() => navigate(-1)}

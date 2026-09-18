@@ -278,7 +278,7 @@ export function CountriesPage() {
   const costs = ['Baixo', 'Médio', 'Alto', 'Extremo'];
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="ui-page min-h-screen bg-background text-foreground">
       <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <PageHeader

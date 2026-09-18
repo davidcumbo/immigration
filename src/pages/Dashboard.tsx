@@ -202,7 +202,7 @@ export function Dashboard() {
 
   if (!user || loadingStats || loadingBusiness) {
     return (
-      <div className="min-h-screen bg-background px-4 py-4 pb-20 text-foreground sm:px-6 md:p-6 lg:p-8">
+      <div className="ui-page min-h-screen bg-background px-4 py-4 pb-20 text-foreground sm:px-6 md:p-6 lg:p-8">
         <DashboardSkeleton />
       </div>
     );
@@ -220,7 +220,7 @@ export function Dashboard() {
   ];
 
   return (
-    <div className="min-h-screen bg-background px-4 py-4 pb-20 text-foreground sm:px-6 md:p-6 lg:p-8 overflow-x-hidden">
+    <div className="ui-page min-h-screen bg-background px-4 py-4 pb-20 text-foreground sm:px-6 md:p-6 lg:p-8 overflow-x-hidden">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 pb-6 border-b border-border max-w-6xl mx-auto">
         <div>
           <h1 className="text-base font-semibold text-foreground mb-1">Dashboard</h1>

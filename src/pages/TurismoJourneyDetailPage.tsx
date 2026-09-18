@@ -172,7 +172,7 @@ export function TurismoJourneyDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background pb-28">
+    <div className="ui-page min-h-screen bg-background pb-28">
       <div className="mx-auto max-w-7xl px-1 sm:px-4 md:px-8">
         <PageHeader
           backTo="/turismo"

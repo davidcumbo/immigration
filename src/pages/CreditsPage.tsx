@@ -293,7 +293,7 @@ export function CreditsPage() {
   const sevenDayUsage = usageChartData.reduce((total, day) => total + day.used, 0);
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="ui-page min-h-screen bg-background text-foreground">
       <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
         {/* Header */}
         <PageHeader

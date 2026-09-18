@@ -185,7 +185,7 @@ export function CreateEventPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background pb-24">
+    <div className="ui-page min-h-screen bg-background pb-24">
       <div className="max-w-4xl mx-auto px-1 sm:px-4">
         <PageHeader
           backTo="/eventos"

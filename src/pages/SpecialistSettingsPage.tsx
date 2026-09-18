@@ -232,14 +232,14 @@ export function SpecialistSettingsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background">
+      <div className="ui-page min-h-screen bg-background">
         <SettingsSkeleton />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="ui-page min-h-screen bg-background text-foreground">
       <div className="max-w-6xl mx-auto px-1 sm:px-4 pb-16">
         <PageHeader
           // Back returns where the user actually came from: the Hub's My Page

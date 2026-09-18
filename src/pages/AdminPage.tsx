@@ -1168,7 +1168,7 @@ export function AdminPage() {
 
   if (access === 'denied') {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-6 text-foreground">
+      <div className="ui-page min-h-screen bg-background flex items-center justify-center p-6 text-foreground">
         <div className="text-center">
           <Shield size={64} className="text-accent mx-auto mb-6" />
           <h1 className="text-2xl font-bold mb-2">{t('accessDenied')}</h1>

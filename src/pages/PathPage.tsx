@@ -102,7 +102,7 @@ export function PathPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background text-foreground">
+      <div className="ui-page min-h-screen bg-background text-foreground">
         <div className="max-w-3xl mx-auto px-4 pt-20 pb-20">
           <Skeleton className="h-8 w-64 mb-6" />
           <div className="bg-surface border border-border rounded-sm p-8 space-y-4">
@@ -117,7 +117,7 @@ export function PathPage() {
 
   if (!detail?.found || !path) {
     return (
-      <div className="min-h-screen bg-background text-foreground">
+      <div className="ui-page min-h-screen bg-background text-foreground">
         <div className="max-w-3xl mx-auto px-4 pt-20 pb-20">
           <PageHeader
             icon={<Compass className="text-accent shrink-0" size={28} />}
@@ -133,7 +133,7 @@ export function PathPage() {
   const description = language === 'en' ? path.description_en : path.description_pt;
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="ui-page min-h-screen bg-background text-foreground">
       <div className="max-w-3xl mx-auto px-4 pt-20 pb-20">
         <PageHeader
           icon={<Compass className="text-accent shrink-0" size={28} />}

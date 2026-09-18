@@ -189,7 +189,7 @@ export function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col justify-between font-sans relative overflow-hidden">
+    <div className="ui-page min-h-screen bg-background text-foreground flex flex-col justify-between font-sans relative overflow-hidden">
       {/* Top Header / Language Switcher */}
       <div className="p-6 flex items-center justify-between z-30 max-w-7xl w-full mx-auto">
         <Link to="/" className="flex items-center gap-3">

@@ -353,7 +353,7 @@ export function SearchPage() {
   );
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="ui-page min-h-screen bg-background text-foreground">
       <div className="max-w-5xl mx-auto px-4">
         <PageHeader
           backTo="/"

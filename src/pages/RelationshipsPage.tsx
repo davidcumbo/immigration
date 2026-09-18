@@ -404,7 +404,7 @@ export function RelationshipsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground pb-32">
+    <div className="ui-page min-h-screen bg-background text-foreground pb-32">
       {/* Dynamic Header */}
       <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
         <PageHeader

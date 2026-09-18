@@ -122,7 +122,7 @@ export function AboutPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-background text-foreground selection:bg-accent/30 py-8 px-4 sm:px-6 lg:px-8">
+    <div className="ui-page min-h-screen bg-background text-foreground selection:bg-accent/30 py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto space-y-10">
         
         {/* Navigation Bar */}

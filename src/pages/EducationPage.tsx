@@ -32,7 +32,7 @@ export function EducationPage() {
   }),[institutions,search,category,country,price]);
   const active=!!search.trim()||category!=='all'||country!=='all'||price!=='all';
   const reset=()=>{setSearch('');setCategory('all');setCountry('all');setPrice('all');setParams({});};
-  return <main className="min-h-screen bg-background pb-20 text-foreground">
+  return <main className="ui-page min-h-screen bg-background pb-20 text-foreground">
     <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
       <PageHeader backTo="/" icon={<GraduationCap className="shrink-0 text-accent" size={28}/>} title={t('eduInstitutions')} subtitle={t('educationDesc')}/>
       <div className="mb-6 overflow-hidden rounded-lg border border-border bg-surface">

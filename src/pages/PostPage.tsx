@@ -82,7 +82,7 @@ export function PostPage() {
 
   if (shouldShowInitialSkeleton(post, loading)) {
     return (
-      <div className="min-h-screen bg-background pt-24 pb-32">
+      <div className="ui-page min-h-screen bg-background pt-24 pb-32">
         <div className="max-w-2xl mx-auto px-4">
           <PostSkeleton />
         </div>
@@ -92,7 +92,7 @@ export function PostPage() {
 
   if (!post) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center text-foreground p-4">
+      <div className="ui-page min-h-screen bg-background flex flex-col items-center justify-center text-foreground p-4">
         <h2 className="text-2xl font-bold mb-4">{t('postNotFound') || 'Post não encontrado'}</h2>
         <button
           onClick={() => navigate(-1)}
@@ -115,7 +115,7 @@ export function PostPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background pt-20 pb-20">
+    <div className="ui-page min-h-screen bg-background pt-20 pb-20">
       <div className="max-w-2xl mx-auto px-4">
         <button
           onClick={() => navigate(-1)}

@@ -51,7 +51,7 @@ export function WalletPage() {
   const movements = data?.movements ?? [];
 
   return (
-    <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
+    <div className="ui-page min-h-screen bg-background text-foreground overflow-x-hidden">
       <div className="max-w-5xl mx-auto px-3 sm:px-4 pb-16">
         <PageHeader
           icon={<Wallet className="text-accent shrink-0" size={28} />}

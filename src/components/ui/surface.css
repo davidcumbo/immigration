@@ -98,14 +98,18 @@
 #root .ui-control:not(:disabled):active { transform: scale(0.94); }
 .ui-control-spacer { display: block; width: 38px; height: 38px; }
 
-.ui-section-label {
-  margin: 26px 4px 8px;
-  color: var(--color-muted-foreground);
-  font-size: 12px;
+/* Section and card titles. The size is stated here rather than inherited from
+   `#root h2` (1.25rem), so a title reads the same whatever element carries it. */
+#root .ui-section-label,
+#root .ui-page .ui-card > :where(h2, h3),
+#root .ui-page :where(.bg-surface, .bg-surface-2)[class*="border"] > :where(h2, h3) {
+  color: var(--color-foreground);
+  font-size: 1.25rem;
   font-weight: 700;
-  letter-spacing: 0.4px;
+  line-height: 1.35;
   text-transform: uppercase;
 }
+#root .ui-section-label { margin: 26px 4px 8px; }
 .ui-card {
   margin-bottom: 14px;
   overflow: hidden;
@@ -114,6 +118,12 @@
   background: var(--color-surface);
 }
 .ui-card--padded { padding: 14px; }
+/* A converted page's existing cards take the surface radius without every one of
+   them being rewritten: a page opts in by carrying `ui-page`, and the cards it
+   already renders (bg-surface + a border) round like the editor's. */
+#root .ui-page :where(.bg-surface, .bg-surface-2)[class*="border"] {
+  border-radius: var(--ui-radius);
+}
 .ui-card-hint {
   margin: 0;
   padding: 0 16px 13px;

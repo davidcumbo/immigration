@@ -33,7 +33,7 @@ export function TurismoPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background pb-24 sm:pb-28">
+    <div className="ui-page min-h-screen bg-background pb-24 sm:pb-28">
       <div className="relative z-10 mx-auto max-w-7xl px-3 sm:px-5 lg:px-8">
         <PageHeader
           backTo={hasActiveJourney ? undefined : '/'}

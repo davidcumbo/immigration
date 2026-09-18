@@ -36,7 +36,7 @@ export function MfaResetPage() {
   }, [token]);
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex items-center justify-center px-4">
+    <div className="ui-page min-h-screen bg-background text-foreground flex items-center justify-center px-4">
       <div className="w-full max-w-sm bg-surface border border-border rounded-lg p-8 text-center">
         {state === 'working' && (
           <>

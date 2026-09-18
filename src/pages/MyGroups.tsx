@@ -147,7 +147,7 @@ export default function MyGroups() {
   }, [filteredGroups, pinnedIds]);
 
   return (
-    <div className="min-h-screen bg-background text-foreground pb-20">
+    <div className="ui-page min-h-screen bg-background text-foreground pb-20">
       <div className="max-w-4xl mx-auto px-1 sm:px-4">
         {/* Header */}
         <PageHeader

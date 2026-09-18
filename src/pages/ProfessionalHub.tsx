@@ -136,7 +136,7 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
   return (
     // overflow-x-hidden is the backstop: no section may ever scroll the page
     // sideways on a 320px phone, whatever a long client name or price does.
-    <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
+    <div className="ui-page min-h-screen bg-background text-foreground overflow-x-hidden">
       <div className="max-w-7xl mx-auto px-3 sm:px-4 pb-16">
         {/* One identity for the workspace. No second "Dashboard" heading below. */}
         <header className="pt-4 pb-4 border-b border-border">

@@ -3013,7 +3013,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground pb-20 relative overflow-hidden font-sans" data-loading={loading}>
+    <div className="ui-page min-h-screen bg-background text-foreground pb-20 relative overflow-hidden font-sans" data-loading={loading}>
       {/* Header */}
       <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
         <PageHeader

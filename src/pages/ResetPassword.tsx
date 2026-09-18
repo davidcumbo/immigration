@@ -79,7 +79,7 @@ export function ResetPassword() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4 font-sans text-foreground relative">
+    <div className="ui-page min-h-screen bg-background flex items-center justify-center p-4 font-sans text-foreground relative">
       {/* Language Switcher */}
       <div className="absolute top-6 right-6 z-50">
         <div className="relative">
