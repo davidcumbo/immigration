@@ -458,10 +458,21 @@ export function StoryLightbox({
   // its URL bar, the on-screen keyboard, an orientation change, a desktop window resize.
   // This runs AFTER the render that applied the new height to the slides, so the arithmetic
   // is against the layout the reader is actually looking at.
+  //
+  // Depends on `slideHeight` ONLY, via a ref rather than `snapToActive` itself: that
+  // callback's identity changes on every `index` change too (it closes over `index`), and
+  // listing it here as a dependency made this effect re-fire on every page turn — including
+  // ones the reader had just made themselves by scrolling — yanking `scrollTop` right back
+  // an instant after the browser had already settled it there. That is what turned scrolling
+  // BACKWARD (the direction most likely to still be settling when this fired) into what
+  // looked like the viewer closing: the fight over `scrollTop` could leave `onScroll` firing
+  // for an index the reader never actually landed on.
+  const snapToActiveRef = useRef(snapToActive);
+  snapToActiveRef.current = snapToActive;
   useEffect(() => {
     if (!slideHeight) return;
-    snapToActive();
-  }, [slideHeight, snapToActive]);
+    snapToActiveRef.current();
+  }, [slideHeight]);
 
   // ...and the same repair once a gesture settles, for anything scroll-snap itself let
   // through (an interrupted fling, a momentum scroll cut short). This one snaps to the
@@ -782,8 +793,12 @@ export function StoryLightbox({
               // only while held: a press long enough to pause the story is also long enough
               // for a browser to start selecting the caption under the finger, but a text
               // story is meant to stay selectable the rest of the time.
+              // `overscroll-contain`: scrolling past the first or last story must stop dead
+              // here, never chain to whatever is behind the panel (the backdrop, or on
+              // desktop the page underneath it) — a scroll that leaks past this element is
+              // exactly the kind of thing a browser can mistake for a dismiss/back gesture.
               className={
-                'absolute inset-0 overflow-y-scroll snap-y snap-mandatory scrollbar-hide' +
+                'absolute inset-0 overflow-y-scroll overscroll-contain snap-y snap-mandatory scrollbar-hide' +
                 (holding ? ' select-none' : '')
               }
             >
