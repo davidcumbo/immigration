@@ -1024,6 +1024,33 @@ describe('RateLimiter Durable Object (fixed-window counter)', () => {
     }
   });
 
+  // Regression test: get_story_comments (worker/cache/storyComments.ts) went through this
+  // same coordinator (any RPC routed via callJsonRpc does, once RATE_LIMITER is bound) but
+  // was never added to the allowlist above — every call came back 400 "RPC not allowed",
+  // which callJsonRpc turns into a thrown error and the route into an uncaught 500. The
+  // fix was one line in SHARED_READ_RPC_FUNCTIONS; this test is what should have caught it
+  // before it reached production.
+  it('allows every cached-RPC route\'s function name through the coordinator', async () => {
+    const upstream = vi.fn(async () => Response.json([]));
+    vi.stubGlobal('fetch', upstream);
+    const coordinator = new RateLimiter(makeState(), {
+      SUPABASE_URL: 'https://db.test',
+      SUPABASE_ANON_KEY: 'anon-key',
+    } as any);
+    try {
+      for (const functionName of ['get_cached_feed_page', 'get_cached_profile_view', 'get_cached_business_suggestions', 'get_story_comments']) {
+        const response = await coordinator.fetch(new Request('https://rpc-coordinator/shared-read-rpc', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer test-jwt', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ functionName, body: {} }),
+        }));
+        expect(response.status, `${functionName} should be allowed`).toBe(200);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
 });
 
 describe('Social toggle writes (production hardening)', () => {

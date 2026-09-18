@@ -689,6 +689,7 @@ const SHARED_READ_RPC_FUNCTIONS = new Set([
   "get_cached_feed_page",
   "get_cached_profile_view",
   "get_cached_business_suggestions",
+  "get_story_comments",
 ]);
 
 /** A serialized, durable counter used for cost and abuse controls. */
