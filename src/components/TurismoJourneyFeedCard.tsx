@@ -270,10 +270,10 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
               the objective in, so both stay together here as a single
               centred panel rather than being split across two places. */}
           <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-6">
-            <div className="pointer-events-auto max-w-[80%] rounded-sm border border-border bg-background/90 p-3 text-center backdrop-blur-sm sm:max-w-md sm:p-4">
-              <h3 className="line-clamp-1 text-base font-bold leading-tight text-foreground sm:text-lg">
+            <div className="ui-card ui-card--flush ui-card--padded pointer-events-auto max-w-[80%] bg-background/90 text-center backdrop-blur-sm sm:max-w-md">
+              <p className="ui-row-title line-clamp-1 font-semibold leading-tight">
                 {journey.title}
-              </h3>
+              </p>
               {journey.objective && (
                 <div className="mt-2 border-t border-border pt-2">
                   <span className="mb-1 block text-xs font-semibold text-accent">{t('mainGoal')}</span>
@@ -292,7 +292,7 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
               onClick={handleStamp}
               title={t('like') || 'Gostar'}
               className={cn(
-                "inline-flex h-9 items-center gap-1.5 rounded-sm px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm",
+                "inline-flex h-[38px] items-center gap-1.5 rounded-full px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm",
                 isStamped && "text-accent"
               )}
             >
@@ -304,7 +304,7 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
               type="button"
               onClick={() => setShowComments(true)}
               title={t('comments') || 'Comentários'}
-              className="inline-flex h-9 items-center gap-1.5 rounded-sm px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm"
+              className="inline-flex h-[38px] items-center gap-1.5 rounded-full px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm"
             >
               <MessageCircle size={18} />
               <span className="text-sm font-bold tabular-nums">{commentsCount}</span>
@@ -315,7 +315,7 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
               onClick={handleRepost}
               title={t('repost') || 'Repostar'}
               className={cn(
-                "inline-flex h-9 items-center gap-1.5 rounded-sm px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm",
+                "inline-flex h-[38px] items-center gap-1.5 rounded-full px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm",
                 isReposted && "text-accent"
               )}
             >

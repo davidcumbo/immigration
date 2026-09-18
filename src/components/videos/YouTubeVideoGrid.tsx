@@ -57,7 +57,7 @@ export function YouTubeVideoGrid({
 
   if (isError) {
     return (
-      <div className="rounded-sm border border-border bg-surface p-8 text-center text-sm text-muted-foreground">
+      <div className="ui-card ui-card--flush ui-card--padded py-8 text-center text-sm text-muted-foreground">
         {errorMessage}
       </div>
     );
@@ -65,7 +65,7 @@ export function YouTubeVideoGrid({
 
   if (videos.length === 0) {
     return (
-      <div className="rounded-sm border border-border bg-surface p-10 text-center">
+      <div className="ui-card ui-card--flush ui-card--padded py-10 text-center">
         <Youtube className="mx-auto mb-3 text-muted-foreground" size={34} />
         <p className="text-sm font-semibold text-foreground">{emptyMessage}</p>
       </div>
@@ -87,7 +87,7 @@ export function YouTubeVideoGrid({
         return (
           <article
             key={video.id}
-            className="flex min-w-0 flex-col overflow-hidden rounded-sm border border-border bg-surface"
+            className="ui-card ui-card--flush flex min-w-0 flex-col"
           >
             <div className="relative aspect-video w-full bg-black">
               <iframe
@@ -103,7 +103,7 @@ export function YouTubeVideoGrid({
             <div className="min-h-[68px] border-t border-border p-3">
               <Link
                 to={'/post/' + video.id}
-                className="line-clamp-2 text-[13px] font-bold leading-[1.2] text-foreground hover:text-accent sm:text-sm"
+                className="ui-row-title line-clamp-2 font-semibold leading-[1.2] hover:text-accent"
               >
                 {video.title || videoLabel}
               </Link>
@@ -111,7 +111,7 @@ export function YouTubeVideoGrid({
                 <Link to={authorPath} className="h-6 w-6 shrink-0 overflow-hidden rounded-full border border-border">
                   <Avatar src={avatar} className="h-full w-full object-cover" />
                 </Link>
-                <Link to={authorPath} className="min-w-0 truncate text-[11px] leading-none text-muted-foreground hover:text-accent">
+                <Link to={authorPath} className="min-w-0 truncate text-xs leading-none text-muted-foreground hover:text-accent">
                   {authorName}
                 </Link>
               </div>

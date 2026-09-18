@@ -73,9 +73,9 @@ export function AdFeedCard({ ad, className }: AdFeedCardProps) {
 
         <div className="absolute inset-x-0 bottom-0 z-10 p-4">
           {/* Rendered as text, never as HTML — same rule every other feed card follows. */}
-          <h3 className="mb-1 line-clamp-2 text-lg font-semibold text-white drop-shadow-sm">
+          <p className="ui-row-title mb-1 line-clamp-2 font-semibold text-white drop-shadow-sm">
             {title}
-          </h3>
+          </p>
           {subtitle && (
             <p className="mb-3 line-clamp-2 text-sm font-semibold text-white/80 drop-shadow-sm">
               {subtitle}
@@ -98,13 +98,13 @@ export function AdFeedCard({ ad, className }: AdFeedCardProps) {
         className
       )}
     >
-      <span className="absolute top-3 right-3 rounded-sm border border-ad/30 bg-ad/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ad">
+      <span className="ui-chip ui-chip--sm absolute top-3 right-3 border-ad/30 bg-ad/10 font-bold uppercase tracking-wide text-ad">
         {t('sponsored')}
       </span>
 
       <div className="flex max-w-full items-center gap-1.5 px-8">
         <Megaphone size={14} className="shrink-0 text-ad" />
-        <h3 className="min-w-0 truncate text-sm font-semibold text-foreground">{title}</h3>
+        <p className="ui-row-title min-w-0 truncate">{title}</p>
       </div>
 
       {subtitle && (

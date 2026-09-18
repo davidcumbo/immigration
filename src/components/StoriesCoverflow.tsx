@@ -258,7 +258,7 @@ export function StoriesCoverflow() {
                 <p className="text-sm text-white/70 font-semibold">{t('noStoriesYet')}</p>
                 <button
                   onClick={() => setComposing(true)}
-                  className="flex items-center justify-center gap-2 px-4 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+                  className="ui-pill ui-pill--primary ui-pill--keep-label"
                 >
                   <Plus size={14} /> {t('newPostBtn')}
                 </button>

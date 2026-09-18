@@ -213,11 +213,18 @@ for (const root of ['src/pages', 'src/components']) {
 }
 
 const filter = process.argv[2];
+// Separators are normalised both sides: on Windows `file` contains "\", so a filter
+// typed as "components/BusinessPage" matched nothing and read as a clean run.
+const matches = (file) =>
+  !filter || file.replace(/\\/g, '/').toLowerCase().includes(filter.replace(/\\/g, '/').toLowerCase());
+
 let total = 0;
+let scanned = 0;
 const report = [];
 for (const file of files) {
   const name = path.basename(file);
-  if (filter && !file.toLowerCase().includes(filter.toLowerCase())) continue;
+  if (!matches(file)) continue;
+  scanned += 1;
   if (EXEMPT.has(name)) continue;
   const source = fs.readFileSync(file, 'utf8');
   const hits = [];
@@ -253,14 +260,20 @@ for (const { file, hits } of report) {
   console.log(`\n${file}`);
   for (const hit of hits) console.log(`  ${String(hit.count).padStart(3)}  ${hit.id.padEnd(22)} ${hit.why}`);
 }
-console.log(`\n${total} finding(s) in ${report.length} file(s)${filter ? ` matching "${filter}"` : ''}.`);
+// A filter that matches nothing must not read as a clean run. It did once, and a page
+// went out reported as converted when the checker had looked at no file at all.
+if (filter && scanned === 0) {
+  console.error(`\nNo file matched "${filter}". Nothing was checked — this is NOT a clean run.`);
+  process.exit(1);
+}
+console.log(`\n${total} finding(s) in ${report.length} of ${scanned} file(s)${filter ? ` matching "${filter}"` : ''}.`);
 
 // Coverage: which of the reference's vocabulary each page actually speaks. A page
 // legitimately skips parts of it (a browse grid has no field rows), so this is a list
 // to read rather than a list of errors — but nothing in the reference goes unreported.
 if (filter) {
   for (const file of files) {
-    if (!file.toLowerCase().includes(filter.toLowerCase())) continue;
+    if (!matches(file)) continue;
     if (!file.includes(`src${path.sep}pages${path.sep}`)) continue;
     if (EXEMPT.has(path.basename(file))) continue;
     // A component renders the class without the file naming it, so count those too.

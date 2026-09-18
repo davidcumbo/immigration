@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
-import { Heart, MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Briefcase, Globe, Calendar, Rss, ArrowRight, Shield, Star, Plus, Bed, Home, ChevronRight, FileText, Search, MessageSquare, Bell, Youtube } from 'lucide-react';
+import { Heart, MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Calendar, ArrowRight, Shield, Plus, Bed, ChevronRight, FileText, Search, MessageSquare, Bell, Youtube } from 'lucide-react';
 import { cn, getYouTubeEmbedUrl } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { Session } from '@supabase/supabase-js';
@@ -58,6 +58,7 @@ import { useUnreadCounts } from '../hooks/useUnreadCounts';
 import { useRouteUiState } from '../hooks/useRouteUiState';
 import { AnimatePresence, motion } from 'motion/react';
 import { NewsPreviewModal, type NewsPreviewItem } from './NewsPreviewModal';
+import { UiSectionLabel } from './ui/Surface';
 
 type FeedMode = 'text' | 'video';
 
@@ -1052,16 +1053,10 @@ export function Feed() {
           {t('landingSubhead') || 'Especialistas verificados, vagas, alojamento e eventos — entra ou cria uma conta gratuita para ver a comunidade.'}
         </p>
         <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-          <Link
-            to="/auth"
-            className="w-full sm:w-auto px-8 py-3 bg-cta text-cta-foreground font-semibold text-sm rounded-sm hover:opacity-90 transition-opacity"
-          >
+          <Link to="/auth" className="ui-pill ui-pill--primary ui-pill--keep-label w-full sm:w-auto">
             {t('createAccount') || 'Criar conta gratuita'}
           </Link>
-          <Link
-            to="/auth"
-            className="w-full sm:w-auto px-8 py-3 border border-border text-foreground font-semibold text-sm rounded-sm hover:bg-surface transition-colors"
-          >
+          <Link to="/auth" className="ui-pill ui-pill--keep-label w-full sm:w-auto">
             {t('login') || 'Entrar'}
           </Link>
         </div>
@@ -1083,21 +1078,21 @@ export function Feed() {
       <div data-static-shell="home-feed" aria-busy="true" className="max-w-6xl mx-auto px-1 sm:px-4 lg:px-8 py-4">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-8 space-y-4">
-            <nav aria-label="Modos do feed" className="flex min-h-14 items-center justify-between rounded-sm border border-border bg-surface p-3">
-              <button type="button" disabled className="px-4 text-sm font-bold text-accent">Texto</button>
-              <div className="flex gap-2">
-                <Link to="/search" className="grid size-8 place-items-center rounded-sm border border-border text-muted-foreground"><Search size={15} /></Link>
-                <Link to="/messages" className="grid size-8 place-items-center rounded-sm border border-border text-muted-foreground"><MessageSquare size={15} /></Link>
-              </div>
-              <button type="button" disabled className="px-4 text-sm font-bold text-muted-foreground">Vídeos</button>
+            <nav aria-label="Modos do feed" className="ui-card flex h-14 items-center gap-2 p-3">
+              <button type="button" disabled className="ui-control" aria-hidden="true" />
+              <button type="button" disabled className="flex-1 h-full rounded-full text-xs font-semibold text-accent">Texto</button>
+              <button type="button" disabled className="flex-1 h-full rounded-full text-xs font-semibold text-muted-foreground">Vídeos</button>
+              <button type="button" disabled className="ui-control" aria-hidden="true" />
             </nav>
             <PostSkeleton />
             <PostSkeleton />
             <PostSkeleton />
           </div>
-          <div className="lg:col-span-4 space-y-6 hidden lg:block">
-            <div className="bg-surface border border-border/50 rounded-sm p-5 min-h-64"><h2 className="mb-4 font-bold text-foreground">Descobrir</h2><Skeleton className="h-4 w-full mb-3" /><Skeleton className="h-4 w-4/5" /></div>
-            <div className="bg-surface border border-border/50 rounded-sm p-5 min-h-64"><h2 className="mb-4 font-bold text-foreground">Sugestões</h2><Skeleton className="h-4 w-full mb-3" /><Skeleton className="h-4 w-3/4" /></div>
+          <div className="lg:col-span-4 space-y-4 hidden lg:block">
+            <UiSectionLabel>Descobrir</UiSectionLabel>
+            <div className="ui-card ui-card--padded min-h-64"><Skeleton className="h-4 w-full mb-3" /><Skeleton className="h-4 w-4/5" /></div>
+            <UiSectionLabel>Sugestões</UiSectionLabel>
+            <div className="ui-card ui-card--padded min-h-64"><Skeleton className="h-4 w-full mb-3" /><Skeleton className="h-4 w-3/4" /></div>
           </div>
         </div>
       </div>
@@ -1165,7 +1160,7 @@ export function Feed() {
                 column reads better than one stretched to fill a wide sidebar layout.
                 Centred with `mx-auto` within that slot. Mobile is unaffected. */}
             <div className={cn(
-              "sticky z-20 mb-1 sm:mb-[10px] lg:max-w-[640px] lg:mx-auto bg-surface border border-border rounded-sm overflow-hidden transition-[top] duration-300",
+              "ui-card ui-card--flush sticky z-20 mb-1 sm:mb-[10px] lg:max-w-[480px] lg:mx-auto overflow-hidden transition-[top] duration-300",
               // env(safe-area-inset-top) added on top of both branches — even when
               // the Navbar itself has scrolled away (top-0 branch) reclaiming its
               // 32px, the physical notch/status bar hasn't moved, so this still
@@ -1187,7 +1182,7 @@ export function Feed() {
                     <div className="p-2 pb-0">
                       <button
                         onClick={() => { setIsComposingStory(true); setIsCreateMenuOpen(false); }}
-                        className="w-full h-11 flex items-center justify-center gap-2 rounded-sm border border-border bg-surface-2 text-xs font-semibold text-foreground hover:bg-background transition-all active:scale-95"
+                        className="ui-pill ui-pill--keep-label w-full"
                       >
                         <ImageIcon size={14} className="text-accent shrink-0" />
                         {t('postStoryBtn') || 'Postar Story'}
@@ -1197,7 +1192,7 @@ export function Feed() {
                 )}
               </AnimatePresence>
 
-              <div className="h-14 p-3 flex items-center gap-2">
+              <div className="p-2 flex items-center gap-2">
                 {([
                   { mode: 'text' as const, icon: FileText, label: t('feedTabText') || 'Texto' },
                   { mode: 'video' as const, icon: Youtube, label: t('feedTabVideos') || 'Vídeos' },
@@ -1219,14 +1214,14 @@ export function Feed() {
                         <Link
                           to="/search"
                           title={t('search') || 'Pesquisar'}
-                          className="h-full aspect-square shrink-0 flex items-center justify-center rounded-sm border border-border bg-surface-2 text-muted-foreground hover:text-foreground transition-all active:scale-95"
+                          className="ui-control"
                         >
                           <Search size={15} />
                         </Link>
                         <Link
                           to="/messages"
                           title={t('messages') || 'Mensagens'}
-                          className="relative h-full aspect-square shrink-0 flex items-center justify-center rounded-sm border border-border bg-surface-2 text-muted-foreground hover:text-foreground transition-all active:scale-95"
+                          className="relative ui-control"
                         >
                           <MessageSquare size={15} className={cn(hasNewMessages && "text-accent")} />
                           {hasNewMessages && (
@@ -1238,12 +1233,9 @@ export function Feed() {
                           onClick={() => setIsCreateMenuOpen((open) => !open)}
                           aria-label={t('createMenuBtn') || 'Criar'}
                           aria-expanded={isCreateMenuOpen}
-                          className={cn(
-                            "h-full aspect-square shrink-0 flex items-center justify-center rounded-sm border transition-all active:scale-95",
-                            isCreateMenuOpen
-                              ? "bg-accent/10 border-accent text-accent"
-                              : "border-border bg-surface-2 text-muted-foreground hover:text-foreground"
-                          )}
+                          // Open state says so in the language's own words (the filled
+                          // primary control), not a bespoke accent tint.
+                          className={cn("ui-control", isCreateMenuOpen && "ui-control--primary")}
                         >
                           <motion.span
                             animate={{ rotate: isCreateMenuOpen ? 45 : 0 }}
@@ -1257,7 +1249,7 @@ export function Feed() {
                         <Link
                           to="/notifications"
                           title={t('notifications') || 'Notificações'}
-                          className="relative h-full aspect-square shrink-0 flex items-center justify-center rounded-sm border border-border bg-surface-2 text-muted-foreground hover:text-foreground transition-all active:scale-95"
+                          className="relative ui-control"
                         >
                           <Bell size={15} className={cn(hasNewNotifications && "fill-foreground")} />
                           {hasNewNotifications && (
@@ -1267,7 +1259,7 @@ export function Feed() {
                         <Link
                           to="/profile"
                           title={t('profile') || 'Perfil'}
-                          className="h-full aspect-square shrink-0 rounded-sm overflow-hidden border border-border hover:brightness-110 transition-all active:scale-95"
+                          className="ui-control overflow-hidden p-0"
                         >
                           <Avatar src={profile?.avatar_url} className="w-full h-full" />
                         </Link>
@@ -1277,10 +1269,8 @@ export function Feed() {
                       onClick={() => { setFeedMode(mode); setIsCreateMenuOpen(false); }}
                       aria-pressed={feedMode === mode}
                       className={cn(
-                        "flex-1 h-full flex items-center justify-center gap-2 rounded-sm border text-xs font-semibold transition-all active:scale-95",
-                        feedMode === mode
-                          ? "bg-cta text-cta-foreground border-cta"
-                          : "bg-surface-2 text-muted-foreground border-border hover:text-foreground"
+                        "ui-pill flex-1 transition-all active:scale-95",
+                        feedMode === mode ? "ui-pill--primary" : "text-muted-foreground hover:text-foreground"
                       )}
                     >
                       <Icon size={14} className="shrink-0" />
@@ -1302,7 +1292,7 @@ export function Feed() {
                     <div className="p-2 pt-0">
                       <button
                         onClick={() => { setIsCreateMenuOpen(false); setShowCreatePost(true); }}
-                        className="w-full h-11 flex items-center justify-center gap-2 rounded-sm border border-border bg-surface-2 text-xs font-semibold text-foreground hover:bg-background transition-all active:scale-95"
+                        className="ui-pill ui-pill--keep-label w-full"
                       >
                         <FileText size={14} className="text-accent shrink-0" />
                         {t('createPost') || 'Criar Publicação'}
@@ -1333,10 +1323,10 @@ export function Feed() {
               /* The Vídeos tab lists the community's YouTube videos — the content that
                  used to live on the standalone /videos page, which now holds the Shorts
                  browse grid this tab used to show.
-                 Same lg:max-w-[640px]/mx-auto as the mode bar and the text feed's card
+                 Same lg:max-w-[480px]/mx-auto as the mode bar and the text feed's card
                  list above — the grid must stay on the feed's centre column rather than
                  stretching to the full col-span-8 slot whenever the bar above it narrows. */
-              <div className="lg:max-w-[640px] lg:mx-auto">
+              <div className="lg:max-w-[480px] lg:mx-auto">
               <YouTubeVideoGrid
                 videos={youtubeVideos}
                 loading={isLoadingYoutube}
@@ -1349,7 +1339,7 @@ export function Feed() {
               </div>
             ) : (
             <div
-              className="flex flex-col gap-1 sm:gap-[10px] relative overflow-hidden lg:max-w-[640px] lg:mx-auto"
+              className="flex flex-col gap-1 sm:gap-[10px] relative overflow-hidden lg:max-w-[480px] lg:mx-auto"
             >
               {/* Mobile keeps every card's own rounded corners/border/container
                   inset — only the gap between cards shrinks (10px -> 4px) so
@@ -1470,265 +1460,255 @@ export function Feed() {
         <div className="lg:col-span-4 w-full max-w-[340px] ml-auto space-y-4 hidden lg:flex flex-col self-start sticky top-4 -mt-[260px] z-20 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain custom-scrollbar">
           
           {/* 1. PLANTÃO DE NOTÍCIAS (News Section) */}
-          <div className="bg-surface border border-border/50 rounded-sm p-5">
-            <div className="flex items-center justify-between gap-2 mb-4 border-b border-border/50 pb-3">
-              <div className="flex items-center gap-2">
-                <Rss size={16} className="text-accent animate-pulse" />
-                <h3 className="text-xs font-semibold text-foreground">{t('breakingNews')}</h3>
-              </div>
-              <Link to="/blog" className="text-sm font-semibold text-accent hover:underline flex items-center gap-0.5">
+          <div>
+            <div className="flex items-start justify-between gap-3">
+              <UiSectionLabel>{t('breakingNews')}</UiSectionLabel>
+              <Link to="/blog" className="shrink-0 self-center flex items-center gap-0.5 text-sm font-semibold text-accent hover:underline">
                 {t('viewAllFem')} <ChevronRight size={10} />
               </Link>
             </div>
-            
-            {loadingSidebar ? (
-              <div className="space-y-4 animate-pulse">
-                {[1, 2].map(i => (
-                  <div key={i} className="h-16 bg-surface-2 rounded-sm" />
-                ))}
-              </div>
-            ) : sidebarNews.length === 0 ? (
-              <p className="text-sm text-muted-foreground font-semibold">{t('noNewsAvailable')}</p>
-            ) : (
-              <div className="space-y-4">
-                {sidebarNews.map((news) => (
-                  <div
-                    key={news.id}
-                    // Opens a preview in place rather than navigating away. Deciding whether
-                    // a headline is worth reading should not cost the reader their position
-                    // in the feed; the modal's "Ler notícia" button is what leaves.
-                    onClick={() => setPreviewNews(news)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setPreviewNews(news);
-                      }
-                    }}
-                    className="group cursor-pointer bg-surface-2/30 p-3 rounded-sm border border-border/50 hover:border-accent/30 focus-visible:border-accent/50 focus-visible:outline-none transition-all flex gap-3"
-                  >
-                    {news.cover_image && (
-                      <div className="w-14 h-14 rounded-sm overflow-hidden shrink-0 bg-surface-2 border border-border/50">
-                        <img src={news.cover_image} alt={news.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" loading="lazy" decoding="async" />
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1 flex flex-col justify-between">
-                      <div>
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <span className={cn(
-                            "text-xs font-semibold px-1.5 py-0.5 rounded-sm",
-                            news.urgency === 'alta' ? "bg-accent/20 text-accent" : "bg-surface-2 text-muted-foreground"
-                          )}>
-                            {news.urgency === 'alta' ? 'Urgente' : 'Notícia'}
-                          </span>
-                          <span className="text-xs font-semibold text-muted-foreground">{news.category}</span>
+            <div className="ui-card ui-card--padded ui-card--flush">
+              {loadingSidebar ? (
+                <div className="space-y-4 animate-pulse">
+                  {[1, 2].map(i => (
+                    <div key={i} className="h-16 bg-surface-2 rounded-sm" />
+                  ))}
+                </div>
+              ) : sidebarNews.length === 0 ? (
+                <p className="text-sm text-muted-foreground font-semibold">{t('noNewsAvailable')}</p>
+              ) : (
+                <div className="divide-y divide-border/50">
+                  {sidebarNews.map((news) => (
+                    <div
+                      key={news.id}
+                      // Opens a preview in place rather than navigating away. Deciding whether
+                      // a headline is worth reading should not cost the reader their position
+                      // in the feed; the modal's "Ler notícia" button is what leaves.
+                      onClick={() => setPreviewNews(news)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setPreviewNews(news);
+                        }
+                      }}
+                      className="group cursor-pointer py-3 first:pt-0 last:pb-0 focus-visible:outline-none flex gap-3"
+                    >
+                      {news.cover_image && (
+                        <div className="w-14 h-14 rounded-sm overflow-hidden shrink-0 bg-surface-2 border border-border/50">
+                          <img src={news.cover_image} alt={news.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" loading="lazy" decoding="async" />
                         </div>
-                        <h4 className="text-sm font-semibold text-foreground tracking-tight line-clamp-2 group-hover:text-accent transition-colors">{news.title}</h4>
+                      )}
+                      <div className="min-w-0 flex-1 flex flex-col justify-between">
+                        <div>
+                          <div className="flex items-center gap-1.5 mb-1">
+                            <span className={cn(
+                              "ui-chip ui-chip--sm",
+                              news.urgency === 'alta' ? "ui-chip--accent" : undefined
+                            )}>
+                              {news.urgency === 'alta' ? t('urgent') : 'Notícia'}
+                            </span>
+                            <span className="text-xs font-semibold text-muted-foreground">{news.category}</span>
+                          </div>
+                          <p className="ui-row-title line-clamp-2 group-hover:text-accent transition-colors">{news.title}</p>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* 2. OPORTUNIDADES DE TRABALHO (Jobs Section) */}
-          <div className="bg-surface border border-border/50 rounded-sm p-5">
-            <div className="flex items-center justify-between gap-2 mb-4 border-b border-border/50 pb-3">
-              <div className="flex items-center gap-2">
-                <Briefcase size={16} className="text-accent" />
-                <h3 className="text-xs font-semibold text-foreground">{t('recentJobs')}</h3>
-              </div>
-              <Link to="/jobs" className="text-sm font-semibold text-accent hover:underline flex items-center gap-0.5">
+          <div>
+            <div className="flex items-start justify-between gap-3">
+              <UiSectionLabel>{t('recentJobs')}</UiSectionLabel>
+              <Link to="/jobs" className="shrink-0 self-center flex items-center gap-0.5 text-sm font-semibold text-accent hover:underline">
                 {t('viewAllPlural')} <ChevronRight size={10} />
               </Link>
             </div>
-            
-            {loadingSidebar ? (
-              <div className="space-y-4 animate-pulse">
-                {[1, 2].map(i => (
-                  <div key={i} className="h-16 bg-surface-2 rounded-sm" />
-                ))}
-              </div>
-            ) : sidebarJobs.length === 0 ? (
-              <p className="text-sm text-muted-foreground font-semibold">{t('noRecentVacancies')}</p>
-            ) : (
-              <div className="space-y-3">
-                {sidebarJobs.map((job) => (
-                  <div 
-                    key={job.id}
-                    onClick={() => navigate(`/jobs/${job.id}`)}
-                    className="group cursor-pointer bg-surface-2/30 p-3 rounded-sm border border-border/50 hover:border-accent/30 transition-all flex flex-col justify-between"
-                  >
-                    <div>
-                      <h4 className="text-sm font-semibold text-foreground tracking-tight line-clamp-1 group-hover:text-accent transition-colors">{job.title}</h4>
-                      <p className="text-xs text-muted-foreground font-bold mt-0.5 flex items-center gap-1">
-                        <MapPin size={10} /> {job.location || job.country}
-                      </p>
-                    </div>
-                    <div className="mt-2.5 pt-2 border-t border-border/30 flex items-center justify-between text-xs text-muted-foreground">
-                      <span className="font-bold truncate max-w-[120px]">
-                        Por {job.author?.full_name || 'Recrutador'}
-                      </span>
-                      <span className="text-xs font-semibold bg-accent/10 text-accent px-1.5 py-0.5 rounded-sm group-hover:bg-accent group-hover:text-foreground transition-all">
-                        {t('applyBtn')}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* 3. ALOJAMIENTOS EM DESTAQUE (Accommodations Section) */}
-          <div className="bg-surface border border-border/50 rounded-sm p-5">
-            <div className="flex items-center justify-between gap-2 mb-4 border-b border-border/50 pb-3">
-              <div className="flex items-center gap-2">
-                <Home size={16} className="text-accent" />
-                <h3 className="text-xs font-semibold text-foreground">{t('recommendedAccommodations')}</h3>
-              </div>
-              <Link to="/accommodations" className="text-sm font-semibold text-accent hover:underline flex items-center gap-0.5">
-                {t('viewAllPlural')} <ChevronRight size={10} />
-              </Link>
-            </div>
-            
-            {loadingSidebar ? (
-              <div className="space-y-4 animate-pulse">
-                {[1, 2].map(i => (
-                  <div key={i} className="h-16 bg-surface-2 rounded-sm" />
-                ))}
-              </div>
-            ) : sidebarAccommodations.length === 0 ? (
-              <p className="text-sm text-muted-foreground font-semibold">{t('noAccommodationsAvailable')}</p>
-            ) : (
-              <div className="space-y-3">
-                {sidebarAccommodations.map((acc) => (
-                  <div 
-                    key={acc.id}
-                    onClick={() => navigate(`/accommodations/${acc.id}`)}
-                    className="group cursor-pointer bg-surface-2/30 p-3 rounded-sm border border-border/50 hover:border-accent/30 transition-all flex gap-3"
-                  >
-                    {acc.images && acc.images[0] && (
-                      <div className="w-14 h-14 rounded-sm overflow-hidden shrink-0 bg-surface-2 border border-border/50">
-                        <img src={acc.images[0]} alt={acc.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" loading="lazy" decoding="async" />
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1 flex flex-col justify-between">
+            <div className="ui-card ui-card--padded ui-card--flush">
+              {loadingSidebar ? (
+                <div className="space-y-4 animate-pulse">
+                  {[1, 2].map(i => (
+                    <div key={i} className="h-16 bg-surface-2 rounded-sm" />
+                  ))}
+                </div>
+              ) : sidebarJobs.length === 0 ? (
+                <p className="text-sm text-muted-foreground font-semibold">{t('noRecentVacancies')}</p>
+              ) : (
+                <div className="divide-y divide-border/50">
+                  {sidebarJobs.map((job) => (
+                    <div
+                      key={job.id}
+                      onClick={() => navigate(`/jobs/${job.id}`)}
+                      className="group cursor-pointer py-3 first:pt-0 last:pb-0 flex flex-col justify-between"
+                    >
                       <div>
-                        <h4 className="text-sm font-semibold text-foreground tracking-tight line-clamp-1 group-hover:text-accent transition-colors">{acc.title}</h4>
-                        <p className="text-xs text-muted-foreground font-bold flex items-center gap-1 mt-0.5">
-                          <MapPin size={10} /> {acc.location_city}, {acc.location_country}
+                        <p className="ui-row-title line-clamp-1 group-hover:text-accent transition-colors">{job.title}</p>
+                        <p className="text-xs text-muted-foreground font-bold mt-0.5 flex items-center gap-1">
+                          <MapPin size={10} /> {job.location || job.country}
                         </p>
                       </div>
-                      <div className="flex items-center justify-between mt-1 text-sm font-semibold text-accent">
-                        <span>{acc.price} {acc.currency || 'EUR'}</span>
-                        <span className="text-xs font-bold text-muted-foreground bg-surface-2 px-1.5 py-0.5 rounded-sm">
-                          {acc.property_type}
+                      <div className="mt-2.5 pt-2 border-t border-border/30 flex items-center justify-between text-xs text-muted-foreground">
+                        <span className="font-bold truncate max-w-[120px]">
+                          Por {job.author?.full_name || 'Recrutador'}
+                        </span>
+                        <span className="ui-chip ui-chip--sm ui-chip--accent group-hover:text-white group-hover:bg-accent transition-all">
+                          {t('applyBtn')}
                         </span>
                       </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* 3. ALOJAMIENTOS EM DESTAQUE (Accommodations Section) */}
+          <div>
+            <div className="flex items-start justify-between gap-3">
+              <UiSectionLabel>{t('recommendedAccommodations')}</UiSectionLabel>
+              <Link to="/accommodations" className="shrink-0 self-center flex items-center gap-0.5 text-sm font-semibold text-accent hover:underline">
+                {t('viewAllPlural')} <ChevronRight size={10} />
+              </Link>
+            </div>
+            <div className="ui-card ui-card--padded ui-card--flush">
+              {loadingSidebar ? (
+                <div className="space-y-4 animate-pulse">
+                  {[1, 2].map(i => (
+                    <div key={i} className="h-16 bg-surface-2 rounded-sm" />
+                  ))}
+                </div>
+              ) : sidebarAccommodations.length === 0 ? (
+                <p className="text-sm text-muted-foreground font-semibold">{t('noAccommodationsAvailable')}</p>
+              ) : (
+                <div className="divide-y divide-border/50">
+                  {sidebarAccommodations.map((acc) => (
+                    <div
+                      key={acc.id}
+                      onClick={() => navigate(`/accommodations/${acc.id}`)}
+                      className="group cursor-pointer py-3 first:pt-0 last:pb-0 flex gap-3"
+                    >
+                      {acc.images && acc.images[0] && (
+                        <div className="w-14 h-14 rounded-sm overflow-hidden shrink-0 bg-surface-2 border border-border/50">
+                          <img src={acc.images[0]} alt={acc.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" loading="lazy" decoding="async" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1 flex flex-col justify-between">
+                        <div>
+                          <p className="ui-row-title line-clamp-1 group-hover:text-accent transition-colors">{acc.title}</p>
+                          <p className="text-xs text-muted-foreground font-bold flex items-center gap-1 mt-0.5">
+                            <MapPin size={10} /> {acc.location_city}, {acc.location_country}
+                          </p>
+                        </div>
+                        <div className="flex items-center justify-between mt-1 text-sm font-semibold text-accent">
+                          <span>{acc.price} {acc.currency || 'EUR'}</span>
+                          <span className="ui-chip ui-chip--sm">
+                            {acc.property_type}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* 4. ARTIGOS DO BLOG (Blog Section) */}
-          <div className="bg-surface border border-border/50 rounded-sm p-5">
-            <div className="flex items-center justify-between gap-2 mb-4 border-b border-border/50 pb-3">
-              <div className="flex items-center gap-2">
-                <Globe size={16} className="text-accent" />
-                <h3 className="text-xs font-semibold text-foreground">{t('blogArticles')}</h3>
-              </div>
-              <Link to="/blog" className="text-sm font-semibold text-accent hover:underline flex items-center gap-0.5">
+          <div>
+            <div className="flex items-start justify-between gap-3">
+              <UiSectionLabel>{t('blogArticles')}</UiSectionLabel>
+              <Link to="/blog" className="shrink-0 self-center flex items-center gap-0.5 text-sm font-semibold text-accent hover:underline">
                 {t('viewAllPlural')} <ChevronRight size={10} />
               </Link>
             </div>
-            
-            {loadingSidebar ? (
-              <div className="space-y-4 animate-pulse">
-                {[1, 2].map(i => (
-                  <div key={i} className="h-16 bg-surface-2 rounded-sm" />
-                ))}
-              </div>
-            ) : sidebarArticles.length === 0 ? (
-              <p className="text-sm text-muted-foreground font-semibold">{t('noArticlesAvailable')}</p>
-            ) : (
-              <div className="space-y-3">
-                {sidebarArticles.map((article) => (
-                  <div 
-                    key={article.id}
-                    onClick={() => navigate(`/blog?slug=${article.slug}`)}
-                    className="group cursor-pointer bg-surface-2/30 p-3 rounded-sm border border-border/50 hover:border-accent/30 transition-all flex gap-3"
-                  >
-                    {article.cover_image && (
-                      <div className="w-14 h-14 rounded-sm overflow-hidden shrink-0 bg-surface-2 border border-border/50">
-                        <img src={article.cover_image} alt={article.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" loading="lazy" decoding="async" />
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1 flex flex-col justify-between">
-                      <div>
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <span className="text-xs font-semibold text-accent bg-accent/10 px-1.5 py-0.5 rounded-sm">{article.category}</span>
-                          <span className="text-xs font-semibold text-muted-foreground">{article.read_time} min</span>
+            <div className="ui-card ui-card--padded ui-card--flush">
+              {loadingSidebar ? (
+                <div className="space-y-4 animate-pulse">
+                  {[1, 2].map(i => (
+                    <div key={i} className="h-16 bg-surface-2 rounded-sm" />
+                  ))}
+                </div>
+              ) : sidebarArticles.length === 0 ? (
+                <p className="text-sm text-muted-foreground font-semibold">{t('noArticlesAvailable')}</p>
+              ) : (
+                <div className="divide-y divide-border/50">
+                  {sidebarArticles.map((article) => (
+                    <div
+                      key={article.id}
+                      onClick={() => navigate(`/blog?slug=${article.slug}`)}
+                      className="group cursor-pointer py-3 first:pt-0 last:pb-0 flex gap-3"
+                    >
+                      {article.cover_image && (
+                        <div className="w-14 h-14 rounded-sm overflow-hidden shrink-0 bg-surface-2 border border-border/50">
+                          <img src={article.cover_image} alt={article.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" loading="lazy" decoding="async" />
                         </div>
-                        <h4 className="text-sm font-semibold text-foreground tracking-tight line-clamp-2 group-hover:text-accent transition-colors">{article.title}</h4>
+                      )}
+                      <div className="min-w-0 flex-1 flex flex-col justify-between">
+                        <div>
+                          <div className="flex items-center gap-1.5 mb-1">
+                            <span className="ui-chip ui-chip--sm ui-chip--accent">{article.category}</span>
+                            <span className="text-xs font-semibold text-muted-foreground">{article.read_time} min</span>
+                          </div>
+                          <p className="ui-row-title line-clamp-2 group-hover:text-accent transition-colors">{article.title}</p>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* 5. ESPECIALISTAS RECOMENDADOS (Specialists Section) */}
-          <div className="bg-surface border border-border/50 rounded-sm p-5">
-            <div className="flex items-center justify-between gap-2 mb-4 border-b border-border/50 pb-3">
-              <div className="flex items-center gap-2">
-                <Star className="text-accent fill-accent" size={16} />
-                <h3 className="text-xs font-semibold text-foreground">{t('recommendedSpecialists')}</h3>
-              </div>
-              <Link to="/specialists" className="text-sm font-semibold text-accent hover:underline flex items-center gap-0.5">
+          <div>
+            <div className="flex items-start justify-between gap-3">
+              <UiSectionLabel>{t('recommendedSpecialists')}</UiSectionLabel>
+              <Link to="/specialists" className="shrink-0 self-center flex items-center gap-0.5 text-sm font-semibold text-accent hover:underline">
                 {t('viewAllPlural')} <ChevronRight size={10} />
               </Link>
             </div>
-            
-            {loadingSidebar ? (
-              <div className="space-y-4 animate-pulse">
-                {[1, 2].map(i => (
-                  <div key={i} className="h-16 bg-surface-2 rounded-sm" />
-                ))}
-              </div>
-            ) : sidebarSpecialists.length === 0 ? (
-              <p className="text-sm text-muted-foreground font-semibold">{t('noSpecialistsAvailable')}</p>
-            ) : (
-              <div className="space-y-3">
-                {sidebarSpecialists.map((spec) => (
-                  <div 
-                    key={spec.id} 
-                    onClick={() => navigate(`/specialists/${spec.id}`)}
-                    className="flex items-center justify-between gap-3 bg-surface-2/30 p-2.5 rounded-sm border border-border/50 hover:border-accent/30 transition-all cursor-pointer group"
-                  >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="w-9 h-9 rounded-full overflow-hidden shrink-0 border border-border/50 bg-surface-2">
-                        <Avatar src={spec.logo_url || spec.avatar} className="w-full h-full" />
+            <div className="ui-card ui-card--padded ui-card--flush">
+              {loadingSidebar ? (
+                <div className="space-y-4 animate-pulse">
+                  {[1, 2].map(i => (
+                    <div key={i} className="h-16 bg-surface-2 rounded-sm" />
+                  ))}
+                </div>
+              ) : sidebarSpecialists.length === 0 ? (
+                <p className="text-sm text-muted-foreground font-semibold">{t('noSpecialistsAvailable')}</p>
+              ) : (
+                <div className="divide-y divide-border/50">
+                  {sidebarSpecialists.map((spec) => (
+                    <div
+                      key={spec.id}
+                      onClick={() => navigate(`/specialists/${spec.id}`)}
+                      className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 cursor-pointer group"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="w-9 h-9 rounded-full overflow-hidden shrink-0 border border-border/50 bg-surface-2">
+                          <Avatar src={spec.logo_url || spec.avatar} className="w-full h-full" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="ui-row-title truncate flex items-center gap-1.5 group-hover:text-accent transition-colors">
+                            {spec.business_name || spec.name}
+                            {spec.is_verified && <CheckCircle2 size={10} className="text-accent fill-current shrink-0" />}
+                          </p>
+                          <p className="text-xs text-muted-foreground truncate font-bold mt-0.5">
+                            {spec.categories?.[0] ? translateValue(spec.categories[0]) : 'Especialista'}
+                          </p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <h4 className="text-sm font-semibold text-foreground truncate tracking-tight flex items-center gap-1.5 group-hover:text-accent transition-colors">
-                          {spec.business_name || spec.name}
-                          {spec.is_verified && <CheckCircle2 size={10} className="text-accent fill-current" />}
-                        </h4>
-                        <p className="text-xs text-muted-foreground truncate font-bold mt-0.5">
-                          {spec.categories?.[0] ? translateValue(spec.categories[0]) : 'Especialista'}
-                        </p>
-                      </div>
+                      <ChevronRight size={14} className="text-muted-foreground group-hover:text-foreground transition-colors shrink-0" />
                     </div>
-                    <ChevronRight size={14} className="text-muted-foreground group-hover:text-foreground transition-colors" />
-                  </div>
-                ))}
-              </div>
-            )}
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
         </div>

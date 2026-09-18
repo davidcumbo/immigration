@@ -63,7 +63,7 @@ export function CommunityHelpFeedCard({ requests, className }: CommunityHelpFeed
 
               <div className="flex items-center gap-1.5 max-w-full px-8">
                 <HandHeart size={14} className="text-accent shrink-0" />
-                <h3 className="text-sm font-semibold text-foreground truncate min-w-0">{row.title}</h3>
+                <p className="ui-row-title truncate min-w-0">{row.title}</p>
               </div>
 
               <div className="flex items-center justify-center gap-3 text-xs text-muted-foreground max-w-full px-8">
@@ -84,7 +84,7 @@ export function CommunityHelpFeedCard({ requests, className }: CommunityHelpFeed
                     style={{ width: `${Math.min(100, row.progress_pct)}%` }}
                   />
                 </div>
-                <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-muted-foreground">
+                <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-muted-foreground">
                   <Users size={11} className="text-accent shrink-0" />
                   <span className={reachedGoal ? 'text-green-500' : 'text-accent'}>{row.progress_pct}%</span>
                   <span>· {t('cmHelpSectionTitle')}</span>

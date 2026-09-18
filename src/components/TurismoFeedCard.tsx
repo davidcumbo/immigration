@@ -116,7 +116,7 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
             // Mobile-only size cut (owner's request, same reduction as the feed's
             // viral Shorts strip — ViralShortsRow.tsx): 142x218 -> 78x120, same
             // aspect ratio. sm: (desktop) is untouched.
-            className="group/item relative h-[120px] w-[78px] flex-shrink-0 cursor-pointer snap-start overflow-hidden rounded-sm border border-border bg-surface transition-colors hover:border-muted-foreground sm:h-[236px] sm:w-[154px]"
+            className="ui-card ui-card--flush group/item relative h-[120px] w-[78px] flex-shrink-0 cursor-pointer snap-start transition-colors hover:border-muted-foreground sm:h-[236px] sm:w-[154px]"
             onClick={(event) => handleView(post, event.currentTarget)}
           >
             {/* Background Image */}
@@ -139,10 +139,10 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
               </div>
 
               <div>
-                 <p className="m-0 line-clamp-2 text-[11px] font-bold leading-snug text-white sm:text-sm">
+                 <p className="m-0 line-clamp-2 text-xs font-bold leading-snug text-white sm:text-sm">
                    {post.description || post.full_name || t('anonymous')}
                  </p>
-                 <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-white/90 sm:mt-2 sm:gap-1.5 sm:text-xs">
+                 <div className="mt-1 flex items-center gap-1 text-xs font-bold text-white/90 sm:mt-2 sm:gap-1.5">
                    <Heart size={9} className="fill-white sm:hidden" />
                    <Heart size={11} className="hidden fill-white sm:block" />
                    {localReactions[post.id] || post.reactions_count}

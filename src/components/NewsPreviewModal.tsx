@@ -87,7 +87,7 @@ export function NewsPreviewModal({ news, onClose, onRead }: NewsPreviewModalProp
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 30, stiffness: 320 }}
-            className="relative w-full sm:max-w-lg bg-surface border border-border rounded-t-sm sm:rounded-sm max-h-[85vh] overflow-y-auto"
+            className="ui-card ui-card--flush relative w-full sm:max-w-lg rounded-t-[14px] max-h-[85vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between gap-3 p-4 border-b border-border sticky top-0 bg-surface z-10">
               <span className="flex items-center gap-1.5 text-xs font-bold text-accent min-w-0">
@@ -141,7 +141,7 @@ export function NewsPreviewModal({ news, onClose, onRead }: NewsPreviewModalProp
 
               <h2
                 id="news-preview-title"
-                className="text-base font-semibold text-foreground leading-snug mb-2"
+                className="ui-row-title font-semibold leading-snug mb-2"
               >
                 {news.title}
               </h2>
@@ -161,7 +161,7 @@ export function NewsPreviewModal({ news, onClose, onRead }: NewsPreviewModalProp
               <button
                 type="button"
                 onClick={() => onRead(news)}
-                className="mt-5 w-full flex items-center justify-center gap-2 px-4 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+                className="ui-pill ui-pill--primary ui-pill--keep-label mt-5 w-full"
               >
                 {t('readNews') || 'Ler notícia'}
                 <ArrowRight size={14} />

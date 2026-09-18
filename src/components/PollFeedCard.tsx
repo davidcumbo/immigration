@@ -40,7 +40,7 @@ export function PollFeedCard({ post, session, className }: PollFeedCardProps) {
       )}
     >
       {post.status && post.status !== 'approved' && (
-        <div className="mx-3 mt-3 px-3 py-2 bg-surface-2 border border-border rounded-sm flex items-center gap-2">
+        <div className="mx-3 mt-3 px-3 py-2 bg-surface-2 rounded-[14px] flex items-center gap-2">
           <Clock size={14} className="text-accent shrink-0" />
           <span className="text-xs font-bold text-foreground">
             {post.status === 'pending'
@@ -70,7 +70,7 @@ export function PollFeedCard({ post, session, className }: PollFeedCardProps) {
               {t('pollFeedBadge') || 'Sondagem — clica e vota!'}
             </span>
           </div>
-          <h3 className="text-sm font-semibold text-foreground line-clamp-2">{poll.question}</h3>
+          <p className="ui-row-title line-clamp-2">{poll.question}</p>
         </div>
 
         <div className="flex items-center gap-3 text-xs font-semibold text-muted-foreground">

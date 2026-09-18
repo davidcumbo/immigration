@@ -57,7 +57,7 @@ export function EventFeedCard({ events, className }: EventFeedCardProps) {
 
             <div className="flex items-center gap-1.5 max-w-full px-8">
               <Calendar size={14} className="text-accent shrink-0" />
-              <h3 className="text-sm font-semibold text-foreground truncate min-w-0">{event.title}</h3>
+              <p className="ui-row-title truncate min-w-0">{event.title}</p>
             </div>
 
             <div className="flex items-center justify-center gap-3 text-xs text-muted-foreground max-w-full px-8">

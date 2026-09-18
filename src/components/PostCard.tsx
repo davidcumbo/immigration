@@ -673,20 +673,20 @@ const PostCardImpl: React.FC<{
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-sm bg-surface rounded-sm p-6 border border-border overflow-hidden"
+              className="ui-card ui-card--flush ui-card--padded relative w-full max-w-sm"
             >
               <div className="text-center">
                 <div className="w-16 h-16 bg-surface-2 rounded-sm border border-border flex items-center justify-center mx-auto mb-4">
                   <AlertCircle className="text-accent" size={32} />
                 </div>
-                <h3 className="text-xl font-semibold text-foreground mb-2 tracking-tighter">{t('noMenuAvailable')}</h3>
-                <p className="text-muted-foreground text-sm leading-relaxed mb-6 font-semibold">
+                <h3 className="ui-section-label">{t('noMenuAvailable')}</h3>
+                <p className="ui-row-desc mb-6">
                   {t('noMenuContactInfo')}
                 </p>
                 <div className="flex flex-col gap-3">
                   <button
                     onClick={() => setShowNoMenuModal(false)}
-                    className="w-full py-3 bg-surface-2 text-foreground font-semibold text-sm rounded-sm hover:bg-border transition-colors border border-border"
+                    className="ui-pill ui-pill--keep-label w-full"
                   >
                     {t('close')}
                   </button>
@@ -712,19 +712,19 @@ const PostCardImpl: React.FC<{
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-sm bg-surface rounded-sm border border-border overflow-hidden max-h-[85vh] flex flex-col"
+              className="ui-card ui-card--flush relative w-full max-w-sm max-h-[85vh] flex flex-col"
             >
-              <div className="p-6 pb-4 text-center shrink-0">
+              <div className="p-4 pb-3 text-center shrink-0">
                 <div className="w-16 h-16 bg-accent/10 rounded-sm border border-accent/20 flex items-center justify-center mx-auto mb-4">
                   <AlertCircle className="text-accent" size={32} />
                 </div>
-                <h3 className="text-xl font-semibold text-foreground mb-2 tracking-tighter">{t('report') || 'Denunciar'}</h3>
-                <p className="text-muted-foreground text-sm leading-relaxed font-semibold">
+                <h3 className="ui-section-label">{t('report') || 'Denunciar'}</h3>
+                <p className="ui-row-desc">
                   {t('selectReportReason') || 'Selecione um motivo'}
                 </p>
               </div>
 
-              <div className="px-6 overflow-y-auto scrollbar-hide flex-1 min-h-0 space-y-2">
+              <div className="px-4 overflow-y-auto scrollbar-hide flex-1 min-h-0 space-y-2">
                 {REPORT_REASONS.map((r) => (
                   <button
                     key={r.code}
@@ -747,24 +747,24 @@ const PostCardImpl: React.FC<{
                     onChange={(e) => setCustomReportReason(e.target.value)}
                     placeholder={t('reportReasonOtherPlaceholder') || 'Descreva o motivo...'}
                     rows={3}
-                    className="w-full bg-surface border border-border rounded-sm px-4 py-3 text-sm focus:outline-none focus:border-accent/50 transition-all text-foreground placeholder-muted-foreground/60 font-semibold resize-none"
+                    className="w-full bg-surface rounded-[14px] px-4 py-3 text-sm focus:outline-none transition-all text-foreground placeholder-muted-foreground/60 font-semibold resize-none"
                     autoFocus
                   />
                 )}
               </div>
 
-              <div className="p-6 pt-4 flex gap-3 shrink-0 border-t border-border mt-4">
+              <div className="p-4 pt-3 flex gap-3 shrink-0 border-t border-border mt-4">
                 <button
                   onClick={() => setShowReportConfirm(false)}
                   disabled={isReporting}
-                  className="flex-1 py-3 bg-surface-2 text-foreground font-semibold text-sm rounded-sm hover:bg-border transition-colors border border-border disabled:opacity-50"
+                  className="ui-pill ui-pill--keep-label flex-1 disabled:opacity-50"
                 >
                   {t('cancel') || 'Cancelar'}
                 </button>
                 <button
                   onClick={confirmReportPost}
                   disabled={isReporting || !canSubmitReport}
-                  className="flex-1 py-3 bg-cta text-cta-foreground font-bold text-sm rounded-sm border border-cta hover:bg-cta-hover transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="ui-pill ui-pill--primary ui-pill--keep-label flex-1 disabled:opacity-50"
                 >
                   {isReporting ? <Loader2 size={16} className="animate-spin" /> : t('report') || 'Denunciar'}
                 </button>
@@ -789,28 +789,28 @@ const PostCardImpl: React.FC<{
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-sm bg-surface rounded-sm p-6 border border-border overflow-hidden"
+              className="ui-card ui-card--flush ui-card--padded relative w-full max-w-sm"
             >
               <div className="text-center">
                 <div className="w-16 h-16 bg-surface-2 rounded-sm border border-border flex items-center justify-center mx-auto mb-4">
                   <Trash2 className="text-foreground" size={28} />
                 </div>
-                <h3 className="text-xl font-semibold text-foreground mb-2 tracking-tighter">{t('deletePost') || 'Apagar publicação'}</h3>
-                <p className="text-muted-foreground text-sm leading-relaxed mb-6 font-semibold">
+                <h3 className="ui-section-label">{t('deletePost') || 'Apagar publicação'}</h3>
+                <p className="ui-row-desc mb-6">
                   {t('confirmDeletePost') || 'Apagar esta publicação definitivamente? Os comentários e reações vão com ela.'}
                 </p>
                 <div className="flex gap-3">
                   <button
                     onClick={() => setShowDeleteConfirm(false)}
                     disabled={isDeleting}
-                    className="flex-1 py-3 bg-surface-2 text-foreground font-semibold text-sm rounded-sm hover:bg-border transition-colors border border-border disabled:opacity-50"
+                    className="ui-pill ui-pill--keep-label flex-1 disabled:opacity-50"
                   >
                     {t('cancel') || 'Cancelar'}
                   </button>
                   <button
                     onClick={confirmDeletePost}
                     disabled={isDeleting}
-                    className="flex-1 py-3 bg-foreground text-background font-bold text-sm rounded-sm border border-foreground hover:opacity-85 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="ui-pill ui-pill--danger ui-pill--keep-label flex-1 disabled:opacity-50"
                   >
                     {isDeleting ? <Loader2 size={16} className="animate-spin" /> : t('delete') || 'Eliminar'}
                   </button>
@@ -824,7 +824,7 @@ const PostCardImpl: React.FC<{
       {/* Moderation state. RLS only ever hands a non-approved post to its own
           author (or an admin), so this banner is never seen by the public. */}
       {post.status && post.status !== 'approved' && (
-        <div className="mx-3 mb-2 px-3 py-2 bg-surface-2 border border-border rounded-sm">
+        <div className="mx-3 mb-2 px-3 py-2 bg-surface-2 rounded-[14px]">
           <div className="flex items-center gap-2">
             <Clock size={14} className="text-accent shrink-0" />
             <span className="text-xs font-bold text-foreground">
@@ -845,9 +845,9 @@ const PostCardImpl: React.FC<{
           over the artwork, so showing it here as well would print it twice. */}
       {post.title && !canvasEntry && !isPickedCover(post.image) && (
         <div className="px-3 pb-2">
-          <h3 className="text-lg font-bold text-foreground leading-snug tracking-tight">
+          <p className="ui-row-title font-semibold leading-snug">
             {post.title}
-          </h3>
+          </p>
         </div>
       )}
 
@@ -985,7 +985,7 @@ const PostCardImpl: React.FC<{
             onClick={handleStamp}
             title={t('like') || 'Gostar'}
             className={cn(
-              "inline-flex h-9 items-center gap-1.5 rounded-sm px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm",
+              "inline-flex h-[38px] items-center gap-1.5 rounded-full px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm",
               isStamped && "text-accent"
             )}
           >
@@ -997,7 +997,7 @@ const PostCardImpl: React.FC<{
             type="button"
             onClick={() => setShowComments(true)}
             title={t('comments') || 'Comentários'}
-            className="inline-flex h-9 items-center gap-1.5 rounded-sm px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm"
+            className="inline-flex h-[38px] items-center gap-1.5 rounded-full px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm"
           >
             <MessageCircle size={18} />
             <span className="text-sm font-bold tabular-nums">{commentsCount}</span>
@@ -1008,7 +1008,7 @@ const PostCardImpl: React.FC<{
             onClick={handleRepost}
             title={t('repost') || 'Repostar'}
             className={cn(
-              "inline-flex h-9 items-center gap-1.5 rounded-sm px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm",
+              "inline-flex h-[38px] items-center gap-1.5 rounded-full px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm",
               isReposted && "text-accent"
             )}
           >
@@ -1095,7 +1095,7 @@ const PostCardImpl: React.FC<{
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-2xl bg-surface border border-border rounded-sm overflow-hidden relative"
+              className="ui-card ui-card--flush w-full max-w-2xl relative"
               onClick={(e) => e.stopPropagation()}
             >
               <button
@@ -1142,11 +1142,11 @@ const PostCardImpl: React.FC<{
                 aria-modal="true"
                 aria-label={t('postOptions')}
                 onClick={(e) => e.stopPropagation()}
-                className="relative flex w-full flex-col overflow-hidden rounded-t-sm border-t border-border bg-surface sm:max-w-lg sm:rounded-sm sm:border"
+                className="ui-card ui-card--flush relative flex w-full flex-col rounded-t-[14px] sm:max-w-lg"
               >
                 <div className="relative shrink-0 border-b border-border pb-3 pt-2">
                   <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" />
-                  <h3 className="text-center text-sm font-semibold text-foreground">{t('postOptions')}</h3>
+                  <h3 className="ui-section-label text-center">{t('postOptions')}</h3>
                   <button
                     type="button"
                     onClick={() => setShowAuthorMenu(false)}

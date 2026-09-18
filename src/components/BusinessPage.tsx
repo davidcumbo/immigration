@@ -1623,13 +1623,13 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
                   <button 
                     onClick={() => setActiveTab('services')}
-                    className="px-6 py-2 bg-surface-2 text-foreground font-semibold rounded-sm hover:bg-border transition-all text-sm border border-border"
+                    className="ui-pill ui-pill--keep-label"
                   >
                     {t('viewServices')}
                   </button>
                   <button 
                     onClick={() => setShowContactModal(true)}
-                    className="px-6 py-2 bg-cta text-cta-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm"
+                    className="ui-pill ui-pill--primary ui-pill--keep-label"
                   >
                     {t('contact')}
                   </button>
@@ -1794,7 +1794,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   {!isOwner && (
                     <button 
                       onClick={() => setShowReviewModal(true)}
-                      className="px-8 py-3 bg-cta text-cta-foreground font-bold rounded-sm hover:bg-cta-hover transition-all flex items-center gap-2 active:scale-95 text-sm"
+                      className="ui-pill ui-pill--primary ui-pill--keep-label"
                     >
                       <Star size={18} /> {t('evaluate')}
                     </button>
@@ -2067,7 +2067,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               exit={{ opacity: 0, scale: 0.95 }}
               className="ui-card ui-card--flush relative w-full max-w-lg flex flex-col max-h-[90vh]"
             >
-              <div className="p-6 border-b border-border flex items-center justify-between shrink-0">
+              <div className="p-4 border-b border-border flex items-center justify-between shrink-0">
                 <h3 className="ui-section-label">{t('createService')}</h3>
                 <button onClick={() => setShowCreateService(false)} className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground">
                   <X size={20} />
@@ -2212,7 +2212,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <button 
                   onClick={handleCreateService}
                   disabled={isSubmitting || !newService.name || !newService.price}
-                  className="px-8 py-2.5 bg-cta text-cta-foreground font-bold rounded-sm hover:bg-cta-hover transition-colors flex items-center gap-2 disabled:opacity-50 text-sm"
+                  className="ui-pill ui-pill--primary ui-pill--keep-label disabled:opacity-50"
                 >
                   {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />}
                   {t('create')}
@@ -2397,7 +2397,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       activeSlideKey === COVER_KEY ? (
                         <button
                           onClick={() => setShowCoverPicker(true)}
-                          className="flex items-center gap-2 px-3 py-2 bg-surface-2 hover:bg-border rounded-sm cursor-pointer text-foreground font-semibold text-sm transition-colors border border-border"
+                          className="ui-pill"
                         >
                           <ImageIcon size={16} className="text-accent" />
                           {t('chooseCover')}
@@ -2413,14 +2413,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         placeholder={t('youtubeLinkPlaceholder')}
                         value={newVideoUrl}
                         onChange={(e) => setNewVideoUrl(e.target.value)}
-                        className="w-full sm:flex-1 sm:w-auto min-w-0 bg-surface border border-border rounded-sm px-4 py-2 text-sm text-foreground focus:border-accent outline-none transition-all"
+                        className="w-full sm:flex-1 sm:w-auto min-w-0 bg-surface rounded-[14px] px-4 py-2 text-sm text-foreground outline-none transition-all"
                       />
                     )}
 
                     <button
                       onClick={handleCreatePost}
                       disabled={isSubmitting || (postType === 'image' && !newPostContent.trim() && !hasSlideContent) || (postType === 'video' && !newVideoUrl.trim())}
-                      className="w-full sm:w-auto sm:ml-auto px-6 py-2.5 sm:py-2 bg-cta text-cta-foreground border border-cta font-semibold rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-95 text-sm"
+                      className="ui-pill ui-pill--primary ui-pill--keep-label w-full sm:w-auto sm:ml-auto disabled:opacity-50"
                     >
                       {isSubmitting ? t('posting') : t('publishPost')}
                       <Send size={16} />
@@ -2461,7 +2461,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               exit={{ opacity: 0, scale: 0.95 }}
               className="ui-card ui-card--flush relative w-full max-w-lg"
             >
-              <div className="p-6 border-b border-border flex items-center justify-between">
+              <div className="p-4 border-b border-border flex items-center justify-between">
                 <p className="ui-row-title">
                   {contactRecipient ? `${t('contact')} ${contactRecipient.name}` : `${t('contact')} ${profile.name}`}
                 </p>
@@ -2485,7 +2485,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 
                 <textarea 
                   placeholder={t('typeYourMessage')}
-                  className="w-full bg-surface-2 border border-border focus:border-accent/50 text-sm resize-none h-32 rounded-sm px-4 py-3 placeholder:text-muted-foreground outline-none transition-all text-foreground"
+                  className="w-full bg-surface-2 text-sm resize-none h-32 rounded-[14px] px-4 py-3 placeholder:text-muted-foreground outline-none transition-all text-foreground"
                   value={contactMessage}
                   onChange={(e) => setContactMessage(e.target.value)}
                   autoFocus
@@ -2504,7 +2504,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   <button 
                     onClick={handleSendMessage}
                     disabled={sendingMessage || !contactMessage.trim()}
-                    className="px-8 py-2.5 bg-cta text-cta-foreground font-bold rounded-sm text-sm hover:bg-cta-hover transition-colors flex items-center gap-2 disabled:opacity-50"
+                    className="ui-pill ui-pill--primary ui-pill--keep-label disabled:opacity-50"
                   >
                     {sendingMessage ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
                     {t('send')}
@@ -2533,7 +2533,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               exit={{ opacity: 0, scale: 0.95 }}
               className="ui-card ui-card--flush relative w-full max-w-lg"
             >
-              <div className="p-6 border-b border-border flex items-center justify-between">
+              <div className="p-4 border-b border-border flex items-center justify-between">
                 <p className="ui-row-title">{t('evaluate')} {profile.name}</p>
                 <button onClick={() => setShowReviewModal(false)} className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground">
                   <X size={20} />
@@ -2563,7 +2563,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <UiField label={t('yourComment')}>
                   <textarea 
                     placeholder={t('reviewPlaceholder')}
-                    className="w-full bg-surface-2 border border-border focus:border-accent/50 text-sm resize-none h-32 rounded-sm px-4 py-3 placeholder:text-muted-foreground outline-none transition-all text-foreground"
+                    className="w-full bg-surface-2 text-sm resize-none h-32 rounded-[14px] px-4 py-3 placeholder:text-muted-foreground outline-none transition-all text-foreground"
                     value={newReview.comment}
                     onChange={(e) => setNewReview({ ...newReview, comment: e.target.value })}
                   />
@@ -2579,7 +2579,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   <button 
                     onClick={handleSubmitReview}
                     disabled={submittingReview || !newReview.comment.trim()}
-                    className="px-8 py-2.5 bg-cta text-cta-foreground font-bold rounded-sm text-sm hover:bg-cta-hover transition-colors flex items-center gap-2 disabled:opacity-50"
+                    className="ui-pill ui-pill--primary ui-pill--keep-label disabled:opacity-50"
                   >
                     {submittingReview ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />}
                     {t('submit')}
@@ -2597,140 +2597,121 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               animate={{ opacity: 1, scale: 1 }}
               className="ui-card ui-card--flush w-full max-w-4xl max-h-[90vh] overflow-y-auto scrollbar-hide"
             >
-              <div className="p-6 border-b border-border flex items-center justify-between sticky top-0 bg-surface z-10">
+              <div className="p-4 border-b border-border flex items-center justify-between sticky top-0 bg-surface z-10">
                 <h2 className="ui-section-label">{t('editBusinessProfile')}</h2>
-                <button onClick={() => setIsEditing(false)} className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground">
+                <button onClick={() => setIsEditing(false)} className="ui-control" aria-label={t('close')}>
                   <X size={20} />
                 </button>
               </div>
-              
-              <div className="p-8 space-y-8">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  <div className="space-y-6">
-                    <div className="space-y-2">
-                      <label className="text-sm font-semibold text-muted-foreground ml-1">{t('businessNameLabel')}</label>
-                      <input 
+
+              {/* One field per row, label left and control right — the same card the
+                  profile editor uses. The icons that used to sit inside each box are
+                  gone: the label already says what the field is. */}
+              <div className="p-4 space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="ui-card">
+                    <label className="ui-field">
+                      <span className="ui-field-label">{t('businessNameLabel')}</span>
+                      <input
                         type="text"
-                        className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm text-foreground"
                         value={editForm.business_name}
                         onChange={(e) => setEditForm({ ...editForm, business_name: e.target.value })}
                       />
-                    </div>
+                    </label>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <label className="text-sm font-semibold text-muted-foreground ml-1">{t('continent')}</label>
-                        <div className="relative">
-                          <Globe className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
-                          <select 
-                            value={editForm.continent_id}
-                            onChange={handleContinentChange}
-                            className="w-full pl-12 pr-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm appearance-none text-foreground"
-                          >
-                            <option value="">{t('selectContinent')}</option>
-                            {continents.map(c => (
-                              <option key={c.id} value={c.id}>{c.name}</option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
+                    <label className="ui-field">
+                      <span className="ui-field-label">{t('continent')}</span>
+                      <select
+                        value={editForm.continent_id}
+                        onChange={handleContinentChange}
+                      >
+                        <option value="">{t('selectContinent')}</option>
+                        {continents.map(c => (
+                          <option key={c.id} value={c.id}>{c.name}</option>
+                        ))}
+                      </select>
+                    </label>
 
-                      <div className="space-y-2">
-                        <label className="text-sm font-semibold text-muted-foreground ml-1">{t('country')}</label>
-                        <div className="relative">
-                          <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
-                          <select 
-                            value={editForm.country_id}
-                            onChange={handleCountryChange}
-                            className="w-full pl-12 pr-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm appearance-none disabled:opacity-50 text-foreground"
-                            disabled={!editForm.continent_id || loadingLocations}
-                          >
-                            <option value="">{t('selectCountry')}</option>
-                            {countries.map(c => (
-                              <option key={c.id} value={c.id}>{c.name}</option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-                    </div>
+                    <label className="ui-field">
+                      <span className="ui-field-label">{t('country')}</span>
+                      <select
+                        value={editForm.country_id}
+                        onChange={handleCountryChange}
+                        disabled={!editForm.continent_id || loadingLocations}
+                      >
+                        <option value="">{t('selectCountry')}</option>
+                        {countries.map(c => (
+                          <option key={c.id} value={c.id}>{c.name}</option>
+                        ))}
+                      </select>
+                    </label>
 
-                    <div className="space-y-2">
-                      <label className="text-sm font-semibold text-muted-foreground ml-1">{t('businessAddressLabel')}</label>
-                      <div className="relative">
-                        <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
-                        <input 
-                          type="text"
-                          className="w-full pl-12 pr-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm text-foreground"
-                          value={editForm.address}
-                          onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
-                        />
-                      </div>
-                    </div>
+                    <label className="ui-field">
+                      <span className="ui-field-label">{t('businessAddressLabel')}</span>
+                      <input
+                        type="text"
+                        value={editForm.address}
+                        onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
+                      />
+                    </label>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <label className="text-sm font-semibold text-muted-foreground ml-1">{t('email')}</label>
-                        <div className="relative">
-                          <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
-                          <input 
-                            type="email"
-                            className="w-full pl-12 pr-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm text-foreground"
-                            value={editForm.email}
-                            onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-                          />
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-sm font-semibold text-muted-foreground ml-1">{t('phone')}</label>
-                        <div className="relative">
-                          <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
-                          <input 
-                            type="tel"
-                            className="w-full pl-12 pr-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm text-foreground"
-                            value={editForm.phone}
-                            onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
-                          />
-                        </div>
-                      </div>
-                    </div>
+                    <label className="ui-field">
+                      <span className="ui-field-label">{t('email')}</span>
+                      <input
+                        type="email"
+                        value={editForm.email}
+                        onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                      />
+                    </label>
+
+                    <label className="ui-field">
+                      <span className="ui-field-label">{t('phone')}</span>
+                      <input
+                        type="tel"
+                        value={editForm.phone}
+                        onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                      />
+                    </label>
                   </div>
 
-                  <div className="space-y-6">
-                    <ImageUpload 
+                  <div className="space-y-4">
+                    <ImageUpload
                       label={t('businessLogoLabel')}
                       bucket="business_profile_images"
                       isCircular={true}
                       onUpload={(url) => setEditForm({ ...editForm, logo_url: url })}
                     />
-                    
-                    <ImageUpload 
+
+                    <ImageUpload
                       label={t('posterImage')}
                       bucket="business_profile_images"
                       preset="poster"
                       onUpload={(url) => setEditForm({ ...editForm, cover_url: url })}
                     />
 
-                    <div className="space-y-2">
-                      <label className="text-sm font-semibold text-muted-foreground ml-1">{t('bio')}</label>
-                      <textarea 
-                        className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm h-32 resize-none text-foreground"
-                        value={editForm.bio}
-                        onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
-                      />
+                    <div className="ui-card">
+                      <label className="ui-field">
+                        <span className="ui-field-label">{t('bio')}</span>
+                        <textarea
+                          rows={5}
+                          value={editForm.bio}
+                          onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
+                        />
+                      </label>
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-3 pt-6 border-t border-border">
-                  <button 
+                <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
+                  <button
                     onClick={() => setIsEditing(false)}
-                    className="px-6 py-2 text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                    className="ui-pill ui-pill--keep-label"
                   >
                     {t('cancel')}
                   </button>
-                  <button 
+                  <button
                     onClick={() => setShowEditConfirmation(true)}
-                    className="px-8 py-2.5 bg-cta text-cta-foreground font-semibold rounded-sm text-sm hover:opacity-90 transition-colors"
+                    className="ui-pill ui-pill--primary ui-pill--keep-label"
                   >
                     {t('save')}
                   </button>
@@ -2765,7 +2746,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 </button>
                 <button 
                   onClick={() => setShowEditConfirmation(false)}
-                  className="w-full py-4 bg-surface-2 text-foreground font-semibold rounded-sm hover:bg-border transition-all text-sm border border-border"
+                  className="ui-pill ui-pill--keep-label w-full"
                 >
                   {t('cancel')}
                 </button>
@@ -2924,7 +2905,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 </button>
                 <button 
                   onClick={() => setShowRejectedModal(false)}
-                  className="w-full py-3 bg-surface-2 text-muted-foreground font-semibold text-sm rounded-sm hover:bg-border hover:text-foreground transition-all active:scale-95 border border-border"
+                  className="ui-pill ui-pill--keep-label w-full"
                 >
                   {t('close')}
                 </button>
