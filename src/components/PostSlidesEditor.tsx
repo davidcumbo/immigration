@@ -370,7 +370,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
               <span className="hidden sm:inline text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground shrink-0">
                 {t('editorAlignment')}
               </span>
-              <div className="ui-segmented flex items-center gap-1">
+              <div className="ui-segmented ui-segmented--icons flex items-center gap-1">
                 {([
                   ['left', AlignLeft] as [TextAlign, typeof AlignLeft],
                   ['center', AlignCenter] as [TextAlign, typeof AlignCenter],
@@ -391,7 +391,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                   </button>
                 ))}
               </div>
-              <div className="ui-segmented flex items-center gap-1">
+              <div className="ui-segmented ui-segmented--icons flex items-center gap-1">
                 {([
                   ['top', AlignVerticalJustifyStart] as [VerticalAlign, typeof AlignVerticalJustifyStart],
                   ['center', AlignVerticalJustifyCenter] as [VerticalAlign, typeof AlignVerticalJustifyCenter],

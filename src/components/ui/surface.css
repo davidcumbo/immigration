@@ -355,6 +355,15 @@
   color: var(--color-foreground);
   background: var(--color-surface);
 }
+/* The same switch when each option is a symbol rather than a word — align left/
+   centre/right, photo/video. The 96px above is the width a LABEL needs; an icon
+   needs the chip's own 34px square, and forcing the label width would push a
+   three-option toolbar past the screen on a phone. */
+#root .ui-segmented--icons > button {
+  min-width: 34px;
+  width: 34px;
+  padding: 0;
+}
 
 .ui-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 #root .ui-chip {

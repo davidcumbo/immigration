@@ -476,7 +476,9 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
 
                     {showGroupsPanel && (
                       <div className="px-2.5 sm:px-4 pb-2.5 sm:pb-4">
-                        <div className="ui-card ui-card--flush flex items-center gap-2 px-3 py-1 mb-3 sm:mb-4">
+                        {/* A search row inside the panel is a field box, not a second
+                            card — the panel around it is already the card. */}
+                        <div className="flex items-center gap-2 rounded-[14px] bg-surface px-3 py-1 mb-3 sm:mb-4">
                           <Search size={14} className="text-muted-foreground shrink-0" />
                           <input
                             type="text"
@@ -582,7 +584,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                     <span className="hidden sm:inline">{t('photo')}</span>
                   </div>
                 ) : (
-                  <div className="ui-segmented flex items-center gap-1 shrink-0">
+                  <div className="ui-segmented ui-segmented--icons flex items-center gap-1 shrink-0">
                     <button
                       onClick={() => setPostType('image')}
                       title={t('photo')}
