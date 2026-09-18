@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
-import { Heart, MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Calendar, ArrowRight, Shield, Plus, Bed, ChevronRight, FileText, Search, MessageSquare, Bell, Youtube } from 'lucide-react';
+import { Heart, MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Calendar, ArrowRight, Shield, Plus, Bed, ChevronRight, FileText, Search, MessageSquare, Bell } from 'lucide-react';
 import { cn, getYouTubeEmbedUrl } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { Session } from '@supabase/supabase-js';
@@ -58,7 +58,7 @@ import { useUnreadCounts } from '../hooks/useUnreadCounts';
 import { useRouteUiState } from '../hooks/useRouteUiState';
 import { AnimatePresence, motion } from 'motion/react';
 import { NewsPreviewModal, type NewsPreviewItem } from './NewsPreviewModal';
-import { UiSectionLabel } from './ui/Surface';
+import { UiSectionLabel, UiSegmented } from './ui/Surface';
 
 type FeedMode = 'text' | 'video';
 
@@ -1078,11 +1078,20 @@ export function Feed() {
       <div data-static-shell="home-feed" aria-busy="true" className="max-w-6xl mx-auto px-1 sm:px-4 lg:px-8 py-4">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-8 space-y-4">
-            <nav aria-label="Modos do feed" className="ui-card flex h-14 items-center gap-2 p-3">
-              <button type="button" disabled className="ui-control" aria-hidden="true" />
-              <button type="button" disabled className="flex-1 h-full rounded-full text-xs font-semibold text-accent">Texto</button>
-              <button type="button" disabled className="flex-1 h-full rounded-full text-xs font-semibold text-muted-foreground">Vídeos</button>
-              <button type="button" disabled className="ui-control" aria-hidden="true" />
+            {/* Same two rows the loaded bar draws — round controls, then the
+                switch centred under them — so nothing moves when data lands. */}
+            <nav aria-label="Modos do feed" className="ui-card">
+              <div className="p-2 flex items-center justify-between gap-2">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <button key={i} type="button" disabled aria-hidden="true" className="ui-control" />
+                ))}
+              </div>
+              <div className="px-2 pb-2 flex justify-center">
+                <div className="ui-segmented">
+                  <button type="button" disabled aria-selected="true">Texto</button>
+                  <button type="button" disabled aria-selected="false">Vídeos</button>
+                </div>
+              </div>
             </nav>
             <PostSkeleton />
             <PostSkeleton />
@@ -1192,92 +1201,61 @@ export function Feed() {
                 )}
               </AnimatePresence>
 
-              <div className="p-2 flex items-center gap-2">
-                {([
-                  { mode: 'text' as const, icon: FileText, label: t('feedTabText') || 'Texto' },
-                  { mode: 'video' as const, icon: Youtube, label: t('feedTabVideos') || 'Vídeos' },
-                ]).map(({ mode, icon: Icon, label }, i) => (
-                  <React.Fragment key={mode}>
-                    {/* Everything that used to live in the site header on Home
-                        — search, messages, the create menu, notifications,
-                        profile — now lives here instead, between the two
-                        tabs. Search/messages sit to the left of +, matching
-                        their old left-to-right order in the header; the
-                        header no longer renders any of these on Home (see
-                        Navbar). Texto/Vídeos stay `flex-1` at the two
-                        extremities and simply get squeezed by the fixed-width
-                        icons now sitting between them — their label is
-                        icon-only below `sm:` so it never wraps or truncates
-                        on a narrow phone. */}
-                    {i === 1 && (
-                      <>
-                        <Link
-                          to="/search"
-                          title={t('search') || 'Pesquisar'}
-                          className="ui-control"
-                        >
-                          <Search size={15} />
-                        </Link>
-                        <Link
-                          to="/messages"
-                          title={t('messages') || 'Mensagens'}
-                          className="relative ui-control"
-                        >
-                          <MessageSquare size={15} className={cn(hasNewMessages && "text-accent")} />
-                          {hasNewMessages && (
-                            <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-accent rounded-full border border-surface" />
-                          )}
-                        </Link>
+              {/* Laid out exactly as the reference screen: a row of round controls,
+                  and the switch between the page's two views centred BELOW it —
+                  the same shape /profile/edit gives its own bar and its
+                  Avatar|Cartaz switch. The tabs used to be two stretched pills at
+                  the extremities with these icons squeezed between them, which is a
+                  control the reference does not have.
 
-                        <button
-                          onClick={() => setIsCreateMenuOpen((open) => !open)}
-                          aria-label={t('createMenuBtn') || 'Criar'}
-                          aria-expanded={isCreateMenuOpen}
-                          // Open state says so in the language's own words (the filled
-                          // primary control), not a bespoke accent tint.
-                          className={cn("ui-control", isCreateMenuOpen && "ui-control--primary")}
-                        >
-                          <motion.span
-                            animate={{ rotate: isCreateMenuOpen ? 45 : 0 }}
-                            transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                            className="flex"
-                          >
-                            <Plus size={16} />
-                          </motion.span>
-                        </button>
+                  Search, messages, create, notifications and profile live here
+                  rather than in the site header (see Navigation.tsx's `isHome`). */}
+              <div className="p-2 flex items-center justify-between gap-2">
+                <Link to="/search" title={t('search') || 'Pesquisar'} className="ui-control">
+                  <Search size={15} />
+                </Link>
+                <Link to="/messages" title={t('messages') || 'Mensagens'} className="relative ui-control">
+                  <MessageSquare size={15} className={cn(hasNewMessages && "text-accent")} />
+                  {hasNewMessages && (
+                    <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-accent rounded-full border border-surface" />
+                  )}
+                </Link>
 
-                        <Link
-                          to="/notifications"
-                          title={t('notifications') || 'Notificações'}
-                          className="relative ui-control"
-                        >
-                          <Bell size={15} className={cn(hasNewNotifications && "fill-foreground")} />
-                          {hasNewNotifications && (
-                            <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-accent rounded-full border border-surface" />
-                          )}
-                        </Link>
-                        <Link
-                          to="/profile"
-                          title={t('profile') || 'Perfil'}
-                          className="ui-control overflow-hidden p-0"
-                        >
-                          <Avatar src={profile?.avatar_url} className="w-full h-full" />
-                        </Link>
-                      </>
-                    )}
-                    <button
-                      onClick={() => { setFeedMode(mode); setIsCreateMenuOpen(false); }}
-                      aria-pressed={feedMode === mode}
-                      className={cn(
-                        "ui-pill flex-1 transition-all active:scale-95",
-                        feedMode === mode ? "ui-pill--primary" : "text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      <Icon size={14} className="shrink-0" />
-                      <span className="hidden sm:inline">{label}</span>
-                    </button>
-                  </React.Fragment>
-                ))}
+                <button
+                  onClick={() => setIsCreateMenuOpen((open) => !open)}
+                  aria-label={t('createMenuBtn') || 'Criar'}
+                  aria-expanded={isCreateMenuOpen}
+                  // Open state says so in the language's own words (the filled
+                  // primary control), not a bespoke accent tint.
+                  className={cn("ui-control", isCreateMenuOpen && "ui-control--primary")}
+                >
+                  <motion.span
+                    animate={{ rotate: isCreateMenuOpen ? 45 : 0 }}
+                    transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                    className="flex"
+                  >
+                    <Plus size={16} />
+                  </motion.span>
+                </button>
+
+                <Link to="/notifications" title={t('notifications') || 'Notificações'} className="relative ui-control">
+                  <Bell size={15} className={cn(hasNewNotifications && "fill-foreground")} />
+                  {hasNewNotifications && (
+                    <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-accent rounded-full border border-surface" />
+                  )}
+                </Link>
+                <Link to="/profile" title={t('profile') || 'Perfil'} className="ui-control overflow-hidden p-0">
+                  <Avatar src={profile?.avatar_url} className="w-full h-full" />
+                </Link>
+              </div>
+
+              <div className="px-2 pb-2 flex justify-center">
+                <UiSegmented<FeedMode>
+                  options={FEED_MODES}
+                  value={feedMode}
+                  onChange={(mode) => { setFeedMode(mode); setIsCreateMenuOpen(false); }}
+                  renderLabel={(mode) => (mode === 'text' ? (t('feedTabText') || 'Texto') : (t('feedTabVideos') || 'Vídeos'))}
+                />
               </div>
 
               <AnimatePresence initial={false}>
