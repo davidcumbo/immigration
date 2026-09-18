@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { MapPin, Briefcase, Star, CheckCircle2, MessageSquare, Calendar, MoreHorizontal, Grid, FileText, StarHalf, X, Clock, DollarSign, Check, PlusCircle, Send, Image as ImageIcon, Loader2, User, Trash2, Shield, Mail, Phone, Bookmark, Share2, Bell, CheckCircle, AlertCircle, AlertTriangle, Edit3, Globe, Zap, Package, Copy, Video, Search, LayoutDashboard, Settings as LucideSettings, Plus, Clapperboard, Megaphone, BarChart3 } from 'lucide-react';
 import { ContactProfileHeader, ContactProfileAction } from './ContactProfileHeader';
+import { UiField } from './ui/Surface';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, extractYouTubeUrl } from '../lib/utils';
@@ -125,7 +126,7 @@ function PostItem({
   return (
     <motion.div 
       layout
-      className="w-full max-w-xl bg-surface border border-border rounded-sm overflow-hidden group hover:border-[#444546] transition-all relative"
+      className="ui-card ui-card--flush w-full max-w-xl group hover:border-accent/40 transition-all relative"
     >
       <div className="absolute top-4 right-6 text-sm text-muted-foreground font-semibold opacity-50 z-10">
         {new Date(post.created_at).toLocaleDateString()}
@@ -155,9 +156,9 @@ function PostItem({
       )}
       <div className="p-6">
         {post.title && (
-          <h3 className="text-base font-semibold text-foreground mb-2 tracking-tighter">
+          <p className="ui-row-title">
             {post.title}
-          </h3>
+          </p>
         )}
         <div 
           ref={contentRef}
@@ -1488,7 +1489,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <div className="border-b border-border px-3 py-3 sm:px-0">
                         <button
                           onClick={() => setShowCreatePost(true)}
-                          className="flex w-full items-center justify-center gap-2 rounded-sm border border-border bg-surface px-4 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-surface-2"
+                          className="ui-pill w-full"
                         >
                           <PlusCircle size={16} className="text-accent" />
                           {t('createPost') || 'Criar Publicação'}
@@ -1558,9 +1559,9 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             {activeTab === 'services' && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {profile.services.map((service) => (
-                  <div key={service.id} className="p-6 bg-surface border border-border rounded-sm flex flex-col justify-between hover:border-[#444546] transition-all group">
+                  <div key={service.id} className="ui-card ui-card--flush ui-card--padded flex flex-col justify-between hover:border-accent/40 transition-all group">
                     <div className="mb-4">
-                      <h4 className="text-sm font-semibold mb-2 text-foreground group-hover:text-accent transition-colors">{service.title}</h4>
+                      <p className="ui-row-title">{service.title}</p>
                       <p className="text-sm text-foreground line-clamp-2 mb-4 font-medium">"{service.description}"</p>
                       <div className="flex flex-wrap gap-2">
                         <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground/50 bg-surface-2 px-2 py-1 rounded-sm">
@@ -1574,7 +1575,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     {isOwner ? (
                       <button 
                         onClick={() => handleDeleteService(service.id)}
-                        className="w-full py-2 bg-surface-2 text-muted-foreground border border-border rounded-sm hover:text-foreground transition-all text-sm font-semibold"
+                        className="ui-pill w-full"
                       >
                         {t('deleteService')}
                       </button>
@@ -1617,7 +1618,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               {activeTab === 'menu' && !interactiveMenu && (
               <div id="empty-menu-message" className="py-20 text-center px-4 bg-surface rounded-sm border border-border animate-in fade-in slide-in-from-bottom-4 duration-500">
                 <AlertCircle className="text-accent mx-auto mb-6" size={40} />
-                <h3 className="text-xl font-semibold text-foreground mb-2">{t('noMenuAvailable')}</h3>
+                <h3 className="ui-section-label">{t('noMenuAvailable')}</h3>
                 <p className="text-muted-foreground max-w-md mx-auto font-medium">"{t('noMenuContactInfo')}"</p>
                 <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
                   <button 
@@ -1641,17 +1642,17 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 {/* Bookings Section */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between px-2">
-                    <h3 className="font-semibold text-foreground text-sm flex items-center gap-2">
+                    <p className="ui-row-title">
                       <Calendar size={16} className="text-accent" />
                       {t('appointments')}
-                    </h3>
+                    </p>
                   </div>
 
                   {bookings.filter(b => b.status === 'pending').length > 0 && (
                     <div className="space-y-3">
                       <p className="text-sm font-semibold text-accent tracking-[0.2em] ml-1 mb-2">{t('pendingRequests')}</p>
                       {bookings.filter(b => b.status === 'pending').map((booking) => (
-                        <div key={booking.id} className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div key={booking.id} className="ui-card ui-card--flush ui-card--padded flex flex-col md:flex-row md:items-center justify-between gap-4">
                           <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-full overflow-hidden bg-surface-2 border border-border">
                               <Avatar src={booking.user?.avatar_url} className="w-full h-full" />
@@ -1691,7 +1692,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     <div className="space-y-3">
                       <p className="text-sm font-semibold text-accent tracking-[0.2em] ml-1 mb-2">{t('confirmedAppointments')}</p>
                       {bookings.filter(b => b.status === 'approved').reverse().slice(0, 10).map((booking) => (
-                        <div key={booking.id} className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 group">
+                        <div key={booking.id} className="ui-card ui-card--flush ui-card--padded flex flex-col md:flex-row md:items-center justify-between gap-4 group">
                           <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-full overflow-hidden bg-surface-2 border border-border">
                               <Avatar src={booking.user?.avatar_url} className="w-full h-full" />
@@ -1730,7 +1731,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   )}
 
                   {bookings.length === 0 && (
-                    <div className="bg-surface border border-border rounded-sm p-12 text-center text-muted-foreground text-sm font-medium font-semibold text-sm">
+                    <div className="ui-card ui-card--flush ui-card--padded py-12 text-center text-muted-foreground">
                       <Calendar size={32} className="mx-auto mb-4 opacity-20" />
                       {t('noBookingsYet')}
                     </div>
@@ -1739,10 +1740,10 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                 {/* Notifications Section */}
                 <div className="space-y-4 pt-8 border-t border-border">
-                  <h3 className="font-semibold text-foreground text-sm flex items-center gap-2 px-2">
+                  <p className="ui-row-title">
                     <Bell size={16} className="text-accent" />
                     {t('notifications')}
-                  </h3>
+                  </p>
                   
                   <div className="space-y-3">
                     {loadingNotifications ? (
@@ -1750,18 +1751,18 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         <Loader2 className="animate-spin text-accent" size={24} />
                       </div>
                     ) : businessNotifications.length === 0 ? (
-                      <div className="bg-surface border border-border rounded-sm p-12 text-center text-muted-foreground text-sm font-medium font-semibold text-sm">
+                      <div className="ui-card ui-card--flush ui-card--padded py-12 text-center text-muted-foreground">
                         <Bell size={32} className="mx-auto mb-4 opacity-20" />
                         {t('noNotifications')}
                       </div>
                     ) : (
                       <div className="space-y-3">
                         {businessNotifications.map((notification) => (
-                          <div key={notification.id} className="bg-surface border border-border rounded-sm p-4 flex items-start justify-between gap-4 group">
+                          <div key={notification.id} className="ui-card ui-card--flush ui-card--padded flex items-start justify-between gap-4 group">
                             <div className="flex-1 text-left font-medium">
                               <div className="flex items-center gap-2 mb-1">
                                 {!notification.is_read && <div className="w-1.5 h-1.5 bg-accent rounded-full" />}
-                                <h4 className="font-semibold text-foreground text-sm tracking-tight">{notification.title}</h4>
+                                <p className="ui-row-title">{notification.title}</p>
                               </div>
                               <p className="text-xs text-foreground leading-relaxed">"{notification.content || notification.message}"</p>
                             </div>
@@ -1782,7 +1783,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
             {activeTab === 'reviews' && (
               <div className="space-y-6">
-                <div className="bg-surface border border-border rounded-sm p-8 text-center flex flex-col items-center">
+                <div className="ui-card ui-card--flush ui-card--padded text-center flex flex-col items-center">
                   <div className="text-5xl font-semibold mb-4 text-foreground">{averageRating}</div>
                   <div className="flex justify-center gap-1.5 mb-4">
                     {[1, 2, 3, 4, 5].map((i) => (
@@ -1802,7 +1803,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                 <div className="space-y-4">
                   {reviews.map((review) => (
-                    <div key={review.id} className="bg-surface border border-border rounded-sm p-6 hover:border-[#444546] transition-colors">
+                    <div key={review.id} className="ui-card ui-card--flush ui-card--padded hover:border-accent/40 transition-colors">
                       <div className="flex items-center justify-between mb-4">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-full overflow-hidden bg-surface-2 border border-border">
@@ -1833,9 +1834,9 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
         {/* Right Column: Sidebar Details & Suggestions (4 cols) */}
         <aside className="contact-profile-sidebar hidden lg:block lg:self-start lg:sticky lg:top-4 space-y-4">
           {/* Intro/About Card */}
-          <div className="bg-surface border border-border rounded-sm p-6">
+          <div className="ui-card ui-card--flush ui-card--padded">
             <div className="mb-4 flex items-center justify-between gap-3">
-              <h3 className="text-sm font-semibold text-foreground">{t('intro') || t('about') || 'Sobre'}</h3>
+              <h3 className="ui-section-label">{t('intro') || t('about') || 'Sobre'}</h3>
               {!isOwner && (
                 <button
                   type="button"
@@ -1905,10 +1906,10 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           </div>
 
           {/* 1. Sugestão de Especialistas */}
-          <div className="bg-surface border border-border rounded-sm p-5">
+          <div className="ui-card ui-card--flush ui-card--padded">
             <div className="flex items-center gap-2 mb-4 border-b border-border pb-3">
               <User size={16} className="text-accent" />
-              <h3 className="text-xs font-semibold text-foreground">{t('suggestedSpecialists')}</h3>
+              <h3 className="ui-section-label">{t('suggestedSpecialists')}</h3>
             </div>
             
             {loadingSuggestions ? (
@@ -1934,10 +1935,10 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         <Avatar src={spec.logo_url || spec.avatar} className="w-full h-full" />
                       </div>
                       <div className="min-w-0">
-                        <h4 className="text-sm font-semibold text-foreground truncate tracking-tight flex items-center gap-1.5">
+                        <p className="ui-row-title">
                           {spec.business_name || spec.name}
                           {spec.is_verified && <CheckCircle size={10} className="text-accent fill-current" />}
-                        </h4>
+                        </p>
                         <p className="text-xs text-muted-foreground truncate font-bold mt-0.5">
                           {spec.categories?.[0] ? translateValue(spec.categories[0]) : 'Especialista'}
                         </p>
@@ -1956,10 +1957,10 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           </div>
 
           {/* 2. Sugestão de Serviços */}
-          <div className="bg-surface border border-border rounded-sm p-5">
+          <div className="ui-card ui-card--flush ui-card--padded">
             <div className="flex items-center gap-2 mb-4 border-b border-border pb-3">
               <Briefcase size={16} className="text-accent" />
-              <h3 className="text-xs font-semibold text-foreground">{t('suggestedServices')}</h3>
+              <h3 className="ui-section-label">{t('suggestedServices')}</h3>
             </div>
             
             {loadingSuggestions ? (
@@ -1982,7 +1983,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         <span className="text-xs font-semibold text-accent bg-accent/10 px-1.5 py-0.5 rounded-sm">Recomendado</span>
                         <span className="text-xs font-semibold text-muted-foreground">{service.duration}</span>
                       </div>
-                      <h4 className="text-sm font-semibold text-foreground tracking-tight line-clamp-1">{service.title}</h4>
+                      <p className="ui-row-title">{service.title}</p>
                       <p className="text-xs text-muted-foreground font-bold mt-0.5 line-clamp-1">por {service.businessName}</p>
                     </div>
                     <div className="mt-3 pt-2.5 border-t border-border/30 flex items-center justify-between">
@@ -1995,7 +1996,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             navigate(`/specialists/${service.businessId}`);
                           }
                         }}
-                        className="px-2.5 py-1 bg-surface-2 hover:bg-border text-foreground border border-border transition-all rounded-sm font-semibold text-xs"
+                        className="ui-chip ui-chip--sm"
                       >
                         {t('scheduleBtn')}
                       </button>
@@ -2007,10 +2008,10 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           </div>
 
           {/* 3. Comunidades Relacionadas */}
-          <div className="bg-surface border border-border rounded-sm p-5">
+          <div className="ui-card ui-card--flush ui-card--padded">
             <div className="flex items-center gap-2 mb-4 border-b border-border pb-3">
               <Globe size={16} className="text-accent" />
-              <h3 className="text-xs font-semibold text-foreground">{t('relatedCommunities')}</h3>
+              <h3 className="ui-section-label">{t('relatedCommunities')}</h3>
             </div>
             
             {loadingSuggestions ? (
@@ -2064,43 +2065,40 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="relative w-full max-w-lg bg-surface border border-border rounded-sm overflow-hidden flex flex-col max-h-[90vh]"
+              className="ui-card ui-card--flush relative w-full max-w-lg flex flex-col max-h-[90vh]"
             >
               <div className="p-6 border-b border-border flex items-center justify-between shrink-0">
-                <h3 className="text-sm font-semibold text-foreground">{t('createService')}</h3>
+                <h3 className="ui-section-label">{t('createService')}</h3>
                 <button onClick={() => setShowCreateService(false)} className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground">
                   <X size={20} />
                 </button>
               </div>
               <div className="p-6 space-y-6 overflow-y-auto scrollbar-hide">
-                <div>
-                  <label className="text-sm font-semibold text-muted-foreground mb-2 block">{t('serviceName')}</label>
+                <UiField label={t('serviceName')}>
                   <input 
                     type="text" 
                     value={newService.name}
                     onChange={(e) => setNewService({ ...newService, name: e.target.value })}
-                    className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm outline-none focus:border-accent/50 transition-all text-foreground"
+                    className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
                     placeholder={t('serviceNamePlaceholder')}
                   />
-                </div>
-                <div>
-                  <label className="text-sm font-semibold text-muted-foreground mb-2 block">{t('description')}</label>
+                </UiField>
+                <UiField label={t('description')}>
                   <textarea 
                     value={newService.description}
                     onChange={(e) => setNewService({ ...newService, description: e.target.value })}
                     rows={3}
-                    className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm outline-none focus:border-accent/50 transition-all resize-none text-foreground"
+                    className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none resize-none"
                     placeholder={t('serviceDescriptionPlaceholder')}
                   />
-                </div>
+                </UiField>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-sm font-semibold text-muted-foreground mb-2 block">{t('price')}</label>
+                  <UiField label={t('price')}>
                     <div className="flex gap-2">
                       <select 
                         value={newService.currency}
                         onChange={(e) => setNewService({ ...newService, currency: e.target.value })}
-                        className="bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all text-foreground"
+                        className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
                       >
                         <option value="Kwanza">{t('kwanza')}</option>
                         <option value="Dólar">{t('dollar')}</option>
@@ -2113,13 +2111,12 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         type="text" 
                         value={newService.price}
                         onChange={(e) => setNewService({ ...newService, price: e.target.value })}
-                        className="flex-1 bg-surface-2 border border-border rounded-sm p-3 text-sm outline-none focus:border-accent/50 transition-all text-foreground"
+                        className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none flex-1"
                         placeholder="0.00"
                       />
                     </div>
-                  </div>
-                  <div>
-                    <label className="text-sm font-semibold text-muted-foreground mb-2 block">{t('duration')}</label>
+                  </UiField>
+                  <UiField label={t('duration')}>
                     <div className="flex gap-2">
                       <select 
                         value={newService.durationUnit}
@@ -2131,7 +2128,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           if (unit === 'months') defaultValue = '1';
                           setNewService({ ...newService, durationUnit: unit, durationValue: defaultValue });
                         }}
-                        className="bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all text-foreground"
+                        className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
                       >
                         <option value="minutes">{t('minutes')}</option>
                         <option value="hours">{t('hours')}</option>
@@ -2141,7 +2138,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <select 
                         value={newService.durationValue}
                         onChange={(e) => setNewService({ ...newService, durationValue: e.target.value })}
-                        className="flex-1 bg-surface-2 border border-border rounded-sm p-3 text-sm outline-none focus:border-accent/50 transition-all text-foreground"
+                        className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none flex-1"
                       >
                         {newService.durationUnit === 'minutes' && Array.from({ length: 16 }, (_, i) => i + 40).map(v => (
                           <option key={v} value={v.toString()}>{v}</option>
@@ -2157,14 +2154,13 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         ))}
                       </select>
                     </div>
-                  </div>
+                  </UiField>
                 </div>
 
-                <div>
-                  <label className="text-sm font-semibold text-muted-foreground mb-2 block">{t('availableDays')}</label>
+                <UiField label={t('availableDays')}>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                     {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => (
-                      <label key={day} className="flex items-center gap-2 p-2 bg-surface-2 border border-border rounded-sm cursor-pointer hover:border-accent/50 transition-colors">
+                      <label key={day} className="ui-pill cursor-pointer">
                         <input 
                           type="checkbox" 
                           checked={newService.availableDays.includes(day)}
@@ -2180,15 +2176,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       </label>
                     ))}
                   </div>
-                </div>
+                </UiField>
 
-                <div>
-                  <label className="text-sm font-semibold text-muted-foreground mb-2 block">{t('availableHours')}</label>
+                <UiField label={t('availableHours')}>
                   <div className="grid grid-cols-4 md:grid-cols-6 gap-2 max-h-40 overflow-y-auto pr-2 scrollbar-hide">
                     {Array.from({ length: 24 }).map((_, i) => {
                       const hour = `${i.toString().padStart(2, '0')}:00`;
                       return (
-                        <label key={hour} className="flex items-center gap-2 p-2 bg-surface-2 border border-border rounded-sm cursor-pointer hover:border-accent/50 transition-colors">
+                        <label key={hour} className="ui-pill cursor-pointer">
                           <input 
                             type="checkbox" 
                             checked={newService.availableHours.includes(hour)}
@@ -2205,7 +2200,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       );
                     })}
                   </div>
-                </div>
+                </UiField>
               </div>
               <div className="p-6 bg-surface-2 flex items-center justify-end gap-3 border-t border-border">
                 <button 
@@ -2235,7 +2230,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="bg-surface border-0 sm:border border-border sm:rounded-sm w-full max-w-3xl flex flex-col h-full sm:h-auto sm:max-h-[92vh] overflow-hidden"
+            className="ui-card ui-card--flush w-full max-w-3xl flex flex-col h-full sm:h-auto sm:max-h-[92vh]"
           >
             {/* Sticky header: title row, then the single formatting toolbar. On a
                 phone they stack so neither gets squeezed. pt grows by the
@@ -2244,7 +2239,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 full-screen-on-mobile pattern). */}
             <div className="shrink-0 px-4 sm:px-6 pt-[calc(1rem+env(safe-area-inset-top))] sm:pt-6 pb-3 border-b border-border">
               <div className="flex items-center justify-between gap-3 mb-3">
-                <h3 className="text-base font-semibold text-foreground truncate">
+                <h3 className="ui-section-label">
                   {t('createPost') || 'Criar Publicação'}
                 </h3>
                 <button
@@ -2373,7 +2368,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   {/* One footer bar: post type on the left, its one contextual
                       control in the middle, publish on the right. */}
                   <div className="mt-4 pt-4 border-t border-border flex flex-wrap items-center gap-3">
-                    <div className="flex items-center gap-1 p-0.5 bg-surface-2 border border-border rounded-sm">
+                    <div className="ui-segmented">
                       <button
                         onClick={() => setPostType('image')}
                         className={cn(
@@ -2464,12 +2459,12 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="relative w-full max-w-lg bg-surface border border-border rounded-sm overflow-hidden"
+              className="ui-card ui-card--flush relative w-full max-w-lg"
             >
               <div className="p-6 border-b border-border flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-foreground">
+                <p className="ui-row-title">
                   {contactRecipient ? `${t('contact')} ${contactRecipient.name}` : `${t('contact')} ${profile.name}`}
-                </h3>
+                </p>
                 <button 
                   onClick={() => {
                     setShowContactModal(false);
@@ -2536,17 +2531,16 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="relative w-full max-w-lg bg-surface border border-border rounded-sm overflow-hidden"
+              className="ui-card ui-card--flush relative w-full max-w-lg"
             >
               <div className="p-6 border-b border-border flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-foreground">{t('evaluate')} {profile.name}</h3>
+                <p className="ui-row-title">{t('evaluate')} {profile.name}</p>
                 <button onClick={() => setShowReviewModal(false)} className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground">
                   <X size={20} />
                 </button>
               </div>
               <div className="p-6 space-y-6">
-                <div className="flex flex-col items-center gap-4">
-                  <label className="text-sm font-semibold text-muted-foreground">{t('yourRating')}</label>
+                <UiField label={t('yourRating')}>
                   <div className="flex gap-2">
                     {[1, 2, 3, 4, 5].map((star) => (
                       <button 
@@ -2564,17 +2558,16 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       </button>
                     ))}
                   </div>
-                </div>
+                </UiField>
                 
-                <div>
-                  <label className="text-sm font-semibold text-muted-foreground mb-2 block">{t('yourComment')}</label>
+                <UiField label={t('yourComment')}>
                   <textarea 
                     placeholder={t('reviewPlaceholder')}
                     className="w-full bg-surface-2 border border-border focus:border-accent/50 text-sm resize-none h-32 rounded-sm px-4 py-3 placeholder:text-muted-foreground outline-none transition-all text-foreground"
                     value={newReview.comment}
                     onChange={(e) => setNewReview({ ...newReview, comment: e.target.value })}
                   />
-                </div>
+                </UiField>
                 
                 <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
                   <button 
@@ -2605,7 +2598,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               className="bg-surface border border-border rounded-sm w-full max-w-4xl max-h-[90vh] overflow-y-auto scrollbar-hide"
             >
               <div className="p-6 border-b border-border flex items-center justify-between sticky top-0 bg-surface z-10">
-                <h2 className="text-sm font-semibold text-foreground">{t('editBusinessProfile')}</h2>
+                <h2 className="ui-section-label">{t('editBusinessProfile')}</h2>
                 <button onClick={() => setIsEditing(false)} className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground">
                   <X size={20} />
                 </button>
@@ -2756,7 +2749,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               className="bg-surface border border-border rounded-sm w-full max-w-md p-8 text-center"
             >
               <AlertCircle className="text-accent mx-auto mb-6" size={40} />
-              <h2 className="text-xl font-semibold mb-4 text-foreground">{t('editConfirmationTitle')}</h2>
+              <h2 className="ui-section-label">{t('editConfirmationTitle')}</h2>
               <p className="text-muted-foreground mb-8 leading-relaxed font-semibold text-sm">
                 {t('editConfirmationDesc')}
               </p>
@@ -2912,7 +2905,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               onClick={(e) => e.stopPropagation()}
             >
               <AlertTriangle className="text-accent mx-auto mb-6" size={40} />
-              <h3 className="text-sm font-semibold text-foreground mb-3">
+              <h3 className="ui-section-label">
                 {t('activationRejected')}
               </h3>
               <p className="text-muted-foreground text-sm font-semibold leading-relaxed mb-8 px-4">
