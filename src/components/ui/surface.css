@@ -179,6 +179,30 @@
   box-shadow: none;
 }
 
+/* One gap between cards: the editor's 14px, whatever spacing utility the page asked
+   for. Only stacks and grids whose own children are cards are touched — a
+   `space-y-*` inside a card is holding lines of text apart, not cards, and pulling
+   that to 14px would just add air where the page wanted none. */
+#root .ui-page [class*="space-y-"]:has(> :where(.ui-card, .bg-surface[class*="border-"], .bg-surface-2[class*="border-"])) > * + * {
+  margin-top: 14px;
+}
+#root .ui-page :where(.grid, .flex)[class*="gap-"]:has(> :where(.ui-card, .bg-surface[class*="border-"], .bg-surface-2[class*="border-"])) {
+  gap: 14px;
+}
+/* A card in one of those stacks must not add its own margin on top of the gap the
+   parent now owns, or every pair sits 28px apart instead of 14. */
+#root .ui-page :where([class*="space-y-"], .grid, .flex) > .ui-card { margin-bottom: 0; }
+
+/* An icon and its label sit on one optical line. What a flex row aligns is the
+   label's line box, not its glyphs, so a 20px line-height on 13px text drops the
+   words below a 16px icon unless the row centres them. Scoped to controls, whose
+   label is single-line by definition — in a paragraph the icon belongs on the
+   first line, not centred against three, so those are left alone. */
+#root .ui-page :where(button, a, label)[class*="flex"]:not([class*="flex-col"]) {
+  align-items: center;
+}
+#root .ui-page :where(button, a, label) > svg { flex-shrink: 0; }
+
 /* Responsive guards. The editor holds together at any width because nothing in it
    can push past its column; these give the same floor to every other page. */
 #root .ui-page :where(img, video, canvas, iframe) { max-width: 100%; }

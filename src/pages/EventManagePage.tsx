@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { PageHeader } from '../components/ui/PageHeader';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, ScanLine, CheckCircle2, Loader2, ShieldAlert, Users, Coins, CalendarCheck, Pencil, Save, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -258,12 +259,7 @@ export function EventManagePage() {
 
   return (
     <div className="mx-auto max-w-4xl px-1 py-4 pb-24 sm:px-4 md:p-6">
-      <button onClick={() => navigate(`/eventos/${id}`)} className="group mb-6 mt-2 flex items-center gap-3">
-        <span className="w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-slate-400 group-hover:text-foreground">
-          <ArrowLeft size={24} />
-        </span>
-        <span className="text-sm font-semibold text-muted-foreground group-hover:text-foreground transition-colors">{event.title}</span>
-      </button>
+      <PageHeader showOnMobile backTo={`/eventos/${id}`} title={event.title} />
 
       <section className="mb-6 overflow-hidden rounded-sm border border-border bg-surface">
         <div className="flex items-center justify-between gap-3 border-b border-border p-4">

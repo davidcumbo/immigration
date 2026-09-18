@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { PageHeader } from '../components/ui/PageHeader';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, HandHeart, MapPin, Users } from 'lucide-react';
 import { useEntityView } from '../lib/recommendations/useEntityView';
@@ -133,16 +134,7 @@ export function CommunityHelpDetailPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 pb-28 sm:px-6 md:py-8">
-      <button
-        type="button"
-        onClick={() => navigate('/community')}
-        className="group mb-5 hidden items-center gap-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-accent md:flex"
-      >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-border bg-surface transition-colors group-hover:border-accent/30">
-          <ArrowLeft size={20} />
-        </span>
-        <span>{t('cmHelpSectionTitle')}</span>
-      </button>
+      <PageHeader backTo="/community" title={t('cmHelpSectionTitle')} />
 
       <article className="overflow-hidden rounded-sm border border-border bg-surface">
         <header className="border-b border-border p-5 sm:p-7">

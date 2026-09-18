@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { PageHeader } from '../components/ui/PageHeader';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useEntityView } from '../lib/recommendations/useEntityView';
 import { Calendar, MapPin, Users, Clock, ArrowLeft, CheckCircle2, Settings, Loader2, User as UserIcon, Download, FileDown, Coins } from 'lucide-react';
@@ -332,15 +333,7 @@ export function EventDetailPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 pb-28 sm:px-6 md:py-8">
-      <button
-        onClick={() => navigate('/eventos')}
-        className="group mb-5 hidden items-center gap-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground md:flex"
-      >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-transparent transition-colors group-hover:border-border group-hover:bg-surface-2">
-          <ArrowLeft size={20} />
-        </span>
-        <span>{t('events')}</span>
-      </button>
+      <PageHeader backTo="/eventos" title={t('events')} />
 
       <article className="overflow-hidden rounded-sm border border-border bg-surface">
         <header className="border-b border-border p-5 sm:p-7">
