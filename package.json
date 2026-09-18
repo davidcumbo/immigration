@@ -29,7 +29,8 @@
     "load:worker-reads": "node scripts/load-worker-read-routes.mjs",
     "bundle:budget": "node scripts/bundle-budget.mjs",
     "canvas:build": "node scripts/canvas-build.mjs",
-    "canvas:build:clean": "node scripts/canvas-build.mjs --clean"
+    "canvas:build:clean": "node scripts/canvas-build.mjs --clean",
+    "ui:audit": "node scripts/ui-audit.cjs"
   },
   "dependencies": {
     "@google/genai": "^1.29.0",

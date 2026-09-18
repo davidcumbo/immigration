@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, ChevronLeft, ChevronRight, Camera, Trash2, Globe, User, Clock, Loader2, AlertCircle, Play, Type, Volume2, VolumeX } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Camera, Heart, Trash2, Globe, User, Clock, Loader2, AlertCircle, Play, Type, Volume2, VolumeX } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Avatar } from './Avatar';
@@ -635,7 +635,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                           }}
                           className="absolute inset-0 m-auto flex items-center justify-center pointer-events-none z-30"
                         >
-                          <span className="text-6xl filter-[0_0_15px_rgba(239,68,68,0.8)]">❤️</span>
+                          <Heart size={72} className="fill-current text-[#f4212e]" />
                         </motion.div>
                       ))}
                     </AnimatePresence>
@@ -669,7 +669,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                           }}
                           className="w-11 h-11 bg-surface/95 border border-border/80 hover:bg-surface-2 rounded-sm flex items-center justify-center transition-all active:scale-95 group"
                         >
-                          <span className="text-lg group-hover:scale-110 transition-transform">❤️</span>
+                          <Heart size={20} className="fill-current text-[#f4212e] group-hover:scale-110 transition-transform" />
                         </button>
 
                         {currentUserId === post.user_id && (
@@ -699,7 +699,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                       <div className="absolute bottom-0 left-0 right-0 p-6 pt-16 bg-background/90 border-t border-border/40 pointer-events-auto">
                         <div className="flex items-center gap-4 mb-3 text-foreground">
                           <div className="flex items-center gap-1.5 p-1 px-2.5 bg-surface/95 border border-border rounded-sm text-xs font-semibold">
-                            <span className="text-xs">❤️</span>
+                            <Heart size={13} className="fill-current text-[#f4212e]" />
                             <span>{post.reactions_count || 0}</span>
                           </div>
                           <div className="flex items-center gap-1.5 p-1 px-2.5 bg-surface/95 border border-border rounded-sm text-xs font-semibold">

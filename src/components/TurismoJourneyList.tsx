@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { TurismoJourney, TurismoJourneyStep, TurismoJourneySubStep, parseStepDescription } from '../types/turismo';
 import { TurismoJourneyMap } from './TurismoJourneyMap';
 import { TurismoJourneyEditor } from './TurismoJourneyEditor';
-import { Plus, MapPin, Calendar, Star, Compass, Edit3, Trash2, ArrowLeft, Loader2, Image as ImageIcon, Heart, Globe, User, BookOpen, Share2, CheckCircle, Circle, Check, X } from 'lucide-react';
+import { Plus, MapPin, Calendar, Star, Compass, Edit3, Trash2, ArrowLeft, ArrowRight, Loader2, Image as ImageIcon, Heart, Globe, User, BookOpen, Share2, CheckCircle, Circle, Check, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { Avatar } from './Avatar';
@@ -611,7 +611,7 @@ export function TurismoJourneyList({
                     onClick={() => setActiveTab('list')}
                     className="flex cursor-pointer items-center gap-1.5 rounded-sm bg-cta px-2.5 py-1 text-xs font-bold text-cta-foreground transition-colors hover:bg-cta-hover"
                   >
-                    <span>☰</span> {t('listTab')}
+                    {t('listTab')}
                   </button>
                 </div>
 
@@ -810,8 +810,8 @@ export function TurismoJourneyList({
                                                   )}
 
                                                   <div className="flex gap-3 text-xs font-semibold text-zinc-500 pt-1.5">
-                                                    {sub.step_date && <span>📅 {sub.step_date}</span>}
-                                                    {sub.location && <span className="text-zinc-400">📍 {sub.location}</span>}
+                                                    {sub.step_date && <span>{sub.step_date}</span>}
+                                                    {sub.location && <span className="text-muted-foreground">{sub.location}</span>}
                                                   </div>
                                                 </div>
 
@@ -917,7 +917,7 @@ export function TurismoJourneyList({
                                         key={targetId}
                                         className="text-xs font-semibold bg-accent/10 border border-accent/20 text-accent px-2 py-0.5 rounded-sm"
                                       >
-                                        ➔ {target.title}
+                                        {target.title}
                                       </span>
                                     );
                                   })}
@@ -1045,7 +1045,7 @@ export function TurismoJourneyList({
                       <div className="mt-3 flex shrink-0 items-center justify-between border-t border-border pt-2.5">
                         <span className="flex items-center gap-1 text-xs font-semibold text-accent group-hover:underline">
                           <span>{t('viewWeb')}</span>
-                          <span>➔</span>
+                          <ArrowRight size={13} />
                         </span>
 
                         {/* Actions group */}

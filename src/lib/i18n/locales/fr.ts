@@ -652,6 +652,7 @@ const fr: Record<string, string> = {
   "fullName": "Nom complet",
   "manageAccountSettingsDesc": "Gérez les paramètres et les préférences de votre compte.",
   "avatarRequirements": "JPG, PNG ou WebP. Max 5 Mo.",
+  "newSubStepForStep": "Nouvelle sous-étape pour l’étape",
   "editStepDetails": "Modifier les détails de l'étape",
   "newJourneyStep": "Nouvelle étape du parcours",
   "posterImage": "Affiche",

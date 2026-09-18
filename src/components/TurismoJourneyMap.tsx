@@ -670,7 +670,7 @@ export function TurismoJourneyMap({
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              <span>☰</span> {t('listTab')}
+              {t('listTab')}
             </button>
           </div>
         )}
@@ -1145,7 +1145,7 @@ export function TurismoJourneyMap({
                     >
                       {isJourneyStarted ? (
                         <>
-                          <span>✕</span>
+                          <X size={14} />
                           <span>{t('hideSteps')}</span>
                         </>
                       ) : (
@@ -1674,13 +1674,13 @@ export function TurismoJourneyMap({
                           {selectedStep.step_date && (
                             <div className="flex items-center gap-2">
                               <Calendar size={12} className="text-accent" />
-                              <span>📅 {selectedStep.step_date}</span>
+                              <span>{selectedStep.step_date}</span>
                             </div>
                           )}
                           {selectedStep.location && (
                             <div className="flex items-center gap-2">
                               <MapPin size={12} className="text-accent" />
-                              <span>📍 {selectedStep.location}</span>
+                              <span>{selectedStep.location}</span>
                             </div>
                           )}
                         </div>

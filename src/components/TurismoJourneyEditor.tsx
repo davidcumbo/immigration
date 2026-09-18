@@ -469,7 +469,7 @@ export function TurismoJourneyEditor({
                   const isAddingSub = editorAddingSubStepStepId === step.id;
                   
                   return (
-                    <div key={step.id} className="bg-surface border border-surface-2 rounded-sm p-3.5 space-y-3 hover:border-border transition-colors">
+                    <div key={step.id} className="ui-card ui-card--flush p-3.5 space-y-3 hover:border-border transition-colors">
                       <div className="flex items-center justify-between gap-4">
                         <div className="flex items-center gap-3 overflow-hidden">
                           <span className="w-6 h-6 bg-surface-2 text-xs font-semibold text-foreground flex items-center justify-center rounded-full shrink-0">
@@ -572,8 +572,8 @@ export function TurismoJourneyEditor({
                                 </div>
                                 {sub.description && <p className="text-sm text-muted-foreground mt-0.5">{sub.description}</p>}
                                 <div className="flex gap-3 text-xs font-semibold text-muted-foreground mt-1">
-                                  {sub.step_date && <span>📅 {sub.step_date}</span>}
-                                  {sub.location && <span className="text-foreground">📍 {sub.location}</span>}
+                                  {sub.step_date && <span>{sub.step_date}</span>}
+                                  {sub.location && <span className="text-foreground">{sub.location}</span>}
                                 </div>
                               </div>
                               <button
@@ -591,54 +591,41 @@ export function TurismoJourneyEditor({
                           {isAddingSub && (
                             <div className="bg-surface-2 p-3 border border-border rounded-sm space-y-2.5 text-left">
                               <span className="text-[8.5px] font-semibold text-accent block">
-                                ➕ Nova Sub-etapa para a Etapa {idx + 1}
+                                {t('newSubStepForStep')} {idx + 1}
                               </span>
                               
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                <div className="space-y-0.5">
-                                  <label className="text-xs font-semibold text-muted-foreground">{t('titleRequired')}</label>
-                                  <input
-                                    type="text"
-                                    placeholder={t('bookInternalTicketsPlaceholder')}
-                                    value={editorSubTitle}
-                                    onChange={(e) => setEditorSubTitle(e.target.value)}
-                                    className="w-full bg-background border border-surface-2 rounded-sm px-2.5 py-1 text-xs text-foreground focus:outline-none focus:border-accent/40 font-bold"
-                                  />
-                                </div>
-                                <div className="grid grid-cols-2 gap-1.5">
-                                  <div className="space-y-0.5">
-                                    <label className="text-xs font-semibold text-muted-foreground">{t('dateDay')}</label>
-                                    <input
-                                      type="text"
-                                      placeholder={t('dayTwoPlaceholder')}
-                                      value={editorSubDate}
-                                      onChange={(e) => setEditorSubDate(e.target.value)}
-                                      className="w-full bg-background border border-surface-2 rounded-sm px-2 py-1 text-sm text-foreground focus:outline-none focus:border-accent/40"
-                                    />
-                                  </div>
-                                  <div className="space-y-0.5">
-                                    <label className="text-xs font-semibold text-muted-foreground">{t('place')}</label>
-                                    <input
-                                      type="text"
-                                      placeholder={t('luandaPlaceholder')}
-                                      value={editorSubLocation}
-                                      onChange={(e) => setEditorSubLocation(e.target.value)}
-                                      className="w-full bg-background border border-surface-2 rounded-sm px-2 py-1 text-sm text-foreground focus:outline-none focus:border-accent/40"
-                                    />
-                                  </div>
-                                </div>
-                              </div>
-
-                              <div className="space-y-0.5">
-                                <label className="text-xs font-semibold text-muted-foreground">{t('additionalDescription')}</label>
+                              <UiField label={t('titleRequired')}>
+                                <input
+                                  type="text"
+                                  placeholder={t('bookInternalTicketsPlaceholder')}
+                                  value={editorSubTitle}
+                                  onChange={(e) => setEditorSubTitle(e.target.value)}
+                                />
+                              </UiField>
+                              <UiField label={t('dateDay')}>
+                                <input
+                                  type="text"
+                                  placeholder={t('dayTwoPlaceholder')}
+                                  value={editorSubDate}
+                                  onChange={(e) => setEditorSubDate(e.target.value)}
+                                />
+                              </UiField>
+                              <UiField label={t('place')}>
+                                <input
+                                  type="text"
+                                  placeholder={t('luandaPlaceholder')}
+                                  value={editorSubLocation}
+                                  onChange={(e) => setEditorSubLocation(e.target.value)}
+                                />
+                              </UiField>
+                              <UiField label={t('additionalDescription')}>
                                 <input
                                   type="text"
                                   placeholder={t('extraDetailsLinksNotes')}
                                   value={editorSubDesc}
                                   onChange={(e) => setEditorSubDesc(e.target.value)}
-                                  className="w-full bg-background border border-surface-2 rounded-sm px-2.5 py-1 text-xs text-foreground focus:outline-none focus:border-accent/40"
                                 />
-                              </div>
+                              </UiField>
 
                               <div className="flex gap-2 justify-end pt-1">
                                 <button
@@ -651,7 +638,7 @@ export function TurismoJourneyEditor({
                                 <button
                                   type="button"
                                   onClick={() => handleAddSubStepInline(step.id)}
-                                  className="px-3.5 py-1 bg-cta hover:opacity-90 text-cta-foreground font-semibold text-[8.5px] rounded-sm transition-all"
+                                  className="ui-pill ui-pill--primary"
                                 >
                                   {t('saveSubStep')}
                                 </button>
@@ -769,29 +756,24 @@ export function TurismoJourneyEditor({
               </div>
 
               {/* Photo Options - Upload vs Gallery Selection */}
-              <div className="space-y-2">
-                <div className="flex justify-between items-center">
-                  <label className="text-sm font-semibold text-muted-foreground block">
-                    {t('stepPhoto')}
-                  </label>
-                  
-                  {/* Photo Option Tabs */}
-                  <div className="flex gap-1 bg-surface p-0.5 rounded-sm border border-surface-2">
+              <div>
+                <div className="ui-row">
+                  <span className="ui-field-label" style={{ paddingTop: 0 }}>{t('stepPhoto')}</span>
+
+                  <div className="ui-segmented">
                     <button
                       type="button"
+                      aria-pressed={imageTab === 'upload'}
                       onClick={() => setImageTab('upload')}
-                      className={`px-2 py-1 text-xs font-semibold rounded-sm transition-all ${
-                        imageTab === 'upload' ? 'bg-cta text-cta-foreground' : 'text-muted-foreground'
-                      }`}
+                      className=""
                     >
                       {t('uploadTab')}
                     </button>
                     <button
                       type="button"
+                      aria-pressed={imageTab === 'gallery'}
                       onClick={() => setImageTab('gallery')}
-                      className={`px-2 py-1 text-xs font-semibold rounded-sm transition-all ${
-                        imageTab === 'gallery' ? 'bg-cta text-cta-foreground' : 'text-muted-foreground'
-                      }`}
+                      className=""
                     >
                       {t('galleryTab')}
                     </button>
@@ -804,7 +786,7 @@ export function TurismoJourneyEditor({
                     <img src={stepMedia} alt={t('previewAlt')} className="w-full h-full object-cover" />
                     <button
                       onClick={() => setStepMedia('')}
-                      className="absolute top-2 right-2 p-1.5 bg-black/80 hover:bg-cta rounded-sm text-cta-foreground transition-colors"
+                      className="ui-control absolute top-2 right-2"
                     >
                       <X size={11} />
                     </button>
@@ -863,10 +845,8 @@ export function TurismoJourneyEditor({
               </div>
 
               {/* Connections (Dependencies) */}
-              <div className="space-y-2 pt-2 border-t border-surface">
-                <label className="text-sm font-semibold text-muted-foreground block">
-                  {t('connectionsDependsOn')}
-                </label>
+              <div className="ui-row" style={{ display: 'block' }}>
+                <span className="ui-field-label mb-2 block" style={{ paddingTop: 0 }}>{t('connectionsDependsOn')}</span>
                 
                 {steps.filter((_, idx) => idx !== editingIndex).length === 0 ? (
                   <p className="text-xs font-semibold text-muted-foreground bg-surface-2 p-3 rounded-sm">
@@ -903,7 +883,7 @@ export function TurismoJourneyEditor({
                             <div className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center shrink-0 ${
                               isConnected ? 'bg-accent border-accent' : 'border-border'
                             }`}>
-                              {isConnected && <span className="text-xs text-foreground">✓</span>}
+                              {isConnected && <Check size={14} className="text-foreground" />}
                             </div>
                             <span className="text-sm font-bold tracking-tight truncate">
                               {s.title}
@@ -916,19 +896,11 @@ export function TurismoJourneyEditor({
               </div>
             </div>
 
-            <div className="p-4 border-t border-border flex justify-end gap-3 bg-surface">
-              <button
-                type="button"
-                onClick={() => setIsStepModalOpen(false)}
-                className="px-3.5 py-2 bg-surface-2 border border-border text-foreground text-sm font-semibold rounded-sm transition-colors"
-              >
+            <div className="flex justify-end gap-3 border-t border-border p-4">
+              <button type="button" onClick={() => setIsStepModalOpen(false)} className="ui-pill">
                 {t('cancel')}
               </button>
-              <button
-                type="button"
-                onClick={handleSaveStepModal}
-                className="px-4 py-2 bg-cta border border-accent/20 text-cta-foreground text-sm font-semibold rounded-sm hover:opacity-90 transition-colors"
-              >
+              <button type="button" onClick={handleSaveStepModal} className="ui-pill ui-pill--primary">
                 {t('saveStep')}
               </button>
             </div>
