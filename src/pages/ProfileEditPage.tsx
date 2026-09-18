@@ -287,7 +287,7 @@ export function ProfileEditPage() {
             <button type="button" className="ui-control" onClick={() => setPicker(null)} aria-label={t('close')}>
               <X size={20} />
             </button>
-            <div className="profile-edit-segmented">
+            <div className="ui-segmented">
               <button type="button" aria-pressed={picker === 'avatar'} onClick={() => setPicker('avatar')}>{t('avatar')}</button>
               <button type="button" aria-pressed={picker === 'poster'} onClick={() => setPicker('poster')}>{t('posterImage')}</button>
             </div>

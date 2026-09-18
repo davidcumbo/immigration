@@ -2,10 +2,11 @@ import React from 'react';
 import { useLanguage } from '../lib/LanguageContext';
 import { TurismoStories } from '../components/TurismoStories';
 import { TurismoJourneyList } from '../components/TurismoJourneyList';
-import { Globe, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { TurismoJourney } from '../types/turismo';
 import { PageHeader } from '../components/ui/PageHeader';
+import { UiSegmented } from '../components/ui/Surface';
 
 export function TurismoPage() {
   const { t } = useLanguage();
@@ -41,51 +42,25 @@ export function TurismoPage() {
             setActiveJourney(null);
             setHasActiveJourney(false);
           }}
-          icon={<Globe className="shrink-0 text-accent" size={24} />}
           title={t('turismo')}
           subtitle={t('tourismExperiencesTitle')}
           right={(
-            <div className="flex w-full flex-wrap items-center justify-between gap-2 md:w-auto md:justify-end">
-            {/* Top level tabs */}
-            {!hasActiveJourney && (
-              <div className="inline-flex h-9 w-auto min-w-[196px] shrink-0 gap-1 rounded-lg border border-border bg-surface p-1 sm:min-w-[224px]">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('journeys')}
-                  className={`flex-1 rounded-md px-3 text-xs font-semibold transition-colors sm:text-sm ${
-                    activeTab === 'journeys'
-                      ? 'bg-cta text-cta-foreground font-bold'
-                      : 'text-muted-foreground hover:text-foreground bg-transparent'
-                  }`}
-                >
-                  {t('journeysTab')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('stories')}
-                  className={`flex-1 rounded-md px-3 text-xs font-semibold transition-colors sm:text-sm ${
-                    activeTab === 'stories'
-                      ? 'bg-cta text-cta-foreground font-bold'
-                      : 'text-muted-foreground hover:text-foreground bg-transparent'
-                  }`}
-                >
-                  {t('storiesTab')}
-                </button>
-              </div>
-            )}
+            <div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:justify-end">
+              {/* Same switch the editor uses for Avatar|Cartaz: two views of one page. */}
+              {!hasActiveJourney && (
+                <UiSegmented<'journeys' | 'stories'>
+                  options={['journeys', 'stories']}
+                  value={activeTab}
+                  onChange={setActiveTab}
+                  renderLabel={(tab) => (tab === 'journeys' ? t('journeysTab') : t('storiesTab'))}
+                />
+              )}
 
-            {/* Posting button for stories */}
-            {activeTab === 'stories' && (
-              <button 
-                type="button"
-                onClick={async () => {
-                  setIsPosting(true);
-                }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-cta bg-cta px-3 text-xs font-bold text-cta-foreground transition-colors hover:bg-cta-hover sm:text-sm"
-              >
-                <Plus size={15} strokeWidth={2.5} /> {t('newPostBtn')}
-              </button>
-            )}
+              {activeTab === 'stories' && (
+                <button type="button" onClick={() => setIsPosting(true)} className="ui-pill ui-pill--primary">
+                  <Plus size={15} strokeWidth={2.5} /> {t('newPostBtn')}
+                </button>
+              )}
             </div>
           )}
         />

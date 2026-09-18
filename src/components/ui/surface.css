@@ -94,6 +94,7 @@
   color: #ffffff;
   background: #1d9bf0;
 }
+#root .ui-control--danger { color: #f4212e; }
 #root .ui-control:disabled { opacity: 0.4; }
 #root .ui-control:not(:disabled):active { transform: scale(0.94); }
 .ui-control-spacer { display: block; width: 38px; height: 38px; }
@@ -297,6 +298,33 @@
 #root .ui-pill--primary { border-color: transparent; color: #ffffff; background: #1d9bf0; }
 #root .ui-pill--danger { color: #f4212e; }
 #root .ui-pill:active { transform: scale(0.97); }
+
+/* Two or three mutually exclusive views — the editor's Avatar|Cartaz switch. A chip
+   group is for picking several things; this is for picking which one thing you are
+   looking at, and it says so by holding the options inside one track. */
+.ui-segmented {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface-2);
+}
+#root .ui-segmented > button {
+  min-width: 96px;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 999px;
+  color: var(--color-muted-foreground);
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+}
+#root .ui-segmented > button[aria-pressed="true"],
+#root .ui-segmented > button[aria-selected="true"] {
+  color: var(--color-foreground);
+  background: var(--color-surface);
+}
 
 .ui-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 #root .ui-chip {

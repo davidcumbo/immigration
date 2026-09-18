@@ -73,28 +73,6 @@
   font-size: 17px;
   font-weight: 700;
 }
-.profile-edit-segmented {
-  display: flex;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  background: var(--color-surface-2);
-}
-#root .profile-edit-segmented button {
-  min-width: 96px;
-  height: 34px;
-  padding: 0 16px;
-  border-radius: 999px;
-  color: var(--color-muted-foreground);
-  background: transparent;
-  font-size: 14px;
-  font-weight: 600;
-}
-#root .profile-edit-segmented button[aria-pressed="true"] {
-  color: var(--color-foreground);
-  background: var(--color-surface);
-}
 .profile-edit-preview {
   width: 190px;
   height: 190px;

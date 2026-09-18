@@ -56,6 +56,30 @@ export function UiRow({ title, desc, children }: { title: React.ReactNode; desc?
   );
 }
 
+export function UiSegmented<T extends string>({ options, value, onChange, renderLabel, className }: {
+  options: readonly T[];
+  value: T;
+  onChange: (value: T) => void;
+  renderLabel: (value: T) => React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn('ui-segmented', className)} role="tablist">
+      {options.map((option) => (
+        <button
+          key={option}
+          type="button"
+          role="tab"
+          aria-selected={value === option}
+          onClick={() => onChange(option)}
+        >
+          {renderLabel(option)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function UiChips({ options, selected, onToggle, renderLabel }: {
   options: string[];
   selected: string[];

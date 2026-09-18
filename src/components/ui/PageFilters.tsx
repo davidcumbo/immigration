@@ -34,7 +34,7 @@ export function SearchField({
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
         className={cn(
-          'h-11 w-full rounded-lg border border-border bg-background pl-10 pr-9 text-sm font-medium text-foreground outline-none transition-colors',
+          'h-11 w-full rounded-[var(--ui-radius)] border border-border bg-background pl-10 pr-9 text-[15px] font-medium text-foreground outline-none transition-colors',
           'placeholder:text-muted-foreground hover:border-muted-foreground focus:border-accent focus:ring-1 focus:ring-accent/40',
           '[&::-webkit-search-cancel-button]:appearance-none',
           className,
@@ -103,11 +103,7 @@ export function FilterDialog({ title, children, triggerLabel = 'Filtros', trigge
     };
   }, [open]);
 
-  const triggerButtonClassName = cn(
-    'hidden h-10 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-foreground transition-colors md:flex',
-    'hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
-    triggerClassName,
-  );
+  const triggerButtonClassName = cn('ui-pill hidden md:inline-flex', triggerClassName);
   const triggerButtonProps = {
     type: 'button' as const,
     onClick: () => setOpen(true),
@@ -217,7 +213,7 @@ export function PageFilterBar({
     <section
       aria-label={typeof label === 'string' ? label : 'Search and filters'}
       className={cn(
-        'flex flex-col gap-3 bg-surface p-4',
+        'ui-card ui-card--flush flex flex-col gap-3 p-4',
         'md:flex-row md:items-center md:justify-between md:p-5',
         className,
       )}
@@ -248,22 +244,20 @@ export function PageFilterBar({
   );
 }
 
+// A filter field is the editor's field box, and a filter toggle IS its chip — same
+// radius, same 15px/500 value, same 34px pill with a check when it is on.
 export const filterSelectClassName = cn(
-  'h-11 min-w-0 max-w-full rounded-lg border border-border bg-background px-3.5 text-sm font-semibold text-foreground outline-none transition-colors',
+  'h-11 min-w-0 max-w-full rounded-[var(--ui-radius)] border border-border bg-background px-3.5 text-[15px] font-medium text-foreground outline-none transition-colors',
   'hover:border-muted-foreground focus:border-accent focus:ring-1 focus:ring-accent/40 cursor-pointer',
 );
 
 export const filterInputClassName = cn(
-  'h-11 min-w-0 max-w-full rounded-lg border border-border bg-background px-3.5 text-sm font-semibold text-foreground outline-none transition-colors',
+  'h-11 min-w-0 max-w-full rounded-[var(--ui-radius)] border border-border bg-background px-3.5 text-[15px] font-medium text-foreground outline-none transition-colors',
   'placeholder:text-muted-foreground hover:border-muted-foreground focus:border-accent focus:ring-1 focus:ring-accent/40',
 );
 
-export const filterToggleClassName = (active: boolean) => cn(
-  'flex h-11 items-center justify-center rounded-lg border px-4 text-sm font-semibold transition-colors',
-  active
-    ? 'border-cta bg-cta text-cta-foreground font-bold'
-    : 'border-border bg-background text-muted-foreground hover:border-muted-foreground hover:text-foreground',
-);
+export const filterToggleClassName = (active: boolean) =>
+  cn('ui-chip justify-center', active && 'ui-chip--on');
 
 type SearchButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement>;
 
@@ -273,7 +267,7 @@ export function SearchButton({ className, children, ...props }: SearchButtonProp
       type="button"
       {...props}
       className={cn(
-        'h-11 shrink-0 rounded-lg border border-cta bg-cta px-5 text-sm font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-50',
+        'ui-pill ui-pill--primary shrink-0 disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
     >

@@ -933,21 +933,16 @@ export function TurismoJourneyList({
       {/* 3. MAIN GRID VIEW (LIST OF ALL JOURNEYS) */}
       {!isEditing && !activeJourney && (
         <div className="space-y-4 sm:space-y-5">
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-3 py-2.5 text-left sm:px-4">
-            <div className="min-w-0">
-              <p className="line-clamp-2 text-xs font-medium leading-5 text-muted-foreground sm:line-clamp-1">
-                {t('discoverShareAchievements')}
-              </p>
-            </div>
-            
+          <div className="ui-card ui-card--flush ui-row">
+            <p className="ui-row-desc">{t('discoverShareAchievements')}</p>
             {currentUserId && (
               <button
                 type="button"
                 onClick={handleCreateNew}
                 aria-label={t('createExperienceBtn')}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-cta bg-cta px-2.5 text-xs font-bold text-cta-foreground transition-colors hover:bg-cta-hover active:scale-[0.98] sm:h-9 sm:px-3"
+                className="ui-pill ui-pill--primary shrink-0"
               >
-                <span>{t('createExperienceBtn')}</span>
+                {t('createExperienceBtn')}
               </button>
             )}
           </div>
@@ -990,7 +985,7 @@ export function TurismoJourneyList({
                     onClick={() => handleOpenJourney(journey)}
                     onPointerEnter={() => queryClient.prefetchQuery(turismoJourneyDetailQueryOptions(journey.id, currentUserId))}
                     onTouchStart={() => queryClient.prefetchQuery(turismoJourneyDetailQueryOptions(journey.id, currentUserId))}
-                    className="group flex min-h-0 cursor-pointer flex-col overflow-hidden rounded-lg border border-border bg-surface transition-colors hover:border-accent/50"
+                    className="ui-card ui-card--flush group flex min-h-0 cursor-pointer flex-col transition-colors hover:border-accent/50"
                   >
                     {/* Journey Image Thumbnail */}
                     {journey.media_url ? (
@@ -1005,7 +1000,7 @@ export function TurismoJourneyList({
                         
                         {/* Draft Badge */}
                         {isDraft && (
-                          <span className="absolute left-2 top-2 rounded-md border border-border bg-black/80 px-2 py-0.5 text-[11px] font-bold text-white">
+                          <span className="ui-chip ui-chip--sm absolute left-2 top-2 border-white/20 bg-black/80 text-white">
                             {t('draft')}
                           </span>
                         )}
@@ -1055,7 +1050,7 @@ export function TurismoJourneyList({
                               setShareJourneySteps([]);
                               setShowJourneyShare(true);
                             }}
-                            className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-surface-2 text-muted-foreground transition-colors hover:border-accent/40 hover:text-foreground"
+                            className="ui-control"
                             title={t('shareBtn')}
                           >
                             <Share2 size={13} className="text-accent" />
@@ -1067,7 +1062,7 @@ export function TurismoJourneyList({
                               <button
                                 type="button"
                                 onClick={() => handleEditJourney(journey)}
-                                className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-surface-2 text-muted-foreground transition-colors hover:border-accent/40 hover:text-foreground"
+                                className="ui-control"
                                 title={t('editBtn')}
                               >
                                 <Edit3 size={13} />
@@ -1075,7 +1070,7 @@ export function TurismoJourneyList({
                               <button
                                 type="button"
                                 onClick={(e) => handleDeleteJourney(journey.id, e)}
-                                className="flex h-7 w-7 items-center justify-center rounded-md border border-accent/30 bg-accent/10 text-accent transition-colors hover:bg-cta hover:text-cta-foreground"
+                                className="ui-control ui-control--danger"
                                 title={t('deleteTitle')}
                               >
                                 <Trash2 size={13} />
