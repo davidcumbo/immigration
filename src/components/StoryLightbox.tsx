@@ -231,12 +231,27 @@ function useAutoAdvanceProgress({
  * finishing the last story of a tray returns you to the feed on Instagram.
  */
 export function StoryLightbox({
-  stories,
+  stories: liveStories,
   activeId,
   originRect,
   onActiveIdChange,
   onClose,
 }: StoryLightboxProps) {
+  // The list is FROZEN for as long as a story stays open. Callers hand down a list that
+  // is recomputed under the reader — a refetch on window focus, a personalised ranking
+  // that resolves late, an expiry sweep, a block filter — and `index` is derived from
+  // `activeId` by looking it up in that list. If the story being read drops out of a
+  // fresh list, the lookup fails, `story` becomes null and the whole viewer unmounts:
+  // from the outside, it "closes by itself" mid-gesture. A reader's session should not
+  // change shape because a background query landed. The snapshot follows the live list
+  // while nothing is open, and is replaced if the open id is not in it (a story opened
+  // that arrived after the snapshot was taken).
+  const frozenStories = useRef<LightboxStory[]>(liveStories);
+  if (activeId === null || !frozenStories.current.some((s) => s.id === activeId)) {
+    frozenStories.current = liveStories;
+  }
+  const stories = frozenStories.current;
+
   const { t, language } = useLanguage();
   const { user, session } = useAuth();
   const { addToast } = useToast();
@@ -510,14 +525,17 @@ export function StoryLightbox({
     [index, stories.length]
   );
 
-  /** What auto-advance calls when a slide's timer (or video) runs out: turn the page, or —
-   *  past the last story in the list — close, the same way finishing the last story of a
-   *  tray returns you to the feed on Instagram. */
+  /** What auto-advance calls when a slide's timer (or video) runs out: turn the page. On the
+   *  LAST story it just stops, bar full, and stays put. It used to close the viewer here —
+   *  Instagram-style — but nobody asked for that, and to a reader who stopped on the last
+   *  story to look at it (or who was about to scroll back) a viewer that shuts itself
+   *  after five seconds reads as a bug, not as "you have seen everything". Closing is
+   *  always the reader's own act: the X, Escape, or a tap outside. */
   const advanceOrClose = useCallback(() => {
     if (index < 0) return;
-    if (index + 1 >= stories.length) { onClose(); return; }
+    if (index + 1 >= stories.length) return;
     go(1);
-  }, [index, stories.length, go, onClose]);
+  }, [index, stories.length, go]);
 
   // Paused for any reason a person is doing something OTHER than reading the current
   // slide: a sheet/menu/dialog is open over it, or they are typing a reply, or the tab
