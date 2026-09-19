@@ -1,6 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readSource } from '../test/readSource';
 
 /**
  * "Acompanhar" — the person-to-person accompany system. Asserted against source, the same
@@ -9,26 +8,11 @@ import { describe, expect, it } from 'vitest';
  * rollback on failure, the self-guard, RPC-only writes) are checked in the code itself.
  */
 
-const ACCOMPANY_CLIENT = fs.readFileSync(
-  path.join(process.cwd(), 'src/lib/recommendations/accompany.ts'),
-  'utf8'
-);
-const HOOK_SOURCE = fs.readFileSync(
-  path.join(process.cwd(), 'src/hooks/useAccompanyRelationship.ts'),
-  'utf8'
-);
-const BUTTON_SOURCE = fs.readFileSync(
-  path.join(process.cwd(), 'src/components/AccompanyButton.tsx'),
-  'utf8'
-);
-const SHEET_SOURCE = fs.readFileSync(
-  path.join(process.cwd(), 'src/components/CompanionsListSheet.tsx'),
-  'utf8'
-);
-const PROFILE_PAGE = fs.readFileSync(
-  path.join(process.cwd(), 'src/pages/ProfilePage.tsx'),
-  'utf8'
-);
+const ACCOMPANY_CLIENT = readSource('src/lib/recommendations/accompany.ts');
+const HOOK_SOURCE = readSource('src/hooks/useAccompanyRelationship.ts');
+const BUTTON_SOURCE = readSource('src/components/AccompanyButton.tsx');
+const SHEET_SOURCE = readSource('src/components/CompanionsListSheet.tsx');
+const PROFILE_PAGE = readSource('src/pages/ProfilePage.tsx');
 
 describe('the client never writes user_follows directly', () => {
   it('follow/unfollow go through the validated RPCs, never a table insert/delete', () => {

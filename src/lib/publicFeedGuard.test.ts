@@ -1,6 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readSource } from '../test/readSource';
 
 /**
  * `/` stays in the public route allowlist (see publicRouteNarrowing.test.ts) because it is
@@ -16,10 +15,8 @@ import { describe, expect, it } from 'vitest';
  * component.
  */
 
-const FEED_SOURCE = fs.readFileSync(path.join(process.cwd(), 'src/components/Feed.tsx'), 'utf8');
-const STORIES_COVERFLOW_SOURCE = fs.readFileSync(
-  path.join(process.cwd(), 'src/components/StoriesCoverflow.tsx'), 'utf8',
-);
+const FEED_SOURCE = readSource('src/components/Feed.tsx');
+const STORIES_COVERFLOW_SOURCE = readSource('src/components/StoriesCoverflow.tsx');
 
 describe('Feed renders a static landing view for anonymous visitors', () => {
   it('derives an isAnonymous flag from the session', () => {

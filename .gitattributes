@@ -1,0 +1,29 @@
+# Every text file is checked out with LF, whatever `core.autocrlf` says locally.
+#
+# Without this, git on Windows (core.autocrlf=true here) writes CRLF into a fresh checkout — a
+# new clone, or `git worktree add` — while the blob in git stays LF. The main checkout, made
+# before that setting applied, is LF; a worktree of the same commit is CRLF. Two copies of one
+# commit, differing on disk. On 2026-09-19 that made three tests fail in a worktree and pass in
+# the main tree: they assert on source text containing "\n" (src/test/readSource.ts now
+# normalises that at the door too, so the suite holds either way).
+#
+# It also keeps the diff honest: a file touched in a CRLF checkout would otherwise show every
+# line as changed.
+* text=auto eol=lf
+
+# Binaries: never touched, never diffed as text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.mp4 binary
+*.webm binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.pdf binary
+*.zip binary

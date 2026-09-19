@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { queryKeys } from './queryKeys';
 
-const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+// CRLF is normalised for the same reason src/test/readSource.ts exists: a Windows checkout can
+// land CRLF on disk, and no assertion here is about line endings. The URL form stays because
+// these paths are relative to this file, not to the repository root.
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8').split('\r\n').join('\n');
 
 describe('route-wide warm return coverage', () => {
   const migratedRoutes = [

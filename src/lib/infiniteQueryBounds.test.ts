@@ -1,6 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readSource } from '../test/readSource';
 import { INFINITE_QUERY_MAX_PAGES } from './queryPolicy';
 
 /**
@@ -72,7 +71,7 @@ function extractCallBlock(source: string, marker: string): string {
 describe('every useInfiniteQuery call bounds its retained pages', () => {
   for (const site of SITES) {
     it(`${site.file} (${site.queryKeyContains}) sets maxPages: ${site.maxPagesExpression}`, () => {
-      const source = fs.readFileSync(path.join(process.cwd(), site.file), 'utf8');
+      const source = readSource(site.file);
       const block = extractCallBlock(source, site.queryKeyContains);
 
       expect(block).toContain('getNextPageParam');

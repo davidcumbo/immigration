@@ -1,8 +1,7 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readSource } from '../test/readSource';
 
-const source = fs.readFileSync(path.join(process.cwd(), 'src/pages/SearchPage.tsx'), 'utf8');
+const source = readSource('src/pages/SearchPage.tsx');
 
 describe('SearchPage profile privacy', () => {
   it('does not request usernames from the public people search', () => {

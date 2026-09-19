@@ -1,6 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readSource } from '../test/readSource';
 
 /**
  * Home (and every other route) used to sit behind ONE `loading` flag in App.tsx's
@@ -20,8 +19,8 @@ import { describe, expect, it } from 'vitest';
  * gates which render) is exactly what a source check can verify directly.
  */
 
-const AUTH_CONTEXT_SOURCE = fs.readFileSync(path.join(process.cwd(), 'src/lib/AuthContext.tsx'), 'utf8');
-const APP_SOURCE = fs.readFileSync(path.join(process.cwd(), 'src/App.tsx'), 'utf8');
+const AUTH_CONTEXT_SOURCE = readSource('src/lib/AuthContext.tsx');
+const APP_SOURCE = readSource('src/App.tsx');
 
 describe('AuthContext exposes a fast session-only loading flag', () => {
   it('declares sessionLoading on the context type, alongside the slower profile/worker loading', () => {

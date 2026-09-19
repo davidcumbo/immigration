@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { queryKeys } from './queryKeys';
+import { readSource } from '../test/readSource';
 
 /**
  * Guards the specific failure mode Phase 2 found and fixed once already:
@@ -87,23 +88,20 @@ describe('migrated query keys have a matching invalidation, not an orphaned one'
     // This one has zero invalidation dependents by design (nothing in the app
     // ever invalidates 'my-in-person-community') — asserting the negative
     // catches the case where a future edit adds one against the OLD string.
-    const source = fs.readFileSync(
-      path.join(process.cwd(), 'src/pages/InPersonCommunityPage.tsx'),
-      'utf8',
-    );
+    const source = readSource('src/pages/InPersonCommunityPage.tsx');
     expect(source).not.toContain("invalidateQueries({ queryKey: ['my-in-person-community']");
     expect(source).toContain('queryKeys.community.myInPerson(user?.id)');
   });
 });
 
 describe('the shared interactive-menu query is genuinely shared', () => {
-  const SHARED = fs.readFileSync(path.join(process.cwd(), 'src/lib/interactiveMenuQuery.ts'), 'utf8');
+  const SHARED = readSource('src/lib/interactiveMenuQuery.ts');
   // The owner-side consumer moved: the interactive menu used to be edited from
   // a card on Dashboard.tsx, and is now a row in the Professional Hub's My Page
   // section. BusinessPage remains the public-display consumer.
-  const MY_PAGE = fs.readFileSync(path.join(process.cwd(), 'src/components/hub/MyPageSection.tsx'), 'utf8');
-  const DASHBOARD = fs.readFileSync(path.join(process.cwd(), 'src/pages/Dashboard.tsx'), 'utf8');
-  const BUSINESS_PAGE = fs.readFileSync(path.join(process.cwd(), 'src/components/BusinessPage.tsx'), 'utf8');
+  const MY_PAGE = readSource('src/components/hub/MyPageSection.tsx');
+  const DASHBOARD = readSource('src/pages/Dashboard.tsx');
+  const BUSINESS_PAGE = readSource('src/components/BusinessPage.tsx');
 
   it('owns the only definition of the query key and fetch', () => {
     expect(SHARED).toContain('queryKeys.business.interactiveMenu(');

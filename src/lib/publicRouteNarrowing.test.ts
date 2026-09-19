@@ -1,6 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readSource } from '../test/readSource';
 
 /**
  * `isPublicRoute` in App.tsx is the gate between "the whole social product" and "a small,
@@ -10,7 +9,7 @@ import { describe, expect, it } from 'vitest';
  * that only checks the routes someone remembered to exercise.
  */
 
-const APP_SOURCE = fs.readFileSync(path.join(process.cwd(), 'src/App.tsx'), 'utf8');
+const APP_SOURCE = readSource('src/App.tsx');
 
 function isPublicRouteBlock(): string {
   // Starts at isBlogArticleDeepLink rather than isPublicRoute itself: the deep-link check is

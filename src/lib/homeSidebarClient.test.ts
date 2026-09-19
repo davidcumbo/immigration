@@ -1,6 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readSource } from '../test/readSource';
 
 /**
  * The Home sidebar (jobs/accommodations/businesses/blog preview) used to be 4 direct,
@@ -19,7 +18,7 @@ import { describe, expect, it } from 'vitest';
  * source directly, the same approach used for the rest of Feed.tsx's loading guarantees.
  */
 
-const FEED_SOURCE = fs.readFileSync(path.join(process.cwd(), 'src/components/Feed.tsx'), 'utf8');
+const FEED_SOURCE = readSource('src/components/Feed.tsx');
 
 /**
  * The sidebar's `useQuery({ ... })` options object.

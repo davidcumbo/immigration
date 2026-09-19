@@ -1,6 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readSource } from '../test/readSource';
 
 /**
  * Regression test for a real privacy defect found and fixed in Phase 3.
@@ -22,10 +21,7 @@ import { describe, expect, it } from 'vitest';
  * source scan can verify.
  */
 
-const PROFILE_PAGE_SOURCE = fs.readFileSync(
-  path.join(process.cwd(), 'src/pages/ProfilePage.tsx'),
-  'utf8',
-);
+const PROFILE_PAGE_SOURCE = readSource('src/pages/ProfilePage.tsx');
 
 function extractUserJourneysQueryFn(source: string): string {
   const anchor = "queryKey: queryKeys.profiles.journeys(effectiveId)";

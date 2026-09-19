@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readSource } from '../test/readSource';
 
 /**
  * The Home JS bundle audit found the main entry chunk at ~1.25MB raw, mostly because
@@ -14,9 +15,9 @@ import { describe, expect, it } from 'vitest';
  * project, and "is X still lazy / still chunked" is exactly what a source check can verify.
  */
 
-const APP_SOURCE = fs.readFileSync(path.join(process.cwd(), 'src/App.tsx'), 'utf8');
-const NAV_SOURCE = fs.readFileSync(path.join(process.cwd(), 'src/components/Navigation.tsx'), 'utf8');
-const VITE_CONFIG_SOURCE = fs.readFileSync(path.join(process.cwd(), 'vite.config.ts'), 'utf8');
+const APP_SOURCE = readSource('src/App.tsx');
+const NAV_SOURCE = readSource('src/components/Navigation.tsx');
+const VITE_CONFIG_SOURCE = readSource('vite.config.ts');
 
 describe('DeactivatedPage and CompleteProfilePage are lazy, not eager', () => {
   it('both are declared with lazy(), not a static import', () => {
@@ -90,9 +91,9 @@ describe('high-probability next-navigation prefetching', () => {
  * language, loaded on demand — so the invariant worth protecting has inverted.
  */
 describe('only the active language dictionary is on the critical path', () => {
-  const LOAD_LOCALE_SOURCE = fs.readFileSync(path.join(process.cwd(), 'src/lib/i18n/loadLocale.ts'), 'utf8');
-  const MAIN_SOURCE = fs.readFileSync(path.join(process.cwd(), 'src/main.tsx'), 'utf8');
-  const LANGUAGE_CONTEXT_SOURCE = fs.readFileSync(path.join(process.cwd(), 'src/lib/LanguageContext.tsx'), 'utf8');
+  const LOAD_LOCALE_SOURCE = readSource('src/lib/i18n/loadLocale.ts');
+  const MAIN_SOURCE = readSource('src/main.tsx');
+  const LANGUAGE_CONTEXT_SOURCE = readSource('src/lib/LanguageContext.tsx');
 
   it('no manual chunk merges the locales back together', () => {
     const manualChunksStart = VITE_CONFIG_SOURCE.indexOf('manualChunks: {');
@@ -149,7 +150,7 @@ describe('only the active language dictionary is on the critical path', () => {
 
 describe('framer-motion was fully consolidated onto motion (Phase 8)', () => {
   it('is not a dependency any more', () => {
-    const packageJson = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8'));
+    const packageJson = JSON.parse(readSource('package.json'));
     expect(packageJson.dependencies).not.toHaveProperty('framer-motion');
     expect(packageJson.devDependencies ?? {}).not.toHaveProperty('framer-motion');
   });
@@ -164,7 +165,7 @@ describe('framer-motion was fully consolidated onto motion (Phase 8)', () => {
         // Excludes this test file itself, whose source necessarily contains
         // the literal strings being searched for.
         else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith('.test.ts')) {
-          const contents = fs.readFileSync(full, 'utf8');
+          const contents = readSource(full);
           if (contents.includes("from 'framer-motion'") || contents.includes('from "framer-motion"')) {
             offenders.push(full);
           }
@@ -182,7 +183,7 @@ describe('the bundle visualizer is opt-in only', () => {
   });
 
   it('writes into dist/, which is fully gitignored', () => {
-    const gitignore = fs.readFileSync(path.join(process.cwd(), '.gitignore'), 'utf8');
+    const gitignore = readSource('.gitignore');
     expect(gitignore.split(/\r?\n/)).toContain('dist/');
     expect(VITE_CONFIG_SOURCE).toContain("filename: 'dist/bundle-stats.html'");
   });

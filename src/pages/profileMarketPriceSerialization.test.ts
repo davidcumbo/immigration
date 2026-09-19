@@ -1,6 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readSource } from '../test/readSource';
 
 /**
  * Postgres `numeric` does not arrive as a JavaScript number.
@@ -21,7 +20,7 @@ import { describe, expect, it } from 'vitest';
  * (`price: Number(...)`), which is why its own dozen .toFixed calls on the same
  * column are safe.
  */
-const profileSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/ProfilePage.tsx'), 'utf8');
+const profileSource = readSource('src/pages/ProfilePage.tsx');
 
 const marketPreviewQuery = profileSource.slice(
   profileSource.indexOf("from('market_items')"),
@@ -52,10 +51,7 @@ describe('profile market preview — numeric columns are normalized at the query
     // The second layer, and the reason this crash class is now structurally
     // hard to reintroduce: every price in the app formats through this one
     // component, and it never trusts its input to already be a number.
-    const coinAmountSource = fs.readFileSync(
-      path.join(process.cwd(), 'src/components/CoinAmount.tsx'),
-      'utf8',
-    );
+    const coinAmountSource = readSource('src/components/CoinAmount.tsx');
     expect(coinAmountSource).toMatch(/Number\(value \?\? 0\)\.toFixed\(/);
   });
 });

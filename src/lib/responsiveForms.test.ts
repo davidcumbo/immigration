@@ -1,9 +1,8 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readSource } from '../test/readSource';
 
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
-const modal = readFileSync(resolve(process.cwd(), 'src/components/ui/Modal.tsx'), 'utf8');
+const css = readSource('src/index.css');
+const modal = readSource('src/components/ui/Modal.tsx');
 
 describe('platform responsive form contract', () => {
   it('keeps every form bounded by the viewport', () => {
@@ -33,7 +32,7 @@ describe('platform responsive form contract', () => {
 
   it('marks every full-screen Story viewer as an isolated modal surface', () => {
     for (const file of ['StoryLightbox.tsx', 'Stories.tsx', 'TurismoStories.tsx']) {
-      const source = readFileSync(resolve(process.cwd(), `src/components/${file}`), 'utf8');
+      const source = readSource(`src/components/${file}`);
       expect(source).toContain('aria-modal="true"');
       expect(source).toContain('event.stopPropagation()');
       expect(source).toContain('overscroll-none');
@@ -52,7 +51,7 @@ describe('platform responsive form contract', () => {
   });
 
   it('keeps the Turismo cancel action icon-only on phones', () => {
-    const composer = readFileSync(resolve(process.cwd(), 'src/components/StoryComposer.tsx'), 'utf8');
+    const composer = readSource('src/components/StoryComposer.tsx');
     expect(composer).toContain('<X size={16} className="sm:hidden" />');
     expect(composer).toContain('<span className="hidden sm:inline">{t(\'cancel\')}</span>');
   });

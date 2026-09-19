@@ -2,7 +2,7 @@
 import React, { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import fs from 'node:fs';
+import { readSource } from '../test/readSource';
 import { ContactProfileHeader, ContactProfileAction } from '../components/ContactProfileHeader';
 
 let host: HTMLDivElement;
@@ -66,7 +66,7 @@ describe('contact profile header', () => {
     expect(action).toHaveBeenCalledTimes(1);
   });
   it('keeps the iOS glass, gradient and responsive inline navigation styles', () => {
-    const css = fs.readFileSync('src/components/contactProfile.css', 'utf8');
+    const css = readSource('src/components/contactProfile.css');
     expect(css).toContain('background: #000000');
     expect(css).toContain(':root[data-theme="light"] .contact-profile-page');
     expect(css).toContain('backdrop-filter: blur(var(--glass-blur-regular))');
@@ -92,7 +92,7 @@ describe('contact profile header', () => {
 
   it('uses the shared contact header on both profile pages', () => {
     for (const path of ['src/pages/ProfilePage.tsx', 'src/components/BusinessPage.tsx']) {
-      const source = fs.readFileSync(path, 'utf8');
+      const source = readSource(path);
       expect(source).toContain('<ContactProfileHeader');
       expect(source).toContain('backgroundImage={profile.');
       expect(source).toContain('className="contact-profile-tabs"');

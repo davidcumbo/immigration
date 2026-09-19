@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readSource } from '../test/readSource';
 
 /**
  * Guards for the platform's anonymous surface, from the client side.
@@ -17,7 +18,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  *     the old code went back to the database on every change.
  */
 
-const APP_SOURCE = fs.readFileSync(path.join(process.cwd(), 'src/App.tsx'), 'utf8');
+const APP_SOURCE = readSource('src/App.tsx');
 
 /** Routes that must stay reachable without authentication. Not invented — read off the route
  *  tree in App.tsx, where each already has a <Route> and an allowlist entry. */

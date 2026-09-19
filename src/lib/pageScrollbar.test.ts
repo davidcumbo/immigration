@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readSource } from '../test/readSource';
 
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+const css = readSource('src/index.css');
 
 describe('page scrollbar policy', () => {
   it('hides the viewport scrollbar without disabling page scrolling', () => {

@@ -1,7 +1,7 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { WORKER_READ_ROUTES_ENABLED } from './workerReadRoutes';
+import { readSource } from '../test/readSource';
 
 /**
  * The Feed's shared content (posts/turismo/journeys/events) is now servable from the
@@ -14,7 +14,7 @@ import { WORKER_READ_ROUTES_ENABLED } from './workerReadRoutes';
  * feed empty.
  */
 
-const FEED_SOURCE = fs.readFileSync(path.join(process.cwd(), 'src/components/Feed.tsx'), 'utf8');
+const FEED_SOURCE = readSource('src/components/Feed.tsx');
 
 describe('the cached Worker read routes are gated behind a measured kill switch', () => {
   it('is OFF — re-disabled on evidence of a broader Worker->Supabase load issue', () => {
@@ -29,7 +29,7 @@ describe('the cached Worker read routes are gated behind a measured kill switch'
   });
 
   it('gates every profile fetch on the same flag', () => {
-    const profileSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/ProfilePage.tsx'), 'utf8');
+    const profileSource = readSource('src/pages/ProfilePage.tsx');
     const gated = profileSource.match(/if \(WORKER_READ_ROUTES_ENABLED && !isOwnProfile/g) ?? [];
     const workerReads = profileSource.match(/await fetchProfileView\(/g) ?? [];
     expect(workerReads.length).toBeGreaterThan(0);

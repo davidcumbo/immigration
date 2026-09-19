@@ -1,6 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readSource } from '../test/readSource';
 
 /**
  * Story recommendation signals — asserted against source, same approach as
@@ -9,14 +8,8 @@ import { describe, expect, it } from 'vitest';
  * (which events fire, and that they fire from exactly one place) are checked in the code.
  */
 
-const LIGHTBOX_SOURCE = fs.readFileSync(
-  path.join(process.cwd(), 'src/components/StoryLightbox.tsx'),
-  'utf8'
-);
-const COVERFLOW_SOURCE = fs.readFileSync(
-  path.join(process.cwd(), 'src/components/StoriesCoverflow.tsx'),
-  'utf8'
-);
+const LIGHTBOX_SOURCE = readSource('src/components/StoryLightbox.tsx');
+const COVERFLOW_SOURCE = readSource('src/components/StoriesCoverflow.tsx');
 
 describe('story_open is emitted from exactly one place', () => {
   it('StoryLightbox emits it, from its own dwell-tracking effect', () => {
