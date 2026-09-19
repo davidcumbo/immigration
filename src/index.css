@@ -517,11 +517,15 @@ body::-webkit-scrollbar {
   scrollbar-width: none;
 }
 
-/* Platform card contour: mirrors PostCard without affecting circular avatars,
-   form controls, action buttons or modal shells. Individual pages may still
-   control spacing and content layout, but card edges stay visually identical. */
+/* Platform card contour: every card edge is the same. It used to be a hard 0.125rem,
+   because PostCard was the reference and PostCard was 2px; the reference is the profile
+   editor now (surface.css, `--ui-radius`), and an `!important` 2px here beat the 14px
+   the compatibility layer sets on the very same elements — so a card written as
+   `bg-surface border-border rounded-sm` stayed square inside a converted screen. It now
+   follows the token, which is declared on :root, so it holds everywhere this wrapper is
+   (Shorts included); the literal is only a guard for surface.css failing to load. */
 .platform-mobile-card-gutter :where(article, section, div)[class~="bg-surface"][class*="border-border"]:not([class*="rounded-full"]):not([role="dialog"]) {
-  border-radius: 0.125rem !important;
+  border-radius: var(--ui-radius, 14px) !important;
   border-color: var(--color-border) !important;
 }
 

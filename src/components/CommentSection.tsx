@@ -7,6 +7,7 @@ import { Session } from '@supabase/supabase-js';
 import { Send, Heart, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Avatar } from './Avatar';
+import { CommentSkeleton } from './ui/Skeleton';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn, formatRelativeTime } from '../lib/utils';
@@ -356,11 +357,14 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     const expanded = expandedReplies.has(comment.id);
 
     return (
-      <div className={cn(isReply ? "py-2" : "py-3.5", comment.pending && "opacity-60")}>
+      // A list inside a card is rows: the sheet is the only frame and a hairline
+      // (`divide-y` on the list) separates threads. The list's own 14px padding is the
+      // inset, so the first and last thread add none.
+      <div className={cn(isReply ? "py-2" : "py-[14px] first:pt-0 last:pb-0", comment.pending && "opacity-60")}>
         <div className={cn("flex", isReply ? "gap-2.5" : "gap-3")}>
           <div
             className={cn(
-              "shrink-0 overflow-hidden rounded-full border border-black/40 bg-[rgba(255,255,255,0.28)] backdrop-blur-md dark:border-black/90 dark:bg-[rgba(0,0,0,0.30)]",
+              "shrink-0 overflow-hidden rounded-full border border-border bg-surface-2",
               isReply ? "h-7 w-7" : "h-8 w-8"
             )}
           >
@@ -370,12 +374,18 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
               intrinsic width — a long unbroken string (or just deep nesting)
               was pushing the sheet wider than its column and getting clipped. */}
           <div className="flex-1 min-w-0">
-            <p className="text-sm text-foreground leading-snug break-words whitespace-pre-wrap">
-              <span className="font-semibold mr-1.5">{comment.author.full_name}</span>
+            {/* What the reader wrote is content, so it is the 15px/500 row title and is
+                never uppercased; only the author's name inside it is heavier. */}
+            <p className="ui-row-title break-words whitespace-pre-wrap">
+              {/* A real space, not a margin: with only a margin the name and the first
+                  word are one unbreakable run, so a comment that opens with a long link
+                  pushed the name's own words onto separate lines ("Janeth" / "Bekombe
+                  https://…"). */}
+              <span className="font-semibold">{comment.author.full_name}</span>{' '}
               {comment.content}
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="text-xs font-bold text-[#272729] dark:text-[#d7dadc]">
+              <span className="text-xs font-medium text-muted-foreground">
                 {comment.pending
                   ? (t('sending') || 'A enviar...')
                   : formatRelativeTime(comment.created_at, language)}
@@ -387,20 +397,20 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
                 <>
                   <button
                     onClick={() => { setReplyingTo(comment.id); setReplyText(''); }}
-                    className="text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
+                    className="text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
                   >
                     {t('reply')}
                   </button>
                   <button
                     onClick={() => handleTranslateComment(comment.content)}
-                    className="text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
+                    className="text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
                   >
                     {t('viewTranslation')}
                   </button>
                   {session?.user.id === comment.author_id && (
                     <button
                       onClick={() => handleDelete(comment.id)}
-                      className="text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
+                      className="text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
                     >
                       {t('delete')}
                     </button>
@@ -410,41 +420,46 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
             </div>
 
             {replyingTo === comment.id && (
-              <div className="mt-2.5 flex gap-2">
+              <div className="mt-2.5 flex items-center gap-2">
                 <input
                   type="text"
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
                   placeholder={t('writeReply')}
-                  className="min-w-0 flex-1 rounded-[14px] bg-surface-2 px-3 py-2 text-[13px] font-semibold text-foreground outline-none transition-colors placeholder:text-muted-foreground"
+                  className="ui-input min-w-0 flex-1"
                   onKeyDown={(e) => e.key === 'Enter' && handleSubmit(comment.id, replyText)}
                   autoFocus
                 />
                 <button
                   onClick={() => handleSubmit(comment.id, replyText)}
                   disabled={!replyText.trim()}
+                  aria-label={t('send')}
                   className="ui-control ui-control--primary disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <Send size={14} />
+                  <Send size={18} />
                 </button>
                 <button
                   onClick={() => { setReplyingTo(null); setReplyText(''); }}
-                  className="ui-pill ui-pill--keep-label shrink-0"
+                  aria-label={t('cancel')}
+                  className="ui-control"
                 >
-                  {t('cancel')}
+                  <X size={18} />
                 </button>
               </div>
             )}
 
           </div>
 
+          {/* The same 38px icon-and-count control the post's own action bar uses. */}
           <button
             onClick={() => handleToggleLike(comment)}
-            className="flex w-7 shrink-0 flex-col items-center gap-1 rounded-full p-1 pt-0.5 transition-colors hover:bg-surface-2"
+            aria-pressed={comment.isLiked}
+            aria-label={t('like') || 'Gostar'}
+            className="-mt-2 inline-flex h-[38px] shrink-0 items-center gap-1.5 self-start rounded-full px-2 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
           >
-            <Heart size={13} className={cn("transition-colors", comment.isLiked ? "fill-accent text-accent" : "text-[#272729]/70 dark:text-[#d7dadc]/70")} />
+            <Heart size={18} className={cn("transition-colors", comment.isLiked && "fill-accent text-accent")} />
             {comment.likes_count > 0 && (
-              <span className="text-xs font-bold text-foreground">{comment.likes_count}</span>
+              <span className="text-[13px] font-semibold tabular-nums">{comment.likes_count}</span>
             )}
           </button>
         </div>
@@ -452,9 +467,9 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         {!isReply && replyCount > 0 && !expanded && (
           <button
             onClick={() => setExpandedReplies((prev) => new Set(prev).add(comment.id))}
-            className="ml-11 mt-2 flex items-center gap-2 text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
+            className="ml-11 mt-2 flex items-center gap-2 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
           >
-            <span className="h-px w-6 bg-black/25 dark:bg-black/80" />
+            <span className="h-px w-6 bg-border" />
             {t('viewMoreReplies')} {replyCount} {replyCount === 1 ? t('replySingular') : t('repliesPlural')}
           </button>
         )}
@@ -471,9 +486,9 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
             ))}
             <button
               onClick={() => setExpandedReplies((prev) => { const next = new Set(prev); next.delete(comment.id); return next; })}
-              className="ml-9 mt-1 flex items-center gap-2 text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
+              className="ml-9 mt-1 flex items-center gap-2 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
             >
-              <span className="h-px w-6 bg-black/25 dark:bg-black/80" />
+              <span className="h-px w-6 bg-border" />
               {t('hideReplies')}
             </button>
           </motion.div>
@@ -488,62 +503,67 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="absolute inset-0 bg-black/10 backdrop-blur-md dark:bg-black/45"
+        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
       />
+      {/* The sheet is the reference's card and nothing else: 1px `--color-border`, the
+          14px radius, the flat `surface` fill. It was a 2px white/black frame over a
+          blurred translucent panel with a drop shadow — an outline the reference does not
+          have anywhere. Top corners only on a phone, where the sheet is anchored to the
+          screen edge (`ui-card--sheet`). */}
       <motion.div
         initial={{ y: "100%" }}
         animate={{ y: 0 }}
         exit={{ y: "100%" }}
         transition={{ type: 'spring', damping: 28, stiffness: 320 }}
         onClick={(e) => e.stopPropagation()}
-        className="relative flex w-full flex-col overflow-hidden rounded-t-sm border-2 border-white bg-[rgba(255,255,255,0.42)] shadow-[0_24px_80px_rgba(0,0,0,0.55)] backdrop-blur-[28px] dark:border-black/95 dark:bg-[rgba(26,26,27,0.70)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.80)] sm:max-w-lg sm:rounded-sm"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('comments')}
+        className="ui-card ui-card--flush ui-card--sheet relative flex w-full flex-col sm:max-w-lg"
         style={{ height: 'min(82vh, 720px)' }}
       >
-        {/* Header: drag handle (mobile) + centered title, matching Instagram's
-            comment sheet chrome but in the platform's own surface/border tokens. */}
-        <div className="relative shrink-0 border-b border-black/25 bg-[rgba(255,255,255,0.16)] pb-3 pt-2 backdrop-blur-xl dark:border-black/90 dark:bg-[rgba(0,0,0,0.10)]">
-          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-black/25 dark:bg-white/20 sm:hidden" />
-          <h3 className="ui-section-label text-center">{t('comments')}</h3>
+        <div className="ui-sheet-head">
+          <h3 className="ui-section-label">{t('comments')}</h3>
           <button
             onClick={onClose}
-            className="ui-control absolute right-3 top-2"
+            aria-label={t('close')}
+            className="ui-control"
           >
             <X size={18} />
           </button>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide px-4">
+        {/* The list's own 14px is the sheet's inset: the card owns its padding once. */}
+        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide p-[14px]">
           {loading ? (
-            <div className="flex justify-center py-8">
-              <div className="w-5 h-5 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-            </div>
+            <CommentSkeleton />
           ) : comments.length > 0 ? (
-            <div className="divide-y divide-black/20 dark:divide-black/70">
+            <div className="divide-y divide-border">
               {comments.map((comment) => (
                 <CommentItem key={comment.id} comment={comment} />
               ))}
             </div>
           ) : (
-            <p className="text-center text-sm font-semibold text-muted-foreground py-10">
+            <p className="ui-row-desc py-10 text-center">
               {t('noComments')}
             </p>
           )}
         </div>
 
-        <div className="shrink-0 border-t border-black/25 bg-[rgba(255,255,255,0.16)] backdrop-blur-xl dark:border-black/90 dark:bg-[rgba(0,0,0,0.10)]">
-          <div className="flex items-center gap-1 px-3 py-2 overflow-x-auto scrollbar-hide">
+        <div className="shrink-0 border-t border-border">
+          <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide px-[14px] pt-[10px]">
             {QUICK_REACTIONS.map((emoji) => (
               <button
                 key={emoji}
                 onClick={() => insertEmoji(emoji)}
-                className="ui-control shrink-0 border-transparent bg-transparent text-lg"
+                className="ui-control shrink-0 text-lg"
               >
                 {emoji}
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2 px-4 py-3">
-            <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-black/40 bg-[rgba(255,255,255,0.28)] backdrop-blur-md dark:border-black/90 dark:bg-[rgba(0,0,0,0.30)]">
+          <div className="flex items-center gap-2 px-[14px] pb-[max(14px,env(safe-area-inset-bottom))] pt-[10px]">
+            <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-border bg-surface-2">
               <Avatar src={session?.user.user_metadata.avatar_url} className="w-full h-full" />
             </div>
             <input
@@ -551,12 +571,13 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
               value={newComment}
               onChange={(e) => setNewComment(e.target.value)}
               placeholder={t('writeComment')}
-              className="min-w-0 flex-1 rounded-[14px] bg-surface-2 px-3 py-2.5 text-[15px] font-medium text-foreground outline-none transition-colors placeholder:text-muted-foreground"
+              className="ui-input min-w-0 flex-1"
               onKeyDown={(e) => e.key === 'Enter' && handleSubmit(null, newComment)}
             />
             <button
               onClick={() => handleSubmit(null, newComment)}
               disabled={!newComment.trim()}
+              aria-label={t('send')}
               className="ui-control ui-control--primary disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send size={18} />

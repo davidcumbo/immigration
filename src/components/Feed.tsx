@@ -1085,7 +1085,7 @@ export function Feed() {
               {Array.from({ length: 5 }).map((_, i) => (
                 <button key={i} type="button" disabled aria-hidden="true" className="ui-control" />
               ))}
-              <button type="button" disabled className="ui-pill flex-1 text-muted-foreground"><Youtube size={14} /><span className="ui-pill-label">Vídeos</span></button>
+              <button type="button" disabled className="ui-pill flex-1"><Youtube size={14} /><span className="ui-pill-label">Vídeos</span></button>
             </nav>
             <PostSkeleton />
             <PostSkeleton />
@@ -1163,9 +1163,12 @@ export function Feed() {
                 column reads better than one stretched to fill a wide sidebar layout.
                 Centred with `mx-auto` within that slot. Mobile is unaffected. */}
             <div className={cn(
-              // 14px to the first card — the reference's own gap between cards,
-              // not the 4px that left the bar sitting on top of the post.
-              "ui-card ui-card--flush sticky z-20 mb-[14px] lg:max-w-[480px] lg:mx-auto overflow-hidden transition-[top] duration-300",
+              // 14px to the first card comes from `.ui-card`'s own margin-bottom — this
+              // bar sits in a plain block, not in a gap-owning stack, so it owns the gap.
+              // It used to be `ui-card--flush` (margin-bottom: 0) + `mb-[14px]`, and the
+              // utility never applied: surface.css is unlayered, Tailwind v4's utilities
+              // are layered, so the unlayered 0 won and the bar sat on the first post.
+              "ui-card sticky z-20 lg:max-w-[480px] lg:mx-auto overflow-hidden transition-[top] duration-300",
               // env(safe-area-inset-top) added on top of both branches — even when
               // the Navbar itself has scrolled away (top-0 branch) reclaiming its
               // 32px, the physical notch/status bar hasn't moved, so this still
@@ -1212,7 +1215,7 @@ export function Feed() {
                 <button
                   onClick={() => { setFeedMode('text'); setIsCreateMenuOpen(false); }}
                   aria-pressed={feedMode === 'text'}
-                  className={cn("ui-pill flex-1", feedMode === 'text' ? "ui-pill--primary" : "text-muted-foreground hover:text-foreground")}
+                  className={cn("ui-pill flex-1", feedMode === 'text' && "ui-pill--primary")}
                 >
                   <FileText size={14} className="shrink-0" />
                   <span className="ui-pill-label">{t('feedTabText') || 'Texto'}</span>
@@ -1251,14 +1254,14 @@ export function Feed() {
                     <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-accent rounded-full border border-surface" />
                   )}
                 </Link>
-                <Link to="/profile" title={t('profile') || 'Perfil'} className="ui-control overflow-hidden p-0">
+                <Link to="/profile" title={t('profile') || 'Perfil'} className="ui-control overflow-hidden">
                   <Avatar src={profile?.avatar_url} className="w-full h-full" />
                 </Link>
 
                 <button
                   onClick={() => { setFeedMode('video'); setIsCreateMenuOpen(false); }}
                   aria-pressed={feedMode === 'video'}
-                  className={cn("ui-pill flex-1", feedMode === 'video' ? "ui-pill--primary" : "text-muted-foreground hover:text-foreground")}
+                  className={cn("ui-pill flex-1", feedMode === 'video' && "ui-pill--primary")}
                 >
                   <Youtube size={14} className="shrink-0" />
                   <span className="ui-pill-label">{t('feedTabVideos') || 'Vídeos'}</span>
@@ -1496,7 +1499,7 @@ export function Feed() {
                             </span>
                             <span className="text-xs font-semibold text-muted-foreground">{news.category}</span>
                           </div>
-                          <p className="ui-row-title line-clamp-2 group-hover:text-accent transition-colors">{news.title}</p>
+                          <p className="ui-row-title line-clamp-2">{news.title}</p>
                         </div>
                       </div>
                     </div>
@@ -1532,7 +1535,7 @@ export function Feed() {
                       className="group cursor-pointer py-3 first:pt-0 last:pb-0 flex flex-col justify-between"
                     >
                       <div>
-                        <p className="ui-row-title line-clamp-1 group-hover:text-accent transition-colors">{job.title}</p>
+                        <p className="ui-row-title line-clamp-1">{job.title}</p>
                         <p className="text-xs text-muted-foreground font-bold mt-0.5 flex items-center gap-1">
                           <MapPin size={10} /> {job.location || job.country}
                         </p>
@@ -1541,7 +1544,7 @@ export function Feed() {
                         <span className="font-bold truncate max-w-[120px]">
                           Por {job.author?.full_name || 'Recrutador'}
                         </span>
-                        <span className="ui-chip ui-chip--sm ui-chip--accent group-hover:text-white group-hover:bg-accent transition-all">
+                        <span className="ui-chip ui-chip--sm ui-chip--accent">
                           {t('applyBtn')}
                         </span>
                       </div>
@@ -1584,7 +1587,7 @@ export function Feed() {
                       )}
                       <div className="min-w-0 flex-1 flex flex-col justify-between">
                         <div>
-                          <p className="ui-row-title line-clamp-1 group-hover:text-accent transition-colors">{acc.title}</p>
+                          <p className="ui-row-title line-clamp-1">{acc.title}</p>
                           <p className="text-xs text-muted-foreground font-bold flex items-center gap-1 mt-0.5">
                             <MapPin size={10} /> {acc.location_city}, {acc.location_country}
                           </p>
@@ -1639,7 +1642,7 @@ export function Feed() {
                             <span className="ui-chip ui-chip--sm ui-chip--accent">{article.category}</span>
                             <span className="text-xs font-semibold text-muted-foreground">{article.read_time} min</span>
                           </div>
-                          <p className="ui-row-title line-clamp-2 group-hover:text-accent transition-colors">{article.title}</p>
+                          <p className="ui-row-title line-clamp-2">{article.title}</p>
                         </div>
                       </div>
                     </div>
@@ -1679,7 +1682,7 @@ export function Feed() {
                           <Avatar src={spec.logo_url || spec.avatar} className="w-full h-full" />
                         </div>
                         <div className="min-w-0">
-                          <p className="ui-row-title truncate flex items-center gap-1.5 group-hover:text-accent transition-colors">
+                          <p className="ui-row-title truncate flex items-center gap-1.5">
                             {spec.business_name || spec.name}
                             {spec.is_verified && <CheckCircle2 size={10} className="text-accent fill-current shrink-0" />}
                           </p>

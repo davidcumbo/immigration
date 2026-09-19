@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { openSafeExternalUrl } from '../lib/safeUrl';
 import { createPortal } from 'react-dom';
-import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, Languages, AlertCircle, Calendar, Clock, MoreHorizontal, Edit3, Trash2, Play, Repeat2, EyeOff, UserMinus } from 'lucide-react';
+import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, Languages, Calendar, Clock, MoreHorizontal, Play, Repeat2 } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, getYouTubeId, extractYouTubeUrl, formatRelativeTime } from '../lib/utils';
@@ -656,147 +656,159 @@ const PostCardImpl: React.FC<{
       layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={cn("aspect-[4/5] lg:max-w-[480px] lg:mx-auto bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors", className)}
+      className={cn("ui-card ui-card--flush aspect-[4/5] lg:max-w-[480px] lg:mx-auto flex flex-col group", className)}
     >
       <div className="flex-1 min-h-0 min-w-0 flex flex-col">
-      <AnimatePresence>
-        {showNoMenuModal && (
-          <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowNoMenuModal(false)}
-              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
-            />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="ui-card ui-card--flush ui-card--padded relative w-full max-w-sm"
-            >
-              <div className="text-center">
-                <div className="w-16 h-16 bg-surface-2 rounded-sm border border-border flex items-center justify-center mx-auto mb-4">
-                  <AlertCircle className="text-accent" size={32} />
-                </div>
+      {/* The three dialogs below are portaled to document.body, like every other panel
+          this card opens. Rendered in place they sat INSIDE this card, and the platform's
+          "no card inside a card" rule flattened their own card to transparent — the
+          reasons floated on the dimmed page with no surface behind them. The card root is
+          also a transformed motion.div, which would trap a fixed overlay in its own
+          stacking context. */}
+      {createPortal(
+        <AnimatePresence>
+          {showNoMenuModal && (
+            <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setShowNoMenuModal(false)}
+                className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+              />
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 20 }}
+                role="dialog"
+                aria-modal="true"
+                aria-label={t('noMenuAvailable')}
+                className="ui-card ui-card--flush ui-card--padded relative w-full max-w-sm text-center"
+              >
                 <h3 className="ui-section-label">{t('noMenuAvailable')}</h3>
-                <p className="ui-row-desc mb-6">
+                <p className="ui-row-desc mb-4">
                   {t('noMenuContactInfo')}
                 </p>
-                <div className="flex flex-col gap-3">
-                  <button
-                    onClick={() => setShowNoMenuModal(false)}
-                    className="ui-pill ui-pill--keep-label w-full"
-                  >
-                    {t('close')}
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+                <button
+                  onClick={() => setShowNoMenuModal(false)}
+                  className="ui-pill ui-pill--keep-label w-full"
+                >
+                  {t('close')}
+                </button>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
 
       {/* Report confirmation — platform-styled modal, not the browser's native confirm() */}
-      <AnimatePresence>
-        {showReportConfirm && (
-          <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => !isReporting && setShowReportConfirm(false)}
-              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
-            />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="ui-card ui-card--flush relative w-full max-w-sm max-h-[85vh] flex flex-col"
-            >
-              <div className="p-4 pb-3 text-center shrink-0">
-                <div className="w-16 h-16 bg-accent/10 rounded-sm border border-accent/20 flex items-center justify-center mx-auto mb-4">
-                  <AlertCircle className="text-accent" size={32} />
+      {createPortal(
+        <AnimatePresence>
+          {showReportConfirm && (
+            <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => !isReporting && setShowReportConfirm(false)}
+                className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+              />
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 20 }}
+                role="dialog"
+                aria-modal="true"
+                aria-label={t('report') || 'Denunciar'}
+                className="ui-card ui-card--flush relative flex max-h-[85vh] w-full max-w-sm flex-col"
+              >
+                <div className="shrink-0 px-[14px] pb-3 pt-[14px] text-center">
+                  <h3 className="ui-section-label">{t('report') || 'Denunciar'}</h3>
+                  <p className="ui-row-desc">
+                    {t('selectReportReason') || 'Selecione um motivo'}
+                  </p>
                 </div>
-                <h3 className="ui-section-label">{t('report') || 'Denunciar'}</h3>
-                <p className="ui-row-desc">
-                  {t('selectReportReason') || 'Selecione um motivo'}
-                </p>
-              </div>
 
-              <div className="px-4 overflow-y-auto scrollbar-hide flex-1 min-h-0 space-y-2">
-                {REPORT_REASONS.map((r) => (
+                {/* A list inside a card is rows, not boxes: the card is the only frame
+                    and one hairline separates the reasons. */}
+                <div className="min-h-0 flex-1 overflow-y-auto scrollbar-hide border-t border-border">
+                  <div className="divide-y divide-border">
+                    {REPORT_REASONS.map((r) => (
+                      <button
+                        key={r.code}
+                        type="button"
+                        onClick={() => setReportReason(r.code)}
+                        disabled={isReporting}
+                        aria-pressed={reportReason === r.code}
+                        className="ui-row w-full text-left transition-colors hover:bg-surface-2 disabled:opacity-50"
+                      >
+                        <span className="ui-row-title">{t(r.translationKey)}</span>
+                        {reportReason === r.code && <Check size={18} className="text-accent" aria-hidden="true" />}
+                      </button>
+                    ))}
+                  </div>
+
+                  {reportReason === 'other' && (
+                    <div className="border-t border-border p-[14px]">
+                      <textarea
+                        value={customReportReason}
+                        onChange={(e) => setCustomReportReason(e.target.value)}
+                        placeholder={t('reportReasonOtherPlaceholder') || 'Descreva o motivo...'}
+                        rows={3}
+                        className="ui-input"
+                        autoFocus
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex shrink-0 gap-3 border-t border-border p-[14px]">
                   <button
-                    key={r.code}
-                    onClick={() => setReportReason(r.code)}
+                    onClick={() => setShowReportConfirm(false)}
                     disabled={isReporting}
-                    className={cn(
-                      "w-full text-left px-4 py-2.5 rounded-sm border text-sm font-semibold transition-all disabled:opacity-50",
-                      reportReason === r.code
-                        ? "bg-accent/10 border-accent text-accent"
-                        : "bg-surface-2 border-border text-foreground hover:border-accent/30"
-                    )}
+                    className="ui-pill ui-pill--keep-label flex-1 disabled:opacity-50"
                   >
-                    {t(r.translationKey)}
+                    {t('cancel') || 'Cancelar'}
                   </button>
-                ))}
-
-                {reportReason === 'other' && (
-                  <textarea
-                    value={customReportReason}
-                    onChange={(e) => setCustomReportReason(e.target.value)}
-                    placeholder={t('reportReasonOtherPlaceholder') || 'Descreva o motivo...'}
-                    rows={3}
-                    className="w-full bg-surface rounded-[14px] px-4 py-3 text-sm focus:outline-none transition-all text-foreground placeholder-muted-foreground/60 font-semibold resize-none"
-                    autoFocus
-                  />
-                )}
-              </div>
-
-              <div className="p-4 pt-3 flex gap-3 shrink-0 border-t border-border mt-4">
-                <button
-                  onClick={() => setShowReportConfirm(false)}
-                  disabled={isReporting}
-                  className="ui-pill ui-pill--keep-label flex-1 disabled:opacity-50"
-                >
-                  {t('cancel') || 'Cancelar'}
-                </button>
-                <button
-                  onClick={confirmReportPost}
-                  disabled={isReporting || !canSubmitReport}
-                  className="ui-pill ui-pill--primary ui-pill--keep-label flex-1 disabled:opacity-50"
-                >
-                  {isReporting ? <Loader2 size={16} className="animate-spin" /> : t('report') || 'Denunciar'}
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+                  <button
+                    onClick={confirmReportPost}
+                    disabled={isReporting || !canSubmitReport}
+                    className="ui-pill ui-pill--primary ui-pill--keep-label flex-1 disabled:opacity-50"
+                  >
+                    {isReporting ? <Loader2 size={16} className="animate-spin" /> : t('report') || 'Denunciar'}
+                  </button>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
 
       {/* Delete confirmation — platform-styled, same pattern as the report modal. */}
-      <AnimatePresence>
-        {showDeleteConfirm && (
-          <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => !isDeleting && setShowDeleteConfirm(false)}
-              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
-            />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="ui-card ui-card--flush ui-card--padded relative w-full max-w-sm"
-            >
-              <div className="text-center">
-                <div className="w-16 h-16 bg-surface-2 rounded-sm border border-border flex items-center justify-center mx-auto mb-4">
-                  <Trash2 className="text-foreground" size={28} />
-                </div>
+      {createPortal(
+        <AnimatePresence>
+          {showDeleteConfirm && (
+            <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => !isDeleting && setShowDeleteConfirm(false)}
+                className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+              />
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 20 }}
+                role="dialog"
+                aria-modal="true"
+                aria-label={t('deletePost') || 'Apagar publicação'}
+                className="ui-card ui-card--flush ui-card--padded relative w-full max-w-sm text-center"
+              >
                 <h3 className="ui-section-label">{t('deletePost') || 'Apagar publicação'}</h3>
-                <p className="ui-row-desc mb-6">
+                <p className="ui-row-desc mb-4">
                   {t('confirmDeletePost') || 'Apagar esta publicação definitivamente? Os comentários e reações vão com ela.'}
                 </p>
                 <div className="flex gap-3">
@@ -815,39 +827,45 @@ const PostCardImpl: React.FC<{
                     {isDeleting ? <Loader2 size={16} className="animate-spin" /> : t('delete') || 'Eliminar'}
                   </button>
                 </div>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
-      {/* Moderation state. RLS only ever hands a non-approved post to its own
-          author (or an admin), so this banner is never seen by the public. */}
-      {post.status && post.status !== 'approved' && (
-        <div className="mx-3 mb-2 px-3 py-2 bg-surface-2 rounded-[14px]">
-          <div className="flex items-center gap-2">
-            <Clock size={14} className="text-accent shrink-0" />
-            <span className="text-xs font-bold text-foreground">
-              {post.status === 'pending'
-                ? (t('postPendingApproval') || 'Aguarda aprovação da equipa — visível só para si.')
-                : (t('postRejected') || 'Publicação rejeitada — visível só para si.')}
-            </span>
-          </div>
-          {post.moderation_note && (
-            <p className="mt-1.5 text-xs font-semibold text-muted-foreground leading-relaxed">
-              {post.moderation_note}
-            </p>
+              </motion.div>
+            </div>
           )}
-        </div>
+        </AnimatePresence>,
+        document.body
       )}
 
-      {/* A picked cover (Canvas photo or legacy template) already sets the title
-          over the artwork, so showing it here as well would print it twice. */}
-      {post.title && !canvasEntry && !isPickedCover(post.image) && (
-        <div className="px-3 pb-2">
-          <p className="ui-row-title font-semibold leading-snug">
-            {post.title}
-          </p>
+      {/* The card's own heading block: the moderation notice and the post's title share
+          one 14px inset (the card owns its padding once) instead of each guessing its own
+          — the title used to sit flush against the card's top edge. */}
+      {((post.status && post.status !== 'approved') || (post.title && !canvasEntry && !isPickedCover(post.image))) && (
+        <div className="space-y-2 px-[14px] pb-2 pt-[14px]">
+          {/* Moderation state. RLS only ever hands a non-approved post to its own
+              author (or an admin), so this banner is never seen by the public. */}
+          {post.status && post.status !== 'approved' && (
+            <div className="rounded-[14px] bg-surface-2 px-3 py-2">
+              <div className="flex items-center gap-2">
+                <Clock size={14} className="text-accent shrink-0" />
+                <span className="text-xs font-semibold text-foreground">
+                  {post.status === 'pending'
+                    ? (t('postPendingApproval') || 'Aguarda aprovação da equipa — visível só para si.')
+                    : (t('postRejected') || 'Publicação rejeitada — visível só para si.')}
+                </span>
+              </div>
+              {post.moderation_note && (
+                <p className="mt-1.5 text-xs font-medium text-muted-foreground leading-relaxed">
+                  {post.moderation_note}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* A picked cover (Canvas photo or legacy template) already sets the title
+              over the artwork, so showing it here as well would print it twice. */}
+          {post.title && !canvasEntry && !isPickedCover(post.image) && (
+            <p className="ui-row-title">
+              {post.title}
+            </p>
+          )}
         </div>
       )}
 
@@ -890,13 +908,13 @@ const PostCardImpl: React.FC<{
             </div>
             <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
               <span
-                className="font-bold text-sm text-white hover:underline cursor-pointer truncate drop-shadow-sm"
+                className="text-[15px] font-semibold text-white hover:underline cursor-pointer truncate drop-shadow-sm"
                 onClick={handleAuthorClick}
               >
                 {post.author.name}
               </span>
-              <span className="text-white/70 text-sm shrink-0">•</span>
-              <span className="text-sm text-white/70 shrink-0 drop-shadow-sm">
+              <span className="text-white/70 text-xs shrink-0">•</span>
+              <span className="text-xs font-medium text-white/70 shrink-0 drop-shadow-sm">
                 {formatTime(post.timestamp)}
               </span>
             </div>
@@ -909,17 +927,17 @@ const PostCardImpl: React.FC<{
                    e.stopPropagation();
                    handleAction(() => openBooking(post.author.id!));
                  }}
-                 className="px-2.5 md:px-4 py-1.5 md:py-1 bg-cta text-cta-foreground font-bold rounded-full text-sm hover:bg-cta-hover transition-colors flex items-center justify-center gap-1 active:scale-95 transition-all shadow-[0_2px_8px_rgba(0,0,0,0.65)]"
+                 className="ui-pill ui-pill--primary"
               >
-                <Calendar size={14} className="shrink-0 text-accent-foreground" />
-                <span className="hidden md:inline">{t('bookNow')}</span>
+                <Calendar size={16} />
+                {t('bookNow')}
               </button>
             )}
 
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); setShowAuthorMenu(true); }}
-              className="rounded-sm p-2 text-white/90 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm"
+              className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm"
               title={t('more') || 'Mais'}
               aria-haspopup="dialog"
               aria-expanded={showAuthorMenu}
@@ -990,7 +1008,7 @@ const PostCardImpl: React.FC<{
             )}
           >
             <CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-black")} />
-            <span className="text-sm font-bold tabular-nums">{stampsCount}</span>
+            <span className="text-[13px] font-semibold tabular-nums">{stampsCount}</span>
           </button>
 
           <button
@@ -1000,7 +1018,7 @@ const PostCardImpl: React.FC<{
             className="inline-flex h-[38px] items-center gap-1.5 rounded-full px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm"
           >
             <MessageCircle size={18} />
-            <span className="text-sm font-bold tabular-nums">{commentsCount}</span>
+            <span className="text-[13px] font-semibold tabular-nums">{commentsCount}</span>
           </button>
 
           <button
@@ -1013,7 +1031,7 @@ const PostCardImpl: React.FC<{
             )}
           >
             <Repeat2 size={18} />
-            <span className="text-sm font-bold tabular-nums">{repostsCount}</span>
+            <span className="text-[13px] font-semibold tabular-nums">{repostsCount}</span>
           </button>
 
           {hasSlides && (
@@ -1053,7 +1071,7 @@ const PostCardImpl: React.FC<{
                 onClick={handleTranslate}
                 title={t('translate')}
                 aria-label={t('translate')}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm"
+                className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm"
               >
                 <Languages size={18} aria-hidden="true" />
               </button>
@@ -1063,7 +1081,7 @@ const PostCardImpl: React.FC<{
               type="button"
               onClick={() => setShowShareMenu(true)}
               title={t('share') || 'Partilhar'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm"
+              className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm"
             >
               <Share2 size={18} />
             </button>
@@ -1073,7 +1091,7 @@ const PostCardImpl: React.FC<{
               onClick={handleToggleSave}
               title={t('save') || 'Guardar'}
               className={cn(
-                "inline-flex h-9 w-9 items-center justify-center rounded-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm",
+                "inline-flex h-[38px] w-[38px] items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm",
                 isSaved && "text-accent"
               )}
             >
@@ -1085,37 +1103,42 @@ const PostCardImpl: React.FC<{
 
       {/* Video Modal — the iframe only exists here, on click, so the card
           itself never shows YouTube's own chrome. */}
-      <AnimatePresence>
-        {showVideoModal && embedUrl && (
-          <div
-            className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md"
-            onClick={() => setShowVideoModal(false)}
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="ui-card ui-card--flush w-full max-w-2xl relative"
-              onClick={(e) => e.stopPropagation()}
+      {createPortal(
+        <AnimatePresence>
+          {showVideoModal && embedUrl && (
+            <div
+              className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md"
+              onClick={() => setShowVideoModal(false)}
             >
-              <button
-                onClick={() => setShowVideoModal(false)}
-                className="absolute top-4 right-4 z-10 p-2 bg-black/40 hover:bg-black/60 rounded-full text-white transition-all"
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                className="ui-card ui-card--flush w-full max-w-2xl relative"
+                onClick={(e) => e.stopPropagation()}
               >
-                <X size={20} />
-              </button>
-              <div className="aspect-video w-full bg-black">
-                <iframe
-                  src={`${embedUrl}?autoplay=1&rel=0`}
-                  className="w-full h-full border-0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+                <button
+                  type="button"
+                  onClick={() => setShowVideoModal(false)}
+                  className="ui-control absolute right-3 top-3 z-10"
+                  aria-label={t('close')}
+                >
+                  <X size={18} />
+                </button>
+                <div className="aspect-video w-full bg-black">
+                  <iframe
+                    src={`${embedUrl}?autoplay=1&rel=0`}
+                    className="w-full h-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
 
       {/* Post actions use the same responsive sheet language as comments, but
           keep an intrinsic height so the panel only occupies the space needed
@@ -1142,45 +1165,40 @@ const PostCardImpl: React.FC<{
                 aria-modal="true"
                 aria-label={t('postOptions')}
                 onClick={(e) => e.stopPropagation()}
-                className="ui-card ui-card--flush relative flex w-full flex-col rounded-t-[14px] sm:max-w-lg"
+                className="ui-card ui-card--flush ui-card--sheet relative flex w-full flex-col sm:max-w-lg"
               >
-                <div className="relative shrink-0 border-b border-border pb-3 pt-2">
-                  <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" />
-                  <h3 className="ui-section-label text-center">{t('postOptions')}</h3>
+                <div className="ui-sheet-head">
+                  <h3 className="ui-section-label">{t('postOptions')}</h3>
                   <button
                     type="button"
                     onClick={() => setShowAuthorMenu(false)}
-                    className="absolute right-3 top-2 rounded-sm p-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+                    className="ui-control"
                     aria-label={t('close')}
                   >
                     <X size={18} />
                   </button>
                 </div>
 
-                <div className="divide-y divide-border/60 p-2">
+                {/* Rows, not boxes: the sheet is the only frame, one hairline between
+                    actions, and no icon tile repeating what the label already says. */}
+                <div className="divide-y divide-border pb-[env(safe-area-inset-bottom)]">
                   {isOwnPost ? (
                     <>
                       {!embedUrl && (
                         <button
                           type="button"
                           onClick={handleEditPost}
-                          className="flex w-full items-center gap-3 rounded-sm px-3 py-3 text-left transition-colors hover:bg-surface-2"
+                          className="ui-row w-full text-left transition-colors hover:bg-surface-2"
                         >
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-border bg-surface-2 text-accent">
-                            <Edit3 size={17} />
-                          </span>
-                          <span className="text-sm font-bold text-foreground">{t('editPostAction')}</span>
+                          <span className="ui-row-title">{t('editPostAction')}</span>
                         </button>
                       )}
                       <button
                         type="button"
                         onClick={() => { setShowAuthorMenu(false); setShowDeleteConfirm(true); }}
-                        className="flex w-full items-center gap-3 rounded-sm px-3 py-3 text-left transition-colors hover:bg-surface-2"
+                        className="ui-row w-full text-left transition-colors hover:bg-surface-2"
                       >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-border bg-surface-2 text-muted-foreground">
-                          <Trash2 size={17} />
-                        </span>
-                        <span className="text-sm font-bold text-foreground">{t('deletePost')}</span>
+                        <span className="ui-row-title">{t('deletePost')}</span>
                       </button>
                     </>
                   ) : (
@@ -1200,12 +1218,9 @@ const PostCardImpl: React.FC<{
                         type="button"
                         onClick={handleNotInterested}
                         disabled={isDismissing}
-                        className="flex w-full items-center gap-3 rounded-sm px-3 py-3 text-left transition-colors hover:bg-surface-2 disabled:opacity-50"
+                        className="ui-row w-full text-left transition-colors hover:bg-surface-2 disabled:opacity-50"
                       >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-border bg-surface-2 text-muted-foreground">
-                          <EyeOff size={17} />
-                        </span>
-                        <span className="text-sm font-bold text-foreground">
+                        <span className="ui-row-title">
                           {t('recNotInterested') || 'Não tenho interesse'}
                         </span>
                       </button>
@@ -1213,12 +1228,9 @@ const PostCardImpl: React.FC<{
                         type="button"
                         onClick={handleLessFromCreator}
                         disabled={isDismissing}
-                        className="flex w-full items-center gap-3 rounded-sm px-3 py-3 text-left transition-colors hover:bg-surface-2 disabled:opacity-50"
+                        className="ui-row w-full text-left transition-colors hover:bg-surface-2 disabled:opacity-50"
                       >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-border bg-surface-2 text-muted-foreground">
-                          <UserMinus size={17} />
-                        </span>
-                        <span className="text-sm font-bold text-foreground">
+                        <span className="ui-row-title">
                           {t('recLessFromCreator') || 'Ver menos deste autor'}
                         </span>
                       </button>
@@ -1226,12 +1238,9 @@ const PostCardImpl: React.FC<{
                         type="button"
                         onClick={handleReportPost}
                         disabled={isReporting}
-                        className="flex w-full items-center gap-3 rounded-sm px-3 py-3 text-left transition-colors hover:bg-surface-2 disabled:opacity-50"
+                        className="ui-row w-full text-left transition-colors hover:bg-surface-2 disabled:opacity-50"
                       >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-border bg-surface-2 text-muted-foreground">
-                          <AlertCircle size={17} />
-                        </span>
-                        <span className="text-sm font-bold text-foreground">{t('report')}</span>
+                        <span className="ui-row-title">{t('report')}</span>
                       </button>
                     </>
                   )}

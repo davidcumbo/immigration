@@ -12,8 +12,15 @@
    comment sheet, the share menu and the post-options sheet all portal that way,
    which is why a converted screen still showed unconverted controls the moment
    you opened one. `body` covers both. */
+/* The radius is declared on :root, not on `.ui-page`. A card in a portal
+   (`createPortal(…, document.body)`) is not inside `main.ui-page`, so there
+   `border-radius: var(--ui-radius)` had nothing to resolve: an invalid var() does not
+   fall back to an earlier declaration, it falls back to `initial` — square corners,
+   whatever `rounded-*` utility the markup also carried (Tailwind v4 utilities sit in a
+   cascade layer, and this file is unlayered, so it wins regardless). The comment
+   sheet, the share menu and the post-options sheet were all square for that reason. */
+:root { --ui-radius: 14px; }
 .ui-page {
-  --ui-radius: 14px;
   /* Same 4px gutter the feed gives its cards on a phone (`px-1 sm:px-4`). */
   --ui-gutter: 4px;
   min-height: 100dvh;
@@ -128,6 +135,42 @@ body .ui-page :where(.bg-surface, .bg-surface-2)[class*="border"] > :where(h2, h
   text-transform: uppercase;
 }
 body .ui-section-label { margin: 26px 4px 8px; }
+/* A label that opens a card has nothing above it to be separated from: the 26px is the
+   gap after the previous card, and inside a dialog it only pushes the title off the
+   card's own edge. */
+body .ui-card .ui-section-label:first-child { margin-top: 0; }
+/* The head of a sheet or dialog — the reference's bar in miniature: the title centred
+   between two equal sides, the round control at the right. The sides are equal (52px =
+   the control's 38px + its 14px inset) so the title is centred by construction, not by
+   nudging. The grip is drawn here, on a phone only, and only inside `ui-card--sheet`:
+   it promises a drag, which only a sheet anchored to the screen edge can keep — a
+   centred dialog with the same head (the share menu) must not wear one. */
+body .ui-sheet-head {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 58px;
+  padding: 10px 52px;
+  border-bottom: 1px solid var(--color-border);
+}
+body .ui-sheet-head .ui-section-label { margin: 0; text-align: center; }
+body .ui-sheet-head > .ui-control { position: absolute; top: 10px; right: 14px; }
+@media (max-width: 639px) {
+  body .ui-card--sheet .ui-sheet-head::before {
+    content: "";
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: 40px;
+    height: 4px;
+    margin-left: -20px;
+    border-radius: 999px;
+    background: var(--color-border);
+  }
+}
 .ui-card {
   margin-bottom: 14px;
   overflow: hidden;
@@ -136,6 +179,16 @@ body .ui-section-label { margin: 26px 4px 8px; }
   background: var(--color-surface);
 }
 .ui-card--padded { padding: 14px; }
+/* A bottom sheet: anchored to the screen edge on a phone, so only its top corners are
+   round and it has no bottom border to draw; a centred card from 640px up. A rounded-*
+   utility cannot do this — `.ui-card` is unlayered and out-ranks Tailwind's layer. */
+body .ui-card--sheet {
+  border-radius: var(--ui-radius) var(--ui-radius) 0 0;
+  border-bottom-width: 0;
+}
+@media (min-width: 640px) {
+  body .ui-card--sheet { border-radius: var(--ui-radius); border-bottom-width: 1px; }
+}
 /* For a card inside a grid or a `space-y-*` stack, where the parent already owns
    the gap and the card's own bottom margin would double it. */
 .ui-card--flush { margin-bottom: 0; }
@@ -286,7 +339,11 @@ body .ui-card > :where(.ui-field, .ui-row) + :where(.ui-field, .ui-row) {
 /* index.css paints every input with `background-color: var(--color-input) !important`,
    so a field is always a visible box — it gets the card's own radius and real inner
    padding rather than text sitting against its edge. */
-body .ui-field :is(input, textarea, select) {
+/* `.ui-input` is the same box for an input that is not a row of a card — a composer, a
+   reply line, a reason box in a dialog — so it is stated once here instead of retyped
+   as `rounded-[var(--ui-radius)] … px-3.5 py-2.5 text-[15px]` at each call site. */
+body .ui-field :is(input, textarea, select),
+body .ui-input {
   width: 100%;
   min-width: 0;
   padding: 10px 14px;
@@ -297,9 +354,12 @@ body .ui-field :is(input, textarea, select) {
   font-weight: 500;
   line-height: 1.35;
 }
-body .ui-field textarea { resize: vertical; }
-body .ui-field :is(input, textarea, select):focus { outline: none; }
-body .ui-field :is(input, textarea)::placeholder { color: var(--color-muted-foreground); opacity: 0.7; }
+body .ui-field textarea,
+body textarea.ui-input { resize: vertical; }
+body .ui-field :is(input, textarea, select):focus,
+body .ui-input:focus { outline: none; }
+body .ui-field :is(input, textarea)::placeholder,
+body .ui-input::placeholder { color: var(--color-muted-foreground); opacity: 0.7; }
 body .ui-field select:disabled { opacity: 0.45; }
 
 body .ui-pill {

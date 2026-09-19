@@ -82,23 +82,30 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({ url, title, onClose }) => 
         initial={{ opacity: 0, scale: 0.9, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.9, y: 20 }}
-        className="ui-card ui-card--flush ui-card--padded relative w-full max-w-sm"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('sharePost') || 'Partilhar'}
+        className="ui-card ui-card--flush relative w-full max-w-sm"
       >
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex flex-col">
-            <h3 className="ui-section-label">{t('sharePost') || 'Partilhar'}</h3>
-            <p className="ui-row-desc truncate max-w-[200px]">{url}</p>
-          </div>
-          <button 
+        {/* The same head as the comment sheet and the post-options sheet — title
+            centred, round control right, one hairline under it — instead of a
+            left-aligned title of its own. */}
+        <div className="ui-sheet-head">
+          <h3 className="ui-section-label">{t('sharePost') || 'Partilhar'}</h3>
+          <button
             onClick={(e) => {
               e.stopPropagation();
               onClose();
-            }} 
+            }}
+            aria-label={t('close')}
             className="ui-control"
           >
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
+
+        <div className="p-[14px]">
+        <p className="ui-row-desc mb-4 truncate text-center">{url}</p>
 
         <div className="grid grid-cols-4 gap-6">
           {shareLinks.map((link) => (
@@ -119,7 +126,7 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({ url, title, onClose }) => 
               <div className="w-14 h-14 rounded-[14px] bg-surface-2 flex items-center justify-center group-hover:scale-110 transition-all duration-300 border border-border group-hover:border-accent/30">
                 {link.icon}
               </div>
-              <span className="ui-row-desc group-hover:text-foreground transition-colors">{link.name}</span>
+              <span className="ui-row-desc">{link.name}</span>
             </a>
           ))}
           
@@ -133,7 +140,7 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({ url, title, onClose }) => 
             <div className="w-14 h-14 rounded-[14px] bg-surface-2 flex items-center justify-center group-hover:scale-110 transition-all duration-300 border border-border group-hover:border-accent/30">
               <Copy size={20} className="text-muted-foreground group-hover:text-accent transition-colors" />
             </div>
-            <span className="ui-row-desc group-hover:text-foreground transition-colors">{t('copyLink') || 'Copiar'}</span>
+            <span className="ui-row-desc">{t('copyLink') || 'Copiar'}</span>
           </button>
 
           <button 
@@ -146,8 +153,9 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({ url, title, onClose }) => 
             <div className="w-14 h-14 rounded-[14px] bg-surface-2 flex items-center justify-center group-hover:scale-110 transition-all duration-300 border border-border group-hover:border-accent/30">
               <Share2 size={20} className="text-muted-foreground group-hover:text-accent transition-colors" />
             </div>
-            <span className="ui-row-desc group-hover:text-foreground transition-colors">{t('more') || 'Mais'}</span>
+            <span className="ui-row-desc">{t('more') || 'Mais'}</span>
           </button>
+        </div>
         </div>
       </motion.div>
     </div>

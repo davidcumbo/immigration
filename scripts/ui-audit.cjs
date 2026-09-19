@@ -17,19 +17,134 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+// ── Reading an element's classes ──────────────────────────────────────────────
+// Every element's class list wherever it is built: a `className="…"` literal, or
+// `className={cn("…", cond && "…")}` / a ternary / a template. The rules below used to
+// read the literal form only, so a card written `cn("bg-surface border … rounded-sm",
+// className)` — PostCard's own — passed every check as clean while the owner could see it
+// was square-cornered. Returns [{ tokens, line }].
+function classLists(source) {
+  const out = [];
+  const re = /className=/g;
+  let m;
+  while ((m = re.exec(source))) {
+    const i = re.lastIndex;
+    const open = source[i];
+    let raw = '';
+    if (open === '"' || open === "'") {
+      raw = source.slice(i + 1, source.indexOf(open, i + 1));
+    } else if (open === '{') {
+      // Balanced-brace scan that ignores braces inside string literals — and inside
+      // comments, whose apostrophes ("the bar's") would otherwise open a string and
+      // swallow the JSX that follows.
+      let depth = 0;
+      let quote = null;
+      let j = i;
+      for (; j < source.length; j++) {
+        const c = source[j];
+        if (quote) {
+          if (c === '\\') j += 1;
+          else if (c === quote) quote = null;
+          continue;
+        }
+        if (c === '/' && source[j + 1] === '/') { j = source.indexOf('\n', j); if (j < 0) break; continue; }
+        if (c === '/' && source[j + 1] === '*') { j = source.indexOf('*/', j + 2) + 1; if (j < 1) break; continue; }
+        if (c === '"' || c === "'" || c === '`') { quote = c; continue; }
+        if (c === '{') depth += 1;
+        else if (c === '}' && --depth === 0) break;
+      }
+      // Comments come out first: a line with two apostrophes in it is a phantom string.
+      const expr = source.slice(i, j + 1)
+        .replace(/\/\*[\s\S]*?\*\//g, ' ')
+        .replace(/(^|\s)\/\/[^\n]*/g, '$1');
+      raw = [...expr.matchAll(/"([^"\n]*)"|'([^'\n]*)'|`([^`]*)`/g)]
+        .map((x) => x[1] ?? x[2] ?? x[3] ?? '')
+        .join(' ');
+    } else continue;
+    out.push({ tokens: raw.split(/\s+/).filter(Boolean), line: source.slice(0, m.index).split('\n').length });
+  }
+  return out;
+}
+
+// ── Utilities that can never apply ────────────────────────────────────────────
+// surface.css is UNLAYERED; Tailwind v4 puts its utilities in `@layer utilities`. An
+// unlayered declaration beats a layered one whatever the specificity or order, so a
+// utility that sets a property a `ui-*` class already sets on the same element is dead
+// text: `ui-card--flush mb-[14px]` still had margin-bottom 0 (the feed's bar sat on the
+// first post), `ui-control border-transparent` still had its border, `ui-card
+// rounded-t-[14px]` was square in a portal. Only `!important` utilities get through.
+const FAMILY = {
+  margin: /^-?m[trblxy]?-/,
+  marginBottom: /^-?(?:m|my|mb)-/,
+  marginTop: /^-?(?:m|my|mt)-/,
+  padding: /^p[trblxy]?-/,
+  radius: /^rounded(?:-|$)/,
+  border: /^border(?:-|$)(?!collapse|separate|spacing)/,
+  background: /^bg-(?!cover$|contain$|center$|top$|bottom$|left$|right$|no-repeat$|repeat|fixed$|local$|scroll$|clip-|origin-|gradient|linear|radial|conic|\[url)/,
+  width: /^w-/,
+  height: /^h-/,
+  size: /^size-/,
+  textSize: /^text-(?:xs|sm|base|lg|xl|[2-9]xl|\[\d)/,
+  textColor: /^text-(?!xs$|sm$|base$|lg$|xl$|[2-9]xl$|\[\d|left$|center$|right$|justify$|start$|end$|wrap$|nowrap$|balance$|pretty$|ellipsis$|clip$)/,
+  weight: /^font-(?!sans$|serif$|mono$)/,
+  leading: /^leading-/,
+  transform: /^(?:uppercase|lowercase|capitalize|normal-case)$/,
+};
+const SETS = {
+  'ui-card--flush': ['marginBottom'],
+  'ui-card': ['marginBottom', 'radius', 'border', 'background'],
+  'ui-card--padded': ['padding'],
+  'ui-control': ['width', 'height', 'size', 'padding', 'radius', 'border', 'background', 'textColor'],
+  'ui-pill': ['height', 'padding', 'radius', 'border', 'background', 'textSize', 'textColor', 'weight'],
+  'ui-chip': ['height', 'padding', 'radius', 'border', 'background', 'textSize', 'textColor', 'weight'],
+  'ui-row-title': ['textSize', 'textColor', 'weight', 'leading'],
+  'ui-row-desc': ['marginTop', 'textSize', 'textColor', 'weight', 'leading'],
+  'ui-section-label': ['margin', 'textSize', 'textColor', 'weight', 'leading', 'transform'],
+  'ui-input': ['padding', 'radius', 'border', 'textSize', 'textColor', 'weight', 'leading'],
+  'ui-sheet-head': ['padding', 'border'],
+};
+
 // ── What the reference forbids ────────────────────────────────────────────────
 const FORBID = [
+  {
+    id: 'dead-utility',
+    why: 'A utility beside a ui-* class that sets the same property is ignored (unlayered CSS beats Tailwind\'s layer). Drop it, or use the ui-* modifier.',
+    check: (source) => {
+      const detail = [];
+      for (const { tokens, line } of classLists(source)) {
+        const owners = tokens.filter((t) => SETS[t]);
+        if (!owners.length) continue;
+        const seen = new Set();
+        for (const token of tokens) {
+          // `!important` utilities do beat the unlayered rule; a variant prefix
+          // (`sm:`, `hover:`) does not save one, so only the base is tested.
+          if (token.startsWith('!') || token.endsWith('!')) continue;
+          const base = token.slice(token.lastIndexOf(':') + 1);
+          for (const owner of owners) {
+            if (seen.has(token)) break;
+            if (SETS[owner].some((f) => FAMILY[f].test(base))) {
+              // `overflow-hidden` is not in the families on purpose: it is redundant, not dead.
+              seen.add(token);
+              detail.push(`line ${line}: ${owner} + ${token}`);
+            }
+          }
+        }
+      }
+      return { count: detail.length, detail };
+    },
+  },
   {
     id: 'legacy-card',
     why: 'A card is `ui-card`: 14px radius, one padding, 14px gap. Any surface + border + corner is one.',
     // Order-independent on purpose. An earlier version spelled out the orders it knew
     // (bg→border→rounded, rounded→border→bg) and missed `bg-surface rounded-sm border`,
     // which is how the accommodation list wrote its cards. The three tokens are what
-    // makes a card, not the sequence someone typed them in.
+    // makes a card, not the sequence someone typed them in. It reads every class list —
+    // including `cn(…)` ones — not just `className="…"` literals.
     check: (source) => {
       let count = 0;
-      for (const m of source.matchAll(/className="([^"]*)"/g)) {
-        const cls = m[1];
+      for (const { tokens } of classLists(source)) {
+        const cls = tokens.join(' ');
         if (!/\bbg-(?:surface|surface-2|background)\b/.test(cls)) continue;
         if (!/\bborder(?![-\w])/.test(cls)) continue;
         if (!/\brounded-(?:sm|md|lg|xl)\b/.test(cls)) continue;
@@ -231,8 +346,10 @@ for (const file of files) {
 
   for (const rule of FORBID) {
     if (rule.check) {
-      const count = rule.check(source);
-      if (count) hits.push({ id: rule.id, count, why: rule.why });
+      // A check returns a count, or { count, detail } when it can say where.
+      const result = rule.check(source);
+      const count = typeof result === 'number' ? result : result.count;
+      if (count) hits.push({ id: rule.id, count, why: rule.why, detail: result.detail });
       continue;
     }
     rule.re.lastIndex = 0;
@@ -256,9 +373,16 @@ report.sort((a, b) => {
   const score = (e) => e.hits.reduce((sum, h) => sum + h.count, 0);
   return score(b) - score(a);
 });
+// UI_AUDIT_ALL=1 lists every location instead of the first six.
+const cap = process.env.UI_AUDIT_ALL ? Infinity : 6;
 for (const { file, hits } of report) {
   console.log(`\n${file}`);
-  for (const hit of hits) console.log(`  ${String(hit.count).padStart(3)}  ${hit.id.padEnd(22)} ${hit.why}`);
+  for (const hit of hits) {
+    console.log(`  ${String(hit.count).padStart(3)}  ${hit.id.padEnd(22)} ${hit.why}`);
+    // Where, for the rules that know: enough to fix it without opening the file to search.
+    if (hit.detail) for (const line of hit.detail.slice(0, cap)) console.log(`         ${line}`);
+    if (hit.detail && hit.detail.length > cap) console.log(`         … and ${hit.detail.length - cap} more`);
+  }
 }
 // A filter that matches nothing must not read as a clean run. It did once, and a page
 // went out reported as converted when the checker had looked at no file at all.
