@@ -141,6 +141,27 @@ function useStoryBox() {
   return box;
 }
 
+/**
+ * Puts one author's stories next to each other, keeping the order people first appear in and
+ * each person's own order. The callers' lists are ranked story by story, so one person's
+ * stories can be interleaved with others' — which would make the cube (see applyCube) fire on
+ * every other turn and break the "these are one person's" reading it exists to give.
+ */
+function groupByAuthor(list: LightboxStory[]): LightboxStory[] {
+  const order: string[] = [];
+  const byAuthor = new Map<string, LightboxStory[]>();
+  for (const s of list) {
+    let bucket = byAuthor.get(s.user_id);
+    if (!bucket) {
+      bucket = [];
+      byAuthor.set(s.user_id, bucket);
+      order.push(s.user_id);
+    }
+    bucket.push(s);
+  }
+  return order.flatMap((id) => byAuthor.get(id) as LightboxStory[]);
+}
+
 /** Photo/text/poll auto-advance timing, in ms — a poll gets longer to leave room to vote. */
 const AUTO_ADVANCE_MS: Record<string, number> = { text: 5000, poll: 7000, image: 5000 };
 
@@ -257,9 +278,10 @@ export function StoryLightbox({
   // change shape because a background query landed. The snapshot follows the live list
   // while nothing is open, and is replaced if the open id is not in it (a story opened
   // that arrived after the snapshot was taken).
-  const frozenStories = useRef<LightboxStory[]>(liveStories);
+  const groupedLive = useMemo(() => groupByAuthor(liveStories), [liveStories]);
+  const frozenStories = useRef<LightboxStory[]>(groupedLive);
   if (activeId === null || !frozenStories.current.some((s) => s.id === activeId)) {
-    frozenStories.current = liveStories;
+    frozenStories.current = groupedLive;
   }
   const stories = frozenStories.current;
 
@@ -431,6 +453,50 @@ export function StoryLightbox({
   const scrollElRef = useRef<HTMLDivElement | null>(null);
 
   /**
+   * The cube between one person's stories and the next person's — vertical, top to bottom,
+   * like the scrolling it rides on. Between two stories by the SAME person nothing changes:
+   * an ordinary slide. Where the author changes (or the end-of-tray slide follows the last
+   * story) the two slides turn about the edge they share, like two faces of a cube, and that
+   * edge — the seam — is what tells the reader "these are someone else's".
+   *
+   * Driven by the scroll position and written straight to the DOM (never React state — it
+   * runs every scroll frame), so it follows a finger, a wheel or a smooth `go()` alike and
+   * cannot lag behind them. A slide below centre swings about its TOP edge, one above about
+   * its BOTTOM edge, `d * 90deg` each, so the pair always meet at a right angle at the seam.
+   * The far face dims as it recedes, which is most of what makes it read as solid.
+   *
+   * `perspective()` sits INSIDE the transform, not on the scroller: the property only
+   * reaches an element's direct children and the face is a grandchild, so a rotation would be
+   * flattened. As a function it projects from the face's own transform-origin — the seam.
+   * The transform goes on an inner face, never the snap element: scroll-snap measures a snap
+   * area AFTER transforms, so rotating the snapping box would move the snap points mid-swipe.
+   */
+  const applyCube = useCallback(() => {
+    const el = scrollElRef.current;
+    if (!el || !el.clientHeight) return;
+    const pos = el.scrollTop / el.clientHeight;
+    const authorAt = (k: number) => (k >= 0 && k < stories.length ? stories[k].user_id : '__end_of_tray__');
+    Array.from(el.children).forEach((slide, k) => {
+      const offset = k - pos;
+      if (Math.abs(offset) > 1.2) return;
+      const face = (slide as HTMLElement).firstElementChild as HTMLElement | null;
+      if (!face) return;
+      const shade = face.querySelector<HTMLElement>('[data-cube-shade]');
+      const d = Math.max(-1, Math.min(1, offset));
+      const seamNeighbour = d > 0 ? k - 1 : k + 1;
+      if (Math.abs(d) < 0.002 || authorAt(k) === authorAt(seamNeighbour)) {
+        face.style.transform = '';
+        face.style.transformOrigin = '';
+        if (shade) shade.style.opacity = '0';
+        return;
+      }
+      face.style.transformOrigin = d > 0 ? 'center top' : 'center bottom';
+      face.style.transform = `perspective(1100px) rotateX(${-d * 90}deg)`;
+      if (shade) shade.style.opacity = String(Math.min(0.7, Math.abs(d) * 0.75));
+    });
+  }, [stories]);
+
+  /**
    * The measured height of the scroll viewport, which every slide is then sized to IN
    * PIXELS.
    *
@@ -476,7 +542,8 @@ export function StoryLightbox({
     if (!el || index < 0 || !height) return;
     const target = (atEndRef.current ? stories.length : index) * height;
     if (Math.abs(el.scrollTop - target) > 1) el.scrollTop = target;
-  }, [index, stories.length]);
+    applyCube();
+  }, [index, stories.length, applyCube]);
 
   // Whether the index change React is about to render came from the reader's own scrolling.
   // If it did, the effect below MUST leave the scroll alone: the browser is mid-gesture and
@@ -827,6 +894,7 @@ export function StoryLightbox({
               ref={scrollElRef}
               onScroll={(e) => {
                 const el = e.currentTarget;
+                applyCube();
                 const i = Math.round(el.scrollTop / el.clientHeight);
                 if (endPrompt) setAtEnd(i >= stories.length);
                 const next = stories[i];
@@ -875,6 +943,9 @@ export function StoryLightbox({
                     style={slideHeight ? { height: slideHeight } : undefined}
                     className="relative h-full w-full snap-start"
                   >
+                  {/* The FACE: what the cube rotates (see applyCube). Everything the slide
+                      shows lives inside it, so photo, header and caption turn as one. */}
+                  <div className="absolute inset-0 will-change-transform [backface-visibility:hidden]">
                     {slideIsText ? (
                       <StoryText text={s.description} backgroundId={s.background_id} />
                     ) : slideIsPoll && slidePollId ? (
@@ -1017,6 +1088,13 @@ export function StoryLightbox({
                         </button>
                       )}
                     </div>
+                  {/* Dims the face as the cube turns it away — opacity is set by applyCube. */}
+                  <div
+                    data-cube-shade
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 z-[40] bg-black opacity-0"
+                  />
+                  </div>
                   </div>
                 );
               })}
@@ -1032,8 +1110,9 @@ export function StoryLightbox({
               {endPrompt && (
                 <div
                   style={slideHeight ? { height: slideHeight } : undefined}
-                  className="relative flex h-full w-full snap-start flex-col items-center justify-center gap-6 bg-background px-6 text-center"
+                  className="relative h-full w-full snap-start"
                 >
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 bg-background px-6 text-center will-change-transform [backface-visibility:hidden]">
                   <button
                     onClick={onClose}
                     aria-label={t('close')}
@@ -1062,6 +1141,12 @@ export function StoryLightbox({
                     />
                   </label>
                   <p className="text-xs font-semibold text-muted-foreground">{t('storyEndPrivacy')}</p>
+                  <div
+                    data-cube-shade
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 z-[40] bg-black opacity-0"
+                  />
+                </div>
                 </div>
               )}
             </div>
