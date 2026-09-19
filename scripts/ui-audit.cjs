@@ -321,7 +321,10 @@ for (const root of ['src/pages', 'src/components']) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith('.tsx') && !entry.name.includes('.test.')) files.push(full);
+      // `.ts` as well as `.tsx`: what a screen SAYS can live in a plain module — the platform
+      // menu's labels and tile shapes are menu/menuModel.ts, and an emoji or a hardcoded colour
+      // there was invisible to a check that only opened `.tsx`.
+      else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts') && !entry.name.includes('.test.')) files.push(full);
     }
   };
   walk(root);
@@ -354,7 +357,9 @@ for (const file of files) {
     }
     rule.re.lastIndex = 0;
     const found = [...source.matchAll(rule.re)].filter((m) => !rule.guard || rule.guard(m[0]));
-    if (found.length) hits.push({ id: rule.id, count: found.length, why: rule.why });
+    // Where, not just how many: a count says a file is wrong, a line says what to open.
+    const detail = found.map((m) => `line ${source.slice(0, m.index).split('\n').length}: ${m[0].replace(/\s+/g, ' ').slice(0, 78)}`);
+    if (found.length) hits.push({ id: rule.id, count: found.length, why: rule.why, detail });
   }
   // A page owns the page shape; a component does not.
   if (file.includes(`src${path.sep}pages${path.sep}`)) {
