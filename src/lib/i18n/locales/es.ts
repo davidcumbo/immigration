@@ -3051,7 +3051,7 @@ const es: Record<string, string> = {
   "metaDescAbout": "Conoce la misión de HIMMIH: simplificar y humanizar el proceso de inmigración en todo el mundo.",
   "metaDescMarket": "Compra y vende productos y servicios dentro de la comunidad global de inmigrantes de HIMMIH.",
   "metaDescTurismo": "Descubre experiencias turísticas e historias de viaje compartidas por la comunidad HIMMIH.",
-  "himmihPins": "📍 HIMMIH Pins",
+  "himmihPins": "HIMMIH Pins",
   "pinsPageTitle": "HIMMIH Pins",
   "pinsPageSubtitle": "Crea pines geolocalizados y descubre los cercanos a través de tu cámara.",
   "pinsOpenCamera": "Abrir Cámara",

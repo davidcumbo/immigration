@@ -1,0 +1,467 @@
+/* The platform menu, drawn like the iOS Control Center the owner supplied as the reference
+   ("menu imagens/"). It is a deliberately different material from the flat surface language in
+   surface.css — translucent glass, a bright rim on the top edge, a cool one at the bottom — and
+   it lives only here, behind the `cc-` prefix, so the two never leak into each other.
+
+   Geometry is measured from the reference (375pt wide): content margins 10.3% of the width,
+   tiles on a 4-column grid whose cell is square, a 16px gap both ways, corner radius 0.39 of a
+   cell, icon discs 0.59 of a cell. Everything below is stated in terms of that cell, so the
+   phone and the desktop panel are the same drawing at two sizes.
+
+   Two rules this file must keep:
+   - No ancestor of a glass tile may have `backdrop-filter`, `filter`, `opacity < 1` or a mask.
+     Such an element becomes the tile's "backdrop root", and the tile would then blur only that
+     element's own background instead of the page behind it — the coloured blobs the reference
+     shows THROUGH its tiles would be gone. The blurred scrim is therefore a SIBLING layer.
+   - Selectors are prefixed `body`, and the overlay is portaled to <body>: index.css sets
+     `#root button { font-size … }` and `#root a` underline rules that would otherwise win. */
+
+:root {
+  --cc-gap: 16px;
+  --cc-accent: #1d9bf0;
+  --cc-scrim: rgba(0, 0, 0, 0.46);
+  --cc-glass: rgba(255, 255, 255, 0.2);
+  --cc-glass-hover: rgba(255, 255, 255, 0.27);
+  --cc-solid: rgba(62, 62, 65, 0.93);
+  --cc-disc: rgba(255, 255, 255, 0.3);
+  --cc-text: #ffffff;
+  --cc-text-dim: rgba(255, 255, 255, 0.62);
+  --cc-rim-top: rgba(255, 255, 255, 0.58);
+  --cc-rim-side: rgba(255, 255, 255, 0.1);
+  --cc-rim-bottom: rgba(176, 210, 255, 0.4);
+  --cc-sheen: rgba(255, 255, 255, 0.16);
+  --cc-meter: #f6f6f7;
+  --cc-meter-ink: #2b2b2e;
+  --cc-track: rgba(62, 62, 65, 0.93);
+  --cc-blur: blur(22px) saturate(1.7) brightness(1.12);
+  --cc-pager-dim: rgba(255, 255, 255, 0.42);
+  --cc-panel: rgba(30, 30, 33, 0.55);
+}
+:root[data-theme="light"] {
+  --cc-scrim: rgba(226, 226, 232, 0.5);
+  --cc-glass: rgba(255, 255, 255, 0.56);
+  --cc-glass-hover: rgba(255, 255, 255, 0.72);
+  --cc-solid: rgba(255, 255, 255, 0.94);
+  --cc-disc: rgba(120, 120, 128, 0.2);
+  --cc-text: #141416;
+  --cc-text-dim: rgba(60, 60, 67, 0.64);
+  --cc-rim-top: rgba(255, 255, 255, 0.95);
+  --cc-rim-side: rgba(0, 0, 0, 0.06);
+  --cc-rim-bottom: rgba(0, 0, 0, 0.12);
+  --cc-sheen: rgba(255, 255, 255, 0.5);
+  --cc-meter: #ffffff;
+  --cc-meter-ink: #2b2b2e;
+  --cc-track: rgba(176, 176, 184, 0.85);
+  --cc-pager-dim: rgba(60, 60, 67, 0.36);
+  --cc-panel: rgba(244, 244, 247, 0.62);
+}
+
+/* ── the two shells ───────────────────────────────────────────────────────────────────── */
+body .cc-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  color: var(--cc-text);
+  --cc-margin: min(10.3vw, 44px);
+}
+/* The blurred, dimmed page behind the menu. A sibling of the shell, never its ancestor. */
+body .cc-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--cc-scrim);
+  -webkit-backdrop-filter: blur(34px) saturate(1.5);
+  backdrop-filter: blur(34px) saturate(1.5);
+}
+body .cc-shell {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+/* The desktop panel: the same drawing in a floating glass card next to the rail. The card is
+   the one blurred surface, so the tiles inside it are plain translucent fills (no nested blur). */
+body .cc-panel-host {
+  position: fixed;
+  z-index: 9500;
+  top: 64px;
+  /* Clear of the rail, not over it: the rail is left-[72px] + w-56 on md, left-[136px] + w-64 from
+     lg, so it ends at 296px / 392px. The old flyout sat at 244px / 276px and covered its labels. */
+  left: 304px;
+  width: 388px;
+  height: min(720px, calc(100vh - 96px));
+  --cc-margin: 30px;
+  --cc-blur: none;
+  color: var(--cc-text);
+}
+@media (min-width: 1024px) {
+  body .cc-panel-host { left: 400px; }
+}
+/* A narrow desktop window: keep the panel on screen rather than letting it run off the right. */
+@media (max-width: 860px) and (min-width: 768px) {
+  body .cc-panel-host { width: calc(100vw - 320px); min-width: 300px; }
+}
+body .cc-panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 36px;
+  background: var(--cc-panel);
+  -webkit-backdrop-filter: blur(42px) saturate(1.7);
+  backdrop-filter: blur(42px) saturate(1.7);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.42);
+  overflow: hidden;
+  outline: none;
+}
+body .cc-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.2px;
+  pointer-events: none;
+  z-index: 3;
+  background: linear-gradient(180deg, var(--cc-rim-top), var(--cc-rim-side) 24%, var(--cc-rim-side) 70%, var(--cc-rim-bottom));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+body .cc-dismiss { position: fixed; inset: 0; z-index: 9499; }
+
+/* ── top bar and status row ───────────────────────────────────────────────────────────── */
+body .cc-top {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 59px;
+  padding: max(env(safe-area-inset-top, 0px), 15px) calc(var(--cc-margin) - 14px) 0;
+}
+body .cc-glyph {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--cc-text);
+  transition: transform 0.15s, opacity 0.15s;
+}
+body .cc-glyph:active { transform: scale(0.9); }
+body .cc-glyph svg { width: 17px; height: 17px; stroke-width: 3; }
+body .cc-status {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 24px;
+  margin-top: 15px;
+  padding: 0 calc(var(--cc-margin) + 6px);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+body .cc-status > span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+body .cc-status svg { width: 17px; height: 17px; flex-shrink: 0; }
+body .cc-status-avatar {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--cc-disc);
+}
+body .cc-status-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── scrolling pages ──────────────────────────────────────────────────────────────────── */
+body .cc-scroll {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y proximity;
+  scrollbar-width: none;
+  /* The pages are as tall as this box (`100cqh`), so each opens as one whole screen, exactly
+     like the reference, with nothing of the next page peeking in below. */
+  container-type: size;
+}
+body .cc-scroll::-webkit-scrollbar { display: none; }
+body .cc-page {
+  scroll-snap-align: start;
+  min-height: 100cqh;
+  padding: 28px var(--cc-margin) 40px;
+  /* The width the grid is drawn from; see --cc-cell below. */
+  container-type: inline-size;
+}
+body .cc-grid {
+  --cc-cell: calc((100cqw - 3 * var(--cc-gap)) / 4);
+  --cc-pad: calc(var(--cc-cell) * 0.205);
+  --cc-disc-size: calc(var(--cc-cell) * 0.59);
+  --cc-radius: calc(var(--cc-cell) * 0.39);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: var(--cc-cell);
+  grid-auto-flow: row dense;
+  gap: var(--cc-gap);
+}
+
+/* ── the page pager on the right edge (the reference's heart / note / antenna) ────────── */
+body .cc-pager {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  right: 0;
+  width: var(--cc-margin);
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  pointer-events: none;
+}
+body .cc-pager button {
+  pointer-events: auto;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--cc-pager-dim);
+  transition: color 0.2s, transform 0.15s;
+}
+body .cc-pager button[aria-current="true"] { color: var(--cc-text); }
+body .cc-pager button:active { transform: scale(0.9); }
+body .cc-pager svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+body .cc-pager button[aria-current="true"] svg { stroke-width: 2.4; }
+body .cc-pager button[aria-current="true"][data-solid] svg { fill: currentColor; }
+
+/* ── glass ────────────────────────────────────────────────────────────────────────────── */
+body .cc-glass {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  background-color: var(--cc-glass);
+  -webkit-backdrop-filter: var(--cc-blur);
+  backdrop-filter: var(--cc-blur);
+  color: var(--cc-text);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.18s;
+}
+/* The rim: bright along the top edge, cool along the bottom, faint at the sides — the edge
+   light the reference's glass catches. A gradient ring made with a mask, so the fill stays clear. */
+body .cc-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.2px;
+  pointer-events: none;
+  background: linear-gradient(180deg, var(--cc-rim-top) 0%, var(--cc-rim-side) 24%, var(--cc-rim-side) 70%, var(--cc-rim-bottom) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+/* A soft sheen from the top-left, under the content. */
+body .cc-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(130% 95% at 16% -12%, var(--cc-sheen), transparent 58%);
+}
+body .cc-glass:hover { background-color: var(--cc-glass-hover); }
+body .cc-glass:active { transform: scale(0.965); }
+body .cc-glass:focus-visible { outline: 2px solid var(--cc-accent); outline-offset: 3px; }
+/* The current page: the reference's "on" tiles are a flat, darker fill. */
+body .cc-glass.cc-on { background-color: var(--cc-solid); }
+body .cc-glass.cc-round.cc-on { background-color: var(--cc-accent); color: #fff; }
+body .cc-glass.cc-quiet { color: var(--cc-text-dim); }
+
+/* ── tile shapes ──────────────────────────────────────────────────────────────────────── */
+body .cc-square {
+  grid-column: span 2;
+  grid-row: span 2;
+  border-radius: var(--cc-radius);
+  padding: var(--cc-pad);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  text-align: left;
+}
+body .cc-pill {
+  grid-column: span 4;
+  border-radius: 999px;
+  padding: 0 var(--cc-pad);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--cc-cell) * 0.13);
+  text-align: left;
+}
+body .cc-pill--half {
+  grid-column: span 2;
+  /* Half a row leaves ~55–66pt for words: tighter padding, and a size that follows the menu's width, so a
+     word like "Créditos" fits whole instead of breaking mid-word on a 320px phone. */
+  padding-right: calc(var(--cc-pad) * 0.6);
+  gap: calc(var(--cc-cell) * 0.1);
+}
+body .cc-pill--half .cc-title { font-size: clamp(13px, 4.7cqw, 15px); overflow-wrap: break-word; hyphens: manual; }
+body .cc-round {
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+}
+body .cc-round svg { width: calc(var(--cc-cell) * 0.4); height: calc(var(--cc-cell) * 0.4); }
+body .cc-cluster {
+  grid-column: span 2;
+  grid-row: span 2;
+  border-radius: var(--cc-radius);
+  padding: var(--cc-pad);
+  display: grid;
+  grid-template: 1fr 1fr / 1fr 1fr;
+  gap: calc(var(--cc-cell) * 0.22);
+}
+
+/* the icon disc, in tiles and pills */
+body .cc-disc {
+  position: relative;
+  flex-shrink: 0;
+  width: var(--cc-disc-size);
+  height: var(--cc-disc-size);
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--cc-disc);
+  color: var(--cc-text);
+}
+body .cc-disc svg { width: 47%; height: 47%; }
+body .cc-on .cc-disc { background: var(--cc-accent); color: #fff; }
+body .cc-dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  background: var(--cc-accent);
+  border: 2px solid rgba(40, 40, 43, 0.92);
+}
+:root[data-theme="light"] body .cc-dot { border-color: #fff; }
+
+/* the words */
+body .cc-text { min-width: 0; padding-left: 4px; display: flex; flex-direction: column; gap: 2px; }
+body .cc-square .cc-text { padding-left: 4px; padding-bottom: calc(var(--cc-cell) * 0.04); width: 100%; }
+body .cc-title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+body .cc-sub {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--cc-text-dim);
+}
+body .cc-chev { width: 14px; height: 14px; flex-shrink: 0; color: var(--cc-text-dim); }
+body .cc-pill > .cc-chev { margin-left: auto; margin-right: 2px; }
+body .cc-pill--half .cc-title { -webkit-line-clamp: 2; }
+
+/* the cluster's buttons */
+body .cc-big,
+body .cc-mini {
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--cc-disc);
+  color: var(--cc-text);
+  position: relative;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s, background-color 0.15s;
+}
+body .cc-big { aspect-ratio: 1; }
+body .cc-big svg { width: 42%; height: 42%; }
+body .cc-mini svg { width: 52%; height: 52%; }
+body .cc-big:hover,
+body .cc-mini:hover { background: color-mix(in srgb, var(--cc-disc), var(--cc-text) 14%); }
+body .cc-big:active,
+body .cc-mini:active { transform: scale(0.9); }
+body .cc-big:focus-visible,
+body .cc-mini:focus-visible { outline: 2px solid var(--cc-accent); outline-offset: 2px; }
+body .cc-big.cc-on,
+body .cc-mini.cc-on { background: var(--cc-accent); color: #fff; }
+body .cc-mini-grid {
+  display: grid;
+  grid-template: 1fr 1fr / 1fr 1fr;
+  gap: calc(var(--cc-cell) * 0.08);
+  align-self: stretch;
+  justify-self: stretch;
+}
+body .cc-big .cc-dot { top: 4%; right: 4%; }
+
+/* the tall pills: the reference's sliders */
+body .cc-tall {
+  grid-row: span 2;
+  border-radius: 999px;
+  overflow: hidden;
+  /* Its own track colour, not the tile fill: in light mode both were near-white and the level
+     could not be read at all. */
+  background-color: var(--cc-track);
+  display: block;
+  padding: 0;
+}
+body .cc-tall-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--cc-level, 0.4) * 100%);
+  background: var(--cc-meter);
+  z-index: -1;
+  transition: height 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+body .cc-tall-icon {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--cc-cell) * 0.44);
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  color: var(--cc-accent);
+}
+body .cc-tall-icon svg { width: calc(var(--cc-cell) * 0.4); height: calc(var(--cc-cell) * 0.4); }
+body .cc-tall.cc-filled .cc-tall-icon { color: var(--cc-meter-ink); }
+body .cc-tall-badge {
+  position: absolute;
+  top: calc(var(--cc-cell) * 0.3);
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--cc-text-dim);
+}
+
+/* opening: the shell scales and rises a little (set in the component); reduced motion just appears */
+@media (prefers-reduced-motion: reduce) {
+  body .cc-glass,
+  body .cc-big,
+  body .cc-mini,
+  body .cc-tall-fill { transition: none; }
+}

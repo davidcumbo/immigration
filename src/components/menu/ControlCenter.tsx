@@ -1,0 +1,345 @@
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
+import { ChevronsUpDown, Languages, LogIn, Plus, Power } from 'lucide-react';
+import { Avatar } from '../Avatar';
+import { cn } from '../../lib/utils';
+import type { CcItem, CcPage, CcTile } from './menuModel';
+import './control-center.css';
+
+/**
+ * The platform menu, drawn like the iOS Control Center the owner supplied: a top bar with a
+ * "+" and a power control, a status line, then pages of glass tiles on a four-column grid
+ * (round buttons, a cluster of round buttons, pills, squares, tall pills) with the page pager
+ * on the right edge. `phone` is a full-screen overlay over a blurred page; `panel` is the same
+ * drawing in a floating glass card, for the desktop rail's "Mais".
+ *
+ * It renders what it is given (menuModel.ts decides the content) and owns only presentation:
+ * the portal, the pager, and the open/close behaviour.
+ */
+
+export interface ControlCenterProps {
+  open: boolean;
+  variant: 'phone' | 'panel';
+  pages: CcPage[];
+  onClose: () => void;
+  user?: { name: string; avatarUrl?: string } | null;
+  /** The "+". Omitted when nobody is signed in, and the corner is left empty. */
+  onCreate?: () => void;
+  /** The power control: sign out when signed in, sign in otherwise. */
+  onPower: () => void;
+  signedIn: boolean;
+  languageCode: string;
+  labels: { menu: string; create: string; signOut: string; signIn: string; brand: string; pages: string };
+  onPrefetch?: (to: string) => void;
+}
+
+interface Ctx {
+  isActive: (to?: string) => boolean;
+  close: () => void;
+  prefetch?: (to: string) => void;
+  scrollToPage: (id: string) => void;
+}
+const CcContext = createContext<Ctx | null>(null);
+const useCc = () => {
+  const ctx = useContext(CcContext);
+  if (!ctx) throw new Error('Control Center tile rendered outside <ControlCenter>');
+  return ctx;
+};
+
+/** One tap target: a route or an action, with the menu closing after it unless it is a toggle. */
+function Target({ item, className, children, iconOnly }: { item: CcItem; className: string; children: React.ReactNode; iconOnly?: boolean }) {
+  const cc = useCc();
+  const active = cc.isActive(item.to);
+  const done = () => { if (!item.keepOpen) cc.close(); };
+  // A control with no visible words is named and given a tooltip; one with words is named by them.
+  const naming = iconOnly ? { 'aria-label': item.label, title: item.label } : {};
+  if (item.to) {
+    const to = item.to;
+    return (
+      <Link
+        to={to}
+        className={className}
+        aria-current={active ? 'page' : undefined}
+        onClick={done}
+        onMouseEnter={() => cc.prefetch?.(to)}
+        onFocus={() => cc.prefetch?.(to)}
+        onTouchStart={() => cc.prefetch?.(to)}
+        {...naming}
+      >
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <button type="button" className={className} onClick={() => { item.onClick?.(); done(); }} {...naming}>
+      {children}
+    </button>
+  );
+}
+
+function Disc({ item }: { item: CcItem }) {
+  const Icon = item.icon;
+  return (
+    <span className="cc-disc">
+      <Icon aria-hidden="true" />
+      {item.dot && <span className="cc-dot" aria-hidden="true" />}
+    </span>
+  );
+}
+
+function Words({ item, chevrons }: { item: CcItem; chevrons?: boolean }) {
+  return (
+    <span className="cc-text">
+      <span className="cc-title">{item.label}</span>
+      {item.subtitle && (
+        <span className="cc-sub">
+          {item.subtitle}
+          {chevrons && <ChevronsUpDown className="cc-chev" aria-hidden="true" />}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function ItemTile({ tile }: { tile: Extract<CcTile, { kind: 'pill' | 'pill2' | 'square' | 'round' }> }) {
+  const cc = useCc();
+  const active = cc.isActive(tile.to);
+  const shape =
+    tile.kind === 'square' ? 'cc-square' : tile.kind === 'round' ? 'cc-round' : cn('cc-pill', tile.kind === 'pill2' && 'cc-pill--half');
+  const className = cn('cc-glass', shape, active && 'cc-on', tile.quiet && 'cc-quiet');
+
+  if (tile.kind === 'round') {
+    const Icon = tile.icon;
+    return (
+      <Target item={tile} className={className} iconOnly>
+        <Icon aria-hidden="true" />
+        {tile.dot && <span className="cc-dot" aria-hidden="true" />}
+      </Target>
+    );
+  }
+  return (
+    <Target item={tile} className={className}>
+      <Disc item={tile} />
+      <Words item={tile} chevrons={tile.kind === 'square' ? Boolean(tile.chevrons) : false} />
+      {tile.chevrons && tile.kind !== 'square' && <ChevronsUpDown className="cc-chev" aria-hidden="true" />}
+    </Target>
+  );
+}
+
+function ClusterTile({ tile }: { tile: Extract<CcTile, { kind: 'cluster' }> }) {
+  const cc = useCc();
+  const button = (item: CcItem, cls: 'cc-big' | 'cc-mini') => {
+    const Icon = item.icon;
+    return (
+      <Target key={item.id} item={item} iconOnly className={cn(cls, cc.isActive(item.to) && 'cc-on')}>
+        <Icon aria-hidden="true" />
+        {item.dot && <span className="cc-dot" aria-hidden="true" />}
+      </Target>
+    );
+  };
+  return (
+    <div
+      className="cc-glass cc-cluster"
+      role="group"
+      aria-label={tile.label}
+      // As in the reference, the tile's own background opens the detailed page for its group.
+      onClick={(e) => { if (e.target === e.currentTarget && tile.expandTo) cc.scrollToPage(tile.expandTo); }}
+    >
+      {tile.big.map((i) => button(i, 'cc-big'))}
+      <div className="cc-mini-grid">{tile.mini.map((i) => button(i, 'cc-mini'))}</div>
+    </div>
+  );
+}
+
+function TallTile({ tile }: { tile: Extract<CcTile, { kind: 'tall' }> }) {
+  const Icon = tile.icon;
+  return (
+    <button
+      type="button"
+      className={cn('cc-glass cc-tall', tile.fill > 0.33 && 'cc-filled')}
+      style={{ ['--cc-level' as string]: tile.fill }}
+      aria-label={tile.label}
+      title={tile.label}
+      onClick={tile.onClick}
+    >
+      <span className="cc-tall-fill" aria-hidden="true" />
+      {tile.badge && <span className="cc-tall-badge" aria-hidden="true">{tile.badge}</span>}
+      <span className="cc-tall-icon"><Icon aria-hidden="true" /></span>
+    </button>
+  );
+}
+
+function renderTile(tile: CcTile) {
+  switch (tile.kind) {
+    case 'cluster': return <ClusterTile key={tile.id} tile={tile} />;
+    case 'tall': return <TallTile key={tile.id} tile={tile} />;
+    default: return <ItemTile key={tile.id} tile={tile} />;
+  }
+}
+
+function Content(props: ControlCenterProps) {
+  const { pages, onClose, user, onCreate, onPower, signedIn, languageCode, labels, variant } = props;
+  const { pathname, search } = useLocation();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [activePage, setActivePage] = useState(pages[0]?.id);
+
+  const isActive = useCallback((to?: string) => {
+    if (!to) return false;
+    const [path, query] = to.split('?');
+    return query ? path === pathname && `?${query}` === search : path === pathname;
+  }, [pathname, search]);
+
+  const scrollToPage = useCallback((id: string) => {
+    scrollRef.current?.querySelector(`[data-page="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
+
+  // Which page is in the middle of the screen: the pager lights its icon.
+  const ids = pages.map((p) => p.id).join(',');
+  useEffect(() => {
+    const root = scrollRef.current;
+    if (!root || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => { for (const e of entries) if (e.isIntersecting) setActivePage((e.target as HTMLElement).dataset.page); },
+      { root, rootMargin: '-50% 0px -49.5% 0px', threshold: 0 },
+    );
+    root.querySelectorAll('[data-page]').forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [ids]);
+
+  const PowerIcon = signedIn ? Power : LogIn;
+  const ctx: Ctx = { isActive, close: onClose, prefetch: props.onPrefetch, scrollToPage };
+
+  // On the phone the empty space around the tiles dismisses the menu, as in the reference.
+  const dismissOnEmpty = (e: React.MouseEvent) => {
+    if (variant !== 'phone') return;
+    if (!(e.target as HTMLElement).closest('.cc-glass, .cc-glyph, .cc-pager button, .cc-status')) onClose();
+  };
+
+  return (
+    <CcContext.Provider value={ctx}>
+      <div className="cc-top">
+        {onCreate ? (
+          <button type="button" className="cc-glyph" aria-label={labels.create} onClick={() => { onCreate(); onClose(); }}>
+            <Plus aria-hidden="true" />
+          </button>
+        ) : <span className="cc-glyph" aria-hidden="true" />}
+        <button type="button" className="cc-glyph" aria-label={signedIn ? labels.signOut : labels.signIn} onClick={() => { onPower(); onClose(); }}>
+          <PowerIcon aria-hidden="true" />
+        </button>
+      </div>
+
+      <div className="cc-status">
+        <span>
+          {user ? (
+            <>
+              <span className="cc-status-avatar"><Avatar src={user.avatarUrl} className="w-full h-full" /></span>
+              <span className="cc-status-name">{user.name}</span>
+            </>
+          ) : (
+            <span className="cc-status-name">{labels.brand}</span>
+          )}
+        </span>
+        <span aria-hidden="true"><Languages />{languageCode}</span>
+      </div>
+
+      <div ref={scrollRef} className="cc-scroll" onClick={dismissOnEmpty}>
+        {pages.map((page) => (
+          <section key={page.id} data-page={page.id} className="cc-page" aria-label={page.label}>
+            <div className="cc-grid">{page.tiles.map(renderTile)}</div>
+          </section>
+        ))}
+      </div>
+
+      <nav className="cc-pager" aria-label={labels.pages}>
+        {pages.map((page) => {
+          const Icon = page.icon;
+          return (
+            <button
+              key={page.id}
+              type="button"
+              aria-label={page.label}
+              title={page.label}
+              aria-current={activePage === page.id}
+              data-solid={page.solid ? 'true' : undefined}
+              onClick={() => scrollToPage(page.id)}
+            >
+              <Icon aria-hidden="true" />
+            </button>
+          );
+        })}
+      </nav>
+    </CcContext.Provider>
+  );
+}
+
+function Menu(props: ControlCenterProps) {
+  const { variant, onClose, labels } = props;
+  const shellRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    shellRef.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    // The page behind must not scroll under a full-screen menu.
+    const prevOverflow = document.body.style.overflow;
+    if (variant === 'phone') document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [onClose, variant]);
+
+  // Transform only, never opacity: an ancestor with opacity < 1 (or a filter) would become the
+  // glass tiles' backdrop root and they would stop blurring the page behind them.
+  const spring = { type: 'spring' as const, damping: 27, stiffness: 320 };
+
+  if (variant === 'panel') {
+    return (
+      <>
+        <div className="cc-dismiss" onClick={onClose} />
+        <motion.div
+          className="cc-panel-host"
+          initial={{ x: -18, scale: 0.98 }}
+          animate={{ x: 0, scale: 1 }}
+          exit={{ x: -12, scale: 0.985 }}
+          transition={spring}
+        >
+          <div ref={shellRef} className="cc-panel" role="dialog" aria-label={labels.menu} tabIndex={-1}>
+            <Content {...props} />
+          </div>
+        </motion.div>
+      </>
+    );
+  }
+
+  return (
+    <div className="cc-overlay" role="dialog" aria-modal="true" aria-label={labels.menu}>
+      <motion.div
+        className="cc-scrim"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.22 }}
+        onClick={onClose}
+      />
+      <motion.div
+        ref={shellRef}
+        className="cc-shell"
+        tabIndex={-1}
+        initial={{ scale: 0.94, y: 16 }}
+        animate={{ scale: 1, y: 0 }}
+        exit={{ scale: 0.96, y: 8 }}
+        transition={spring}
+      >
+        <Content {...props} />
+      </motion.div>
+    </div>
+  );
+}
+
+export function ControlCenter(props: ControlCenterProps) {
+  if (typeof document === 'undefined') return null;
+  return createPortal(<AnimatePresence>{props.open && <Menu key={props.variant} {...props} />}</AnimatePresence>, document.body);
+}

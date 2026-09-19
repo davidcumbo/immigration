@@ -1,12 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { openSafeExternalUrl } from '../lib/safeUrl';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowLeft, GraduationCap, Languages, MapPin, MapPinned, X, Plane, Shield, Calendar, Building2, Pin, Briefcase, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, UserCog, Star, Zap, Edit3, Clapperboard } from 'lucide-react';
+import { Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, ArrowLeft, GraduationCap, MapPin, MapPinned, X, Plane, Shield, Calendar, Building2, Pin, Briefcase, Send, Wrench, Award, Info, TrendingUp, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Zap, Edit3, Clapperboard } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { Session } from '@supabase/supabase-js';
-import { useLanguage, Language } from '../lib/LanguageContext';
+import { useLanguage, Language, SUPPORTED_LANGUAGES } from '../lib/LanguageContext';
+import { useTheme } from '../lib/ThemeContext';
+import { ControlCenter } from './menu/ControlCenter';
+import { buildMenuPages } from './menu/menuModel';
+import { useIsPhone } from './menu/useIsPhone';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
 import { useUnreadCounts } from '../hooks/useUnreadCounts';
@@ -617,7 +621,9 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
   const [eduSectionExpanded, setEduSectionExpanded] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [datingParticipating, setDatingParticipating] = useState<boolean | null>(null);
-  const { t, language } = useLanguage();
+  const { t, language, setLanguage } = useLanguage();
+  const { theme, setTheme } = useTheme();
+  const isPhone = useIsPhone();
   const { addToast } = useToast();
   const navigate = useNavigate();
 
@@ -630,18 +636,6 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
       document.body.removeAttribute('data-mobile-menu-open');
     };
   }, [isOpen]);
-
-  const eduCategories = [
-    { id: 'infantil', label: t('eduInfantil'), icon: Baby },
-    { id: 'primaria', label: t('eduPrimaria'), icon: Book },
-    { id: 'secundaria', label: t('eduSecundaria'), icon: BookOpen },
-    { id: 'tecnico', label: t('eduTecnico'), icon: Wrench },
-    { id: 'superior', label: t('eduSuperior'), icon: GraduationCap },
-    { id: 'linguas', label: t('eduLinguas'), icon: Languages },
-    { id: 'especializada', label: t('eduEspecializada'), icon: Award },
-    { id: 'especial', label: t('eduEspecial'), icon: Heart },
-    { id: 'adultos', label: t('eduAdultos'), icon: Users },
-  ];
 
   useEffect(() => {
     if (session) {
@@ -746,89 +740,65 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
     if (onClose) onClose();
   }, [location.pathname]);
 
-  // Shared item data for the "More" sections. Mobile renders these inline in the
-  // drawer (one single menu); desktop renders them in the side flyout. Keeping
-  // the data in one place is what stops the two surfaces from drifting apart.
-  type MoreItem = { icon: any; label: string; path?: string; onClick?: () => void; isNew?: boolean; color: string; count?: boolean };
+  // What the menu contains is data (menu/menuModel.ts), drawn by <ControlCenter> — one component,
+  // two shells: a full-screen overlay on a phone, a floating panel beside the desktop rail.
+  const langs = SUPPORTED_LANGUAGES as readonly string[];
+  const menuPages = buildMenuPages({
+    t,
+    language,
+    signedIn: Boolean(session),
+    isAdmin: authProfile?.role === 'admin' || profile?.role === 'admin',
+    isWorker: Boolean(worker),
+    datingParticipating: Boolean(datingParticipating),
+    hasNewMessages,
+    hasNewNotifications,
+    handle: authProfile?.username || profile?.username,
+    theme,
+    languageCode: language.toUpperCase(),
+    languageIndex: Math.max(0, langs.indexOf(language)),
+    languageCount: langs.length,
+    eduExpanded: eduSectionExpanded,
+    onSupport: () => setShowSupportModal(true),
+    onSignOut: () => { signOut(); },
+    onToggleTheme: () => setTheme(theme === 'dark' ? 'light' : 'dark'),
+    onCycleLanguage: () => setLanguage(langs[(langs.indexOf(language) + 1) % langs.length] as Language),
+    onToggleEducation: () => setEduSectionExpanded((open) => !open),
+  });
 
-  const connectionItems: MoreItem[] = [
-    ...(datingParticipating
-      ? [{ icon: Heart, label: t('relationships') || 'Namoro & Amizade', path: '/relationships', isNew: true, color: 'text-accent group-hover:text-foreground' }]
-      : []),
-    { icon: MessageSquare, label: t('messages') || 'Mensagens', path: '/messages', count: hasNewMessages, color: 'text-accent group-hover:text-foreground' },
-    { icon: Bell, label: t('notifications') || 'Notificações', path: '/notifications', count: hasNewNotifications, color: 'text-accent group-hover:text-foreground' },
-  ];
-
-  const shortcutItems: MoreItem[] = [
-    { icon: Home, label: t('inicio') || 'Página Inicial', path: '/', color: 'text-accent group-hover:text-foreground' },
-    { icon: Users, label: t('community') || 'Comunidades', path: '/community', color: 'text-accent group-hover:text-foreground' },
-    { icon: Search, label: t('popular') || 'Explorar', path: '/popular', color: 'text-accent group-hover:text-foreground' },
-    { icon: Clapperboard, label: t('shorts') || 'Shorts', path: '/shorts', color: 'text-accent group-hover:text-foreground' },
-    { icon: Globe, label: t('destinations') || 'Destinos', path: '/countries', color: 'text-accent group-hover:text-foreground' },
-    { icon: BookOpen, label: t('blog') || 'Blog', path: '/blog', color: 'text-accent group-hover:text-foreground' },
-    { icon: Star, label: t('scholarships') || 'Bolsas de Estudo', path: '/statistics', color: 'text-accent group-hover:text-foreground' },
-    { icon: Calendar, label: t('myReservations') || 'Minhas Reservas', path: '/reservations', color: 'text-accent group-hover:text-foreground' },
-  ];
-
-  const utilityItems: MoreItem[] = [
-    { icon: User, label: t('profile') || 'Perfil', path: '/profile', color: 'text-muted-foreground group-hover:text-foreground' },
-    { icon: Sparkles, label: t('aiCredits'), path: '/credits', color: 'text-muted-foreground group-hover:text-foreground' },
-    { icon: Settings, label: t('accountSettings') || 'Configurações', path: '/settings', color: 'text-muted-foreground group-hover:text-foreground' },
-    { icon: HelpCircle, label: t('support') || 'Suporte', onClick: () => setShowSupportModal(true), color: 'text-muted-foreground group-hover:text-foreground' },
-  ];
-
-  const closeAll = () => {
-    setIsMoreOpen(false);
-    if (onClose) onClose();
+  // The menu's "+" is the same create action as the Feed bar's own "+": go Home and open it there.
+  // The flag covers the Feed not being mounted yet when the event fires.
+  const openCreate = () => {
+    sessionStorage.setItem('open_create_menu', '1');
+    if (location.pathname !== '/') navigate('/');
+    window.dispatchEvent(new Event('open_create_menu'));
   };
 
-  /** One tile in the mobile menu grid — same shape as the main nav tiles. */
-  const MobileTile = ({ item }: { item: MoreItem }) => {
-    const isActive = item.path ? location.pathname === item.path : false;
-    const Icon = item.icon;
-    const cls = cn(
-      "group relative flex flex-col items-center justify-center text-center gap-2 p-4 min-h-[104px] rounded-sm border bg-surface transition-all",
-      isActive ? "border-accent bg-accent/10" : "border-border hover:bg-surface-2"
-    );
-    const inner = (
-      <>
-        <div className="relative">
-          <Icon size={24} className={cn("shrink-0", item.color)} />
-          {item.count && (
-            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-accent rounded-full animate-pulse border border-surface" />
-          )}
-        </div>
-        <span className="text-sm font-semibold text-foreground truncate max-w-full">{item.label}</span>
-        {item.isNew && (
-          <span className="text-xs font-semibold px-1.5 py-0.5 bg-accent text-accent-foreground rounded-sm">
-            {language === 'pt' ? 'NOVO' : 'NEW'}
-          </span>
-        )}
-      </>
-    );
-    return item.path ? (
-      <Link to={item.path} onClick={closeAll} className={cls}>{inner}</Link>
-    ) : (
-      <button onClick={() => { item.onClick?.(); closeAll(); }} className={cn(cls, "w-full")}>{inner}</button>
-    );
+  const controlCenterProps = {
+    pages: menuPages,
+    user: session
+      ? { name: profile?.display_name || authProfile?.username || profile?.username || 'User', avatarUrl: profile?.avatar_url }
+      : null,
+    onCreate: session ? openCreate : undefined,
+    onPower: () => { if (session) signOut(); else navigate('/auth'); },
+    signedIn: Boolean(session),
+    languageCode: language.toUpperCase(),
+    labels: {
+      menu: t('menu') || 'Menu',
+      create: t('createMenuBtn') || 'Criar',
+      signOut: t('logOut') || 'Sair',
+      signIn: t('signIn') || 'Entrar',
+      brand: 'HIMMIH',
+      pages: t('menu') || 'Menu',
+    },
+    onPrefetch: prefetchRoute,
   };
 
   return (
     <>
-      {isOpen && (
-        <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] md:hidden"
-          onClick={onClose}
-        />
-      )}
-
       <aside className={cn(
         "fixed z-[70] p-0 overflow-y-auto sidebar-scrollbar transition-all duration-300",
-        // Mobile: a full-screen Menu page (native-app style), not a narrow
-        // slide-in drawer — it takes the whole viewport and sits on the page
-        // background so the tiles below read as cards.
-        "max-md:inset-0 max-md:w-full max-md:bg-background",
-        isOpen ? "max-md:translate-x-0" : "max-md:-translate-x-full",
+        // The phone has no rail: its menu is the full-screen <ControlCenter> below.
+        "max-md:hidden",
         // Desktop-only styles. `left` lines the rail up with the navbar's search
         // input rather than the viewport edge: navbar px-4 + the logo block
         // (avatar 32px, and from lg up the "HIMMIH" wordmark) + its gap-4.
@@ -837,42 +807,6 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
         // 32px, matching the header's own new h-8.
         "md:top-8 md:h-[calc(100vh-32px)]"
       )}>
-        <div className="md:hidden">
-          <div className="flex items-center justify-between px-4 pt-4 pb-3">
-            <h2 className="text-xl font-bold tracking-tight text-foreground">
-              {t('menu') || 'Menu'}
-            </h2>
-            <button
-              onClick={onClose}
-              aria-label={t('close') || 'Fechar'}
-              className="w-9 h-9 flex items-center justify-center rounded-sm bg-surface border border-border text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <X size={18} />
-            </button>
-          </div>
-
-          {/* Own profile, up top — the first thing a Menu screen should offer. */}
-          {session && (
-            <Link
-              to="/profile"
-              onClick={onClose}
-              className="mx-4 mb-3 flex items-center gap-3 p-3 bg-surface border border-border rounded-sm hover:bg-surface-2 transition-colors"
-            >
-              <div className="w-11 h-11 rounded-full overflow-hidden border border-border shrink-0">
-                <Avatar src={profile?.avatar_url} className="w-full h-full" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-foreground truncate leading-tight">
-                  {profile?.display_name || authProfile?.username || profile?.username || 'User'}
-                </p>
-                <p className="text-xs font-semibold text-muted-foreground truncate leading-tight mt-0.5">
-                  {t('viewProfile') || 'Ver Perfil'}
-                </p>
-              </div>
-            </Link>
-          )}
-        </div>
-
         {location.pathname === '/admin' ? (
           <div className="py-4 space-y-4">
             <div className="px-4 pb-2 border-b border-border">
@@ -1038,465 +972,14 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
 
             </div>
 
-            {/* Mobile only: everything that lives in the desktop "More" flyout is
-                rendered inline here instead, so the phone has exactly one menu. */}
-            <div className="md:hidden px-4 pb-8 space-y-6">
-              <div>
-                <div className="text-sm font-semibold text-accent mb-2">
-                  {t('connectionsAndMessages') || 'Conexões & Mensagens'}
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {connectionItems.map((item) => <MobileTile key={item.label} item={item} />)}
-                </div>
-              </div>
-
-              <div>
-                <div className="text-sm font-semibold text-accent mb-2">
-                  {t('generalShortcuts') || 'Atalhos Gerais'}
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {shortcutItems.map((item) => <MobileTile key={item.label} item={item} />)}
-                </div>
-              </div>
-
-              <div>
-                <div className="text-sm font-semibold text-accent mb-2">
-                  {t('accountSettings') || 'Conta'}
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {utilityItems.map((item) => <MobileTile key={item.label} item={item} />)}
-                </div>
-              </div>
-
-              {/* Education categories — a list, not a tile: it expands in place. */}
-              <div className="border border-border rounded-sm overflow-hidden bg-surface">
-                <button
-                  onClick={() => setEduSectionExpanded(!eduSectionExpanded)}
-                  className="w-full flex items-center justify-between p-3 text-foreground hover:bg-surface-2 transition-all text-left"
-                >
-                  <div className="flex items-center gap-3">
-                    <GraduationCap size={18} className="text-accent shrink-0" />
-                    {/* Distinct from the "Education" tile above, which opens the
-                        page itself — this one deep-links into each category. */}
-                    <span className="text-sm font-semibold">
-                      {`${t('education') || 'Educação'} — ${t('categories') || 'Categorias'}`}
-                    </span>
-                  </div>
-                  <motion.div animate={{ rotate: eduSectionExpanded ? 180 : 0 }} className="text-muted-foreground shrink-0">
-                    <TrendingDown size={14} />
-                  </motion.div>
-                </button>
-                <AnimatePresence>
-                  {eduSectionExpanded && (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      className="overflow-hidden border-t border-border"
-                    >
-                      <div className="p-2 grid grid-cols-1 gap-1">
-                        {eduCategories.map((cat) => (
-                          <Link
-                            key={cat.id}
-                            to={`/education?category=${cat.id}`}
-                            onClick={closeAll}
-                            className="flex items-center gap-2.5 px-3 py-2 rounded-sm text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-surface-2 transition-all"
-                          >
-                            <cat.icon size={14} className="text-accent/80 shrink-0" />
-                            <span className="truncate">{cat.label}</span>
-                          </Link>
-                        ))}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              {(authProfile?.role === 'admin' || profile?.role === 'admin') && (
-                <Link
-                  to="/admin"
-                  onClick={closeAll}
-                  className="flex items-center gap-2.5 p-3 rounded-sm bg-accent/10 border border-accent/40 hover:bg-accent/20 text-sm font-semibold text-accent transition-all"
-                >
-                  <Shield size={15} className="shrink-0" />
-                  <span>{t('adminPanel') || 'Painel de Administração'}</span>
-                </Link>
-              )}
-
-              {worker && (
-                <Link
-                  to="/admin"
-                  onClick={closeAll}
-                  className="flex items-center gap-2.5 p-3 rounded-sm bg-accent/10 border border-accent/40 hover:bg-accent/20 text-sm font-semibold text-accent transition-all"
-                >
-                  <UserCog size={15} className="shrink-0" />
-                  <span>{t('workerPanelTitle') || 'Painel de Funcionário'}</span>
-                </Link>
-              )}
-
-              {session && (
-                <button
-                  onClick={() => { signOut(); closeAll(); }}
-                  className="w-full flex items-center justify-center gap-2.5 p-3 rounded-sm bg-cta text-cta-foreground text-sm font-semibold hover:opacity-95 transition-all"
-                >
-                  <LogOut size={15} className="shrink-0" />
-                  <span>{t('logOut') || 'Sair'}</span>
-                </button>
-              )}
-            </div>
           </div>
         )}
       </aside>
 
-      {/* Side flyout panel next to the sidebar */}
-      <AnimatePresence>
-        {isMoreOpen && (
-          <>
-            {/* Desktop click outside backdrop */}
-            <div 
-              className="fixed inset-0 z-[75] hidden md:block" 
-              onClick={() => setIsMoreOpen(false)} 
-            />
-            
-            <motion.div
-              initial={{ opacity: 0, x: -30 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -30 }}
-              transition={{ type: "spring", stiffness: 300, damping: 30 }}
-              className={cn(
-                // Desktop only: the phone renders all of these sections inline in
-                // the drawer instead, so there is exactly one menu on mobile.
-                "hidden md:flex",
-                "fixed z-[80] bg-surface p-6 overflow-y-auto custom-scrollbar flex-col gap-5 text-left",
-                "md:border md:border-border md:rounded-sm md:top-[64px] md:left-[244px] lg:left-[276px] md:w-[340px] md:h-[calc(100vh-96px)]"
-              )}
-            >
-              {/* Flyout Header */}
-              <div className="flex items-center justify-between pb-3 border-b border-border">
-                <div>
-                  <h2 className="text-sm font-semibold text-foreground mb-0.5">
-                    {t('moreResources') || 'Mais Recursos'}
-                  </h2>
-                  <p className="text-sm text-muted-foreground font-semibold opacity-85 mt-1">
-                    {t('accessAllSections') || 'Aceda a todas as secções sem scroll'}
-                  </p>
-                </div>
-                <button
-                  onClick={() => setIsMoreOpen(false)}
-                  className="p-2.5 bg-surface border border-border hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors shrink-0"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-
-              {/* Vertical Layout */}
-              <div className="flex flex-col gap-5">
-
-                {/* Column 1: Conexões & Mensagens */}
-                <div className="space-y-3">
-                  <div className="text-sm font-semibold text-accent pl-1 mb-2">
-                    {t('connectionsAndMessages') || 'Conexões & Mensagens'}
-                  </div>
-                  {/* 2-column tile grid on mobile (icon over label, like a native
-                      app's full-screen Menu); the original single-column row
-                      list is unchanged on desktop. */}
-                  <div className="grid grid-cols-2 gap-2 md:flex md:flex-col md:gap-3">
-                  {connectionItems.map((item) => {
-                    const isActive = item.path ? location.pathname === item.path : false;
-                    const Icon = item.icon;
-
-                    const innerContent = (
-                      <>
-                        <div className="relative flex items-center shrink-0">
-                          <Icon size={22} className={cn("transition-transform group-hover:scale-105 duration-200 shrink-0 md:size-[18px]", item.color)} />
-                          {item.count && (
-                            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-accent rounded-full animate-pulse border border-surface" />
-                          )}
-                        </div>
-                        <span className="text-sm font-semibold text-foreground group-hover:text-foreground truncate">
-                          {item.label}
-                        </span>
-                        {item.isNew && (
-                          <span className="text-xs font-semibold px-1.5 py-0.5 bg-accent text-accent-foreground rounded-sm shrink-0">
-                            {language === 'pt' ? 'NOVO' : 'NEW'}
-                          </span>
-                        )}
-                      </>
-                    );
-
-                    const itemClass = "flex flex-col items-center text-center gap-2 p-3 md:flex-row md:text-left md:gap-3 md:px-3 md:py-2.5 rounded-sm border transition-all group";
-
-                    if (item.onClick) {
-                      return (
-                        <button
-                          key={item.label}
-                          onClick={() => {
-                            item.onClick();
-                            if (onClose) onClose();
-                          }}
-                          className={cn(itemClass, "w-full border-border/20 bg-surface hover:bg-surface-2 hover:border-border text-left")}
-                        >
-                          {innerContent}
-                        </button>
-                      );
-                    }
-
-                    return (
-                      <Link
-                        key={item.label}
-                        to={item.path!}
-                        onClick={() => {
-                          setIsMoreOpen(false);
-                          if (onClose) onClose();
-                        }}
-                        className={cn(
-                          itemClass,
-                          isActive
-                            ? "bg-accent/10 border-accent/30 text-accent"
-                            : "bg-surface border-border/20 hover:bg-surface-2 hover:border-border"
-                        )}
-                      >
-                        {innerContent}
-                      </Link>
-                    );
-                  })}
-                  </div>
-                </div>
-
-                {/* Column 2: Atalhos Gerais */}
-                <div className="space-y-3">
-                  <div className="text-sm font-semibold text-accent pl-1 mb-2">
-                    {t('generalShortcuts') || 'Atalhos Gerais'}
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 md:flex md:flex-col md:gap-3">
-                  {shortcutItems.map((item) => {
-                    const isActive = item.path ? location.pathname === item.path : false;
-                    const Icon = item.icon;
-
-                    const innerContent = (
-                      <>
-                        <Icon size={22} className={cn("transition-transform group-hover:scale-105 duration-200 shrink-0 md:size-[18px]", item.color)} />
-                        <span className="text-sm font-semibold text-foreground group-hover:text-foreground truncate">
-                          {item.label}
-                        </span>
-                      </>
-                    );
-
-                    const itemClass = cn(
-                      "flex flex-col items-center text-center gap-2 p-3 md:flex-row md:text-left md:gap-3 md:px-3 md:py-2.5 rounded-sm border transition-all group",
-                      isActive
-                        ? "bg-accent/10 border-accent/30 text-accent"
-                        : "bg-surface border-border/20 hover:bg-surface-2 hover:border-border"
-                    );
-
-                    if (item.onClick) {
-                      return (
-                        <button
-                          key={item.label}
-                          onClick={() => {
-                            item.onClick();
-                            setIsMoreOpen(false);
-                            if (onClose) onClose();
-                          }}
-                          className={cn(itemClass, "w-full text-left")}
-                        >
-                          {innerContent}
-                        </button>
-                      );
-                    }
-
-                    return (
-                      <Link
-                        key={item.label}
-                        to={item.path!}
-                        onClick={() => {
-                          setIsMoreOpen(false);
-                          if (onClose) onClose();
-                        }}
-                        className={itemClass}
-                      >
-                        {innerContent}
-                      </Link>
-                    );
-                  })}
-                  </div>
-
-                  {/* Education Accordion — spans both mobile grid columns, its
-                      expanding content doesn't fit a single tile. */}
-                  <div className="border border-border rounded-sm overflow-hidden bg-surface-2/10">
-                    <button
-                      onClick={() => setEduSectionExpanded(!eduSectionExpanded)}
-                      className="w-full flex items-center justify-between p-2.5 text-foreground hover:bg-surface-2/40 transition-all text-left group"
-                    >
-                      <div className="flex items-center gap-3">
-                        <GraduationCap size={18} className="text-accent group-hover:text-foreground shrink-0" />
-                        <span className="text-sm font-semibold text-foreground group-hover:text-foreground">
-                          {t('education') || 'Categorias de Ensino'}
-                        </span>
-                      </div>
-                      <motion.div animate={{ rotate: eduSectionExpanded ? 180 : 0 }} className="text-muted-foreground group-hover:text-foreground shrink-0">
-                        <TrendingDown size={14} />
-                      </motion.div>
-                    </button>
-                    <AnimatePresence>
-                      {eduSectionExpanded && (
-                        <motion.div
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: 'auto', opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          className="overflow-hidden bg-surface/60 border-t border-border"
-                        >
-                          <div className="p-2 grid grid-cols-1 gap-1">
-                            {eduCategories.map((cat) => (
-                              <Link
-                                key={cat.id}
-                                to={`/education?category=${cat.id}`}
-                                onClick={() => {
-                                  setIsMoreOpen(false);
-                                  if (onClose) onClose();
-                                }}
-                                className="flex items-center gap-2.5 px-3 py-2 rounded-sm text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-surface-2/40 transition-all"
-                              >
-                                <cat.icon size={14} className="text-accent/80 shrink-0" />
-                                <span className="truncate">{cat.label}</span>
-                              </Link>
-                            ))}
-                            <Link
-                              to="/education"
-                              onClick={() => {
-                                setIsMoreOpen(false);
-                                if (onClose) onClose();
-                              }}
-                              className="flex items-center gap-2.5 px-3 py-2 rounded-sm text-sm font-semibold text-accent hover:bg-surface-2/40 transition-all"
-                            >
-                              <BookOpen size={14} className="shrink-0" />
-                              <span>{t('viewAll') || 'Ver Tudo'}</span>
-                            </Link>
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-
-                </div>
-              </div>
-
-              {/* Footer divider */}
-              <div className="h-[1px] bg-border my-2" />
-
-              {/* Utility / Session control Footer */}
-              <div className="flex flex-col gap-3">
-                <div className="grid grid-cols-2 gap-3">
-                  {(authProfile?.role === 'admin' || profile?.role === 'admin') && (
-                    <Link
-                      to="/admin"
-                      onClick={() => {
-                        setIsMoreOpen(false);
-                        if (onClose) onClose();
-                      }}
-                      className="col-span-2 flex items-center gap-2.5 p-3 rounded-sm bg-accent/10 border border-accent/40 hover:bg-accent/20 text-sm font-semibold text-accent transition-all group"
-                    >
-                      <Shield size={15} className="text-accent shrink-0" />
-                      <span>{t('adminPanel') || 'Painel de Administração'}</span>
-                    </Link>
-                  )}
-                  {worker && (
-                    <Link
-                      to="/admin"
-                      onClick={() => {
-                        setIsMoreOpen(false);
-                        if (onClose) onClose();
-                      }}
-                      className="col-span-2 flex items-center gap-2.5 p-3 rounded-sm bg-accent/10 border border-accent/40 hover:bg-accent/20 text-sm font-semibold text-accent transition-all group"
-                    >
-                      <UserCog size={15} className="text-accent shrink-0" />
-                      <span>{t('workerPanelTitle') || 'Painel de Funcionário'}</span>
-                    </Link>
-                  )}
-                  <Link
-                    to="/profile"
-                    onClick={() => {
-                      setIsMoreOpen(false);
-                      if (onClose) onClose();
-                    }}
-                    className="flex items-center gap-2.5 p-3 rounded-sm bg-surface border border-border hover:bg-surface-2 text-sm font-semibold text-foreground hover:text-foreground transition-all group"
-                  >
-                    <User size={15} className="text-muted-foreground group-hover:text-foreground shrink-0" />
-                    <span>{t('profile') || 'Perfil'}</span>
-                  </Link>
-
-                  <Link
-                    to="/credits"
-                    onClick={() => {
-                      setIsMoreOpen(false);
-                      if (onClose) onClose();
-                    }}
-                    className="flex items-center gap-2.5 p-3 rounded-sm bg-surface border border-border hover:bg-surface-2 text-sm font-semibold text-foreground hover:text-foreground transition-all group"
-                  >
-                    <Sparkles size={15} className="text-muted-foreground group-hover:text-foreground shrink-0" />
-                    <span>{t('aiCredits')}</span>
-                  </Link>
-
-                  <Link
-                    to="/settings"
-                    onClick={() => {
-                      setIsMoreOpen(false);
-                      if (onClose) onClose();
-                    }}
-                    className="flex items-center gap-2.5 p-3 rounded-sm bg-surface border border-border hover:bg-surface-2 text-sm font-semibold text-foreground hover:text-foreground transition-all group"
-                  >
-                    <Settings size={15} className="text-muted-foreground group-hover:text-foreground shrink-0" />
-                    <span>{t('accountSettings') || 'Configurações'}</span>
-                  </Link>
-
-                  <button
-                    onClick={() => {
-                      setShowSupportModal(true);
-                      setIsMoreOpen(false);
-                    }}
-                    className="flex items-center gap-2.5 p-3 rounded-sm bg-surface border border-border hover:bg-surface-2 text-sm font-semibold text-foreground hover:text-foreground transition-all text-left group"
-                  >
-                    <HelpCircle size={15} className="text-muted-foreground group-hover:text-foreground shrink-0" />
-                    <span>{t('support') || 'Suporte'}</span>
-                  </button>
-
-                  {session && (
-                    <button
-                      onClick={() => {
-                        signOut();
-                        setIsMoreOpen(false);
-                        if (onClose) onClose();
-                      }}
-                      className="flex items-center gap-2.5 p-3 rounded-sm bg-cta hover:opacity-95 text-cta-foreground text-sm font-semibold transition-all text-left group"
-                    >
-                      <LogOut size={15} className="text-black group-hover:translate-x-0.5 transition-transform shrink-0" />
-                      <span>{t('logOut') || 'Sair'}</span>
-                    </button>
-                  )}
-                </div>
-
-                {/* Logged in User Profile Badge — desktop only, mobile shows it up top */}
-                {session && profile && (
-                  <div className="hidden md:flex items-center gap-3 p-3 bg-background border border-border rounded-sm mt-1">
-                    <div className="w-8 h-8 rounded-sm overflow-hidden border border-border shrink-0">
-                      <Avatar src={profile?.avatar_url} className="w-full h-full" />
-                    </div>
-                    <div className="min-w-0 flex-1 text-left">
-                      <p className="text-sm font-semibold text-foreground truncate leading-tight">
-                        {profile?.display_name || authProfile?.username || profile?.username || 'User'}
-                      </p>
-                      <p className="text-xs font-medium tracking-wide text-muted-foreground truncate leading-tight mt-1">
-                        @{authProfile?.username || profile?.username || 'user'}
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-
+      {/* The platform menu. A phone opens it from the Navbar / BottomNav menu button; the desktop rail's
+          "Mais" opens the same drawing as a floating panel. */}
+      <ControlCenter open={Boolean(isOpen) && isPhone} variant="phone" onClose={() => onClose?.()} {...controlCenterProps} />
+      <ControlCenter open={isMoreOpen && !isPhone} variant="panel" onClose={() => setIsMoreOpen(false)} {...controlCenterProps} />
 
       {/* Support Modal */}
       <AnimatePresence>

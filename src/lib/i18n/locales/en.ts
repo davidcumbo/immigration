@@ -3051,7 +3051,7 @@ const en: Record<string, string> = {
   "metaDescAbout": "Learn about HIMMIH's mission: to simplify and humanise the immigration process for people worldwide.",
   "metaDescMarket": "Buy and sell products and services within HIMMIH's global immigrant community.",
   "metaDescTurismo": "Discover tourism experiences and travel stories shared by the HIMMIH community.",
-  "himmihPins": "📍 HIMMIH Pins",
+  "himmihPins": "HIMMIH Pins",
   "pinsPageTitle": "HIMMIH Pins",
   "pinsPageSubtitle": "Create geolocated pins and see nearby ones through your camera.",
   "pinsOpenCamera": "Open Camera",

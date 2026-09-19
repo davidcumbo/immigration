@@ -216,6 +216,21 @@ export function Feed() {
   const [showCreatePost, setShowCreatePost] = useState(false);
   const navigate = useNavigate();
 
+  // The platform menu's "+" (menu/ControlCenter) is this bar's own "+": it asks for the same create
+  // menu. Two ways in, because the menu can fire from another route, before this Feed has mounted:
+  // an event for a mounted Feed, and a flag that a Feed mounting afterwards picks up. Only a
+  // signed-in reader has the bar, and the menu only offers the "+" to one.
+  useEffect(() => {
+    if (!session) return;
+    const open = () => {
+      sessionStorage.removeItem('open_create_menu');
+      setIsCreateMenuOpen(true);
+    };
+    if (sessionStorage.getItem('open_create_menu')) open();
+    window.addEventListener('open_create_menu', open);
+    return () => window.removeEventListener('open_create_menu', open);
+  }, [session]);
+
   // Deslizar para o lado SOBRE o rodapé troca de aba, sem ter de chegar à barra
   // de modos lá em cima. Lista circular: com duas abas o gesto é um alternador,
   // por isso nenhum deslize fica sem resposta. O topo é reposto porque o
