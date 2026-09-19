@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, ChevronUp, Eye, Heart, Loader2, MessageCircle, MoreHorizontal, Send, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronUp, Eye, Heart, Loader2, MessageCircle, MoreHorizontal, Plus, Send, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { STORY_VIDEO_FORMAT } from '../lib/storyVideoUpload';
 import { supabase } from '../lib/supabase';
 import { messageApi, describeSocialError } from '../lib/socialApi';
 import { useStoryPlaybackTokens } from '../hooks/useStoryPlaybackTokens';
@@ -27,6 +28,9 @@ const PollResultsModal = React.lazy(() => import('./PollResultsModal').then(m =>
 // carries its own thread-fetching/posting logic that a viewer who never taps the comment
 // field should not have to download.
 const CommentSection = React.lazy(() => import('./CommentSection').then(m => ({ default: m.CommentSection })));
+
+// Only ever mounted from the end-of-tray prompt, after the reader has already picked a file.
+const StoryComposer = React.lazy(() => import('./StoryComposer').then(m => ({ default: m.StoryComposer })));
 
 interface StoryViewer {
   viewer_id: string;
@@ -95,6 +99,12 @@ interface StoryLightboxProps {
   originRect?: DOMRect | null;
   onActiveIdChange: (id: string) => void;
   onClose: () => void;
+  /**
+   * Adds a final slide after the last story that invites the reader to post their own —
+   * for the feed's tray, where reaching the end is a natural moment to. Off for a single
+   * story opened out of context (a DM reply's thumbnail), where it would be a non sequitur.
+   */
+  endPrompt?: boolean;
 }
 
 /**
@@ -236,6 +246,7 @@ export function StoryLightbox({
   originRect,
   onActiveIdChange,
   onClose,
+  endPrompt = false,
 }: StoryLightboxProps) {
   // The list is FROZEN for as long as a story stays open. Callers hand down a list that
   // is recomputed under the reader — a refetch on window focus, a personalised ranking
@@ -433,6 +444,21 @@ export function StoryLightbox({
    * construction: slide height IS viewport height, so exactly one is ever on screen at rest.
    */
   const [slideHeight, setSlideHeight] = useState(0);
+
+  // True while the reader is on the end-of-tray slide (one slot past the last story). The
+  // active STORY does not change when they get there — `activeId` stays on the last one, so
+  // `story` stays valid and the viewer never unmounts — this only records where the scroll
+  // position is. A ref mirrors it for the scroll helpers below, which must read the current
+  // value without being re-created (and re-fired as effect dependencies) every time it flips.
+  const [atEnd, setAtEnd] = useState(false);
+  const atEndRef = useRef(false);
+  atEndRef.current = atEnd;
+  useEffect(() => { if (!story) setAtEnd(false); }, [!!story]);
+
+  // The end prompt hands the composer a file the reader picked before it opened.
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [composerFile, setComposerFile] = useState<File | null>(null);
+
   useEffect(() => {
     const el = scrollElRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
@@ -448,9 +474,9 @@ export function StoryLightbox({
     const el = scrollElRef.current;
     const height = el?.clientHeight ?? 0;
     if (!el || index < 0 || !height) return;
-    const target = index * height;
+    const target = (atEndRef.current ? stories.length : index) * height;
     if (Math.abs(el.scrollTop - target) > 1) el.scrollTop = target;
-  }, [index]);
+  }, [index, stories.length]);
 
   // Whether the index change React is about to render came from the reader's own scrolling.
   // If it did, the effect below MUST leave the scroll alone: the browser is mid-gesture and
@@ -517,30 +543,32 @@ export function StoryLightbox({
   const go = useCallback(
     (dir: number) => {
       const el = scrollElRef.current;
-      if (!el || stories.length < 2 || index < 0) return;
-      const next = index + dir;
-      if (next < 0 || next >= stories.length) return;
+      if (!el || index < 0) return;
+      // The end-of-tray slide is one more slot past the last story, when there is one.
+      const lastSlot = endPrompt ? stories.length : stories.length - 1;
+      const next = (atEndRef.current ? stories.length : index) + dir;
+      if (next < 0 || next > lastSlot) return;
       el.scrollTo({ top: next * el.clientHeight, behavior: 'smooth' });
     },
-    [index, stories.length]
+    [index, stories.length, endPrompt]
   );
 
-  /** What auto-advance calls when a slide's timer (or video) runs out: turn the page. On the
-   *  LAST story it just stops, bar full, and stays put. It used to close the viewer here —
-   *  Instagram-style — but nobody asked for that, and to a reader who stopped on the last
-   *  story to look at it (or who was about to scroll back) a viewer that shuts itself
-   *  after five seconds reads as a bug, not as "you have seen everything". Closing is
-   *  always the reader's own act: the X, Escape, or a tap outside. */
+  /** What auto-advance calls when a slide's timer (or video) runs out: turn the page. Past
+   *  the LAST story it goes on to the end-of-tray prompt when there is one, and otherwise
+   *  just stops, bar full, and stays put. It used to close the viewer here — Instagram-
+   *  style — but nobody asked for that, and to a reader who stopped on the last story to
+   *  look at it (or who was about to scroll back) a viewer that shuts itself after five
+   *  seconds reads as a bug. Closing is always the reader's own act: the X, Escape, or a
+   *  tap outside. (`go` refuses to step past the last slot, so this needs no bounds check.) */
   const advanceOrClose = useCallback(() => {
     if (index < 0) return;
-    if (index + 1 >= stories.length) return;
     go(1);
-  }, [index, stories.length, go]);
+  }, [index, go]);
 
   // Paused for any reason a person is doing something OTHER than reading the current
   // slide: a sheet/menu/dialog is open over it, or they are typing a reply, or the tab
   // isn't even visible.
-  const advancePaused = showMenu || confirmDelete || viewersOpen || !!pollResultsFor || replyFocused || tabHidden || holding || commentsOpen;
+  const advancePaused = showMenu || confirmDelete || viewersOpen || !!pollResultsFor || replyFocused || tabHidden || holding || commentsOpen || atEnd || composerOpen;
 
   const autoAdvanceDurationMs = isTextStory
     ? AUTO_ADVANCE_MS.text
@@ -552,7 +580,10 @@ export function StoryLightbox({
     active: !!story && !isVideoStory,
     durationMs: autoAdvanceDurationMs,
     paused: advancePaused,
-    resetKey: story?.id,
+    // Different on the end slide, so stepping BACK to the last story restarts its timer at
+    // zero instead of resuming from a full bar — which would complete instantly and carry
+    // the reader straight back to the end slide they just left.
+    resetKey: story ? (atEnd ? `${story.id}:end` : story.id) : undefined,
     onComplete: advanceOrClose,
   });
 
@@ -574,6 +605,8 @@ export function StoryLightbox({
   useEffect(() => {
     if (!story) return;
     const onKey = (e: KeyboardEvent) => {
+      // The composer is open over the viewer: its keys are not the viewer's.
+      if (composerOpen) return;
       // The reply box is a real text input now: without this guard, moving the
       // cursor with the arrow keys turns the page underneath whatever is being typed,
       // and Escape closes the whole viewer instead of just losing focus.
@@ -585,7 +618,7 @@ export function StoryLightbox({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [story, go, onClose]);
+  }, [story, go, onClose, composerOpen]);
 
   // One view per story per opening. Still non-blocking — a view counter is not worth
   // interrupting someone's reading over — but no longer SILENT.
@@ -795,6 +828,7 @@ export function StoryLightbox({
               onScroll={(e) => {
                 const el = e.currentTarget;
                 const i = Math.round(el.scrollTop / el.clientHeight);
+                if (endPrompt) setAtEnd(i >= stories.length);
                 const next = stories[i];
                 if (next && next.id !== activeId) {
                   // Flagged so the index effect knows this change came from the reader's
@@ -863,7 +897,7 @@ export function StoryLightbox({
                         playLabel={t('playStoryVideo')}
                         onProgress={slideIsActive ? setVideoProgress : undefined}
                         onEnded={slideIsActive ? advanceOrClose : undefined}
-                        holdPaused={holding}
+                        holdPaused={holding || atEnd}
                       />
                     ) : (
                       <img
@@ -986,6 +1020,50 @@ export function StoryLightbox({
                   </div>
                 );
               })}
+
+              {/* The end-of-tray slide: one more snap position past the last story. Built on
+                  the platform's own primitives (ui-pill, theme tokens) rather than the
+                  viewer's black-on-photo chrome, since there is no photo behind it — the same
+                  picker button the story composer's empty state uses. The photo library
+                  itself can never be listed from a web page (a browser only ever exposes
+                  files the reader chooses, through its own picker), so the button opens that
+                  picker — which on a phone IS the reader's gallery — and the chosen file
+                  goes straight into the composer. */}
+              {endPrompt && (
+                <div
+                  style={slideHeight ? { height: slideHeight } : undefined}
+                  className="relative flex h-full w-full snap-start flex-col items-center justify-center gap-6 bg-background px-6 text-center"
+                >
+                  <button
+                    onClick={onClose}
+                    aria-label={t('close')}
+                    className="absolute right-3 top-3 p-1 text-foreground transition-opacity hover:opacity-70"
+                  >
+                    <X size={20} />
+                  </button>
+                  <div className="flex flex-col items-center gap-1.5">
+                    <h2 className="ui-section-label">{t('storyEndTitle')}</h2>
+                    <p className="text-sm font-semibold text-muted-foreground">{t('storyEndSubtitle')}</p>
+                  </div>
+                  <label className="ui-pill ui-pill--primary ui-pill--keep-label w-full max-w-xs cursor-pointer">
+                    <Plus size={13} />
+                    <span>{t('selectPhotoOrVideo')}</span>
+                    <input
+                      type="file"
+                      accept={STORY_VIDEO_FORMAT.acceptAttributeWithImages}
+                      className="hidden"
+                      onChange={(e) => {
+                        const picked = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!picked) return;
+                        setComposerFile(picked);
+                        setComposerOpen(true);
+                      }}
+                    />
+                  </label>
+                  <p className="text-xs font-semibold text-muted-foreground">{t('storyEndPrivacy')}</p>
+                </div>
+              )}
             </div>
 
             {/* Arrows are siblings of the scroll list, not inside it: a navigation control
@@ -1027,7 +1105,7 @@ export function StoryLightbox({
                   else's — and a changed card height is exactly what leaves `scrollTop`
                   pointing between two slides (see the ResizeObserver above). */}
               <div className="flex h-16 items-center">
-              {isOwner ? (
+              {atEnd ? null : isOwner ? (
                 <button
                   onClick={() => setViewersOpen(true)}
                   onPointerDown={onViewersPointerDown}
@@ -1342,6 +1420,25 @@ export function StoryLightbox({
   return (
     <>
       {createPortal(body, document.body)}
+      {/* Portalled AFTER the viewer, into its own stacking context above it. The composer
+          brings its own `fixed z-[100]` overlay — the same layer as this viewer — and two
+          equal z-indexes fall back to DOM order, so mounting it in place (inside whatever
+          the caller is) would slide it UNDER the viewer it was opened from. */}
+      {composerOpen && createPortal(
+        <div className="relative z-[110]">
+          <React.Suspense fallback={null}>
+            <StoryComposer
+              open
+              initialFile={composerFile}
+              onClose={() => { setComposerOpen(false); setComposerFile(null); }}
+              // Posting is the whole point of the prompt: leave the tray behind and let the
+              // feed's own story strip (invalidated by the composer) show the new one.
+              onPosted={onClose}
+            />
+          </React.Suspense>
+        </div>,
+        document.body,
+      )}
       {userActionsTarget && (
         <UserActionMenu
           userId={userActionsTarget.user_id}

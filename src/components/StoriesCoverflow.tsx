@@ -329,6 +329,7 @@ export function StoriesCoverflow() {
         activeId={openId}
         originRect={originRect}
         onActiveIdChange={showStory}
+        endPrompt
         onClose={() => setOpenId(null)}
       />
 

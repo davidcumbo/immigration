@@ -173,6 +173,7 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
         activeId={openId}
         originRect={originRect}
         onActiveIdChange={setOpenId}
+        endPrompt
         onClose={() => setOpenId(null)}
       />
     </div>

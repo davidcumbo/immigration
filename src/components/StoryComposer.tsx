@@ -29,6 +29,8 @@ import { useLanguage } from '../lib/LanguageContext';
 interface StoryComposerProps {
   open: boolean;
   onClose: () => void;
+  /** A file the caller already had the user pick; loaded as soon as the composer opens. */
+  initialFile?: File | null;
   /** Fires after the story is stored, before the composer closes itself. */
   onPosted?: () => void;
   /**
@@ -61,7 +63,7 @@ interface StoryComposerProps {
  * `media_type` is 'video'; `media_url` still holds a poster image, so every surface that
  * just renders a thumbnail keeps working untouched.
  */
-export function StoryComposer({ open, onClose, onPosted, onError }: StoryComposerProps) {
+export function StoryComposer({ open, onClose, onPosted, onError, initialFile }: StoryComposerProps) {
   const { t } = useLanguage();
   const queryClient = useQueryClient();
   const [media, setMedia] = useState<string | null>(null);
@@ -270,11 +272,14 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
     },
   });
 
-  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const picked = e.target.files?.[0];
     e.target.value = '';
     if (!picked) return;
+    acceptFile(picked);
+  };
 
+  const acceptFile = (picked: File) => {
     setError(null);
     // A different file is a different story. Without a fresh key, picking a second video
     // after a failed attempt would RESUME the first one's upload session and publish the
@@ -309,6 +314,14 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
     reader.onloadend = () => setMedia(reader.result as string);
     reader.readAsDataURL(picked);
   };
+
+  // A file chosen BEFORE the composer opened (the story viewer's end-of-tray prompt picks
+  // the file first, then opens the composer already holding it) goes through exactly the
+  // same validation as one picked inside it.
+  useEffect(() => {
+    if (open && initialFile) acceptFile(initialFile);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialFile]);
 
   const busy = uploadMutation.isPending;
   const percent = progress ? Math.round(progress.progress * 100) : 0;
