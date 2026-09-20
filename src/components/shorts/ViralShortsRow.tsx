@@ -165,7 +165,7 @@ export function ViralShortsRow({ enabled, onSelect, className }: ViralShortsRowP
             ? Array.from({ length: 4 }, (_, i) => (
                 <div
                   key={`skeleton-${i}`}
-                  className="ui-card ui-card--flush h-[120px] w-[78px] flex-shrink-0 animate-pulse bg-surface-2 sm:h-[236px] sm:w-[154px]"
+                  className="ui-card ui-card--flush h-[166px] w-[108px] flex-shrink-0 animate-pulse bg-surface-2 sm:h-[236px] sm:w-[154px]"
                 />
               ))
             : shorts.map((short) => {
@@ -184,9 +184,9 @@ export function ViralShortsRow({ enabled, onSelect, className }: ViralShortsRowP
                       onSelect(short, tokens[short.id]);
                     }}
                     aria-label={short.page_name ?? t('viralShortsTitle')}
-                    // Mobile-only size cut (owner's request, "diminua mesmo muito"):
-                    // 142x218 -> 78x120, same aspect ratio. sm: (desktop) is untouched.
-                    className="ui-card ui-card--flush group/item relative block h-[120px] w-[78px] flex-shrink-0 cursor-pointer snap-start transition-colors hover:border-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent sm:h-[236px] sm:w-[154px]"
+                    // Mobile is large enough to read while still showing roughly three
+                    // discoveries per row. The sm: desktop dimensions stay untouched.
+                    className="ui-card ui-card--flush group/item relative block h-[166px] w-[108px] flex-shrink-0 cursor-pointer snap-start transition-colors hover:border-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent sm:h-[236px] sm:w-[154px]"
                   >
                     {posterUrl ? (
                       <img
