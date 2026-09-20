@@ -832,10 +832,10 @@ const PostCardImpl: React.FC<{
       )}
 
         <div className="mx-auto mb-0.5 flex w-fit max-w-full items-center justify-center gap-2 px-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="relative shrink-0">
+          <div className="flex h-6 min-w-0 items-center gap-2">
+            <div className="relative h-6 w-6 shrink-0 self-center">
               <div
-                className="w-6 h-6 rounded-full overflow-hidden border border-border cursor-pointer bg-surface-2"
+                className="h-6 w-6 overflow-hidden rounded-full border border-border bg-surface-2 cursor-pointer"
                 onClick={handleAuthorClick}
               >
                 <Avatar
@@ -850,9 +850,9 @@ const PostCardImpl: React.FC<{
                 </div>
               )}
             </div>
-            <div className="min-w-0 flex items-center gap-1.5">
+            <div className="flex h-6 min-w-0 items-center gap-1.5 leading-none">
               <span
-                className="text-[15px] font-semibold text-foreground hover:underline cursor-pointer truncate"
+                className="inline-flex h-6 items-center truncate text-[15px] font-semibold leading-none text-foreground cursor-pointer hover:underline"
                 onClick={handleAuthorClick}
               >
                 {post.author.name}
