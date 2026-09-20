@@ -8,6 +8,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useNavigate } from 'react-router-dom';
 import { StoryLightbox, type LightboxStory } from './StoryLightbox';
 import { CommentSection } from './CommentSection';
+import { recordRecEvent } from '../lib/recommendations/signals';
 
 interface TurismoPost {
   id: string;
@@ -79,22 +80,40 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
     }
   };
 
-  const handleReaction = async (postId: string, e: React.MouseEvent) => {
+  const handleReaction = async (storyPosts: TurismoPost[], e: React.MouseEvent) => {
     e.stopPropagation();
-    
-    if (reactedPosts[postId]) return;
 
-    try {
-      const { error } = await supabase.rpc('increment_turismo_reactions', { post_id: postId });
+    const pendingStories = storyPosts.filter((post) => !reactedPosts[post.id]);
+    if (pendingStories.length === 0) return;
+
+    const results = await Promise.allSettled(pendingStories.map(async (post) => {
+      const { error } = await supabase.rpc('increment_turismo_reactions', { post_id: post.id });
       if (error) throw error;
+      return post;
+    }));
+    const succeeded = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
 
-      setReactedPosts(prev => ({ ...prev, [postId]: true }));
-      setLocalReactions(prev => ({
-        ...prev,
-        [postId]: (prev[postId] || posts.find(p => p.id === postId)?.reactions_count || 0) + 1
-      }));
-    } catch (err) {
-      console.error('Error reacting to turismo post:', err);
+    if (succeeded.length > 0) {
+      setReactedPosts((previous) => {
+        const next = { ...previous };
+        succeeded.forEach((post) => { next[post.id] = true; });
+        return next;
+      });
+      setLocalReactions((previous) => {
+        const next = { ...previous };
+        succeeded.forEach((post) => {
+          next[post.id] = (previous[post.id] ?? post.reactions_count ?? 0) + 1;
+        });
+        return next;
+      });
+      succeeded.forEach((post) => {
+        recordRecEvent({ type: 'story_reaction', kind: 'story', id: post.id }, 'stories');
+      });
+    }
+
+    const failed = results.find((result) => result.status === 'rejected');
+    if (failed?.status === 'rejected') {
+      console.error('Error reacting to active turismo stories:', failed.reason);
     }
   };
 
@@ -111,6 +130,12 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
     .filter((post) => post.user_id === authorId)
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   const author = authorStories[0];
+  const totalReactions = authorStories.reduce((total, post) => total + (post.reactions_count || 0), 0);
+  const reactionDelta = authorStories.reduce((total, post) => total + Math.max(
+    0,
+    (localReactions[post.id] ?? post.reactions_count ?? 0) - (post.reactions_count ?? 0),
+  ), 0);
+  const allStoriesReacted = authorStories.every((post) => reactedPosts[post.id]);
   const totalViews = authorStories.reduce((total, post) => total + (post.views_count || 0), 0);
   const shareStory = async () => {
     const url = window.location.origin + '/turismo?post=' + author.id;
@@ -181,9 +206,9 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
       {author.description && <p className="mx-2 mt-0.5 truncate text-sm font-semibold text-muted-foreground">{author.description}</p>}
 
       <div className="mt-0.5 flex min-h-6 flex-wrap items-center justify-center gap-0.5 px-1 text-foreground sm:px-2">
-        <button type="button" onClick={(event) => handleReaction(author.id, event)} className={cn("inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 sm:px-2 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground", reactedPosts[author.id] && "text-accent")} aria-label={t('like') || 'Gostar'}>
-          <Heart size={18} className={cn(reactedPosts[author.id] && "fill-accent")} />
-          <span className="text-[13px] font-semibold tabular-nums">{localReactions[author.id] || author.reactions_count || 0}</span>
+        <button type="button" onClick={(event) => void handleReaction(authorStories, event)} className={cn("inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 sm:px-2 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground", allStoriesReacted && "text-accent")} aria-label={t('like') || 'Gostar'}>
+          <Heart size={18} className={cn(allStoriesReacted && "fill-accent")} />
+          <span className="text-[13px] font-semibold tabular-nums">{totalReactions + reactionDelta}</span>
         </button>
         <button type="button" onClick={(event) => { event.stopPropagation(); setCommentStoryId(author.id); }} className="inline-flex h-6 w-[38px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground" aria-label={t('comment') || 'Comentar'}>
           <MessageCircle size={18} />
