@@ -1,5 +1,5 @@
 import { cn } from "../../lib/utils";
-import { Heart, MessageCircle, MoreHorizontal, Share2 } from "lucide-react";
+import { Bookmark, CheckCircle2, Languages, MessageCircle, MoreHorizontal, Repeat2, Share2 } from "lucide-react";
 
 interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {}
 
@@ -12,34 +12,28 @@ export function Skeleton({ className, ...props }: SkeletonProps) {
   );
 }
 
-/**
- * Stands in for PostCard, so it has to be PostCard's shape — media filling the
- * card, the author row and the social bar laid OVER it. It used to draw a header
- * row above a small image with three labelled pills under a divider, which is a
- * card the feed does not have: the loading state promised one layout and the
- * loaded state delivered another.
- */
+/** Matches the post's external author/actions rows and its 4:5 media card. */
 export function PostSkeleton() {
   return (
-    <article data-static-shell="post-card" aria-busy="true" className="ui-card ui-card--flush relative aspect-[4/5] w-full">
-      <Skeleton className="absolute inset-0 h-full w-full rounded-none" />
-
-      {/* Author row, over the media — same 32px avatar and same corner as the card. */}
-      <div className="absolute inset-x-0 top-0 z-10 flex items-center gap-2 p-3">
-        <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <Skeleton className="h-3 w-32" />
-          <Skeleton className="h-2.5 w-20" />
-        </div>
-        <button type="button" disabled aria-label="Mais opções" className="grid size-9 shrink-0 place-items-center rounded-full text-white/70"><MoreHorizontal size={19} /></button>
+    <article data-static-shell="post-card" aria-busy="true" className="w-full min-w-0">
+      <div className="mx-auto mb-0.5 flex w-fit max-w-full items-center justify-center gap-2 px-2">
+        <Skeleton className="h-6 w-6 shrink-0 rounded-full" />
+        <Skeleton className="h-3 w-24 sm:w-32" />
+        <Skeleton className="h-2.5 w-8" />
+        <button type="button" disabled aria-label="Mais opções" className="grid h-6 w-[38px] shrink-0 place-items-center rounded-full text-muted-foreground"><MoreHorizontal size={18} /></button>
       </div>
 
-      {/* The social bar, over the media: icon and count, never a labelled pill.
-          The words stay as accessible names so the control is announced. */}
-      <div className="absolute inset-x-0 bottom-0 z-10 flex h-12 items-center gap-0.5 px-1 text-white/70 sm:px-2" aria-label="Ações da publicação">
-        <button type="button" disabled aria-label="Curtir" className="inline-flex h-[38px] items-center gap-1.5 rounded-full px-1.5 sm:px-2"><Heart size={18} /></button>
-        <button type="button" disabled aria-label="Comentar" className="inline-flex h-[38px] items-center gap-1.5 rounded-full px-1.5 sm:px-2"><MessageCircle size={18} /></button>
-        <button type="button" disabled aria-label="Compartilhar" className="inline-flex h-[38px] items-center gap-1.5 rounded-full px-1.5 sm:px-2"><Share2 size={18} /></button>
+      <div className="ui-card ui-card--flush relative aspect-[4/5] w-full">
+        <Skeleton className="absolute inset-0 h-full w-full rounded-none" />
+      </div>
+
+      <div className="mt-0.5 flex min-h-6 flex-wrap items-center justify-center gap-0.5 px-1 text-muted-foreground sm:px-2" aria-label="Ações da publicação">
+        <button type="button" disabled aria-label="Curtir" className="inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 sm:px-2"><CheckCircle2 size={18} /><Skeleton className="h-3 w-3" /></button>
+        <button type="button" disabled aria-label="Comentar" className="inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 sm:px-2"><MessageCircle size={18} /><Skeleton className="h-3 w-3" /></button>
+        <button type="button" disabled aria-label="Repostar" className="inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 sm:px-2"><Repeat2 size={18} /><Skeleton className="h-3 w-3" /></button>
+        <button type="button" disabled aria-label="Traduzir" className="inline-flex h-6 w-[38px] items-center justify-center rounded-full"><Languages size={18} /></button>
+        <button type="button" disabled aria-label="Compartilhar" className="inline-flex h-6 w-[38px] items-center justify-center rounded-full"><Share2 size={18} /></button>
+        <button type="button" disabled aria-label="Guardar" className="inline-flex h-6 w-[38px] items-center justify-center rounded-full"><Bookmark size={18} /></button>
       </div>
     </article>
   );

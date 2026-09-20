@@ -1102,9 +1102,11 @@ export function Feed() {
               ))}
               <button type="button" disabled className="ui-pill flex-1"><Youtube size={14} /><span className="ui-pill-label">Vídeos</span></button>
             </nav>
-            <PostSkeleton />
-            <PostSkeleton />
-            <PostSkeleton />
+            <div className="-mx-1 space-y-4 sm:mx-0">
+              <PostSkeleton />
+              <PostSkeleton />
+              <PostSkeleton />
+            </div>
           </div>
           <div className="lg:col-span-4 space-y-4 hidden lg:block">
             <UiSectionLabel>Descobrir</UiSectionLabel>
@@ -1148,7 +1150,7 @@ export function Feed() {
         <div className="lg:col-span-8 space-y-6 w-full -mt-12 relative z-10">
           <div className="relative z-10">
             {/* Mode bar. Deliberately the same box as a post card's header row:
-                same width (same container as the cards), same surface/border/
+                same surface/border/
                 radius, and the same 56px height — p-3 around a 32px control,
                 exactly like the header's own 32px height (h-8) and its logo icon.
                 Home's site header is back (trimmed to logo/name/search — see
@@ -1326,9 +1328,7 @@ export function Feed() {
               /* The Vídeos tab lists the community's YouTube videos — the content that
                  used to live on the standalone /videos page, which now holds the Shorts
                  browse grid this tab used to show.
-                 Same lg:max-w-[480px]/mx-auto as the mode bar and the text feed's card
-                 list above — the grid must stay on the feed's centre column rather than
-                 stretching to the full col-span-8 slot whenever the bar above it narrows. */
+                 Keep the video grid aligned with the compact mode bar. */
               <div className="lg:max-w-[480px] lg:mx-auto">
               <YouTubeVideoGrid
                 videos={youtubeVideos}
@@ -1342,12 +1342,9 @@ export function Feed() {
               </div>
             ) : (
             <div
-              className="flex flex-col gap-[14px] relative overflow-hidden lg:max-w-[480px] lg:mx-auto"
+              className="-mx-1 flex min-w-0 flex-col gap-[14px] relative overflow-hidden sm:mx-0"
             >
-              {/* Mobile keeps every card's own rounded corners/border/container
-                  inset — only the gap between cards shrinks (10px -> 4px) so
-                  they read as tightly packed instead of loosely scattered.
-                  Desktop (sm+) is unchanged at the original 10px gap. */}
+              {/* Cards fill the feed column; mobile also uses the outer page inset. */}
               <div className="relative z-10 flex flex-col gap-[14px]">
                 {visibleItems.map((item, index) => {
                   // Match each type explicitly. A catch-all `else` here is what made a
@@ -1365,7 +1362,7 @@ export function Feed() {
                       );
                     }
                     return (
-                      <PostCard key={item.id} post={item} session={session} className="mb-0" priority={index === 0} />
+                      <PostCard key={item.id} post={item} session={session} className="mb-0 lg:max-w-none lg:mx-0" priority={index === 0} />
                     );
                   }
                   if (item.type === 'viral_shorts') {
@@ -1428,7 +1425,7 @@ export function Feed() {
                 whichever query is currently on screen. */}
             <div ref={loaderRef} className="py-8 flex justify-center w-full">
               {activeIsFetchingNextPage && (
-                <div className="w-full space-y-4">
+                <div className="-mx-1 min-w-0 flex-1 space-y-4 sm:mx-0">
                   <PostSkeleton />
                 </div>
               )}

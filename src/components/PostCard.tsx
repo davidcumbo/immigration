@@ -647,18 +647,15 @@ const PostCardImpl: React.FC<{
 
   if (isDeleted) return null;
 
-  // A fixed 4:5 box, not a fixed pixel height: the header/footer overlays are
-  // absolutely positioned over the media, which is the only flexible (`flex-1`)
-  // part of this box, so every card reads as a consistent vertical cover at any
-  // viewport width instead of drifting toward square/landscape on wider screens.
+  // Author and action rows sit on the feed background, outside the 4:5 card.
   return (
     <motion.div
       layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={cn("ui-card ui-card--flush aspect-[4/5] lg:max-w-[480px] lg:mx-auto flex flex-col group", className)}
+      className={cn("w-full min-w-0 lg:max-w-[480px] lg:mx-auto group", className)}
     >
-      <div className="flex-1 min-h-0 min-w-0 flex flex-col">
+      <div className="min-w-0">
       {/* The three dialogs below are portaled to document.body, like every other panel
           this card opens. Rendered in place they sat INSIDE this card, and the platform's
           "no card inside a card" rule flattened their own card to transparent — the
@@ -834,6 +831,67 @@ const PostCardImpl: React.FC<{
         document.body
       )}
 
+        <div className="mx-auto mb-0.5 flex w-fit max-w-full items-center justify-center gap-2 px-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="relative shrink-0">
+              <div
+                className="w-6 h-6 rounded-full overflow-hidden border border-border cursor-pointer bg-surface-2"
+                onClick={handleAuthorClick}
+              >
+                <Avatar
+                  src={post.author.avatar}
+                  className="w-full h-full rounded-full"
+                  iconClassName="w-3 h-3 text-muted-foreground"
+                />
+              </div>
+              {post.author.isVerified && (
+                <div className="absolute -bottom-0.5 -right-0.5 bg-surface rounded-full p-0.5">
+                  <CheckCircle2 className="w-3 h-3 text-accent fill-accent stroke-surface stroke-1" />
+                </div>
+              )}
+            </div>
+            <div className="min-w-0 flex items-center gap-1.5">
+              <span
+                className="text-[15px] font-semibold text-foreground hover:underline cursor-pointer truncate"
+                onClick={handleAuthorClick}
+              >
+                {post.author.name}
+              </span>
+              <span className="text-muted-foreground text-xs shrink-0">•</span>
+              <span className="text-xs font-medium text-muted-foreground shrink-0">
+                {formatTime(post.timestamp)}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
+            {post.author.isBusiness && (
+              <button
+                 onClick={(e) => {
+                   e.stopPropagation();
+                   handleAction(() => openBooking(post.author.id!));
+                 }}
+                 className="ui-pill ui-pill--primary"
+              >
+                <Calendar size={16} />
+                {t('bookNow')}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); setShowAuthorMenu(true); }}
+              className="inline-flex h-6 w-[38px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+              title={t('more') || 'Mais'}
+              aria-haspopup="dialog"
+              aria-expanded={showAuthorMenu}
+            >
+              <MoreHorizontal size={18} />
+            </button>
+          </div>
+        </div>
+
+      <div className="ui-card ui-card--flush aspect-[4/5] flex flex-col">
       {/* The card's own heading block: the moderation notice and the post's title share
           one 14px inset (the card owns its padding once) instead of each guessing its own
           — the title used to sit flush against the card's top edge. */}
@@ -871,82 +929,6 @@ const PostCardImpl: React.FC<{
 
       {/* Media Content */}
       <div className="relative flex-1 min-h-0 overflow-hidden">
-        {/* Header overlay — avatar/name/time/slide-badge/menu sit ON the image
-            itself (Reels-style) instead of a separate bar above it. z-10 keeps
-            it below the carousel's own z-20 progress bar, so slide progress
-            stays visible through it; everything else here has no z-index, so
-            z-10 alone is enough to paint above the media. */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-10"
-          style={{
-            backgroundColor: 'rgba(0, 0, 0, 0.06)',
-            boxShadow: [
-              'inset 0 92px 58px -46px rgba(0, 0, 0, 0.92)',
-              'inset 0 -108px 66px -50px rgba(0, 0, 0, 0.94)',
-            ].join(', '),
-          }}
-        />
-        <div className="absolute inset-x-0 top-0 z-10 p-3 flex items-center justify-between">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="relative shrink-0">
-              <div
-                className="w-8 h-8 rounded-full overflow-hidden border border-white/50 cursor-pointer bg-surface-2 shadow-[0_2px_8px_rgba(0,0,0,0.75)]"
-                onClick={handleAuthorClick}
-              >
-                <Avatar
-                  src={post.author.avatar}
-                  className="w-full h-full"
-                  iconClassName="text-muted-foreground"
-                />
-              </div>
-              {post.author.isVerified && (
-                <div className="absolute -bottom-0.5 -right-0.5 bg-surface rounded-full p-0.5">
-                  <CheckCircle2 className="w-3 h-3 text-accent fill-accent stroke-surface stroke-1" />
-                </div>
-              )}
-            </div>
-            <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
-              <span
-                className="text-[15px] font-semibold text-white hover:underline cursor-pointer truncate drop-shadow-sm"
-                onClick={handleAuthorClick}
-              >
-                {post.author.name}
-              </span>
-              <span className="text-white/70 text-xs shrink-0">•</span>
-              <span className="text-xs font-medium text-white/70 shrink-0 drop-shadow-sm">
-                {formatTime(post.timestamp)}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1 shrink-0">
-            {post.author.isBusiness && (
-              <button
-                 onClick={(e) => {
-                   e.stopPropagation();
-                   handleAction(() => openBooking(post.author.id!));
-                 }}
-                 className="ui-pill ui-pill--primary"
-              >
-                <Calendar size={16} />
-                {t('bookNow')}
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); setShowAuthorMenu(true); }}
-              className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm"
-              title={t('more') || 'Mais'}
-              aria-haspopup="dialog"
-              aria-expanded={showAuthorMenu}
-            >
-              <MoreHorizontal size={18} />
-            </button>
-          </div>
-        </div>
-
         {embedUrl ? (
           <div
             onClick={() => setShowVideoModal(true)}
@@ -993,50 +975,9 @@ const PostCardImpl: React.FC<{
           renderCover(true, true)
         )}
 
-        {/* One compact social bar over the media. The dark scrim keeps every
-             control readable on photos and authored slide colours without
-             separating the actions from the visual card. */}
-
-        <div className="absolute inset-x-0 bottom-0 z-30 flex h-12 items-center gap-0.5 px-1 text-white sm:px-2">
-          <button
-            type="button"
-            onClick={handleStamp}
-            title={t('like') || 'Gostar'}
-            className={cn(
-              "inline-flex h-[38px] items-center gap-1.5 rounded-full px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm",
-              isStamped && "text-accent"
-            )}
-          >
-            <CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-black")} />
-            <span className="text-[13px] font-semibold tabular-nums">{stampsCount}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowComments(true)}
-            title={t('comments') || 'Comentários'}
-            className="inline-flex h-[38px] items-center gap-1.5 rounded-full px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm"
-          >
-            <MessageCircle size={18} />
-            <span className="text-[13px] font-semibold tabular-nums">{commentsCount}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleRepost}
-            title={t('repost') || 'Repostar'}
-            className={cn(
-              "inline-flex h-[38px] items-center gap-1.5 rounded-full px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm",
-              isReposted && "text-accent"
-            )}
-          >
-            <Repeat2 size={18} />
-            <span className="text-[13px] font-semibold tabular-nums">{repostsCount}</span>
-          </button>
-
           {hasSlides && (
             <div
-              className="absolute left-1/2 flex -translate-x-1/2 items-center justify-center gap-1 px-1"
+              className="absolute inset-x-0 bottom-3 z-30 flex items-center justify-center gap-1 px-1"
               role="group"
               aria-label={t('slideNavigation') || 'Navegação dos slides'}
             >
@@ -1063,7 +1004,48 @@ const PostCardImpl: React.FC<{
             </div>
           )}
 
-          <div className="ml-auto flex min-w-0 items-center gap-0.5">
+      </div>
+      </div>
+
+      {/* Actions stay directly on the feed background, below the card. */}
+        <div className="mt-0.5 flex min-h-6 flex-wrap items-center justify-center gap-0.5 px-1 text-foreground sm:px-2">
+          <button
+            type="button"
+            onClick={handleStamp}
+            title={t('like') || 'Gostar'}
+            className={cn(
+              "inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:px-2",
+              isStamped && "text-accent"
+            )}
+          >
+            <CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-black")} />
+            <span className="text-[13px] font-semibold tabular-nums">{stampsCount}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowComments(true)}
+            title={t('comments') || 'Comentários'}
+            className="inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:px-2"
+          >
+            <MessageCircle size={18} />
+            <span className="text-[13px] font-semibold tabular-nums">{commentsCount}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleRepost}
+            title={t('repost') || 'Repostar'}
+            className={cn(
+              "inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:px-2",
+              isReposted && "text-accent"
+            )}
+          >
+            <Repeat2 size={18} />
+            <span className="text-[13px] font-semibold tabular-nums">{repostsCount}</span>
+          </button>
+
+          <div className="flex min-w-0 items-center gap-0.5">
 
             {hasSlides && post.content && (
               <button
@@ -1071,7 +1053,7 @@ const PostCardImpl: React.FC<{
                 onClick={handleTranslate}
                 title={t('translate')}
                 aria-label={t('translate')}
-                className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm"
+                className="inline-flex h-6 w-[38px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
               >
                 <Languages size={18} aria-hidden="true" />
               </button>
@@ -1081,7 +1063,7 @@ const PostCardImpl: React.FC<{
               type="button"
               onClick={() => setShowShareMenu(true)}
               title={t('share') || 'Partilhar'}
-              className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm"
+              className="inline-flex h-6 w-[38px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
             >
               <Share2 size={18} />
             </button>
@@ -1091,7 +1073,7 @@ const PostCardImpl: React.FC<{
               onClick={handleToggleSave}
               title={t('save') || 'Guardar'}
               className={cn(
-                "inline-flex h-[38px] w-[38px] items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm",
+                "inline-flex h-6 w-[38px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground",
                 isSaved && "text-accent"
               )}
             >
@@ -1099,7 +1081,6 @@ const PostCardImpl: React.FC<{
             </button>
           </div>
         </div>
-      </div>
 
       {/* Video Modal — the iframe only exists here, on click, so the card
           itself never shows YouTube's own chrome. */}
