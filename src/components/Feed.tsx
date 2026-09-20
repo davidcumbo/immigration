@@ -1102,7 +1102,7 @@ export function Feed() {
               ))}
               <button type="button" disabled className="ui-pill flex-1"><Youtube size={14} /><span className="ui-pill-label">Vídeos</span></button>
             </nav>
-            <div className="-mx-1 space-y-4 sm:mx-0">
+            <div className="-mx-1 space-y-4 sm:mx-0 lg:max-w-[480px] lg:mx-auto">
               <PostSkeleton />
               <PostSkeleton />
               <PostSkeleton />
@@ -1342,9 +1342,9 @@ export function Feed() {
               </div>
             ) : (
             <div
-              className="-mx-1 flex min-w-0 flex-col gap-[14px] relative overflow-hidden sm:mx-0"
+              className="-mx-1 flex min-w-0 flex-col gap-[14px] relative overflow-hidden sm:mx-0 lg:max-w-[480px] lg:mx-auto"
             >
-              {/* Cards fill the feed column; mobile also uses the outer page inset. */}
+              {/* Mobile cards reach the page edges; desktop keeps the centered 480px column. */}
               <div className="relative z-10 flex flex-col gap-[14px]">
                 {visibleItems.map((item, index) => {
                   // Match each type explicitly. A catch-all `else` here is what made a
@@ -1362,7 +1362,7 @@ export function Feed() {
                       );
                     }
                     return (
-                      <PostCard key={item.id} post={item} session={session} className="mb-0 lg:max-w-none lg:mx-0" priority={index === 0} />
+                      <PostCard key={item.id} post={item} session={session} className="mb-0" priority={index === 0} />
                     );
                   }
                   if (item.type === 'viral_shorts') {
@@ -1425,7 +1425,7 @@ export function Feed() {
                 whichever query is currently on screen. */}
             <div ref={loaderRef} className="py-8 flex justify-center w-full">
               {activeIsFetchingNextPage && (
-                <div className="-mx-1 min-w-0 flex-1 space-y-4 sm:mx-0">
+                <div className="-mx-1 min-w-0 flex-1 space-y-4 sm:mx-0 lg:max-w-[480px] lg:mx-auto">
                   <PostSkeleton />
                 </div>
               )}
