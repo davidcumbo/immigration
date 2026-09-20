@@ -38,6 +38,7 @@ import { fetchBlockedAmong } from '../lib/recommendations/blocking';
 import { recordImpressions } from '../lib/recommendations/signals';
 import { mergeFeedInteractions } from '../lib/feedInteractionMutations';
 import { filterActiveStories } from '../lib/storyExpiry';
+import { groupStoriesByAuthor, interleaveStoryGroups } from '../lib/storyFeedGroups';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { PostSkeleton, Skeleton } from './ui/Skeleton';
@@ -712,41 +713,18 @@ export function Feed() {
       // Sort DESC by timestamp to ensure newer items appear at the top
       mergedItems.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
-      // Recommended experiences are intentionally editorial rather than a
-      // mechanical ad slot. A stable daily seed decides both whether the card
-      // appears and where it sits, so it never jumps around during refetches.
-      // It is considered only on the first feed page, therefore it can appear
-      // at most once in the complete feed (and on some days not at all).
-      // Stories embedded in the feed's experiences card expire like any other
-      // story, and this page payload is persisted — so an unfiltered list here
-      // would let a restored snapshot keep showing expired stories inside the
-      // feed even after the dedicated story surfaces stopped. Filtered again
-      // at render below, since a snapshot can also expire while it sits in
-      // localStorage between visits. See storyExpiry.ts.
+      // Stories are feed items in their own right. Each author gets one row and
+      // every story in that row belongs to that same author. An active story must
+      // not disappear because of a daily editorial coin flip.
       const tData = filterActiveStories(visibleTurismoData || []);
-      const interleaved: any[] = [...mergedItems];
-      // Date-only, deliberately not per-viewer: this key decides whether the
-      // experiences card appears at all and WHERE it sits in the page — i.e.
-      // it shapes the persisted PAGE payload's own structure, not just an
-      // item's flag. A per-viewer id here would have made that structure
-      // viewer-dependent while living under a key with no viewer scoping and
-      // on the public persistence allowlist. Same card, same slot, for every
-      // viewer on a given day; it already varies day to day, which is what
-      // the "editorial, not mechanical" framing above actually requires.
-      const dailyKey = new Date().toISOString().slice(0, 10);
-      const dailyHash = Array.from(dailyKey).reduce((hash, char) => ((hash * 31) + char.charCodeAt(0)) >>> 0, 2166136261);
-      const shouldShowExperiences = page === 0 && tData.length > 0 && dailyHash % 100 >= 35;
-
-      if (shouldShowExperiences) {
-        const insertionIndex = interleaved.length > 1
-          ? 1 + ((dailyHash >>> 8) % (interleaved.length - 1))
-          : interleaved.length;
-        interleaved.splice(insertionIndex, 0, {
-          id: `turismo-group-${dailyKey}`,
-          type: 'turismo_group',
-          posts: tData,
-        });
-      }
+      const storyItems = groupStoriesByAuthor(tData).map((group) => ({
+        id: `turismo-group-${group.userId}-${group.timestamp}`,
+        type: 'turismo_group',
+        posts: group.stories,
+        timestamp: group.timestamp,
+      }));
+      const interleaved: any[] = [...mergedItems, ...storyItems];
+      interleaved.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
       return {
         items: interleaved,
@@ -785,7 +763,35 @@ export function Feed() {
   // already excludes youtube_url posts server-side, and those rows are fetched by the
   // Vídeos tab's own query below instead, so everything this query returns belongs in the
   // text feed as-is.
-  const feedItems = useMemo(() => data?.pages.flatMap(page => page.items) || [], [data]);
+  const feedItems = useMemo(() => {
+    const flattened = data?.pages.flatMap(page => page.items) || [];
+    const allStories = flattened
+      .filter((item: any) => item?.type === 'turismo_group')
+      .flatMap((item: any) => item.posts || []);
+    if (allStories.length === 0) return flattened;
+
+    // A user's sequence may straddle two cursor pages. Rebuild the story rows
+    // after flattening so that user still appears once, with one continuous tray.
+    const groups = groupStoriesByAuthor<any>(allStories);
+    const normalized: any[] = [];
+    let emittedStoryRows = false;
+
+    for (const item of flattened) {
+      if (item?.type !== 'turismo_group') {
+        normalized.push(item);
+        continue;
+      }
+      if (emittedStoryRows) continue;
+      emittedStoryRows = true;
+      normalized.push(...groups.map((group) => ({
+        ...item,
+        id: `turismo-group-${group.userId}-${group.timestamp}`,
+        posts: group.stories,
+        timestamp: group.timestamp,
+      })));
+    }
+    return normalized;
+  }, [data]);
 
   // Viewer's own like/repost/save state for whatever posts are currently
   // loaded — kept OUT of the persisted query above (see the note there) and
@@ -865,6 +871,13 @@ export function Feed() {
     enabled: !isAnonymous && Boolean(session?.user?.id) && !homeFeedSessionsEnabled,
   });
 
+  const { data: recommendedStoryOrder = [] } = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.recommendations.surface(session?.user?.id, 'stories', 100),
+    queryFn: () => fetchRecommendedOrder('stories', 100),
+    enabled: !isAnonymous && Boolean(session?.user?.id),
+  });
+
   const personalizedFeedItems = useMemo(() => {
     if (recommendedPostOrder.length === 0) return feedItemsWithInteractions;
     const rank = new Map(recommendedPostOrder.map((id, index) => [id, index]));
@@ -896,21 +909,31 @@ export function Feed() {
     return next;
   }, [feedItemsWithInteractions, recommendedPostOrder]);
 
-  // Impressions feed fatigue control (§23) — without them the ranker cannot tell the
-  // difference between "not shown yet" and "shown four times and ignored". Capped at the
-  // first 20 so a long scroll session does not report the entire loaded history at once;
-  // the emitter dedupes per session on top of that.
+  const algorithmicFeedItems = useMemo(
+    () => interleaveStoryGroups(personalizedFeedItems, recommendedStoryOrder),
+    [personalizedFeedItems, recommendedStoryOrder],
+  );
+
+  // Feed and story impressions drive fatigue control for both recommendation surfaces.
   useEffect(() => {
     if (isAnonymous) return;
     recordImpressions(
       'post',
-      personalizedFeedItems
+      algorithmicFeedItems
         .filter((item: any) => item?.type === 'post')
         .slice(0, 20)
         .map((item: any) => item.id as string),
-      'home_feed'
+      'home_feed',
     );
-  }, [personalizedFeedItems, isAnonymous]);
+    recordImpressions(
+      'story',
+      algorithmicFeedItems
+        .filter((item: any) => item?.type === 'turismo_group')
+        .flatMap((item: any) => (item.posts || []).map((story: any) => story.id as string))
+        .slice(0, 20),
+      'stories',
+    );
+  }, [algorithmicFeedItems, isAnonymous]);
 
   // Sponsored cards, edge-cached via /api/public/ads (see feedAds.ts) rather than a direct
   // Supabase read — this is the one ad surface that must return byte-identical bytes to
@@ -939,7 +962,7 @@ export function Feed() {
   // page and place an ad far too often.
   const visibleItems = useMemo(() => {
     const withInserts: any[] = [];
-    personalizedFeedItems.forEach((item: any, index: number) => {
+    algorithmicFeedItems.forEach((item: any, index: number) => {
       withInserts.push(item);
       const realCount = index + 1;
       if (realCount === viralShortsSlotRef.current) {
@@ -950,11 +973,11 @@ export function Feed() {
     });
     // A feed shorter than the drawn slot would drop the strip entirely — append it rather
     // than lose it, so a thin feed still shows one.
-    if (personalizedFeedItems.length > 0 && personalizedFeedItems.length < viralShortsSlotRef.current) {
+    if (algorithmicFeedItems.length > 0 && algorithmicFeedItems.length < viralShortsSlotRef.current) {
       withInserts.push({ id: 'viral-shorts-row', type: 'viral_shorts' });
     }
     return withInserts;
-  }, [personalizedFeedItems, feedAds]);
+  }, [algorithmicFeedItems, feedAds]);
 
   // --- YouTube videos (the "Vídeos" tab) ------------------------------------------------
   // The community's posts that carry a YouTube link, newest first. This is what the

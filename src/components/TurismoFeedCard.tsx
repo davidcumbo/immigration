@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useState, useRef } from 'react';
-import { Heart, ChevronLeft, ChevronRight } from 'lucide-react';
-import { cn } from '../lib/utils';
+﻿import React, { useEffect, useMemo, useState, useRef } from 'react';
+import { ChevronLeft, ChevronRight, Eye, Heart, Play, Send } from 'lucide-react';
+import { cn, formatRelativeTime } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { Avatar } from './Avatar';
 import { useLanguage } from '../lib/LanguageContext';
+import { useNavigate } from 'react-router-dom';
 import { StoryLightbox, type LightboxStory } from './StoryLightbox';
 
 interface TurismoPost {
@@ -12,12 +13,17 @@ interface TurismoPost {
   media_url: string;
   description?: string;
   created_at: string;
-  /** See LightboxStory.expires_at — storyExpiry.ts owns the rule. */
+  /** See LightboxStory.expires_at â€” storyExpiry.ts owns the rule. */
   expires_at?: string | null;
   full_name?: string;
   avatar_url?: string;
   reactions_count: number;
   views_count: number;
+  media_type?: string | null;
+  video_path?: string | null;
+  duration_seconds?: number | null;
+  background_id?: string | null;
+  help_request_id?: string | null;
 }
 
 interface TurismoFeedCardProps {
@@ -27,7 +33,8 @@ interface TurismoFeedCardProps {
 }
 
 export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const navigate = useNavigate();
   const [localReactions, setLocalReactions] = useState<Record<string, number>>({});
   const [reactedPosts, setReactedPosts] = useState<Record<string, boolean>>({});
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -95,87 +102,95 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
 
   if (!posts || posts.length === 0) return null;
 
+  // Feed guarantees this already; repeat the rule defensively for an old cache.
+  const authorId = posts[0].user_id;
+  const authorStories = posts
+    .filter((post) => post.user_id === authorId)
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  const author = authorStories[0];
+  const totalViews = authorStories.reduce((total, post) => total + (post.views_count || 0), 0);
+  const shareStory = async () => {
+    const url = window.location.origin + '/turismo?post=' + author.id;
+    if (navigator.share) {
+      await navigator.share({ title: author.full_name || t('stories'), text: author.description || undefined, url });
+      return;
+    }
+    await navigator.clipboard?.writeText(url);
+  };
+
   return (
-    <div 
-      className={cn("relative mb-4 overflow-hidden", className)}
-    >
+    <article className={cn("relative min-w-0 overflow-hidden", className)}>
+      <header className="mx-auto mb-0.5 flex w-fit max-w-full items-center justify-center gap-2 px-2">
+        <button
+          type="button"
+          onClick={() => navigate('/profile/' + author.user_id)}
+          className="h-6 w-6 shrink-0 overflow-hidden rounded-full border border-border bg-surface-2"
+          aria-label={author.full_name || t('user')}
+        >
+          <Avatar
+            src={author.avatar_url}
+            className="h-full w-full rounded-full"
+            iconClassName="h-3 w-3 text-muted-foreground"
+          />
+        </button>
+        <button
+          type="button"
+          onClick={() => navigate('/profile/' + author.user_id)}
+          className="flex min-w-0 items-center gap-1.5 text-left"
+        >
+          <span className="truncate text-[15px] font-semibold text-foreground hover:underline">
+            {author.full_name || t('anonymous')}
+          </span>
+          <span className="shrink-0 text-xs text-muted-foreground">•</span>
+          <span className="shrink-0 text-xs font-medium text-muted-foreground">
+            {formatRelativeTime(author.created_at, language)}
+          </span>
+        </button>
+      </header>
+
       <div className="relative">
-        <button type="button" aria-label="Experiências anteriores" disabled={!canScrollLeft} onClick={() => scroll('left')} className="absolute left-2 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-foreground shadow-lg transition-all hover:border-accent/40 hover:text-accent disabled:pointer-events-none disabled:opacity-0 md:flex"><ChevronLeft size={20}/></button>
-        <button type="button" aria-label="Próximas experiências" disabled={!canScrollRight} onClick={() => scroll('right')} className="absolute right-2 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-foreground shadow-lg transition-all hover:border-accent/40 hover:text-accent disabled:pointer-events-none disabled:opacity-0 md:flex"><ChevronRight size={20}/></button>
-        <div
-        ref={scrollRef} onScroll={updateScrollState}
-        className="scrollbar-hide flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-1"
-        // Both axes: this is a horizontal snap carousel, so `pan-y` alone left it
-        // un-swipeable by touch (arrows only) while still allowing page scroll.
-        // Naming both lets the browser lock to whichever axis the gesture starts along.
-        style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x pan-y' }}
-      >
-        {posts.map((post) => (
-          <div
-            key={post.id}
-            // Mobile-only size cut (owner's request, same reduction as the feed's
-            // viral Shorts strip — ViralShortsRow.tsx): 142x218 -> 78x120, same
-            // aspect ratio. sm: (desktop) is untouched.
-            className="ui-card ui-card--flush group/item relative h-[120px] w-[78px] flex-shrink-0 cursor-pointer snap-start transition-colors hover:border-muted-foreground sm:h-[236px] sm:w-[154px]"
-            onClick={(event) => handleView(post, event.currentTarget)}
-          >
-            {/* Background Image */}
-            <img
-              src={post.media_url}
-              alt={post.description || 'Turismo'}
-              className="h-full w-full object-cover transition-transform duration-500 group-hover/item:scale-105"
-              referrerPolicy="no-referrer"
-            />
+        <button type="button" aria-label={t('previous') || 'Anterior'} disabled={!canScrollLeft} onClick={() => scroll('left')} className="absolute left-2 top-1/2 z-20 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-foreground transition-colors hover:text-accent disabled:pointer-events-none disabled:opacity-0 md:flex">
+          <ChevronLeft size={18} />
+        </button>
+        <button type="button" aria-label={t('next') || 'Seguinte'} disabled={!canScrollRight} onClick={() => scroll('right')} className="absolute right-2 top-1/2 z-20 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-foreground transition-colors hover:text-accent disabled:pointer-events-none disabled:opacity-0 md:flex">
+          <ChevronRight size={18} />
+        </button>
 
-            {/* Overlay */}
-            <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/90" />
-
-            {/* Avatar and Info Overlay (FB Style) */}
-            <div className="absolute inset-0 flex flex-col justify-between p-2 sm:p-3.5">
-              <div className="flex justify-start">
-                <div className="h-5 w-5 overflow-hidden rounded-full border-2 border-accent bg-border shadow-md sm:h-8 sm:w-8">
-                  <Avatar src={post.avatar_url} className="w-full h-full" />
-                </div>
-              </div>
-
-              <div>
-                 <p className="m-0 line-clamp-2 text-xs font-bold leading-snug text-white sm:text-sm">
-                   {post.description || post.full_name || t('anonymous')}
-                 </p>
-                 <div className="mt-1 flex items-center gap-1 text-xs font-bold text-white/90 sm:mt-2 sm:gap-1.5">
-                   <Heart size={9} className="fill-white sm:hidden" />
-                   <Heart size={11} className="hidden fill-white sm:block" />
-                   {localReactions[post.id] || post.reactions_count}
-                 </div>
-              </div>
-            </div>
-
-            {/* Reaction Button Overlay. Kept at its current size on mobile too
-                (unlike the info overlay above) — it's a tap target, not a label,
-                so it stays comfortable to hit even on the smaller card. */}
+        <div ref={scrollRef} onScroll={updateScrollState} className="scrollbar-hide flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain px-2" style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x pan-y' }}>
+          {authorStories.map((post, index) => (
             <button
-              onClick={(e) => handleReaction(post.id, e)}
-              className={cn(
-                "absolute right-2.5 top-2.5 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-white/15 backdrop-blur-md transition-all",
-                reactedPosts[post.id]
-                  ? "bg-cta text-cta-foreground scale-110"
-                  : "bg-black/40 text-white/80 hover:bg-black/60 hover:text-foreground"
-              )}
+              type="button"
+              key={post.id}
+              className="group/story relative aspect-[3/4] w-[44vw] max-w-[168px] flex-none snap-start overflow-hidden rounded-[22px] border border-border bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:w-[180px]"
+              onClick={(event) => handleView(post, event.currentTarget)}
+              aria-label={post.description || (t('stories') + ' ' + (index + 1))}
             >
-              <Heart size={14} className={cn(reactedPosts[post.id] && "fill-current")} />
+              <img src={post.media_url} alt={post.description || t('storyAlt')} className="h-full w-full object-cover transition-transform duration-300 group-hover/story:scale-[1.02]" referrerPolicy="no-referrer" />
+              {(post as LightboxStory).media_type === 'video' && (
+                <span className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-black/65 text-white"><Play size={15} fill="currentColor" /></span>
+              )}
+              <span className="absolute bottom-3 right-3 rounded-full bg-black/65 px-2 py-1 text-xs font-bold text-white">{index + 1}/{authorStories.length}</span>
             </button>
-          </div>
-        ))}
+          ))}
         </div>
       </div>
-      <StoryLightbox
-        stories={lightboxStories}
-        activeId={openId}
-        originRect={originRect}
-        onActiveIdChange={setOpenId}
-        endPrompt
-        onClose={() => setOpenId(null)}
-      />
-    </div>
+
+      {author.description && <p className="mx-2 mt-2 line-clamp-2 text-sm font-semibold text-muted-foreground">{author.description}</p>}
+
+      <div className="mt-1 flex min-h-8 items-center gap-1 px-2 text-muted-foreground">
+        <button type="button" onClick={(event) => handleReaction(author.id, event)} className={cn("inline-flex h-8 items-center gap-1.5 rounded-full px-2 transition-colors hover:bg-surface-2 hover:text-foreground", reactedPosts[author.id] && "text-accent")} aria-label={t('like') || 'Gostar'}>
+          <Heart size={19} className={cn(reactedPosts[author.id] && "fill-accent")} />
+          <span className="text-sm font-bold tabular-nums">{localReactions[author.id] || author.reactions_count || 0}</span>
+        </button>
+        <button type="button" onClick={(event) => handleView(author, event.currentTarget)} className="inline-flex h-8 items-center gap-1.5 rounded-full px-2 transition-colors hover:bg-surface-2 hover:text-foreground" aria-label={t('views') || 'Visualiza\u00e7\u00f5es'}>
+          <Eye size={19} /><span className="text-sm font-bold tabular-nums">{totalViews}</span>
+        </button>
+        <button type="button" onClick={() => void shareStory()} className="inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-surface-2 hover:text-foreground" aria-label={t('share') || 'Partilhar'}>
+          <Send size={19} />
+        </button>
+      </div>
+
+      <StoryLightbox stories={lightboxStories.filter((story) => story.user_id === authorId)} activeId={openId} originRect={originRect} onActiveIdChange={setOpenId} endPrompt onClose={() => setOpenId(null)} />
+    </article>
   );
 }
