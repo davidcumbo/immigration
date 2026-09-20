@@ -205,20 +205,19 @@ export function ViralShortsRow({ enabled, onSelect, className }: ViralShortsRowP
 
                     <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/90" />
 
-                    <div className="absolute inset-0 flex flex-col justify-between p-2 sm:p-3.5">
-                      <div className="flex justify-start">
-                        <div className="h-5 w-5 overflow-hidden rounded-full border-2 border-accent bg-border shadow-md sm:h-8 sm:w-8">
-                          <Avatar src={short.page_logo_url} className="h-full w-full" />
-                        </div>
-                      </div>
-
+                    <div className="absolute inset-0 flex flex-col justify-end p-2 sm:p-3.5">
                       <div>
                         {/* The page's name only. A caption here would be a second block of
                             text competing with the poster it sits on. */}
-                        <p className="m-0 line-clamp-2 text-xs font-bold leading-snug text-white sm:text-sm">
-                          {short.page_name}
-                        </p>
-                        <div className="mt-1 flex items-center gap-1 text-xs font-bold text-white/90 sm:mt-2 sm:gap-1.5">
+                        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+                          <div className="h-5 w-5 shrink-0 overflow-hidden rounded-full border-2 border-accent bg-border shadow-md sm:h-8 sm:w-8">
+                            <Avatar src={short.page_logo_url} className="h-full w-full rounded-full" />
+                          </div>
+                          <p className="m-0 min-w-0 line-clamp-2 text-xs font-bold leading-snug text-white sm:text-sm">
+                            {short.page_name}
+                          </p>
+                        </div>
+                        <div className="ml-[26px] mt-1 flex items-center gap-1 text-xs font-bold text-white/90 sm:ml-10 sm:mt-2 sm:gap-1.5">
                           <Heart size={9} className="fill-white sm:hidden" />
                           <Heart size={11} className="hidden fill-white sm:block" />
                           {short.likes_count}
