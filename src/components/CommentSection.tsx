@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { openSafeExternalUrl } from '../lib/safeUrl';
 import { supabase } from '../lib/supabase';
 import { commentApi, socialApi, describeSocialError } from '../lib/socialApi';
@@ -49,6 +49,10 @@ interface CommentSectionProps {
   resourceType?: 'post' | 'journey' | 'short' | 'story';
   /** Lets the post card keep its own comment count in step the moment an add/delete lands, without waiting on a refetch. */
   onCommentCountChange?: (delta: number) => void;
+  /** Optional per-story thread selector. Only the selected thread is fetched. */
+  threadOptions?: Array<{ id: string; label: string }>;
+  activeThreadId?: string;
+  onThreadSelect?: (id: string) => void;
 }
 
 
@@ -98,7 +102,7 @@ function updateCommentInTree(nodes: Comment[], id: string, updater: (c: Comment)
   });
 }
 
-export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session, onClose, resourceType = 'post', onCommentCountChange }) => {
+export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session, onClose, resourceType = 'post', onCommentCountChange, threadOptions, activeThreadId, onThreadSelect }) => {
   const [comments, setComments] = useState<Comment[]>([]);
   const [newComment, setNewComment] = useState('');
   const [replyText, setReplyText] = useState('');
@@ -107,6 +111,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
   const [loading, setLoading] = useState(true);
   const { t, language } = useLanguage();
   const { addToast } = useToast();
+  const fetchRequestRef = useRef(0);
   const isJourney = resourceType === 'journey';
   // Shorts reuse this table outright: public.comments gained a nullable short_id
   // alongside post_id (the same polymorphic shape reports/saved_items already use), so
@@ -123,10 +128,16 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         : 'post_id';
 
   useEffect(() => {
-    fetchComments();
+    const requestId = ++fetchRequestRef.current;
+    setComments([]);
+    setLoading(true);
+    void fetchComments(requestId);
+    return () => {
+      if (fetchRequestRef.current === requestId) fetchRequestRef.current += 1;
+    };
   }, [postId, resourceType]);
 
-  const fetchComments = async () => {
+  const fetchComments = async (requestId: number) => {
     try {
       setLoading(true);
       let commentRows: any[];
@@ -191,11 +202,11 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         }
       });
 
-      setComments(rootComments);
+      if (fetchRequestRef.current === requestId) setComments(rootComments);
     } catch (err) {
       console.error('Error fetching comments:', err);
     } finally {
-      setLoading(false);
+      if (fetchRequestRef.current === requestId) setLoading(false);
     }
   };
 
@@ -532,6 +543,32 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
             <X size={18} />
           </button>
         </div>
+
+        {threadOptions && threadOptions.length > 1 && onThreadSelect && (
+          <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-border px-[14px] pb-2 scrollbar-hide" role="tablist" aria-label={t('stories')}>
+            {threadOptions.map((option) => {
+              const selected = (activeThreadId ?? postId) === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-label={`${t('stories')} ${option.label}`}
+                  onClick={() => onThreadSelect(option.id)}
+                  className={cn(
+                    "grid h-7 min-w-7 shrink-0 place-items-center rounded-full border px-2 text-xs font-bold transition-colors",
+                    selected
+                      ? "border-accent bg-accent text-black"
+                      : "border-border bg-surface-2 text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* The list's own 14px is the sheet's inset: the card owns its padding once. */}
         <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide p-[14px]">

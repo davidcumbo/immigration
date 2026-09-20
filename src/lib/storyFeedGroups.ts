@@ -37,35 +37,35 @@ export interface StoryFeedItem<T extends FeedStory = FeedStory> {
 }
 
 /**
- * Ranks story rows by the platform's story recommendations and spaces them
- * through the ordinary feed instead of stacking every author back-to-back.
+ * Places author rows at the delivery positions produced by the story recommender.
+ * Adjacent recommendation ranks may intentionally produce adjacent author rows.
  */
 export function interleaveStoryGroups<T extends StoryFeedItem>(
   items: readonly T[],
   recommendedStoryIds: readonly string[],
   firstSlot = 2,
-  spacing = 4,
 ): T[] {
   const storyRows = items.filter((item) => item.type === 'turismo_group' && item.posts?.length);
+  if (storyRows.length === 0 || recommendedStoryIds.length === 0) return [...items];
+
   const ordinaryItems = items.filter((item) => item.type !== 'turismo_group');
-  if (storyRows.length === 0) return [...items];
+  const rank = new Map(recommendedStoryIds.map((id, index) => [id, index]));
+  const rankedRows = storyRows
+    .map((row, originalIndex) => ({
+      row,
+      originalIndex,
+      rank: Math.min(...(row.posts || []).map((story) => rank.get(story.id) ?? Number.MAX_SAFE_INTEGER)),
+    }))
+    .sort((a, b) => a.rank - b.rank || a.originalIndex - b.originalIndex);
 
-  let orderedRows = storyRows;
-  if (recommendedStoryIds.length > 0) {
-    const rank = new Map(recommendedStoryIds.map((id, index) => [id, index]));
-    const ranked = storyRows
-      .map((row) => ({
-        row,
-        rank: Math.min(...(row.posts || []).map((story) => rank.get(story.id) ?? Number.MAX_SAFE_INTEGER)),
-      }))
-      .sort((a, b) => a.rank - b.rank)
-      .map((entry) => entry.row);
-    orderedRows = ranked;
-  }
-
+  // A story author's first recommended position becomes its feed delivery slot.
+  // Adjacent ranks intentionally stay adjacent, while gaps in the recommendation
+  // response leave ordinary feed items between the author rows.
+  let nextFallbackRank = recommendedStoryIds.length;
   const result = [...ordinaryItems];
-  orderedRows.forEach((row, index) => {
-    result.splice(Math.min(firstSlot + index * spacing, result.length), 0, row);
+  rankedRows.forEach(({ row, rank: storyRank }) => {
+    const deliveryRank = storyRank === Number.MAX_SAFE_INTEGER ? nextFallbackRank++ : storyRank;
+    result.splice(Math.min(firstSlot + deliveryRank, result.length), 0, row);
   });
   return result;
 }

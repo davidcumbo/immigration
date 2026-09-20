@@ -27,7 +27,7 @@ describe('interleaveStoryGroups', () => {
     posts: [{ id: story, user_id: user, created_at: '2026-09-20T10:00:00Z' }],
   });
 
-  it('uses story recommendations and separates author rows among feed items', () => {
+  it('uses story delivery order and allows adjacent author rows', () => {
     const items = [
       storyRow('a', 'story-a'),
       storyRow('b', 'story-b'),
@@ -39,7 +39,7 @@ describe('interleaveStoryGroups', () => {
       .filter((index) => index >= 0);
 
     expect(((result[storyIndexes[0]] as ReturnType<typeof storyRow>).posts || [])[0].id).toBe('story-b');
-    expect(storyIndexes).toEqual([2, 6]);
+    expect(storyIndexes).toEqual([2, 3]);
   });
 
   it('keeps unranked active authors after recommended authors', () => {
@@ -53,7 +53,7 @@ describe('interleaveStoryGroups', () => {
     expect(result.filter((item) => item.type === 'turismo_group').map((item) => item.id))
       .toEqual(['row-b', 'row-a']);
   });
-  it('keeps chronological row order as a spaced fallback without recommendations', () => {
+  it('keeps chronological feed order when recommendations are unavailable', () => {
     const result = interleaveStoryGroups([
       storyRow('a', 'story-a'),
       storyRow('b', 'story-b'),

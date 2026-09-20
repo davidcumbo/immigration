@@ -1,11 +1,13 @@
 ﻿import React, { useEffect, useMemo, useState, useRef } from 'react';
-import { ChevronLeft, ChevronRight, Eye, Heart, Play, Send } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { ChevronLeft, ChevronRight, Eye, Heart, MessageCircle, Play, Send } from 'lucide-react';
 import { cn, formatRelativeTime } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { Avatar } from './Avatar';
 import { useLanguage } from '../lib/LanguageContext';
 import { useNavigate } from 'react-router-dom';
 import { StoryLightbox, type LightboxStory } from './StoryLightbox';
+import { CommentSection } from './CommentSection';
 
 interface TurismoPost {
   id: string;
@@ -40,6 +42,7 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [commentStoryId, setCommentStoryId] = useState<string | null>(null);
   const [originRect, setOriginRect] = useState<DOMRect | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const lightboxStories = useMemo<LightboxStory[]>(() => posts.map((post) => ({
@@ -175,22 +178,30 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
         </div>
       </div>
 
-      {author.description && <p className="mx-2 mt-2 line-clamp-2 text-sm font-semibold text-muted-foreground">{author.description}</p>}
+      {author.description && <p className="mx-2 mt-0.5 truncate text-sm font-semibold text-muted-foreground">{author.description}</p>}
 
-      <div className="mt-1 flex min-h-8 items-center gap-1 px-2 text-muted-foreground">
-        <button type="button" onClick={(event) => handleReaction(author.id, event)} className={cn("inline-flex h-8 items-center gap-1.5 rounded-full px-2 transition-colors hover:bg-surface-2 hover:text-foreground", reactedPosts[author.id] && "text-accent")} aria-label={t('like') || 'Gostar'}>
-          <Heart size={19} className={cn(reactedPosts[author.id] && "fill-accent")} />
-          <span className="text-sm font-bold tabular-nums">{localReactions[author.id] || author.reactions_count || 0}</span>
+      <div className="mt-0.5 flex min-h-6 flex-wrap items-center justify-center gap-0.5 px-1 text-foreground sm:px-2">
+        <button type="button" onClick={(event) => handleReaction(author.id, event)} className={cn("inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 sm:px-2 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground", reactedPosts[author.id] && "text-accent")} aria-label={t('like') || 'Gostar'}>
+          <Heart size={18} className={cn(reactedPosts[author.id] && "fill-accent")} />
+          <span className="text-[13px] font-semibold tabular-nums">{localReactions[author.id] || author.reactions_count || 0}</span>
         </button>
-        <button type="button" onClick={(event) => handleView(author, event.currentTarget)} className="inline-flex h-8 items-center gap-1.5 rounded-full px-2 transition-colors hover:bg-surface-2 hover:text-foreground" aria-label={t('views') || 'Visualiza\u00e7\u00f5es'}>
-          <Eye size={19} /><span className="text-sm font-bold tabular-nums">{totalViews}</span>
+        <button type="button" onClick={(event) => { event.stopPropagation(); setCommentStoryId(author.id); }} className="inline-flex h-6 w-[38px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground" aria-label={t('comment') || 'Comentar'}>
+          <MessageCircle size={18} />
         </button>
-        <button type="button" onClick={() => void shareStory()} className="inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-surface-2 hover:text-foreground" aria-label={t('share') || 'Partilhar'}>
-          <Send size={19} />
+        <button type="button" onClick={(event) => handleView(author, event.currentTarget)} className="inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 sm:px-2 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground" aria-label={t('views') || 'Visualiza\u00e7\u00f5es'}>
+          <Eye size={18} /><span className="text-[13px] font-semibold tabular-nums">{totalViews}</span>
+        </button>
+        <button type="button" onClick={() => void shareStory()} className="inline-flex h-6 w-[38px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground" aria-label={t('share') || 'Partilhar'}>
+          <Send size={18} />
         </button>
       </div>
 
       <StoryLightbox stories={lightboxStories.filter((story) => story.user_id === authorId)} activeId={openId} originRect={originRect} onActiveIdChange={setOpenId} endPrompt onClose={() => setOpenId(null)} />
+
+      {commentStoryId && createPortal(
+        <CommentSection postId={commentStoryId} session={session} resourceType="story" onClose={() => setCommentStoryId(null)} threadOptions={authorStories.map((story, index) => ({ id: story.id, label: String(index + 1) }))} activeThreadId={commentStoryId} onThreadSelect={setCommentStoryId} />,
+        document.body,
+      )}
     </article>
   );
 }
