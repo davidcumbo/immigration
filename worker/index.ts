@@ -394,21 +394,13 @@ async function hasExpectedFileSignature(file: File, contentType: string): Promis
 // Unsplash (seeded demo content) plus blob:/data: for local previews (cropper, QR codes,
 // getUserMedia recordings) before upload.
 //
-// `'self'` resolves to whatever domain the page is served from — but every
-// upload made before a custom domain existed has its public URL permanently
-// baked in as an absolute `https://immi7.pages.dev/media/...` link (handleUpload
-// builds it from the request's origin at upload time, not a stable one). Viewed
-// from any other domain (immitrip.com, a preview deploy, etc.), 'self' no longer
-// covers those, so the old domain is allowlisted explicitly here rather than
-// re-uploading years of historical avatars/logos/publicity media.
+// 'self' resolves to the domain serving the page. Historical uploads stored absolute
+// immi7.pages.dev media URLs before public uploads switched to stable /media paths.
+// Keep the legacy domain allowlisted while the remaining historical media tables are migrated.
 //
-// The live domain has the same problem with itself: immitrip.com and
-// www.immitrip.com BOTH serve the site, with no redirect between them, so
-// whichever one the uploader was on is the one baked into the stored URL. Both
-// are therefore named — otherwise media uploaded from www is refused by 'self'
-// for every visitor on the apex, and vice versa. The image 200s over the
-// network and the browser still refuses to paint it, so the only symptom is a
-// device-dependent blank where a photo should be.
+// Historical records can also contain either immitrip.com or www.immitrip.com.
+// Both remain allowed until those records are normalized; otherwise the browser can
+// receive the image with HTTP 200 and still refuse to paint it because of CSP.
 //
 // picsum.photos is an external placeholder-avatar seed source used the same way
 // as Unsplash.
@@ -2575,7 +2567,7 @@ async function handleUpload(request: Request, env: Env, origin: string): Promise
   if (isPrivate) {
     return json({ key, url: await makeSignedUrl(origin, key, env) });
   }
-  return json({ key, url: `${origin}/media/${key}` });
+  return json({ key, url: `/media/${encodeKeyPath(key)}` });
 }
 
 // --- Mint a fresh signed URL for an own private object ---

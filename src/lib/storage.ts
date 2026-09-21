@@ -13,6 +13,15 @@ export interface UploadOptions {
   private?: boolean;
 }
 
+/**
+ * Public R2 media belongs to this application, so persist an origin-independent path.
+ * This keeps an upload working after a preview deployment is replaced, a custom domain
+ * changes, or the visitor switches between the apex and www host.
+ */
+export function stablePublicMediaUrl(url: string): string {
+  const match = url.match(/^https?:\/\/[^/?#]+(\/media\/[^?#]+)$/i);
+  return match?.[1] ?? url;
+}
 // Client-side magic byte validation (mirrors Worker)
 // Note: This is a UX optimization — Worker is the authoritative check
 const MAGIC_BYTES_CLIENT: Record<string, number[][]> = {
@@ -101,7 +110,8 @@ export async function uploadToR2(
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error || 'Upload failed.');
   }
-  return (await res.json()) as UploadResult;
+  const result = (await res.json()) as UploadResult;
+  return options.private ? result : { ...result, url: stablePublicMediaUrl(result.url) };
 }
 
 // Uploads a file straight to Supabase Storage (not R2/the Worker) and returns its public URL.

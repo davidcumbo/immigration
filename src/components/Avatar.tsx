@@ -10,10 +10,11 @@ interface AvatarProps {
 }
 
 export function Avatar({ src, alt = "Avatar", className, iconClassName }: AvatarProps) {
-  const [error, setError] = React.useState(false);
+  const [failedSrc, setFailedSrc] = React.useState<string | null>(null);
 
-  // If there's no src or an error occurred while loading, show the fallback
-  if (!src || error) {
+  // Associate a failure with the URL that failed. A newly saved avatar gets a fresh
+  // load attempt instead of inheriting a transient error from the previous image.
+  if (!src || failedSrc === src) {
     return (
       <div 
         className={cn(
@@ -35,7 +36,7 @@ export function Avatar({ src, alt = "Avatar", className, iconClassName }: Avatar
       alt={alt}
       className={cn("object-cover shrink-0", className)}
       referrerPolicy="no-referrer"
-      onError={() => setError(true)}
+      onError={() => setFailedSrc(src)}
     />
   );
 }

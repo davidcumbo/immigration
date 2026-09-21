@@ -21,6 +21,8 @@ interface ContactProfileHeaderProps {
 /** Presentation only: callers retain permissions and existing action handlers. */
 export function ContactProfileHeader({ name, avatar, backgroundImage, verified, subtitle, toolbarContent, actions, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
   const [open, setOpen] = useState(false);
+  const [failedPoster, setFailedPoster] = useState<string | null>(null);
+  const visiblePoster = backgroundImage && failedPoster !== backgroundImage ? backgroundImage : null;
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const poster = useRef<HTMLDivElement>(null);
@@ -29,7 +31,7 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, verified, 
   useLayoutEffect(() => {
     const element = poster.current;
     const main = element?.closest('main');
-    if (!backgroundImage || !element || !main) return;
+    if (!visiblePoster || !element || !main) return;
 
     const alignPoster = () => {
       const bounds = main.getBoundingClientRect();
@@ -45,7 +47,7 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, verified, 
       observer?.disconnect();
       window.removeEventListener('resize', alignPoster);
     };
-  }, [backgroundImage]);
+  }, [visiblePoster]);
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
@@ -66,10 +68,10 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, verified, 
   }, [open]);
 
   return (
-    <section className={backgroundImage ? 'contact-profile-header contact-profile-header--poster' : 'contact-profile-header'}>
-      {backgroundImage && (
+    <section className={visiblePoster ? 'contact-profile-header contact-profile-header--poster' : 'contact-profile-header'}>
+      {visiblePoster && (
         <div ref={poster} className="contact-profile-poster" aria-hidden="true">
-          <img src={backgroundImage} alt="" referrerPolicy="no-referrer" fetchPriority="high" />
+          <img src={visiblePoster} alt="" referrerPolicy="no-referrer" fetchPriority="high" onError={() => setFailedPoster(visiblePoster)} />
         </div>
       )}
       <div className="contact-profile-toolbar">

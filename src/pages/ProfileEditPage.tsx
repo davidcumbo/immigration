@@ -302,17 +302,27 @@ export function ProfileEditPage() {
               : <ImagePlus size={30} />}
           </div>
 
-          <div className="profile-edit-picker-actions">
-            <button type="button" className="ui-pill" onClick={() => fileInput.current?.click()}>
-              <ImagePlus size={16} />{t('photosSource')}
+          <div className="profile-edit-picker-actions flex-nowrap items-center">
+            <button
+              type="button"
+              aria-label={t('photosSource')}
+              title={t('photosSource')}
+              className="ui-pill !h-6 !w-6 shrink-0 !gap-0 !p-0 !text-[11px] !font-bold !leading-none sm:!w-auto sm:!gap-1 sm:!px-2"
+              onClick={() => fileInput.current?.click()}
+            >
+              <ImagePlus size={13} className="shrink-0" />
+              <span className="hidden whitespace-nowrap sm:inline">{t('photosSource')}</span>
             </button>
             {pickerValue && (
               <button
                 type="button"
-                className="ui-pill ui-pill--danger"
+                aria-label={t('removeImage')}
+                title={t('removeImage')}
+                className="ui-pill !h-6 !w-6 shrink-0 !gap-0 !p-0 !text-[11px] !font-bold !leading-none sm:!w-auto sm:!gap-1 sm:!px-2"
                 onClick={() => set(picker === 'poster' ? 'poster_url' : 'avatar_url', '')}
               >
-                <Trash2 size={16} />{t('removeImage')}
+                <Trash2 size={13} className="shrink-0" />
+                <span className="hidden whitespace-nowrap sm:inline">{t('removeImage')}</span>
               </button>
             )}
           </div>
