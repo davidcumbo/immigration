@@ -832,7 +832,7 @@ const PostCardImpl: React.FC<{
       )}
 
         <div className="mx-auto mb-0.5 flex w-fit max-w-full items-center justify-center gap-2 px-2">
-          <div className="flex h-6 min-w-0 items-center gap-2">
+          <div className="flex h-6 min-w-0 items-center gap-2 overflow-hidden">
             <div className="relative h-6 w-6 shrink-0 self-center">
               <div
                 className="h-6 w-6 overflow-hidden rounded-full border border-border bg-surface-2 cursor-pointer"
@@ -867,14 +867,17 @@ const PostCardImpl: React.FC<{
           <div className="flex items-center gap-1 shrink-0">
             {post.author.isBusiness && (
               <button
+                 type="button"
+                 aria-label={t('bookNow')}
+                 title={t('bookNow')}
                  onClick={(e) => {
                    e.stopPropagation();
                    handleAction(() => openBooking(post.author.id!));
                  }}
-                 className="ui-pill ui-pill--primary"
+                 className="ui-pill ui-pill--primary !h-6 !w-6 shrink-0 !gap-0 !p-0 !text-[11px] !text-black !font-bold !leading-none sm:!w-auto sm:!gap-1 sm:!px-2"
               >
-                <Calendar size={16} />
-                {t('bookNow')}
+                <Calendar size={13} className="shrink-0" />
+                <span className="hidden whitespace-nowrap sm:inline">{t('bookNow')}</span>
               </button>
             )}
 
