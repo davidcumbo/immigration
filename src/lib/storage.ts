@@ -22,6 +22,23 @@ export function stablePublicMediaUrl(url: string): string {
   const match = url.match(/^https?:\/\/[^/?#]+(\/media\/[^?#]+)$/i);
   return match?.[1] ?? url;
 }
+
+/**
+ * The R2 key behind a public media URL, or null when the URL is not one of ours —
+ * a seeded picsum/unsplash avatar, a private signed link, anything external. Callers
+ * pass the result to deleteFromR2, so "not ours" has to mean null rather than a guess.
+ * Mirrors the per-segment encoding the Worker applies when it builds the URL.
+ */
+export function mediaKeyFromUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const path = stablePublicMediaUrl(url);
+  if (!path.startsWith('/media/')) return null;
+  return path
+    .slice('/media/'.length)
+    .split('/')
+    .map(decodeURIComponent)
+    .join('/');
+}
 // Client-side magic byte validation (mirrors Worker)
 // Note: This is a UX optimization — Worker is the authoritative check
 const MAGIC_BYTES_CLIENT: Record<string, number[][]> = {

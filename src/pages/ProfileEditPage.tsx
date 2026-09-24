@@ -9,7 +9,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { fetchContinents, fetchCountriesByContinent } from '../lib/referenceGeo';
-import { uploadToR2 } from '../lib/storage';
+import { deleteFromR2, mediaKeyFromUrl, uploadToR2 } from '../lib/storage';
 import { queryKeys } from '../lib/queryKeys';
 import { cn } from '../lib/utils';
 import { UiField, UiChips } from '../components/ui/Surface';
@@ -47,6 +47,8 @@ export function ProfileEditPage() {
   const [saving, setSaving] = useState(false);
   const [picker, setPicker] = useState<ImageKind | null>(null);
   const [uploading, setUploading] = useState<ImageKind | null>(null);
+  // Pictures uploaded during this visit that the profile row does not point at yet.
+  const unsaved = useRef(new Set<string>());
 
   const [continents, setContinents] = useState<any[]>([]);
   const [countries, setCountries] = useState<any[]>([]);
@@ -108,6 +110,21 @@ export function ProfileEditPage() {
     }
   };
 
+  /**
+   * Frees the R2 object behind a picture the profile has stopped using. Scoped to this
+   * user's own keys: /api/delete refuses anything else anyway, and the earliest uploads
+   * (avatars/avatars/<random>.jpg) predate the per-user key layout, so they are left be.
+   */
+  const discardObject = async (url: string) => {
+    const key = mediaKeyFromUrl(url);
+    if (!key || !user || !key.includes(`/${user.id}/`)) return;
+    try {
+      await deleteFromR2(key);
+    } catch (err) {
+      console.warn('Could not remove the replaced profile picture:', err);
+    }
+  };
+
   const handlePick = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -119,7 +136,13 @@ export function ProfileEditPage() {
     try {
       setUploading(kind);
       const { url } = await uploadToR2('avatars', cropped);
-      set(kind === 'avatar' ? 'avatar_url' : 'poster_url', url);
+      const field = kind === 'avatar' ? 'avatar_url' : 'poster_url';
+      const replaced = form[field];
+      set(field, url);
+      unsaved.current.add(url);
+      // Replacing a picture picked moments ago and never saved: no row ever pointed at
+      // it, so it goes now instead of waiting for a save that may not come.
+      if (unsaved.current.delete(replaced)) void discardObject(replaced);
     } catch (err) {
       console.error('Error uploading image:', err);
       addToast(t('errorUploadingAvatar'), 'error');
@@ -142,6 +165,20 @@ export function ProfileEditPage() {
         })
         .eq('id', user.id);
       if (error) throw error;
+
+      // The row now names the new pictures, so the ones it dropped — replaced or
+      // removed, plus anything picked and then abandoned during this visit — are
+      // referenced by nothing. Only after the write succeeds: a failed save must
+      // leave the profile's current picture exactly where it is. The search
+      // projection copies avatar_url, and its trigger ran inside this update.
+      const kept = new Set([form.avatar_url, form.poster_url]);
+      const orphans = new Set(
+        [loaded?.avatar_url, loaded?.poster_url, ...unsaved.current]
+          .filter((url): url is string => !!url && !kept.has(url)),
+      );
+      unsaved.current.clear();
+      orphans.forEach((url) => void discardObject(url));
+
       await refreshProfile();
       queryClient.invalidateQueries({ queryKey: queryKeys.profiles.detail(user.id) });
       addToast(t('profileSavedSuccessfully'), 'success');
@@ -157,6 +194,9 @@ export function ProfileEditPage() {
 
   const handleClose = () => {
     if (dirty && !window.confirm(t('discardChanges'))) return;
+    // Leaving without saving: whatever was uploaded here is now referenced by nothing.
+    unsaved.current.forEach((url) => void discardObject(url));
+    unsaved.current.clear();
     navigate(-1);
   };
 
