@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Ban, Bell, BellOff, Loader2, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Ban, Bell, BellOff, Loader2, ShieldCheck, Trash2 } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
@@ -35,6 +35,10 @@ export interface UserActionMenuProps {
   onClose: () => void;
   /** Fires after a successful block/unblock/mute/unmute, with the NEW relationship kind. */
   onRelationshipChange?: (kind: 'none' | 'block' | 'mute') => void;
+  /** Adds a "delete conversation" row (the message thread's own "…" menu passes this). */
+  onDeleteConversation?: () => void;
+  /** Only the delete row — for threads with a business or the platform, where block/mute/report don't apply. */
+  deleteOnly?: boolean;
 }
 
 type RelationshipKind = 'none' | 'block' | 'mute';
@@ -71,6 +75,8 @@ export function UserActionMenu({
   open,
   onClose,
   onRelationshipChange,
+  onDeleteConversation,
+  deleteOnly,
 }: UserActionMenuProps) {
   const { t } = useLanguage();
   const { user } = useAuth();
@@ -97,7 +103,7 @@ export function UserActionMenu({
       const payload = data as unknown as { kind: RelationshipKind; blocked: boolean };
       return payload;
     },
-    enabled: open && !isSelf,
+    enabled: open && !isSelf && !deleteOnly,
   });
 
   const kind: RelationshipKind = relationship?.kind ?? 'none';
@@ -206,7 +212,7 @@ export function UserActionMenu({
                   </h3>
                 </div>
                 <div className="p-2">
-                  {kind === 'block' ? (
+                  {deleteOnly ? null : kind === 'block' ? (
                     <OptionRow
                       icon={<ShieldCheck size={17} />}
                       label={t('recUnblock') || 'Desbloquear'}
@@ -243,6 +249,17 @@ export function UserActionMenu({
                         disabled={busy}
                       />
                     </>
+                  )}
+                  {onDeleteConversation && (
+                    <OptionRow
+                      icon={<Trash2 size={17} />}
+                      label={t('delete')}
+                      onClick={() => {
+                        onClose();
+                        onDeleteConversation();
+                      }}
+                      disabled={busy}
+                    />
                   )}
                 </div>
               </motion.div>

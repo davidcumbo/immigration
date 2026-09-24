@@ -1,0 +1,296 @@
+/*
+ * Messages inbox + chat, drawn to match Apple's Messages app (iOS 26, "Liquid Glass").
+ *
+ * Every value below is measured off the owner's reference screenshots (1125 px wide = a
+ * 375 pt iPhone at 3x; sizes here are in CSS px = pt). Scoped under `.imsg` so nothing leaks
+ * into the rest of the platform, and themed with a handful of variables — dark is the
+ * reference, light is Apple's own light counterpart.
+ */
+.imsg {
+  --imsg-bg: #000000;
+  --imsg-fg: #ffffff;
+  --imsg-sub: #8e8e93;
+  --imsg-chevron: #636366;
+  --imsg-glass: rgba(28, 28, 30, 0.72);
+  --imsg-glass-border: rgba(255, 255, 255, 0.13);
+  --imsg-in: #262629;
+  --imsg-in-fg: #ffffff;
+  /* Messages draws its own sent bubble green, but this is still the platform's screen:
+     the accent is the one colour a user already reads as "this app", so the bubble, the
+     send control and the unread dot all take it rather than importing Apple's palette. */
+  --imsg-out: var(--color-accent);
+  --imsg-out-fg: var(--color-accent-foreground, #ffffff);
+  --imsg-field: #1c1c1e;
+  --imsg-field-border: #3a3a3c;
+  --imsg-sep: rgba(84, 84, 88, 0.65);
+  --imsg-link: #1f87f5;
+  --imsg-blue: var(--color-accent);
+  --imsg-avatar-top: #423f66;
+  --imsg-avatar-bottom: #2a2740;
+  --imsg-danger: #ff453a;
+  --imsg-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+  background: var(--imsg-bg);
+  color: var(--imsg-fg);
+  font-family: var(--imsg-font);
+}
+:root[data-theme='light'] .imsg {
+  --imsg-bg: #ffffff;
+  --imsg-fg: #000000;
+  --imsg-sub: #8a8a8e;
+  --imsg-chevron: #c4c4c7;
+  --imsg-glass: rgba(246, 246, 248, 0.78);
+  --imsg-glass-border: rgba(0, 0, 0, 0.08);
+  --imsg-in: #e9e9eb;
+  --imsg-in-fg: #000000;
+  --imsg-field: #ffffff;
+  --imsg-field-border: #d1d1d6;
+  --imsg-sep: rgba(60, 60, 67, 0.22);
+  --imsg-avatar-top: #9fa3b8;
+  --imsg-avatar-bottom: #7d8198;
+}
+
+/* ── Liquid-glass controls: capsules and circles floating over the content ───────────── */
+.imsg-glass {
+  position: relative;
+  background: var(--imsg-glass);
+  border: 1px solid var(--imsg-glass-border);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
+  color: var(--imsg-fg);
+  /* Liquid Glass: a specular edge along the top, a faint counter-glow along the bottom, and
+     a soft lift off the content beneath — what makes it read as a lens rather than a tint. */
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.06),
+    0 6px 22px rgba(0, 0, 0, 0.32);
+}
+:root[data-theme='light'] .imsg .imsg-glass {
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0.5px rgba(0, 0, 0, 0.04),
+    0 6px 22px rgba(0, 0, 0, 0.12);
+}
+.imsg-circle,
+.imsg-capsule {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+.imsg-circle { width: 43px; height: 43px; border-radius: 999px; }
+.imsg-capsule { height: 43px; padding: 0 16px; border-radius: 999px; font-size: 15px; font-weight: 600; }
+.imsg-circle:active,
+.imsg-capsule:active { transform: scale(0.94); }
+
+/* ── Inbox ───────────────────────────────────────────────────────────────────────────── */
+.imsg-inbox { position: relative; display: flex; flex-direction: column; min-height: 0; background: var(--imsg-bg); }
+.imsg-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.imsg-scroll::-webkit-scrollbar { display: none; }
+
+.imsg-row {
+  position: relative; display: flex; align-items: flex-start; gap: 12px; width: 100%;
+  min-height: 87px; padding: 14px 16px 0 26px; text-align: left; background: transparent;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.imsg-row:active { background: rgba(127, 127, 127, 0.16); }
+.imsg-row[data-selected='true'] { background: rgba(127, 127, 127, 0.14); }
+.imsg-row::after {
+  content: ''; position: absolute; left: 83px; right: 0; bottom: 0; height: 0.5px; background: var(--imsg-sep);
+}
+.imsg-unread { position: absolute; left: 8px; top: 34px; width: 11px; height: 11px; border-radius: 999px; background: var(--imsg-blue); }
+.imsg-avatar {
+  width: 45px; height: 45px; flex: none; border-radius: 999px; overflow: hidden; margin-top: 2px;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(to bottom, var(--imsg-avatar-top), var(--imsg-avatar-bottom));
+  color: #fff; font-size: 21px; font-weight: 600;
+}
+.imsg-avatar > * { width: 100%; height: 100%; }
+.imsg-avatar svg { width: 24px; height: 24px; opacity: 0.92; }
+.imsg-rowbody { flex: 1; min-width: 0; padding-top: 1px; }
+.imsg-rowhead { display: flex; align-items: center; gap: 6px; }
+.imsg-name { flex: 1; min-width: 0; font-size: 17px; line-height: 22px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.imsg-time { flex: none; font-size: 14px; color: var(--imsg-sub); }
+.imsg-chevron { flex: none; width: 8px; height: 13px; color: var(--imsg-chevron); }
+.imsg-preview {
+  margin: 1px 22px 0 0; font-size: 15px; line-height: 20px; color: var(--imsg-sub);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word;
+}
+.imsg-delete {
+  flex: none; align-self: center; width: 26px; height: 26px; border-radius: 999px; background: var(--imsg-danger);
+  color: #fff; display: flex; align-items: center; justify-content: center; margin-right: 2px;
+}
+
+/* Bottom bar: the search pill, floating over the last rows. */
+.imsg-bottombar {
+  position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; padding: 10px 27px calc(env(safe-area-inset-bottom) + 20px);
+  display: flex; align-items: center; pointer-events: none;
+}
+.imsg-bottombar > * { pointer-events: auto; }
+.imsg-search {
+  flex: 1; display: flex; align-items: center; gap: 9px; height: 47px; padding: 0 16px; border-radius: 999px;
+}
+.imsg-search svg { flex: none; width: 18px; height: 18px; }
+.imsg-search input {
+  flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--imsg-fg);
+  font-size: 16px; font-weight: 600; font-family: inherit;
+}
+.imsg-search input::placeholder { color: var(--imsg-sub); opacity: 1; }
+
+.imsg-empty { padding: 64px 32px; text-align: center; color: var(--imsg-sub); font-size: 15px; font-weight: 600; }
+
+/* ── Chat ────────────────────────────────────────────────────────────────────────────── */
+.imsg-chat { position: relative; display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--imsg-bg); }
+.imsg-chathead {
+  position: absolute; z-index: 5; left: 0; right: 0; top: 0; display: flex; flex-direction: column; align-items: center;
+  padding: calc(env(safe-area-inset-top) + 14px) 16px 10px; pointer-events: none;
+}
+.imsg-chathead > * { pointer-events: auto; }
+.imsg-chathead::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(to bottom, var(--imsg-bg) 62%, transparent);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+.imsg-headside { position: absolute; top: calc(env(safe-area-inset-top) + 14px); display: flex; gap: 8px; }
+.imsg-headside--left { left: 16px; }
+.imsg-headside--right { right: 16px; }
+.imsg-headavatar {
+  width: 60px; height: 60px; border-radius: 999px; overflow: hidden; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(to bottom, var(--imsg-avatar-top), var(--imsg-avatar-bottom)); color: #fff; font-size: 28px; font-weight: 600;
+}
+.imsg-headavatar > * { width: 100%; height: 100%; }
+.imsg-headavatar svg { width: 32px; height: 32px; opacity: 0.92; }
+.imsg-headname {
+  margin-top: -6px; max-width: min(78vw, 260px); height: 30px; padding: 0 12px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 700; cursor: default;
+}
+.imsg-headname span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imsg-headname svg { flex: none; width: 8px; height: 13px; color: var(--imsg-sub); }
+.imsg-headname[data-link='true'] { cursor: pointer; }
+
+.imsg-messages { flex: 1; min-height: 0; overflow-y: auto; padding: calc(env(safe-area-inset-top) + 118px) 16px 16px; scrollbar-width: none; }
+.imsg-messages::-webkit-scrollbar { display: none; }
+.imsg-sep { text-align: center; font-size: 11px; line-height: 14px; font-weight: 600; color: var(--imsg-sub); margin: 22px 0 12px; }
+
+.imsg-line { display: flex; margin-bottom: 3px; }
+.imsg-line--out { justify-content: flex-end; }
+.imsg-line[data-last='true'] { margin-bottom: 12px; }
+.imsg-stack { position: relative; display: flex; flex-direction: column; max-width: 67%; }
+.imsg-line--out .imsg-stack { align-items: flex-end; }
+.imsg-line--in .imsg-stack { align-items: flex-start; }
+
+.imsg-bubble {
+  position: relative; padding: 9px 14px; border-radius: 20px; font-size: 16.5px; line-height: 20px;
+  background: var(--imsg-in); color: var(--imsg-in-fg); word-break: break-word; cursor: default;
+}
+.imsg-bubble--out { background: var(--imsg-out); color: var(--imsg-out-fg); }
+.imsg-bubble--media { padding: 0; background: transparent; }
+.imsg-bubble--pending { opacity: 0.7; }
+.imsg-bubble--failed { box-shadow: 0 0 0 1.5px var(--imsg-danger); }
+.imsg-bubble a, .imsg-bubble .imsg-link { color: var(--imsg-link); text-decoration: underline; text-decoration-thickness: 1px; }
+.imsg-bubble--out a, .imsg-bubble--out .imsg-link { color: #fff; }
+.imsg-bubble img { display: block; max-width: 100%; max-height: 320px; border-radius: 18px; object-fit: cover; }
+.imsg-bubble p { margin: 0; white-space: pre-wrap; }
+
+/* The tail: only on the LAST bubble of a run, as Messages draws it — a curl at the bottom
+   corner nearest the screen edge. Two pieces: a coloured wedge, and a page-coloured bite that
+   carves it into a curl. The bite needs a SOLID page colour, which is why --imsg-bg exists. */
+.imsg-bubble[data-tail='true']::before,
+.imsg-bubble[data-tail='true']::after { content: ''; position: absolute; bottom: 0; height: 20px; }
+.imsg-line--in .imsg-bubble[data-tail='true']::before { left: -7px; width: 20px; background: var(--imsg-in); border-bottom-right-radius: 16px 14px; }
+.imsg-line--in .imsg-bubble[data-tail='true']::after { left: -26px; width: 26px; background: var(--imsg-bg); border-bottom-right-radius: 10px; }
+.imsg-line--out .imsg-bubble[data-tail='true']::before { right: -7px; width: 20px; background: var(--imsg-out); border-bottom-left-radius: 16px 14px; }
+.imsg-line--out .imsg-bubble[data-tail='true']::after { right: -26px; width: 26px; background: var(--imsg-bg); border-bottom-left-radius: 10px; }
+.imsg-bubble--media[data-tail='true']::before,
+.imsg-bubble--media[data-tail='true']::after { display: none; }
+
+.imsg-quote { margin: 0 4px 4px; max-width: 100%; padding: 6px 12px; border-radius: 16px; background: var(--imsg-field); color: var(--imsg-sub); font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imsg-status { margin: 3px 4px 0; font-size: 11px; font-weight: 600; color: var(--imsg-sub); display: flex; align-items: center; gap: 4px; }
+.imsg-status--failed { color: var(--imsg-danger); }
+.imsg-more { position: absolute; top: 50%; translate: 0 -50%; width: 28px; height: 28px; border-radius: 999px; display: none; align-items: center; justify-content: center; color: var(--imsg-sub); }
+.imsg-line--out .imsg-more { left: -34px; }
+.imsg-line--in .imsg-more { right: -34px; }
+@media (hover: hover) and (min-width: 640px) { .imsg-stack:hover .imsg-more { display: flex; } }
+.imsg-actions {
+  position: absolute; top: 50%; translate: 0 -50%; z-index: 6; display: flex; align-items: center; gap: 2px;
+  padding: 3px 5px; border-radius: 999px;
+}
+.imsg-line--out .imsg-actions { left: -84px; }
+.imsg-line--in .imsg-actions { right: -84px; }
+
+/* Composer: "+" circle, a bordered pill, and — only once there is text — the green send pill. */
+.imsg-composer { position: relative; z-index: 4; padding: 8px 16px calc(env(safe-area-inset-bottom) + 12px); background: linear-gradient(to top, var(--imsg-bg) 60%, transparent); }
+.imsg-composerrow { display: flex; align-items: flex-end; gap: 10px; }
+.imsg-plus { width: 40px; height: 40px; }
+.imsg-field {
+  position: relative; flex: 1; min-width: 0; min-height: 40px; display: flex; align-items: center; border-radius: 22px;
+  background: var(--imsg-field); border: 1px solid var(--imsg-field-border); padding: 0 6px 0 16px;
+}
+.imsg-field textarea {
+  flex: 1; min-width: 0; max-height: 120px; resize: none; border: 0; outline: 0;
+  color: var(--imsg-fg); font-family: inherit; font-size: 16.5px; line-height: 20px; padding: 9px 0;
+}
+/* The pill around it IS the input surface. index.css paints every textarea on the
+   platform with `background-color: var(--color-input) !important`, which draws a second
+   rectangle inside the pill. That rule lives in `@layer base`, and for important
+   declarations layered beats unlayered — so an override outside the layer loses however
+   specific it is (measured: the textarea kept painting rgb(10,10,11)). Joining the same
+   layer and winning on specificity is what actually takes effect. */
+@layer base {
+  #root .imsg-field textarea,
+  #root .imsg-field textarea:hover,
+  #root .imsg-field textarea:focus,
+  #root .imsg-search input,
+  #root .imsg-search input:hover,
+  #root .imsg-search input:focus {
+    background: transparent !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+  }
+
+  /* This screen wears Messages' own face, by the owner's decision, rather than the
+     platform's editorial one. index.css puts the serif on `#root main` and re-asserts
+     it with !important for headings and again for every control — and its "sans"
+     variable is that same serif — so the whole subtree has to be claimed back by name.
+     Layered again: an unlayered override cannot outrank an unlayered !important. */
+  #root main .imsg,
+  #root main .imsg :where(h1, h2, h3, h4, h5, h6),
+  #root main .imsg :where(button, input, textarea, select, label, time, [role="button"]) {
+    font-family: var(--imsg-font) !important;
+  }
+}
+.imsg-field textarea::placeholder { color: var(--imsg-chevron); opacity: 1; }
+.imsg-send {
+  flex: none; width: 38px; height: 26px; margin-left: 6px; border-radius: 999px; background: var(--imsg-out); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; border: 0; transition: transform 0.15s ease, opacity 0.15s ease;
+}
+.imsg-send:active { transform: scale(0.92); }
+.imsg-send[disabled] { opacity: 0; pointer-events: none; }
+.imsg-reply { margin: 0 0 8px; padding: 8px 12px; border-radius: 16px; background: var(--imsg-field); border: 1px solid var(--imsg-field-border); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; }
+.imsg-reply p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--imsg-sub); }
+.imsg-blocked { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 16px; border-radius: 22px; background: var(--imsg-field); border: 1px solid var(--imsg-field-border); color: var(--imsg-sub); font-size: 13px; font-weight: 600; }
+
+.imsg-circle--sm { width: 36px; height: 36px; }
+/* Its own modifier rather than Tailwind's `md:hidden`: these component rules are
+   unlayered and utilities live in `@layer utilities`, so `.imsg-circle`'s own display
+   wins and the utility silently does nothing (measured: the control stayed visible at
+   1280px). Above the breakpoint the inbox is on screen beside the thread, so there is
+   nothing to go back to. */
+@media (min-width: 768px) { .imsg-circle--phoneonly { display: none; } }
+.imsg-headside--right { gap: 6px; }
+.imsg-badge {
+  position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
+  background: var(--imsg-blue); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center;
+}
+
+/* The inbox header is the Edit Profile page's .ui-bar; here it sits at the top of the inbox
+   column rather than in a page shell, so it drops the shell's negative gutter margin. */
+.imsg .imsg-uibar { margin: 0; padding: 10px 16px 6px; background: var(--imsg-bg); }
+.imsg .imsg-uibar .ui-control { background: var(--color-surface-2); }
+.imsg .imsg-subtitle { margin: 0 0 6px; padding: 0 16px; }
+.imsg .imsg-scroll { padding-top: 4px; }
+.imsg-reply button { flex: none; color: var(--imsg-sub); }
+

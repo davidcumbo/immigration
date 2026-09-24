@@ -21,12 +21,22 @@ import {
   Calendar,
   Landmark,
   CheckCheck,
-  AlertCircle
+  AlertCircle,
+  ArrowUp,
+  ChevronLeft,
+  ChevronRight,
+  ListFilter,
+  Check,
+  Minus,
+  Pencil,
+  Plus,
+  User as UserIcon,
 } from 'lucide-react';
+import './messagesIos.css';
 import { Avatar } from '../components/Avatar';
 import { PaymentModal } from '../components/PaymentModal';
 import { motion, AnimatePresence } from 'motion/react';
-import { Skeleton, ConversationSkeleton, MessageSkeleton } from '../components/ui/Skeleton';
+import { Skeleton, MessageSkeleton } from '../components/ui/Skeleton';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
@@ -87,6 +97,50 @@ interface CachedMessageThread {
   messages: any[];
   cursor: MessageCursor | null;
   hasMore: boolean;
+}
+
+const DAY_MS = 86_400_000;
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+const clock = (d: Date, locale: string) => d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+
+/** The app's language as a BCP-47 tag, for the date/time formatting Messages does by hand. */
+const LOCALE_BY_LANGUAGE: Record<string, string> = { pt: 'pt-PT', en: 'en-GB', es: 'es-ES', fr: 'fr-FR' };
+
+/**
+ * The date a row in Messages carries: the time today, "Ontem" yesterday, the weekday's name
+ * for the rest of the week, and dd/mm/aa beyond that — Apple's own progression, which is what
+ * the reference shows ("Ontem", "quarta-feira", "12/09/26").
+ */
+function inboxDate(iso: string, locale: string, yesterdayLabel: string): string {
+  const d = new Date(iso);
+  const days = Math.round((startOfDay(new Date()) - startOfDay(d)) / DAY_MS);
+  if (days <= 0) return clock(d, locale);
+  if (days === 1) return yesterdayLabel;
+  if (days < 7) return d.toLocaleDateString(locale, { weekday: 'long' });
+  return d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: '2-digit' });
+}
+
+/**
+ * The centred caption above a run of messages: "segunda-feira, 16:27" inside the last week,
+ * "sex., 11/09, 10:11" before that — weekday, date, then the time of the run's first message.
+ */
+function chatSeparator(iso: string, locale: string, todayLabel: string): string {
+  const d = new Date(iso);
+  const days = Math.round((startOfDay(new Date()) - startOfDay(d)) / DAY_MS);
+  if (days < 7) {
+    const day = days <= 0 ? todayLabel : d.toLocaleDateString(locale, { weekday: 'long' });
+    return `${day}, ${clock(d, locale)}`;
+  }
+  const weekday = d.toLocaleDateString(locale, { weekday: 'short' });
+  const date = `${d.getDate()}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+  return `${weekday}, ${date}, ${clock(d, locale)}`;
+}
+
+/** A contact's avatar when it has no photo: their initial on the gradient, else the silhouette. */
+function AvatarFace({ src, name, big }: { src?: string; name: string; big?: boolean }) {
+  if (src) return <Avatar src={src} className="h-full w-full object-cover" />;
+  const initial = name.trim().charAt(0);
+  return /\p{L}/u.test(initial) ? <>{initial.toUpperCase()}</> : <UserIcon size={big ? 32 : 24} fill="currentColor" strokeWidth={0} />;
 }
 
 const AccommodationPreview = ({ id }: { id: string }) => {
@@ -231,7 +285,7 @@ export function MessagesPage({
   presentation?: 'page' | 'dock';
   initialSearch?: string;
 } = {}) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { addToast } = useToast();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -264,6 +318,10 @@ export function MessagesPage({
     return typeof cached === 'string' ? cached : '';
   });
   const [activeMessageActionsId, setActiveMessageActionsId] = useState<string | null>(null);
+  // Inbox chrome: "Editar" reveals a delete control on every row; the filter control narrows the
+  // list to conversations with something unread.
+  const [editMode, setEditMode] = useState(false);
+  const [unreadOnly, setUnreadOnly] = useState(false);
   // The single story a reply thumbnail was tapped for — StoryLightbox takes a `stories`
   // array for its own scroll-snap paging, but reopening from a chat message never has a
   // feed page around it, only this one row, so it always gets an array of exactly one.
@@ -1184,76 +1242,120 @@ export function MessagesPage({
     }
   };
 
+    // The waiting state is the loaded screen with its rows still empty — same header,
+    // same geometry, same floating search. Drawn any other way, the inbox visibly
+    // changes shape the moment the conversations land.
     if (loading) {
       return (
-        <div className={cn('flex bg-background overflow-hidden', isDock ? 'h-full' : 'h-[calc(100vh-32px)]')}>
-          <div className={cn('w-full border-r border-border flex flex-col bg-surface', !isDock && 'md:w-[360px]')}>
-            <div className="p-4 border-b border-border bg-surface shrink-0">
-              <h1 className="mb-4 text-base font-black tracking-tight text-foreground">{t('messages')}</h1>
-              <div className="relative"><Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" size={14} /><input disabled aria-label={t('search')} placeholder={t('search')} className="h-10 w-full rounded-sm border border-border bg-background pl-10 pr-3 text-sm" /></div>
-            </div>
-            <div className="flex-1 overflow-y-auto pt-2 space-y-1.5 p-2">
+        <div className={cn('imsg mx-auto flex w-full overflow-hidden', isDock ? 'h-full' : 'h-[calc(100vh-32px)]')}>
+          <div className={cn('imsg imsg-inbox relative z-20 w-full', !isDock && 'border-r border-border md:w-[360px] lg:w-[390px]')}>
+            <header className="ui-bar imsg-uibar">
+              <div className="ui-bar-side" />
+              <h1>{isDock ? (t('conversations') || 'Conversas') : t('messages')}</h1>
+              <div className="ui-bar-side" />
+            </header>
+            <p className="ui-subtitle imsg-subtitle">{t('loading') || 'A carregar...'}</p>
+            <div className="imsg-scroll" aria-busy="true">
               {Array.from({ length: 8 }).map((_, i) => (
-                <ConversationSkeleton key={i} />
+                <div key={i} className="imsg-row">
+                  <span className="imsg-avatar"><Skeleton className="h-full w-full rounded-full" /></span>
+                  <span className="imsg-rowbody">
+                    <span className="imsg-rowhead"><Skeleton className="h-3.5 w-32" /></span>
+                    <span className="imsg-preview"><Skeleton className="h-3 w-full max-w-[13rem]" /></span>
+                  </span>
+                </div>
               ))}
             </div>
           </div>
-          <div className={cn('flex-1 flex-col bg-background p-8 justify-center items-center', isDock ? 'hidden' : 'hidden md:flex')}>
+          <div className={cn('imsg-chat flex-1 flex-col items-center justify-center', isDock ? 'hidden' : 'hidden md:flex')}>
             <MessageSquare className="mb-3 text-muted-foreground" size={32} />
-            <span className="text-sm text-muted-foreground font-semibold">{t('loadingMessagesPanel')}</span>
+            <span className="text-sm font-semibold text-muted-foreground">{t('loadingMessagesPanel')}</span>
           </div>
         </div>
       );
     }
 
+  const dateLocale = LOCALE_BY_LANGUAGE[language] || 'pt-PT';
+  const visibleConversations = conversations.filter((conv) => {
+    const query = conversationSearch.trim().toLowerCase();
+    if (unreadOnly && !conv.unreadCount) return false;
+    return !query || conv.name.toLowerCase().includes(query) || (conv.lastMessage || '').toLowerCase().includes(query);
+  });
+
   return (
     <div className={cn(
-      'mx-auto flex w-full overflow-hidden bg-background',
+      'imsg mx-auto flex w-full overflow-hidden',
       isDock ? 'h-full' : 'h-[calc(100vh-32px)] max-w-[1440px] border-x border-border',
     )}>
-      {/* Sidebar */}
+      {/* Sidebar — the inbox, drawn as Apple's Messages draws it: a large title, rows with no
+          cards, and glass controls floating over the scroll (Editar, filter, and a search pill
+          at the bottom) instead of a header bar and a search box in the flow. */}
       <div className={cn(
-        'relative z-20 flex w-full flex-col bg-background',
+        'imsg imsg-inbox relative z-20 w-full',
         isDock ? 'border-r-0' : 'border-r border-border md:w-[360px] lg:w-[390px]',
         selectedConv && (isDock ? 'hidden' : 'hidden md:flex')
       )}>
-        <div className="shrink-0 border-b border-border bg-background px-4 pb-3 pt-4 sm:px-5">
-          <div className="mb-4 flex items-center justify-between">
-             <h1 className="text-base font-black tracking-tight text-foreground">{isDock ? (t('conversations') || 'Conversas') : t('messages')}</h1>
-             <span className="text-[11px] font-bold text-muted-foreground">{conversations.length}</span>
+        {/* The header is the Edit Profile page's own: `.ui-bar` with the title between two
+            `.ui-bar-side` slots. Rendering it is also what stands the platform's old navbar
+            down on a phone (surface.css), so the inbox carries the only header — which is why
+            leaving has to be offered here. Back sits alone on the left, the way every other
+            page draws it; edit and the unread filter share the right slot. Docked inside
+            another page, the inbox is not the thing you would be leaving, so it has no back. */}
+        <header className="ui-bar imsg-uibar">
+          <div className="ui-bar-side">
+            {!isDock && (
+              <button
+                type="button"
+                className="ui-control"
+                onClick={() => navigate(-1)}
+                aria-label={t('back') || 'Voltar'}
+                title={t('back') || 'Voltar'}
+              >
+                <ArrowLeft size={20} />
+              </button>
+            )}
           </div>
-          <div className="relative group">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" size={14} />
-            <input 
-              type="text" 
-              placeholder={t('search')}
-              value={conversationSearch}
-              onChange={(event) => setConversationSearch(event.target.value)}
-              className="w-full rounded-lg border-0 bg-surface-2 py-2.5 pl-10 pr-4 text-xs font-semibold text-foreground outline-none ring-1 ring-transparent transition-all placeholder:text-muted-foreground/70 focus:ring-border"
-            />
+          <h1>{isDock ? (t('conversations') || 'Conversas') : t('messages')}</h1>
+          <div className="ui-bar-side">
+            <button
+              type="button"
+              className={cn('ui-control', editMode && 'ui-control--primary')}
+              onClick={() => setEditMode((v) => !v)}
+              aria-pressed={editMode}
+              aria-label={editMode ? t('done') : t('edit')}
+              title={editMode ? t('done') : t('edit')}
+            >
+              {editMode ? <Check size={20} /> : <Pencil size={18} />}
+            </button>
+            <button
+              type="button"
+              className={cn('ui-control', unreadOnly && 'ui-control--primary')}
+              onClick={() => setUnreadOnly((v) => !v)}
+              aria-pressed={unreadOnly}
+              aria-label={t('imsgFilterUnread')}
+              title={t('imsgFilterUnread')}
+            >
+              <ListFilter size={19} />
+            </button>
           </div>
-        </div>
-        <div className="custom-scrollbar flex-1 overflow-y-auto py-2">
-          {loading ? (
-            Array.from({ length: 6 }).map((_, i) => (
-              <ConversationSkeleton key={i} />
-            ))
-          ) : conversations.filter((conv) => {
-              const query = conversationSearch.trim().toLowerCase();
-              return !query || conv.name.toLowerCase().includes(query) || (conv.lastMessage || '').toLowerCase().includes(query);
-            }).length === 0 ? (
-            <div className="px-6 py-14 text-center">
-              <Search size={24} className="mx-auto mb-3 text-muted-foreground" />
-              <p className="text-xs font-semibold text-muted-foreground">{t('noResultsForFilter')}</p>
-            </div>
+        </header>
+        <p className="ui-subtitle imsg-subtitle">
+          {conversations.length} {t('conversations')}{unreadOnly ? ` · ${t('imsgFilterUnread')}` : ''}
+        </p>
+
+        <div className="imsg-scroll">
+
+          {visibleConversations.length === 0 ? (
+            <div className="imsg-empty">{t('noResultsForFilter')}</div>
           ) : (
-            conversations.filter((conv) => {
-              const query = conversationSearch.trim().toLowerCase();
-              return !query || conv.name.toLowerCase().includes(query) || (conv.lastMessage || '').toLowerCase().includes(query);
-            }).map((conv) => (
+            visibleConversations.map((conv) => (
               <button
                 key={conv.id}
+                type="button"
+                className="imsg-row"
+                data-selected={selectedConv?.id === conv.id}
                 onClick={() => {
+                  if (editMode) return;
                   setSelectedConv(conv);
                   // replace: true — this is view state (which conversation is
                   // open), not real navigation. Without it, every conversation
@@ -1262,48 +1364,50 @@ export function MessagesPage({
                   // before it would actually leave /messages.
                   setSearchParams({ id: conv.id, type: conv.type }, { replace: true });
                 }}
-                className={cn(
-                  "group relative flex w-full items-center gap-3.5 border-l-2 px-4 py-3 text-left transition-colors sm:px-5",
-                  selectedConv?.id === conv.id 
-                    ? "border-l-accent bg-surface-2"
-                    : "border-l-transparent bg-transparent hover:bg-surface-2/60"
-                )}
               >
-                <div className="relative shrink-0">
-                  <div className="h-12 w-12 overflow-hidden rounded-full bg-surface-2 ring-1 ring-border">
-                    <Avatar src={conv.avatar} className="w-full h-full object-cover" />
-                  </div>
-                  <div className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-background bg-accent" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-1">
-                    <div className={cn(
-                      "truncate text-sm font-bold text-foreground",
-                      conv.unreadCount && "font-black"
-                    )}>
-                      {conv.name}
-                    </div>
+                {conv.unreadCount ? <span className="imsg-unread" aria-hidden /> : null}
+                {editMode && (
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    aria-label={t('delete')}
+                    className="imsg-delete"
+                    onClick={(event) => { event.stopPropagation(); deleteConversation(conv.id); }}
+                  >
+                    <Minus size={16} strokeWidth={3.2} />
+                  </span>
+                )}
+                <span className="imsg-avatar">
+                  <AvatarFace src={conv.avatar} name={conv.name} />
+                </span>
+                <span className="imsg-rowbody">
+                  <span className="imsg-rowhead">
+                    <span className="imsg-name">{conv.name}</span>
                     {conv.lastMessageTime && (
-                      <span className="shrink-0 text-[10px] font-semibold text-muted-foreground">
-                        {new Date(conv.lastMessageTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </span>
+                      <span className="imsg-time">{inboxDate(conv.lastMessageTime, dateLocale, t('imsgYesterday'))}</span>
                     )}
-                  </div>
-                  <div className="mt-1 flex items-center justify-between gap-2">
-                    <p className={cn(
-                      "truncate text-xs font-medium text-muted-foreground",
-                      conv.unreadCount && "font-bold text-foreground"
-                    )}>
-                      {conv.lastMessage || 'Nenhuma mensagem'}
-                    </p>
-                    {conv.unreadCount ? (
-                      <div className="h-2 w-2 shrink-0 rounded-full bg-accent" />
-                    ) : null}
-                  </div>
-                </div>
+                    <ChevronRight className="imsg-chevron" strokeWidth={2.6} />
+                  </span>
+                  <span className="imsg-preview">{conv.lastMessage || ''}</span>
+                </span>
               </button>
             ))
           )}
+          {/* Room for the floating search bar, so the last row can scroll clear of it. */}
+          <div aria-hidden style={{ height: 'calc(env(safe-area-inset-bottom) + 96px)' }} />
+        </div>
+
+        <div className="imsg-bottombar">
+          <label className="imsg-search imsg-glass">
+            <Search />
+            <input
+              type="text"
+              placeholder={t('search')}
+              aria-label={t('search')}
+              value={conversationSearch}
+              onChange={(event) => setConversationSearch(event.target.value)}
+            />
+          </label>
         </div>
       </div>
 
@@ -1323,100 +1427,85 @@ export function MessagesPage({
                initial={{ opacity: 0, x: 20 }}
                animate={{ opacity: 1, x: 0 }}
                exit={{ opacity: 0, x: -20 }}
-               className="flex-1 flex flex-col min-h-0 h-full overflow-hidden text-left"
+               className="imsg-chat flex-1 overflow-hidden text-left"
             >
-               {/* Header */}
-              {/* h-[68px] grows by the safe-area inset on mobile only, where the parent
-                  becomes `fixed inset-0` (see above) and this header sits flush against
-                  the screen's physical top edge/notch; desktop's `md:relative` parent
-                  never needs it, so it's dropped back to plain 68px there. */}
-              <header className={cn(
-                'flex shrink-0 items-center justify-between border-b border-border bg-background px-3',
-                isDock ? 'h-[60px]' : 'h-[calc(68px+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] sm:px-5 md:h-[68px] md:pt-0',
-              )}>
-                <div className="flex min-w-0 items-center gap-3">
-                  <button onClick={() => {
-                    setSelectedConv(null);
-                    setSearchParams({}, { replace: true });
-                  }} className={cn('rounded-full p-2 text-foreground transition-colors hover:bg-surface-2', !isDock && 'md:hidden')}>
-                    <ArrowLeft size={20} />
+               {/* Header — no bar. As in Messages: a glass back circle, the contact's avatar
+                  centred with the name in a glass capsule beneath it, and the conversation's own
+                  controls as small glass circles at the right. It floats over the messages, which
+                  scroll under its blur. On desktop the parent is `md:relative`, so the safe-area
+                  inset it accounts for is simply 0. */}
+              <header className="imsg-chathead">
+                <div className="imsg-headside imsg-headside--left">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedConv(null);
+                      setSearchParams({}, { replace: true });
+                    }}
+                    aria-label={t('back') || 'Voltar'}
+                    className={cn('imsg-circle imsg-glass', !isDock && 'imsg-circle--phoneonly')}
+                  >
+                    <ChevronLeft size={24} strokeWidth={2.6} />
                   </button>
-                  <div 
-                    className={cn(
-                      "h-10 w-10 shrink-0 overflow-hidden rounded-full ring-1 ring-border md:h-11 md:w-11",
-                      selectedConv.businessId && "cursor-pointer hover:ring-accent transition-colors"
-                    )}
-                    onClick={() => {
-                      if (selectedConv.businessId) {
-                        navigate(`/specialists/${selectedConv.businessId}`);
-                      }
-                    }}
-                  >
-                     <Avatar src={selectedConv.avatar} className="w-full h-full object-cover" />
-                  </div>
-                  <div 
-                    className={cn(
-                      "min-w-0 flex flex-col",
-                      selectedConv.businessId && "cursor-pointer"
-                    )}
-                    onClick={() => {
-                      if (selectedConv.businessId) {
-                        navigate(`/specialists/${selectedConv.businessId}`);
-                      }
-                    }}
-                  >
-                    <h2 className={cn(
-                      "truncate text-sm font-black leading-tight text-foreground",
-                      selectedConv.businessId && "hover:text-accent transition-colors"
-                    )}>
-                      {selectedConv.name}
-                    </h2>
-                  </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-1.5">
+
+                <div
+                  className="imsg-headavatar"
+                  style={selectedConv.businessId ? { cursor: 'pointer' } : undefined}
+                  onClick={() => {
+                    if (selectedConv.businessId) navigate(`/specialists/${selectedConv.businessId}`);
+                  }}
+                >
+                  <AvatarFace src={selectedConv.avatar} name={selectedConv.name} big />
+                </div>
+                <div
+                  className="imsg-headname imsg-glass"
+                  data-link={Boolean(selectedConv.businessId)}
+                  onClick={() => {
+                    if (selectedConv.businessId) navigate(`/specialists/${selectedConv.businessId}`);
+                  }}
+                >
+                  <span>{selectedConv.name}</span>
+                  <ChevronRight strokeWidth={2.8} />
+                </div>
+
+                <div className="imsg-headside imsg-headside--right">
                   {selectedConv.type === 'admin' && paymentAssistanceActive && (
                     <button
+                      type="button"
                       onClick={() => setShowPaymentModal(true)}
-                      className="flex h-9 items-center gap-1.5 rounded-full bg-cta px-3 text-xs font-black text-cta-foreground transition-opacity hover:opacity-90"
+                      title={t('finPay') || 'Pagar'}
+                      aria-label={t('finPay') || 'Pagar'}
+                      className="imsg-circle imsg-circle--sm imsg-glass"
+                      style={{ color: 'var(--imsg-out)' }}
                     >
-                      <Landmark size={15} />
-                      <span className="hidden sm:inline">{t('finPay') || 'Pagar'}</span>
+                      <Landmark size={16} />
                     </button>
                   )}
                   {selectedConv.type !== 'admin' && (
                     <button
+                      type="button"
                       onClick={() => setShowServices(!showServices)}
-                      className={cn(
-                        "relative flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors",
-                        showServices 
-                          ? "bg-accent/15 text-accent"
-                          : "hover:bg-surface-2 hover:text-foreground"
-                      )}
                       title={t('appointments')}
+                      aria-label={t('appointments')}
+                      className="imsg-circle imsg-circle--sm imsg-glass"
+                      style={showServices ? { color: 'var(--imsg-blue)' } : undefined}
                     >
-                      <Calendar size={15} />
+                      <Calendar size={16} />
                       {bookings.length > 0 && !showServices && (
-                        <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-background bg-accent text-[9px] font-black text-accent-foreground">
-                          {bookings.length}
-                        </span>
+                        <span className="imsg-badge">{bookings.length}</span>
                       )}
-                    </button>
-                  )}
-                  {selectedConv.type === 'user' && (
-                    <button
-                      onClick={() => setShowUserActions(true)}
-                      className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
-                      title={t('userOptions') || 'Opções'}
-                    >
-                      <MoreHorizontal size={17} />
                     </button>
                   )}
                   <button
-                    onClick={() => deleteConversation(selectedConv.id)}
-                    className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
-                    title={t('delete')}
+                    type="button"
+                    onClick={() => setShowUserActions(true)}
+                    title={t('userOptions') || 'Opções'}
+                    aria-label={t('userOptions') || 'Opções'}
+                    aria-haspopup="dialog"
+                    className="imsg-circle imsg-circle--sm imsg-glass"
                   >
-                    <Trash2 size={15} />
+                    <MoreHorizontal size={17} />
                   </button>
                 </div>
               </header>
@@ -1425,7 +1514,7 @@ export function MessagesPage({
                 {/* Messages Area */}
                 <div
                   ref={messagesContainerRef}
-                  className={cn('custom-scrollbar min-h-0 flex-1 overflow-y-auto bg-background px-3 py-4', !isDock && 'sm:px-6 lg:px-10')}
+                  className="imsg-messages"
                   onClick={() => setActiveMessageActionsId(null)}
                 >
                   {loadingMessages ? (
@@ -1446,19 +1535,6 @@ export function MessagesPage({
                           </button>
                         </div>
                       )}
-                      {/* The conversation header only means "the beginning" once
-                          every older page has been read. */}
-                      {!hasMoreMessages && (
-                      <div className="mx-auto flex max-w-sm flex-col items-center justify-center py-10 text-center">
-                         <div className="mb-4 h-20 w-20 overflow-hidden rounded-full bg-surface-2 ring-1 ring-border">
-                            <Avatar src={selectedConv.avatar} className="h-full w-full object-cover" />
-                         </div>
-                         <h3 className="mb-1 text-sm font-black text-foreground">{selectedConv.name}</h3>
-                         <p className="text-xs font-medium leading-relaxed text-muted-foreground">
-                           {t('secureConversationStart')}
-                         </p>
-                      </div>
-                      )}
                       {messages.map((msg, idx) => {
                         const isMe = msg.sender_id === user?.id;
                         const showDate = idx === 0 || new Date(msg.created_at).toDateString() !== new Date(messages[idx-1].created_at).toDateString();
@@ -1471,36 +1547,13 @@ export function MessagesPage({
                         return (
                           <div key={msg.id}>
                             {showDate && (
-                              <div className="flex items-center gap-3 py-5">
-                                <span className="h-px flex-1 bg-border/70" />
-                                <span className="text-[10px] font-bold text-muted-foreground">
-                                  {new Date(msg.created_at).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}
-                                </span>
-                                <span className="h-px flex-1 bg-border/70" />
-                              </div>
+                              <div className="imsg-sep">{chatSeparator(msg.created_at, dateLocale, t('imsgToday'))}</div>
                             )}
-                            <div className={cn(
-                              "flex items-end gap-2",
-                              isMe ? "justify-end" : "justify-start",
-                              isLastInGroup ? "mb-3" : "mb-1"
-                            )}>
-                              {!isMe && (
-                                <div className="h-7 w-7 shrink-0">
-                                  {isLastInGroup && (
-                                    <div className="h-7 w-7 overflow-hidden rounded-full bg-surface-2 ring-1 ring-border">
-                                      <Avatar src={selectedConv.avatar} className="h-full w-full object-cover" />
-                                    </div>
-                                  )}
-                                </div>
-                              )}
-                              <div className={cn(
-                                'group relative flex flex-col',
-                                isDock ? 'max-w-[82%]' : 'max-w-[70%] sm:max-w-[68%] lg:max-w-[62%]',
-                                isMe ? "items-end" : "items-start"
-                              )}>
+                            <div className={cn('imsg-line', isMe ? 'imsg-line--out' : 'imsg-line--in')} data-last={isLastInGroup}>
+                              <div className="imsg-stack">
                                 {msg.reply_to_id && (
                                   <div className={cn("mb-1 max-w-full px-2 opacity-80", isMe ? "text-right" : "text-left")}>
-                                     <div className="truncate rounded-xl bg-surface-2 px-3 py-2 text-[11px] font-semibold text-muted-foreground">
+                                     <div className="imsg-quote">
                                         Respondeu a: "{messages.find(m => m.id === msg.reply_to_id)?.message?.slice(0, 45) || 'Mensagem apagada'}..."
                                      </div>
                                    </div>
@@ -1532,15 +1585,7 @@ export function MessagesPage({
                                     </span>
                                   </button>
                                 )}
-                                <div className={cn(
-                                  "relative cursor-pointer text-sm leading-5",
-                                  hasText ? "px-3.5 py-2.5" : "p-0",
-                                  isMe
-                                    ? "rounded-[18px] rounded-br-md bg-cta font-medium text-cta-foreground"
-                                    : "rounded-[18px] rounded-bl-md bg-surface-2 font-medium text-foreground",
-                                  msg.pending && "opacity-70",
-                                  msg.failed && "ring-1 ring-red-500/60"
-                                )}
+                                <div className={cn('imsg-bubble', isMe && 'imsg-bubble--out', !hasText && 'imsg-bubble--media', msg.pending && 'imsg-bubble--pending', msg.failed && 'imsg-bubble--failed')} data-tail={isLastInGroup}
                                   onClick={(event) => {
                                     event.stopPropagation();
                                     setActiveMessageActionsId((current) => current === msg.id ? null : msg.id);
@@ -1565,7 +1610,7 @@ export function MessagesPage({
                                               .maybeSingle();
                                             if (data) navigate(`/specialists/${data.id}`);
                                           }}
-                                          className={cn("font-bold underline transition-colors", isMe ? "text-black" : "text-accent")}
+                                          className="imsg-link font-semibold"
                                         >
                                           {part}
                                         </button>
@@ -1580,10 +1625,7 @@ export function MessagesPage({
                                         event.stopPropagation();
                                         setActiveMessageActionsId(msg.id);
                                       }}
-                                      className={cn(
-                                        "absolute top-1/2 z-10 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:flex",
-                                        isMe ? "-left-9" : "-right-9"
-                                      )}
+                                      className="imsg-more"
                                       title={t('moreOptions')}
                                       aria-label={t('moreOptions')}
                                     >
@@ -1595,10 +1637,7 @@ export function MessagesPage({
                                     <motion.div
                                       initial={{ opacity: 0, scale: 0.92 }}
                                       animate={{ opacity: 1, scale: 1 }}
-                                      className={cn(
-                                        "absolute top-1/2 z-20 flex -translate-y-1/2 items-center gap-0.5 rounded-full bg-surface px-1 py-0.5 ring-1 ring-border",
-                                        isMe ? "-left-[72px]" : "-right-[72px]"
-                                      )}
+                                      className="imsg-actions imsg-glass"
                                       onClick={(event) => event.stopPropagation()}
                                     >
                                       {/* Replies are storable only where the table has
@@ -1626,28 +1665,26 @@ export function MessagesPage({
                                     </motion.div>
                                   )}
                                 </div>
-                                {isLastInGroup && <div className="mt-1 flex items-center gap-1 px-1">
-                                  <span className="text-[9px] font-semibold text-muted-foreground">
-                                    {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                  </span>
-                                  {isMe && (
-                                    msg.pending ? (
-                                      <Loader2 size={11} className="animate-spin text-muted-foreground" />
-                                    ) : msg.failed ? (
+                                {/* No clock under the bubble and no read receipt: Messages puts the time in the
+                                    caption above a run, and this table records no delivery state to show. What
+                                    a sender does need beside a bubble is the two states that can go wrong. */}
+                                {isMe && (msg.pending || msg.failed) && (
+                                  <div className={cn('imsg-status', msg.failed && 'imsg-status--failed')}>
+                                    {msg.pending ? (
+                                      <Loader2 size={11} className="animate-spin" />
+                                    ) : (
                                       <button
                                         type="button"
                                         onClick={(event) => { event.stopPropagation(); retryFailedMessage(msg); }}
-                                        className="flex items-center gap-1 text-[9px] font-bold text-red-500 transition-colors hover:text-red-400"
+                                        className="flex items-center gap-1 font-semibold"
                                         title={t('tapToRetry') || 'Tentar novamente'}
                                       >
                                         <AlertCircle size={11} />
                                         {t('tapToRetry') || 'Tentar novamente'}
                                       </button>
-                                    ) : (
-                                      <CheckCheck size={11} className="text-accent" />
-                                    )
-                                  )}
-                                </div>}
+                                    )}
+                                  </div>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -1660,15 +1697,16 @@ export function MessagesPage({
 
               </div>
 
-              {/* Input Area */}
-              <footer className={cn('shrink-0 border-t border-border bg-background px-3 pt-3', isDock ? 'pb-3' : 'pb-[max(12px,env(safe-area-inset-bottom))] sm:px-5')}>
+              {/* Input Area — Messages' composer: a "+" circle (attach a photo), a bordered pill, and
+                  the green send pill, which is only there once there is something to send. */}
+              <footer className="imsg-composer">
                 {selectedConv.type === 'user' && messagingBlocked ? (
                   // A block disables the thread SILENTLY for the other party (they see
                   // their own composer as normal — the block contract never notifies
                   // them). This banner only ever renders for the side that can see it:
                   // either the viewer blocked this person, or was blocked by them, and
                   // either way the viewer is allowed to know composing is unavailable.
-                  <div className="flex items-center justify-center gap-2 rounded-[24px] bg-surface-2 px-4 py-3.5 text-xs font-semibold text-muted-foreground ring-1 ring-border">
+                  <div className="imsg-blocked">
                     <Ban size={14} className="shrink-0" />
                     {t('recMessagingBlocked') || 'Não é possível enviar mensagens nesta conversa.'}
                   </div>
@@ -1676,33 +1714,30 @@ export function MessagesPage({
                 <>
                 <AnimatePresence>
                   {replyingTo && (
-                    <motion.div 
+                    <motion.div
                       initial={{ height: 0, opacity: 0 }}
                       animate={{ height: 'auto', opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
-                      className="mb-2.5 flex items-center justify-between rounded-xl bg-surface-2 px-3 py-2.5"
+                      className="imsg-reply"
                     >
-                      <div className="min-w-0 px-1 text-xs font-semibold">
-                        <p className="text-accent">{t('replyingLabel')}</p>
-                        <p className="mt-0.5 truncate text-muted-foreground">"{replyingTo.message}"</p>
+                      <div className="min-w-0">
+                        <p style={{ color: 'var(--imsg-blue)' }}>{t('replyingLabel')}</p>
+                        <p>"{replyingTo.message}"</p>
                       </div>
-                      <button 
-                        onClick={() => setReplyingTo(null)} 
-                        className="rounded-full p-1.5 text-muted-foreground hover:bg-background"
-                      >
+                      <button type="button" onClick={() => setReplyingTo(null)} aria-label={t('cancel')}>
                         <X size={14} />
                       </button>
                     </motion.div>
                   )}
                 </AnimatePresence>
-                <div className="flex items-end gap-2.5">
-                  <div className="relative flex min-h-[46px] flex-1 items-end rounded-[24px] bg-surface-2 px-2 py-1.5 ring-1 ring-border focus-within:ring-muted-foreground/60">
-                    <label className="mb-0.5 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background hover:text-accent">
-                      <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploadingImage} />
-                      {uploadingImage ? <Loader2 className="animate-spin text-accent" size={16} /> : <ImageIcon size={16} />}
-                    </label>
-                    <textarea 
-                      value={newMessage} 
+                <div className="imsg-composerrow">
+                  <label className="imsg-circle imsg-glass imsg-plus" aria-label={t('addPhoto') || 'Adicionar foto'}>
+                    <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploadingImage} />
+                    {uploadingImage ? <Loader2 className="animate-spin" size={18} /> : <Plus size={22} strokeWidth={2.4} />}
+                  </label>
+                  <div className="imsg-field">
+                    <textarea
+                      value={newMessage}
                       onChange={(e) => {
                         setNewMessage(e.target.value);
                         e.target.style.height = 'auto';
@@ -1714,19 +1749,19 @@ export function MessagesPage({
                           handleSendMessage();
                         }
                       }}
-                      className="max-h-32 min-h-8 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-sm leading-5 text-foreground outline-none placeholder:text-muted-foreground/70 focus:border-0 focus:outline-none focus:ring-0"
                       rows={1}
                       placeholder={t('writeAMessagePlaceholder')}
                     />
+                    <button
+                      type="button"
+                      className="imsg-send"
+                      onClick={() => handleSendMessage()}
+                      disabled={(!newMessage.trim() && !uploadingImage) || loadingMessages}
+                      aria-label={t('send')}
+                    >
+                      <ArrowUp size={18} strokeWidth={3} />
+                    </button>
                   </div>
-                  <button 
-                    onClick={() => handleSendMessage()} 
-                    disabled={(!newMessage.trim() && !uploadingImage) || loadingMessages} 
-                    className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-cta text-cta-foreground transition-all hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-40', !isDock && 'sm:w-auto sm:px-5')}
-                  >
-                    <span className={cn('text-xs font-black', isDock ? 'hidden' : 'hidden sm:inline')}>{t('send')}</span>
-                    <Send size={16} className={cn(!isDock && 'sm:ml-2')} />
-                  </button>
                 </div>
                 </>
                 )}
@@ -1754,12 +1789,14 @@ export function MessagesPage({
       />
       <PaymentModal open={showPaymentModal} onClose={() => setShowPaymentModal(false)} />
       {cropper}
-      {selectedConv?.type === 'user' && (
+      {selectedConv && (
         <UserActionMenu
           userId={selectedConv.id}
           userName={selectedConv.name}
           open={showUserActions}
           onClose={() => setShowUserActions(false)}
+          onDeleteConversation={() => deleteConversation(selectedConv.id)}
+          deleteOnly={selectedConv.type !== 'user'}
         />
       )}
       <StoryLightbox

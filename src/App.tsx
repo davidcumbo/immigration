@@ -387,6 +387,10 @@ function Layout({ children }: { children: React.ReactNode }) {
   const searchParams = new URLSearchParams(location.search);
   const isChatOpenOnMobile = (location.pathname === '/messages' && searchParams.has('id')) ||
                            location.pathname.startsWith('/chat-group');
+  // The messages inbox and chat draw their own bottom chrome (a floating search bar, the
+  // composer), so the platform's bottom bar stays off the whole route — not only once a
+  // conversation is open — and `main` stops reserving the space it would have taken.
+  const isMessagesRoute = location.pathname === '/messages';
   // Shorts renders its own edge-to-edge `100dvh` video canvas and draws it BEHIND
   // the still-visible, floating (fixed-position) Navbar/BottomNav rather than boxed
   // between them — see ShortsPage.tsx's header comment. That only works if `main`
@@ -426,7 +430,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           // Matches BottomNav's own fixed offset (bottom-[1.25rem+inset] + its h-10)
           // — grows past the plain 5rem only when a real safe-area inset is present
           // (installed iOS standalone with a home indicator), a no-op everywhere else.
-          location.pathname !== '/admin' && !isShortsRoute && "pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0",
+          location.pathname !== '/admin' && !isShortsRoute && !isMessagesRoute && "pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0",
           "flex-grow relative transition-all duration-300",
           // Matches Navbar's own fixed height (h-[2rem+inset]) — same reasoning.
           !isChatOpenOnMobile && !hideNavbar && !isShortsRoute && !isContactProfileRoute && "pt-[calc(2rem+env(safe-area-inset-top))]",
@@ -440,7 +444,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </main>
         {!isAuthPage && location.pathname !== '/admin' && (
-          <div className={cn((isChatOpenOnMobile || isContactProfileRoute) ? "hidden md:block" : "block")}>
+          <div className={cn((isChatOpenOnMobile || isContactProfileRoute || isMessagesRoute) ? "hidden md:block" : "block")}>
             <BottomNav onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
           </div>
         )}
