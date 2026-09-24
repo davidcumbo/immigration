@@ -1784,3 +1784,106 @@ describe('Group chat message writes (production hardening)', () => {
     expect(calls.some((c) => c.url.includes('/rest/v1/messages'))).toBe(false);
   });
 });
+
+describe('Deleting a Short releases its storage', () => {
+  const SHORT_ID = '33333333-3333-3333-3333-333333333333';
+
+  function stubDeleteFetch(opts: { userId?: string | null; rpcStatus?: number; rpcBody?: unknown } = {}) {
+    const calls: { url: string; method: string }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      calls.push({ url, method });
+      if (url.includes('/auth/v1/user')) {
+        return opts.userId === null
+          ? new Response(JSON.stringify({}), { status: 401 })
+          : Response.json({ id: opts.userId ?? 'user-1' });
+      }
+      if (url.includes('/rest/v1/rpc/shorts_delete')) {
+        return new Response(JSON.stringify(opts.rpcBody ?? {
+          success: true,
+          purge_prefixes: [`shorts/final/${SHORT_ID}/`, `shorts/thumbnails/${SHORT_ID}/`],
+          purge_keys: [`shorts/temp/user-1/upload-1/source`],
+        }), { status: opts.rpcStatus ?? 200 });
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    }));
+    return calls;
+  }
+
+  function stubMedia(objectsByPrefix: Record<string, string[]> = {}) {
+    const deleted: string[] = [];
+    return {
+      deleted,
+      binding: {
+        list: vi.fn(async ({ prefix }: { prefix: string }) => ({
+          objects: (objectsByPrefix[prefix] ?? []).map((key) => ({ key })),
+          truncated: false,
+        })),
+        delete: vi.fn(async (keys: string | string[]) => {
+          for (const key of Array.isArray(keys) ? keys : [keys]) deleted.push(key);
+        }),
+      },
+    };
+  }
+
+  const post = async (body: unknown, media: any, token: string | null = TEST_JWT) => {
+    const pending: Promise<unknown>[] = [];
+    const response = await worker.fetch(
+      new Request('https://example.test/api/shorts/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(body),
+      }),
+      { SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon-key', RATE_LIMITER: allowingRateLimiter, MEDIA: media } as any,
+      { waitUntil: (p: Promise<unknown>) => pending.push(p) } as any,
+    );
+    await Promise.all(pending);
+    return response;
+  };
+
+  it('purges every object under the prefixes the RPC reports, plus its upload leftovers', async () => {
+    stubDeleteFetch();
+    const media = stubMedia({
+      [`shorts/final/${SHORT_ID}/`]: [`shorts/final/${SHORT_ID}/video.mp4`, `shorts/final/${SHORT_ID}/720p.mp4`],
+      [`shorts/thumbnails/${SHORT_ID}/`]: [`shorts/thumbnails/${SHORT_ID}/poster.jpg`],
+    });
+
+    const response = await post({ short_id: SHORT_ID }, media.binding);
+
+    expect(response.status).toBe(200);
+    expect(media.deleted.sort()).toEqual([
+      `shorts/final/${SHORT_ID}/720p.mp4`,
+      `shorts/final/${SHORT_ID}/video.mp4`,
+      `shorts/temp/user-1/upload-1/source`,
+      `shorts/thumbnails/${SHORT_ID}/poster.jpg`,
+    ]);
+  });
+
+  it('ignores a purge target outside the shorts prefix', async () => {
+    stubDeleteFetch({
+      rpcBody: { success: true, purge_prefixes: ['avatars/'], purge_keys: ['private/journey/user-1/passport.pdf'] },
+    });
+    const media = stubMedia({ 'avatars/': ['avatars/user-1/photo.jpg'] });
+
+    await post({ short_id: SHORT_ID }, media.binding);
+
+    expect(media.binding.list).not.toHaveBeenCalled();
+    expect(media.deleted).toEqual([]);
+  });
+
+  it('deletes nothing when the RPC refuses the caller, and refuses an unauthenticated one outright', async () => {
+    stubDeleteFetch({ rpcStatus: 403, rpcBody: { message: 'Not authorized.' } });
+    const denied = stubMedia();
+    const refused = await post({ short_id: SHORT_ID }, denied.binding);
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    expect(denied.deleted).toEqual([]);
+
+    const calls = stubDeleteFetch({ userId: null });
+    const anonymous = stubMedia();
+    const unauthenticated = await post({ short_id: SHORT_ID }, anonymous.binding, null);
+    expect(unauthenticated.status).toBe(401);
+    expect(calls.some((c) => c.url.includes('shorts_delete'))).toBe(false);
+    expect(anonymous.deleted).toEqual([]);
+  });
+});

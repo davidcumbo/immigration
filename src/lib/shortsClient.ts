@@ -451,9 +451,22 @@ export async function publishShort(input: {
   return data as unknown as { status: string; moderation_status: string };
 }
 
+/**
+ * Through the Worker rather than straight to the RPC: the RPC soft-deletes the row and
+ * reports which objects that orphaned, and only the Worker can act on that report — it
+ * holds the R2 binding. Calling the RPC from here deletes the Short but keeps paying
+ * for its video.
+ */
 export async function deleteShort(shortId: string): Promise<void> {
-  const { error } = await supabase.rpc('shorts_delete', { p_short_id: shortId });
-  if (error) throw error;
+  const res = await fetch('/api/shorts/delete', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+    body: JSON.stringify({ short_id: shortId }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({} as { error?: string }));
+    throw new Error(body.error || 'Não foi possível eliminar o Short.');
+  }
 }
 
 export async function fetchCreatorAnalytics(businessPageId: string, days = 30): Promise<unknown> {

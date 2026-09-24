@@ -212,6 +212,7 @@ const POST_API_PATHS = new Set([
   "/api/shorts/upload/init",
   "/api/shorts/upload/complete",
   "/api/shorts/upload/abort",
+  "/api/shorts/delete",
   "/api/shorts/poster",
   "/api/shorts/playback-token",
   "/api/stories/upload/init",
@@ -3801,6 +3802,61 @@ async function handleShortsUploadAbort(request: Request, env: Env, ctx: Executio
   return json({ success: true });
 }
 
+/** Removes every object under a prefix, following the listing's own pagination. */
+async function purgePrefix(prefix: string, env: Env): Promise<void> {
+  let cursor: string | undefined;
+  do {
+    const listed = await env.MEDIA.list({ prefix, cursor, limit: 1000 });
+    const keys = listed.objects.map((object) => object.key);
+    if (keys.length) await env.MEDIA.delete(keys);
+    cursor = listed.truncated ? listed.cursor : undefined;
+  } while (cursor);
+}
+
+/**
+ * Deleting a Short. The RPC soft-deletes the row — the moderation trail is kept on
+ * purpose — and answers with the storage it has just orphaned; this route is what acts
+ * on that answer, because Postgres cannot reach the bucket and the client has no R2
+ * binding. Until it existed, `deleteShort` called the RPC directly and dropped the
+ * purge list on the floor, so a deleted Short kept its video (tens of MB) for good.
+ *
+ * Prefixes rather than keys: how many renditions a Short has, and what the poster's
+ * extension is, is the pipeline's business, not the caller's.
+ */
+async function handleShortsDelete(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  let body: { short_id?: string };
+  try {
+    body = await readBoundedJson<typeof body>(request, 2048);
+  } catch {
+    return json({ error: "Invalid request body." }, 400);
+  }
+  if (!isShortId(body.short_id)) return json({ error: "Invalid short." }, 400);
+
+  // Authorization is the RPC's (page manager or moderator). Nothing is purged unless it passed.
+  const deleted = await callUserRpc("shorts_delete", { p_short_id: body.short_id }, token, env);
+  if (!deleted.ok) return shortsRpcError(deleted);
+
+  // Confined to the Shorts prefix: this list decides what gets deleted, so it is checked
+  // here rather than trusted for being the same database that just authorized the call.
+  const underShorts = (value: unknown): value is string =>
+    typeof value === "string" && value.startsWith("shorts/");
+  const prefixes: string[] = (deleted.data?.purge_prefixes ?? []).filter(underShorts);
+  const keys: string[] = (deleted.data?.purge_keys ?? []).filter(underShorts);
+
+  // The row is already gone from every feed, so the caller waits on none of this.
+  ctx.waitUntil(
+    Promise.all([
+      ...prefixes.map((prefix) => purgePrefix(prefix, env).catch(() => {})),
+      keys.length ? env.MEDIA.delete(keys).catch(() => {}) : Promise.resolve(),
+    ]).then(() => undefined)
+  );
+  return json({ success: true });
+}
+
 /**
  * Poster frame. The client sends PIXELS it captured from the <video> element, never a URL
  * or a storage path — the server picks the key. The bytes are re-checked here because this
@@ -4675,6 +4731,9 @@ export default {
       }
       if (pathname === "/api/shorts/upload/abort" && request.method === "POST") {
         return await handleShortsUploadAbort(request, env, ctx);
+      }
+      if (pathname === "/api/shorts/delete" && request.method === "POST") {
+        return await handleShortsDelete(request, env, ctx);
       }
       if (pathname === "/api/shorts/poster" && request.method === "POST") {
         return await handleShortsPoster(request, env, url);
