@@ -3795,7 +3795,17 @@ const es: Record<string, string> = {
   "installSheetIOSStep4": "Toca Añadir a pantalla de inicio",
   "installSheetAndroidFallback": "Toca el menú ⋮ del navegador y elige Instalar aplicación",
   "settingsInstallApp": "Instalar aplicación",
-  "settingsInstallAppSubtitle": "Añade HIMMIH a la pantalla de inicio de tu teléfono"
+  "settingsInstallAppSubtitle": "Añade HIMMIH a la pantalla de inicio de tu teléfono",
+  // HIMMIH Ads sign-in handoff (/ads-sso).
+  "adsHandoffTitle": "Continuar a HIMMIH Ads",
+  "adsHandoffBody": "HIMMIH Ads se abrirá con tu cuenta de HIMMIH. Tu sesión de HIMMIH se queda en este sitio; HIMMIH Ads recibe su propia sesión separada.",
+  "adsHandoffSignedInAs": "Sesión iniciada como",
+  "adsHandoffContinue": "Continuar a HIMMIH Ads",
+  "adsHandoffCancel": "Cancelar",
+  "adsHandoffSignIn": "Inicia sesión en HIMMIH primero y luego vuelve a HIMMIH Ads y elige Iniciar sesión de nuevo.",
+  "adsHandoffSignInButton": "Iniciar sesión en HIMMIH",
+  "adsHandoffInvalid": "Este enlace no es válido. Vuelve a ads.immitrip.com y elige Iniciar sesión de nuevo.",
+  "adsHandoffError": "No pudimos iniciar tu sesión en HIMMIH Ads. Inténtalo de nuevo."
 };
 
 export default es;

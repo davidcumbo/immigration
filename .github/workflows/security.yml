@@ -114,6 +114,41 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node supabase/tests/blocking_authorization.mjs
 
+  # HIMMIH Ads money and authorization rules, against a disposable Postgres built from the
+  # real Ads migrations. Needs no production credentials, so it runs on every push and PR,
+  # forks included: RLS isolation, role escalation, policy screening, webhook replay, SSO
+  # handoff grants, and real multi-connection ledger concurrency.
+  ads-database:
+    name: HIMMIH Ads database suites
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Ads authorization and ledger concurrency
+        env:
+          ADS_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ads_test
+          PGPASSWORD: postgres
+        run: bash supabase/tests/run_ads_db_tests.sh
+
   # A skipped database job is fine on a fork PR and is NOT fine on main. Without this, a
   # missing or expired secret would turn every authorization suite into a silent no-op and
   # the job would still show green — which is precisely the failure mode this whole file

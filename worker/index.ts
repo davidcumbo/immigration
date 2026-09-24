@@ -54,6 +54,7 @@
 
 import { normalizeUserText, sanitizeAiContents, sanitizeAiSystemInstruction, TEXT_LIMITS } from '../src/lib/textSecurity';
 import { botDefenseResponse } from './botDefense';
+import { handleAdsRequest, handleAdsStripeEvent, type AdsDeps } from './ads/api';
 import { loadReferenceGeo } from './cache/referenceGeo';
 import { loadHomeSidebar } from './cache/homeSidebar';
 import { loadFeedPage, type FeedPagePayload } from './cache/feed';
@@ -2491,6 +2492,9 @@ async function verifyStripeSignature(rawBody: string, header: string | null, sec
 
 // --- Service-role RPC call — ONLY used by the Stripe webhook handler below. Never call this
 // with anything other than SUPABASE_SERVICE_ROLE_KEY, and never from any user-facing path. ---
+// (HIMMIH Ads has its own, separately allowlisted service-role helper — adsServiceRpc in
+// worker/ads/api.ts — limited to six named functions: the SSO redeem that by definition runs
+// before a session exists, media registration after byte validation, and deposit webhooks.)
 async function callServiceRoleRpc(
   fn: string,
   args: Record<string, unknown>,
@@ -3359,6 +3363,13 @@ async function handleCreditsWebhook(request: Request, env: Env): Promise<Respons
   } catch {
     return json({ error: "Invalid payload." }, 400);
   }
+
+  // HIMMIH Ads deposits share this endpoint and signature check. Ads events are recognised by
+  // their own metadata (or, for refunds/disputes, by a PaymentIntent that belongs to an Ads
+  // payment); everything else falls through to the credits flow below exactly as before.
+  const adsOutcome = await handleAdsStripeEvent(event, env);
+  if (adsOutcome === "retry") return json({ error: "Temporary failure." }, 500);
+  if (adsOutcome === "handled") return json({ received: true });
 
   const obj = event?.data?.object ?? {};
 
@@ -4650,6 +4661,18 @@ async function servePrivate(key: string, url: URL, env: Env): Promise<Response> 
   return new Response(obj.body, { headers });
 }
 
+/** The existing, reviewed helpers handed to the Ads module (nothing is re-implemented there). */
+function adsDeps(env: Env): AdsDeps {
+  return {
+    securityHeaders: SECURITY_HEADERS,
+    getUserId: (token) => getUserId(token, env),
+    getBearerToken,
+    allowRateLimit: (key, kind, windowSeconds, max, cost) => allowRateLimit(key, kind, windowSeconds, max, env, cost),
+    readBoundedJson: (request, maxBytes) => readBoundedJson(request, maxBytes),
+    readBoundedBody,
+  };
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -4662,6 +4685,13 @@ export default {
       // Search engines and the Stripe webhook are exempt by construction — see botDefense.ts.
       const botBlock = botDefenseResponse(request, pathname);
       if (botBlock) return botBlock;
+
+      // --- HIMMIH Ads (ads.immitrip.com) ----------------------------------------
+      // Host isolation runs before every other route: on the Ads host only the Ads API, public
+      // GET data and /media reach the backend; on other hosts /api/ads/* is limited to the SSO
+      // handoff start. See worker/ads/hosts.ts for why the host comes only from request.url.
+      const adsResponse = await handleAdsRequest(request, url, env, adsDeps(env));
+      if (adsResponse) return adsResponse;
 
       // --- Shorts ---------------------------------------------------------------
       if (pathname === "/api/shorts/upload/init" && request.method === "POST") {

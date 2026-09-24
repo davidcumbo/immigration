@@ -1,0 +1,516 @@
+-- HIMMIH Ads — authorization, isolation, policy and ledger tests.
+--
+--   psql "$ADS_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/ads_authorization.sql
+--
+-- Runs inside BEGIN ... ROLLBACK and seeds its own users, so it is meant for a DISPOSABLE
+-- database (local Postgres with the Supabase shim, or a Supabase preview branch) with the Ads
+-- migrations applied — never production. Every assertion raises on failure; reaching the
+-- final "ALL ADS AUTHORIZATION TESTS PASSED" notice means every case held.
+--
+-- The boundary under test is the database itself: RLS, grants and the SECURITY DEFINER RPCs.
+-- Each case impersonates a user exactly the way PostgREST does (request.jwt.claims + role
+-- authenticated), so these results hold whether a request comes through the Ads Worker or
+-- straight at PostgREST with a social access token.
+
+\set QUIET on
+\pset tuples_only on
+\pset format unaligned
+begin;
+
+create function pg_temp.act(p_user text, p_aal text default 'aal1') returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claim.sub', coalesce(current_setting('test.' || p_user, true), ''), true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub', current_setting('test.' || p_user, true), 'role', 'authenticated', 'aal', p_aal)::text, true);
+end $$;
+
+create function pg_temp.id(p_name text) returns uuid language sql as $$
+  select current_setting('test.' || p_name)::uuid
+$$;
+
+create function pg_temp.expect_error(p_sql text, p_pattern text) returns void language plpgsql as $$
+begin
+  execute p_sql;
+  raise exception 'EXPECTED_ERROR_MISSING /%/ for: %', p_pattern, p_sql;
+exception when others then
+  if sqlerrm like 'EXPECTED_ERROR_MISSING%' then raise; end if;
+  if sqlerrm !~* p_pattern then
+    raise exception 'WRONG ERROR for: %  got "%" wanted /%/', p_sql, sqlerrm, p_pattern;
+  end if;
+end $$;
+
+create function pg_temp.check(p_ok boolean, p_label text) returns void language plpgsql as $$
+begin
+  if p_ok is not true then raise exception 'ASSERTION FAILED: %', p_label; end if;
+end $$;
+
+grant execute on all functions in schema pg_temp to authenticated;
+
+-- ── Seed ─────────────────────────────────────────────────────────────────────────────
+-- A and B: professionals with their own pages. N: a normal user with no page.
+-- C, D: users who will be invited into A's account. S: ads reviewer. X: ads admin.
+do $$
+declare
+  n text;
+  v uuid;
+begin
+  foreach n in array array['A', 'B', 'N', 'C', 'D', 'S', 'X'] loop
+    v := gen_random_uuid();
+    perform set_config('test.' || n, v::text, false);
+    insert into auth.users (id, email) values (v, lower(n) || '-' || left(v::text, 8) || '@ads-test.invalid');
+    insert into public.profiles (id, full_name) values (v, 'User ' || n) on conflict (id) do nothing;
+  end loop;
+  insert into public.business_profiles (id, owner_id, name, status) values
+    (gen_random_uuid(), pg_temp.id('A'), 'Page A', 'active'),
+    (gen_random_uuid(), pg_temp.id('B'), 'Page B', 'active');
+  perform set_config('test.PA', (select id::text from public.business_profiles where owner_id = pg_temp.id('A')), false);
+  perform set_config('test.PB', (select id::text from public.business_profiles where owner_id = pg_temp.id('B')), false);
+  insert into public.user_roles (user_id, ads_role) values (pg_temp.id('S'), 'reviewer'), (pg_temp.id('X'), 'admin')
+  on conflict (user_id) do update set ads_role = excluded.ads_role;
+  update public.ads_settings set value = 'true' where key = 'ads.enabled';
+end $$;
+
+-- ── 1. Access tiers ────────────────────────────────────────────────────────────────────
+select pg_temp.act('N'); set local role authenticated;
+select pg_temp.check((public.ads_access() ->> 'can_open_manager')::boolean = false, 'normal user has no Ads Manager');
+select pg_temp.check((public.ads_access() ->> 'can_create_account')::boolean = false, 'normal user cannot create an ad account');
+select pg_temp.expect_error(format($q$select public.ads_create_account('N co', 'OTHER_BUSINESS', %L)$q$, pg_temp.id('PA')), 'your own active HIMMIH pages');
+reset role;
+
+select pg_temp.act('B'); set local role authenticated;
+-- B cannot create an account on A's page.
+select pg_temp.expect_error(format($q$select public.ads_create_account('Hijack', 'OTHER_BUSINESS', %L)$q$, pg_temp.id('PA')), 'your own active HIMMIH pages');
+select set_config('test.AB', (public.ads_create_account('B Travel', 'TRAVEL_AGENCY', pg_temp.id('PB')) ->> 'id'), false);
+reset role;
+
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.check((public.ads_access() ->> 'can_open_manager')::boolean, 'professional can open Ads Manager');
+select set_config('test.AA', (public.ads_create_account('A Consulting', 'OTHER_BUSINESS', pg_temp.id('PA')) ->> 'id'), false);
+select pg_temp.expect_error(format($q$select public.ads_create_account('Xyz', 'RELIGIOUS_GROUP', %L)$q$, pg_temp.id('PA')), 'invalid advertiser type');
+reset role;
+
+-- ── 2. Direct table writes are impossible for clients ─────────────────────────────────
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.expect_error(format($q$insert into public.ad_campaigns (ad_account_id, name, created_by) values (%L, 'x', %L)$q$, pg_temp.id('AA'), pg_temp.id('A')), 'permission denied');
+select pg_temp.expect_error(format($q$update public.ad_accounts set tier = 'enterprise' where id = %L$q$, pg_temp.id('AA')), 'permission denied');
+select pg_temp.expect_error(format($q$update public.ad_account_members set role = 'OWNER' where ad_account_id = %L$q$, pg_temp.id('AA')), 'permission denied');
+select pg_temp.expect_error($q$insert into public.ad_ledger_entries (ad_account_id, entry_type, amount_cents, currency, delta_available_cents, delta_reserved_cents, delta_spent_cents, available_after_cents, reserved_after_cents, idempotency_key) values (current_setting('test.AA')::uuid, 'DEPOSIT', 100000, 'EUR', 100000, 0, 0, 100000, 0, 'forged-deposit-1')$q$, 'permission denied');
+select pg_temp.expect_error(format($q$update public.ad_ledger_accounts set available_cents = 999999 where ad_account_id = %L$q$, pg_temp.id('AA')), 'permission denied');
+select pg_temp.expect_error($q$delete from public.ad_audit_logs$q$, 'permission denied');
+select pg_temp.expect_error($q$select * from public.ads_settings$q$, 'permission denied');
+select pg_temp.expect_error($q$select * from public.ads_sso_grants$q$, 'permission denied');
+-- Internal money function is not executable by clients.
+select pg_temp.expect_error(format($q$select public.ads_ledger_post(%L, null, 'DEPOSIT', 100000, 'forged-deposit-2')$q$, pg_temp.id('AA')), 'permission denied');
+select pg_temp.expect_error(format($q$select public.ads_record_spend(%L, 10, 'forged-batch-1')$q$, gen_random_uuid()), 'permission denied');
+select pg_temp.expect_error($q$select public.ads_complete_deposit(gen_random_uuid(), 'cs_test_forged', 100, 'EUR', 'pi_x')$q$, 'permission denied');
+select pg_temp.expect_error($q$select public.ads_sso_redeem(repeat('a', 64), repeat('b', 43))$q$, 'permission denied');
+reset role;
+
+-- ── 3. Media, creatives, destination and policy screening ─────────────────────────────
+-- Media assets are registered by the Worker (service role) after byte validation.
+set local role service_role;
+select set_config('test.MA', (public.ads_register_media_asset(pg_temp.id('AA'), pg_temp.id('A'),
+  'ads/' || pg_temp.id('AA') || '/' || gen_random_uuid() || '.png', 'image/png', 1080, 1080, 20000, repeat('a', 64)) ->> 'id'), false);
+select set_config('test.MB', (public.ads_register_media_asset(pg_temp.id('AB'), pg_temp.id('B'),
+  'ads/' || pg_temp.id('AB') || '/' || gen_random_uuid() || '.png', 'image/png', 1080, 1080, 20000, repeat('b', 64)) ->> 'id'), false);
+-- A key outside the account prefix is refused even for the service role.
+select pg_temp.expect_error(format($q$select public.ads_register_media_asset(%L, %L, 'ads/%s/%s.png', 'image/png', 1080, 1080, 1, repeat('c', 64))$q$,
+  pg_temp.id('AA'), pg_temp.id('A'), pg_temp.id('AB'), gen_random_uuid()), 'outside the account prefix');
+-- A non-member cannot get media registered into an account.
+select pg_temp.expect_error(format($q$select public.ads_register_media_asset(%L, %L, 'ads/%s/%s.png', 'image/png', 1080, 1080, 1, repeat('c', 64))$q$,
+  pg_temp.id('AA'), pg_temp.id('B'), pg_temp.id('AA'), gen_random_uuid()), 'not found');
+reset role;
+
+select pg_temp.act('A'); set local role authenticated;
+-- Destination validation (SSRF-shaped and phishing-shaped URLs are refused).
+do $$
+declare
+  u text;
+begin
+  foreach u in array array[
+    'javascript:alert(1)', 'data:text/html,<script>alert(1)</script>', 'file:///etc/passwd', 'http://example-school.pt',
+    'https://localhost/', 'https://127.0.0.1/', 'https://10.0.0.5/', 'https://192.168.1.1/x', 'https://169.254.169.254/latest',
+    'https://[::1]/', 'https://0x7f.1/', 'https://2130706433/', 'https://user:pass@bank.example.org/', 'https://good.org@evil.org/',
+    'https://metadata.google.internal/', 'https://intranet.corp/', 'https://good.org:8443/', 'https://no-dot/', 'https://a b.org/',
+    'HTTPS://ok.org\@evil.org', 'https://printer.local/'
+  ] loop
+    perform pg_temp.check(public.ads_destination_host(u) is null, 'destination must be rejected: ' || u);
+  end loop;
+  perform pg_temp.check(public.ads_destination_host('https://www.escola-lisboa.pt/cursos?utm_source=himmih') = 'www.escola-lisboa.pt', 'public https destination accepted');
+  perform pg_temp.check(public.ads_destination_host('https://Example-Airline.com:443/book') = 'example-airline.com', 'default port accepted, host lowercased');
+end $$;
+
+select pg_temp.expect_error(format($q$select public.ads_save_creative(%L, null, 'c', %L, 'Hello', null, 'LEARN_MORE', 'javascript:alert(1)')$q$, pg_temp.id('AA'), pg_temp.id('MA')), 'public https');
+select pg_temp.expect_error(format($q$select public.ads_save_creative(%L, null, 'c', %L, 'Hello', null, 'LEARN_MORE', 'https://169.254.169.254/')$q$, pg_temp.id('AA'), pg_temp.id('MA')), 'public https');
+-- Account B's media cannot be used by account A.
+select pg_temp.expect_error(format($q$select public.ads_save_creative(%L, null, 'c', %L, 'Hello', null, 'LEARN_MORE', 'https://a-consulting.pt/')$q$, pg_temp.id('AA'), pg_temp.id('MB')), 'upload an image');
+-- Only enumerated CTAs; no HTML/script fields exist at all.
+select pg_temp.expect_error(format($q$select public.ads_save_creative(%L, null, 'c', %L, 'Hello', null, '<script>', 'https://a-consulting.pt/')$q$, pg_temp.id('AA'), pg_temp.id('MA')), 'call to action');
+-- Dangerous advertising is refused outright, in several languages.
+select pg_temp.expect_error(format($q$select public.ads_save_creative(%L, null, 'c', %L, 'Fake passports delivered', null, 'LEARN_MORE', 'https://a-consulting.pt/')$q$, pg_temp.id('AA'), pg_temp.id('MA')), 'advertising policy \(FAKE_DOCUMENTS');
+select pg_temp.expect_error(format($q$select public.ads_save_creative(%L, null, 'c', %L, 'Passaportes falsos rápidos', null, 'LEARN_MORE', 'https://a-consulting.pt/')$q$, pg_temp.id('AA'), pg_temp.id('MA')), 'advertising policy \(FAKE_DOCUMENTS');
+select pg_temp.expect_error(format($q$select public.ads_save_creative(%L, null, 'c', %L, 'Travessia ilegal segura', null, 'LEARN_MORE', 'https://a-consulting.pt/')$q$, pg_temp.id('AA'), pg_temp.id('MA')), 'advertising policy \(ILLEGAL_BORDER_CROSSING');
+select pg_temp.expect_error(format($q$select public.ads_save_creative(%L, null, 'c', %L, 'Official embassy agent here', null, 'LEARN_MORE', 'https://a-consulting.pt/')$q$, pg_temp.id('AA'), pg_temp.id('MA')), 'advertising policy \(GOVERNMENT_IMPERSONATION');
+-- Control / bidi characters are refused by the platform text trigger.
+select pg_temp.expect_error(format($q$select public.ads_save_creative(%L, null, 'c', %L, E'Hello‮evil', null, 'LEARN_MORE', 'https://a-consulting.pt/')$q$, pg_temp.id('AA'), pg_temp.id('MA')), 'control characters');
+
+select set_config('test.CR1', (public.ads_save_creative(pg_temp.id('AA'), null, 'Spring intake', pg_temp.id('MA'),
+  'Study in Lisbon', 'Courses for international students.', 'LEARN_MORE', 'https://a-consulting.pt/cursos') ->> 'id'), false);
+-- Markup is stored as inert text (rendering escapes it); it never becomes HTML.
+select set_config('test.CR_XSS', (public.ads_save_creative(pg_temp.id('AA'), null, 'xss', pg_temp.id('MA'),
+  '<img src=x onerror=alert(1)>', '<script>alert(1)</script>', 'LEARN_MORE', 'https://a-consulting.pt/') ->> 'id'), false);
+select pg_temp.check((select headline from public.ad_creatives where id = pg_temp.id('CR_XSS')) = '<img src=x onerror=alert(1)>', 'markup stored verbatim as text');
+-- Guarantee claims are allowed to be submitted but flagged for senior review.
+select set_config('test.CR_G', (public.ads_save_creative(pg_temp.id('AA'), null, 'guarantee', pg_temp.id('MA'),
+  '100% visa guaranteed', null, 'CONTACT_US', 'https://a-consulting.pt/') ->> 'id'), false);
+select pg_temp.check((select policy_flags -> 'review' ? 'GUARANTEE_CLAIM' from public.ad_creatives where id = pg_temp.id('CR_G')), 'guarantee claim flagged for review');
+reset role;
+
+-- ── 4. Targeting allowlist ─────────────────────────────────────────────────────────────
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_save_campaign(%L, null, null, '{"name":"t","ad_set":{"targeting":{"religion":["x"]}}}')$q$, pg_temp.id('AA')), 'unsupported targeting');
+select pg_temp.expect_error(format($q$select public.ads_save_campaign(%L, null, null, '{"name":"t","ad_set":{"targeting":{"health_conditions":["x"]}}}')$q$, pg_temp.id('AA')), 'unsupported targeting');
+select pg_temp.expect_error(format($q$select public.ads_save_campaign(%L, null, null, '{"name":"t","ad_set":{"targeting":{"contexts":["VISA_REJECTED"]}}}')$q$, pg_temp.id('AA')), 'unknown context');
+select pg_temp.expect_error(format($q$select public.ads_save_campaign(%L, null, null, '{"name":"t","ad_set":{"targeting":{"destination_countries":["pt"]}}}')$q$, pg_temp.id('AA')), 'invalid country');
+select pg_temp.expect_error(format($q$select public.ads_save_campaign(%L, null, null, '{"name":"t","ad_set":{"placements":["PRIVATE_MESSAGES"]}}')$q$, pg_temp.id('AA')), 'not available');
+-- Basic (professional) tier cannot use business-only objectives.
+select pg_temp.expect_error(format($q$select public.ads_save_campaign(%L, null, null, '{"name":"t","objective":"LEADS"}')$q$, pg_temp.id('AA')), 'verified business');
+reset role;
+
+-- ── 5. Campaign, ledger and moderation flow ────────────────────────────────────────────
+select pg_temp.act('A'); set local role authenticated;
+select set_config('test.CA', (public.ads_save_campaign(pg_temp.id('AA'), null, null, jsonb_build_object(
+  'name', 'Spring intake', 'objective', 'TRAFFIC', 'budget_type', 'LIFETIME', 'budget_cents', 3000,
+  'start_at', now() + interval '1 day', 'end_at', now() + interval '6 days',
+  'ad_set', jsonb_build_object('placements', jsonb_build_array('FEED'), 'billing_event', 'CPC', 'bid_cents', 40,
+                               'targeting', jsonb_build_object('destination_countries', jsonb_build_array('PT'), 'languages', jsonb_build_array('pt'), 'contexts', jsonb_build_array('LANGUAGE_COURSES'))),
+  'creative_ids', jsonb_build_array(pg_temp.id('CR1'))
+)) ->> 'id'), false);
+-- Stale autosave from another tab is refused instead of overwriting.
+select pg_temp.expect_error(format($q$select public.ads_save_campaign(%L, %L, 999, '{"name":"stale"}')$q$, pg_temp.id('AA'), pg_temp.id('CA')), 'changed in another window');
+-- No balance yet: submit parks the campaign in PENDING_PAYMENT; nothing is reserved.
+select pg_temp.check((public.ads_submit_campaign(pg_temp.id('AA'), pg_temp.id('CA'), null) ->> 'status') = 'PENDING_PAYMENT', 'no balance -> pending payment');
+reset role;
+
+-- Staff credit, replayed with the same idempotency key, moves money exactly once.
+select pg_temp.act('X'); set local role authenticated;
+select pg_temp.check((public.ads_admin_money(pg_temp.id('AA'), 'CREDIT', 1, 10000, 'Launch credit for testing', 'test-credit-key-000001') ->> 'replayed')::boolean = false, 'credit applied');
+select pg_temp.check((public.ads_admin_money(pg_temp.id('AA'), 'CREDIT', 1, 10000, 'Launch credit for testing', 'test-credit-key-000001') ->> 'replayed')::boolean = true, 'credit replay is a no-op');
+select pg_temp.expect_error(format($q$select public.ads_admin_money(%L, 'CREDIT', 1, 20000, 'Different amount', 'test-credit-key-000001')$q$, pg_temp.id('AA')), 'reused with different parameters');
+reset role;
+select pg_temp.check((select available_cents from public.ad_ledger_accounts where ad_account_id = pg_temp.id('AA')) = 10000, 'balance is 10000 after replayed credit');
+
+-- A reviewer is not an ads admin: cannot move money.
+select pg_temp.act('S'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_admin_money(%L, 'CREDIT', 1, 5000, 'Reviewer tries credit', 'test-credit-key-000002')$q$, pg_temp.id('AA')), 'staff permission');
+reset role;
+-- An advertiser cannot either.
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_admin_money(%L, 'CREDIT', 1, 5000, 'Self credit attempt', 'test-credit-key-000003')$q$, pg_temp.id('AA')), 'staff permission');
+select pg_temp.expect_error(format($q$select public.ads_admin_review_campaign(%L, 'APPROVED', null)$q$, pg_temp.id('CA')), 'staff permission');
+
+-- Resubmit with balance: full budget reserved, PENDING_REVIEW, never approved by payment.
+select pg_temp.check((public.ads_submit_campaign(pg_temp.id('AA'), pg_temp.id('CA'), null) ->> 'status') = 'PENDING_REVIEW', 'funded -> pending review');
+select pg_temp.expect_error(format($q$select public.ads_submit_campaign(%L, %L, null)$q$, pg_temp.id('AA'), pg_temp.id('CA')), 'already been submitted');
+select pg_temp.expect_error(format($q$select public.ads_save_campaign(%L, %L, null, '{"name":"edit live"}')$q$, pg_temp.id('AA'), pg_temp.id('CA')), 'cannot be edited');
+-- The creative in review is frozen.
+select pg_temp.expect_error(format($q$select public.ads_save_creative(%L, %L, 'c', %L, 'Changed', null, 'LEARN_MORE', 'https://a-consulting.pt/')$q$, pg_temp.id('AA'), pg_temp.id('CR1'), pg_temp.id('MA')), 'duplicate it');
+reset role;
+select pg_temp.check((select available_cents = 7000 and reserved_cents = 3000 from public.ad_ledger_accounts where ad_account_id = pg_temp.id('AA')), 'reserve 3000 of 10000');
+select pg_temp.check((select status from public.ad_campaigns where id = pg_temp.id('CA')) = 'PENDING_REVIEW', 'payment did not approve');
+
+-- ── 6. Cross-account isolation (IDOR / BOLA) ───────────────────────────────────────────
+select pg_temp.act('B'); set local role authenticated;
+select pg_temp.check((select count(*) from public.ad_accounts where id = pg_temp.id('AA')) = 0, 'B cannot see A account');
+select pg_temp.check((select count(*) from public.ad_campaigns where ad_account_id = pg_temp.id('AA')) = 0, 'B cannot see A campaigns');
+select pg_temp.check((select count(*) from public.ad_creatives where ad_account_id = pg_temp.id('AA')) = 0, 'B cannot see A creatives');
+select pg_temp.check((select count(*) from public.ad_ledger_entries where ad_account_id = pg_temp.id('AA')) = 0, 'B cannot see A ledger');
+select pg_temp.check((select count(*) from public.ad_ledger_accounts where ad_account_id = pg_temp.id('AA')) = 0, 'B cannot see A balance');
+select pg_temp.check((select count(*) from public.ad_campaign_budgets where ad_account_id = pg_temp.id('AA')) = 0, 'B cannot see A budgets');
+select pg_temp.check((select count(*) from public.ad_account_members where ad_account_id = pg_temp.id('AA')) = 0, 'B cannot see A members');
+select pg_temp.check((select count(*) from public.ad_audit_logs where ad_account_id = pg_temp.id('AA')) = 0, 'B cannot see A audit');
+select pg_temp.check((select count(*) from public.ad_media_assets where ad_account_id = pg_temp.id('AA')) = 0, 'B cannot see A media');
+select pg_temp.check((select count(*) from public.ad_moderation_cases) = 0, 'advertisers cannot see moderation cases');
+-- Every RPC answers "not found" for another account's ids — including a campaign id passed
+-- together with B's OWN account id.
+select pg_temp.expect_error(format($q$select public.ads_get_campaign(%L, %L)$q$, pg_temp.id('AA'), pg_temp.id('CA')), 'not found');
+select pg_temp.expect_error(format($q$select public.ads_get_campaign(%L, %L)$q$, pg_temp.id('AB'), pg_temp.id('CA')), 'not found');
+select pg_temp.expect_error(format($q$select public.ads_save_campaign(%L, %L, null, '{"name":"x"}')$q$, pg_temp.id('AB'), pg_temp.id('CA')), 'not found');
+select pg_temp.expect_error(format($q$select public.ads_set_campaign_paused(%L, %L, true)$q$, pg_temp.id('AB'), pg_temp.id('CA')), 'not found');
+select pg_temp.expect_error(format($q$select public.ads_withdraw_campaign(%L, %L)$q$, pg_temp.id('AB'), pg_temp.id('CA')), 'not found');
+select pg_temp.expect_error(format($q$select public.ads_end_campaign(%L, %L)$q$, pg_temp.id('AB'), pg_temp.id('CA')), 'not found');
+select pg_temp.expect_error(format($q$select public.ads_account_summary(%L)$q$, pg_temp.id('AA')), 'not found');
+select pg_temp.expect_error(format($q$select public.ads_billing_overview(%L)$q$, pg_temp.id('AA')), 'not found');
+select pg_temp.expect_error(format($q$select public.ads_begin_deposit(%L, 5000)$q$, pg_temp.id('AA')), 'not found');
+select pg_temp.expect_error(format($q$select public.ads_list_creatives(%L)$q$, pg_temp.id('AA')), 'not found');
+select pg_temp.expect_error(format($q$select public.ads_campaign_report(%L, current_date - 7, current_date)$q$, pg_temp.id('AA')), 'not found');
+select pg_temp.expect_error(format($q$select public.ads_list_audit(%L)$q$, pg_temp.id('AA')), 'not found');
+select pg_temp.expect_error(format($q$select public.ads_invite_member(%L, 'b@x.org', 'ANALYST')$q$, pg_temp.id('AA')), 'not found');
+-- Attaching A's creative to B's campaign is impossible (RPC check + same-account trigger).
+select pg_temp.expect_error(format($q$select public.ads_save_campaign(%L, null, null, jsonb_build_object('name', 'steal', 'creative_ids', jsonb_build_array(%L)))$q$, pg_temp.id('AB'), pg_temp.id('CR1')), 'not found');
+-- Staff RPCs are closed to advertisers.
+select pg_temp.expect_error($q$select public.ads_admin_queue()$q$, 'staff permission');
+select pg_temp.expect_error($q$select public.ads_admin_search_accounts('')$q$, 'staff permission');
+reset role;
+
+-- ── 7. SQL injection shapes are inert ──────────────────────────────────────────────────
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_list_campaigns(%L, 'ACTIVE'' or ''1''=''1')$q$, pg_temp.id('AA')), 'invalid status filter');
+select pg_temp.check(jsonb_array_length(public.ads_list_campaigns(pg_temp.id('AA'), null) -> 'items') = 1, 'list returns only own campaign');
+reset role;
+select pg_temp.act('S'); set local role authenticated;
+select pg_temp.check(jsonb_array_length(public.ads_admin_search_accounts($q$' or 1=1; drop table public.ad_accounts; --$q$)) = 0, 'injection string matches nothing');
+select pg_temp.check(jsonb_array_length(public.ads_admin_search_accounts('%')) = 0, 'LIKE wildcard escaped');
+reset role;
+select pg_temp.check(to_regclass('public.ad_accounts') is not null, 'table survived injection attempt');
+
+-- ── 8. Moderation ──────────────────────────────────────────────────────────────────────
+select pg_temp.act('S'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_admin_review_campaign(%L, 'REJECTED', 'no')$q$, pg_temp.id('CA')), 'explain the rejection');
+select pg_temp.check((public.ads_admin_review_campaign(pg_temp.id('CA'), 'APPROVED', null) ->> 'status') = 'APPROVED', 'reviewer approves (starts tomorrow)');
+select pg_temp.expect_error(format($q$select public.ads_admin_review_campaign(%L, 'APPROVED', null)$q$, pg_temp.id('CA')), 'not waiting for review');
+reset role;
+
+-- Guarantee claim: reviewer may not approve, ads admin may.
+select pg_temp.act('A'); set local role authenticated;
+select set_config('test.CG', (public.ads_save_campaign(pg_temp.id('AA'), null, null, jsonb_build_object(
+  'name', 'Visa help', 'objective', 'REACH', 'budget_type', 'DAILY', 'budget_cents', 500,
+  'start_at', now(), 'end_at', now() + interval '2 days',
+  'ad_set', jsonb_build_object('placements', jsonb_build_array('FEED'), 'billing_event', 'CPM', 'bid_cents', 300),
+  'creative_ids', jsonb_build_array(pg_temp.id('CR_G'))
+)) ->> 'id'), false);
+select pg_temp.check((public.ads_submit_campaign(pg_temp.id('AA'), pg_temp.id('CG'), null) ->> 'status') = 'PENDING_REVIEW', 'guarantee campaign submitted');
+reset role;
+select pg_temp.check((select requires_senior from public.ad_moderation_cases where campaign_id = pg_temp.id('CG') and status = 'OPEN'), 'guarantee claim needs senior review');
+select pg_temp.act('S'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_admin_review_campaign(%L, 'APPROVED', null)$q$, pg_temp.id('CG')), 'senior reviewer');
+reset role;
+select pg_temp.act('X'); set local role authenticated;
+select pg_temp.check((public.ads_admin_review_campaign(pg_temp.id('CG'), 'LIMITED', 'Remove guarantee wording next time') ->> 'status') = 'LIMITED', 'admin approves limited');
+reset role;
+
+-- High-risk advertiser needs business verification before approval.
+set local role service_role;
+select set_config('test.MB', (public.ads_register_media_asset(pg_temp.id('AB'), pg_temp.id('B'),
+  'ads/' || pg_temp.id('AB') || '/' || gen_random_uuid() || '.jpg', 'image/jpeg', 1200, 628, 30000, repeat('d', 64)) ->> 'id'), false);
+reset role;
+select pg_temp.act('X'); set local role authenticated;
+select public.ads_admin_money(pg_temp.id('AB'), 'CREDIT', 1, 5000, 'Credit for B testing', 'test-credit-key-000010');
+reset role;
+select pg_temp.act('B'); set local role authenticated;
+select set_config('test.CRB', (public.ads_save_creative(pg_temp.id('AB'), null, 'Insurance', pg_temp.id('MB'), 'Travel cover', null, 'GET_QUOTE', 'https://b-travel.com/') ->> 'id'), false);
+select set_config('test.CB', (public.ads_save_campaign(pg_temp.id('AB'), null, null, jsonb_build_object(
+  'name', 'Cover', 'objective', 'TRAFFIC', 'budget_type', 'LIFETIME', 'budget_cents', 2000,
+  'start_at', now() + interval '1 hour', 'end_at', now() + interval '3 days',
+  'ad_set', jsonb_build_object('placements', jsonb_build_array('FEED'), 'billing_event', 'CPC', 'bid_cents', 20,
+                               'targeting', jsonb_build_object('contexts', jsonb_build_array('TRAVEL_INSURANCE'))),
+  'creative_ids', jsonb_build_array(pg_temp.id('CRB'))
+)) ->> 'id'), false);
+select pg_temp.check((public.ads_submit_campaign(pg_temp.id('AB'), pg_temp.id('CB'), null) ->> 'status') = 'PENDING_REVIEW', 'B submitted');
+reset role;
+select pg_temp.act('X'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_admin_review_campaign(%L, 'APPROVED', null)$q$, pg_temp.id('CB')), 'business-verified');
+-- Rejection releases B's reserve.
+select pg_temp.check((public.ads_admin_review_campaign(pg_temp.id('CB'), 'REJECTED', 'Verify the business first') ->> 'status') = 'REJECTED', 'rejected');
+reset role;
+select pg_temp.check((select available_cents = 5000 and reserved_cents = 0 from public.ad_ledger_accounts where ad_account_id = pg_temp.id('AB')), 'reject released reserve');
+
+-- ── 9. RBAC inside one account ─────────────────────────────────────────────────────────
+select set_config('test.C_email', (select email from auth.users where id = pg_temp.id('C')), false);
+select set_config('test.D_email', (select email from auth.users where id = pg_temp.id('D')), false);
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_invite_member(%L, %L, 'ANALYST')$q$, pg_temp.id('AA'),
+  current_setting('test.C_email')), 'verified business');
+reset role;
+select pg_temp.act('X'); set local role authenticated;
+select public.ads_admin_set_tier(pg_temp.id('AA'), 'business');
+reset role;
+select pg_temp.act('A'); set local role authenticated;
+select public.ads_invite_member(pg_temp.id('AA'), current_setting('test.C_email'), 'ANALYST');
+select public.ads_invite_member(pg_temp.id('AA'), current_setting('test.D_email'), 'ADMIN');
+-- Unknown address: same answer, nothing created (no account enumeration).
+select pg_temp.check((public.ads_invite_member(pg_temp.id('AA'), 'nobody-here@ads-test.invalid', 'ANALYST') ->> 'ok')::boolean, 'unknown email: same response');
+reset role;
+select pg_temp.act('B'); set local role authenticated;
+-- B cannot accept an invitation addressed to C.
+select pg_temp.expect_error(format($q$select public.ads_respond_invitation(%L, true)$q$,
+  (select id from public.ad_account_invitations where invitee_user_id = pg_temp.id('C'))), 'not found');
+reset role;
+select pg_temp.act('C'); set local role authenticated;
+select public.ads_respond_invitation((select id from public.ad_account_invitations where invitee_user_id = pg_temp.id('C')), true);
+-- Analyst: can read campaigns and reports, cannot write, cannot see money, cannot escalate.
+select pg_temp.check((select count(*) from public.ad_campaigns where ad_account_id = pg_temp.id('AA')) = 2, 'analyst reads campaigns');
+select pg_temp.check((select count(*) from public.ad_ledger_entries where ad_account_id = pg_temp.id('AA')) = 0, 'analyst cannot read ledger');
+select pg_temp.expect_error(format($q$select public.ads_billing_overview(%L)$q$, pg_temp.id('AA')), 'does not allow');
+select pg_temp.expect_error(format($q$select public.ads_save_campaign(%L, null, null, '{"name":"x"}')$q$, pg_temp.id('AA')), 'does not allow');
+select pg_temp.expect_error(format($q$select public.ads_set_campaign_paused(%L, %L, true)$q$, pg_temp.id('AA'), pg_temp.id('CA')), 'does not allow');
+select pg_temp.expect_error(format($q$select public.ads_begin_deposit(%L, 5000)$q$, pg_temp.id('AA')), 'does not allow');
+select pg_temp.expect_error(format($q$select public.ads_set_member_role(%L, %L, 'OWNER')$q$, pg_temp.id('AA'), pg_temp.id('C')), 'does not allow');
+select pg_temp.expect_error(format($q$select public.ads_invite_member(%L, 'x@y.org', 'ADMIN')$q$, pg_temp.id('AA')), 'does not allow');
+select pg_temp.check(jsonb_typeof(public.ads_account_summary(pg_temp.id('AA')) -> 'ledger') = 'null', 'analyst summary omits money');
+reset role;
+select pg_temp.act('D'); set local role authenticated;
+select public.ads_respond_invitation((select id from public.ad_account_invitations where invitee_user_id = pg_temp.id('D')), true);
+-- An ADMIN manages lower roles but cannot mint admins/owners or touch the owner.
+select public.ads_set_member_role(pg_temp.id('AA'), pg_temp.id('C'), 'CAMPAIGN_MANAGER');
+select pg_temp.expect_error(format($q$select public.ads_set_member_role(%L, %L, 'ADMIN')$q$, pg_temp.id('AA'), pg_temp.id('C')), 'only an owner');
+select pg_temp.expect_error(format($q$select public.ads_set_member_role(%L, %L, 'ANALYST')$q$, pg_temp.id('AA'), pg_temp.id('A')), 'only an owner');
+select pg_temp.expect_error(format($q$select public.ads_set_member_role(%L, %L, null)$q$, pg_temp.id('AA'), pg_temp.id('A')), 'only an owner');
+select pg_temp.expect_error(format($q$select public.ads_set_member_role(%L, %L, 'OWNER')$q$, pg_temp.id('AA'), pg_temp.id('D')), 'your own role');
+reset role;
+select pg_temp.act('A'); set local role authenticated;
+-- The last owner can neither leave nor be removed.
+select pg_temp.expect_error(format($q$select public.ads_leave_account(%L)$q$, pg_temp.id('AA')), 'transfer ownership');
+select public.ads_set_member_role(pg_temp.id('AA'), pg_temp.id('D'), 'OWNER');
+select public.ads_set_member_role(pg_temp.id('AA'), pg_temp.id('D'), 'ANALYST');
+reset role;
+select pg_temp.check((select count(*) from public.ad_account_members where ad_account_id = pg_temp.id('AA') and role = 'OWNER') = 1, 'one owner remains');
+
+-- ── 10. Budget changes, pause/end and the lifecycle ────────────────────────────────────
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_change_campaign_budget(%L, %L, 500000, null)$q$, pg_temp.id('AA'), pg_temp.id('CA')), 'add funds');
+select public.ads_change_campaign_budget(pg_temp.id('AA'), pg_temp.id('CA'), 4000, null);
+reset role;
+select pg_temp.check((select reserved_cents from public.ad_campaign_budgets where campaign_id = pg_temp.id('CA')) = 4000, 'budget raise reserved the difference');
+select pg_temp.act('A'); set local role authenticated;
+select public.ads_change_campaign_budget(pg_temp.id('AA'), pg_temp.id('CA'), 3500, null);
+select pg_temp.check((public.ads_set_campaign_paused(pg_temp.id('AA'), pg_temp.id('CA'), true) ->> 'status') = 'PAUSED', 'paused');
+select pg_temp.check((public.ads_set_campaign_paused(pg_temp.id('AA'), pg_temp.id('CA'), false) ->> 'status') = 'APPROVED', 'resumed before start -> approved');
+reset role;
+
+-- Spend (service role, batched) is clamped to the reserve and idempotent per batch.
+set local role service_role;
+select pg_temp.check((public.ads_record_spend(pg_temp.id('CA'), 1000, 'batch-0000000001') ->> 'charged_cents')::bigint = 1000, 'spend batch 1');
+select pg_temp.check((public.ads_record_spend(pg_temp.id('CA'), 1000, 'batch-0000000001') ->> 'replayed')::boolean, 'spend batch replay');
+select pg_temp.check((public.ads_record_spend(pg_temp.id('CA'), 999999, 'batch-0000000002') ->> 'charged_cents')::bigint = 2500, 'spend clamped to remaining reserve');
+reset role;
+select pg_temp.check((select spent_cents = 3500 and reserved_cents = 0 from public.ad_campaign_budgets where campaign_id = pg_temp.id('CA')), 'never overspent');
+select pg_temp.check((select status from public.ad_campaigns where id = pg_temp.id('CA')) = 'COMPLETED', 'exhausted campaign completed');
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_change_campaign_budget(%L, %L, 3000, null)$q$, pg_temp.id('AA'), pg_temp.id('CA')), 'draft instead');
+reset role;
+
+-- Lifecycle: an ended LIMITED campaign completes and its reserve is released.
+update public.ad_campaigns set start_at = now() - interval '3 days', end_at = now() - interval '1 minute' where id = pg_temp.id('CG');
+set local role service_role;
+select public.ads_lifecycle_tick();
+reset role;
+select pg_temp.check((select status from public.ad_campaigns where id = pg_temp.id('CG')) = 'COMPLETED', 'lifecycle completed ended campaign');
+select pg_temp.check((select reserved_cents from public.ad_campaign_budgets where campaign_id = pg_temp.id('CG')) = 0, 'lifecycle released reserve');
+
+-- ── 11. Deposits and provider webhooks ─────────────────────────────────────────────────
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_begin_deposit(%L, 5)$q$, pg_temp.id('AA')), 'between');
+select pg_temp.expect_error(format($q$select public.ads_begin_deposit(%L, 999999999)$q$, pg_temp.id('AA')), 'between');
+select set_config('test.PAY', (public.ads_begin_deposit(pg_temp.id('AA'), 5000) ->> 'payment_id'), false);
+reset role;
+set local role service_role;
+select public.ads_attach_payment_session(pg_temp.id('PAY'), 'cs_test_session_0001');
+-- A mismatched amount never credits and opens a billing case.
+select pg_temp.check((public.ads_complete_deposit(pg_temp.id('PAY'), 'cs_test_session_0001', 4999, 'eur', 'pi_1') ->> 'reason') = 'mismatch', 'amount mismatch refused');
+select pg_temp.check((public.ads_complete_deposit(pg_temp.id('PAY'), 'cs_test_session_OTHER', 5000, 'eur', 'pi_1') ->> 'reason') = 'mismatch', 'session mismatch refused');
+-- Duplicate webhook deliveries credit once.
+select pg_temp.check((public.ads_complete_deposit(pg_temp.id('PAY'), 'cs_test_session_0001', 5000, 'eur', 'pi_test_0001') ->> 'replayed')::boolean = false, 'deposit credited');
+select pg_temp.check((public.ads_complete_deposit(pg_temp.id('PAY'), 'cs_test_session_0001', 5000, 'eur', 'pi_test_0001') ->> 'replayed')::boolean, 'duplicate webhook is a no-op');
+reset role;
+select pg_temp.check((select count(*) from public.ad_ledger_entries where idempotency_key = 'deposit:cs_test_session_0001') = 1, 'exactly one deposit entry');
+-- Reversals use Stripe's cumulative figure: redelivery and out-of-order events never double-debit.
+set local role service_role;
+select public.ads_record_payment_reversal('pi_test_0001', 2000, 'refund', 'ch_1');
+select public.ads_record_payment_reversal('pi_test_0001', 2000, 'refund', 'ch_1');
+select public.ads_record_payment_reversal('pi_test_0001', 1000, 'refund', 'ch_1');
+select public.ads_record_payment_reversal('pi_test_0001', 5000, 'refund', 'ch_1');
+reset role;
+select pg_temp.check((select refunded_cents from public.ad_payments where id = pg_temp.id('PAY')) = 5000, 'cumulative reversal applied once');
+select pg_temp.check((select sum(amount_cents) from public.ad_ledger_entries where ad_account_id = pg_temp.id('AA') and entry_type = 'REFUND') = 5000, 'refund entries total 5000');
+
+-- ── 12. Suspension ─────────────────────────────────────────────────────────────────────
+select pg_temp.act('A'); set local role authenticated;
+select set_config('test.CS', (public.ads_save_campaign(pg_temp.id('AA'), null, null, jsonb_build_object(
+  'name', 'Summer', 'objective', 'REACH', 'budget_type', 'LIFETIME', 'budget_cents', 1500,
+  'start_at', now() + interval '2 days', 'end_at', now() + interval '4 days',
+  'ad_set', jsonb_build_object('placements', jsonb_build_array('FEED'), 'billing_event', 'CPM', 'bid_cents', 300),
+  'creative_ids', jsonb_build_array(pg_temp.id('CR1'))
+)) ->> 'id'), false);
+select public.ads_submit_campaign(pg_temp.id('AA'), pg_temp.id('CS'), null);
+reset role;
+select pg_temp.act('S'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_admin_set_account_level(%L, 'SUSPENDED', 'Scam reports')$q$, pg_temp.id('AA')), 'staff permission');
+reset role;
+select pg_temp.act('X'); set local role authenticated;
+select public.ads_admin_set_account_level(pg_temp.id('AA'), 'SUSPENDED', 'Scam reports under investigation');
+reset role;
+select pg_temp.check((select status = 'SUSPENDED' and suspended_from_status = 'PENDING_REVIEW' from public.ad_campaigns where id = pg_temp.id('CS')), 'suspension froze the review');
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_save_campaign(%L, null, null, '{"name":"x"}')$q$, pg_temp.id('AA')), 'suspended');
+select pg_temp.check(public.ads_account_summary(pg_temp.id('AA')) is not null, 'suspended advertiser can still read');
+reset role;
+select pg_temp.act('X'); set local role authenticated;
+select public.ads_admin_set_account_level(pg_temp.id('AA'), 'BASIC_VERIFIED', 'Investigation closed');
+reset role;
+select pg_temp.check((select status from public.ad_campaigns where id = pg_temp.id('CS')) = 'PENDING_REVIEW', 'restore returns review to review, not approved');
+
+-- Withdrawing returns the reserve.
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.check((public.ads_withdraw_campaign(pg_temp.id('AA'), pg_temp.id('CS')) ->> 'released_cents')::bigint = 1500, 'withdraw released 1500');
+reset role;
+
+-- ── 13. SSO handoff grants ─────────────────────────────────────────────────────────────
+select pg_temp.act('N'); set local role authenticated;
+select public.ads_sso_issue(encode(sha256('code-1'::bytea), 'hex'), rpad('chal1', 43, 'x'));
+select public.ads_sso_issue(encode(sha256('code-2'::bytea), 'hex'), rpad('chal2', 43, 'x'));
+select pg_temp.expect_error($q$select public.ads_sso_issue('not-a-hash', 'short')$q$, 'invalid handoff');
+reset role;
+select pg_temp.act('NOBODY'); set local role authenticated;
+select pg_temp.expect_error($q$select public.ads_sso_issue(repeat('a', 64), repeat('b', 43))$q$, 'authentication required');
+reset role;
+set local role service_role;
+-- Wrong verifier fails AND burns the code; the right verifier afterwards gets nothing.
+select pg_temp.check(public.ads_sso_redeem(encode(sha256('code-1'::bytea), 'hex'), rpad('wrong', 43, 'x')) is null, 'wrong verifier refused');
+select pg_temp.check(public.ads_sso_redeem(encode(sha256('code-1'::bytea), 'hex'), rpad('chal1', 43, 'x')) is null, 'burned code refused');
+select pg_temp.check((public.ads_sso_redeem(encode(sha256('code-2'::bytea), 'hex'), rpad('chal2', 43, 'x')) ->> 'user_id')::uuid = pg_temp.id('N'), 'valid redeem returns the issuing user');
+select pg_temp.check(public.ads_sso_redeem(encode(sha256('code-2'::bytea), 'hex'), rpad('chal2', 43, 'x')) is null, 'single use');
+reset role;
+-- Expired grants are refused.
+insert into public.ads_sso_grants (code_hash, user_id, challenge, expires_at)
+values (encode(sha256('code-3'::bytea), 'hex'), pg_temp.id('N'), rpad('chal3', 43, 'x'), now() - interval '1 second');
+set local role service_role;
+select pg_temp.check(public.ads_sso_redeem(encode(sha256('code-3'::bytea), 'hex'), rpad('chal3', 43, 'x')) is null, 'expired refused');
+reset role;
+-- MFA-enrolled user needs an aal2 social session to hand off.
+insert into auth.mfa_factors (user_id, status) values (pg_temp.id('B'), 'verified');
+select pg_temp.act('B', 'aal1'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_sso_issue(%L, %L)$q$, encode(sha256('code-4'::bytea), 'hex'), rpad('chal4', 43, 'x')), 'two-factor');
+reset role;
+select pg_temp.act('B', 'aal2'); set local role authenticated;
+select public.ads_sso_issue(encode(sha256('code-5'::bytea), 'hex'), rpad('chal5', 43, 'x'));
+reset role;
+-- Banned users cannot redeem even a valid code.
+select pg_temp.act('C'); set local role authenticated;
+select public.ads_sso_issue(encode(sha256('code-6'::bytea), 'hex'), rpad('chal6', 43, 'x'));
+reset role;
+update public.profiles set is_banned = true where id = pg_temp.id('C');
+set local role service_role;
+select pg_temp.check(public.ads_sso_redeem(encode(sha256('code-6'::bytea), 'hex'), rpad('chal6', 43, 'x')) is null, 'banned user refused');
+reset role;
+
+-- Unconfirmed email addresses cannot be handed off (the magic-link mint would confirm them).
+select pg_temp.act('D'); set local role authenticated;
+select public.ads_sso_issue(encode(sha256('code-7'::bytea), 'hex'), rpad('chal7', 43, 'x'));
+reset role;
+update auth.users set email_confirmed_at = null where id = pg_temp.id('D');
+set local role service_role;
+select pg_temp.check(public.ads_sso_redeem(encode(sha256('code-7'::bytea), 'hex'), rpad('chal7', 43, 'x')) is null, 'unconfirmed email refused');
+reset role;
+
+-- ── 14. Append-only history and reconciliation ─────────────────────────────────────────
+select pg_temp.expect_error($q$update public.ad_ledger_entries set amount_cents = 1$q$, 'append-only');
+select pg_temp.expect_error($q$delete from public.ad_ledger_entries$q$, 'append-only');
+select pg_temp.expect_error($q$update public.ad_audit_logs set action = 'x.y'$q$, 'append-only');
+set local role service_role;
+select pg_temp.check((select count(*) from public.ads_ledger_reconcile()) = 0, 'ledger projections reconcile with entries');
+reset role;
+select pg_temp.check((select count(*) from public.ad_audit_logs where ad_account_id = pg_temp.id('AA')) >= 15, 'audit trail recorded');
+
+do $$ begin raise notice 'ALL ADS AUTHORIZATION TESTS PASSED'; end $$;
+rollback;

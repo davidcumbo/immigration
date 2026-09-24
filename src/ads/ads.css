@@ -1,0 +1,191 @@
+/*
+ * HIMMIH Ads surface. Same brand tokens as HIMMIH (AGENTS.md): Twitter/X blue accent,
+ * flat slate-black backgrounds, crisp white and slate gray text, no yellow, no red, no
+ * gradients or glows. Unlike the editorial social feed it uses a neutral sans-serif and
+ * tabular figures, because this surface is mostly numbers and tables.
+ */
+.ads-root {
+  --ads-bg: #1a1a1b;
+  --ads-surface: #272729;
+  --ads-surface-2: #202021;
+  --ads-border: #343536;
+  --ads-text: #ffffff;
+  --ads-text-2: #d7dadc;
+  --ads-muted: #818384;
+  --ads-accent: #1d9bf0;
+  --ads-accent-hover: #1a8cd8;
+  /* HIMMIH's base layer paints every text field with var(--color-input) !important and
+     focus rings with var(--color-accent); pointing those tokens at the Ads palette is how
+     Ads styles its fields without fighting (or weakening) the platform rule. */
+  --color-input: var(--ads-surface-2);
+  --color-foreground: var(--ads-text);
+  --color-accent: var(--ads-accent);
+  min-height: 100vh;
+  background: var(--ads-bg);
+  color: var(--ads-text);
+  --ads-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--ads-font);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * HIMMIH's own type rules pin the editorial serif with !important on headings and controls
+ * (src/index.css). Ads is a data surface, so it opts out explicitly and only inside .ads-root.
+ */
+#root .ads-root,
+#root .ads-root * {
+  font-family: var(--ads-font) !important;
+}
+#root .ads-root :where(h1, h2, h3) {
+  letter-spacing: -0.01em;
+}
+
+/*
+ * Component classes live in the `components` cascade layer (declared by Tailwind in
+ * index.css), so Tailwind utilities on the same element — widths, paddings — still win.
+ */
+@layer components {
+  .ads-root :focus-visible {
+    outline: 2px solid var(--ads-accent);
+    outline-offset: 2px;
+  }
+
+  .ads-card {
+    background: var(--ads-surface);
+    border: 1px solid var(--ads-border);
+    border-radius: 12px;
+  }
+
+  .ads-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 9999px;
+    background: var(--ads-accent);
+    color: #000000;
+    font-weight: 800;
+    padding: 0.55rem 1.1rem;
+    font-size: 0.9rem;
+    transition: background-color 120ms ease;
+  }
+  .ads-btn-primary:hover:not(:disabled) { background: var(--ads-accent-hover); }
+  .ads-btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  .ads-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 9999px;
+    border: 1px solid var(--ads-border);
+    color: var(--ads-text);
+    font-weight: 700;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    background: transparent;
+    transition: border-color 120ms ease, background-color 120ms ease;
+  }
+  .ads-btn:hover:not(:disabled) { border-color: var(--ads-muted); background: var(--ads-surface-2); }
+  .ads-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  .ads-input,
+  .ads-select,
+  .ads-textarea {
+    width: 100%;
+    background: var(--ads-surface-2);
+    border: 1px solid var(--ads-border);
+    border-radius: 8px;
+    color: var(--ads-text);
+    padding: 0.55rem 0.75rem;
+    font-size: 0.9rem;
+  }
+  .ads-input:focus,
+  .ads-select:focus,
+  .ads-textarea:focus { border-color: var(--ads-accent); outline: none; }
+  .ads-input::placeholder,
+  .ads-textarea::placeholder { color: var(--ads-muted); }
+
+  .ads-label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--ads-text-2);
+    margin-bottom: 0.35rem;
+  }
+
+  .ads-hint { font-size: 0.78rem; color: var(--ads-muted); margin-top: 0.3rem; }
+
+  .ads-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+  .ads-table th {
+    text-align: left;
+    font-weight: 700;
+    color: var(--ads-muted);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid var(--ads-border);
+    white-space: nowrap;
+  }
+  .ads-table td { padding: 0.7rem 0.75rem; border-bottom: 1px solid var(--ads-border); color: var(--ads-text-2); vertical-align: middle; }
+  .ads-table tr:last-child td { border-bottom: none; }
+  .ads-table td.num, .ads-table th.num { text-align: right; }
+
+  .ads-choice {
+    border: 1px solid var(--ads-border);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    text-align: left;
+    background: var(--ads-surface-2);
+    transition: border-color 120ms ease;
+  }
+  .ads-choice:hover:not(:disabled) { border-color: var(--ads-muted); }
+  .ads-choice[aria-pressed="true"],
+  .ads-choice[aria-checked="true"] { border-color: var(--ads-accent); box-shadow: inset 0 0 0 1px var(--ads-accent); }
+  .ads-choice:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .ads-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border-radius: 9999px;
+    border: 1px solid var(--ads-border);
+    padding: 0.3rem 0.75rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--ads-text-2);
+  }
+  .ads-chip[aria-pressed="true"] { background: var(--ads-accent); border-color: var(--ads-accent); color: #000000; font-weight: 800; }
+
+  .ads-nav-link {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: 8px;
+    color: var(--ads-text-2);
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+  .ads-nav-link:hover { background: var(--ads-surface); color: var(--ads-text); }
+  .ads-nav-link.active { background: var(--ads-surface); color: var(--ads-text); box-shadow: inset 3px 0 0 var(--ads-accent); }
+
+  .ads-tab {
+    padding: 0.5rem 0.25rem;
+    font-weight: 700;
+    font-size: 0.875rem;
+    color: var(--ads-muted);
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+  }
+  .ads-tab[aria-selected="true"] { color: var(--ads-text); border-bottom-color: var(--ads-accent); }
+
+  .ads-progress { height: 6px; border-radius: 9999px; background: var(--ads-surface-2); overflow: hidden; }
+  .ads-progress > span { display: block; height: 100%; background: var(--ads-accent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ads-root * { transition: none !important; animation: none !important; }
+}

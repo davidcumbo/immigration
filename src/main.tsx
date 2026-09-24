@@ -10,6 +10,7 @@ import { installRequestMetrics } from './lib/performance/requestMetrics';
 import { installTextInputSecurity } from './lib/installTextInputSecurity';
 import { registerServiceWorker } from './lib/serviceWorker';
 import { hideBootSplash } from './lib/bootSplash';
+import { isAdsHost } from './lib/adsHandoff';
 import './index.css';
 // After index.css on purpose: the surface language refines what the base
 // stylesheet sets, and a page opts into it with `ui-page`.
@@ -75,19 +76,36 @@ if (!storedLanguage || !SUPPORTED_LANGUAGES.includes(storedLanguage as Language)
 
 installTextInputSecurity();
 
+/**
+ * ads.immitrip.com is served by the same Pages project and the same bundle, but it is a
+ * different product: it loads its own chunk (src/ads) and nothing else below runs there — no
+ * Service Worker (the offline shell caches HIMMIH, not Ads), no request metrics, no social
+ * render. HIMMIH itself is unaffected: the Ads chunk is never requested on its hosts.
+ */
+const isAdsSurface = isAdsHost(window.location.hostname);
+if (isAdsSurface) {
+  import('./ads/main')
+    .then(({ startAdsApp }) => startAdsApp())
+    .catch(() => {
+      // vite:preloadError above handles a stale chunk with one guarded reload; anything else
+      // leaves index.html's static fallback in place rather than a blank page.
+      hideBootSplash();
+    });
+}
+
 // Phase 7: app-shell/static-asset offline layer. Fails open by design — see
 // serviceWorker.ts's docstring — and never blocks or delays the render below.
-registerServiceWorker();
+if (!isAdsSurface) registerServiceWorker();
 
 // Web Vitals are collected behind a dynamic import inside startWebVitals, so the
 // measurement code never lands in the critical-path chunk it exists to measure.
-startWebVitals();
+if (!isAdsSurface) startWebVitals();
 
 // Installed here rather than from the route probe so the counters are in place
 // before the first request. AuthContext's getSession/profile/worker calls fire
 // during the app's first render pass — if the wrapper went in from a mount
 // effect, a "first load" count would silently exclude them. No-op in production.
-installRequestMetrics();
+if (!isAdsSurface) installRequestMetrics();
 
 /**
  * The active language's dictionary is fetched BEFORE the first render.
@@ -104,7 +122,7 @@ installRequestMetrics();
  * unmounted — but .catch() is kept so a future change to that contract cannot
  * silently turn a blank screen into the default behaviour.
  */
-loadLocale(resolveInitialLanguage())
+if (!isAdsSurface) loadLocale(resolveInitialLanguage())
   .catch(() => { /* loadLocale degrades internally; render regardless */ })
   .finally(() => {
     createRoot(document.getElementById('root')!).render(

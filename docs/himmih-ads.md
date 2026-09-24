@@ -1,0 +1,331 @@
+# HIMMIH Ads — `ads.immitrip.com`
+
+HIMMIH Ads is a separate **product surface** built on the **same infrastructure** as HIMMIH:
+the same Cloudflare account and `immitrip.com` zone, the same Pages project (`immi7`), the same
+Worker (`immigration`), the same Supabase project, the same users, the same Stripe integration.
+
+This document is the architecture record and the implementation report for **Phases 1 and 2**
+(routing, shell, identity, advertiser accounts, RBAC/RLS, data model, campaign manager, creatives,
+moderation, ledger, payments). Phases 3–7 (ad delivery and everything that shows ads to people)
+are deliberately **not** implemented yet; see [Deferred](#deferred-phases-37-and-follow-ups).
+
+---
+
+## 1. Architecture
+
+```text
+Cloudflare account 17c5b1e0…
+└── zone immitrip.com
+    ├── immitrip.com, www.immitrip.com ─┐
+    └── ads.immitrip.com  ──────────────┤  custom domains on the SAME Pages project (immi7)
+                                        ▼
+                    Pages: static SPA (one bundle) + functions/api proxy (per-IP flood cap)
+                                        │  service binding (never public)
+                                        ▼
+                    Worker `immigration`  (worker/index.ts)
+                      ├─ worker/ads/hosts.ts    host policy (surface from request.url only)
+                      ├─ worker/ads/api.ts      Ads API: SSO, session, CSRF, RPC gateway,
+                      │                         creative upload, Stripe deposit/webhook branch
+                      ├─ worker/ads/session.ts  encrypted __Host- cookie, CSRF, PKCE helpers
+                      ├─ worker/ads/media.ts    image validation + metadata stripping
+                      ├─ RateLimiter DO         existing class, per-user/per-category keys
+                      └─ R2 MEDIA               existing bucket, `ads/<account>/` prefix
+                                        │  user's own Ads access token (RLS applies)
+                                        ▼
+                    Supabase (same project): ad_* tables, SECURITY DEFINER RPCs, pg_cron
+```
+
+**Frontend.** `src/main.tsx` checks the hostname. On `ads.immitrip.com` it lazy-loads `src/ads/`
+(its own chunks: ~41 KB entry, builder/admin/billing/reports/chart loaded on demand) and does not
+start the HIMMIH Service Worker, metrics, or social render. On HIMMIH hosts the Ads code is never
+downloaded; the HIMMIH entry grew by ~0.85 KB gzip (host check + `/ads-sso` route).
+
+**Backend.** `handleAdsRequest` runs first in the Worker's fetch handler:
+
+| Host | Allowed backend paths |
+|---|---|
+| `ads.immitrip.com` | `/api/ads/*`, GET `/api/public/*`, GET `/media/*` — everything else 404 |
+| `immitrip.com`, `www` | `/api/ads/sso/start` only (all other `/api/ads/*` → 404); HIMMIH routes unchanged |
+
+The host comes only from `request.url` (the hostname Cloudflare routed on). `Host`,
+`X-Forwarded-Host` and `Origin` never choose a surface. Ads routes answer only on the exact
+allowlisted host, never on a pattern.
+
+## 2. Domain and DNS (one-time setup, no new zone or plan)
+
+1. Cloudflare dashboard → **Workers & Pages → immi7 → Custom domains → Set up a custom domain** →
+   `ads.immitrip.com`. Because `immitrip.com` is a zone in the same account, Cloudflare creates the
+   proxied `CNAME ads → immi7.pages.dev` record itself and issues the certificate. No delegated
+   zone, no `himmihads.com`, no extra plan.
+2. Nothing in `wrangler*.jsonc` changes: the Worker is reached only through the Pages service
+   binding, as today.
+
+**Subdomain-takeover hygiene.** The only record created points at our own Pages project. If Ads
+is ever retired, remove the custom domain from `immi7` first (that removes the DNS record), and
+never delete the Pages project while any custom domain still points at it. There are no CNAMEs to
+third-party providers.
+
+## 3. Identity and sessions
+
+One identity: `auth.users`. There are no `ads_users`, no second auth provider, no duplicated
+profiles. An advertiser is an `ad_accounts` row that users are **members** of.
+
+**No shared cookie.** The HIMMIH session stays in HIMMIH's origin. Nothing is widened to
+`Domain=.immitrip.com`. Ads gets its **own, separate Supabase session** through a one-time
+PKCE handoff:
+
+```text
+ads tab   verifier, state (sessionStorage) ──► immitrip.com/ads-sso?challenge=S256(verifier)&state
+HIMMIH    user clicks "Continue" ──► POST /api/ads/sso/start (Bearer HIMMIH token, HIMMIH origin)
+          Worker: ads_sso_issue(sha256(code), challenge)   60 s, single use, MFA-aware
+          ──► https://ads.immitrip.com/auth/callback#handoff=<code>&state=…   (fragment: no server, no Referer)
+ads tab   state must match; POST /api/ads/sso/exchange {code, verifier} (Ads origin only)
+          Worker: ads_sso_redeem (burns the code even on a wrong verifier)
+                  → admin generate_link + verify → NEW Supabase session (own auth.sessions row)
+                  → Set-Cookie: __Host-himmih_ads=<AES-256-GCM(session)>;
+                               Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=43200
+```
+
+- The Ads session's tokens never reach JavaScript. The browser holds only a per-session CSRF token.
+- Refresh happens in the Worker. Revocation and bans are re-checked with the same cached
+  `/auth/v1/user` check every HIMMIH route uses. Absolute lifetime is 12 h.
+- Sign-out revokes only the Ads session (`/logout?scope=local`).
+- If the account has verified MFA factors, the handoff requires an `aal2` HIMMIH session.
+  Banned, deactivated and unconfirmed-email accounts cannot redeem.
+- Login CSRF and session fixation are prevented because a planted link is useless without the
+  verifier and state that exist only in the tab that started sign-in.
+
+**CSRF on every Ads write.** Three checks, all required:
+
+1. The cookie is `SameSite=Strict`.
+2. The `Origin` header must equal exactly `https://ads.immitrip.com`, and `Sec-Fetch-Site` must be
+   `same-origin` when present.
+3. `X-CSRF-Token` must be the HMAC of the session id, readable only same-origin.
+
+JSON routes also require `Content-Type: application/json`.
+
+**CORS.** None. No `Access-Control-*` header is emitted anywhere, and the security gate fails the
+build if one appears in `worker/`, `functions/` or `server.ts`.
+
+## 4. Access levels
+
+| Who | Access | Enforced by |
+|---|---|---|
+| Normal user (no active HIMMIH page) | No Ads Manager | `ads_access()`, `ads_create_account` |
+| Professional (owns an active page) | `basic` account: REACH/TRAFFIC/PROFILE_VISITS/POST_ENGAGEMENT, 3 running campaigns, no team | `ads_objective_allowed`, submit caps, `ads_invite_member` |
+| Business advertiser (business-verified) | `business`: all objectives, team, 50 running campaigns | tier set by verification approval |
+| Enterprise | `enterprise`: 500 running campaigns; contract fields ready | ads admin only |
+| HIMMIH staff | Ads administration | `user_roles.ads_role` (`reviewer`/`admin`) or `is_admin()` |
+
+`ads.enabled` is **off** by default. While it is off, only staff can use Ads Manager.
+
+Grant staff access (SQL editor):
+
+```sql
+insert into public.user_roles (user_id, ads_role) values ('<uuid>', 'admin')
+on conflict (user_id) do update set ads_role = excluded.ads_role;
+```
+
+## 5. Database (migrations `20260924120000`, `…120100`, `…120200`)
+
+| Table | Purpose |
+|---|---|
+| `ad_accounts` | advertiser (type, tier, verification level, HIMMIH page, currency, enterprise contract fields) |
+| `ad_account_members` | user ↔ account with role `OWNER/ADMIN/CAMPAIGN_MANAGER/CREATIVE_MANAGER/ANALYST/BILLING_MANAGER` |
+| `ad_account_invitations` | invitations to resolved user ids (no email enumeration) |
+| `ad_advertiser_verifications` | verification requests and decisions |
+| `ad_campaigns` → `ad_sets` → `ad_units` → `ad_creatives` → `ad_media_assets` | hierarchy (children forced into the parent's account by trigger) |
+| `ad_placements`, `ad_context_categories` | configurable placements and the **only** targeting vocabulary |
+| `ad_moderation_cases` | campaign reviews and billing cases (staff-only) |
+| `ad_ledger_accounts`, `ad_campaign_budgets`, `ad_ledger_entries` | prepaid ledger (append-only entries + locked projections) |
+| `ad_payments` | Stripe deposits and reversals |
+| `ad_daily_metrics` | rollups dashboards read (written by Phase 3) |
+| `ad_audit_logs` | append-only audit trail |
+| `ad_blocked_domains` | destination denylist |
+| `ads_settings` | feature flags and delivery/billing configuration |
+| `ads_sso_grants` | hashed one-time handoff codes |
+| `user_roles.ads_role` | new nullable column for staff |
+
+Targeting lives in `ad_sets.targeting` as allowlisted JSON rather than an `ad_targeting_rules`
+table. Unknown keys are rejected, so sensitive targeting cannot be stored at all. The existing
+`advertisements` / `ad_plans` feed/cover/Shorts ads are **untouched** and keep working. Their
+migration onto this model belongs to Phase 3.
+
+### RLS and grants
+
+- No client role has INSERT/UPDATE/DELETE on any Ads table. Every write is a SECURITY DEFINER
+  RPC that derives the actor from `auth.uid()` and calls `ads_require(account, capability)`.
+- SELECT policies are membership-scoped through `ads_can(account, capability)`, which is
+  SECURITY DEFINER and STABLE so policies don't recurse:
+  - campaigns and creatives: any member;
+  - ledger and payments: `billing.read`;
+  - audit: `audit.read`;
+  - moderation cases: staff only;
+  - settings and SSO grants: no client access.
+- A non-member always gets "not found", never "forbidden", for any id (IDOR/BOLA).
+- The existing database event trigger adds the central text/URL validator to every new text
+  column automatically.
+
+## 6. Money
+
+- Integer cents (`bigint`) everywhere. The only division is in the UI at display time; typed
+  amounts are parsed string → cents.
+- `ad_ledger_entries` is append-only (trigger). Corrections are compensating entries. Types:
+  `DEPOSIT, RESERVE, SPEND, RELEASE, REFUND, CREDIT, ADJUSTMENT`. Each entry records
+  `transaction_id, account, campaign, amount, currency, deltas, balances after, event_id,
+  idempotency_key (UNIQUE), actor, created_at`.
+- Only `ads_ledger_post()` moves money. It is not callable by clients, takes row locks in a fixed
+  order (ledger account, then campaign budget), and is idempotent on the key.
+  `ads_ledger_reconcile()` proves the projections equal the sum of the entries.
+- **Prepaid**: submitting reserves the whole planned total. If the balance is short, the campaign
+  goes to `PENDING_PAYMENT` and nothing is reserved. Spend can only consume a reservation and is
+  clamped to it, so a campaign cannot overspend.
+- **Payment never approves**: the only exit from `PENDING_REVIEW` is a staff decision. Rejecting,
+  withdrawing, ending or completing a campaign releases the unspent reserve.
+- **Stripe** (existing integration): hosted Checkout with the amount taken from the
+  `ads_begin_deposit` row, never from the client. It uses a Stripe `Idempotency-Key`, and
+  `payment_intent_data.metadata` so refunds and disputes can be matched back.
+  - The existing signature-verified webhook branches on `metadata.purpose = ad_deposit`.
+    Completion checks that session, amount and currency all match. Duplicates are no-ops.
+    Reversals use Stripe's cumulative amount, so redelivery never double-debits.
+  - A reversal may push the balance negative; that pauses running campaigns and opens a
+    billing case for staff.
+  - HIMMIH never sees card data.
+- Staff credits, adjustments and refunds need an ads admin, a reason and an idempotency key, and
+  are audited.
+
+## 7. Moderation and policy
+
+```text
+DRAFT → PENDING_PAYMENT → PENDING_REVIEW → APPROVED → ACTIVE ↔ PAUSED → COMPLETED
+                                         ↘ REJECTED (reserve released)   ↘ LIMITED
+account suspension: live/in-review → SUSPENDED (restorable to where each campaign was)
+```
+
+- `ads_policy_screen` (EN/PT/ES/FR) **blocks** fake documents, illegal border crossing,
+  trafficking/smuggling, government impersonation and phishing wording.
+- It flags guarantee claims ("100% visa guaranteed"), "no documents needed", employment and
+  financial claims for **senior review**, which only an ads admin can approve.
+- High-risk advertisers (immigration, education, insurance, financial, accommodation) and
+  high-risk contexts need `BUSINESS_VERIFIED` before approval.
+- Creatives are templates: image, headline (60), text (300), an enumerated CTA and one https
+  destination. There is no field that can hold HTML, script, iframes or tracking tags.
+- Every piece of advertiser text renders as escaped React text. No new HTML sink was added.
+- **Destinations**: https only, no credentials, default port only, a public DNS name. Every IP
+  literal (v4/v6/decimal/hex), localhost, `.local`/`.internal`, metadata hosts and blocked
+  domains are refused.
+  - The same vectors are enforced in SQL (the authority) and in `src/lib/adsDestination.ts`.
+  - Nothing fetches advertiser URLs server-side in V1. Any future inspection must go through
+    this allowlist, with timeouts, a redirect cap and a body cap.
+- **Uploads**:
+  - Only static JPEG, PNG and WebP, identified by magic bytes, never the extension or declared
+    type. SVG, GIF, animated PNG/WebP and HEIC are refused.
+  - Limits: 5 MB, 200–8000 px, 40 MP, aspect ratio 9:16 to 1.91:1.
+  - EXIF/GPS, XMP, comments, text chunks and trailing polyglot bytes are stripped by rewriting
+    the container; pixels are not re-encoded.
+  - Files are stored under `ads/<account>/`. Media is registered by the Worker only, and the
+    stored object is deleted again if registration is refused.
+
+## 8. Tests
+
+| Suite | What it proves | How to run |
+|---|---|---|
+| `supabase/tests/ads_authorization.sql` | IDOR/BOLA across every table and RPC, direct-write denial, role escalation, last-owner protection, SQL-injection shapes, stored markup stays inert text, control/bidi chars, SSRF/phishing URLs, policy blocking/senior review, targeting allowlist, prepaid/pending-payment, payment ≠ approval, webhook replay and mismatch, cumulative reversals, spend clamp/replay, lifecycle release, suspension/restore, SSO single-use/verifier-burn/expiry/MFA/ban/unconfirmed, append-only, reconciliation | `supabase/tests/run_ads_db_tests.sh` |
+| `supabase/tests/ads_ledger_concurrency.mjs` | 100 parallel spends on one reserve (no overspend), 100× same batch, 100 duplicate webhooks, 50 parallel deposits/credits, 100× same staff key, 20 campaigns racing for a balance that fits 5, 70 concurrent out-of-order refunds, reconciliation | same runner |
+| `worker/ads/ads.test.ts` | host isolation (incl. X-Forwarded-Host), cookie flags/tamper/cookie tossing, CSRF/origin/Sec-Fetch-Site, RPC allowlist, argument injection, error redaction, rate limit, token refresh/revocation, SSO start/exchange, uploads (polyglot, HTML-as-PNG, cleanup), metadata stripping, Stripe event routing | `npx vitest run worker/ads` |
+| `src/lib/adsDestination.test.ts` | destination vectors mirrored from SQL | `npx vitest run src/lib/adsDestination.test.ts` |
+
+CI runs the database suites in the new `ads-database` job against a disposable Postgres 16. The
+runner builds the database from the real migrations and needs no production credentials. The
+security gate adds Ads invariants: host-only HttpOnly cookie, CSRF/origin checks, both
+allowlists, no CORS, and no Supabase client in `src/ads`.
+
+**Not performed (nothing to measure yet):** ad-decision latency, event-ingestion throughput,
+queue lag and Feed/Shorts "Ads on vs off" load tests. No delivery path exists in Phases 1–2, and
+HIMMIH surfaces make zero Ads calls. These are Phase 3 exit criteria.
+
+## 9. Cost
+
+- **No new**: plan, account, zone, Supabase project, auth provider, database, R2 bucket, Queue,
+  Worker, Durable Object class, KV namespace or Stripe account.
+- **One new DNS record**, created by the Pages custom domain (free).
+- **Variable usage**, all low volume because Ads Manager is a staff/advertiser tool:
+  - Worker requests;
+  - one RateLimiter DO request per Ads API call, keyed per user and category;
+  - Supabase RPC calls;
+  - R2 writes and storage for creative images (bounded to 60 uploads/h and 200 MB/day per user);
+  - one pg_cron tick every 5 minutes (a handful of indexed updates);
+  - Stripe fees on deposits.
+
+## 10. Rollout and rollback
+
+1. **Prerequisites (secrets, not infrastructure)**: `SUPABASE_SERVICE_ROLE_KEY`,
+   `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` set on the `immigration` Worker. Without the
+   service key, sign-in answers 503 and nothing else is affected.
+   - Enable these Stripe webhook events: `checkout.session.completed`,
+     `checkout.session.async_payment_succeeded`, `checkout.session.expired`, `charge.refunded`,
+     `charge.dispute.created`.
+   - Supabase Auth's email provider must allow magic-link verification (it is used server-side
+     only; no email is sent).
+2. Apply the three migrations. They are additive: new objects plus one nullable column. All flags
+   start off.
+3. `npm run cf:deploy`, then `npm run pages:deploy`. HIMMIH behaviour is unchanged apart from the
+   new `/ads-sso` confirmation page.
+4. Add the `ads.immitrip.com` custom domain (§2). Grant staff `ads_role`, then test end to end
+   with a Stripe test key.
+5. Open gradually: set `ads.enabled` on in Ads administration → Settings when ready.
+   Delivery flags stay off until Phase 3.
+
+**Rollback**:
+
+- Turn `ads.enabled` off, which instantly closes Ads Manager to non-staff.
+- Roll the Worker back with `wrangler rollback` and Pages from its dashboard. Removing the
+  custom domain takes `ads.immitrip.com` offline.
+- The schema can stay (it is inert). If it must go, drop the `ads_*` functions and the `ad_*` /
+  `ads_*` tables and remove `user_roles.ads_role`. Never delete ledger rows on a live system;
+  they are the financial record.
+
+**Schema assumptions to confirm against production before applying** (taken from this repo's
+migrations and generated types, not from the live database):
+
+- `user_roles(user_id PK, role default …)`;
+- `profiles(full_name, status ∈ active/deactivated/banned, is_banned)`;
+- `business_profiles(owner_id, status 'active', name)`;
+- `auth.mfa_factors(status 'verified')`;
+- `auth.users.email_confirmed_at`;
+- `fin_block_mutation()` and `is_admin()` present;
+- `pg_cron` installed, which is optional (the tick is only scheduled when it exists);
+- no pre-existing objects named `ad_accounts`, `ad_campaigns`, `ad_sets`, `ad_units`,
+  `ad_creatives`, `ad_ledger_*`, `ad_payments` or `ads_*`.
+
+## Deferred (Phases 3–7) and follow-ups
+
+Nothing below is half-built; each needs its own design pass.
+
+- **Phase 3 — delivery.**
+  - Approved-campaign snapshots, cached at the edge.
+  - A hot path of edge eligibility → candidate cache → budget check → decision, with no
+    relational joins per slot.
+  - Budget coordination through a **sharded** Durable Object per campaign (never one global
+    object).
+  - Short-lived signed delivery tokens binding `delivery_id/campaign/creative/placement/ts/exp`.
+  - Event pipeline on a dedicated Queue (`ads-events`, justified by volume and isolation) with
+    `AD_REQUESTED … CLICKED` events and billable-event rules.
+  - Batched `ads_record_spend` (already implemented and tested), hourly and daily rollups, and
+    replay protection by event id.
+  - Migrating the existing `advertisements` feed ads onto this model.
+  - Load and concurrency benchmarks with Ads off vs on.
+- **Phase 4**: Promote Post (flag `ads.promote_post`), fraud scoring, and PDF export (CSV already
+  exists).
+- **Phase 5**: Shorts and Stories ads, and video creatives (duration ≤ 30 s, codec check,
+  transcoding, poster frame, near-view preload).
+- **Phase 6**: Explore and Search ads.
+- **Phase 7**: Panfilo sponsored partners, only after the answer is complete, from an approved
+  contextual taxonomy, never influencing the answer and never sending prompt text to advertisers.
+- **Minors**: `profiles.birth_date` exists; delivery must restrict under-18s to contextual ads.
+  Targeting already has no behavioural keys.
+- **Also deferred**:
+  - verification document upload (private R2);
+  - a per-account pilot allowlist (V1 has a global flag plus staff-only access);
+  - PT/ES/FR translations of Ads Manager (the HIMMIH handoff page is already in all four);
+  - `ad_reports` for viewer reports, which arrive with delivery.
