@@ -402,8 +402,18 @@ body:has(.fixed.inset-0 form) {
   line-height: 1rem !important;
 }
 
+/* 13px and 15px are the reference's own label and value sizes (surface.css: `.ui-field-label`,
+   `.ui-row-title`), and 45 field boxes and counters are written `text-[15px]` / `text-[13px]` on
+   purpose. This rule used to force both to 14px with !important — inside #root only, so the same
+   class rendered 14px in a screen and its nominal size in a portal — and the reference's sizes
+   never arrived. The size is no longer overridden.
+
+   The line-height is kept, deliberately: 20px is the reference's own rhythm for 15px text
+   (1.35 x 15 = 20.25), and it is what these elements have always had, so dropping the size
+   override changes the glyphs (+1px / -1px) and not the height of any row. Without it they
+   would inherit the document's 1.625 — measured: a 15px line in a portal, which has no such
+   rule, is 24.375px — and every 15px line inside #root would grow by about 4px. */
 #root :where(.text-\[13px\], .text-\[15px\]) {
-  font-size: 0.875rem !important;
   line-height: 1.25rem !important;
 }
 
