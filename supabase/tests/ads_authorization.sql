@@ -246,11 +246,26 @@ select pg_temp.expect_error(format($q$select public.ads_list_creatives(%L)$q$, p
 select pg_temp.expect_error(format($q$select public.ads_campaign_report(%L, current_date - 7, current_date)$q$, pg_temp.id('AA')), 'not found');
 select pg_temp.expect_error(format($q$select public.ads_list_audit(%L)$q$, pg_temp.id('AA')), 'not found');
 select pg_temp.expect_error(format($q$select public.ads_invite_member(%L, 'b@x.org', 'ANALYST')$q$, pg_temp.id('AA')), 'not found');
+select pg_temp.expect_error(format($q$select public.ads_list_ad_sets(%L)$q$, pg_temp.id('AA')), 'not found');
+select pg_temp.expect_error(format($q$select public.ads_list_ads(%L)$q$, pg_temp.id('AA')), 'not found');
+select pg_temp.expect_error(format($q$select public.ads_report(%L, current_date - 7, current_date)$q$, pg_temp.id('AA')), 'not found');
+-- B's own report cannot be filtered by A's campaign id.
+select pg_temp.expect_error(format($q$select public.ads_report(%L, current_date - 7, current_date, %L)$q$, pg_temp.id('AB'), pg_temp.id('CA')), 'not found');
+select pg_temp.expect_error(format($q$select public.ads_report(%L, current_date - 7, current_date, null, 'FEED'' or ''1''=''1')$q$, pg_temp.id('AB')), 'unknown placement');
+select pg_temp.check(jsonb_array_length(public.ads_list_ad_sets(pg_temp.id('AB'))) = 0, 'B sees only its own (zero) ad sets');
 -- Attaching A's creative to B's campaign is impossible (RPC check + same-account trigger).
 select pg_temp.expect_error(format($q$select public.ads_save_campaign(%L, null, null, jsonb_build_object('name', 'steal', 'creative_ids', jsonb_build_array(%L)))$q$, pg_temp.id('AB'), pg_temp.id('CR1')), 'not found');
 -- Staff RPCs are closed to advertisers.
 select pg_temp.expect_error($q$select public.ads_admin_queue()$q$, 'staff permission');
 select pg_temp.expect_error($q$select public.ads_admin_search_accounts('')$q$, 'staff permission');
+reset role;
+
+-- The Ads Manager read models return the owner's own objects.
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.check(jsonb_array_length(public.ads_list_ad_sets(pg_temp.id('AA'))) >= 1, 'owner lists own ad sets');
+select pg_temp.check((public.ads_list_ads(pg_temp.id('AA')) -> 0 -> 'creative' ->> 'id')::uuid = pg_temp.id('CR1'), 'owner lists own ads');
+select pg_temp.check((public.ads_report(pg_temp.id('AA'), current_date - 6, current_date, pg_temp.id('CA'), 'FEED') -> 'series') is not null, 'filtered report has a series');
+select pg_temp.check(jsonb_array_length(public.ads_report(pg_temp.id('AA'), current_date - 6, current_date) -> 'series') = 7, 'series covers every day of the range');
 reset role;
 
 -- ── 7. SQL injection shapes are inert ──────────────────────────────────────────────────
