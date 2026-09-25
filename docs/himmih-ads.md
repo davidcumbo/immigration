@@ -71,10 +71,11 @@ on the Ads host before the host check chose Ads.
 
 **Serving `ads.html`: the zone rewrite rule.**
 
-> **Status: prepared, not yet applied.** Applying it needs Cloudflare zone access, which the
-> build environment does not have. Until it is applied (and after rollback), the Ads host gets
-> `index.html`: the host router still runs only Ads Manager, but the browser also downloads the
-> social chunks that `index.html` preloads.
+> **Status: applied on 2026-09-25** to zone `immitrip.com` (phase `http_request_transform`,
+> ref `himmih_ads_serve_ads_entrypoint`, enabled). It takes effect once a Pages deployment that
+> contains `ads.html` is live; until then `/ads` falls back to `index.html` (the previous
+> behaviour), and the host router keeps the Ads host isolated either way. Real-host smoke tests
+> were not possible from the build environment and must be run after the deploy (see *Verify*).
 
 This is one **URL Rewrite Rule** (Transform Rules) on the existing `immitrip.com` zone. It is free
 zone configuration: no new zone, Pages project, Worker or plan. The single source of truth is
