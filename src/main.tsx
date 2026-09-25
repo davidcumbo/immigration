@@ -24,8 +24,9 @@ installTextInputSecurity();
 void loadSurface(surfaceForHostname(window.location.hostname), {
   social: () => import('./socialMain'),
   ads: () => import('./ads/main').then(({ startAdsApp }) => startAdsApp()),
-}).catch(() => {
+}).catch((error: unknown) => {
   // vite:preloadError above handles a stale chunk with one guarded reload; anything else
-  // must not leave the static launch screen up forever.
+  // must not leave the static launch screen up forever — nor fail without a trace.
+  console.error('HIMMIH failed to start:', error);
   hideBootSplash();
 });

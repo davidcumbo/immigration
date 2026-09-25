@@ -69,29 +69,112 @@ on the Ads host before the host check chose Ads.
 | `src/ads/main.tsx` | Mounts `AdsApp` with the Ads error boundary and the shared `theme` preference. |
 | `vite/surfacePreload.ts` | Adds static `modulepreload` hints for HIMMIH to `index.html` (download only), so HIMMIH's cold load is as fast as with a static import. On Ads hostnames an external script (CSP forbids inline scripts) adds the Ads hints instead. |
 
-**Serving `ads.html` (optional zone rule, no new infrastructure).** Without a rule, the Ads host gets
-`index.html`. The host router then runs only Ads Manager, but the browser still downloads the
-social chunks it preloads. To serve the lean Ads document instead, add one **URL Rewrite Rule** on
-the existing `immitrip.com` zone (Rules → Transform Rules → Rewrite URL). The rule is free and is
-zone configuration, not new infrastructure.
+**Serving `ads.html`: the zone rewrite rule.**
 
-- **When incoming requests match** (custom expression):
-  ```text
-  (http.host eq "ads.immitrip.com"
-   and not starts_with(http.request.uri.path, "/api/")
-   and not starts_with(http.request.uri.path, "/media/")
-   and not starts_with(http.request.uri.path, "/assets/")
-   and http.request.uri.path.extension eq "")
-  ```
-- **Path:** rewrite to **Static** `/ads`, and **preserve** the query string.
+> **Status: prepared, not yet applied.** Applying it needs Cloudflare zone access, which the
+> build environment does not have. Until it is applied (and after rollback), the Ads host gets
+> `index.html`: the host router still runs only Ads Manager, but the browser also downloads the
+> social chunks that `index.html` preloads.
 
-Rewrite to `/ads`, not `/ads.html`. Pages answers `.html` paths with a redirect to the
-extension-less URL, which would change the address bar. The rewrite happens inside Cloudflare, so
-the browser keeps `/campaigns`, `/billing` and so on, and deep links and reloads keep working.
+This is one **URL Rewrite Rule** (Transform Rules) on the existing `immitrip.com` zone. It is free
+zone configuration: no new zone, Pages project, Worker or plan. The single source of truth is
+`scripts/ads-entry-rewrite.mjs`, and `scripts/ads-entry-rewrite.test.mjs` pins its behaviour.
 
-To verify, run `curl -s https://ads.immitrip.com/campaigns | grep -c src/ads` or check that the
-page title is **HIMMIH Ads** and no `socialMain-*.js` is requested. To roll back, disable the
-rule; the host router keeps Ads isolated.
+| | |
+|---|---|
+| Rule name | `HIMMIH Ads — Serve Dedicated Ads Entrypoint` (API `ref`: `himmih_ads_serve_ads_entrypoint`) |
+| Zone / phase | `immitrip.com` / `http_request_transform` |
+| Action | Rewrite (internal; not a redirect) → path **Static** `/ads`; query **unchanged** (preserved) |
+| Why `/ads` | Pages serves `ads.html` at `/ads`. A request for `/ads.html` is answered with a redirect to `/ads`, which would change the address bar. |
+
+Match expression:
+
+```text
+(http.host eq "ads.immitrip.com")
+and (http.request.method in {"GET" "HEAD"})
+and (http.request.uri.path.extension eq "")
+and (not (http.request.uri.path in {"/api" "/media" "/private" "/shorts-media" "/story-media"}))
+and (not starts_with(http.request.uri.path, "/api/"))
+and (not starts_with(http.request.uri.path, "/media/"))
+and (not starts_with(http.request.uri.path, "/private/"))
+and (not starts_with(http.request.uri.path, "/shorts-media/"))
+and (not starts_with(http.request.uri.path, "/story-media/"))
+and (not starts_with(http.request.uri.path, "/assets/"))
+and (not starts_with(http.request.uri.path, "/cdn-cgi/"))
+and (not starts_with(http.request.uri.path, "/.well-known/"))
+```
+
+Why each clause:
+
+- **Exact host.** `immitrip.com`, `www`, `foo.ads.immitrip.com` and look-alikes never match.
+- **GET/HEAD only.** Writes (API POSTs) are never touched.
+- **No file extension.** Every built file has one: `/assets/*.js|css|map`, `/boot-recovery.js`,
+  `/favicon.png`, `/icons/*`, `/manifest.webmanifest`, `/robots.txt`, `/sw.js`. So assets keep
+  their own responses and immutable caching. Every Ads route (`/`, `/campaigns`,
+  `/campaigns/<uuid>/edit`, `/admin?section=…`, `/auth/callback`, …) has no extension, so the rule
+  covers dynamic routes without a list.
+- **Excluded prefixes.** They are every Functions/Worker path in `public/_routes.json` (the Ads
+  API, SSO exchange, session, CSRF-protected RPC, uploads, billing/Stripe, media), plus
+  `/assets/`, `/cdn-cgi/` and `/.well-known/`. An API request can never receive HTML because of
+  this rule. The test fails if `_routes.json` gains a path the rule doesn't exclude, or if a
+  `public/` file would be shadowed.
+
+**Security.** The rule is routing only. Its responses carry the same `_headers` (`/*`) as
+`index.html`: CSP, HSTS, `X-Frame-Options`, COOP/CORP. It does not touch the Worker's host
+allowlist, the `__Host-` Ads session cookie, CSRF/Origin checks, CORS, RBAC, RLS or the SSO
+handoff: none of those paths match.
+
+**Stale Service Worker.** If HIMMIH was ever served on ads.immitrip.com, its `/sw.js` may still
+be registered there. Ads Manager unregisters any worker on its own origin at start-up and deletes
+`immitrip-*` caches (`src/ads/staleWorker.ts`). Registrations are per origin, so HIMMIH's PWA on
+immitrip.com is unaffected.
+
+**Apply** (from a machine with a zone-scoped token; never commit it):
+
+```bash
+export CLOUDFLARE_API_TOKEN=…   # permission: Zone → Transform Rules → Edit, zone immitrip.com only
+export CLOUDFLARE_ZONE_ID=…     # immitrip.com → Overview → Zone ID
+node scripts/ads-entry-rewrite.mjs            # dry run: prints the rule and the calls
+node scripts/ads-entry-rewrite.mjs --apply    # idempotent create/update, other rules untouched
+```
+
+Or use the dashboard: **immitrip.com → Rules → Transform Rules → Rewrite URL → Create rule**.
+
+1. Name the rule as above.
+2. Choose **Custom filter expression → Edit expression** and paste the expression.
+3. Under Path, choose **Rewrite to… → Static** and enter `/ads`.
+4. Leave Query as **Preserve**.
+5. **Deploy**.
+
+The rule is harmless before `ads.html` is deployed: an unknown `/ads` falls back to `index.html`,
+which is today's behaviour. It only takes effect once a build containing `ads.html` is live.
+
+**Verify on the real host:**
+
+- `curl -s https://ads.immitrip.com/campaigns?status=ACTIVE | grep -o '<title>[^<]*'` returns
+  `<title>HIMMIH Ads`.
+- `curl -sI https://ads.immitrip.com/assets/<ads-*.js>` returns `content-type: text/javascript`
+  and `cache-control: …immutable`.
+- `curl -s https://ads.immitrip.com/api/ads/session` returns JSON.
+- `curl -s https://immitrip.com/campaigns | grep -o '<title>[^<]*'` still returns HIMMIH's title.
+- A cold load in DevTools → Network requests no `socialMain-*`, `supabase-*` or `motion-*` asset.
+- **Rules → Trace** (where available): `https://ads.immitrip.com/campaigns` matches this rule;
+  `…/assets/x.js` and `https://immitrip.com/campaigns` do not.
+
+**Rollback:** run `node scripts/ads-entry-rewrite.mjs --remove`, or disable/delete the rule in
+the dashboard. That removes only this rule. DNS, the custom domain, the Pages project, Supabase,
+Stripe and HIMMIH are untouched, and the Ads host falls back to `index.html` plus the host router.
+
+**Measured locally** with the exact rule emulated (Chromium, HTTP/2, 150 ms RTT, cold, median of 7):
+
+| Load | Time | JS | CSS | Social assets |
+|---|---|---|---|---|
+| Ads host, no rule (`index.html`) | 925 ms | 890 KB | 269 KB | `socialMain`, `supabase`, `motion`, social CSS |
+| Ads host, with rule (`ads.html`) | 606 ms | 334 KB | 32 KB | none |
+| HIMMIH social, rule off / on | 1196 / 1195 ms | 1945 KB | 252 KB | (itself) |
+
+Sizes are decoded bytes after the network is idle, including lazy page chunks. Real-host numbers
+depend on Cloudflare's compression and edge latency.
 
 **Ads Manager shell (`src/ads/AdsManagerShell.tsx`).**
 
@@ -373,8 +456,8 @@ HIMMIH surfaces make zero Ads calls. These are Phase 3 exit criteria.
    start off.
 3. `npm run cf:deploy`, then `npm run pages:deploy`. HIMMIH behaviour is unchanged apart from the
    new `/ads-sso` confirmation page.
-4. Add the `ads.immitrip.com` custom domain (§2) and, optionally, the `ads.html` rewrite rule
-   (§1a). Grant staff `ads_role`, then test end to end with a Stripe test key.
+4. Add the `ads.immitrip.com` custom domain (§2) and the `ads.html` rewrite rule (§1a,
+   `node scripts/ads-entry-rewrite.mjs --apply`). Grant staff `ads_role`, then test end to end with a Stripe test key.
 5. Open gradually: set `ads.enabled` on in Ads administration → Settings when ready.
    Delivery flags stay off until Phase 3.
 

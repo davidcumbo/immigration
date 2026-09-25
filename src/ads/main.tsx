@@ -5,6 +5,7 @@ import { AdsErrorBoundary } from './AdsErrorBoundary';
 import { hideBootSplash } from '../lib/bootSplash';
 import { AdsApp } from './AdsApp';
 import { applyTheme, readTheme } from './theme';
+import { removeStaleSocialWorker } from './staleWorker';
 import './ads.css';
 
 /**
@@ -17,6 +18,7 @@ import './ads.css';
 export function startAdsApp(): void {
   document.title = 'HIMMIH Ads';
   applyTheme(readTheme());
+  void removeStaleSocialWorker();
   const description = document.querySelector('meta[name="description"]');
   description?.setAttribute('content', 'HIMMIH Ads — reach people planning where to travel, study, live and build their future.');
 
