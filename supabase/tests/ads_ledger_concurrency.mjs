@@ -79,10 +79,13 @@ async function seedAccount(label, creditCents) {
 }
 
 async function draftCampaign(ctx, budgetCents) {
+  // One clock read: two Date.now() calls can straddle a millisecond, making the flight
+  // 2 days + 1 ms, which the database (correctly) counts as 3 days of delivery.
+  const now = Date.now();
   const draft = JSON.stringify({
     name: 'Load', objective: 'REACH', budget_type: 'LIFETIME', budget_cents: budgetCents,
-    start_at: new Date(Date.now() + 86_400_000).toISOString(),
-    end_at: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+    start_at: new Date(now + 86_400_000).toISOString(),
+    end_at: new Date(now + 3 * 86_400_000).toISOString(),
     ad_set: { placements: ['FEED'], billing_event: 'CPM', bid_cents: 300 },
     creative_ids: [ctx.creative],
   });
