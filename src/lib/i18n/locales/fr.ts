@@ -671,6 +671,7 @@ const fr: Record<string, string> = {
   "posterHint": "JPG, PNG ou WebP. Vertical, 9:16.",
   "chooseAvatar": "Choisir un avatar",
   "choosePoster": "Choisir une affiche",
+  "useCanvasBackground": "Utiliser Canvas",
   "addPhoto": "Ajouter une photo",
   "photosSource": "Photos",
   "discardChanges": "Abandonner les modifications ?",

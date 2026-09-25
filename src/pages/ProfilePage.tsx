@@ -19,6 +19,7 @@ import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { CreatePostModal } from '../components/CreatePostModal';
 import { getCachedCanvasEntry, getCanvasCategory, getCanvasManifest, resolveCanvasUrl } from '../lib/canvas/catalog';
+import { useCanvasEntry } from '../hooks/useCanvasCatalog';
 import { PostCarousel } from '../components/PostCarousel';
 import { ShareMenu } from '../components/ShareMenu';
 import { UserActionMenu } from '../components/UserActionMenu';
@@ -132,7 +133,7 @@ export function ProfilePage() {
         .from('profiles')
         // Named columns, not `*`: profiles is column-restricted, and a public
         // profile page has no business reading email or the moderation fields.
-        .select('id, username, full_name, created_at, role, avatar_url, poster_url, continent, country, language, preferred_language, theme, gender, birth_date, bio, origin_continent, origin_country, origin_city, current_city, spoken_languages, profession, interests, platform_role, leadership_country_id, leadership_city, appointed_at, appointed_by, community_visas, leadership_country:countries!leadership_country_id(name)')
+        .select('id, username, full_name, created_at, role, avatar_url, poster_url, poster_background_id, continent, country, language, preferred_language, theme, gender, birth_date, bio, origin_continent, origin_country, origin_city, current_city, spoken_languages, profession, interests, platform_role, leadership_country_id, leadership_city, appointed_at, appointed_by, community_visas, leadership_country:countries!leadership_country_id(name)')
         .eq('id', effectiveId)
         .single();
       if (error) throw error;
@@ -148,6 +149,10 @@ export function ProfilePage() {
         ? authenticatedProfile
         : undefined,
   });
+
+  // The cartaz can be a Canvas photo instead of an upload — resolved client-side
+  // against the static catalog, never a database query.
+  const { data: posterCanvasEntry } = useCanvasEntry((profile as any)?.poster_background_id ?? null);
 
   const accompanyRel = useAccompanyRelationship(effectiveId, 'profile');
 
@@ -1241,7 +1246,7 @@ export function ProfilePage() {
             <ContactProfileHeader
               name={profile.full_name || 'Utilizador'}
               avatar={profile.avatar_url}
-              backgroundImage={profile.poster_url || profile.avatar_url}
+              backgroundImage={(posterCanvasEntry && resolveCanvasUrl(posterCanvasEntry, 'preview')) || profile.poster_url || profile.avatar_url}
               verified={profile.role === 'admin'}
               backLabel={t('back') || 'Voltar'}
               optionsLabel={t('userOptions') || 'Opções'}

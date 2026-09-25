@@ -61,6 +61,8 @@ interface BusinessProfileProps {
   phone?: string;
   avatar: string;
   cover: string;
+  /** A Canvas photo picked instead of an uploaded cover — takes precedence over `cover`. */
+  coverBackgroundId?: string | null;
   bio: string;
   location: string;
   continent?: string;
@@ -277,6 +279,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     phone: string;
     logo_url: string;
     cover_url: string;
+    cover_background_id: string | null;
     continent_id: string;
     country_id: string;
   }>({
@@ -288,9 +291,11 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     phone: '',
     logo_url: '',
     cover_url: '',
+    cover_background_id: null,
     continent_id: '',
     country_id: ''
   });
+  const [showCoverCanvasPicker, setShowCoverCanvasPicker] = useState(false);
   const [continents, setContinents] = useState<any[]>([]);
   const [countries, setCountries] = useState<any[]>([]);
   const [loadingLocations, setLoadingLocations] = useState(false);
@@ -301,6 +306,11 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const [newPostImage, setNewPostImage] = useState<string | null>(null);
   const [newPostBackgroundId, setNewPostBackgroundId] = useState<string | null>(null);
   const { data: newPostCanvasEntry } = useCanvasEntry(newPostBackgroundId);
+  // The specialist page's cover ("cartaz") can be a Canvas photo instead of an
+  // upload — one for the live header, one for whatever is being edited right now
+  // (they can briefly differ, e.g. mid-edit before Save).
+  const { data: coverCanvasEntry } = useCanvasEntry(profile.coverBackgroundId ?? null);
+  const { data: editCoverCanvasEntry } = useCanvasEntry(editForm.cover_background_id);
   const [newVideoUrl, setNewVideoUrl] = useState('');
   const [postType, setPostType] = useState<'image' | 'video'>('image');
   const [newPostSlides, setNewPostSlides] = useState<SlideDraft[]>([]);
@@ -958,6 +968,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       phone: profile.phone || '',
       logo_url: profile.avatar,
       cover_url: profile.cover,
+      cover_background_id: profile.coverBackgroundId ?? null,
       continent_id: profile.continent_id || '',
       country_id: profile.country_id || ''
     });
@@ -1021,6 +1032,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           phone: editForm.phone,
           logo_url: editForm.logo_url,
           cover_url: editForm.cover_url,
+          cover_background_id: editForm.cover_background_id,
           continent_id: editForm.continent_id || null,
           country_id: editForm.country_id || null,
           status: 'pending',
@@ -1387,7 +1399,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               <ContactProfileHeader
                 name={profile.name}
                 avatar={profile.avatar}
-                backgroundImage={profile.cover || profile.avatar}
+                backgroundImage={(coverCanvasEntry && resolveCanvasUrl(coverCanvasEntry, 'preview')) || profile.cover || profile.avatar}
                 verified={profile.isVerified}
                 subtitle={translateValue(profile.categories[0]) || t('specialist')}
                 backLabel={t('back') || 'Voltar'}
@@ -2686,8 +2698,36 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       label={t('posterImage')}
                       bucket="business_profile_images"
                       preset="poster"
-                      onUpload={(url) => setEditForm({ ...editForm, cover_url: url })}
+                      onUpload={(url) => setEditForm({ ...editForm, cover_url: url, cover_background_id: null })}
                     />
+
+                    <div className="flex items-center gap-3">
+                      {editCoverCanvasEntry && (
+                        <div className="relative w-16 aspect-[9/16] rounded-sm overflow-hidden border border-border shrink-0">
+                          <img
+                            src={resolveCanvasUrl(editCoverCanvasEntry, 'thumb')}
+                            alt=""
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowCoverCanvasPicker(true)}
+                        className="ui-pill"
+                      >
+                        {t('useCanvasBackground')}
+                      </button>
+                      {editForm.cover_background_id && (
+                        <button
+                          type="button"
+                          onClick={() => setEditForm({ ...editForm, cover_background_id: null })}
+                          className="ui-pill"
+                        >
+                          {t('removeImage')}
+                        </button>
+                      )}
+                    </div>
 
                     <div className="ui-card">
                       <label className="ui-field">
@@ -2914,6 +2954,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           </div>
         )}
       </AnimatePresence>
+
+      <CanvasPicker
+        open={showCoverCanvasPicker}
+        value={editForm.cover_background_id}
+        onSelect={(id) => setEditForm({ ...editForm, cover_background_id: id, cover_url: id ? '' : editForm.cover_url })}
+        onClose={() => setShowCoverCanvasPicker(false)}
+        frame="story"
+      />
     </motion.div>
   );
 }

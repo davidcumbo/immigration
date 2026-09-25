@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, ImagePlus, Loader2, Trash2, X } from 'lucide-react';
+import { Check, Images, ImagePlus, Loader2, Trash2, X } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { useImageCropper } from '../components/useImageCropper';
 import { useAuth } from '../lib/AuthContext';
@@ -13,6 +13,9 @@ import { deleteFromR2, mediaKeyFromUrl, uploadToR2 } from '../lib/storage';
 import { queryKeys } from '../lib/queryKeys';
 import { cn } from '../lib/utils';
 import { UiField, UiChips } from '../components/ui/Surface';
+import { CanvasPicker } from '../components/canvas/CanvasPicker';
+import { useCanvasEntry } from '../hooks/useCanvasCatalog';
+import { resolveCanvasUrl } from '../lib/canvas/catalog';
 import './profileEdit.css';
 
 const LANGUAGE_OPTIONS = ['Português', 'Inglês', 'Francês', 'Espanhol', 'Árabe', 'Mandarim', 'Suaíli', 'Lingala', 'Africâner'];
@@ -24,7 +27,7 @@ const INTEREST_OPTIONS = [
 ];
 
 const EMPTY_FORM = {
-  full_name: '', username: '', avatar_url: '', poster_url: '', bio: '', profession: '',
+  full_name: '', username: '', avatar_url: '', poster_url: '', poster_background_id: '', bio: '', profession: '',
   birth_date: '', gender: '', continent: '', country: '', current_city: '',
   origin_continent: '', origin_country: '', origin_city: '',
   spoken_languages: [] as string[], interests: [] as string[],
@@ -47,6 +50,8 @@ export function ProfileEditPage() {
   const [saving, setSaving] = useState(false);
   const [picker, setPicker] = useState<ImageKind | null>(null);
   const [uploading, setUploading] = useState<ImageKind | null>(null);
+  const [showCanvasPicker, setShowCanvasPicker] = useState(false);
+  const { data: posterCanvasEntry } = useCanvasEntry(form.poster_background_id || null);
   // Pictures uploaded during this visit that the profile row does not point at yet.
   const unsaved = useRef(new Set<string>());
 
@@ -59,6 +64,7 @@ export function ProfileEditPage() {
     const next: Form = {
       full_name: profile.full_name || '', username: profile.username || '',
       avatar_url: profile.avatar_url || '', poster_url: profile.poster_url || '',
+      poster_background_id: profile.poster_background_id || '',
       bio: profile.bio || '', profession: profile.profession || '',
       birth_date: profile.birth_date || '', gender: profile.gender || '',
       continent: profile.continent || '', country: profile.country || '',
@@ -139,6 +145,8 @@ export function ProfileEditPage() {
       const field = kind === 'avatar' ? 'avatar_url' : 'poster_url';
       const replaced = form[field];
       set(field, url);
+      // A fresh upload replaces a Canvas pick, not sits alongside it.
+      if (kind === 'poster') set('poster_background_id', '');
       unsaved.current.add(url);
       // Replacing a picture picked moments ago and never saved: no row ever pointed at
       // it, so it goes now instead of waiting for a save that may not come.
@@ -162,6 +170,7 @@ export function ProfileEditPage() {
           // "date" and unique-constrained columns reject '' — unset means null, not empty string.
           birth_date: form.birth_date || null,
           username: form.username || null,
+          poster_background_id: form.poster_background_id || null,
         })
         .eq('id', user.id);
       if (error) throw error;
@@ -201,6 +210,9 @@ export function ProfileEditPage() {
   };
 
   const pickerValue = picker === 'poster' ? form.poster_url : form.avatar_url;
+  const pickerPreview = picker === 'poster' && posterCanvasEntry
+    ? resolveCanvasUrl(posterCanvasEntry, 'preview')
+    : pickerValue;
 
   return (
     <div className="ui-page">
@@ -250,7 +262,9 @@ export function ProfileEditPage() {
           <button type="button" className="profile-edit-poster-row" onClick={() => setPicker('poster')}>
             <span className="ui-field-label">{t('posterImage')}</span>
             <span className="profile-edit-poster-thumb">
-              {form.poster_url
+              {posterCanvasEntry
+                ? <img src={resolveCanvasUrl(posterCanvasEntry, 'thumb')} alt={t('posterImage')} referrerPolicy="no-referrer" />
+                : form.poster_url
                 ? <img src={form.poster_url} alt={t('posterImage')} referrerPolicy="no-referrer" />
                 : <ImagePlus size={18} />}
               {uploading === 'poster' && <span className="profile-edit-avatar-busy"><Loader2 size={18} className="animate-spin" /></span>}
@@ -337,8 +351,8 @@ export function ProfileEditPage() {
           <h2>{picker === 'poster' ? t('choosePoster') : t('chooseAvatar')}</h2>
 
           <div className={cn('profile-edit-preview', picker === 'poster' && 'profile-edit-preview--poster')}>
-            {pickerValue
-              ? <img src={pickerValue} alt="" referrerPolicy="no-referrer" />
+            {pickerPreview
+              ? <img src={pickerPreview} alt="" referrerPolicy="no-referrer" />
               : <ImagePlus size={30} />}
           </div>
 
@@ -353,13 +367,28 @@ export function ProfileEditPage() {
               <ImagePlus size={13} className="shrink-0" />
               <span className="hidden whitespace-nowrap sm:inline">{t('photosSource')}</span>
             </button>
-            {pickerValue && (
+            {picker === 'poster' && (
+              <button
+                type="button"
+                aria-label={t('useCanvasBackground')}
+                title={t('useCanvasBackground')}
+                className="ui-pill !h-6 !w-6 shrink-0 !gap-0 !p-0 !text-[11px] !font-bold !leading-none sm:!w-auto sm:!gap-1 sm:!px-2"
+                onClick={() => setShowCanvasPicker(true)}
+              >
+                <Images size={13} className="shrink-0" />
+                <span className="hidden whitespace-nowrap sm:inline">{t('useCanvasBackground')}</span>
+              </button>
+            )}
+            {(pickerValue || (picker === 'poster' && form.poster_background_id)) && (
               <button
                 type="button"
                 aria-label={t('removeImage')}
                 title={t('removeImage')}
                 className="ui-pill !h-6 !w-6 shrink-0 !gap-0 !p-0 !text-[11px] !font-bold !leading-none sm:!w-auto sm:!gap-1 sm:!px-2"
-                onClick={() => set(picker === 'poster' ? 'poster_url' : 'avatar_url', '')}
+                onClick={() => {
+                  set(picker === 'poster' ? 'poster_url' : 'avatar_url', '');
+                  if (picker === 'poster') set('poster_background_id', '');
+                }}
               >
                 <Trash2 size={13} className="shrink-0" />
                 <span className="hidden whitespace-nowrap sm:inline">{t('removeImage')}</span>
@@ -371,6 +400,24 @@ export function ProfileEditPage() {
 
       <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={handlePick} />
       {cropper}
+
+      {/* The cartaz is always 9:16 — same frame the story composer's picker uses. */}
+      <CanvasPicker
+        open={showCanvasPicker}
+        value={form.poster_background_id || null}
+        onSelect={(id) => {
+          set('poster_background_id', id ?? '');
+          // A Canvas pick replaces an upload, not sits alongside it — same
+          // mutual-exclusivity rule the post/story composers already use.
+          if (id) {
+            const replaced = form.poster_url;
+            set('poster_url', '');
+            if (unsaved.current.delete(replaced)) void discardObject(replaced);
+          }
+        }}
+        onClose={() => setShowCanvasPicker(false)}
+        frame="story"
+      />
     </div>
   );
 }

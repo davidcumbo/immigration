@@ -36,6 +36,7 @@ export interface PublicBusinessProfile {
   address: string | null;
   logo_url: string | null;
   cover_url: string | null;
+  cover_background_id: string | null;
   is_verified: boolean | null;
   reviews_count: number | null;
   followers_count: number | null;

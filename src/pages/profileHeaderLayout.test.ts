@@ -94,7 +94,14 @@ describe('contact profile header', () => {
     for (const path of ['src/pages/ProfilePage.tsx', 'src/components/BusinessPage.tsx']) {
       const source = readSource(path);
       expect(source).toContain('<ContactProfileHeader');
-      expect(source).toContain('backgroundImage={profile.');
+      // Both pages resolve a Canvas-picked cartaz first (same
+      // `resolveCanvasUrl(...entry, 'preview')` shape), falling back to the
+      // uploaded cover/poster, then the avatar — the exact field names differ
+      // (profile.cover/avatar vs profile.poster_url/avatar_url) but the
+      // resolve-then-fall-back structure must stay identical on both.
+      expect(source).toContain("backgroundImage={(");
+      expect(source).toContain("resolveCanvasUrl(");
+      expect(source).toContain("'preview')) || profile.");
       expect(source).toContain('className="contact-profile-tabs"');
       expect(source).toContain('aria-current={activeTab');
     }

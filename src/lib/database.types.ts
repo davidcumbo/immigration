@@ -1506,6 +1506,7 @@ export type Database = {
           category: string | null
           continent_id: string | null
           country_id: string | null
+          cover_background_id: string | null
           cover_url: string | null
           created_at: string | null
           deactivated_until: string | null
@@ -1534,6 +1535,7 @@ export type Database = {
           category?: string | null
           continent_id?: string | null
           country_id?: string | null
+          cover_background_id?: string | null
           cover_url?: string | null
           created_at?: string | null
           deactivated_until?: string | null
@@ -1562,6 +1564,7 @@ export type Database = {
           category?: string | null
           continent_id?: string | null
           country_id?: string | null
+          cover_background_id?: string | null
           cover_url?: string | null
           created_at?: string | null
           deactivated_until?: string | null
@@ -1721,6 +1724,7 @@ export type Database = {
           parent_id: string | null
           post_id: string | null
           short_id: string | null
+          story_id: string | null
         }
         Insert: {
           author_id: string
@@ -1731,6 +1735,7 @@ export type Database = {
           parent_id?: string | null
           post_id?: string | null
           short_id?: string | null
+          story_id?: string | null
         }
         Update: {
           author_id?: string
@@ -1741,6 +1746,7 @@ export type Database = {
           parent_id?: string | null
           post_id?: string | null
           short_id?: string | null
+          story_id?: string | null
         }
         Relationships: [
           {
@@ -1776,6 +1782,13 @@ export type Database = {
             columns: ["short_id"]
             isOneToOne: false
             referencedRelation: "shorts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comments_story_id_fkey"
+            columns: ["story_id"]
+            isOneToOne: false
+            referencedRelation: "turismo_posts"
             referencedColumns: ["id"]
           },
         ]
@@ -6714,6 +6727,7 @@ export type Database = {
           origin_continent: string | null
           origin_country: string | null
           platform_role: string
+          poster_background_id: string | null
           poster_url: string | null
           preferred_language: string | null
           profession: string | null
@@ -6751,6 +6765,7 @@ export type Database = {
           origin_continent?: string | null
           origin_country?: string | null
           platform_role?: string
+          poster_background_id?: string | null
           poster_url?: string | null
           preferred_language?: string | null
           profession?: string | null
@@ -6788,6 +6803,7 @@ export type Database = {
           origin_continent?: string | null
           origin_country?: string | null
           platform_role?: string
+          poster_background_id?: string | null
           poster_url?: string | null
           preferred_language?: string | null
           profession?: string | null
@@ -8860,6 +8876,7 @@ export type Database = {
       turismo_posts: {
         Row: {
           background_id: string | null
+          comments_count: number
           created_at: string | null
           description: string | null
           duration_seconds: number | null
@@ -8883,6 +8900,7 @@ export type Database = {
         }
         Insert: {
           background_id?: string | null
+          comments_count?: number
           created_at?: string | null
           description?: string | null
           duration_seconds?: number | null
@@ -8906,6 +8924,7 @@ export type Database = {
         }
         Update: {
           background_id?: string | null
+          comments_count?: number
           created_at?: string | null
           description?: string | null
           duration_seconds?: number | null
@@ -11186,6 +11205,19 @@ export type Database = {
       }
       get_poll_results: { Args: { p_poll_id: string }; Returns: Json }
       get_profile_by_id: { Args: { p_user_id: string }; Returns: Json }
+      get_story_comments: {
+        Args: { p_story_id: string }
+        Returns: {
+          author_id: string
+          avatar_url: string
+          content: string
+          created_at: string
+          full_name: string
+          id: string
+          likes_count: number
+          parent_id: string
+        }[]
+      }
       get_turismo_post_by_id: {
         Args: { p_post_id: string }
         Returns: {
