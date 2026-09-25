@@ -167,3 +167,25 @@ export function parseCodeList(input: string, pattern: RegExp, transform: (s: str
   }
   return { values, invalid };
 }
+
+// ── Geography and language pickers (names from the browser's Intl, no data dependency) ──
+export const COUNTRY_CODES = (
+  'AD AE AF AG AI AL AM AO AR AT AU AW AZ BA BB BD BE BF BG BH BI BJ BM BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CL CM CN CO CR CU CV CY CZ '
+  + 'DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FM FR GA GB GD GE GH GM GN GQ GR GT GW GY HK HN HR HT HU ID IE IL IN IQ IR IS IT JM JO JP '
+  + 'KE KG KH KI KM KN KP KR KW KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MH MK ML MM MN MO MR MT MU MV MW MX MY MZ NA NE NG NI '
+  + 'NL NO NP NR NZ OM PA PE PG PH PK PL PR PS PT PW PY QA RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SY SZ TD TG TH TJ '
+  + 'TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VN VU WS XK YE ZA ZM ZW'
+).split(' ');
+
+export const LANGUAGE_CODES = 'pt en es fr ar zh hi bn ru de it nl pl uk ro tr fa ur sw am yo ig ha zu tl vi th ko ja id ms ln kg wo ff ne si ta te el sv'.split(' ');
+
+function displayName(type: 'region' | 'language', code: string): string {
+  try {
+    return new Intl.DisplayNames(undefined, { type }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+export const countryName = (code: string) => displayName('region', code);
+export const languageName = (code: string) => displayName('language', code);

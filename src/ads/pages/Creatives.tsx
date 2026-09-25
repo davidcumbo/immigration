@@ -1,19 +1,30 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ImagePlus, Plus } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ImagePlus, LayoutGrid, List, Plus, Search } from 'lucide-react';
 import { useAds, useRpc } from '../AdsContext';
+import { useCrumb } from '../AdsManagerShell';
 import { mediaUrl, rpc, uploadCreativeImage } from '../api';
-import { CTA_LABELS } from '../format';
+import { CTA_LABELS, formatDate } from '../format';
 import { adsDestinationHost } from '../../lib/adsDestination';
-import { AdPreview, Card, EmptyState, ErrorNote, Field, Notice, PageHeader, Spinner } from '../ui';
-import type { AccountSummary } from './Overview';
+import { AdPreview, Card, Dialog, EmptyState, ErrorNote, Field, Notice, PageHeader, Segmented, Spinner } from '../ui';
+import type { AdRow, CreativeRow } from '../types';
 
-export interface CreativeRow {
-  id: string; name: string; format: string; headline: string; primary_text: string | null; cta: string;
-  destination_url: string; destination_host: string; review_status: 'PENDING' | 'APPROVED' | 'REJECTED'; review_note: string | null;
-  policy_review: string[] | null; media_asset_id: string | null; media_key: string | null; width: number | null; height: number | null;
-}
+export type { CreativeRow };
 
 const REVIEW_LABELS: Record<string, string> = { PENDING: 'Not yet reviewed', APPROVED: 'Approved', REJECTED: 'Not approved' };
+
+export function ratioLabel(width: number | null, height: number | null): string {
+  if (!width || !height) return '—';
+  const r = width / height;
+  const known: Array<[number, string]> = [[1.91, '1.91:1'], [1, '1:1'], [0.8, '4:5'], [0.5625, '9:16'], [1.7778, '16:9']];
+  const match = known.find(([value]) => Math.abs(value - r) < 0.03);
+  return match ? match[1] : `${width}×${height}`;
+}
+
+function ReviewBadge({ status }: { status: string }) {
+  const tone = status === 'APPROVED' ? 'border-ads-border-strong text-ads-text' : status === 'REJECTED' ? 'border-ads-text-2 text-ads-text' : 'border-ads-border text-ads-muted';
+  return <span className={`inline-flex whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold ${tone}`}>{REVIEW_LABELS[status] ?? status}</span>;
+}
 
 /** Template-based creative: image + plain text + enumerated CTA + one https destination. */
 export function CreativeForm({ accountId, advertiser, initial, onSaved, onCancel }: {
@@ -55,14 +66,8 @@ export function CreativeForm({ accountId, advertiser, initial, onSaved, onCancel
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!host) {
-      setError('Use a public https:// address for the destination.');
-      return;
-    }
-    if (!asset) {
-      setError('Upload an image for this ad.');
-      return;
-    }
+    if (!host) { setError('Use a public https:// address for the destination.'); return; }
+    if (!asset) { setError('Upload an image for this ad.'); return; }
     setBusy(true);
     setError(null);
     try {
@@ -73,53 +78,54 @@ export function CreativeForm({ accountId, advertiser, initial, onSaved, onCancel
       setFlags(saved.policy_flags?.review ?? []);
       onSaved(saved.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save the ad.');
+      setError(err instanceof Error ? err.message : 'Could not save the creative.');
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <form className="grid gap-6 lg:grid-cols-2" onSubmit={submit}>
+    <form className="grid gap-6 lg:grid-cols-[1fr_20rem]" onSubmit={submit}>
       <div className="space-y-4">
-        <Field label="Image" hint="JPEG, PNG or WebP · up to 5 MB · 1.91:1, 1:1, 4:5 or 9:16. Location and camera data are removed.">
-          <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" id="creative-file"
-            onChange={(e) => onFile(e.target.files?.[0])} />
+        <Field label="Image" hint="JPEG, PNG or WebP · up to 5 MB · 1.91:1, 1:1, 4:5 or 9:16. Location and camera data are removed on upload.">
+          <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" id="creative-file" onChange={(e) => onFile(e.target.files?.[0])} />
           <label htmlFor="creative-file" className="ads-btn cursor-pointer">
             <ImagePlus className="h-4 w-4" aria-hidden="true" />{uploading ? 'Uploading…' : asset ? 'Replace image' : 'Upload image'}
           </label>
         </Field>
-        <Field label="Headline" htmlFor="cr-headline" hint={`${headline.length}/60`}>
-          <input id="cr-headline" className="ads-input" value={headline} maxLength={60} required onChange={(e) => setHeadline(e.target.value)} />
-        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Headline" htmlFor="cr-headline" hint={`${headline.length}/60`}>
+            <input id="cr-headline" className="ads-input" value={headline} maxLength={60} required onChange={(e) => setHeadline(e.target.value)} />
+          </Field>
+          <Field label="Creative name" htmlFor="cr-name" hint="Internal; not shown to people.">
+            <input id="cr-name" className="ads-input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder="e.g. Lisbon campus 01" />
+          </Field>
+        </div>
         <Field label="Primary text (optional)" htmlFor="cr-text" hint={`${primaryText.length}/300 · Plain text only.`}>
           <textarea id="cr-text" className="ads-textarea" rows={3} value={primaryText} maxLength={300} onChange={(e) => setPrimaryText(e.target.value)} />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
           <Field label="Call to action" htmlFor="cr-cta">
             <select id="cr-cta" className="ads-select" value={cta} onChange={(e) => setCta(e.target.value)}>
               {Object.entries(CTA_LABELS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
             </select>
           </Field>
-          <Field label="Internal name" htmlFor="cr-name">
-            <input id="cr-name" className="ads-input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder="Optional" />
+          <Field label="Destination URL" htmlFor="cr-url" hint={host ? `Opens ${host}` : 'Must be a public https:// address.'}>
+            <input id="cr-url" className="ads-input" type="url" inputMode="url" value={destination} maxLength={2048} required onChange={(e) => setDestination(e.target.value)} />
           </Field>
         </div>
-        <Field label="Destination URL" htmlFor="cr-url" hint={host ? `Opens ${host}` : 'Must be a public https:// address.'}>
-          <input id="cr-url" className="ads-input" type="url" inputMode="url" value={destination} maxLength={2048} required onChange={(e) => setDestination(e.target.value)} />
-        </Field>
-        <p className="text-xs text-[#818384]">
-          Ads must not promise guaranteed visas, jobs or approvals, impersonate authorities or offer documents. Claims like these are held for senior review or refused.
+        <p className="text-xs text-ads-muted">
+          Ads may not promise guaranteed visas, jobs or approvals, impersonate authorities or offer documents. Such claims are held for senior review or refused.
         </p>
-        {flags.length > 0 && <Notice tone="info">Saved. This ad will need a senior review because of: {flags.join(', ').replace(/_/g, ' ').toLowerCase()}.</Notice>}
+        {flags.length > 0 && <Notice tone="info">Saved. This creative needs a senior review because of: {flags.join(', ').replace(/_/g, ' ').toLowerCase()}.</Notice>}
         <ErrorNote message={error} />
         <div className="flex gap-2">
-          <button type="submit" className="ads-btn-primary" disabled={busy || uploading}>{initial ? 'Save changes' : 'Save ad'}</button>
+          <button type="submit" className="ads-btn-primary" disabled={busy || uploading}>{initial ? 'Save changes' : 'Save creative'}</button>
           {onCancel && <button type="button" className="ads-btn" onClick={onCancel}>Cancel</button>}
         </div>
       </div>
       <div>
-        <p className="ads-label">Preview</p>
+        <p className="ads-label">Feed preview</p>
         <AdPreview advertiser={advertiser} creative={{ headline, primary_text: primaryText, cta, destination_host: host, media_key: asset?.media_key }} />
       </div>
     </form>
@@ -127,42 +133,105 @@ export function CreativeForm({ accountId, advertiser, initial, onSaved, onCancel
 }
 
 export function Creatives() {
-  const { account } = useAds();
-  const summary = useRpc<AccountSummary>('ads_account_summary', account ? { p_account_id: account.id } : null);
+  useCrumb(null);
+  const { account, can } = useAds();
+  const [params, setParams] = useSearchParams();
   const list = useRpc<CreativeRow[]>('ads_list_creatives', account ? { p_account_id: account.id } : null);
-  const [editing, setEditing] = useState<CreativeRow | 'new' | null>(null);
-  useEffect(() => { setEditing(null); }, [account?.id]);
+  const ads = useRpc<AdRow[]>('ads_list_ads', account ? { p_account_id: account.id } : null);
+  const [editing, setEditing] = useState<CreativeRow | 'new' | null>(params.get('new') ? 'new' : null);
+  const [view, setView] = useState<'grid' | 'list'>('grid');
+  const [query, setQuery] = useState('');
+  useEffect(() => { if (params.get('new')) setEditing('new'); }, [params]);
+  const usage = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const ad of ads.data ?? []) counts.set(ad.creative.id, (counts.get(ad.creative.id) ?? 0) + 1);
+    return counts;
+  }, [ads.data]);
   if (!account) return null;
-  const canWrite = Boolean(summary.data?.permissions['creatives.write']);
+  const canWrite = can('creatives.write');
+  const q = query.trim().toLowerCase();
+  const rows = (list.data ?? []).filter((c) => !q || `${c.name} ${c.headline}`.toLowerCase().includes(q));
+  const close = () => { setEditing(null); if (params.get('new')) setParams({}, { replace: true }); };
 
   return (
     <>
-      <PageHeader title="Ads & creatives" description="Reusable ads built from HIMMIH templates. Advertisers never upload HTML, scripts or tracking tags."
-        actions={canWrite && !editing ? <button type="button" className="ads-btn-primary" onClick={() => setEditing('new')}><Plus className="h-4 w-4" aria-hidden="true" />New ad</button> : undefined} />
-      {editing && (
-        <Card title={editing === 'new' ? 'New ad' : `Edit ${editing.name}`} className="mb-6">
+      <PageHeader title="Creatives" description="Your asset library. Creatives are HIMMIH templates — never HTML, scripts or tracking tags."
+        actions={canWrite ? <button type="button" className="ads-btn-primary" onClick={() => setEditing('new')}><Plus className="h-4 w-4" aria-hidden="true" />New creative</button> : undefined} />
+
+      <Card flush>
+        <div className="flex flex-wrap items-center gap-2 border-b border-ads-border p-3">
+          <label className="relative w-full sm:w-72">
+            <span className="sr-only">Search creatives</span>
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-ads-muted" aria-hidden="true" />
+            <input className="ads-input pl-8" type="search" placeholder="Search creatives" value={query} maxLength={120} onChange={(e) => setQuery(e.target.value)} />
+          </label>
+          <span className="ml-auto text-sm text-ads-muted">{rows.length} creative{rows.length === 1 ? '' : 's'}</span>
+          <div className="ads-segmented" role="group" aria-label="View">
+            <button type="button" aria-pressed={view === 'grid'} onClick={() => setView('grid')} aria-label="Grid view"><LayoutGrid className="h-4 w-4" aria-hidden="true" /></button>
+            <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')} aria-label="List view"><List className="h-4 w-4" aria-hidden="true" /></button>
+          </div>
+        </div>
+        <ErrorNote message={list.error} onRetry={list.reload} />
+        {list.loading && !list.data ? <Spinner /> : !rows.length ? (
+          <EmptyState title={q ? 'No creatives match' : 'No creatives yet'} body="Upload an image, write a headline and choose a destination."
+            action={canWrite && !q ? <button type="button" className="ads-btn-primary" onClick={() => setEditing('new')}>New creative</button> : undefined} />
+        ) : view === 'grid' ? (
+          <ul className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            {rows.map((cr) => {
+              const src = mediaUrl(cr.media_key);
+              return (
+                <li key={cr.id} className="overflow-hidden rounded-lg border border-ads-border bg-ads-surface">
+                  <div className="aspect-[1.91/1] bg-ads-surface-2">{src && <img src={src} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />}</div>
+                  <div className="space-y-1 p-3">
+                    <p className="truncate text-sm font-semibold text-ads-text">{cr.name}</p>
+                    <p className="text-xs text-ads-muted">Image · {ratioLabel(cr.width, cr.height)} · used in {usage.get(cr.id) ?? 0} ad{(usage.get(cr.id) ?? 0) === 1 ? '' : 's'}</p>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <ReviewBadge status={cr.review_status} />
+                      {canWrite && <button type="button" className="text-xs font-semibold text-ads-accent-text hover:underline" onClick={() => setEditing(cr)}>Edit</button>}
+                    </div>
+                    {cr.review_note && <p className="text-xs text-ads-text-2">Reviewer: {cr.review_note}</p>}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="ads-table">
+              <caption className="sr-only">Creatives</caption>
+              <thead><tr><th>Creative</th><th>Type</th><th>Review</th><th className="num">Used in</th><th>Destination</th><th>Updated</th>{canWrite && <th><span className="sr-only">Actions</span></th>}</tr></thead>
+              <tbody>
+                {rows.map((cr) => {
+                  const src = mediaUrl(cr.media_key);
+                  return (
+                    <tr key={cr.id}>
+                      <td>
+                        <span className="flex items-center gap-3">
+                          <span className="h-9 w-16 shrink-0 overflow-hidden rounded bg-ads-surface-2">{src && <img src={src} alt="" className="h-full w-full object-cover" loading="lazy" />}</span>
+                          <span className="min-w-0"><span className="block truncate font-semibold text-ads-text">{cr.name}</span><span className="block truncate text-xs text-ads-muted">{cr.headline}</span></span>
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap">Image · {ratioLabel(cr.width, cr.height)}</td>
+                      <td><ReviewBadge status={cr.review_status} /></td>
+                      <td className="num">{usage.get(cr.id) ?? 0}</td>
+                      <td className="max-w-[12rem] truncate">{cr.destination_host}</td>
+                      <td className="whitespace-nowrap">{formatDate(cr.updated_at)}</td>
+                      {canWrite && <td className="text-right"><button type="button" className="ads-btn h-8" onClick={() => setEditing(cr)}>Edit</button></td>}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <Dialog open={Boolean(editing)} wide title={editing === 'new' ? 'New creative' : `Edit ${editing ? (editing as CreativeRow).name : ''}`} onClose={close}>
+        {editing && (
           <CreativeForm accountId={account.id} advertiser={account.name} initial={editing === 'new' ? null : editing}
-            onSaved={() => { setEditing(null); list.reload(); }} onCancel={() => setEditing(null)} />
-        </Card>
-      )}
-      <ErrorNote message={list.error} onRetry={list.reload} />
-      {list.loading && !list.data ? <Spinner /> : !list.data?.length ? (
-        <Card><EmptyState title="No ads yet" body="Create an ad with an image, a headline and a destination." /></Card>
-      ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {list.data.map((cr) => (
-            <li key={cr.id} className="ads-card flex flex-col gap-3 p-4">
-              <AdPreview creative={cr} advertiser={account.name} />
-              <div className="flex items-center justify-between gap-2 text-sm">
-                <span className="truncate text-[#d7dadc]">{cr.name}</span>
-                <span className="shrink-0 text-xs font-bold text-[#818384]">{REVIEW_LABELS[cr.review_status]}</span>
-              </div>
-              {cr.review_note && <p className="text-xs text-[#d7dadc]">Reviewer: {cr.review_note}</p>}
-              {canWrite && mediaUrl(cr.media_key) && <button type="button" className="ads-btn self-start" onClick={() => setEditing(cr)}>Edit</button>}
-            </li>
-          ))}
-        </ul>
-      )}
+            onSaved={() => { close(); list.reload(); }} onCancel={close} />
+        )}
+      </Dialog>
     </>
   );
 }

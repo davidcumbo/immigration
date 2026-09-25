@@ -92,7 +92,9 @@ describe('high-probability next-navigation prefetching', () => {
  */
 describe('only the active language dictionary is on the critical path', () => {
   const LOAD_LOCALE_SOURCE = readSource('src/lib/i18n/loadLocale.ts');
-  const MAIN_SOURCE = readSource('src/main.tsx');
+  // The social bootstrap moved out of src/main.tsx (now a host router that picks HIMMIH or
+  // HIMMIH Ads before any app code loads) into src/socialMain.tsx.
+  const MAIN_SOURCE = readSource('src/socialMain.tsx');
   const LANGUAGE_CONTEXT_SOURCE = readSource('src/lib/LanguageContext.tsx');
 
   it('no manual chunk merges the locales back together', () => {
@@ -129,7 +131,7 @@ describe('only the active language dictionary is on the critical path', () => {
     expect(LANGUAGE_CONTEXT_SOURCE).not.toContain('analyzeSituation:');
   });
 
-  it('main.tsx resolves the active locale before the first render', () => {
+  it('the social bootstrap resolves the active locale before the first render', () => {
     // Rendering before the dictionary lands would paint empty strings and then
     // repaint — the flash of untranslated content this ordering prevents.
     expect(MAIN_SOURCE).toContain('loadLocale(resolveInitialLanguage())');

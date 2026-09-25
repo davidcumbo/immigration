@@ -1,7 +1,8 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AdsProvider, useAds } from './AdsContext';
-import { Shell, AdsLogo } from './Shell';
+import { AdsManagerShell } from './AdsManagerShell';
+import { AdsLogo, OpeningAds } from './Brand';
 import { ErrorNote, Spinner } from './ui';
 import { Landing } from './pages/Landing';
 import { Callback } from './pages/Callback';
@@ -13,15 +14,17 @@ import { Campaigns } from './pages/Campaigns';
 // (builder, admin, billing, reports) loads on first visit.
 const CampaignDetail = lazy(() => import('./pages/CampaignDetail').then((m) => ({ default: m.CampaignDetail })));
 const CampaignBuilder = lazy(() => import('./pages/CampaignBuilder').then((m) => ({ default: m.CampaignBuilder })));
+const AdSets = lazy(() => import('./pages/AdSets').then((m) => ({ default: m.AdSets })));
+const AdsList = lazy(() => import('./pages/AdsList').then((m) => ({ default: m.AdsList })));
 const Creatives = lazy(() => import('./pages/Creatives').then((m) => ({ default: m.Creatives })));
+const Audiences = lazy(() => import('./pages/Audiences').then((m) => ({ default: m.Audiences })));
 const Reports = lazy(() => import('./pages/Reports').then((m) => ({ default: m.Reports })));
 const Billing = lazy(() => import('./pages/Billing').then((m) => ({ default: m.Billing })));
+const Team = lazy(() => import('./pages/Team').then((m) => ({ default: m.Team })));
+const Verification = lazy(() => import('./pages/Verification').then((m) => ({ default: m.Verification })));
 const SettingsPage = lazy(() => import('./pages/Settings').then((m) => ({ default: m.SettingsPage })));
+const Help = lazy(() => import('./pages/Help').then((m) => ({ default: m.Help })));
 const Admin = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Admin })));
-
-function Loading() {
-  return <div className="ads-root flex items-center justify-center"><Spinner /></div>;
-}
 
 function Page({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Spinner />}>{children}</Suspense>;
@@ -33,7 +36,7 @@ function AdsRoutes() {
 
   // The handoff landing works in every phase: it is how a signed-out tab becomes signed in.
   if (location.pathname === '/auth/callback') return <Callback />;
-  if (phase === 'loading') return <Loading />;
+  if (phase === 'loading') return <OpeningAds />;
   if (phase === 'signed-out') return <Landing />;
   if (phase === 'error' || !bootstrap) {
     return (
@@ -50,23 +53,29 @@ function AdsRoutes() {
   const withAccount = (element: ReactNode) => (account ? element : <GetStarted />);
 
   return (
-    <Shell>
+    <AdsManagerShell>
       <Routes>
-        <Route path="/" element={account ? <Navigate to="/overview" replace /> : <GetStarted />} />
-        <Route path="/overview" element={withAccount(<Overview />)} />
+        <Route path="/" element={withAccount(<Overview />)} />
+        <Route path="/overview" element={<Navigate to="/" replace />} />
         <Route path="/get-started" element={<GetStarted />} />
         <Route path="/campaigns" element={withAccount(<Campaigns />)} />
         <Route path="/campaigns/new" element={withAccount(<Page><CampaignBuilder /></Page>)} />
         <Route path="/campaigns/:id" element={withAccount(<Page><CampaignDetail /></Page>)} />
         <Route path="/campaigns/:id/edit" element={withAccount(<Page><CampaignBuilder /></Page>)} />
+        <Route path="/ad-sets" element={withAccount(<Page><AdSets /></Page>)} />
+        <Route path="/ads" element={withAccount(<Page><AdsList /></Page>)} />
         <Route path="/creatives" element={withAccount(<Page><Creatives /></Page>)} />
+        <Route path="/audiences" element={withAccount(<Page><Audiences /></Page>)} />
         <Route path="/reports" element={withAccount(<Page><Reports /></Page>)} />
         <Route path="/billing" element={withAccount(<Page><Billing /></Page>)} />
+        <Route path="/team" element={withAccount(<Page><Team /></Page>)} />
+        <Route path="/verification" element={withAccount(<Page><Verification /></Page>)} />
         <Route path="/settings" element={withAccount(<Page><SettingsPage /></Page>)} />
-        <Route path="/admin" element={isStaff ? <Page><Admin /></Page> : <Navigate to="/overview" replace />} />
-        <Route path="*" element={<Navigate to="/overview" replace />} />
+        <Route path="/help" element={<Page><Help /></Page>} />
+        <Route path="/admin" element={isStaff ? <Page><Admin /></Page> : <Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </Shell>
+    </AdsManagerShell>
   );
 }
 

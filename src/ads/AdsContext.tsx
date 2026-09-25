@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AdsApiError, SIGNED_OUT_EVENT, loadSession, rpc } from './api';
+import { accountAllows, type AdsPermission } from './permissions';
+import type { AccountSummary } from './types';
 
 export interface AdsAccountSummary {
   id: string;
@@ -43,6 +45,12 @@ interface AdsContextValue {
   selectAccount(id: string): void;
   refresh(): Promise<void>;
   markSignedOut(): void;
+  /** Current account's summary (balances, counts, 30-day totals), loaded once per account. */
+  summary: AccountSummary | null;
+  summaryError: string | null;
+  refreshSummary(): void;
+  /** Whether to OFFER an action. The database re-authorizes every action regardless. */
+  can(permission: AdsPermission): boolean;
 }
 
 const AdsContext = createContext<AdsContextValue | null>(null);
@@ -119,6 +127,8 @@ export function AdsProvider({ children }: { children: ReactNode }) {
     return accounts.find((a) => a.id === accountId) ?? accounts[0] ?? null;
   }, [bootstrap, accountId]);
 
+  const summaryState = useRpc<AccountSummary>('ads_account_summary', account ? { p_account_id: account.id } : null);
+
   const value = useMemo<AdsContextValue>(() => ({
     phase,
     error,
@@ -133,7 +143,11 @@ export function AdsProvider({ children }: { children: ReactNode }) {
       setBootstrap(null);
       setPhase('signed-out');
     },
-  }), [phase, error, bootstrap, account, refresh]);
+    summary: summaryState.data,
+    summaryError: summaryState.error,
+    refreshSummary: summaryState.reload,
+    can: (permission: AdsPermission) => accountAllows(account, permission),
+  }), [phase, error, bootstrap, account, refresh, summaryState.data, summaryState.error, summaryState.reload]);
 
   return <AdsContext.Provider value={value}>{children}</AdsContext.Provider>;
 }
@@ -152,14 +166,20 @@ export function useRpc<T>(name: string, args: Record<string, unknown> | null) {
   const key = args ? JSON.stringify(args) : null;
   const [state, setState] = useState<{ data: T | null; error: string | null; loading: boolean }>({ data: null, error: null, loading: Boolean(key) });
   const [nonce, setNonce] = useState(0);
+  const lastKey = useRef<string | null>(null);
 
   useEffect(() => {
     if (!key) {
+      lastKey.current = null;
       setState({ data: null, error: null, loading: false });
       return;
     }
     let active = true;
-    setState((s) => ({ data: s.data, error: null, loading: true }));
+    // Keep showing data only while re-loading the SAME query; a different account or filter
+    // must never display the previous one's numbers while its own request is in flight.
+    const sameQuery = lastKey.current === key;
+    lastKey.current = key;
+    setState((s) => ({ data: sameQuery ? s.data : null, error: null, loading: true }));
     rpc<T>(name, JSON.parse(key))
       .then((data) => { if (active) setState({ data, error: null, loading: false }); })
       .catch((err) => { if (active) setState({ data: null, error: err instanceof Error ? err.message : 'Failed to load.', loading: false }); });

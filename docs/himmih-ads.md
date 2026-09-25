@@ -6,8 +6,9 @@ Worker (`immigration`), the same Supabase project, the same users, the same Stri
 
 This document is the architecture record and the implementation report for **Phases 1 and 2**
 (routing, shell, identity, advertiser accounts, RBAC/RLS, data model, campaign manager, creatives,
-moderation, ledger, payments). Phases 3–7 (ad delivery and everything that shows ads to people)
-are deliberately **not** implemented yet; see [Deferred](#deferred-phases-37-and-follow-ups).
+moderation, ledger, payments) and for the **Ads Manager UI** that replaced the first, social-styled
+shell (§1a). Phases 3–7 (ad delivery and everything that shows ads to people) are deliberately
+**not** implemented yet; see [Deferred](#deferred-phases-37-and-follow-ups).
 
 ---
 
@@ -35,10 +36,8 @@ Cloudflare account 17c5b1e0…
                     Supabase (same project): ad_* tables, SECURITY DEFINER RPCs, pg_cron
 ```
 
-**Frontend.** `src/main.tsx` checks the hostname. On `ads.immitrip.com` it lazy-loads `src/ads/`
-(its own chunks: ~41 KB entry, builder/admin/billing/reports/chart loaded on demand) and does not
-start the HIMMIH Service Worker, metrics, or social render. On HIMMIH hosts the Ads code is never
-downloaded; the HIMMIH entry grew by ~0.85 KB gzip (host check + `/ads-sso` route).
+**Frontend.** Two separate application shells, chosen before any application code runs (§1a).
+HIMMIH never downloads Ads Manager, and ads.immitrip.com never evaluates HIMMIH's social shell.
 
 **Backend.** `handleAdsRequest` runs first in the Worker's fetch handler:
 
@@ -50,6 +49,106 @@ downloaded; the HIMMIH entry grew by ~0.85 KB gzip (host check + `/ads-sso` rout
 The host comes only from `request.url` (the hostname Cloudflare routed on). `Host`,
 `X-Forwarded-Host` and `Origin` never choose a surface. Ads routes answer only on the exact
 allowlisted host, never on a pattern.
+
+## 1a. Frontend: two shells, chosen by host
+
+**Why the social UI appeared on ads.immitrip.com.** Pages serves one `index.html` to every custom
+domain of `immi7`. The production deployment predates the Ads code, so the Ads host received and
+ran HIMMIH itself. Even in the Phase 1–2 branch, `src/main.tsx` statically imported `App` (the
+social shell, the Supabase client and social CSS), so all of it was downloaded and **evaluated**
+on the Ads host before the host check chose Ads.
+
+**Now:**
+
+| Piece | Role |
+|---|---|
+| `src/main.tsx` | Host router. It imports no application module statically: `loadSurface(surfaceForHostname(location.hostname))` dynamically imports **either** `./socialMain` **or** `./ads/main`, never both. |
+| `src/surface.ts` | Exact-hostname allowlist (`ads.immitrip.com`, `ads.localhost`); look-alikes stay social. |
+| `src/socialMain.tsx` | HIMMIH's bootstrap, unchanged: `App`, `index.css`, Service Worker, metrics and locale. |
+| `ads.html` → `src/ads/entry.tsx` | Dedicated Ads document: no social script, stylesheet, font, manifest or Service Worker is referenced. |
+| `src/ads/main.tsx` | Mounts `AdsApp` with the Ads error boundary and the shared `theme` preference. |
+| `vite/surfacePreload.ts` | Adds static `modulepreload` hints for HIMMIH to `index.html` (download only), so HIMMIH's cold load is as fast as with a static import. On Ads hostnames an external script (CSP forbids inline scripts) adds the Ads hints instead. |
+
+**Serving `ads.html` (optional zone rule, no new infrastructure).** Without a rule, the Ads host gets
+`index.html`. The host router then runs only Ads Manager, but the browser still downloads the
+social chunks it preloads. To serve the lean Ads document instead, add one **URL Rewrite Rule** on
+the existing `immitrip.com` zone (Rules → Transform Rules → Rewrite URL). The rule is free and is
+zone configuration, not new infrastructure.
+
+- **When incoming requests match** (custom expression):
+  ```text
+  (http.host eq "ads.immitrip.com"
+   and not starts_with(http.request.uri.path, "/api/")
+   and not starts_with(http.request.uri.path, "/media/")
+   and not starts_with(http.request.uri.path, "/assets/")
+   and http.request.uri.path.extension eq "")
+  ```
+- **Path:** rewrite to **Static** `/ads`, and **preserve** the query string.
+
+Rewrite to `/ads`, not `/ads.html`. Pages answers `.html` paths with a redirect to the
+extension-less URL, which would change the address bar. The rewrite happens inside Cloudflare, so
+the browser keeps `/campaigns`, `/billing` and so on, and deep links and reloads keep working.
+
+To verify, run `curl -s https://ads.immitrip.com/campaigns | grep -c src/ads` or check that the
+page title is **HIMMIH Ads** and no `socialMain-*.js` is requested. To roll back, disable the
+rule; the host router keeps Ads isolated.
+
+**Ads Manager shell (`src/ads/AdsManagerShell.tsx`).**
+
+- **Sidebar** (collapsible, remembered per browser):
+  - Overview, Campaigns, Ad sets, Ads, Creatives, Audiences, Reports;
+  - Business: Billing, Team, Verification;
+  - Settings and Help;
+  - Ads Administration for staff only.
+- **Top bar:**
+  - breadcrumb, with a Staff marker on `/admin`;
+  - Ads search (Ctrl/Cmd+K: pages, campaigns, creatives, and advertisers for staff);
+  - a permission-gated **+ Create** menu, Help and derived notifications;
+  - the advertiser-account switcher and the avatar menu (appearance, Open HIMMIH, Sign out).
+- **Mobile:** a drawer plus a bottom bar (Overview, Campaigns, Reports, Billing, More). Search
+  opens in a dialog below 1024 px.
+- **Accessibility:** skip link, `aria-current` navigation, labelled icon buttons, focus-trapped
+  dialogs, and `aria-sort` on sortable columns.
+- **Styling:** its own Tailwind build (`src/ads/ads.css`) with semantic tokens. Dark and light use
+  the same `theme` key and `data-theme` attribute as HIMMIH. Colours: blue accent `#1d9bf0` with
+  black text; no red, yellow or gradients.
+
+**Routes** (one `<Routes>` in `src/ads/AdsApp.tsx`; `/overview` redirects to `/`):
+
+- `/`, `/campaigns`, `/campaigns/new`, `/campaigns/:id`, `/campaigns/:id/edit`
+- `/ad-sets`, `/ads`, `/creatives`, `/audiences`, `/reports`
+- `/billing`, `/team`, `/verification`, `/settings`, `/help`
+- `/get-started`
+- `/admin` (staff; `?section=` overview, reviews, verification, advertisers, billing, policy, system)
+- `/auth/callback`
+
+**Read RPCs added for the UI** (`20260925120000_himmih_ads_manager_reads.sql`): `ads_list_ad_sets`,
+`ads_list_ads` and `ads_report`.
+
+- They are read-only, `SECURITY DEFINER` and gated by `ads_require(account, 'campaigns.read' |
+  'reports.read')`.
+- They are allowlisted as `read` in the Worker gateway and granted only to `authenticated`.
+- Nothing in the ledger, auth or security model changed.
+
+**Honesty rules in the UI.**
+
+- While no delivery flag is on, every performance surface shows "Ad delivery has not launched yet".
+- Delivery placements are disabled in the builder ("Coming in a future delivery phase").
+- Delivery flags are locked in Admin → System configuration.
+- Turning `ads.enabled` on asks for confirmation.
+- Figures come only from the ledger and the daily rollups; the UI never invents numbers.
+
+**Measured** (Chromium, HTTP/2, 150 ms RTT, cold cache, median of 7 loads):
+
+| Load | Before | After |
+|---|---|---|
+| HIMMIH social (immitrip.com) | 1179 ms | 1177 ms (no regression) |
+| ads.immitrip.com (production today: full social app) | 1170 ms, ~1.9 MB JS | — |
+| ads.immitrip.com via `index.html` (Phase 1–2 branch → now) | 1139 ms, 845 KB JS, social **executed** | 903 ms, social downloaded but **not executed** |
+| ads.immitrip.com via `ads.html` (with the rewrite rule) | — | **557 ms, 288 KB JS (~108 KB gzip), 22 KB CSS, zero social code** |
+
+The chart library (recharts, ~100 KB gzip) loads only when a chart has data. Builder, admin,
+billing, reports, team and the other pages are their own chunks.
 
 ## 2. Domain and DNS (one-time setup, no new zone or plan)
 
@@ -126,7 +225,7 @@ insert into public.user_roles (user_id, ads_role) values ('<uuid>', 'admin')
 on conflict (user_id) do update set ads_role = excluded.ads_role;
 ```
 
-## 5. Database (migrations `20260924120000`, `…120100`, `…120200`)
+## 5. Database (migrations `20260924120000`, `…120100`, `…120200`, `20260925120000`)
 
 | Table | Purpose |
 |---|---|
@@ -234,6 +333,9 @@ account suspension: live/in-review → SUSPENDED (restorable to where each campa
 | `supabase/tests/ads_ledger_concurrency.mjs` | 100 parallel spends on one reserve (no overspend), 100× same batch, 100 duplicate webhooks, 50 parallel deposits/credits, 100× same staff key, 20 campaigns racing for a balance that fits 5, 70 concurrent out-of-order refunds, reconciliation | same runner |
 | `worker/ads/ads.test.ts` | host isolation (incl. X-Forwarded-Host), cookie flags/tamper/cookie tossing, CSRF/origin/Sec-Fetch-Site, RPC allowlist, argument injection, error redaction, rate limit, token refresh/revocation, SSO start/exchange, uploads (polyglot, HTML-as-PNG, cleanup), metadata stripping, Stripe event routing | `npx vitest run worker/ads` |
 | `src/lib/adsDestination.test.ts` | destination vectors mirrored from SQL | `npx vitest run src/lib/adsDestination.test.ts` |
+| `src/ads/shellIsolation.test.ts` | Module graph: nothing reachable from `ads.html`/`src/ads/main.tsx` is a social module, social CSS, the Supabase client or React Query, and HIMMIH never reaches `src/ads`. Runtime: direct loads of `/`, `/campaigns`, `/billing` and `/reports` render the Ads shell and never import `App`, Navigation (Navbar/Sidebar/BottomNav), Feed, Stories or the Supabase client. DOM: no social search, stories, feed, news, jobs or accommodation links. The chart stays out of the first chunk. | `npx vitest run src/ads/shellIsolation.test.ts` |
+| `src/hostRouting.social.test.ts`, `src/hostRouting.ads.test.ts` | `immitrip.com` loads only the social bootstrap; `ads.immitrip.com` loads only Ads Manager | `npx vitest run src/hostRouting` |
+| `src/surface.test.ts`, `src/ads/permissions.test.ts` | exact-host selection (look-alikes stay social); the UI permission mirror equals the SQL `ads_role_allows` matrix | `npx vitest run src/surface.test.ts src/ads/permissions.test.ts` |
 
 CI runs the database suites in the new `ads-database` job against a disposable Postgres 16. The
 runner builds the database from the real migrations and needs no production credentials. The
@@ -267,12 +369,12 @@ HIMMIH surfaces make zero Ads calls. These are Phase 3 exit criteria.
      `charge.dispute.created`.
    - Supabase Auth's email provider must allow magic-link verification (it is used server-side
      only; no email is sent).
-2. Apply the three migrations. They are additive: new objects plus one nullable column. All flags
+2. Apply the four migrations. They are additive: new objects plus one nullable column. All flags
    start off.
 3. `npm run cf:deploy`, then `npm run pages:deploy`. HIMMIH behaviour is unchanged apart from the
    new `/ads-sso` confirmation page.
-4. Add the `ads.immitrip.com` custom domain (§2). Grant staff `ads_role`, then test end to end
-   with a Stripe test key.
+4. Add the `ads.immitrip.com` custom domain (§2) and, optionally, the `ads.html` rewrite rule
+   (§1a). Grant staff `ads_role`, then test end to end with a Stripe test key.
 5. Open gradually: set `ads.enabled` on in Ads administration → Settings when ready.
    Delivery flags stay off until Phase 3.
 

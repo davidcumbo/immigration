@@ -4,6 +4,7 @@ import { useAds } from '../AdsContext';
 import { rpc } from '../api';
 import { ADVERTISER_TYPES, ROLE_LABELS, formatDate } from '../format';
 import { Card, ErrorNote, Field, Notice, PageHeader } from '../ui';
+import { useCrumb } from '../AdsManagerShell';
 import { navigateToTrustedOrigin, socialOrigin } from '../../lib/adsHandoff';
 
 export function Invitations() {
@@ -28,14 +29,14 @@ export function Invitations() {
   }
 
   return (
-    <Card title="Invitations" className="mb-6">
+    <Card title="Invitations" className="mb-4">
       <ErrorNote message={error} />
-      <ul className="divide-y divide-[#343536]">
+      <ul className="divide-y divide-ads-border">
         {invitations.map((invitation) => (
           <li key={invitation.id} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="font-bold text-white">{invitation.account_name}</p>
-              <p className="text-sm text-[#818384]">
+              <p className="font-bold text-ads-text">{invitation.account_name}</p>
+              <p className="text-sm text-ads-muted">
                 {ROLE_LABELS[invitation.role] ?? invitation.role}
                 {invitation.invited_by ? ` · invited by ${invitation.invited_by}` : ''} · expires {formatDate(invitation.expires_at)}
               </p>
@@ -52,6 +53,7 @@ export function Invitations() {
 }
 
 export function GetStarted() {
+  useCrumb(null);
   const { bootstrap, refresh, selectAccount } = useAds();
   const navigate = useNavigate();
   const access = bootstrap?.access;
@@ -74,7 +76,7 @@ export function GetStarted() {
       });
       await refresh();
       selectAccount(created.id);
-      navigate('/overview', { replace: true });
+      navigate('/', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create the account.');
     } finally {
@@ -92,7 +94,7 @@ export function GetStarted() {
             <Notice>HIMMIH Ads is opening gradually. We will let professionals know as soon as advertising is available for their account.</Notice>
           ) : (
             <div className="space-y-4">
-              <p className="text-[#d7dadc]">Ads Manager is available to HIMMIH professional pages. Create a professional page on HIMMIH first, then come back here.</p>
+              <p className="text-sm text-ads-text-2">Ads Manager is available to HIMMIH professional pages. Create a professional page on HIMMIH first, then come back here.</p>
               <button type="button" className="ads-btn-primary" onClick={() => navigateToTrustedOrigin(`${socialOrigin()}/register-business`)}>
                 Create a HIMMIH page
               </button>
@@ -118,7 +120,7 @@ export function GetStarted() {
             <Field label="Country (optional)" htmlFor="acct-country" hint="Two-letter code, e.g. PT.">
               <input id="acct-country" className="ads-input uppercase" value={country} onChange={(e) => setCountry(e.target.value.slice(0, 2))} pattern="[A-Za-z]{2}" />
             </Field>
-            <p className="text-sm text-[#818384]">Billing currency: EUR. Payments are prepaid; campaigns never spend more than your balance.</p>
+            <p className="text-sm text-ads-muted">Billing currency: EUR. Payments are prepaid; campaigns never spend more than your balance.</p>
             <ErrorNote message={error} />
             <button type="submit" className="ads-btn-primary" disabled={busy || !pageId}>Create advertiser account</button>
           </form>

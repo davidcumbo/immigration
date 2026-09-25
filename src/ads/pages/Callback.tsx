@@ -3,9 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { ADS_SSO_STATE_KEY, ADS_SSO_VERIFIER_KEY, parseHandoffFragment } from '../../lib/adsHandoff';
 import { exchangeHandoff, loadSession } from '../api';
 import { useAds } from '../AdsContext';
-import { AdsLogo } from '../Shell';
+import { AdsLogo, OpeningAds } from '../Brand';
 import { startAdsSignIn } from './Landing';
-import { Spinner } from '../ui';
 
 /**
  * ads.immitrip.com/auth/callback#handoff=…&state=…
@@ -44,25 +43,20 @@ export function Callback() {
         await exchangeHandoff(fragment.code, verifier as string);
         await loadSession();
         await refresh();
-        navigate('/overview', { replace: true });
+        navigate('/', { replace: true });
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Sign-in failed.');
       }
     })();
   }, [navigate, refresh]);
 
+  if (!error) return <OpeningAds />;
   return (
     <div className="ads-root flex flex-col items-center justify-center px-4">
       <div className="ads-card w-full max-w-md p-6 text-center">
         <div className="mb-6 flex justify-center"><AdsLogo /></div>
-        {error ? (
-          <>
-            <p role="alert" className="text-white">{error}</p>
-            <button type="button" className="ads-btn-primary mt-6" onClick={() => startAdsSignIn()}>Sign in again</button>
-          </>
-        ) : (
-          <Spinner label="Signing you in" />
-        )}
+        <p role="alert" className="text-ads-text">{error}</p>
+        <button type="button" className="ads-btn-primary mt-6" onClick={() => startAdsSignIn()}>Sign in again</button>
       </div>
     </div>
   );

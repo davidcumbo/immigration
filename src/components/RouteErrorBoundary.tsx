@@ -4,7 +4,7 @@ import { AlertTriangle } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 
 // Root cause this component addresses: previously the ONLY error boundary in the app lived at
-// the very top (src/components/ErrorBoundary.tsx, mounted in main.tsx above <BrowserRouter>).
+// the very top (src/components/ErrorBoundary.tsx, mounted in socialMain.tsx above <BrowserRouter>).
 // That means an exception thrown by ANY single page/component — a null-property access on
 // unexpected data, a stale lazy-loaded chunk after a redeploy, a third-party library edge case —
 // unmounted the ENTIRE app (nav bar included) down to one black "Something went wrong" screen,
@@ -15,7 +15,7 @@ import { useLanguage } from '../lib/LanguageContext';
 // <Routes>), inside <Layout>, so: (1) the nav bar / shell always survives a page-level crash,
 // (2) navigating to a different, healthy page recovers automatically — no reload needed — because
 // the wrapper below remounts this boundary (via `key={location.pathname}`) on every route change,
-// and (3) the outer root ErrorBoundary in main.tsx remains as the last-resort catcher for errors
+// and (3) the outer root ErrorBoundary in socialMain.tsx remains as the last-resort catcher for errors
 // above the router (e.g. a context provider itself crashing).
 type RouteErrorBoundaryProps = {
   children: React.ReactNode;

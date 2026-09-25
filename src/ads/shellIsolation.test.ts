@@ -1,0 +1,240 @@
+// @vitest-environment jsdom
+// @vitest-environment-options { "url": "https://ads.immitrip.com/" }
+/**
+ * ads.immitrip.com must render the HIMMIH Ads Manager shell and nothing of HIMMIH's social
+ * shell. Three layers are pinned here:
+ *
+ *  1. Module graph — nothing reachable from the Ads entries (ads.html → src/ads/entry.tsx, and
+ *     the host router's src/ads/main.tsx) is a social module, stylesheet or the Supabase
+ *     client; and HIMMIH's own graph never reaches Ads Manager.
+ *  2. Runtime — rendering the Ads app at /, /campaigns, /billing and /reports (a direct load
+ *     of each URL) never imports a social shell module, even lazily.
+ *  3. DOM — the Ads shell is present and the social navigation, stories, feed, news rail,
+ *     social search and jobs/accommodation rails are absent.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+// ── 2. Runtime probes: any import of a social shell module on the Ads host is recorded ──────
+const socialImports = vi.hoisted(() => [] as string[]);
+vi.mock('../App', () => { socialImports.push('App'); return {}; });
+vi.mock('../socialMain', () => { socialImports.push('socialMain'); return {}; });
+vi.mock('../components/Navigation', () => { socialImports.push('Navigation (Navbar/Sidebar/BottomNav)'); return {}; });
+vi.mock('../components/RedditNavigation', () => { socialImports.push('RedditNavigation'); return {}; });
+vi.mock('../components/Feed', () => { socialImports.push('Feed'); return {}; });
+vi.mock('../components/Stories', () => { socialImports.push('Stories'); return {}; });
+vi.mock('../components/StoriesCoverflow', () => { socialImports.push('StoriesCoverflow'); return {}; });
+vi.mock('../lib/supabase', () => { socialImports.push('supabase client'); return {}; });
+
+const ROOT = process.cwd();
+
+// ── 1. Static module graph ──────────────────────────────────────────────────────────────────
+function specifiers(source: string, dynamic = true): string[] {
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const found: string[] = [];
+  const patterns = [/\bfrom\s*['"]([^'"]+)['"]/g, /\bimport\s*['"]([^'"]+)['"]/g];
+  if (dynamic) patterns.push(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g);
+  for (const re of patterns) {
+    for (const match of code.matchAll(re)) found.push(match[1]);
+  }
+  return found;
+}
+
+function resolveLocal(fromFile: string, spec: string): string | null {
+  const base = path.resolve(path.dirname(fromFile), spec.split('?')[0]);
+  for (const candidate of [base, `${base}.ts`, `${base}.tsx`, path.join(base, 'index.ts'), path.join(base, 'index.tsx')]) {
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
+  }
+  return null;
+}
+
+/** Every local file and bare package reachable (statically or via import()) from the entries. */
+function moduleGraph(entries: string[], dynamic = true): { files: Set<string>; packages: Set<string> } {
+  const files = new Set<string>();
+  const packages = new Set<string>();
+  const queue = entries.map((entry) => path.join(ROOT, entry));
+  while (queue.length) {
+    const file = queue.pop()!;
+    if (files.has(file)) continue;
+    files.add(file);
+    if (!/\.(tsx?|mjs|js)$/.test(file)) continue;
+    for (const spec of specifiers(fs.readFileSync(file, 'utf8'), dynamic)) {
+      if (spec.startsWith('.')) {
+        const resolved = resolveLocal(file, spec);
+        expect(resolved, `${path.relative(ROOT, file)} imports unresolvable ${spec}`).not.toBeNull();
+        queue.push(resolved!);
+      } else {
+        packages.add(spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0]);
+      }
+    }
+  }
+  return { files, packages };
+}
+
+const rel = (files: Set<string>) => [...files].map((file) => path.relative(ROOT, file).split(path.sep).join('/')).sort();
+
+describe('module graph isolation', () => {
+  const adsHtml = fs.readFileSync(path.join(ROOT, 'ads.html'), 'utf8');
+  const ads = moduleGraph(['src/ads/entry.tsx', 'src/ads/main.tsx']);
+  const adsFiles = rel(ads.files);
+
+  it('ads.html boots only the Ads entry', () => {
+    const scripts = [...adsHtml.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
+    expect(scripts).toContain('/src/ads/entry.tsx');
+    expect(scripts.filter((src) => src.startsWith('/src/'))).toEqual(['/src/ads/entry.tsx']);
+    expect(adsHtml).not.toMatch(/src\/main\.tsx|index\.css|fonts\.googleapis/);
+  });
+
+  it('reaches only Ads Manager code plus a short list of framework-free shared helpers', () => {
+    const SHARED = new Set([
+      'src/surface.ts',
+      'src/lib/adsDestination.ts',
+      'src/lib/adsHandoff.ts',
+      'src/lib/bootSplash.ts',
+      'src/lib/chunkRecovery.ts',
+      'src/lib/installTextInputSecurity.ts',
+      'src/lib/safeUrl.ts',
+      'src/lib/textSecurity.ts',
+    ]);
+    const outside = adsFiles.filter((file) => !file.startsWith('src/ads/') && !SHARED.has(file));
+    expect(outside).toEqual([]);
+  });
+
+  it('never reaches the social shell, feed, stories, the Supabase client or social CSS', () => {
+    for (const forbidden of [
+      'src/App.tsx', 'src/socialMain.tsx', 'src/components/Navigation.tsx', 'src/components/RedditNavigation.tsx',
+      'src/components/Feed.tsx', 'src/components/Stories.tsx', 'src/components/StoriesCoverflow.tsx',
+      'src/lib/supabase.ts', 'src/lib/AuthContext.tsx', 'src/lib/ThemeContext.tsx', 'src/index.css', 'src/components/ui/surface.css',
+    ]) {
+      expect(adsFiles).not.toContain(forbidden);
+    }
+    for (const pkg of ['@supabase/supabase-js', '@tanstack/react-query', 'motion', 'framer-motion']) {
+      expect(ads.packages.has(pkg), `${pkg} reachable from the Ads entry`).toBe(false);
+    }
+  });
+
+  it('keeps the charting library out of the first Ads chunk (the chart is lazy)', () => {
+    const first = moduleGraph(['src/ads/main.tsx'], false);
+    expect(first.packages.has('recharts')).toBe(false);
+    expect(rel(first.files)).not.toContain('src/ads/pages/OverviewChart.tsx');
+  });
+
+  it('HIMMIH social never reaches Ads Manager code', () => {
+    const social = rel(moduleGraph(['src/socialMain.tsx']).files);
+    expect(social).toContain('src/App.tsx');
+    expect(social).toContain('src/components/Navigation.tsx');
+    expect(social.filter((file) => file.startsWith('src/ads/'))).toEqual([]);
+  });
+
+  it('the host router imports no application module statically', () => {
+    const main = fs.readFileSync(path.join(ROOT, 'src/main.tsx'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const staticImports = [...main.matchAll(/^import\s[^;]*?from\s*['"]([^'"]+)['"]/gm)].map((m) => m[1]);
+    expect(staticImports.sort()).toEqual(['./lib/bootSplash', './lib/chunkRecovery', './lib/installTextInputSecurity', './surface']);
+    expect(main).toContain("import('./socialMain')");
+    expect(main).toContain("import('./ads/main')");
+  });
+});
+
+// ── 2 + 3. Rendering the Ads app at direct URLs ─────────────────────────────────────────────
+const ACCOUNT = '22222222-2222-4222-8222-222222222222';
+const ACCOUNT_SUMMARY = {
+  id: ACCOUNT, name: 'Escola Lisboa', tier: 'business', advertiser_type: 'SCHOOL', verification_level: 'BUSINESS_VERIFIED',
+  status: 'active', role: 'OWNER', currency: 'EUR',
+};
+const RESPONSES: Record<string, unknown> = {
+  ads_bootstrap: {
+    access: {
+      signed_in: true, user_id: 'u1', display_name: 'Ana Costa', is_staff: false, is_ads_admin: false, ads_enabled: true,
+      can_open_manager: true, can_create_account: true, eligible_pages: [],
+    },
+    config: {
+      settings: {},
+      placements: [{ code: 'FEED', label: 'Feed', formats: ['IMAGE'], bookable: true }],
+      contexts: [{ code: 'LANGUAGE_COURSES', label: 'Language courses', high_risk: false }],
+    },
+    accounts: [ACCOUNT_SUMMARY],
+    invitations: [],
+  },
+  ads_account_summary: {
+    account: { ...ACCOUNT_SUMMARY, country_code: 'PT', high_risk: false, business_page: null },
+    role: 'OWNER', permissions: {},
+    ledger: { available_cents: 0, reserved_cents: 0, spent_cents: 0, deposited_cents: 0, spent_this_month_cents: 0 },
+    metrics_30d: null, campaign_counts: {}, pending_verification: false,
+  },
+  ads_account_timeseries: [],
+  ads_list_campaigns: { items: [], limit: 25, offset: 0, total: 0 },
+  ads_billing_overview: {
+    ledger: { available_cents: 0, reserved_cents: 0, spent_cents: 0, deposited_cents: 0, currency: 'EUR' },
+    entries: [], payments: [], limits: { min_deposit_cents: 2000, max_deposit_cents: 1000000 },
+  },
+  ads_report: {
+    totals: { impressions: 0, viewable_impressions: 0, clicks: 0, conversions: 0, spend_cents: 0 }, rows: [], series: [],
+  },
+};
+
+const PAGE_HEADINGS: Record<string, string> = { '/': 'Overview', '/campaigns': 'Campaigns', '/billing': 'Billing', '/reports': 'Reports' };
+
+let root: Root | null = null;
+let container: HTMLDivElement | null = null;
+
+beforeAll(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith('/api/ads/session')) return Response.json({ authenticated: true, user_id: 'u1', csrf_token: 'csrf' });
+    const name = decodeURIComponent(url.split('/api/ads/rpc/')[1] ?? '');
+    return Response.json({ data: RESPONSES[name] ?? null });
+  }));
+});
+
+afterEach(() => {
+  act(() => root?.unmount());
+  container?.remove();
+  root = null;
+  container = null;
+});
+
+describe.each(Object.keys(PAGE_HEADINGS))('direct load of ads.immitrip.com%s', (route) => {
+  it('renders the Ads Manager shell and no social shell', async () => {
+    const { AdsApp } = await import('./AdsApp');
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root!.render(createElement(MemoryRouter, { initialEntries: [route] }, createElement(AdsApp)));
+    });
+    await vi.waitFor(() => {
+      expect(container!.querySelector('h1')?.textContent).toBe(PAGE_HEADINGS[route]);
+    }, { timeout: 5000 });
+
+    // The Ads shell and its navigation.
+    const shell = container!.querySelector('[data-testid="ads-manager-shell"]');
+    expect(shell).not.toBeNull();
+    const navLabels = [...container!.querySelectorAll('nav[aria-label]')].map((nav) => nav.getAttribute('aria-label'));
+    expect(navLabels).toContain('Ads Manager');
+    for (const label of ['Overview', 'Campaigns', 'Ad sets', 'Ads', 'Creatives', 'Audiences', 'Reports', 'Billing', 'Team', 'Verification', 'Settings', 'Help']) {
+      expect(container!.querySelector(`aside a[href]`) && [...container!.querySelectorAll('aside a')].some((a) => a.textContent === label), label).toBe(true);
+    }
+    // Staff-only administration is not offered to an advertiser.
+    expect([...container!.querySelectorAll('a')].some((a) => a.getAttribute('href') === '/admin')).toBe(false);
+
+    // Nothing of HIMMIH's social shell: no social modules were imported…
+    expect(socialImports).toEqual([]);
+    // …and none of its surfaces are in the DOM: sidebar, stories, feed, news rail, social search,
+    // jobs and accommodation rails all link into HIMMIH routes that do not exist on this host.
+    const hrefs = [...container!.querySelectorAll('a[href]')].map((a) => a.getAttribute('href') ?? '');
+    for (const social of ['/feed', '/stories', '/news', '/search', '/jobs', '/accommodation', '/tourism', '/marketplace', '/messages', '/profile', '/shorts']) {
+      expect(hrefs.some((href) => href === social || href.startsWith(`${social}/`) || href.startsWith(`${social}?`)), social).toBe(false);
+    }
+    const text = container!.textContent ?? '';
+    expect(text).not.toMatch(/Pesquisar no HIMMIH|Search on HIMMIH|Buscar en HIMMIH|Rechercher sur HIMMIH|Search HIMMIH(?! Ads)|Stories|Empregos|Alojamento|Marketplace|Notícias/);
+    // The top-bar search is Ads search (campaigns, creatives, pages), never HIMMIH's social search.
+    const headerSearch = [...container!.querySelectorAll('header input')];
+    expect(headerSearch.map((input) => input.getAttribute('placeholder'))).toEqual(['Search campaigns, creatives, pages']);
+    for (const input of container!.querySelectorAll('input')) expect(input.getAttribute('placeholder') ?? '').not.toMatch(/HIMMIH/);
+  });
+});

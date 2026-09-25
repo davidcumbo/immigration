@@ -1,50 +1,93 @@
 /*
- * HIMMIH Ads surface. Same brand tokens as HIMMIH (AGENTS.md): Twitter/X blue accent,
- * flat slate-black backgrounds, crisp white and slate gray text, no yellow, no red, no
- * gradients or glows. Unlike the editorial social feed it uses a neutral sans-serif and
- * tabular figures, because this surface is mostly numbers and tables.
+ * HIMMIH Ads Manager — its own stylesheet and its own Tailwind build (scanned only from src/ads).
+ * HIMMIH's social index.css (editorial serif, feed surfaces, global form rules) never loads on
+ * the Ads host.
+ *
+ * Brand (AGENTS.md): Twitter/X blue accent (#1d9bf0 / #1a8cd8) with black, bold text on it;
+ * flat slate-black surfaces (#1a1a1b / #272729) and white / slate-gray text in dark mode.
+ * No yellow, no red, no gradients, no glows. Status is carried by text and shape, never by
+ * colour alone. Light mode uses the same accent on neutral surfaces.
  */
-.ads-root {
+@import "tailwindcss" source(none);
+@source "./";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Semantic tokens -> utilities: bg-ads-surface, text-ads-muted, border-ads-border, … */
+@theme inline {
+  --color-ads-bg: var(--ads-bg);
+  --color-ads-sidebar: var(--ads-sidebar);
+  --color-ads-surface: var(--ads-surface);
+  --color-ads-surface-2: var(--ads-surface-2);
+  --color-ads-hover: var(--ads-hover);
+  --color-ads-border: var(--ads-border);
+  --color-ads-border-strong: var(--ads-border-strong);
+  --color-ads-text: var(--ads-text);
+  --color-ads-text-2: var(--ads-text-2);
+  --color-ads-muted: var(--ads-muted);
+  --color-ads-accent: var(--ads-accent);
+  --color-ads-accent-hover: var(--ads-accent-hover);
+  --color-ads-accent-text: var(--ads-accent-text);
+  --color-ads-accent-soft: var(--ads-accent-soft);
+  --font-ads: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+:root,
+[data-theme="dark"] {
   --ads-bg: #1a1a1b;
+  --ads-sidebar: #1a1a1b;
   --ads-surface: #272729;
   --ads-surface-2: #202021;
+  --ads-hover: #2f2f31;
   --ads-border: #343536;
+  --ads-border-strong: #4a4b4d;
   --ads-text: #ffffff;
   --ads-text-2: #d7dadc;
   --ads-muted: #818384;
   --ads-accent: #1d9bf0;
   --ads-accent-hover: #1a8cd8;
-  /* HIMMIH's base layer paints every text field with var(--color-input) !important and
-     focus rings with var(--color-accent); pointing those tokens at the Ads palette is how
-     Ads styles its fields without fighting (or weakening) the platform rule. */
-  --color-input: var(--ads-surface-2);
-  --color-foreground: var(--ads-text);
-  --color-accent: var(--ads-accent);
+  --ads-accent-text: #1d9bf0;
+  --ads-accent-soft: rgba(29, 155, 240, 0.14);
+  --ads-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --ads-bg: #f3f4f6;
+  --ads-sidebar: #ffffff;
+  --ads-surface: #ffffff;
+  --ads-surface-2: #f7f8fa;
+  --ads-hover: #eef0f3;
+  --ads-border: #dfe2e6;
+  --ads-border-strong: #c3c8ce;
+  --ads-text: #0f1419;
+  --ads-text-2: #353c44;
+  --ads-muted: #5c6670;
+  --ads-accent: #1d9bf0;
+  --ads-accent-hover: #1a8cd8;
+  /* #1d9bf0 is too light for small text on white; links/labels use a deeper shade of it. */
+  --ads-accent-text: #0a6aad;
+  --ads-accent-soft: rgba(29, 155, 240, 0.12);
+  --ads-shadow: 0 8px 28px rgba(15, 20, 25, 0.12);
+  color-scheme: light;
+}
+
+html,
+body {
+  background: var(--ads-bg);
+}
+
+.ads-root {
   min-height: 100vh;
   background: var(--ads-bg);
   color: var(--ads-text);
-  --ads-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  font-family: var(--ads-font);
+  font-family: var(--font-ads);
+  font-size: 14px;
+  line-height: 1.45;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
 
-/*
- * HIMMIH's own type rules pin the editorial serif with !important on headings and controls
- * (src/index.css). Ads is a data surface, so it opts out explicitly and only inside .ads-root.
- */
-#root .ads-root,
-#root .ads-root * {
-  font-family: var(--ads-font) !important;
-}
-#root .ads-root :where(h1, h2, h3) {
-  letter-spacing: -0.01em;
-}
-
-/*
- * Component classes live in the `components` cascade layer (declared by Tailwind in
- * index.css), so Tailwind utilities on the same element — widths, paddings — still win.
- */
 @layer components {
   .ads-root :focus-visible {
     outline: 2px solid var(--ads-accent);
@@ -54,41 +97,58 @@
   .ads-card {
     background: var(--ads-surface);
     border: 1px solid var(--ads-border);
-    border-radius: 12px;
+    border-radius: 10px;
+    /* As a grid/flex item a card must shrink to its track; wide tables scroll inside it. */
+    min-width: 0;
   }
 
   .ads-btn-primary {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    border-radius: 9999px;
+    gap: 0.4rem;
+    height: 2.25rem;
+    border-radius: 8px;
     background: var(--ads-accent);
     color: #000000;
     font-weight: 800;
-    padding: 0.55rem 1.1rem;
-    font-size: 0.9rem;
+    padding: 0 0.9rem;
+    font-size: 0.8125rem;
+    white-space: nowrap;
     transition: background-color 120ms ease;
   }
   .ads-btn-primary:hover:not(:disabled) { background: var(--ads-accent-hover); }
-  .ads-btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+  .ads-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
   .ads-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    border-radius: 9999px;
+    gap: 0.4rem;
+    height: 2.25rem;
+    border-radius: 8px;
     border: 1px solid var(--ads-border);
+    background: var(--ads-surface);
     color: var(--ads-text);
-    font-weight: 700;
-    padding: 0.5rem 1rem;
-    font-size: 0.875rem;
-    background: transparent;
+    font-weight: 600;
+    padding: 0 0.8rem;
+    font-size: 0.8125rem;
+    white-space: nowrap;
     transition: border-color 120ms ease, background-color 120ms ease;
   }
-  .ads-btn:hover:not(:disabled) { border-color: var(--ads-muted); background: var(--ads-surface-2); }
-  .ads-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .ads-btn:hover:not(:disabled) { background: var(--ads-hover); border-color: var(--ads-border-strong); }
+  .ads-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .ads-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 8px;
+    color: var(--ads-text-2);
+  }
+  .ads-icon-btn:hover { background: var(--ads-hover); color: var(--ads-text); }
 
   .ads-input,
   .ads-select,
@@ -98,94 +158,174 @@
     border: 1px solid var(--ads-border);
     border-radius: 8px;
     color: var(--ads-text);
-    padding: 0.55rem 0.75rem;
-    font-size: 0.9rem;
+    padding: 0 0.7rem;
+    height: 2.25rem;
+    font-size: 0.8125rem;
   }
+  .ads-textarea { height: auto; padding: 0.5rem 0.7rem; }
+  .ads-select { padding-right: 2rem; }
   .ads-input:focus,
   .ads-select:focus,
-  .ads-textarea:focus { border-color: var(--ads-accent); outline: none; }
+  .ads-textarea:focus { border-color: var(--ads-accent); outline: none; box-shadow: 0 0 0 1px var(--ads-accent); }
   .ads-input::placeholder,
   .ads-textarea::placeholder { color: var(--ads-muted); }
+  .ads-input:disabled, .ads-select:disabled { opacity: 0.6; }
 
   .ads-label {
     display: block;
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     font-weight: 700;
     color: var(--ads-text-2);
-    margin-bottom: 0.35rem;
+    margin-bottom: 0.3rem;
   }
+  .ads-hint { font-size: 0.75rem; color: var(--ads-muted); margin-top: 0.3rem; }
 
-  .ads-hint { font-size: 0.78rem; color: var(--ads-muted); margin-top: 0.3rem; }
-
-  .ads-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-  .ads-table th {
+  .ads-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+  .ads-table thead th {
+    position: sticky;
+    top: 0;
+    background: var(--ads-surface);
     text-align: left;
     font-weight: 700;
     color: var(--ads-muted);
-    font-size: 0.75rem;
+    font-size: 0.6875rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    padding: 0.6rem 0.75rem;
+    padding: 0.55rem 0.75rem;
     border-bottom: 1px solid var(--ads-border);
     white-space: nowrap;
   }
-  .ads-table td { padding: 0.7rem 0.75rem; border-bottom: 1px solid var(--ads-border); color: var(--ads-text-2); vertical-align: middle; }
-  .ads-table tr:last-child td { border-bottom: none; }
-  .ads-table td.num, .ads-table th.num { text-align: right; }
+  .ads-table td {
+    padding: 0.55rem 0.75rem;
+    border-bottom: 1px solid var(--ads-border);
+    color: var(--ads-text-2);
+    vertical-align: middle;
+    height: 2.75rem;
+  }
+  .ads-table tbody tr:last-child td { border-bottom: none; }
+  .ads-table tbody tr:hover td { background: var(--ads-hover); }
+  .ads-table tr[aria-selected="true"] td { background: var(--ads-accent-soft); }
+  .ads-table .num { text-align: right; white-space: nowrap; }
+
+  .ads-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: inherit;
+    font: inherit;
+    text-transform: inherit;
+    letter-spacing: inherit;
+  }
+  .ads-sort:hover { color: var(--ads-text); }
 
   .ads-choice {
     border: 1px solid var(--ads-border);
     border-radius: 10px;
-    padding: 0.85rem 1rem;
+    padding: 0.75rem 0.9rem;
     text-align: left;
-    background: var(--ads-surface-2);
-    transition: border-color 120ms ease;
+    background: var(--ads-surface);
+    transition: border-color 120ms ease, background-color 120ms ease;
   }
-  .ads-choice:hover:not(:disabled) { border-color: var(--ads-muted); }
+  .ads-choice:hover:not(:disabled) { border-color: var(--ads-border-strong); background: var(--ads-hover); }
   .ads-choice[aria-pressed="true"],
-  .ads-choice[aria-checked="true"] { border-color: var(--ads-accent); box-shadow: inset 0 0 0 1px var(--ads-accent); }
-  .ads-choice:disabled { opacity: 0.5; cursor: not-allowed; }
+  .ads-choice[aria-checked="true"] { border-color: var(--ads-accent); box-shadow: inset 0 0 0 1px var(--ads-accent); background: var(--ads-accent-soft); }
+  .ads-choice:disabled { opacity: 0.55; cursor: not-allowed; }
 
   .ads-chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.3rem;
     border-radius: 9999px;
     border: 1px solid var(--ads-border);
-    padding: 0.3rem 0.75rem;
-    font-size: 0.8rem;
-    font-weight: 700;
+    padding: 0.2rem 0.65rem;
+    font-size: 0.75rem;
+    font-weight: 600;
     color: var(--ads-text-2);
+    background: var(--ads-surface);
   }
   .ads-chip[aria-pressed="true"] { background: var(--ads-accent); border-color: var(--ads-accent); color: #000000; font-weight: 800; }
+
+  .ads-segmented {
+    display: inline-flex;
+    padding: 2px;
+    gap: 2px;
+    border: 1px solid var(--ads-border);
+    border-radius: 8px;
+    background: var(--ads-surface-2);
+  }
+  .ads-segmented > button {
+    height: 1.9rem;
+    padding: 0 0.7rem;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--ads-muted);
+  }
+  .ads-segmented > button[aria-pressed="true"] { background: var(--ads-surface); color: var(--ads-text); box-shadow: 0 0 0 1px var(--ads-border); }
 
   .ads-nav-link {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.55rem 0.75rem;
+    gap: 0.7rem;
+    height: 2.25rem;
+    padding: 0 0.7rem;
     border-radius: 8px;
     color: var(--ads-text-2);
     font-weight: 600;
-    font-size: 0.9rem;
+    font-size: 0.8125rem;
+    white-space: nowrap;
   }
-  .ads-nav-link:hover { background: var(--ads-surface); color: var(--ads-text); }
-  .ads-nav-link.active { background: var(--ads-surface); color: var(--ads-text); box-shadow: inset 3px 0 0 var(--ads-accent); }
+  .ads-nav-link:hover { background: var(--ads-hover); color: var(--ads-text); }
+  .ads-nav-link.active { background: var(--ads-accent-soft); color: var(--ads-text); box-shadow: inset 3px 0 0 var(--ads-accent); }
 
   .ads-tab {
-    padding: 0.5rem 0.25rem;
+    height: 2.25rem;
+    padding: 0 0.15rem;
     font-weight: 700;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     color: var(--ads-muted);
     border-bottom: 2px solid transparent;
     white-space: nowrap;
   }
+  .ads-tab:hover { color: var(--ads-text); }
   .ads-tab[aria-selected="true"] { color: var(--ads-text); border-bottom-color: var(--ads-accent); }
+
+  .ads-popover {
+    background: var(--ads-surface);
+    border: 1px solid var(--ads-border);
+    border-radius: 10px;
+    box-shadow: var(--ads-shadow);
+  }
+  .ads-menu-item {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.8125rem;
+    color: var(--ads-text-2);
+    text-align: left;
+  }
+  .ads-menu-item:hover, .ads-menu-item:focus-visible, .ads-menu-item[data-active="true"] { background: var(--ads-hover); color: var(--ads-text); }
 
   .ads-progress { height: 6px; border-radius: 9999px; background: var(--ads-surface-2); overflow: hidden; }
   .ads-progress > span { display: block; height: 100%; background: var(--ads-accent); }
+  .ads-progress-indeterminate > span { width: 40%; animation: ads-indeterminate 1.2s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .ads-progress-indeterminate > span { animation: none; width: 100%; opacity: 0.6; } }
+
+  .ads-checkbox {
+    width: 1rem;
+    height: 1rem;
+    accent-color: var(--ads-accent);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ads-root * { transition: none !important; animation: none !important; }
+}
+
+@keyframes ads-indeterminate {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
 }
