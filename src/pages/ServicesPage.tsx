@@ -41,8 +41,8 @@ export function ServicesPage() {
           backTo="/"
           icon={<Briefcase className="text-accent shrink-0" size={28} />}
           title={t('availableServices') || 'Serviços Disponíveis'}
-          subtitle={t('bookProfessionalServices') || 'Reserva serviços profissionais verificados pela nossa rede de especialistas.'}
         />
+        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('bookProfessionalServices') || 'Reserva serviços profissionais verificados pela nossa rede de especialistas.'}</p>
 
         <PageFilterBar
           searchValue={searchTerm}

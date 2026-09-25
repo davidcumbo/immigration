@@ -178,8 +178,8 @@ export function TurismoJourneyDetailPage() {
           backTo="/turismo"
           icon={<Route size={25} className="text-accent" />}
           title={t('interactiveJourney')}
-          subtitle={t('journeyDetailSubtitle')}
         />
+        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('journeyDetailSubtitle')}</p>
 
         <main className="space-y-5 pt-4 md:pt-0">
           {error && data && (

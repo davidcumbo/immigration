@@ -173,8 +173,8 @@ export function MyReservationsPage() {
             onBack={() => navigate(-1)}
             icon={<Calendar className="text-accent shrink-0" size={28} />}
             title={t('bookings')}
-            subtitle={t('manageYourBookings')}
           />
+          <p className="text-sm font-semibold text-muted-foreground mb-6">{t('manageYourBookings')}</p>
 
           <PageFilterBar
             searchValue={searchTerm}

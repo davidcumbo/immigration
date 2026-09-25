@@ -91,10 +91,10 @@ export function AdDetailPage() {
         <PageHeader
           icon={<Megaphone className="shrink-0 text-accent" size={28} />}
           title={t('sponsored')}
-          subtitle={t('adDetailSubtitle')}
           onBack={() => navigate(-1)}
           showOnMobile
         />
+        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('adDetailSubtitle')}</p>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="space-y-6 lg:col-span-8">

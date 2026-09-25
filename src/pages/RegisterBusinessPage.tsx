@@ -232,13 +232,10 @@ export function RegisterBusinessPage() {
           backTo="/specialists"
           icon={<Briefcase className="text-accent shrink-0" size={28} />}
           title={t('registerAsSpecialist')}
-          subtitle={
-            <>
-              <span>{t('registerBusinessDesc')}</span>
-              <span className="shrink-0 text-accent font-bold">• {step}/4</span>
-            </>
-          }
         />
+        {/* No subtitle in the bar. The step count is dropped here too — same reason as
+            CreateEventPage, it's the progress nav two lines down. */}
+        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('registerBusinessDesc')}</p>
 
         {/* Progress navigation */}
         <div className="mb-5 rounded-sm border border-border bg-surface px-3 py-4 sm:px-6">

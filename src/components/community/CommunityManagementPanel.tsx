@@ -128,8 +128,8 @@ export function CommunityManagementPanel({
           backTo="/"
           icon={<Users2 className="text-accent shrink-0" size={28} />}
           title={t('communityManagement')}
-          subtitle={<span className="inline-block h-4 w-40 animate-pulse rounded-sm bg-surface-2" />}
         />
+        <div className="mb-6 h-4 w-40 animate-pulse rounded-sm bg-surface-2" />
         {skeleton}
       </div>
     );
@@ -235,19 +235,16 @@ export function CommunityManagementPanel({
           backTo="/"
           icon={<Users2 className="text-accent shrink-0" size={28} />}
           title={t('communityManagement')}
-          subtitle={
-            <>
-              <span>{t('cmViewingAs')}: {roleLabel}</span>
-              {scopeLabel && (
-                <>
-                  <span aria-hidden="true" className="text-accent">•</span>
-                  <span>{scopeLabel}</span>
-                </>
-              )}
-            </>
-          }
           right={<div className="flex flex-wrap items-center gap-2">{countrySelector}</div>}
         />
+      )}
+      {/* Same role/scope line as the embedded branch above — the reference bar carries no
+          subtitle, so this is page content either way, not header chrome. */}
+      {!embedded && (roleLabel || scopeLabel) && (
+        <p className="mb-6 text-xs font-semibold text-muted-foreground">
+          {t('cmViewingAs')}: {roleLabel}
+          {scopeLabel && <> <span aria-hidden="true" className="text-accent">•</span> {scopeLabel}</>}
+        </p>
       )}
 
       <nav

@@ -300,8 +300,8 @@ export function CreditsPage() {
           backTo="/"
           icon={<Zap className="text-accent shrink-0" size={28} />}
           title={t('aiCredits')}
-          subtitle={t('creditsPageSubtitle')}
         />
+        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('creditsPageSubtitle')}</p>
 
         {(isLow || isPlanEndingSoon) && (
           <div className="flex items-center gap-3 p-4 bg-surface-2 border border-border rounded-sm mb-8">

@@ -134,7 +134,6 @@ export function NotificationsPage() {
           onBack={() => navigate(-1)}
           icon={<Bell className="shrink-0 text-accent" size={28} />}
           title={t('notifications')}
-          subtitle={t('notificationsSubtitle')}
           className="mx-4 sm:mx-6"
           suppressMobileRightContainer
           right={<FilterDialog title={labels.filter} triggerLabel={labels.filter} triggerClassName="ml-auto">
@@ -142,6 +141,8 @@ export function NotificationsPage() {
             {notifications.length > 0 && <button type="button" onClick={clearAll} className="flex items-center gap-2 rounded-sm border border-border bg-background px-4 py-3 text-left text-sm font-semibold text-muted-foreground transition-colors hover:border-accent/50 hover:text-foreground"><Trash2 size={17} />{labels.clear}</button>}
           </FilterDialog>}
         />
+        {/* Same horizontal inset as the bar above — it's page content, not header chrome. */}
+        <p className="mx-4 sm:mx-6 text-sm font-semibold text-muted-foreground mb-6">{t('notificationsSubtitle')}</p>
 
         {loading ? <div className="space-y-3 px-4 pt-7 sm:px-6" aria-busy="true"><CardSkeleton /><CardSkeleton /><CardSkeleton /></div> : visibleCount === 0 ? <div className="px-6 py-24 text-center">
           <div className="mx-auto mb-5 grid size-16 place-items-center rounded-full bg-surface-2 text-muted-foreground"><Bell size={30} /></div>

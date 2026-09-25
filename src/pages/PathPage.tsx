@@ -138,9 +138,11 @@ export function PathPage() {
         <PageHeader
           icon={<Compass className="text-accent shrink-0" size={28} />}
           title={title}
-          subtitle={t('pathsBasedOnActivity') || 'Com base na tua atividade recente'}
           backTo="/"
         />
+        <p className="text-sm font-semibold text-muted-foreground mb-1">
+          {t('pathsBasedOnActivity') || 'Com base na tua atividade recente'}
+        </p>
 
         {description && (
           <p className="text-sm font-semibold text-muted-foreground leading-relaxed mb-8">

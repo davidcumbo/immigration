@@ -78,8 +78,8 @@ export function ScholarshipsPage() {
           backTo="/"
           icon={<GraduationCap className="text-accent shrink-0" size={28} />}
           title={t('globalScholarships')}
-          subtitle={t('fundingEducationDesc')}
         />
+        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('fundingEducationDesc')}</p>
 
         <PageFilterBar
           label={t('filters') || 'Filtrar por:'}

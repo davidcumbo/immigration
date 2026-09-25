@@ -227,7 +227,6 @@ export function Dashboard() {
           showOnMobile
           backTo="/"
           title="Dashboard"
-          subtitle={t('manageJourney')}
           right={
             <>
               <button type="button" onClick={() => navigate('/settings')} className="ui-pill">
@@ -239,6 +238,7 @@ export function Dashboard() {
             </>
           }
         />
+        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('manageJourney')}</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 max-w-6xl mx-auto text-left">

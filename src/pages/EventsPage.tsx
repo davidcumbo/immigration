@@ -80,7 +80,6 @@ export function EventsPage() {
         backTo="/"
         icon={<Calendar className="text-accent shrink-0" size={28} />}
         title={t('events')}
-        subtitle={t('inPersonCommunity')}
         right={canCreate && (
           <button
             onClick={() => navigate('/eventos/criar')}
@@ -90,6 +89,7 @@ export function EventsPage() {
           </button>
         )}
       />
+      <p className="text-sm font-semibold text-muted-foreground mb-6">{t('inPersonCommunity')}</p>
 
       <PageFilterBar
         label={t('filters') || 'Filtrar por:'}

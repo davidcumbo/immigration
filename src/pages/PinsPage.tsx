@@ -26,8 +26,8 @@ export function PinsPage() {
           backTo="/"
           icon={<MapPinned className="text-accent shrink-0" size={28} />}
           title={t('pinsPageTitle')}
-          subtitle={t('pinsPageSubtitle')}
         />
+        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('pinsPageSubtitle')}</p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-1">
           <button

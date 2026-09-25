@@ -76,8 +76,8 @@ export function EmigrationProcessPage() {
           backTo="/"
           icon={<Plane className="text-accent shrink-0" size={28} />}
           title={t('emigrationProcess')}
-          subtitle={t('roadmapRelocation')}
         />
+        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('roadmapRelocation')}</p>
       </div>
 
       <div className="max-w-4xl mx-auto">

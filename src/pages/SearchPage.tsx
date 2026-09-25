@@ -359,8 +359,8 @@ export function SearchPage() {
           backTo="/"
           icon={<SearchIcon className="text-accent shrink-0" size={28} />}
           title={t('search')}
-          subtitle={t('searchEverythingDesc')}
         />
+        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('searchEverythingDesc')}</p>
       </div>
 
       <div className="bg-background border-b border-border z-40">

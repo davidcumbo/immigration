@@ -125,8 +125,8 @@ export function SpecialistsPage() {
           backTo="/"
           icon={<Star className="text-accent shrink-0" size={28} />}
           title={t('internationalSpecialists')}
-          subtitle={t('specialistsSubtitle')}
         />
+        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('specialistsSubtitle')}</p>
 
         <PageFilterBar
           label={t('filters') || 'Filtrar por:'}

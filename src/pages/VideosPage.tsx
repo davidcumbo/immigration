@@ -30,8 +30,8 @@ export function VideosPage() {
         <PageHeader
           backTo="/"
           title={t('shorts') || 'Shorts'}
-          subtitle={t('shortsGridPageDesc') || 'Os Shorts da comunidade num só lugar'}
         />
+        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('shortsGridPageDesc') || 'Os Shorts da comunidade num só lugar'}</p>
 
         <ShortsBrowseGrid
           enabled={Boolean(session)}

@@ -56,7 +56,6 @@ export function WalletPage() {
         <PageHeader
           icon={<Wallet className="text-accent shrink-0" size={28} />}
           title={t('yourDigitalWallet') || 'Carteira digital'}
-          subtitle={t('walletPageSubtitle') || undefined}
           backTo="/"
           showOnMobile
           right={
@@ -66,6 +65,7 @@ export function WalletPage() {
             </HubButton>
           }
         />
+        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('walletPageSubtitle')}</p>
 
         {isError ? (
           <EmptyState

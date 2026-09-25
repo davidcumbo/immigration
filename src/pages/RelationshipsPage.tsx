@@ -411,10 +411,13 @@ export function RelationshipsPage() {
           backTo="/"
           icon={<Heart className="text-accent shrink-0 animate-pulse" size={28} />}
           title={language === 'pt' ? 'Amores e Amizades Transfronteiriças' : 'Cross-Border Love & Friendships'}
-          subtitle={language === 'pt'
+        />
+        {/* The reference bar carries no subtitle; the description is page content instead. */}
+        <p className="text-sm font-semibold text-muted-foreground mb-6">
+          {language === 'pt'
             ? 'Conecte-se com expatriados, imigrantes e compatriotas. Encontre um amor em terras distantes ou grandes amigos!'
             : 'Connect with expats, immigrants, and compatriots. Find romance abroad or great friends!'}
-        />
+        </p>
       </div>
 
       <div className="max-w-7xl mx-auto px-1 sm:px-4">

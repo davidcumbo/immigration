@@ -191,8 +191,9 @@ export function CreateEventPage() {
           backTo="/eventos"
           icon={<Calendar className="text-accent shrink-0" size={28} />}
           title={t('createEvent')}
-          subtitle={<span className="text-accent font-bold">{step}/4</span>}
         />
+        {/* No subtitle in the bar — the step count is already the progress rail right below,
+            drawing it a second time here would just repeat it. */}
 
         <div className="mb-10 max-w-md mx-auto">
           <div className="flex items-center justify-between relative">

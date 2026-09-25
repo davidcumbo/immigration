@@ -142,8 +142,8 @@ export function SettingsPage() {
           backTo="/"
           icon={<Settings className="text-accent shrink-0" size={28} />}
           title={t('accountSettings')}
-          subtitle={t('manageAccountSettings')}
         />
+        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('manageAccountSettings')}</p>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Sidebar Navigation */}
           <aside className="lg:col-span-3">

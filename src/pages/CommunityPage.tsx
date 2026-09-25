@@ -91,13 +91,13 @@ export function CommunityPage() {
         backTo="/"
         icon={<Users className="text-accent shrink-0" size={28} />}
         title={t('exploreCommunities')}
-        subtitle={t('connectPeopleDesc')}
         right={isAdmin && (
           <button className="px-8 py-4 bg-cta text-cta-foreground border border-cta font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3">
             <PlusCircle size={18} /> {t('createNewGroup')}
           </button>
         )}
       />
+      <p className="text-sm font-semibold text-muted-foreground mb-6">{t('connectPeopleDesc')}</p>
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-20">

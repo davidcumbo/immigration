@@ -154,13 +154,11 @@ export default function MyGroups() {
           backTo="/"
           icon={<Users className="text-accent shrink-0" size={28} />}
           title={t('myGroups')}
-          subtitle={
-            <>
-              <span>{groups?.length || 0} {t('groupsJoined')}</span>
-              <span className="text-accent font-bold">• {pinnedIds.length}/4 {t('pinnedUpper')}</span>
-            </>
-          }
         />
+        <p className="mb-6 flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+          <span>{groups?.length || 0} {t('groupsJoined')}</span>
+          <span className="text-accent font-bold">• {pinnedIds.length}/4 {t('pinnedUpper')}</span>
+        </p>
 
         {/* Notice alert when exceeding max pin limit */}
         <AnimatePresence>

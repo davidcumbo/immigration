@@ -285,7 +285,6 @@ export function CountriesPage() {
           backTo="/"
           icon={<Globe className="text-accent shrink-0" size={28} />}
           title={t('destinationCountries')}
-          subtitle={t('exploreDestinations')}
           right={
             <button
               onClick={() => setSortByPopularity(!sortByPopularity)}
@@ -301,6 +300,7 @@ export function CountriesPage() {
             </button>
           }
         />
+        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('exploreDestinations')}</p>
 
         <PageFilterBar
           label={t('filters') || 'Filtrar por:'}

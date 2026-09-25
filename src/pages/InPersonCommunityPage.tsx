@@ -144,7 +144,7 @@ export function InPersonCommunityPage() {
   if (isLoading) {
     return (
       <div className="mx-auto min-h-screen max-w-5xl px-4 pb-24 sm:px-6 lg:px-8">
-        <PageHeader onBack={() => navigate(-1)} icon={<Users size={28} className="text-accent" />} title={t('inPersonCommunity')} subtitle={t('communityPresenceSummary')} />
+        <PageHeader onBack={() => navigate(-1)} icon={<Users size={28} className="text-accent" />} title={t('inPersonCommunity')} />
         <div className="space-y-4">
           <Skeleton className="h-36 rounded-sm" />
           <Skeleton className="h-80 rounded-sm" />
@@ -220,8 +220,8 @@ export function InPersonCommunityPage() {
         onBack={() => navigate(-1)}
         icon={<Users size={28} className="text-accent shrink-0" />}
         title={t('inPersonCommunity')}
-        subtitle={t('communityPresenceSummary')}
       />
+      <p className="text-sm font-semibold text-muted-foreground mb-6">{t('communityPresenceSummary')}</p>
 
       <nav className="mb-6 overflow-hidden rounded-sm border border-border bg-surface" aria-label={t('communityList')}>
         <div className="border-b border-border px-4 py-3 sm:px-5">
