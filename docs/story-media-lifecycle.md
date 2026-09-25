@@ -103,6 +103,39 @@ all remaining column types to prove no array or other type held one. Four column
 `publicity_screens.media_url`, `turismo_posts.media_url`, `turismo_journey_steps.media_url`,
 `turismo_journeys.media_url`. The script's header carries the SQL.
 
+## The second ephemeral prefix: group chat photos
+
+Added 2026-09-25, on the same reasoning and the same mechanism.
+
+Group chat photos are kept for **30 days**; the conversation itself is kept for **a year**.
+Those are two different clocks on purpose, and only one of them can be a lifecycle rule:
+
+| What | How long | Enforced by |
+| --- | --- | --- |
+| A photo posted in a group | 30 days from upload | R2 rule `expire-group-images` on `group-images/` |
+| A group topic and its messages | 1 year from creation | `group_topics.expires_at` + pg_cron `delete-expired-topics`, cascading through `messages.topic_id` |
+
+```sh
+npx wrangler r2 bucket lifecycle add immigration-media "expire-group-images" "group-images/" \
+  --expire-days 30 --abort-multipart-days 1
+```
+
+New photos go to `group-images/`; the old `message-images/` prefix stays readable and
+carries **no** rule, so photos already posted there are not retroactively deleted.
+
+**The message outlives its own photo, by design.** After 30 days the row still says
+`type='image'` with a `media_url` that now 404s, so `ChatImage` in ChatGroupPage renders
+an "expired" placeholder on error rather than the browser's broken-image glyph.
+`src/pages/groupMediaRetention.test.ts` guards the join between the code and both rules —
+neither fails loudly on its own if the code drifts away from it.
+
+**Why not a lifecycle rule for the topics too, or a cron for the photos?** A rule expires
+by object age, which is exactly what "a photo lasts 30 days" means, and nothing else needs
+to know. The topic's year is a database fact about a row, and R2 cannot read rows — while
+Postgres, which can, cannot reach the bucket. Each clock is enforced where its own
+information lives. Direct-message photos (`chat_images/`) have no retention at all and
+must never be given this rule: those conversations do not expire.
+
 ## Video stories
 
 Video stories reuse the Shorts media pipeline rather than a second copy of it — see

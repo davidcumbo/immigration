@@ -344,17 +344,22 @@ const ALLOWED_UPLOAD_TYPES = [
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ];
-// `stories` is the one EPHEMERAL prefix in this bucket. Story media used to be written
-// under `publicity-screens/` alongside the permanent publicity and journey uploads, which
-// is why nothing could ever clean it up: `turismo_posts` rows are deleted 48h after they
-// expire (pg_cron `delete-expired-turism-post`), the row's media_url dies with it, and the
-// R2 object was left behind — 94 orphans / ~120 MB before this was split out. Giving story
-// media a prefix of its own is what lets an R2 lifecycle rule expire it wholesale without
-// touching anything that is supposed to live forever. See docs/story-media-lifecycle.md.
+// `stories` and `group-images` are the EPHEMERAL prefixes in this bucket; everything else
+// is meant to live forever. Story media used to be written under `publicity-screens/`
+// alongside the permanent publicity and journey uploads, which is why nothing could ever
+// clean it up: `turismo_posts` rows are deleted 48h after they expire (pg_cron
+// `delete-expired-turism-post`), the row's media_url dies with it, and the R2 object was
+// left behind — 94 orphans / ~120 MB before this was split out. A prefix of its own is
+// what lets an R2 lifecycle rule expire a class of media wholesale without touching
+// anything else, and it is the only mechanism that works when the deletion is decided by
+// Postgres, which cannot reach the bucket. See docs/story-media-lifecycle.md for both.
+//
+// `message-images` is the group chat's OLD prefix, kept readable for photos already posted
+// there; new group photos go to `group-images`, which carries the 30-day rule.
 const ALLOWED_UPLOAD_BUCKETS = new Set([
   "avatars", "publicity-screens", "journey", "chat_images", "market", "publicity",
   "accommodation-photos", "message-images", "audios", "business_profile_images",
-  "stories",
+  "stories", "group-images",
 ]);
 
 function hasPrefix(bytes: Uint8Array, prefix: number[]): boolean {

@@ -2014,6 +2014,7 @@ const pt: Record<string, string> = {
   "searchMessagesInTopicPlaceholder": "Pesquisar mensagens neste tema...",
   "clearSearch": "Limpar pesquisa",
   "mediaAlt": "Média",
+  "groupImageExpired": "Imagem expirada",
   "cancelReply": "Cancelar resposta",
   "previewAlt": "Pré-visualização",
   "resume": "Continuar",

@@ -53,7 +53,8 @@ import {
   AlertTriangle,
   Calendar,
   Clock,
-  Info
+  Info,
+  ImageOff
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, getYouTubeId, extractYouTubeUrl } from '../lib/utils';
@@ -85,6 +86,39 @@ interface Message {
   reactions?: { emoji: string; count: number; users: string[] }[];
   status: 'sent' | 'delivered' | 'read';
   topic_id?: string | null;
+}
+
+/**
+ * A group photo outlives its own file: the `group-images/` R2 lifecycle rule expires it
+ * 30 days after posting, while the message stays in the conversation for as long as its
+ * topic does. Without this the bubble would show the browser's broken-image glyph, which
+ * reads as a fault rather than as the retention the group was told about.
+ */
+function ChatImage({ src, onOpen }: { src: string; onOpen: () => void }) {
+  const { t } = useLanguage();
+  const [expired, setExpired] = useState(false);
+
+  if (expired) {
+    return (
+      <div className="flex items-center gap-2 rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-sm font-semibold text-muted-foreground">
+        <ImageOff size={16} className="shrink-0" />
+        <span>{t('groupImageExpired')}</span>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={t('mediaAlt')}
+      onError={() => setExpired(true)}
+      onClick={(event) => {
+        event.stopPropagation();
+        onOpen();
+      }}
+      className="block max-h-72 max-w-full cursor-pointer rounded-xl border-0 object-cover shadow-none transition-opacity hover:opacity-90"
+    />
+  );
 }
 
 /**
@@ -1028,8 +1062,12 @@ export function ChatGroupPage() {
 
     setIsCreatingTopic(true);
     try {
+      // A topic lives a year; the photos inside it only a month (the `group-images/`
+      // lifecycle rule). The pg_cron job `delete-expired-topics` removes the topic once
+      // this passes, and `messages.topic_id` cascades, so this date is what decides how
+      // long the conversation itself is kept.
       const expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + 30);
+      expiresAt.setFullYear(expiresAt.getFullYear() + 1);
 
       const topicData = {
         group_id: id,
@@ -1144,7 +1182,11 @@ export function ChatGroupPage() {
       let mediaUrl = undefined;
 
       if (selectedImage) {
-        const { url: publicUrl } = await uploadToR2('message-images', selectedImage);
+        // `group-images`, not the old `message-images`: that prefix carries the R2
+        // lifecycle rule that expires a group photo 30 days after it was posted. The
+        // message itself stays — only the picture goes, which is why the bubble has to
+        // survive its media 404ing (see the expired-image fallback in the render).
+        const { url: publicUrl } = await uploadToR2('group-images', selectedImage);
         mediaUrl = publicUrl;
       }
 
@@ -2148,14 +2190,9 @@ export function ChatGroupPage() {
                                 </div>
                               ) : msg.mediaUrl ? (
                                 <div className="space-y-1.5">
-                                  <img 
-                                    src={msg.mediaUrl} 
-                                    alt={t('mediaAlt')} 
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setModalImage(msg.mediaUrl || null);
-                                    }}
-                                    className="block max-h-72 max-w-full cursor-pointer rounded-xl border-0 object-cover shadow-none transition-opacity hover:opacity-90"
+                                  <ChatImage
+                                    src={msg.mediaUrl}
+                                    onOpen={() => setModalImage(msg.mediaUrl || null)}
                                   />
                                   {msg.text && (
                                     <p className={cn(
