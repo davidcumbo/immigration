@@ -367,18 +367,6 @@ export function ProfileEditPage() {
               <ImagePlus size={13} className="shrink-0" />
               <span className="hidden whitespace-nowrap sm:inline">{t('photosSource')}</span>
             </button>
-            {picker === 'poster' && (
-              <button
-                type="button"
-                aria-label={t('useCanvasBackground')}
-                title={t('useCanvasBackground')}
-                className="ui-pill !h-6 !w-6 shrink-0 !gap-0 !p-0 !text-[11px] !font-bold !leading-none sm:!w-auto sm:!gap-1 sm:!px-2"
-                onClick={() => setShowCanvasPicker(true)}
-              >
-                <Images size={13} className="shrink-0" />
-                <span className="hidden whitespace-nowrap sm:inline">{t('useCanvasBackground')}</span>
-              </button>
-            )}
             {(pickerValue || (picker === 'poster' && form.poster_background_id)) && (
               <button
                 type="button"
@@ -395,6 +383,17 @@ export function ProfileEditPage() {
               </button>
             )}
           </div>
+
+          {picker === 'poster' && (
+            <button
+              type="button"
+              className="ui-pill w-full !justify-center"
+              onClick={() => setShowCanvasPicker(true)}
+            >
+              <Images size={13} className="shrink-0" />
+              <span className="whitespace-nowrap">{t('useCanvasBackground')}</span>
+            </button>
+          )}
         </div>
       )}
 
