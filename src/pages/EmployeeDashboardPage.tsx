@@ -15,6 +15,7 @@ import type { EmployeeShift, PendingModuleRow } from '../lib/financeClient';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
+import { PageHeader } from '../components/ui/PageHeader';
 
 const MODULE_META: Record<PendingModuleRow['module'], { label: string; icon: React.ElementType; href: string }> = {
   accommodations: { label: 'Alojamentos', icon: Home, href: '/admin?tab=postapprovals' },
@@ -149,13 +150,13 @@ export function EmployeeDashboardPage() {
   return (
     <div className="ui-page min-h-screen bg-background px-4 py-8 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto space-y-6">
+        <PageHeader backTo="/" title={t('employeeDashboard') || 'Painel do Colaborador'} />
         <div className="flex items-center gap-4">
           <div className="w-14 h-14 rounded-sm overflow-hidden border border-border shrink-0">
             <Avatar src={profile?.avatar_url} className="w-full h-full object-cover" />
           </div>
           <div>
             <h1 className="text-lg font-bold text-foreground">{profile?.full_name || t('employeeDashboard') || 'Painel do Colaborador'}</h1>
-            <p className="text-xs text-muted-foreground font-semibold">{t('employeeDashboard') || 'Painel do Colaborador'}</p>
           </div>
         </div>
 

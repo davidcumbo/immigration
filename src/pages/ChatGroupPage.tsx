@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { PageHeader } from '../components/ui/PageHeader';
 import { safeExternalHref } from '../lib/safeUrl';
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
@@ -1451,6 +1452,13 @@ export function ChatGroupPage() {
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-32px)] bg-background text-foreground overflow-y-auto overflow-x-hidden">
+      {/* The reference bar. The banner below keeps its own group identity (avatar, name,
+          share/join, tabs) as page content — this strip is only the back control and the
+          title, so the floating one that used to sit on the banner itself is gone; two
+          "back"s on one screen was the thing being fixed. */}
+      <div className="max-w-7xl mx-auto w-full px-1 sm:px-4">
+        <PageHeader backTo="/community" title={groupName || t('discussionTopicsHeader') || 'Grupo'} />
+      </div>
       {/* Reddit Style Header */}
       <div className="relative bg-transparent">
         {/* Centered Banner Wrapper */}
@@ -1516,13 +1524,6 @@ export function ChatGroupPage() {
                 style={{ backgroundImage: 'linear-gradient(45deg, rgba(0,0,0,0.1) 25%, transparent 25%, transparent 50%, rgba(0,0,0,0.1) 50%, rgba(0,0,0,0.1) 75%, transparent 75%, transparent)' , backgroundSize: '40px 40px' }}
               />
             )}
-
-            <button 
-              onClick={() => navigate('/community')}
-              className="absolute top-4 left-4 p-2 bg-black/40 backdrop-blur-md rounded-full text-white hover:bg-black/60 transition-all z-20"
-            >
-              <ArrowLeft size={18} />
-            </button>
           </div>
         </div>
 

@@ -8,9 +8,8 @@ import {
   Shield, 
   Users, 
   Award, 
-  Compass, 
+  Compass,
   Heart,
-  ArrowLeft,
   Briefcase,
   Home,
   GraduationCap,
@@ -20,7 +19,7 @@ import {
   Lock
 } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
-import logoImg from '../assets/images/regenerated_image_1778660882384.png';
+import { PageHeader } from '../components/ui/PageHeader';
 
 export function AboutPage() {
   const navigate = useNavigate();
@@ -125,27 +124,11 @@ export function AboutPage() {
     <div className="ui-page min-h-screen bg-background text-foreground selection:bg-accent/30 py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto space-y-10">
         
-        {/* Navigation Bar */}
-        <div className="hidden md:flex items-center justify-between border-b border-border pb-6">
-          <button
-            onClick={() => navigate(-1)}
-            className="flex items-center gap-3 group"
-          >
-            <span className="w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-slate-400 group-hover:text-foreground">
-              <ArrowLeft size={24} />
-            </span>
-            <span className="text-sm font-semibold text-muted-foreground group-hover:text-foreground transition-colors">{isPt ? 'Voltar' : isFr ? 'Retour' : 'Back'}</span>
-          </button>
+        {/* The reference bar — visible at every width, unlike the old "hidden md:flex" strip
+            this replaces, which meant the page had no way back at all on a phone. */}
+        <PageHeader onBack={() => navigate(-1)} title={t('aboutUs') || 'Sobre Nós'} />
 
-          <Link to="/" className="hidden md:flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-sm bg-white p-1 flex items-center justify-center border border-border">
-              <img src={logoImg} alt="HIMMIH" className="w-full h-full object-contain" />
-            </div>
-            <span className="text-base font-semibold text-foreground">HIMMIH</span>
-          </Link>
-        </div>
-
-        {/* Hero Section Banner */}
+        {/* Hero Section Banner — page content, not header chrome. */}
         <section className="relative rounded-sm overflow-hidden border border-border bg-surface p-6 sm:p-12">
           <div 
             className="absolute inset-0 z-0 opacity-15 grayscale pointer-events-none"

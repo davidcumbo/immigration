@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { 
-  ArrowLeft, 
-  Accessibility, 
+import {
+  Accessibility,
   Search, 
   Mail, 
   Eye, 
@@ -13,7 +12,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
-import logoImg from '../assets/images/regenerated_image_1778660882384.png';
+import { PageHeader } from '../components/ui/PageHeader';
 
 export function AccessibilityPage() {
   const navigate = useNavigate();
@@ -167,27 +166,9 @@ export function AccessibilityPage() {
     <div className="ui-page min-h-screen bg-background text-foreground py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-5xl mx-auto space-y-8">
         
-        {/* Navigation Bar */}
-        <div className="hidden md:flex items-center justify-between border-b border-border pb-6">
-          <button
-            onClick={() => navigate(-1)}
-            className="flex items-center gap-3 group"
-          >
-            <span className="w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-slate-400 group-hover:text-foreground">
-              <ArrowLeft size={24} />
-            </span>
-            <span className="text-sm font-semibold text-muted-foreground group-hover:text-foreground transition-colors">{isPt ? 'Voltar' : isFr ? 'Retour' : 'Back'}</span>
-          </button>
+        <PageHeader onBack={() => navigate(-1)} title={t('accessibilityTitle') || 'Acessibilidade'} />
 
-          <Link to="/" className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-sm bg-white p-1 flex items-center justify-center border border-border">
-              <img src={logoImg} alt="HIMMIH" className="w-full h-full object-contain" />
-            </div>
-            <span className="text-base font-semibold text-foreground">HIMMIH</span>
-          </Link>
-        </div>
-
-        {/* Hero Banner */}
+        {/* Hero Banner — page content, not header chrome. */}
         <div className="bg-surface border border-border rounded-sm p-6 sm:p-8 relative overflow-hidden">
           <div className="relative z-10 max-w-3xl space-y-3">
             <div className="inline-flex items-center gap-2 px-3 py-1 bg-accent/10 border border-accent/20 rounded-sm text-accent text-xs font-semibold">

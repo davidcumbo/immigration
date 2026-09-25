@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { openSafeExternalUrl, safeExternalHref } from '../lib/safeUrl';
 import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Activity, Users2, Clapperboard, Compass } from 'lucide-react';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
+import { PageHeader } from '../components/ui/PageHeader';
 import { Avatar } from '../components/Avatar';
 import { AdminUserDetail } from '../components/AdminUserDetail';
 import { ShortsAdminPanel } from '../components/shorts/ShortsAdminPanel';
@@ -1738,21 +1739,15 @@ export function AdminPage() {
     <div className="bg-background min-h-screen text-foreground flex flex-col md:flex-row">
       {/* Admin Sidebar */}
       <aside className="w-full md:w-64 bg-surface border-b md:border-b-0 md:border-r border-border flex flex-col shrink-0">
-        {/* Header */}
-        <div className="p-6 border-b border-border flex items-center justify-between relative overflow-hidden bg-surface">
-          <div className="absolute top-0 right-0 w-1/3 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />
-          <div className="flex items-center gap-3 relative z-10">
-            <div className="w-10 h-10 bg-accent/10 border border-accent/20 rounded-sm flex items-center justify-center text-accent">
-              <Shield size={20} className="fill-current/10" />
-            </div>
-            <div>
-              <h1 className="text-xs font-semibold text-foreground">
-                {access === 'worker' ? (t('workerPanelTitle') || 'Painel de Funcionário') : (t('adminDashboard') || 'Painel Admin')}
-              </h1>
-              <p className="text-xs text-accent font-semibold tracking-[0.2em]">{t('platformManagement') || 'Controle'}</p>
-            </div>
-          </div>
-        </div>
+        {/* The reference bar. It sits inside the admin rail (full width on a phone, the
+            256px column on desktop) rather than spanning the whole screen above rail+content
+            — the alternative meant threading a second wrapper through this file's ~3500-line
+            single return block just to give the bar a full-width row of its own. The control
+            pair is 38px either way; only the title's available width changes with the rail. */}
+        <PageHeader
+          backTo="/"
+          title={access === 'worker' ? (t('workerPanelTitle') || 'Painel de Funcionário') : (t('adminDashboard') || 'Painel Admin')}
+        />
 
         {access === 'worker' && (
           <div className="px-6 py-4 border-b border-border bg-surface space-y-2">

@@ -6,7 +6,7 @@ import { PostCard } from '../components/PostCard';
 import { PollDetailView } from '../components/PollDetailView';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
-import { Loader2, ArrowLeft } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { PostSkeleton } from '../components/ui/Skeleton';
 import { useAuth } from '../lib/AuthContext';
@@ -14,6 +14,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { socialQueryOptions } from '../lib/queryOptions';
 import { shouldShowInitialSkeleton } from '../lib/initialLoading';
 import { PathVideoExtras } from '../components/paths/PathVideoExtras';
+import { PageHeader } from '../components/ui/PageHeader';
 
 export function PostPage() {
   const { id } = useParams();
@@ -82,8 +83,9 @@ export function PostPage() {
 
   if (shouldShowInitialSkeleton(post, loading)) {
     return (
-      <div className="ui-page min-h-screen bg-background pt-24 pb-32">
+      <div className="ui-page min-h-screen bg-background pb-32">
         <div className="max-w-2xl mx-auto px-4">
+          <PageHeader onBack={() => navigate(-1)} title="Publicação" />
           <PostSkeleton />
         </div>
       </div>
@@ -92,17 +94,13 @@ export function PostPage() {
 
   if (!post) {
     return (
-      <div className="ui-page min-h-screen bg-background flex flex-col items-center justify-center text-foreground p-4">
-        <h2 className="text-2xl font-bold mb-4">{t('postNotFound') || 'Post não encontrado'}</h2>
-        <button
-          onClick={() => navigate(-1)}
-          className="flex items-center gap-3 group"
-        >
-          <span className="w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-slate-400 group-hover:text-foreground">
-            <ArrowLeft size={24} />
-          </span>
-          <span className="font-semibold text-sm text-muted-foreground group-hover:text-foreground transition-colors">{t('goBack') || 'Voltar'}</span>
-        </button>
+      <div className="ui-page min-h-screen bg-background text-foreground flex flex-col">
+        <div className="max-w-2xl mx-auto w-full px-4">
+          <PageHeader onBack={() => navigate(-1)} title="Publicação" />
+        </div>
+        <div className="flex flex-1 flex-col items-center justify-center p-4">
+          <h2 className="text-2xl font-bold">{t('postNotFound') || 'Post não encontrado'}</h2>
+        </div>
       </div>
     );
   }
@@ -115,17 +113,9 @@ export function PostPage() {
   }
 
   return (
-    <div className="ui-page min-h-screen bg-background pt-20 pb-20">
+    <div className="ui-page min-h-screen bg-background pb-20">
       <div className="max-w-2xl mx-auto px-4">
-        <button
-          onClick={() => navigate(-1)}
-          className="hidden md:flex items-center gap-3 mb-6 group"
-        >
-          <span className="w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-slate-400 group-hover:text-foreground">
-            <ArrowLeft size={24} />
-          </span>
-          <span className="font-semibold text-sm text-muted-foreground group-hover:text-foreground transition-colors">{t('backToFeed') || 'Voltar ao Feed'}</span>
-        </button>
+        <PageHeader onBack={() => navigate(-1)} title="Publicação" />
 
         <PostCard post={post} session={session} />
 

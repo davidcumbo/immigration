@@ -13,6 +13,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { HUB_SECTIONS, isHubSection, type HubSection } from '../lib/professionalHub';
 import { StatusBadge } from '../components/hub/HubPrimitives';
+import { PageHeader } from '../components/ui/PageHeader';
 
 // Sections are code-split: opening the Hub loads Overview, not Analytics,
 // Finance and the whole CRM. Each section fetches its own data when mounted.
@@ -138,6 +139,7 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
     // sideways on a 320px phone, whatever a long client name or price does.
     <div className="ui-page min-h-screen bg-background text-foreground overflow-x-hidden">
       <div className="max-w-7xl mx-auto px-3 sm:px-4 pb-16">
+        <PageHeader backTo="/" title={displayName} />
         {/* One identity for the workspace. No second "Dashboard" heading below. */}
         <header className="pt-4 pb-4 border-b border-border">
           <div className="flex flex-wrap items-start justify-between gap-3">

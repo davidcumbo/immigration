@@ -313,6 +313,10 @@ const EXEMPT = new Map([
   ['MfaResetPage.tsx', 'auth screen, headerless by design'],
   ['CompleteProfilePage.tsx', 'auth screen, headerless by design'],
   ['DeactivatedPage.tsx', 'auth screen, headerless by design'],
+  // Delegates its whole render to CommunityManagementPanel, which draws the real bar
+  // (embedded=false, its default) — the REQUIRE check reads the page file's own source
+  // text, so a pure pass-through file reads as headerless even though it renders one.
+  ['CommunityManagementPage.tsx', 'renders PageHeader via CommunityManagementPanel, not directly'],
 ]);
 
 const files = [];
