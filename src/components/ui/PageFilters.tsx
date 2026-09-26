@@ -103,7 +103,15 @@ export function FilterDialog({ title, children, triggerLabel = 'Filtros', trigge
     };
   }, [open]);
 
-  const triggerButtonClassName = cn('ui-pill hidden md:inline-flex', triggerClassName);
+  // In the page's own bar the trigger is always shown: a round glass control on a phone, the
+  // labelled pill from 640px (surface.css `.ui-filter-trigger`). Utilities cannot hide or
+  // resize it — `.ui-pill` is unlayered and out-ranks them — so the CSS class does both.
+  const triggerButtonClassName = cn('ui-pill ui-filter-trigger', triggerClassName);
+  // The header this portals into can itself be desktop-only (`showOnMobile={false}`); a
+  // phone then has no bar to hold the trigger, and only then does the fixed one below
+  // stand in for it. Before this, both drew on a phone: two funnels, one of them over
+  // the title.
+  const headerVisibleOnPhone = !!headerTarget && !headerTarget.closest('.ui-bar--desktop');
   const triggerButtonProps = {
     type: 'button' as const,
     onClick: () => setOpen(true),
@@ -117,7 +125,7 @@ export function FilterDialog({ title, children, triggerLabel = 'Filtros', trigge
       {headerTarget && createPortal(
         <button {...triggerButtonProps} className={triggerButtonClassName}>
           <Filter size={17} aria-hidden="true" />
-          <span>{triggerLabel}</span>
+          <span className="ui-pill-label">{triggerLabel}</span>
         </button>,
         headerTarget,
       )}
@@ -127,13 +135,13 @@ export function FilterDialog({ title, children, triggerLabel = 'Filtros', trigge
           settles to null rather than an element. Render the same trigger in
           place instead of silently losing the desktop entry point to filters. */}
       {headerTarget === null && (
-        <button {...triggerButtonProps} className={triggerButtonClassName}>
+        <button {...triggerButtonProps} className={cn(triggerButtonClassName, 'ui-filter-trigger--desktop')}>
           <Filter size={17} aria-hidden="true" />
-          <span>{triggerLabel}</span>
+          <span className="ui-pill-label">{triggerLabel}</span>
         </button>
       )}
 
-      {typeof document !== 'undefined' && createPortal(
+      {typeof document !== 'undefined' && headerTarget !== undefined && !headerVisibleOnPhone && createPortal(
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -213,7 +221,11 @@ export function PageFilterBar({
     <section
       aria-label={typeof label === 'string' ? label : 'Search and filters'}
       className={cn(
-        'ui-card ui-card--flush flex flex-col gap-3 p-4',
+        // A plain card, not `--flush`: standing alone above a list it needs the card gap
+        // below it (a caller's `mb-*` utility cannot add it — `.ui-card` is unlayered and
+        // out-ranks utilities), and inside a stack or grid surface.css already hands the
+        // gap to the parent. `--flush` made it touch the card that followed.
+        'ui-card flex flex-col gap-3 p-4',
         'md:flex-row md:items-center md:justify-between md:p-5',
         className,
       )}

@@ -490,7 +490,7 @@
   }
   #root .contact-profile-sidebar,
   #root .contact-profile-sidebar :where(h1, h2, h3, h4, p, span, button, a, input, textarea, select) {
-    font-family: "Newsreader", ui-serif, Georgia, serif !important;
+    font-family: var(--font-sans) !important;
   }
   .contact-profile-columns { grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 24px; }
   .contact-profile-columns > main { width: 100%; max-width: 640px; justify-self: center; }
@@ -570,4 +570,57 @@
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
+}
+
+/* ── Light theme, no poster ──────────────────────────────────────────────────────────────
+   The profile is drawn as dark glass over the owner's poster (the gradient above keeps white
+   text legible on the photo). A profile with no poster in the light theme had a white page
+   under that same white text and grey-on-white glass: the counts, the tabs and every card
+   read as blank. Here it becomes the light counterpart — ink text, paper cards, light glass.
+   A profile WITH a poster is untouched: its photo and gradient still carry white text.
+   `#root` in the prefix is what out-ranks the `#root .contact-profile-*` rules above. */
+:root[data-theme="light"] #root .contact-profile-page:not(:has(.contact-profile-header--poster)) {
+  --theme-foreground: #111113;
+  --theme-muted-foreground: #52525a;
+  --theme-surface: rgba(0, 0, 0, 0.035);
+  --theme-surface-2: rgba(0, 0, 0, 0.055);
+  --theme-border: rgba(0, 0, 0, 0.1);
+  --color-foreground: #111113;
+  --color-muted-foreground: #52525a;
+  --color-surface: rgba(0, 0, 0, 0.035);
+  --color-surface-2: rgba(0, 0, 0, 0.055);
+  --color-border: rgba(0, 0, 0, 0.1);
+  --glass-bg-subtle: rgba(0, 0, 0, 0.04);
+  --glass-bg-regular: #f5f5f2;
+  --glass-bg-prominent: rgba(246, 246, 248, 0.86);
+  --glass-border-subtle: rgba(0, 0, 0, 0.08);
+  --glass-border-light: rgba(0, 0, 0, 0.1);
+  --glass-shadow: 0 8px 28px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  color-scheme: light;
+  color: #111113;
+}
+:root[data-theme="light"] #root .contact-profile-page:not(:has(.contact-profile-header--poster)) :is(
+  .contact-profile-control,
+  .contact-profile-action,
+  .contact-profile-options-panel > :is(button, a),
+  .contact-profile-subtitle,
+  .contact-profile-action-icon svg,
+  .contact-profile-action-label,
+  .contact-profile-card,
+  .contact-profile-toolbar-metrics span,
+  .contact-profile-tabs button:not([aria-current="page"])
+) {
+  color: #111113;
+  text-shadow: none;
+}
+:root[data-theme="light"] #root .contact-profile-page:not(:has(.contact-profile-header--poster)) :is(.contact-profile-control, .contact-profile-action) {
+  border-color: var(--ui-glass-border, rgba(0, 0, 0, 0.08));
+  background: var(--ui-glass-bg, rgba(246, 246, 248, 0.78));
+  box-shadow: var(--ui-glass-highlight, inset 0 1px 0.5px rgba(255, 255, 255, 0.9)), var(--ui-glass-lift-sm, 0 2px 8px rgba(0, 0, 0, 0.1));
+}
+:root[data-theme="light"] #root .contact-profile-page:not(:has(.contact-profile-header--poster)) .contact-profile-card {
+  border-color: rgba(0, 0, 0, 0.08);
+}
+:root[data-theme="light"] #root .contact-profile-page:not(:has(.contact-profile-header--poster)) .contact-profile-toolbar-metrics span:last-child {
+  color: #52525a;
 }

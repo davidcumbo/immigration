@@ -10,6 +10,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { CardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar } from '../components/ui/PageFilters';
+import { UiEmptyState } from '../components/ui/Surface';
 
 interface CommunityGroup {
   id: string;
@@ -198,24 +199,15 @@ export default function MyGroups() {
             ))}
           </div>
         ) : error ? (
-          <div className="text-center py-20 bg-accent/5 rounded-sm border border-border">
-            <p className="text-accent font-semibold text-xs">{t('errorLoadingYourGroups')}</p>
-          </div>
+          <UiEmptyState icon={<Users size={26} />} title={t('errorLoadingYourGroups')} />
         ) : sortedGroups.length === 0 ? (
-          <div className="text-center py-20 bg-surface-2 rounded-sm border border-border">
-            <Users className="mx-auto text-slate-600 mb-4" size={48} />
-            <p className="text-slate-400 font-semibold text-xs">
-              {searchQuery ? t('noGroupsFound') : t('noGroupsJoined')}
-            </p>
-            {!searchQuery && (
-              <Link 
-                to="/community" 
-                className="mt-6 inline-block px-8 py-3 bg-cta text-cta-foreground rounded-sm text-sm font-semibold hover:bg-cta-hover transition-colors"
-              >
-                {t('exploreCommunities')}
-              </Link>
+          <UiEmptyState
+            icon={<Users size={26} />}
+            title={searchQuery ? t('noGroupsFound') : t('noGroupsJoined')}
+            action={!searchQuery && (
+              <Link to="/community" className="ui-pill ui-pill--primary">{t('exploreCommunities')}</Link>
             )}
-          </div>
+          />
         ) : (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             {sortedGroups.map((group, index) => {

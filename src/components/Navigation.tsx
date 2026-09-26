@@ -531,7 +531,7 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
           // than sitting in a tinted box. This replaces the 40px square-cornered
           // strip — the height went back up because the shape in that image only
           // reads right with room around the icons.
-          "h-14 w-full max-w-sm bg-surface/95 dark:bg-surface/50 backdrop-blur-xl border rounded-full flex items-center justify-around px-3 select-none transition-colors",
+          "ui-glass-float h-14 w-full max-w-sm bg-surface/95 dark:bg-surface/50 backdrop-blur-xl border rounded-full flex items-center justify-around px-3 select-none transition-colors",
           swipeArmed ? "border-accent" : "border-border",
           isVisible ? "pointer-events-auto" : "pointer-events-none"
         )}

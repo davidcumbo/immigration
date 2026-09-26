@@ -103,3 +103,21 @@ export function UiChips({ options, selected, onToggle, renderLabel }: {
     </div>
   );
 }
+
+/**
+ * iOS's "content unavailable" view: an empty list, a failed load, nothing matched. One
+ * icon, one sentence-case title, one line of help and at most one action — so every page
+ * says "nothing here" the same way instead of each drawing its own box.
+ */
+export function UiEmptyState({ icon, title, desc, action, className }: {
+  icon?: React.ReactNode; title: React.ReactNode; desc?: React.ReactNode; action?: React.ReactNode; className?: string;
+}) {
+  return (
+    <section className={cn('ui-card ui-empty', className)}>
+      {icon && <div className="ui-empty-icon" aria-hidden="true">{icon}</div>}
+      <h3 className="ui-empty-title">{title}</h3>
+      {desc && <p className="ui-empty-desc">{desc}</p>}
+      {action && <div className="ui-empty-action">{action}</div>}
+    </section>
+  );
+}

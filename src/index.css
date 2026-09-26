@@ -12,12 +12,21 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
-  /* `font-sans` is intentionally mapped to the editorial brand face too.
-     Legacy components already using this utility now match the document style
-     without page-by-page exceptions. */
-  --font-sans: "Newsreader", ui-serif, Georgia, serif;
+  /* The interface face is the device's own system font — SF Pro on iPhone/Mac, Segoe UI on
+     Windows, Roboto on Android — the same stack Instagram uses, so the platform reads like the
+     social apps its members already know (owner's call). Newsreader stays only where the
+     content itself is typeset: post slides, story polls and the journey report ask for it
+     explicitly through `font-serif` / inline styles. */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --font-serif: "Newsreader", ui-serif, Georgia, serif;
-  --font-mono: "Newsreader", ui-serif, Georgia, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* The platform's reading size is 14px on a 20px line (Instagram's scale). The `.text-base`
+     utility below already said so, but `@apply text-base` reads THIS token, which Tailwind
+     defaults to 16px — so unclassed body text, paragraphs and list items were 16px while
+     every `text-base` element was 14px. One token, one size. */
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.25rem;
 
   /* Semantic color tokens. Values are set per-theme below (:root = dark, [data-theme="light"] = light). */
   --color-background: var(--theme-background);
@@ -163,8 +172,12 @@
   }
 
   body {
-    @apply bg-background text-foreground font-sans text-base leading-relaxed;
-    font-family: "Newsreader", ui-serif, Georgia, serif;
+    @apply bg-background text-foreground font-sans text-base;
+    font-family: var(--font-sans);
+    /* 14px text on a 20px line — Instagram's reading size with iOS's rhythm. */
+    line-height: 1.43;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   /* Prevent accidental text highlighting while interacting with the app.
@@ -202,7 +215,8 @@
 
   /* Paragraph: regular weight, readable spacing */
   p {
-    @apply text-base leading-relaxed mb-3;
+    @apply text-base mb-3;
+    line-height: 1.43;
   }
 
   /* Strong/bold text */
@@ -227,8 +241,10 @@
   label {
     @apply font-semibold text-sm mb-1 inline-block;
   }
+  /* 16px, not the 14px reading size: iOS Safari zooms the page into any field smaller
+     than that when it is focused. */
   input, textarea, select {
-    @apply text-base;
+    font-size: 1rem;
   }
 
   /*
@@ -306,7 +322,8 @@
 
   /* List items */
   li {
-    @apply text-base leading-relaxed;
+    @apply text-base;
+    line-height: 1.43;
   }
 
   /* Blockquote */
@@ -565,10 +582,9 @@ body::-webkit-scrollbar {
   font-family: var(--font-sans) !important;
 }
 
-/* Document-led typography. Reading content, navigation and interactive
-   controls all use the same editorial face in both themes. */
+/* One interface face for reading content, navigation and controls, in both themes. */
 #root main {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-kerning: normal;
   text-rendering: optimizeLegibility;
 }
@@ -592,9 +608,9 @@ body::-webkit-scrollbar {
 }
 
 #root main :where(h1, h2, h3, h4, h5, h6) {
-  font-family: var(--font-serif) !important;
+  font-family: var(--font-sans) !important;
   color: var(--color-foreground);
-  letter-spacing: -0.018em;
+  letter-spacing: -0.012em;
   text-wrap: balance;
 }
 
@@ -623,7 +639,7 @@ body::-webkit-scrollbar {
 }
 
 #root h1 {
-  font-size: 1.5rem;
+  font-size: 1.375rem;
   line-height: 1.25;
   font-weight: 700;
 }
@@ -635,16 +651,16 @@ body::-webkit-scrollbar {
 }
 
 #root h3 {
-  font-size: 1.125rem;
-  line-height: 1.4;
-  font-weight: 700;
+  font-size: 1.0625rem;
+  line-height: 1.35;
+  font-weight: 600;
 }
 
 #root h4,
 #root h5,
 #root h6 {
-  font-size: 1rem;
-  line-height: 1.4;
+  font-size: 0.9375rem;
+  line-height: 1.35;
   font-weight: 600;
 }
 

@@ -14,6 +14,7 @@ import { startWebVitals } from './lib/performance/webVitals';
 import { installRequestMetrics } from './lib/performance/requestMetrics';
 import { registerServiceWorker } from './lib/serviceWorker';
 import { hideBootSplash } from './lib/bootSplash';
+import { loadEditorialFont } from './lib/editorialFont';
 import './index.css';
 // After index.css on purpose: the surface language refines what the base
 // stylesheet sets, and a page opts into it with `ui-page`.
@@ -89,5 +90,9 @@ loadLocale(resolveInitialLanguage())
     // painted — removing index.html's static boot splash (see bootSplash.ts)
     // only once the real app is guaranteed to be on screen underneath it,
     // never before, so the crossfade never dips to a blank frame.
-    requestAnimationFrame(() => requestAnimationFrame(hideBootSplash));
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      hideBootSplash();
+      // Content typeface (slides, polls, the journey report) — after the first paint.
+      loadEditorialFont();
+    }));
   });

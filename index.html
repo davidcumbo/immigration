@@ -56,17 +56,12 @@
     <meta name="author" content="HIMMIH" />
     <link rel="canonical" href="https://immitrip.com/" />
 
-    <!-- Newsreader is the app's default body font (src/index.css's --font-sans),
-         so it's on the path to first text paint on every page. A real <link> here
-         (not a CSS @import, which the browser only discovers after this
-         document's own stylesheet has downloaded) lets the preload scanner start
-         fetching it immediately, before boot-recovery.js's blocking script tag
-         even finishes. preconnect warms the font-FILE host (fonts.gstatic.com) —
-         a separate origin from the stylesheet host below — ahead of actually
-         needing it. Both hosts are already allowed by this origin's CSP
-         (style-src / font-src in public/_headers); nothing there changed. -->
+    <!-- The interface uses the device's system font, so nothing font-related blocks the first
+         paint any more. Newsreader is only used to typeset content (post slides, story polls,
+         the journey report); src/lib/editorialFont.ts adds its stylesheet after the app has
+         rendered. preconnect keeps that later fetch short. Both hosts are allowed by the CSP
+         (style-src / font-src in public/_headers). -->
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" />
 
     <!-- Must load before the module entry below, and from a filename that never
          changes: it is what reloads the page when a stale cached index.html asks

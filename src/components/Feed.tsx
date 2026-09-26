@@ -1131,7 +1131,7 @@ export function Feed() {
               <PostSkeleton />
             </div>
           </div>
-          <div className="lg:col-span-4 space-y-4 hidden lg:block">
+          <div className="ui-rail lg:col-span-4 w-full max-w-[340px] ml-auto space-y-4 hidden lg:block">
             <UiSectionLabel>Descobrir</UiSectionLabel>
             <div className="ui-card ui-card--padded min-h-64"><Skeleton className="h-4 w-full mb-3" /><Skeleton className="h-4 w-4/5" /></div>
             <UiSectionLabel>Sugestões</UiSectionLabel>
@@ -1480,7 +1480,7 @@ export function Feed() {
             cursor — without it the browser chains the leftover delta to the page, so
             reaching the rail's end would yank the whole feed. Over the feed itself
             nothing changes: that is still the normal page scroll. */}
-        <div className="lg:col-span-4 w-full max-w-[340px] ml-auto space-y-4 hidden lg:flex flex-col self-start sticky top-4 -mt-[260px] z-20 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain custom-scrollbar">
+        <div className="ui-rail lg:col-span-4 w-full max-w-[340px] ml-auto space-y-4 hidden lg:flex flex-col self-start sticky top-4 -mt-[260px] z-20 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain custom-scrollbar">
           
           {/* 1. PLANTÃO DE NOTÍCIAS (News Section) */}
           <div>
