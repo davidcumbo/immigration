@@ -76,13 +76,14 @@
   -webkit-backdrop-filter: blur(20px) saturate(1.8);
   backdrop-filter: blur(20px) saturate(1.8);
 }
-.ui-bar h1 {
+:is(#root, body) .ui-bar h1 {
   margin: 0;
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
+  line-height: 1.3;
   letter-spacing: -0.2px;
   text-align: center;
   text-overflow: ellipsis;
@@ -147,26 +148,32 @@ body .ui-control:disabled { opacity: 0.4; }
 body .ui-control:not(:disabled):active { transform: scale(0.94); }
 .ui-control-spacer { display: block; width: 38px; height: 38px; }
 
+/* `:is(#root, body)` on the title rules: index.css sizes `#root h1…h6` with an id selector,
+   which out-ranks a class rule — so a label written as an <h2> took the h2 size instead of
+   its own. :is() carries the id's weight here and still matches inside a portal. */
 /* Section and card titles. The size is stated here rather than inherited from
-   index.css's `#root h2` (1.25rem), so a title reads the same whatever element
-   carries it — and so it still reads that way inside a portal, which `#root`
-   does not reach. */
-body .ui-section-label,
-body .ui-page .ui-card > :where(h2, h3),
-body .ui-page :where(.bg-surface, .bg-surface-2)[class*="border"] > :where(h2, h3) {
+   index.css's `#root h2`, so a title reads the same whatever element carries it — and
+   so it still reads that way inside a portal, which `#root` does not reach.
+   15px (was 20px, owner's call): the section voice stays — bold, uppercase — at the
+   size a social app gives a group heading, so it labels the cards below instead of
+   out-shouting them. */
+:is(#root, body) .ui-section-label,
+:is(#root, body) .ui-page .ui-card > :where(h2, h3),
+:is(#root, body) .ui-page :where(.bg-surface, .bg-surface-2)[class*="border"] > :where(h2, h3) {
   color: var(--color-foreground);
-  font-size: 1.25rem;
+  font-size: 15px;
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
   text-transform: uppercase;
 }
-body .ui-section-label { margin: 26px 4px 8px; }
-/* A side rail (the home feed's news/jobs/stays column) is ~340px wide: the full 20px label
-   wraps there and even splits words. Same voice, sized for the column, on one line. */
-body .ui-rail .ui-section-label {
+body .ui-section-label { margin: 24px 4px 8px; }
+/* A side rail (the home feed's news/jobs/stays column) is ~340px wide: the label stays on
+   one line there, a step smaller than in a page column. */
+:is(#root, body) .ui-rail .ui-section-label {
   margin: 0 4px;
   overflow: hidden;
-  font-size: 14px;
+  font-size: 13px;
   letter-spacing: 0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -192,7 +199,7 @@ body .ui-sheet-head {
   padding: 10px 52px;
   border-bottom: 1px solid var(--color-border);
 }
-body .ui-sheet-head .ui-section-label { margin: 0; text-align: center; }
+:is(#root, body) .ui-sheet-head .ui-section-label { margin: 0; text-align: center; }
 body .ui-sheet-head > .ui-control { position: absolute; top: 10px; right: 14px; }
 @media (max-width: 639px) {
   body .ui-card--sheet .ui-sheet-head::before {
@@ -256,12 +263,15 @@ body .ui-page :where(input:not([type="checkbox"]):not([type="radio"]), textarea,
    feed's action bar puts four of them on one line of a phone. */
 body .ui-page :where(button, a[class*="bg-"], label[class*="bg-"])[class*="px-"]:not([class*="ui-"]):not([class*="rounded-full"]):not([class*="flex-col"]):not([class*="w-full"]):not([class*="h-"]):not(:has(:where(h1, h2, h3, h4, p, img))) {
   min-height: 38px;
-  padding-block: 0;
+  /* 6px block padding and a 1.2 line: a one-line label is still exactly 38px tall, and a
+     label that wraps (a long section name in an index) gets room between its lines
+     instead of the two lines touching. */
+  padding-block: 6px;
   padding-inline: 18px;
   border-radius: 999px;
   font-size: 13px;
   font-weight: 600;
-  line-height: 1;
+  line-height: 1.2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -526,10 +536,10 @@ body .ui-page :is(button, input, textarea, select, a):focus-visible {
    iOS's "content unavailable" view, not a section: its title is a sentence, not a shouting
    label. The rules above turn any card's own h2/h3 (and every .ui-section-label) into the
    20px uppercase section voice, which put "NENHUM PRODUTO ENCONTRADO" in a centred box. */
-body .ui-page .text-center > .ui-section-label,
-body .ui-page .text-center > :where(h2, h3) {
+:is(#root, body) .ui-page .text-center > .ui-section-label,
+:is(#root, body) .ui-page .text-center > :where(h2, h3) {
   margin: 0 auto 6px;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.3;
   letter-spacing: -0.01em;
@@ -555,10 +565,10 @@ body .ui-card.ui-empty .ui-empty-icon {
   color: var(--color-muted-foreground);
   background: var(--color-surface-2);
 }
-body .ui-card.ui-empty > .ui-empty-title {
+:is(#root, body) .ui-card.ui-empty > .ui-empty-title {
   margin: 0;
   color: var(--color-foreground);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.3;
   letter-spacing: -0.01em;

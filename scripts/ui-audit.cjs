@@ -223,7 +223,7 @@ const FORBID = [
   },
   {
     id: 'legacy-section-title',
-    why: 'Section and card titles are UiSectionLabel: 1.25rem/700 uppercase, foreground.',
+    why: 'Section and card titles are UiSectionLabel: 15px/700 uppercase, foreground.',
     re: /<h[234][^>]*className="[^"]*text-(xs|sm|base|lg|xl|2xl)\b[^"]*"[^>]*>/g,
     // A heading with an id is a heading in rendered prose (an article's own h2/h3, with
     // an anchor). That is content, and content keeps its own heading levels.
