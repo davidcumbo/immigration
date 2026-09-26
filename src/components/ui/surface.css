@@ -42,6 +42,10 @@
 .ui-page {
   /* Same 4px gutter the feed gives its cards on a phone (`px-1 sm:px-4`). */
   --ui-gutter: 4px;
+  /* How far the page bar sits below the top of the content area. /profile/edit is the
+     reference screen, so this is the space its bar has always had (from `.ui-shell`'s
+     top padding) — now owned by the bar itself, so every page lands on the same line. */
+  --ui-bar-offset: max(10px, env(safe-area-inset-top));
   min-height: 100dvh;
   background: var(--color-background);
   color: var(--color-foreground);
@@ -55,8 +59,12 @@
   width: 100%;
   max-width: 640px;
   margin: 0 auto;
-  padding: max(10px, env(safe-area-inset-top)) var(--ui-gutter) calc(40px + env(safe-area-inset-bottom));
+  padding: var(--ui-bar-offset, max(10px, env(safe-area-inset-top))) var(--ui-gutter) calc(40px + env(safe-area-inset-bottom));
 }
+/* The bar now reserves that space itself (see `.ui-bar`), so a shell that draws one must
+   not reserve it a second time — otherwise the nine shell pages would sit 10px below the
+   thirty-nine that are not wrapped in a shell, which is the gap this removes. */
+.ui-shell:has(> .ui-bar) { padding-top: 0; }
 .ui-shell--wide { max-width: 1120px; }
 
 /* Sticky page bar: a control on each side, the title between them. The gutter
@@ -69,7 +77,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 0 calc(-1 * var(--ui-gutter, 4px)) 18px;
+  /* The top margin is what puts every page's bar on the reference's line, whatever the
+     page wraps it in — most pages are not inside a `.ui-shell`, so before this they drew
+     the bar 10px higher than /profile/edit at every width. */
+  margin: var(--ui-bar-offset, max(10px, env(safe-area-inset-top))) calc(-1 * var(--ui-gutter, 4px)) 18px;
   padding: 10px var(--ui-gutter, 4px);
   /* Liquid Glass: the page scrolls under a translucent, blurred bar, as on iOS 26. */
   background: var(--ui-glass-bar);

@@ -25,7 +25,7 @@ export function VideosPage() {
   const { session } = useAuth();
 
   return (
-    <main className="ui-page min-h-screen bg-background px-1 pb-24 pt-3 text-foreground sm:px-4 sm:pt-4 lg:px-8">
+    <main className="ui-page min-h-screen bg-background px-1 pb-24 text-foreground sm:px-4 lg:px-8">
       <div className="mx-auto w-full max-w-3xl">
         <PageHeader
           backTo="/"
