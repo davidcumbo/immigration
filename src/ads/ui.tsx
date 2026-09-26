@@ -1,0 +1,311 @@
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  Ban, CalendarClock, CheckCircle2, CircleDot, CircleSlash, Clock, Loader2, MoreHorizontal, PauseCircle, PencilLine, X, XCircle,
+} from 'lucide-react';
+import { CTA_LABELS, STATUS_LABELS } from './format';
+import { mediaUrl } from './api';
+
+// ── Layout ─────────────────────────────────────────────────────────────────────────────
+
+export function PageHeader({ title, description, actions, eyebrow }: { title: string; description?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode }) {
+  return (
+    <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-w-0">
+        {eyebrow && <p className="mb-1 text-xs font-bold uppercase tracking-wider text-ads-accent-text">{eyebrow}</p>}
+        <h1 className="truncate text-xl font-extrabold tracking-tight text-ads-text sm:text-2xl">{title}</h1>
+        {description && <div className="mt-1 text-sm text-ads-muted">{description}</div>}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </div>
+  );
+}
+
+export function Card({ title, actions, children, className = '', flush = false, description }: {
+  title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; flush?: boolean; description?: ReactNode;
+}) {
+  return (
+    <section className={`ads-card ${className}`}>
+      {(title || actions) && (
+        <header className="flex min-h-12 flex-wrap items-center justify-between gap-3 border-b border-ads-border px-4 py-2.5">
+          <div className="min-w-0">
+            {title && <h2 className="text-sm font-bold text-ads-text">{title}</h2>}
+            {description && <p className="text-xs text-ads-muted">{description}</p>}
+          </div>
+          {actions}
+        </header>
+      )}
+      <div className={flush ? '' : 'p-4'}>{children}</div>
+    </section>
+  );
+}
+
+export function MetricCard({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
+  return (
+    <div className="ads-card px-4 py-3">
+      <p className="text-xs font-semibold text-ads-muted">{label}</p>
+      <p className="mt-1 text-xl font-extrabold text-ads-text">{value}</p>
+      {hint && <p className="mt-0.5 truncate text-xs text-ads-muted">{hint}</p>}
+    </div>
+  );
+}
+
+// ── Status ─────────────────────────────────────────────────────────────────────────────
+
+/** "Scheduled" is an approved campaign whose start is still in the future. */
+export function displayStatus(status: string, startAt?: string | null): string {
+  if (status === 'APPROVED' && startAt && Date.parse(startAt) > Date.now()) return 'SCHEDULED';
+  return status;
+}
+
+const STATUS_ICON: Record<string, typeof Clock> = {
+  ACTIVE: CircleDot,
+  SCHEDULED: CalendarClock,
+  APPROVED: CheckCircle2,
+  LIMITED: CircleSlash,
+  PENDING_REVIEW: Clock,
+  PENDING_PAYMENT: Clock,
+  PAUSED: PauseCircle,
+  REJECTED: XCircle,
+  SUSPENDED: Ban,
+  COMPLETED: CheckCircle2,
+  DRAFT: PencilLine,
+};
+
+/**
+ * Restrained status: an icon shape plus a text label, so meaning never depends on colour.
+ * Only live delivery states use the accent; everything else stays neutral (no red/yellow).
+ */
+export function StatusBadge({ status, startAt }: { status: string; startAt?: string | null }) {
+  const shown = displayStatus(status, startAt);
+  const Icon = STATUS_ICON[shown] ?? Clock;
+  const label = shown === 'SCHEDULED' ? 'Scheduled' : STATUS_LABELS[shown] ?? shown;
+  const tone = shown === 'ACTIVE'
+    ? 'border-ads-accent text-ads-accent-text'
+    : ['SCHEDULED', 'APPROVED', 'LIMITED'].includes(shown)
+      ? 'border-ads-border-strong text-ads-text'
+      : ['REJECTED', 'SUSPENDED'].includes(shown)
+        ? 'border-ads-text-2 text-ads-text'
+        : 'border-ads-border text-ads-muted';
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold ${tone}`}>
+      <Icon className="h-3 w-3" aria-hidden="true" />{label}
+    </span>
+  );
+}
+
+// ── Feedback ───────────────────────────────────────────────────────────────────────────
+
+export function Spinner({ label = 'Loading' }: { label?: string }) {
+  return (
+    <div className="flex items-center justify-center gap-2 py-10 text-sm text-ads-muted" role="status">
+      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{label}…
+    </div>
+  );
+}
+
+export function Notice({ children, tone = 'neutral', icon }: { children: ReactNode; tone?: 'neutral' | 'info'; icon?: ReactNode }) {
+  return (
+    <div role={tone === 'info' ? 'status' : undefined}
+      className={`flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm ${tone === 'info' ? 'border-ads-accent bg-ads-accent-soft text-ads-text' : 'border-ads-border bg-ads-surface text-ads-text-2'}`}>
+      {icon}<div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+
+export function ErrorNote({ message, onRetry }: { message: string | null | undefined; onRetry?: () => void }) {
+  if (!message) return null;
+  return (
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ads-text-2 bg-ads-surface px-3 py-2.5 text-sm text-ads-text">
+      <span>{message}</span>
+      {onRetry && <button type="button" className="ads-btn" onClick={onRetry}>Try again</button>}
+    </div>
+  );
+}
+
+export function EmptyState({ title, body, action, icon }: { title: string; body?: ReactNode; action?: ReactNode; icon?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 px-4 py-12 text-center">
+      {icon && <div className="mb-1 text-ads-muted">{icon}</div>}
+      <p className="font-bold text-ads-text">{title}</p>
+      {body && <div className="max-w-md text-sm text-ads-muted">{body}</div>}
+      {action && <div className="mt-3">{action}</div>}
+    </div>
+  );
+}
+
+// ── Form ───────────────────────────────────────────────────────────────────────────────
+
+export function Field({ label, hint, children, htmlFor }: { label: string; hint?: ReactNode; children: ReactNode; htmlFor?: string }) {
+  return (
+    <div>
+      <label className="ads-label" htmlFor={htmlFor}>{label}</label>
+      {children}
+      {hint && <p className="ads-hint">{hint}</p>}
+    </div>
+  );
+}
+
+export function Tabs<T extends string>({ tabs, value, onChange, label = 'Sections' }: {
+  tabs: ReadonlyArray<{ value: T; label: string }>; value: T; onChange(value: T): void; label?: string;
+}) {
+  return (
+    <div role="tablist" aria-label={label} className="mb-4 flex gap-5 overflow-x-auto border-b border-ads-border">
+      {tabs.map((tab) => (
+        <button key={tab.value} type="button" role="tab" aria-selected={value === tab.value} className="ads-tab" onClick={() => onChange(tab.value)}>
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Segmented<T extends string>({ options, value, onChange, label }: {
+  options: ReadonlyArray<{ value: T; label: string }>; value: T; onChange(value: T): void; label: string;
+}) {
+  return (
+    <div className="ads-segmented" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}>{o.label}</button>
+      ))}
+    </div>
+  );
+}
+
+// ── Overlays ───────────────────────────────────────────────────────────────────────────
+
+/** Closes on outside pointer-down and on Escape; returns focus to the trigger. */
+export function usePopover(): { open: boolean; setOpen(open: boolean): void; ref: RefObject<HTMLDivElement | null>; toggle(): void } {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        (ref.current?.querySelector('[aria-haspopup]') as HTMLElement | null)?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+  return { open, setOpen, ref, toggle: useCallback(() => setOpen((o) => !o), []) };
+}
+
+/**
+ * Accessible modal dialog: labelled, Escape to close, focus moved in and restored on close,
+ * Tab kept inside while open.
+ */
+export function Dialog({ open, title, onClose, children, footer, wide = false, side = false }: {
+  open: boolean; title: string; onClose(): void; children: ReactNode; footer?: ReactNode; wide?: boolean; side?: boolean;
+}) {
+  const titleId = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  // Callers pass inline closures; reading the latest through a ref keeps the effect below from
+  // re-running (and moving focus) on every parent render while the dialog is open.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    if (!open) return;
+    const onClose = () => closeRef.current();
+    const previous = document.activeElement as HTMLElement | null;
+    const focusables = () => Array.from(panel.current?.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ) ?? []);
+    (focusables()[1] ?? focusables()[0] ?? panel.current)?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+      if (event.key === 'Tab') {
+        const items = focusables();
+        if (!items.length) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = overflow;
+      previous?.focus?.();
+    };
+  }, [open]);
+  if (!open) return null;
+  return (
+    <div className={`fixed inset-0 z-50 flex ${side ? 'justify-start' : 'items-end justify-center sm:items-center'} bg-black/60`}
+      onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
+        className={side
+          ? 'flex h-full w-72 max-w-[85vw] flex-col border-r border-ads-border bg-ads-sidebar'
+          : `flex max-h-[90vh] w-full flex-col rounded-t-xl border border-ads-border bg-ads-surface sm:rounded-xl ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}>
+        <div className="flex h-12 shrink-0 items-center justify-between border-b border-ads-border px-4">
+          <h2 id={titleId} className="text-sm font-bold text-ads-text">{title}</h2>
+          <button type="button" className="ads-icon-btn" onClick={onClose} aria-label="Close"><X className="h-4 w-4" aria-hidden="true" /></button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
+        {footer && <div className="flex shrink-0 justify-end gap-2 border-t border-ads-border px-4 py-3">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+// ── Ads-specific ───────────────────────────────────────────────────────────────────────
+
+export interface PreviewCreative {
+  headline: string;
+  primary_text?: string | null;
+  cta: string;
+  destination_host?: string | null;
+  media_key?: string | null;
+}
+
+/**
+ * How the ad will render in the Feed once delivery launches. Every ad is labelled "Sponsored"
+ * with the advertiser's name and carries the transparency menu. Advertiser text is rendered as
+ * React text nodes (escaped); there is no HTML path for advertiser content in HIMMIH Ads.
+ */
+export function AdPreview({ creative, advertiser, compact = false }: { creative: PreviewCreative; advertiser: string; compact?: boolean }) {
+  const src = mediaUrl(creative.media_key);
+  return (
+    <article className="overflow-hidden rounded-lg border border-ads-border bg-ads-surface" aria-label="Ad preview">
+      <header className="flex items-center justify-between px-3 py-2">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-bold text-ads-text">{advertiser}</p>
+          <p className="text-xs text-ads-muted">Sponsored · Patrocinado</p>
+        </div>
+        <span className="text-ads-muted" title="Why am I seeing this? · About this advertiser · Hide ad · Report ad · Ad preferences">
+          <MoreHorizontal className="h-5 w-5" aria-label="Ad options" />
+        </span>
+      </header>
+      {!compact && creative.primary_text && <p className="whitespace-pre-line px-3 pb-2 text-sm text-ads-text-2">{creative.primary_text}</p>}
+      <div className="aspect-[1.91/1] w-full bg-ads-surface-2">
+        {src ? <img src={src} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" /> : null}
+      </div>
+      <footer className="flex items-center justify-between gap-3 px-3 py-2.5">
+        <div className="min-w-0">
+          {creative.destination_host && <p className="truncate text-[11px] uppercase text-ads-muted">{creative.destination_host}</p>}
+          <p className="truncate text-sm font-bold text-ads-text">{creative.headline || 'Your headline'}</p>
+        </div>
+        <span className="shrink-0 rounded-md bg-ads-accent px-2.5 py-1 text-xs font-extrabold text-black">{CTA_LABELS[creative.cta] ?? 'Learn more'}</span>
+      </footer>
+    </article>
+  );
+}
+
+export function BudgetBar({ spent, total, label = 'Budget spent' }: { spent: number; total: number; label?: string }) {
+  const pct = total > 0 ? Math.min(100, Math.round((spent / total) * 100)) : 0;
+  return (
+    <div className="ads-progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
+      <span style={{ width: `${pct}%` }} />
+    </div>
+  );
+}

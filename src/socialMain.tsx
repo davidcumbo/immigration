@@ -1,0 +1,93 @@
+/**
+ * HIMMIH (social) bootstrap. Loaded by src/main.tsx ONLY on HIMMIH hosts — never on
+ * ads.immitrip.com, which loads src/ads/main.tsx instead. Everything below is the social
+ * application's startup exactly as it was when it lived in main.tsx.
+ */
+import {StrictMode} from 'react';
+import {createRoot} from 'react-dom/client';
+import { BrowserRouter } from 'react-router-dom';
+import App from './App.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { SUPPORTED_LANGUAGES, detectBrowserLanguage, resolveInitialLanguage, type Language } from './lib/i18n/language';
+import { loadLocale } from './lib/i18n/loadLocale';
+import { startWebVitals } from './lib/performance/webVitals';
+import { installRequestMetrics } from './lib/performance/requestMetrics';
+import { registerServiceWorker } from './lib/serviceWorker';
+import { hideBootSplash } from './lib/bootSplash';
+import './index.css';
+// After index.css on purpose: the surface language refines what the base
+// stylesheet sets, and a page opts into it with `ui-page`.
+import './components/ui/surface.css';
+
+// Note: no QueryClientProvider here. App.tsx wraps its entire tree in
+// <QueryProvider> (src/components/QueryProvider.tsx), which is the actual
+// client used everywhere (persisted to localStorage, 10min staleTime — see
+// src/lib/queryClient.ts). A second, differently-configured QueryClient used
+// to be created and provided here too, but since it wrapped <App/> from the
+// outside, QueryProvider's inner one always shadowed it for every component
+// in the tree — it was created on every load and never actually used by
+// anything. Removed rather than left as dead weight.
+
+// Set both the theme attribute and browser chrome before the first paint to
+// avoid a flash of the wrong palette.
+const initialTheme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
+document.documentElement.dataset.theme = initialTheme;
+document.querySelector('meta[name="theme-color"]')
+  ?.setAttribute('content', initialTheme === 'light' ? '#F5F5F2' : '#000000');
+
+// First-ever visit (no stored preference yet): default to the visitor's browser/
+// device language, falling back to English when it isn't one we support. Ensure
+// it's set before render so the very first paint is already in the right language.
+const storedLanguage = localStorage.getItem('language');
+if (!storedLanguage || !SUPPORTED_LANGUAGES.includes(storedLanguage as Language)) {
+  localStorage.setItem('language', detectBrowserLanguage());
+}
+
+// Phase 7: app-shell/static-asset offline layer. Fails open by design — see
+// serviceWorker.ts's docstring — and never blocks or delays the render below.
+registerServiceWorker();
+
+// Web Vitals are collected behind a dynamic import inside startWebVitals, so the
+// measurement code never lands in the critical-path chunk it exists to measure.
+startWebVitals();
+
+// Installed here rather than from the route probe so the counters are in place
+// before the first request. AuthContext's getSession/profile/worker calls fire
+// during the app's first render pass — if the wrapper went in from a mount
+// effect, a "first load" count would silently exclude them. No-op in production.
+installRequestMetrics();
+
+/**
+ * The active language's dictionary is fetched BEFORE the first render.
+ *
+ * It used to be impossible for this to be missing: all four languages were
+ * bundled into the entry path. Now that each is its own chunk, rendering before
+ * the fetch resolves would paint a screen of empty strings and then repaint —
+ * exactly the flash of untranslated content this has to avoid. One extra round
+ * trip on a cold load buys back ~150 KB gzip that every visitor previously paid
+ * for three languages they cannot read.
+ *
+ * loadLocale never rejects (it retries, then falls back to English, then to an
+ * empty dictionary), so there is no failure path here that could leave the app
+ * unmounted — but .catch() is kept so a future change to that contract cannot
+ * silently turn a blank screen into the default behaviour.
+ */
+loadLocale(resolveInitialLanguage())
+  .catch(() => { /* loadLocale degrades internally; render regardless */ })
+  .finally(() => {
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <ErrorBoundary>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </ErrorBoundary>
+      </StrictMode>,
+    );
+    // Double rAF: the first fires once the browser has scheduled a frame after
+    // render()'s DOM mutations, the second confirms that frame actually
+    // painted — removing index.html's static boot splash (see bootSplash.ts)
+    // only once the real app is guaranteed to be on screen underneath it,
+    // never before, so the crossfade never dips to a blank frame.
+    requestAnimationFrame(() => requestAnimationFrame(hideBootSplash));
+  });

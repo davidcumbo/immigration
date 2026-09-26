@@ -113,17 +113,23 @@ function matchesDefinedRoute(target, definedRoute) {
 
 walk('src');
 
-const appText = fs.readFileSync(path.join(ROOT, 'src/App.tsx'), 'utf8');
-const routePaths = Array.from(appText.matchAll(/<Route\s+path="([^"]+)"/g), (match) => match[1]);
-const concreteRoutes = routePaths.filter((route) => route !== '*');
-const routeCounts = new Map();
-
-for (const route of concreteRoutes) {
-  routeCounts.set(route, (routeCounts.get(route) || 0) + 1);
+// Two browser applications share this bundle: HIMMIH (src/App.tsx) and HIMMIH Ads
+// (src/ads/AdsApp.tsx, served only on ads.immitrip.com). Each has its own router, so each is
+// audited against its own route table: a link inside src/ads/ must resolve to an Ads route,
+// and any other link to a HIMMIH route.
+const ADS_APP_DIR = 'src/ads/';
+function loadRoutes(relative) {
+  const text = fs.readFileSync(path.join(ROOT, relative), 'utf8');
+  const paths = Array.from(text.matchAll(/<Route\s+path="([^"]+)"/g), (match) => match[1]).filter((route) => route !== '*');
+  const counts = new Map();
+  for (const route of paths) counts.set(route, (counts.get(route) || 0) + 1);
+  for (const [route, count] of counts) {
+    if (count > 1) failures.push(relative + ': duplicate route definition: ' + route);
+  }
+  return paths;
 }
-for (const [route, count] of routeCounts) {
-  if (count > 1) failures.push('src/App.tsx: duplicate route definition: ' + route);
-}
+const concreteRoutes = loadRoutes('src/App.tsx');
+const adsRoutes = loadRoutes('src/ads/AdsApp.tsx');
 
 const navigationTargets = [];
 const routeContainers = [];
@@ -146,6 +152,7 @@ for (const relative of sourceFiles) {
           navigationTargets.push({
             target,
             location: sourceLocation(node, sourceFile, relative),
+            ads: relative.startsWith(ADS_APP_DIR),
           });
         }
       }
@@ -221,14 +228,20 @@ for (const relative of sourceFiles) {
   inspect(sourceFile);
 }
 
-if (routeContainers.length !== 1) {
-  failures.push('Expected exactly one mounted <Routes> tree, found ' + routeContainers.length);
-} else if (!routeContainers[0].startsWith('src/components/RedditNavigation.tsx:')) {
+const socialContainers = routeContainers.filter((location) => !location.startsWith(ADS_APP_DIR));
+const adsContainers = routeContainers.filter((location) => location.startsWith(ADS_APP_DIR));
+if (socialContainers.length !== 1) {
+  failures.push('Expected exactly one mounted <Routes> tree, found ' + socialContainers.length);
+} else if (!socialContainers[0].startsWith('src/components/RedditNavigation.tsx:')) {
   failures.push('The single <Routes> tree must be owned by RedditNavigationManager');
+}
+if (adsContainers.length !== 1 || !adsContainers[0].startsWith('src/ads/AdsApp.tsx:')) {
+  failures.push('HIMMIH Ads must have exactly one <Routes> tree, in src/ads/AdsApp.tsx (found ' + adsContainers.length + ')');
 }
 
 for (const navigation of navigationTargets) {
-  if (!concreteRoutes.some((route) => matchesDefinedRoute(navigation.target, route))) {
+  const routes = navigation.ads ? adsRoutes : concreteRoutes;
+  if (!routes.some((route) => matchesDefinedRoute(navigation.target, route))) {
     failures.push(navigation.location + ': no route matches internal destination ' + navigation.target);
   }
 }
@@ -252,7 +265,9 @@ if (failures.length) {
 console.log(
   'Route audit passed: '
   + concreteRoutes.length
-  + ' unique routes, '
+  + ' unique routes (+ '
+  + adsRoutes.length
+  + ' Ads), '
   + navigationTargets.length
   + ' static internal destinations, one mounted route tree.',
 );

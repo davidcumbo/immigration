@@ -28,6 +28,26 @@ keep the following boundaries:
 9. Security headers must retain a restrictive CSP, HSTS, anti-framing, no-sniff,
    and referrer controls. New external origins require a narrow, documented CSP change.
 
+## HIMMIH Ads (ads.immitrip.com)
+
+Ads is a separate product surface on the same Worker, Pages project and Supabase project.
+Its boundaries are part of this contract and are enforced by the security gate:
+
+- The surface is decided only from the routed URL, never from `Host`/`X-Forwarded-Host`.
+  On the Ads host only `/api/ads/*`, public GET data and `/media/*` reach the backend.
+- The Ads session is its own Supabase session in an encrypted, host-only
+  `__Host-himmih_ads` cookie (`HttpOnly; Secure; SameSite=Strict`). Never widen any
+  cookie to `Domain=.immitrip.com`, and never give `src/ads` a Supabase client.
+- Every Ads write needs the exact Ads `Origin` plus a session-bound CSRF token. No route
+  emits CORS headers.
+- The Worker reaches the database only through `ADS_RPC_ALLOWLIST` with the user's own
+  token. The Ads service-role helper is limited to `ADS_SERVICE_RPCS`.
+- Money moves only through `ads_ledger_post()`: integer cents, append-only entries,
+  idempotency keys, row locks. Payment never approves an ad.
+
+Run `supabase/tests/run_ads_db_tests.sh` against a disposable `*_test` database after
+changing any Ads migration. Architecture and rollout: `docs/himmih-ads.md`.
+
 ## Required verification
 
 Run `npm run security:check` before committing. Pull requests and pushes to `main`

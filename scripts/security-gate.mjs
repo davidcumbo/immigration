@@ -273,6 +273,38 @@ requireText('supabase/migrations/20260825120000_security_inheritance_guardrails.
 ]);
 requireText('SECURITY.md', ['Security inheritance contract', 'npm run security:check']);
 
+// ---------------------------------------------------------------------------
+// HIMMIH Ads (ads.immitrip.com).
+//
+// The Ads session is a host-only, HttpOnly cookie — never a Domain=.immitrip.com cookie and
+// never a token readable by script — and every state-changing Ads request is origin- and
+// CSRF-checked. The gateway exposes only allowlisted database functions, and the service-role
+// helper only its own short list. None of this may quietly regress.
+// ---------------------------------------------------------------------------
+requireText('worker/ads/session.ts', ['__Host-himmih_ads', 'HttpOnly; Secure; SameSite=Strict', 'AES-GCM']);
+requireText('worker/ads/api.ts', ['requireSameOriginWrite', 'csrfTokenValid', 'ADS_RPC_ALLOWLIST', 'ADS_SERVICE_RPCS']);
+requireText('worker/ads/hosts.ts', ['surfaceForUrl', 'ADS_HOST = "ads.immitrip.com"']);
+requireText('worker/index.ts', ['handleAdsRequest(request, url, env, adsDeps(env))']);
+{
+  const sessionSource = fs.readFileSync(path.join(ROOT, 'worker/ads/session.ts'), 'utf8');
+  if (/Domain=/i.test(sessionSource.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, ''))) {
+    fail('worker/ads/session.ts: the Ads session cookie must stay host-only (no Domain attribute)');
+  }
+}
+for (const relative of sourceFiles) {
+  if (!/^(worker|functions)\//.test(relative) && relative !== 'server.ts') continue;
+  if (fs.readFileSync(path.join(ROOT, relative), 'utf8').includes('Access-Control-Allow-Origin')) {
+    fail(`${relative}: CORS is not granted on this platform; the Ads and HIMMIH frontends call their APIs same-origin`);
+  }
+}
+for (const relative of sourceFiles) {
+  if (!relative.startsWith('src/ads/')) continue;
+  const text = fs.readFileSync(path.join(ROOT, relative), 'utf8');
+  if (/from ['"][./]*(?:lib\/)?supabase['"]|@supabase\/supabase-js/.test(text)) {
+    fail(`${relative}: HIMMIH Ads must not hold Supabase tokens in the browser; call /api/ads through src/ads/api.ts`);
+  }
+}
+
 if (failures.length) {
   console.error('Security gate failed:');
   for (const failure of failures) console.error(`  - ${failure}`);

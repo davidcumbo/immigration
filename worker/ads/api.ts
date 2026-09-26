@@ -1,0 +1,657 @@
+/**
+ * HIMMIH Ads API — served by the existing `immigration` Worker on ads.immitrip.com.
+ *
+ *   ads.immitrip.com/api/ads/*   Ads Manager backend (cookie session, CSRF-protected)
+ *   immitrip.com/api/ads/sso/start   the one Ads route on the social host (bearer token)
+ *
+ * The Worker is a thin, strict gateway. Every business rule — membership, roles, money,
+ * moderation — lives in the SECURITY DEFINER RPCs (supabase/migrations/20260924*_himmih_ads_*),
+ * which the Worker calls WITH THE USER'S OWN ADS ACCESS TOKEN so Postgres enforces them
+ * exactly as it would for a direct call. What the Worker adds is what a database cannot do:
+ * host isolation, the session cookie, CSRF, rate limits per category, byte-level upload
+ * validation, the Stripe Checkout call, and controlled error messages.
+ *
+ * CORS: none. No Access-Control-* header is ever emitted, so no other origin — including the
+ * social host — can read an Ads response. The Ads frontend calls these routes same-origin.
+ */
+import { ADS_ORIGIN, adsCallbackUrl, expectedAdsOrigin, isSocialOrigin, surfaceForUrl } from "./hosts";
+import {
+  ADS_SESSION_COOKIE,
+  ADS_SESSION_MAX_AGE_SECONDS,
+  HANDOFF_CODE_RE,
+  PKCE_CHALLENGE_RE,
+  PKCE_VERIFIER_RE,
+  type AdsSession,
+  clearSessionCookie,
+  csrfTokenFor,
+  csrfTokenValid,
+  newSession,
+  openSession,
+  pkceChallenge,
+  randomToken,
+  readCookie,
+  sealSession,
+  sessionCookie,
+  sha256Hex,
+} from "./session";
+import { AD_IMAGE_MAX_BYTES, AdImageError, inspectAdImage } from "./media";
+
+export interface AdsEnv {
+  SUPABASE_URL: string;
+  SUPABASE_ANON_KEY: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+  SIGNING_SECRET: string;
+  MEDIA: R2Bucket;
+  STRIPE_SECRET_KEY?: string;
+}
+
+/** Existing, reviewed helpers from worker/index.ts, injected so nothing is re-implemented. */
+export interface AdsDeps {
+  securityHeaders: Record<string, string>;
+  getUserId(token: string | null): Promise<string | null>;
+  getBearerToken(request: Request): string | null;
+  allowRateLimit(key: string, kind: string, windowSeconds: number, max: number, cost?: number): Promise<boolean>;
+  readBoundedJson<T>(request: Request, maxBytes: number): Promise<T>;
+  readBoundedBody(request: Request, maxBytes: number): Promise<Uint8Array>;
+}
+
+const RPC_TIMEOUT_MS = 10_000;
+const AUTH_TIMEOUT_MS = 10_000;
+const STRIPE_TIMEOUT_MS = 15_000;
+const MAX_RPC_BODY_BYTES = 32 * 1024;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type RateClass = "read" | "write" | "save" | "account" | "invite" | "submit" | "admin" | "admin_money";
+
+/** [max, windowSeconds] per user per class. Separate budgets, never one global limiter. */
+export const ADS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchange_ip" | "upload" | "upload_bytes" | "deposit", readonly [number, number]> = {
+  read: [300, 60],
+  write: [60, 60],
+  save: [120, 60],
+  account: [5, 3600],
+  invite: [20, 3600],
+  submit: [30, 3600],
+  admin: [300, 60],
+  admin_money: [30, 3600],
+  sso_start: [20, 600],
+  sso_exchange_ip: [30, 600],
+  upload: [60, 3600],
+  upload_bytes: [200 * 1024 * 1024, 86400],
+  deposit: [10, 3600],
+};
+
+/**
+ * The complete list of database functions reachable through the gateway. Anything else —
+ * including every internal ledger function and every service-role function — is a 404.
+ */
+export const ADS_RPC_ALLOWLIST: Record<string, RateClass> = {
+  ads_bootstrap: "read",
+  ads_account_summary: "read",
+  ads_account_timeseries: "read",
+  ads_list_campaigns: "read",
+  ads_get_campaign: "read",
+  ads_list_creatives: "read",
+  ads_list_members: "read",
+  ads_billing_overview: "read",
+  ads_list_audit: "read",
+  ads_campaign_report: "read",
+  ads_list_ad_sets: "read",
+  ads_list_ads: "read",
+  ads_report: "read",
+  ads_create_account: "account",
+  ads_update_account: "write",
+  ads_invite_member: "invite",
+  ads_respond_invitation: "write",
+  ads_revoke_invitation: "write",
+  ads_set_member_role: "write",
+  ads_leave_account: "write",
+  ads_request_verification: "write",
+  ads_save_creative: "save",
+  ads_save_campaign: "save",
+  ads_submit_campaign: "submit",
+  ads_withdraw_campaign: "write",
+  ads_set_campaign_paused: "write",
+  ads_end_campaign: "write",
+  ads_change_campaign_budget: "write",
+  ads_admin_queue: "admin",
+  ads_admin_settings: "admin",
+  ads_admin_search_accounts: "admin",
+  ads_admin_review_campaign: "admin",
+  ads_admin_review_verification: "admin",
+  ads_admin_set_account_level: "admin",
+  ads_admin_set_tier: "admin",
+  ads_admin_update_setting: "admin",
+  ads_admin_block_domain: "admin",
+  ads_admin_resolve_case: "admin",
+  ads_admin_money: "admin_money",
+};
+
+/** Service-role functions the Ads Worker may call — and nothing else with that key. */
+const ADS_SERVICE_RPCS = new Set([
+  "ads_sso_redeem",
+  "ads_register_media_asset",
+  "ads_attach_payment_session",
+  "ads_complete_deposit",
+  "ads_expire_deposit",
+  "ads_record_payment_reversal",
+]);
+
+class AdsHttpError extends Error {
+  constructor(readonly status: number, message: string, readonly clearCookie = false) {
+    super(message);
+  }
+}
+
+function logEvent(msg: string, fields: Record<string, unknown> = {}): void {
+  // Structured, payload-free: ids and outcomes only, never tokens, emails or request bodies.
+  console.log(JSON.stringify({ msg, ...fields }));
+}
+
+function jsonResponse(deps: AdsDeps, data: unknown, status = 200, extra: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...deps.securityHeaders, ...extra },
+  });
+}
+
+async function userRpc(env: AdsEnv, token: string, fn: string, args: Record<string, unknown>): Promise<{ ok: boolean; status: number; data: any }> {
+  const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY },
+    body: JSON.stringify(args),
+    signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
+  });
+  const data = await response.json().catch(() => null);
+  return { ok: response.ok, status: response.status, data };
+}
+
+export async function adsServiceRpc(env: AdsEnv, fn: string, args: Record<string, unknown>): Promise<{ ok: boolean; status: number; data: any }> {
+  if (!ADS_SERVICE_RPCS.has(fn)) throw new Error(`ads service rpc not allowed: ${fn}`);
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) throw new AdsHttpError(503, "HIMMIH Ads is not configured yet.");
+  const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+    },
+    body: JSON.stringify(args),
+    signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
+  });
+  const data: any = await response.json().catch(() => null);
+  if (!response.ok) logEvent("ads_service_rpc_failed", { fn, status: response.status, code: data?.code });
+  return { ok: response.ok, status: response.status, data };
+}
+
+/**
+ * Maps a PostgREST error to a controlled response. Only messages the Ads migrations authored
+ * (prefixed "ads: ") are shown to the user; anything else — constraint names, SQL, stack-ish
+ * detail — becomes a generic message and is logged server-side by code only.
+ */
+export function mapRpcError(status: number, data: any): { status: number; error: string } {
+  const code: string = typeof data?.code === "string" ? data.code : "";
+  const message: string = typeof data?.message === "string" ? data.message : "";
+  const own = message.startsWith("ads: ") ? message.slice(5).slice(0, 300) : null;
+  const byCode: Record<string, number> = {
+    "42501": 403, P0002: 404, "22023": 400, "22001": 400, "23514": 400, "22P02": 400, "40001": 409, "54000": 429,
+    PGRST202: 404,
+  };
+  if (own) return { status: byCode[code] ?? 400, error: own.charAt(0).toUpperCase() + own.slice(1) };
+  if (status === 401 || code === "PGRST301") return { status: 401, error: "Your session has expired. Sign in again." };
+  if (code === "PGRST202") return { status: 404, error: "Not found." };
+  if (code === "42501") return { status: 403, error: "You do not have access to this." };
+  if (code === "23505") return { status: 409, error: "This was already done." };
+  if (["22001", "22023", "23514", "22P02", "23502"].includes(code)) return { status: 400, error: "Some of the information is not valid." };
+  return { status: status >= 500 || !status ? 502 : 400, error: "The request could not be completed. Try again." };
+}
+
+// ── Session ──────────────────────────────────────────────────────────────────────────────
+
+interface ResolvedSession {
+  session: AdsSession;
+  /** Set when the access token was refreshed and the cookie must be rewritten. */
+  setCookie?: string;
+}
+
+async function refreshTokens(env: AdsEnv, refreshToken: string): Promise<{ at: string; rt: string; exp: number } | null> {
+  try {
+    const response = await fetch(`${env.SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: env.SUPABASE_ANON_KEY },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+      signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
+    });
+    if (!response.ok) return null;
+    const data = await response.json() as { access_token?: string; refresh_token?: string; expires_at?: number; expires_in?: number };
+    if (!data.access_token || !data.refresh_token) return null;
+    const exp = typeof data.expires_at === "number" ? data.expires_at : Math.floor(Date.now() / 1000) + (data.expires_in ?? 3600);
+    return { at: data.access_token, rt: data.refresh_token, exp };
+  } catch {
+    return null;
+  }
+}
+
+export async function resolveAdsSession(request: Request, env: AdsEnv, deps: AdsDeps): Promise<ResolvedSession | null> {
+  const raw = readCookie(request.headers.get("Cookie"), ADS_SESSION_COOKIE);
+  const session = await openSession(raw, env.SIGNING_SECRET);
+  if (!session) return null;
+  const now = Math.floor(Date.now() / 1000);
+  let setCookie: string | undefined;
+  if (session.exp - 60 <= now) {
+    const refreshed = await refreshTokens(env, session.rt);
+    if (!refreshed) return null;
+    session.at = refreshed.at;
+    session.rt = refreshed.rt;
+    session.exp = refreshed.exp;
+    setCookie = sessionCookie(await sealSession(session, env.SIGNING_SECRET), session.abs - now);
+  }
+  // Same revocation/ban check every authenticated route uses (cached briefly per token).
+  const uid = await deps.getUserId(session.at);
+  if (!uid || uid !== session.uid) return null;
+  return { session, setCookie };
+}
+
+function requireSameOriginWrite(request: Request, url: URL): void {
+  const origin = request.headers.get("Origin");
+  if (origin !== expectedAdsOrigin(url)) throw new AdsHttpError(403, "Request origin not allowed.");
+  const site = request.headers.get("Sec-Fetch-Site");
+  if (site && site !== "same-origin") throw new AdsHttpError(403, "Request origin not allowed.");
+}
+
+function requireJson(request: Request): void {
+  const type = (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+  if (type !== "application/json") throw new AdsHttpError(415, "Expected JSON.");
+}
+
+async function requireSessionWrite(request: Request, url: URL, env: AdsEnv, deps: AdsDeps): Promise<ResolvedSession> {
+  requireSameOriginWrite(request, url);
+  const resolved = await resolveAdsSession(request, env, deps);
+  if (!resolved) throw new AdsHttpError(401, "Your session has expired. Sign in again.", true);
+  if (!(await csrfTokenValid(resolved.session, request.headers.get("X-CSRF-Token"), env.SIGNING_SECRET))) {
+    throw new AdsHttpError(403, "Security check failed. Reload the page and try again.");
+  }
+  return resolved;
+}
+
+async function rateLimit(deps: AdsDeps, userKey: string, cls: keyof typeof ADS_RATE_LIMITS, cost = 1): Promise<void> {
+  const [max, windowSeconds] = ADS_RATE_LIMITS[cls];
+  if (!(await deps.allowRateLimit(userKey, `ads-${cls}`, windowSeconds, max, cost))) {
+    throw new AdsHttpError(429, "Too many requests. Please wait a moment and try again.");
+  }
+}
+
+// ── SSO handoff ──────────────────────────────────────────────────────────────────────────
+
+/** immitrip.com: the signed-in HIMMIH tab asks for a one-time handoff code. */
+async function handleSsoStart(request: Request, url: URL, env: AdsEnv, deps: AdsDeps): Promise<Response> {
+  if (!isSocialOrigin(request.headers.get("Origin"), url)) throw new AdsHttpError(403, "Request origin not allowed.");
+  requireJson(request);
+  const token = deps.getBearerToken(request);
+  const userId = await deps.getUserId(token);
+  if (!userId || !token) throw new AdsHttpError(401, "Sign in to HIMMIH first.");
+  await rateLimit(deps, userId, "sso_start");
+
+  let body: { challenge?: unknown };
+  try {
+    body = await deps.readBoundedJson(request, 1024);
+  } catch {
+    throw new AdsHttpError(400, "Invalid request.");
+  }
+  if (typeof body?.challenge !== "string" || !PKCE_CHALLENGE_RE.test(body.challenge)) {
+    throw new AdsHttpError(400, "Invalid request.");
+  }
+  const code = randomToken(32);
+  const result = await userRpc(env, token, "ads_sso_issue", { p_code_hash: await sha256Hex(code), p_challenge: body.challenge });
+  if (!result.ok) {
+    const mapped = mapRpcError(result.status, result.data);
+    throw new AdsHttpError(mapped.status, mapped.error);
+  }
+  logEvent("ads_sso_issued", { user: userId });
+  // The destination is a constant; only the code travels, and in the URL FRAGMENT, which is
+  // never sent to any server or leaked through Referer.
+  return jsonResponse(deps, { callback_url: adsCallbackUrl(url), code, expires_in: 60 });
+}
+
+/** ads.immitrip.com: the Ads tab redeems the code with its PKCE verifier. */
+async function handleSsoExchange(request: Request, url: URL, env: AdsEnv, deps: AdsDeps): Promise<Response> {
+  requireSameOriginWrite(request, url);
+  requireJson(request);
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  await rateLimit(deps, `ip:${ip}`, "sso_exchange_ip");
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) throw new AdsHttpError(503, "HIMMIH Ads is not configured yet.");
+
+  let body: { code?: unknown; verifier?: unknown };
+  try {
+    body = await deps.readBoundedJson(request, 1024);
+  } catch {
+    throw new AdsHttpError(400, "Invalid request.");
+  }
+  if (typeof body?.code !== "string" || !HANDOFF_CODE_RE.test(body.code)
+      || typeof body?.verifier !== "string" || !PKCE_VERIFIER_RE.test(body.verifier)) {
+    throw new AdsHttpError(400, "Invalid request.");
+  }
+
+  const expired = new AdsHttpError(400, "This sign-in link has expired. Start again from HIMMIH.");
+  const redeemed = await adsServiceRpc(env, "ads_sso_redeem", {
+    p_code_hash: await sha256Hex(body.code),
+    p_verifier_challenge: await pkceChallenge(body.verifier),
+  });
+  const userId: string | undefined = redeemed.data?.user_id;
+  const email: string | undefined = redeemed.data?.email;
+  if (!redeemed.ok || !userId || !email) {
+    logEvent("ads_sso_exchange_refused");
+    throw expired;
+  }
+
+  // Mint a SEPARATE Supabase session for Ads: a one-time admin link token, verified at once.
+  const service = env.SUPABASE_SERVICE_ROLE_KEY;
+  const linkResponse = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/generate_link`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: service, Authorization: `Bearer ${service}` },
+    body: JSON.stringify({ type: "magiclink", email }),
+    signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
+  });
+  const link = await linkResponse.json().catch(() => null) as any;
+  const tokenHash: string | undefined = link?.hashed_token ?? link?.properties?.hashed_token;
+  const linkUserId: string | undefined = link?.id ?? link?.user?.id;
+  if (!linkResponse.ok || !tokenHash || linkUserId !== userId) {
+    logEvent("ads_sso_mint_failed", { stage: "generate_link", status: linkResponse.status });
+    throw expired;
+  }
+  // GoTrue has named this verification type both "magiclink" and "email" across versions; a
+  // verify with the wrong type is refused without consuming the token, so one retry is safe.
+  const verify = (type: string) => fetch(`${env.SUPABASE_URL}/auth/v1/verify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: env.SUPABASE_ANON_KEY },
+    body: JSON.stringify({ type, token_hash: tokenHash }),
+    signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
+  });
+  const firstType: string = link?.verification_type ?? link?.properties?.verification_type ?? "magiclink";
+  let verifyResponse = await verify(firstType);
+  if (!verifyResponse.ok && firstType !== "email" && (verifyResponse.status === 400 || verifyResponse.status === 403)) {
+    verifyResponse = await verify("email");
+  }
+  const minted = await verifyResponse.json().catch(() => null) as any;
+  if (!verifyResponse.ok || !minted?.access_token || !minted?.refresh_token || minted?.user?.id !== userId) {
+    logEvent("ads_sso_mint_failed", { stage: "verify", status: verifyResponse.status });
+    throw expired;
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const exp = typeof minted.expires_at === "number" ? minted.expires_at : now + (minted.expires_in ?? 3600);
+  const session = newSession(userId, minted.access_token, minted.refresh_token, exp, now);
+  logEvent("ads_sso_exchanged", { user: userId });
+  return jsonResponse(deps, { ok: true }, 200, {
+    "Set-Cookie": sessionCookie(await sealSession(session, env.SIGNING_SECRET), ADS_SESSION_MAX_AGE_SECONDS),
+  });
+}
+
+async function handleSessionRead(request: Request, env: AdsEnv, deps: AdsDeps): Promise<Response> {
+  const resolved = await resolveAdsSession(request, env, deps);
+  if (!resolved) {
+    const hadCookie = readCookie(request.headers.get("Cookie"), ADS_SESSION_COOKIE) !== null;
+    return jsonResponse(deps, { authenticated: false }, 200, hadCookie ? { "Set-Cookie": clearSessionCookie() } : {});
+  }
+  return jsonResponse(
+    deps,
+    { authenticated: true, user_id: resolved.session.uid, csrf_token: await csrfTokenFor(resolved.session, env.SIGNING_SECRET) },
+    200,
+    resolved.setCookie ? { "Set-Cookie": resolved.setCookie } : {},
+  );
+}
+
+async function handleLogout(request: Request, url: URL, env: AdsEnv, deps: AdsDeps): Promise<Response> {
+  requireSameOriginWrite(request, url);
+  const resolved = await resolveAdsSession(request, env, deps);
+  if (resolved) {
+    if (!(await csrfTokenValid(resolved.session, request.headers.get("X-CSRF-Token"), env.SIGNING_SECRET))) {
+      throw new AdsHttpError(403, "Security check failed. Reload the page and try again.");
+    }
+    // Revokes only the Ads session (scope=local); the HIMMIH session is untouched.
+    await fetch(`${env.SUPABASE_URL}/auth/v1/logout?scope=local`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${resolved.session.at}`, apikey: env.SUPABASE_ANON_KEY },
+      signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
+    }).catch(() => undefined);
+  }
+  return jsonResponse(deps, { ok: true }, 200, { "Set-Cookie": clearSessionCookie() });
+}
+
+// ── RPC gateway ──────────────────────────────────────────────────────────────────────────
+
+async function handleRpc(name: string, request: Request, url: URL, env: AdsEnv, deps: AdsDeps): Promise<Response> {
+  const cls = Object.prototype.hasOwnProperty.call(ADS_RPC_ALLOWLIST, name) ? ADS_RPC_ALLOWLIST[name] : undefined;
+  if (!cls) throw new AdsHttpError(404, "Not found.");
+  requireJson(request);
+  const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
+  await rateLimit(deps, session.uid, cls);
+
+  let args: unknown;
+  try {
+    args = await deps.readBoundedJson(request, MAX_RPC_BODY_BYTES);
+  } catch (error) {
+    throw new AdsHttpError(error instanceof RangeError ? 413 : 400, error instanceof RangeError ? "Request too large." : "Invalid request.");
+  }
+  if (!args || typeof args !== "object" || Array.isArray(args)) throw new AdsHttpError(400, "Invalid request.");
+  for (const key of Object.keys(args)) {
+    if (!/^p_[a-z_]{1,40}$/.test(key)) throw new AdsHttpError(400, "Invalid request.");
+  }
+
+  const result = await userRpc(env, session.at, name, args as Record<string, unknown>);
+  const extra: Record<string, string> = setCookie ? { "Set-Cookie": setCookie } : {};
+  if (!result.ok) {
+    const mapped = mapRpcError(result.status, result.data);
+    if (mapped.status >= 500) logEvent("ads_rpc_failed", { fn: name, status: result.status, code: result.data?.code });
+    return jsonResponse(deps, { error: mapped.error }, mapped.status, extra);
+  }
+  return jsonResponse(deps, { data: result.data }, 200, extra);
+}
+
+// ── Creative image upload ────────────────────────────────────────────────────────────────
+
+async function handleCreativeUpload(request: Request, url: URL, env: AdsEnv, deps: AdsDeps): Promise<Response> {
+  const { session } = await requireSessionWrite(request, url, env, deps);
+  await rateLimit(deps, session.uid, "upload");
+  const limit = AD_IMAGE_MAX_BYTES + 64 * 1024;
+  let form: FormData;
+  try {
+    const body = await deps.readBoundedBody(request, limit);
+    form = await new Response(body, { headers: { "Content-Type": request.headers.get("Content-Type") || "" } }).formData();
+  } catch (error) {
+    throw new AdsHttpError(error instanceof RangeError ? 413 : 400, error instanceof RangeError ? "Images must be 5 MB or smaller." : "Invalid upload.");
+  }
+  const accountId = String(form.get("account_id") || "");
+  const file = form.get("file");
+  if (!UUID_RE.test(accountId) || !(file instanceof File)) throw new AdsHttpError(400, "Invalid upload.");
+
+  let image;
+  try {
+    image = inspectAdImage(new Uint8Array(await file.arrayBuffer()));
+  } catch (error) {
+    throw new AdsHttpError(415, error instanceof AdImageError ? error.message : "The image could not be read.");
+  }
+  await rateLimit(deps, session.uid, "upload_bytes", image.bytes.length);
+
+  const key = `ads/${accountId.toLowerCase()}/${crypto.randomUUID()}.${image.extension}`;
+  await env.MEDIA.put(key, image.bytes, { httpMetadata: { contentType: image.type } });
+  const registered = await adsServiceRpc(env, "ads_register_media_asset", {
+    p_account_id: accountId,
+    p_user_id: session.uid,
+    p_media_key: key,
+    p_media_type: image.type,
+    p_width: image.width,
+    p_height: image.height,
+    p_byte_size: image.bytes.length,
+    p_sha256: await sha256Hex(image.bytes),
+  });
+  if (!registered.ok || !registered.data?.id) {
+    // Not a member (or not allowed to manage creatives): the stored object is removed again.
+    await env.MEDIA.delete(key).catch(() => undefined);
+    const mapped = mapRpcError(registered.status, registered.data);
+    throw new AdsHttpError(mapped.status, mapped.error);
+  }
+  return jsonResponse(deps, { data: { id: registered.data.id, media_key: key, width: image.width, height: image.height } });
+}
+
+// ── Prepaid deposit via the existing Stripe integration ──────────────────────────────────
+
+async function handleDeposit(request: Request, url: URL, env: AdsEnv, deps: AdsDeps): Promise<Response> {
+  requireJson(request);
+  const { session } = await requireSessionWrite(request, url, env, deps);
+  await rateLimit(deps, session.uid, "deposit");
+  if (!env.STRIPE_SECRET_KEY || !env.SUPABASE_SERVICE_ROLE_KEY) throw new AdsHttpError(503, "Card payments are not configured yet.");
+
+  let body: { account_id?: unknown; amount_cents?: unknown };
+  try {
+    body = await deps.readBoundedJson(request, 1024);
+  } catch {
+    throw new AdsHttpError(400, "Invalid request.");
+  }
+  if (typeof body?.account_id !== "string" || !UUID_RE.test(body.account_id) || !Number.isSafeInteger(body.amount_cents)) {
+    throw new AdsHttpError(400, "Invalid request.");
+  }
+
+  // The database validates permission and bounds, and hands back the authoritative amount.
+  const begun = await userRpc(env, session.at, "ads_begin_deposit", { p_account_id: body.account_id, p_amount_cents: body.amount_cents });
+  if (!begun.ok) {
+    const mapped = mapRpcError(begun.status, begun.data);
+    throw new AdsHttpError(mapped.status, mapped.error);
+  }
+  const paymentId: string = begun.data?.payment_id;
+  const amount: number = begun.data?.amount_cents;
+  const currency: string = String(begun.data?.currency || "").toLowerCase();
+  if (!UUID_RE.test(paymentId || "") || !Number.isSafeInteger(amount) || !/^[a-z]{3}$/.test(currency)) {
+    throw new AdsHttpError(502, "The payment could not be started. Try again.");
+  }
+
+  const form = new URLSearchParams({
+    mode: "payment",
+    "line_items[0][quantity]": "1",
+    "line_items[0][price_data][currency]": currency,
+    "line_items[0][price_data][unit_amount]": String(amount),
+    "line_items[0][price_data][product_data][name]": "HIMMIH Ads prepaid balance",
+    client_reference_id: paymentId,
+    "metadata[purpose]": "ad_deposit",
+    "metadata[ad_payment_id]": paymentId,
+    "metadata[ad_account_id]": body.account_id,
+    // Carried onto the PaymentIntent so refunds and disputes can be matched back.
+    "payment_intent_data[metadata][purpose]": "ad_deposit",
+    "payment_intent_data[metadata][ad_payment_id]": paymentId,
+    success_url: `${ADS_ORIGIN}/billing?deposit=success`,
+    cancel_url: `${ADS_ORIGIN}/billing?deposit=cancelled`,
+  });
+  const stripeResponse = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+      // A retried request for the same payment row can never open a second Checkout.
+      "Idempotency-Key": `ads-deposit-${paymentId}`,
+    },
+    body: form.toString(),
+    signal: AbortSignal.timeout(STRIPE_TIMEOUT_MS),
+  });
+  const checkout = await stripeResponse.json().catch(() => ({})) as { id?: string; url?: string };
+  if (!stripeResponse.ok || !checkout.id || !checkout.url?.startsWith("https://checkout.stripe.com/")) {
+    logEvent("ads_checkout_failed", { status: stripeResponse.status });
+    throw new AdsHttpError(502, "The payment could not be started. Try again.");
+  }
+  await adsServiceRpc(env, "ads_attach_payment_session", { p_payment_id: paymentId, p_session_id: checkout.id });
+  return jsonResponse(deps, { data: { url: checkout.url } });
+}
+
+/**
+ * Stripe events for Ads deposits, called from the existing signature-verified webhook.
+ * Returns "not_ads" for anything that is not an Ads payment, so the credits flow is unchanged.
+ * "retry" makes the webhook answer 500 so Stripe redelivers; every Ads handler is idempotent.
+ */
+export async function handleAdsStripeEvent(event: any, env: AdsEnv): Promise<"handled" | "retry" | "not_ads"> {
+  const obj = event?.data?.object ?? {};
+  const type: string = event?.type ?? "";
+  const isAdsSession = obj?.object === "checkout.session" && obj?.metadata?.purpose === "ad_deposit";
+
+  if ((type === "checkout.session.completed" || type === "checkout.session.async_payment_succeeded") && isAdsSession) {
+    if (obj.payment_status !== "paid") return "handled";
+    const paymentId = obj.metadata?.ad_payment_id;
+    if (!UUID_RE.test(String(paymentId || "")) || !Number.isSafeInteger(obj.amount_total) || typeof obj.currency !== "string") {
+      logEvent("ads_webhook_malformed", { type });
+      return "handled";
+    }
+    const result = await adsServiceRpc(env, "ads_complete_deposit", {
+      p_payment_id: paymentId,
+      p_session_id: obj.id,
+      p_amount_cents: obj.amount_total,
+      p_currency: obj.currency,
+      p_payment_intent: typeof obj.payment_intent === "string" ? obj.payment_intent : null,
+    });
+    if (!result.ok) return "retry";
+    if (result.data?.ok === false) logEvent("ads_deposit_not_applied", { reason: result.data?.reason });
+    return "handled";
+  }
+  if (type === "checkout.session.expired" && isAdsSession) {
+    const result = await adsServiceRpc(env, "ads_expire_deposit", { p_session_id: obj.id });
+    return result.ok ? "handled" : "retry";
+  }
+  if ((type === "charge.refunded" || type === "charge.dispute.created") && typeof obj.payment_intent === "string") {
+    const total = type === "charge.refunded" ? obj.amount_refunded : obj.amount;
+    if (!Number.isSafeInteger(total) || total <= 0) return "not_ads";
+    const result = await adsServiceRpc(env, "ads_record_payment_reversal", {
+      p_payment_intent: obj.payment_intent,
+      p_total_reversed_cents: total,
+      p_kind: type === "charge.refunded" ? "refund" : "dispute",
+      p_provider_ref: String(obj.id || "").slice(0, 200),
+    });
+    if (!result.ok) return "retry";
+    return result.data?.reason === "unknown_payment" ? "not_ads" : "handled";
+  }
+  return "not_ads";
+}
+
+// ── Router ───────────────────────────────────────────────────────────────────────────────
+
+/** On the Ads host, which non-Ads paths may be served at all. */
+export function adsHostAllowsPath(pathname: string, method: string): boolean {
+  if (pathname.startsWith("/api/ads/")) return true;
+  if (method === "GET" && (pathname.startsWith("/api/public/") || pathname.startsWith("/media/"))) return true;
+  return false;
+}
+
+/**
+ * Entry point from worker/index.ts. Returns a Response for every request it owns and null for
+ * requests the existing router should handle. Host isolation is enforced here, first:
+ *   - on ads.immitrip.com only /api/ads/*, public GET data and /media/* reach the backend;
+ *   - on every other host /api/ads/* is limited to the SSO start route.
+ */
+export async function handleAdsRequest(request: Request, url: URL, env: AdsEnv, deps: AdsDeps): Promise<Response | null> {
+  const { pathname } = url;
+  const surface = surfaceForUrl(url);
+  const isBackendPath = pathname.startsWith("/api/") || pathname.startsWith("/private/")
+    || pathname.startsWith("/media/") || pathname.startsWith("/shorts-media/") || pathname.startsWith("/story-media/");
+
+  if (surface === "ads" && isBackendPath && !adsHostAllowsPath(pathname, request.method)) {
+    return jsonResponse(deps, { error: "Not found." }, 404);
+  }
+  if (!pathname.startsWith("/api/ads/")) return null;
+
+  try {
+    if (surface === "social") {
+      if (pathname === "/api/ads/sso/start" && request.method === "POST") return await handleSsoStart(request, url, env, deps);
+      return jsonResponse(deps, { error: "Not found." }, 404);
+    }
+
+    if (pathname === "/api/ads/session" && request.method === "GET") return await handleSessionRead(request, env, deps);
+    if (pathname === "/api/ads/sso/exchange" && request.method === "POST") return await handleSsoExchange(request, url, env, deps);
+    if (pathname === "/api/ads/session/logout" && request.method === "POST") return await handleLogout(request, url, env, deps);
+    if (pathname === "/api/ads/creatives/upload" && request.method === "POST") return await handleCreativeUpload(request, url, env, deps);
+    if (pathname === "/api/ads/billing/deposit" && request.method === "POST") return await handleDeposit(request, url, env, deps);
+    if (pathname.startsWith("/api/ads/rpc/") && request.method === "POST") {
+      return await handleRpc(pathname.slice("/api/ads/rpc/".length), request, url, env, deps);
+    }
+    return jsonResponse(deps, { error: "Not found." }, 404);
+  } catch (error) {
+    if (error instanceof AdsHttpError) {
+      return jsonResponse(deps, { error: error.message }, error.status, error.clearCookie ? { "Set-Cookie": clearSessionCookie() } : {});
+    }
+    logEvent("ads_unhandled_error", { path: pathname, error: (error as Error)?.name });
+    return jsonResponse(deps, { error: "Server error." }, 500);
+  }
+}

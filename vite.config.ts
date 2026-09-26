@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig, loadEnv} from 'vite';
 import {visualizer} from 'rollup-plugin-visualizer';
+import { surfacePreload } from './vite/surfacePreload';
 
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, '.', '');
@@ -20,6 +21,8 @@ export default defineConfig(({mode}) => {
     plugins: [
       react(),
       tailwindcss(),
+      // One index.html serves HIMMIH and HIMMIH Ads; preload only the current host's surface.
+      surfacePreload(),
       // Opt-in bundle treemap for ad-hoc audits (`ANALYZE=true npm run build:web`). Writes a
       // local, gitignored HTML report — never runs in a normal or CI build, and the report is
       // module names/sizes only, nothing from the app's runtime data.
@@ -49,6 +52,12 @@ export default defineConfig(({mode}) => {
     build: {
       chunkSizeWarningLimit: 1200,
       rollupOptions: {
+        // Two documents, one bundle graph: index.html (HIMMIH, with a host router that also
+        // covers the Ads host) and ads.html (HIMMIH Ads only). See docs/himmih-ads.md §2.
+        input: {
+          main: path.resolve(__dirname, 'index.html'),
+          ads: path.resolve(__dirname, 'ads.html'),
+        },
         output: {
           // Keep only libraries that are part of the shell in explicit chunks.
           // Editor, charts and PDF libraries belong to lazy routes/actions; forcing
