@@ -19,9 +19,6 @@ import { EventFeedCard } from './EventFeedCard';
 import { CommunityHelpFeedCard } from './CommunityHelpFeedCard';
 import { PollFeedCard } from './PollFeedCard';
 import { AdFeedCard } from './AdFeedCard';
-import { PeopleSuggestions } from './PeopleSuggestions';
-import { usePeopleSuggestions } from '../hooks/usePeopleSuggestions';
-import { PEOPLE_PER_RAIL, peopleSuggestionSlot, canShowPeopleSuggestions } from '../lib/peopleSuggestions';
 import { adForFeedSlot, useFeedAds } from '../lib/feedAds';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
@@ -965,24 +962,10 @@ export function Feed() {
   // the whole flattened, cross-page list rather than per page, so the running count stays
   // correct as more pages load — a per-page splice would restart the count at zero on every
   // page and place an ad far too often.
-  const peopleVisit = useMemo(() => ({
-    enabled: canShowPeopleSuggestions(session?.user.id, profile?.companions_count),
-  }), [session?.user.id]);
-  const suggestedPeople = usePeopleSuggestions(
-    !isAnonymous && feedMode === 'text' && peopleVisit.enabled && algorithmicFeedItems.length >= 5,
-  );
   const visibleItems = useMemo(() => {
-    let postCount = 0;
     const withInserts: any[] = [];
     algorithmicFeedItems.forEach((item: any, index: number) => {
       withInserts.push(item);
-      if (item.type === 'post') {
-        postCount += 1;
-        const slot = peopleSuggestionSlot(postCount, profile?.companions_count);
-        if (peopleVisit.enabled && slot !== null) {
-          withInserts.push({ id: 'people-slot-' + slot, type: 'people_suggestions', slot });
-        }
-      }
       const realCount = index + 1;
       if (realCount === viralShortsSlotRef.current) {
         withInserts.push({ id: 'viral-shorts-row', type: 'viral_shorts' });
@@ -996,7 +979,7 @@ export function Feed() {
       withInserts.push({ id: 'viral-shorts-row', type: 'viral_shorts' });
     }
     return withInserts;
-  }, [algorithmicFeedItems, feedAds, peopleVisit, profile?.companions_count]);
+  }, [algorithmicFeedItems, feedAds]);
 
   // --- YouTube videos (the "Vídeos" tab) ------------------------------------------------
   // The community's posts that carry a YouTube link, newest first. This is what the
@@ -1405,17 +1388,6 @@ export function Feed() {
                     }
                     return (
                       <PostCard key={item.id} post={item} session={session} className="mb-0" priority={index === 0} />
-                    );
-                  }
-                  if (item.type === 'people_suggestions') {
-                    return (
-                      <PeopleSuggestions
-                        key={item.id}
-                        people={suggestedPeople.people.slice(item.slot * PEOPLE_PER_RAIL, (item.slot + 1) * PEOPLE_PER_RAIL)}
-                        onDismiss={suggestedPeople.dismiss}
-                        dismissingId={suggestedPeople.dismissingId}
-                        viewerId={session?.user.id}
-                      />
                     );
                   }
                   if (item.type === 'viral_shorts') {
