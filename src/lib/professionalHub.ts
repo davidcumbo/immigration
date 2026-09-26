@@ -1,4 +1,7 @@
+import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
+import { useAuth } from './AuthContext';
+import { QUERY_TIMING } from './queryPolicy';
 
 // Data layer for the Professional Hub.
 //
@@ -64,6 +67,58 @@ export const hubQueryKeys = {
   finance: (userId: string) => ['professional-hub', 'finance', userId] as const,
   analytics: (userId: string) => ['professional-hub', 'analytics', userId] as const,
 };
+
+export interface HubBusinessProfile {
+  id: string;
+  name: string | null;
+  business_name: string | null;
+  categories: string[] | null;
+  is_verified: boolean | null;
+  public_id: string | null;
+  logo_url: string | null;
+  address: string | null;
+  status: string | null;
+}
+
+/**
+ * The business the signed-in user owns, or null.
+ *
+ * Lives here rather than in ProfessionalHub.tsx because it is no longer only the
+ * Hub's question: BlogPage asks it too, to decide whether the reader is a
+ * specialist who may publish an article. One definition, one cache entry — the
+ * personal dashboard, the Hub and the blog composer all share it.
+ */
+export function useHubBusinessProfile() {
+  const { user } = useAuth();
+  return useQuery<HubBusinessProfile | null>({
+    // Shares its cache entry with the personal dashboard's lookup so switching
+    // between them never refetches the same row.
+    queryKey: ['business-profile', user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('business_profiles')
+        .select('id, name, business_name, categories, is_verified, public_id, logo_url, address, status')
+        .eq('owner_id', user!.id)
+        .maybeSingle();
+      if (error) throw error;
+      return (data ?? null) as HubBusinessProfile | null;
+    },
+    enabled: !!user?.id,
+    staleTime: QUERY_TIMING.stableStaleTime,
+  });
+}
+
+/**
+ * Whether the caller may publish blog articles: they own a business profile an
+ * admin has approved (status 'active'). This is the client-side mirror of
+ * public.is_active_specialist() — the real gate is that function, inside the
+ * blog_posts_*_specialist RLS policies (20260926120000_specialist_articles.sql).
+ * A pending business is deliberately excluded: registration is self-serve, and
+ * an article lands straight on the public SEO surface with no moderation step.
+ */
+export function isPublishingSpecialist(business: HubBusinessProfile | null | undefined): boolean {
+  return business?.status === 'active';
+}
 
 export interface HubUpcomingAppointment {
   id: string;

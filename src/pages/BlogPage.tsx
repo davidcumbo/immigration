@@ -41,6 +41,7 @@ import { UiField } from '../components/ui/Surface';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 import { openSafeExternalUrl } from '../lib/safeUrl';
 import { ImageUpload } from '../components/ImageUpload';
+import { useHubBusinessProfile, isPublishingSpecialist } from '../lib/professionalHub';
 
 // Shape shared by the hardcoded news defaults below and rows fetched from `blog_posts`.
 // `urgency` is only set on news items — articles leave it undefined.
@@ -62,6 +63,13 @@ export interface BlogPostItem {
   author_id?: string | null;
 }
 
+// The two kinds of row `blog_posts` holds. They share ONE composer below — same modal, same
+// payload shaping, same "RLS is the real gate" model — because they are the same feature with
+// two audiences. Only the category list, the urgency field and the copy differ:
+//   'news'    → is_news = true,  published by admins, leaders and coordinators
+//   'article' → is_news = false, published by admins and specialists
+type PostKind = 'news' | 'article';
+
 // A news row is created by admins, national leaders (platform_role 'leader') and city
 // leaders (platform_role 'coordinator') — see is_platform_leader() in the migration above.
 // Kept as a plain heuristic on `profile` rather than a network round trip: `profile` already
@@ -73,23 +81,33 @@ function canManageNews(profile: any): boolean {
 // One id both distinguishes a news row from an article (see `isNewsPost` heuristic used
 // across BlogPage/Feed) and keeps titles that collide (two leaders covering the same event)
 // from colliding on the unique `slug` column.
-function slugifyNewsTitle(title: string): string {
+function slugifyPostTitle(title: string, kind: PostKind): string {
   const base = title
     .toLowerCase()
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '');
-  return `${base || 'noticia'}-${Date.now().toString(36)}`;
+  return `${base || (kind === 'news' ? 'noticia' : 'artigo')}-${Date.now().toString(36)}`;
 }
 
 const NEWS_CREATE_CATEGORIES = ['Imigração', 'Viagens'];
+// The composer offers exactly the categories the filter above the grid can select, from one
+// list, so a specialist can never publish an article into a category no reader can filter to.
+const ARTICLE_CREATE_CATEGORIES = ['Visas', 'Citizenship', 'Work', 'Estudo', 'Life Abroad'];
+const NEWS_FILTER_CATEGORIES = ['Todos', ...NEWS_CREATE_CATEGORIES];
+const ARTICLE_FILTER_CATEGORIES = ['Todos', ...ARTICLE_CREATE_CATEGORIES];
+
+function createCategoriesFor(kind: PostKind): string[] {
+  return kind === 'news' ? NEWS_CREATE_CATEGORIES : ARTICLE_CREATE_CATEGORIES;
+}
+
 const NEWS_URGENCY_OPTIONS: { value: string; label: string }[] = [
   { value: 'alta', label: 'Urgente' },
   { value: 'media', label: 'Alerta' },
   { value: 'normal', label: 'Informação' },
 ];
 
-interface NewsFormState {
+interface PostFormState {
   title: string;
   summary: string;
   content: string;
@@ -98,14 +116,16 @@ interface NewsFormState {
   urgency: string;
 }
 
-const EMPTY_NEWS_FORM: NewsFormState = {
-  title: '',
-  summary: '',
-  content: '',
-  cover_image: '',
-  category: NEWS_CREATE_CATEGORIES[0],
-  urgency: 'normal',
-};
+function emptyPostForm(kind: PostKind): PostFormState {
+  return {
+    title: '',
+    summary: '',
+    content: '',
+    cover_image: '',
+    category: createCategoriesFor(kind)[0],
+    urgency: 'normal',
+  };
+}
 
 /**
  * The rolling headline bar above the news section.
@@ -173,13 +193,24 @@ export function BlogPage() {
   useEntityView('blog', selectedPostId, 'blog');
   const [copySuccess, setCopySuccess] = useState<boolean>(false);
 
-  // News Centre: create/edit modal state. Only rendered/reachable for admins, national
-  // leaders and city leaders (canManageNews) — see the migration for the matching RLS gate.
-  const [showNewsModal, setShowNewsModal] = useState(false);
-  const [editingNewsId, setEditingNewsId] = useState<string | null>(null);
-  const [newsForm, setNewsForm] = useState<NewsFormState>(EMPTY_NEWS_FORM);
-  const [savingNews, setSavingNews] = useState(false);
-  const [deletingNewsId, setDeletingNewsId] = useState<string | null>(null);
+  // Composer state, shared by the News Centre and the Articles tab. `composerKind` is the
+  // only thing that decides which of the two a submit produces — see the migrations for the
+  // matching RLS gate on each.
+  const [showPostModal, setShowPostModal] = useState(false);
+  const [composerKind, setComposerKind] = useState<PostKind>('news');
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
+  const [postForm, setPostForm] = useState<PostFormState>(() => emptyPostForm('news'));
+  const [savingPost, setSavingPost] = useState(false);
+  const [deletingPostId, setDeletingPostId] = useState<string | null>(null);
+
+  // Who may publish an ARTICLE: an admin, or a specialist whose business an admin has
+  // approved. Unlike canManageNews() this needs a row the profile does not carry, so it goes
+  // through the Hub's existing business lookup — one shared cache entry with the dashboard,
+  // not a second query. The real enforcement is blog_posts_insert_specialist /
+  // is_active_specialist() in the database; this only decides whether the button is on screen.
+  const { data: myBusiness } = useHubBusinessProfile();
+  const canManageArticles = Boolean(user)
+    && (profile?.role === 'admin' || isPublishingSpecialist(myBusiness));
 
   // The single article behind a `?slug=` deep link, via the public Worker endpoint. Fetched
   // the same way regardless of session — the payload has no per-caller component, and calling
@@ -245,8 +276,8 @@ export function BlogPage() {
     return allPosts.filter(isNewsPost);
   }, [allPosts, isNewsPost]);
 
-  const categories = ['Todos', 'Visas', 'Citizenship', 'Work', 'Estudo', 'Life Abroad'];
-  const newsCategories = ['Todos', 'Imigração', 'Viagens'];
+  const categories = ARTICLE_FILTER_CATEGORIES;
+  const newsCategories = NEWS_FILTER_CATEGORIES;
 
   const filteredPosts = allArticles.filter(post => {
     const matchesCategory = selectedCategory === 'Todos' || post.category === selectedCategory;
@@ -296,95 +327,109 @@ export function BlogPage() {
     }
   };
 
-  const openCreateNewsModal = () => {
-    setEditingNewsId(null);
-    setNewsForm(EMPTY_NEWS_FORM);
-    setShowNewsModal(true);
+  const openCreateModal = (kind: PostKind) => {
+    setComposerKind(kind);
+    setEditingPostId(null);
+    setPostForm(emptyPostForm(kind));
+    setShowPostModal(true);
   };
 
-  const openEditNewsModal = (post: BlogPostItem) => {
-    setEditingNewsId(post.id);
-    setNewsForm({
+  // The kind is read off the row rather than off the tab: an author editing their own item
+  // can only ever be editing the kind it already is, which is exactly what RLS allows.
+  const openEditModal = (post: BlogPostItem) => {
+    const kind: PostKind = isNewsPost(post) ? 'news' : 'article';
+    setComposerKind(kind);
+    setEditingPostId(post.id);
+    setPostForm({
       title: post.title,
       summary: post.summary || '',
       content: post.content || '',
       cover_image: post.cover_image || '',
-      category: post.category || NEWS_CREATE_CATEGORIES[0],
+      category: post.category || createCategoriesFor(kind)[0],
       urgency: post.urgency || 'normal',
     });
-    setShowNewsModal(true);
+    setShowPostModal(true);
   };
 
-  // Insert/update a `blog_posts` row with is_news = true. RLS (blog_posts_insert_leadership /
-  // _update_leadership, migration 20260903120000) is the real gate here — this only shapes
-  // the payload the same way for both cases; a caller without the leadership role gets a
-  // policy violation back from Postgres, not a client-side bypass of the check.
-  const handleSubmitNews = async (event: React.FormEvent) => {
+  // Insert/update a `blog_posts` row, as news (is_news = true) or as an article (false).
+  // RLS is the real gate for both — blog_posts_insert_leadership / _update_leadership
+  // (20260903120000) for news, blog_posts_insert_specialist / _update_specialist
+  // (20260926120000) for articles. This only shapes the payload the same way for every case;
+  // a caller without the role gets a policy violation back from Postgres, not a client-side
+  // bypass of the check.
+  const handleSubmitPost = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!user) return;
-    if (!newsForm.title.trim() || !newsForm.summary.trim() || !newsForm.content.trim() || !newsForm.cover_image) {
+    if (!postForm.title.trim() || !postForm.summary.trim() || !postForm.content.trim() || !postForm.cover_image) {
       addToast(t('fillAllFields') || 'Preencha todos os campos.', 'error');
       return;
     }
 
-    setSavingNews(true);
+    const isNews = composerKind === 'news';
+    setSavingPost(true);
     try {
-      if (editingNewsId) {
+      if (editingPostId) {
         const { error } = await supabase
           .from('blog_posts')
           .update({
-            title: newsForm.title.trim(),
-            summary: newsForm.summary.trim(),
-            content: newsForm.content.trim(),
-            cover_image: newsForm.cover_image,
-            category: newsForm.category,
-            urgency: newsForm.urgency,
+            title: postForm.title.trim(),
+            summary: postForm.summary.trim(),
+            content: postForm.content.trim(),
+            cover_image: postForm.cover_image,
+            category: postForm.category,
+            // Only a news item carries an urgency. Leaving an article's column alone keeps
+            // the urgency badge logic from ever labelling an article "Urgente".
+            ...(isNews ? { urgency: postForm.urgency } : {}),
           })
-          .eq('id', editingNewsId);
+          .eq('id', editingPostId);
         if (error) throw error;
-        addToast(t('newsUpdatedToast'), 'success');
+        addToast(isNews ? t('newsUpdatedToast') : t('articleUpdatedToast'), 'success');
       } else {
-        const wordCount = newsForm.content.trim().split(/\s+/).filter(Boolean).length;
+        const wordCount = postForm.content.trim().split(/\s+/).filter(Boolean).length;
         const { error } = await supabase.from('blog_posts').insert([{
-          title: newsForm.title.trim(),
-          slug: slugifyNewsTitle(newsForm.title),
-          summary: newsForm.summary.trim(),
-          content: newsForm.content.trim(),
-          cover_image: newsForm.cover_image,
-          category: newsForm.category,
-          urgency: newsForm.urgency,
-          author_name: profile?.full_name || 'Comunidade HIMMIH',
+          title: postForm.title.trim(),
+          slug: slugifyPostTitle(postForm.title, composerKind),
+          summary: postForm.summary.trim(),
+          content: postForm.content.trim(),
+          cover_image: postForm.cover_image,
+          category: postForm.category,
+          ...(isNews ? { urgency: postForm.urgency } : {}),
+          // A specialist publishes as their practice, not as a private person: the byline
+          // readers see is the professional name they already know from /specialists.
+          author_name: (isNews ? null : (myBusiness?.name || myBusiness?.business_name))
+            || profile?.full_name || 'Comunidade HIMMIH',
           author_id: user.id,
           read_time: Math.max(1, Math.round(wordCount / 200)),
           is_published: true,
-          is_news: true,
+          is_news: isNews,
         }]);
         if (error) throw error;
-        addToast(t('newsPublishedToast'), 'success');
+        addToast(isNews ? t('newsPublishedToast') : t('articlePublishedToast'), 'success');
       }
-      setShowNewsModal(false);
+      setShowPostModal(false);
       queryClient.invalidateQueries({ queryKey: ['blog-posts'] });
     } catch (err: any) {
-      console.error('Failed to save news:', err);
-      addToast(t('errPublishNews') + (err.message || err), 'error');
+      console.error('Failed to save post:', err);
+      addToast((isNews ? t('errPublishNews') : t('errPublishArticle')) + (err.message || err), 'error');
     } finally {
-      setSavingNews(false);
+      setSavingPost(false);
     }
   };
 
-  const handleDeleteNews = async (post: BlogPostItem) => {
-    if (!confirm(t('confirmDeleteNews'))) return;
-    setDeletingNewsId(post.id);
+  const handleDeletePost = async (post: BlogPostItem) => {
+    const isNews = isNewsPost(post);
+    if (!confirm(isNews ? t('confirmDeleteNews') : t('confirmDeleteBlogArticle'))) return;
+    setDeletingPostId(post.id);
     try {
       const { error } = await supabase.from('blog_posts').delete().eq('id', post.id);
       if (error) throw error;
-      addToast(t('newsDeletedToast'), 'success');
+      addToast(isNews ? t('newsDeletedToast') : t('toastArticleDeleted'), 'success');
       queryClient.invalidateQueries({ queryKey: ['blog-posts'] });
     } catch (err: any) {
-      console.error('Failed to delete news:', err);
-      addToast(t('errPublishNews') + (err.message || err), 'error');
+      console.error('Failed to delete post:', err);
+      addToast((isNews ? t('errPublishNews') : t('errDeleteArticlePrefix')) + (err.message || err), 'error');
     } finally {
-      setDeletingNewsId(null);
+      setDeletingPostId(null);
     }
   };
 
@@ -601,6 +646,23 @@ export function BlogPage() {
 
       {activeSection === 'artigos' ? (
         <>
+          {/* Articles: create — admins and approved specialists only. Same composer as the
+              News Centre below; see canManageArticles above and blog_posts_insert_specialist
+              (migration 20260926120000_specialist_articles.sql), the real enforcement point.
+              Rendered above the empty state too, so a specialist with no articles yet can
+              still reach it. */}
+          {canManageArticles && (
+            <div className="flex justify-end mb-6 -mt-4">
+              <button
+                id="btn-create-article"
+                onClick={() => openCreateModal('article')}
+                className="ui-pill ui-pill--primary"
+              >
+                <Plus size={16} /> {t('createArticle')}
+              </button>
+            </div>
+          )}
+
           {/* Featured / Empty Banner */}
           {filteredPosts.length === 0 ? (
             <div id="blog-empty-state" className="ui-card ui-card--padded text-center py-20">
@@ -640,17 +702,38 @@ export function BlogPage() {
                       </p>
                     </div>
 
-                    <div className="pt-6 border-t border-border mt-6 flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-                        <User size={12} className="text-accent" />
-                        <span>{featuredPost.author_name}</span>
+                    <div className="pt-6 border-t border-border mt-6 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground min-w-0">
+                        <User size={12} className="text-accent shrink-0" />
+                        <span className="truncate">{featuredPost.author_name}</span>
                       </div>
-                      <button 
-                        onClick={() => setSelectedPostId(featuredPost.id)}
-                        className="flex items-center gap-1.5 text-sm font-semibold text-foreground hover:text-accent transition-colors"
-                      >
-                        {t('readArticle')} <ChevronRight size={14} />
-                      </button>
+                      <div className="flex items-center gap-3 shrink-0">
+                        {featuredPost.author_id === user?.id && (
+                          <>
+                            <button
+                              onClick={() => openEditModal(featuredPost)}
+                              title={t('editArticle')}
+                              className="p-1 text-muted-foreground hover:text-accent transition-colors"
+                            >
+                              <Pencil size={14} />
+                            </button>
+                            <button
+                              onClick={() => handleDeletePost(featuredPost)}
+                              disabled={deletingPostId === featuredPost.id}
+                              title={t('deleteArticle')}
+                              className="p-1 text-muted-foreground hover:text-accent transition-colors disabled:opacity-50"
+                            >
+                              {deletingPostId === featuredPost.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                            </button>
+                          </>
+                        )}
+                        <button
+                          onClick={() => setSelectedPostId(featuredPost.id)}
+                          className="flex items-center gap-1.5 text-sm font-semibold text-foreground hover:text-accent transition-colors"
+                        >
+                          {t('readArticle')} <ChevronRight size={14} />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -690,16 +773,37 @@ export function BlogPage() {
                     </div>
 
                     <div className="p-5 pt-0">
-                      <div className="border-t border-border pt-4 flex items-center justify-between">
-                        <span className="text-xs font-semibold text-muted-foreground truncate max-w-[120px] inline-flex items-center gap-1">
+                      <div className="border-t border-border pt-4 flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-muted-foreground truncate max-w-[100px] inline-flex items-center gap-1">
                           <User size={10} className="text-accent" /> {post.author_name}
                         </span>
-                        <button 
-                          onClick={() => setSelectedPostId(post.id)}
-                          className="text-xs font-semibold text-accent group-hover:text-foreground flex items-center gap-1 transition-colors"
-                        >
-                          {t('readArticle')} <ChevronRight size={12} />
-                        </button>
+                        <div className="flex items-center gap-3 shrink-0">
+                          {post.author_id === user?.id && (
+                            <>
+                              <button
+                                onClick={() => openEditModal(post)}
+                                title={t('editArticle')}
+                                className="p-1 text-muted-foreground hover:text-accent transition-colors"
+                              >
+                                <Pencil size={13} />
+                              </button>
+                              <button
+                                onClick={() => handleDeletePost(post)}
+                                disabled={deletingPostId === post.id}
+                                title={t('deleteArticle')}
+                                className="p-1 text-muted-foreground hover:text-accent transition-colors disabled:opacity-50"
+                              >
+                                {deletingPostId === post.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                              </button>
+                            </>
+                          )}
+                          <button
+                            onClick={() => setSelectedPostId(post.id)}
+                            className="text-xs font-semibold text-accent group-hover:text-foreground flex items-center gap-1 transition-colors"
+                          >
+                            {t('readArticle')} <ChevronRight size={12} />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -721,7 +825,7 @@ export function BlogPage() {
             <div className="flex justify-end mb-6 -mt-4">
               <button
                 id="btn-create-news"
-                onClick={openCreateNewsModal}
+                onClick={() => openCreateModal('news')}
                 className="ui-pill ui-pill--primary"
               >
                 <Plus size={16} /> {t('createNews')}
@@ -788,19 +892,19 @@ export function BlogPage() {
                         {featuredNews.author_id === user?.id && (
                           <>
                             <button
-                              onClick={() => openEditNewsModal(featuredNews)}
+                              onClick={() => openEditModal(featuredNews)}
                               title={t('editNews')}
                               className="p-1 text-muted-foreground hover:text-accent transition-colors"
                             >
                               <Pencil size={14} />
                             </button>
                             <button
-                              onClick={() => handleDeleteNews(featuredNews)}
-                              disabled={deletingNewsId === featuredNews.id}
+                              onClick={() => handleDeletePost(featuredNews)}
+                              disabled={deletingPostId === featuredNews.id}
                               title={t('delete')}
                               className="p-1 text-muted-foreground hover:text-accent transition-colors disabled:opacity-50"
                             >
-                              {deletingNewsId === featuredNews.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                              {deletingPostId === featuredNews.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
                             </button>
                           </>
                         )}
@@ -868,19 +972,19 @@ export function BlogPage() {
                           {post.author_id === user?.id && (
                             <>
                               <button
-                                onClick={() => openEditNewsModal(post)}
+                                onClick={() => openEditModal(post)}
                                 title={t('editNews')}
                                 className="p-1 text-muted-foreground hover:text-accent transition-colors"
                               >
                                 <Pencil size={13} />
                               </button>
                               <button
-                                onClick={() => handleDeleteNews(post)}
-                                disabled={deletingNewsId === post.id}
+                                onClick={() => handleDeletePost(post)}
+                                disabled={deletingPostId === post.id}
                                 title={t('delete')}
                                 className="p-1 text-muted-foreground hover:text-accent transition-colors disabled:opacity-50"
                               >
-                                {deletingNewsId === post.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                                {deletingPostId === post.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
                               </button>
                             </>
                           )}
@@ -901,14 +1005,18 @@ export function BlogPage() {
         </>
       )}
 
-      {/* News Centre create/edit modal — admins, national leaders and city leaders only
-          (canManageNews). Cover image goes through ImageUpload with useSupabaseStorage: same
-          crop-to-16:9 + client-side magic-byte pre-check as every other image upload on the
-          platform, but landing in Supabase Storage's "news" bucket (not R2/the Worker) per
-          product requirement — see uploadToSupabaseStorage in src/lib/storage.ts and the
-          bucket's storage.objects policies in 20260903150000_news_storage_bucket.sql. */}
+      {/* ONE create/edit modal for both kinds — news (admins, national and city leaders) and
+          articles (admins and approved specialists). `composerKind` drives the copy, the
+          category list and whether the urgency field exists; nothing else differs.
+          Cover image goes through ImageUpload with useSupabaseStorage: same crop-to-16:9 +
+          client-side magic-byte pre-check as every other image upload on the platform, but
+          landing in Supabase Storage's "news" bucket (not R2/the Worker) per product
+          requirement — see uploadToSupabaseStorage in src/lib/storage.ts and the bucket's
+          storage.objects policies in 20260903150000_news_storage_bucket.sql (news) and
+          20260926120000_specialist_articles.sql (the specialist upload/delete policies on
+          the same bucket). */}
       <AnimatePresence>
-        {showNewsModal && (
+        {showPostModal && (
           <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[9999] flex items-center justify-center p-4 overflow-y-auto">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
@@ -917,23 +1025,25 @@ export function BlogPage() {
               className="ui-card ui-card--flush ui-card--padded w-full max-w-2xl max-h-[90vh] overflow-y-auto relative text-left"
             >
               <button
-                onClick={() => setShowNewsModal(false)}
+                onClick={() => setShowPostModal(false)}
                 className="absolute top-6 right-6 p-2 text-muted-foreground hover:text-foreground hover:bg-surface-2 rounded-sm transition-colors"
               >
                 <X size={20} />
               </button>
 
               <h4 className="ui-section-label">
-                {editingNewsId ? t('newsModalEditTitle') : t('newsModalCreateTitle')}
+                {composerKind === 'news'
+                  ? (editingPostId ? t('newsModalEditTitle') : t('newsModalCreateTitle'))
+                  : (editingPostId ? t('articleModalEditTitle') : t('articleModalCreateTitle'))}
               </h4>
 
-              <form onSubmit={handleSubmitNews} className="space-y-6 text-sm">
+              <form onSubmit={handleSubmitPost} className="space-y-6 text-sm">
                 <ImageUpload
                   bucket="news"
                   useSupabaseStorage
                   label={t('coverImage')}
-                  currentUrl={newsForm.cover_image}
-                  onUpload={(url) => setNewsForm(prev => ({ ...prev, cover_image: url }))}
+                  currentUrl={postForm.cover_image}
+                  onUpload={(url) => setPostForm(prev => ({ ...prev, cover_image: url }))}
                 />
 
                 <UiField label={t('articleTitle')}>
@@ -941,68 +1051,72 @@ export function BlogPage() {
                     type="text"
                     required
                     className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
-                    value={newsForm.title}
-                    onChange={(e) => setNewsForm(prev => ({ ...prev, title: e.target.value }))}
+                    value={postForm.title}
+                    onChange={(e) => setPostForm(prev => ({ ...prev, title: e.target.value }))}
                   />
                 </UiField>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Urgency is a news concept ("Urgente"/"Alerta"), so an article gets the
+                    category field on its own rather than an empty second column. */}
+                <div className={cn('grid grid-cols-1 gap-6', composerKind === 'news' && 'md:grid-cols-2')}>
                   <UiField label={t('category')}>
                     <select
-                      value={newsForm.category}
-                      onChange={(e) => setNewsForm(prev => ({ ...prev, category: e.target.value }))}
+                      value={postForm.category}
+                      onChange={(e) => setPostForm(prev => ({ ...prev, category: e.target.value }))}
                     >
-                      {NEWS_CREATE_CATEGORIES.map((cat) => (
+                      {createCategoriesFor(composerKind).map((cat) => (
                         <option key={cat} value={cat}>{cat}</option>
                       ))}
                     </select>
                   </UiField>
 
-                  <UiField label={t('urgency')}>
-                    <select
-                      value={newsForm.urgency}
-                      onChange={(e) => setNewsForm(prev => ({ ...prev, urgency: e.target.value }))}
-                    >
-                      {NEWS_URGENCY_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>{opt.label}</option>
-                      ))}
-                    </select>
-                  </UiField>
+                  {composerKind === 'news' && (
+                    <UiField label={t('urgency')}>
+                      <select
+                        value={postForm.urgency}
+                        onChange={(e) => setPostForm(prev => ({ ...prev, urgency: e.target.value }))}
+                      >
+                        {NEWS_URGENCY_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                      </select>
+                    </UiField>
+                  )}
                 </div>
 
-                <UiField label={t('newsSummaryLabel')}>
+                <UiField label={composerKind === 'news' ? t('newsSummaryLabel') : t('articleSummaryLabel')}>
                   <textarea
                     required
                     rows={2}
-                    value={newsForm.summary}
-                    onChange={(e) => setNewsForm(prev => ({ ...prev, summary: e.target.value }))}
+                    value={postForm.summary}
+                    onChange={(e) => setPostForm(prev => ({ ...prev, summary: e.target.value }))}
                   />
                 </UiField>
 
-                <UiField label={t('newsContentLabel')}>
+                <UiField label={composerKind === 'news' ? t('newsContentLabel') : t('articleContentLabel')}>
                   <textarea
                     required
                     rows={8}
-                    placeholder={t('newsContentPlaceholder')}
-                    value={newsForm.content}
-                    onChange={(e) => setNewsForm(prev => ({ ...prev, content: e.target.value }))}
+                    placeholder={composerKind === 'news' ? t('newsContentPlaceholder') : t('articleContentPlaceholder')}
+                    value={postForm.content}
+                    onChange={(e) => setPostForm(prev => ({ ...prev, content: e.target.value }))}
                   />
                 </UiField>
 
                 <div className="flex items-center justify-end gap-3 pt-2">
                   <button
                     type="button"
-                    onClick={() => setShowNewsModal(false)}
+                    onClick={() => setShowPostModal(false)}
                     className="ui-pill"
                   >
                     {t('cancel')}
                   </button>
                   <button
                     type="submit"
-                    disabled={savingNews}
+                    disabled={savingPost}
                     className="ui-pill ui-pill--primary disabled:opacity-50"
                   >
-                    {savingNews && <Loader2 size={14} className="animate-spin" />}
+                    {savingPost && <Loader2 size={14} className="animate-spin" />}
                     {t('publish')}
                   </button>
                 </div>

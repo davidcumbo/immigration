@@ -5,13 +5,12 @@ import {
   Wallet, BarChart2, Building2, ExternalLink, Settings as SettingsIcon,
   BadgeCheck, MapPin, Loader2,
 } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
 import { cn } from '../lib/utils';
-import { supabase } from '../lib/supabase';
-import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
-import { QUERY_TIMING } from '../lib/queryPolicy';
-import { HUB_SECTIONS, isHubSection, type HubSection } from '../lib/professionalHub';
+import {
+  HUB_SECTIONS, isHubSection, useHubBusinessProfile,
+  type HubSection, type HubBusinessProfile,
+} from '../lib/professionalHub';
 import { StatusBadge } from '../components/hub/HubPrimitives';
 import { PageHeader } from '../components/ui/PageHeader';
 
@@ -27,17 +26,12 @@ const FinanceSection = lazy(() => import('../components/hub/FinanceSection'));
 const AnalyticsSection = lazy(() => import('../components/hub/AnalyticsSection'));
 const MyPageSection = lazy(() => import('../components/hub/MyPageSection'));
 
-export interface HubBusinessProfile {
-  id: string;
-  name: string | null;
-  business_name: string | null;
-  categories: string[] | null;
-  is_verified: boolean | null;
-  public_id: string | null;
-  logo_url: string | null;
-  address: string | null;
-  status: string | null;
-}
+// Both now live in the Hub's data layer (src/lib/professionalHub.ts), because
+// BlogPage needs the same lookup to recognise a specialist. Re-exported here so
+// the nine hub sections' `import type { HubBusinessProfile } from
+// '../../pages/ProfessionalHub'` and Dashboard's import keep working unchanged.
+export type { HubBusinessProfile };
+export { useHubBusinessProfile };
 
 const SECTION_META: Record<HubSection, { icon: React.ComponentType<{ size?: number; className?: string }>; labelKey: string; fallback: string }> = {
   overview: { icon: LayoutDashboard, labelKey: 'hubNavOverview', fallback: 'Visão geral' },
@@ -50,26 +44,6 @@ const SECTION_META: Record<HubSection, { icon: React.ComponentType<{ size?: numb
   analytics: { icon: BarChart2, labelKey: 'hubNavAnalytics', fallback: 'Análises' },
   mypage: { icon: Building2, labelKey: 'hubNavMyPage', fallback: 'A minha página' },
 };
-
-export function useHubBusinessProfile() {
-  const { user } = useAuth();
-  return useQuery<HubBusinessProfile | null>({
-    // Shares its cache entry with the personal dashboard's lookup so switching
-    // between them never refetches the same row.
-    queryKey: ['business-profile', user?.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('business_profiles')
-        .select('id, name, business_name, categories, is_verified, public_id, logo_url, address, status')
-        .eq('owner_id', user!.id)
-        .maybeSingle();
-      if (error) throw error;
-      return (data ?? null) as HubBusinessProfile | null;
-    },
-    enabled: !!user?.id,
-    staleTime: QUERY_TIMING.stableStaleTime,
-  });
-}
 
 const LEGACY_SUBTABS: Record<string, HubSection> = {
   services: 'services',

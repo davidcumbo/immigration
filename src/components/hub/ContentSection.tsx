@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, FileText, Video, Users, Lock } from 'lucide-react';
+import { AlertCircle, BookOpen, FileText, Video, Users, Lock } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { QUERY_TIMING } from '../../lib/queryPolicy';
@@ -84,10 +84,18 @@ export function ContentSection({ business }: { business: HubBusinessProfile }) {
           )}
         </div>
 
-        <div className="mt-3">
+        <div className="mt-3 flex flex-wrap gap-2">
           <HubButton variant="primary" onClick={() => navigate(`${publicPage}?tab=posts`)}>
             <FileText size={12} />
             {t('hubContentPostsDesc') || 'Gerir publicações'}
+          </HubButton>
+          {/* Blog articles, like posts and Shorts, are composed on the surface that owns
+              them: /blog's Articles tab shows the create button to any specialist whose
+              business is approved. This is only the way in -- no editor is duplicated here,
+              and no article count is shown, because nothing measures one yet. */}
+          <HubButton onClick={() => navigate('/blog')}>
+            <BookOpen size={12} />
+            {t('createArticle') || 'Criar Artigo'}
           </HubButton>
         </div>
       </section>
