@@ -116,7 +116,10 @@
   body:has(main .ui-bar:not(.ui-bar--desktop)) main { padding-top: 0; }
 }
 .ui-bar-side {
-  flex: 0 0 auto;
+  /* Equal share to each side, so the title is optically centred even where one side holds
+     two controls and the other one (the Messages inbox). The reference has one control per
+     side, so it is unaffected: equal content already produced equal slots there. */
+  flex: 1 1 0;
   min-width: 38px;
   display: flex;
   align-items: center;

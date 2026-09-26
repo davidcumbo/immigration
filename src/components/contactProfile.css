@@ -28,6 +28,10 @@
   /* Same 4px gutter the feed gives its cards on a phone (`px-1 sm:px-4`), so a
      profile's cards sit as close to the screen edge as a post does. */
   --contact-gutter: 4px;
+  /* Same value `.ui-page` declares in surface.css. A profile route is the one place
+     `<main>` is not `.ui-page` (App.tsx's `isProfileSurfaceRoute`), so the token has to be
+     declared here too or the toolbar would not land on /profile/edit's line. */
+  --ui-bar-offset: max(10px, env(safe-area-inset-top));
   position: relative;
   isolation: isolate;
   min-height: 100dvh;
@@ -57,7 +61,10 @@
   width: 100%;
   max-width: 1120px;
   margin: 0 auto;
-  padding: max(18px, env(safe-area-inset-top)) var(--contact-gutter) calc(112px + env(safe-area-inset-bottom));
+  /* The toolbar below is this page's header, so it starts where /profile/edit's bar starts.
+     `--ui-bar-offset` is redeclared on `.contact-profile-page` because a profile route is
+     the one place `<main>` is not `.ui-page`, so it cannot inherit the token from there. */
+  padding: var(--ui-bar-offset) var(--contact-gutter) calc(112px + env(safe-area-inset-bottom));
 }
 .contact-profile-columns {
   display: grid;
@@ -110,15 +117,20 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 0 calc(-1 * var(--contact-gutter)) 30px;
-  padding: max(10px, env(safe-area-inset-top)) var(--contact-gutter) 10px;
+  /* 10px/10px padding and an 18px gap below are /profile/edit's bar exactly, which also
+     makes this toolbar 58px tall like it. The space ABOVE comes from `.contact-profile-layout`,
+     so it is not counted twice. The background stays transparent on purpose: the cartaz is
+     meant to reach the top of the screen, and the poster's own gradient already darkens it. */
+  margin: 0 calc(-1 * var(--contact-gutter)) 18px;
+  padding: 10px var(--contact-gutter);
   background: transparent;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 #root .contact-profile-control {
-  width: 42px;
-  height: 42px;
+  /* 38px is the reference's control size (`.ui-control`), not 42. */
+  width: 38px;
+  height: 38px;
   padding: 0;
   display: grid;
   place-items: center;
@@ -131,7 +143,8 @@
   -webkit-backdrop-filter: blur(22px) saturate(125%);
 }
 #root .contact-profile-control svg { stroke-width: 2.1; }
-.contact-profile-control-spacer { display: block; width: 42px; height: 42px; }
+/* Balances the left control so the toolbar's middle stays centred — same size as the control. */
+.contact-profile-control-spacer { display: block; width: 38px; height: 38px; }
 .contact-profile-toolbar-content {
   flex: 1 1 auto;
   min-width: 0;
@@ -140,7 +153,7 @@
 .contact-profile-options-panel {
   position: absolute;
   right: 0;
-  top: 52px;
+  top: 48px;
   width: min(290px, calc(100vw - 40px));
   padding: 8px;
   border: 1px solid rgba(255, 255, 255, 0.24);
@@ -356,7 +369,9 @@
 }
 #root .contact-profile-toolbar-metrics > :is(button, div) {
   min-width: 0;
-  min-height: 42px;
+  /* 38px, like the controls beside them, so the toolbar is 58px tall — the reference bar's
+     height. At 42 the metrics were the tallest thing in the row and made it 63.5px. */
+  min-height: 38px;
   padding: 2px 1px;
   display: flex;
   flex-direction: column;
@@ -388,6 +403,10 @@
   white-space: nowrap;
 }
 #root .contact-profile-metrics > :is(button, div) { min-width: 0; padding: 8px 2px; }
+/* The element carries BOTH classes and this base rule has the same specificity as the
+   toolbar rule above, so being later it was winning: 8px of vertical padding made each
+   metric 43.5px and the toolbar 63.5px instead of the reference's 58px. Re-state it here. */
+#root .contact-profile-toolbar-metrics > :is(button, div) { padding: 2px 1px; }
 .contact-profile-metrics span { white-space: normal; overflow-wrap: anywhere; }
 #root .contact-profile-toolbar-metrics span { white-space: nowrap; }
 .contact-profile-cover {
@@ -463,14 +482,20 @@
   .contact-profile-page { --contact-gutter: 20px; }
 }
 @media (min-width: 768px) {
+  /* The poster is `position: fixed`, so it is the one that offsets by the navbar's height. */
   .contact-profile-poster { top: calc(2rem + env(safe-area-inset-top)); }
-  .contact-profile-toolbar { top: calc(2rem + env(safe-area-inset-top)); }
-  .contact-profile-actions { top: calc(92px + env(safe-area-inset-top)); }
+  /* These two are `position: sticky` inside `.contact-profile-page`, which is itself the
+     scroll container (`overflow-y-auto`) and already starts below the fixed navbar. Adding
+     the navbar's height here counted it twice and clamped the toolbar 22px below its natural
+     position — the profile header sat at 64px where /profile/edit's bar sits at 42px.
+     So: the toolbar sticks to the container's top, and the actions row to just under it. */
+  .contact-profile-toolbar { top: 0; }
+  .contact-profile-actions { top: 58px; }
   .contact-profile-tabs { position: static; width: auto; transform: none; }
 }
 @media (min-width: 1024px) {
   .contact-profile-page { --contact-gutter: 32px; }
-  .contact-profile-layout { max-width: 1152px; padding: 32px var(--contact-gutter) 84px; }
+  .contact-profile-layout { max-width: 1152px; padding: var(--ui-bar-offset) var(--contact-gutter) 84px; }
   .contact-profile-sidebar {
     color-scheme: dark;
     --theme-background: #000000;

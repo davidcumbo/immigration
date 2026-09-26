@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
-import { ArrowLeft, BarChart3, Check, Clock, Lock, MessageCircle, Users } from 'lucide-react';
+import { BarChart3, Check, Clock, Lock, MessageCircle, Users } from 'lucide-react';
 import { Session } from '@supabase/supabase-js';
 import { Avatar } from './Avatar';
 import { CommentSection } from './CommentSection';
+import { PageHeader } from './ui/PageHeader';
 import { cn, formatRelativeTime } from '../lib/utils';
 import { isBlankHtml } from '../lib/postSlides';
 import { sanitizeHtmlWithPublicIds } from '../lib/sanitize';
@@ -77,16 +78,12 @@ export function PollDetailView({ post, session }: PollDetailViewProps) {
   });
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 pb-28 sm:px-6 md:py-8">
-      <button
-        onClick={() => navigate(-1)}
-        className="group mb-5 flex items-center gap-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-transparent transition-colors group-hover:border-border group-hover:bg-surface-2">
-          <ArrowLeft size={20} />
-        </span>
-        <span>{t('backToFeed') || 'Voltar ao Feed'}</span>
-      </button>
+    <div className="mx-auto max-w-5xl px-4 pb-28 sm:px-6">
+      {/* The same bar /profile/edit draws, and the same one PostPage gives a non-poll
+          permalink — a poll used to be the only post type with a bespoke text back link,
+          which read as a different screen. No top padding on the wrapper: the bar owns
+          the space above it. */}
+      <PageHeader onBack={() => navigate(-1)} title={t('poll') || 'Sondagem'} />
 
       <article className="overflow-hidden rounded-sm border border-border bg-surface">
         <header className="border-b border-border p-5 sm:p-7">
@@ -96,7 +93,9 @@ export function PollDetailView({ post, session }: PollDetailViewProps) {
                 <BarChart3 size={12} />
                 {t('poll') || 'Sondagem'}
               </span>
-              <h1 className="text-2xl font-bold leading-tight text-foreground sm:text-3xl">{poll.question}</h1>
+              {/* The bar above carries the page's only h1, as on the reference; the question
+                  is this poll's content, so it is the article's heading, not the page's. */}
+              <h2 className="text-2xl font-bold leading-tight text-foreground sm:text-3xl">{poll.question}</h2>
               <div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
                 <div className="h-6 w-6 shrink-0 overflow-hidden rounded-full border border-border bg-surface-2">
                   <Avatar src={post.author.avatar} className="h-full w-full" />

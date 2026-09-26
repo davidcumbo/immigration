@@ -133,7 +133,9 @@ export function CommunityHelpDetailPage() {
   const stageLabel = helpStageLabel(t, row.fulfillment_stage);
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 pb-28 sm:px-6 md:py-8">
+    <div className="mx-auto max-w-5xl px-4 pb-28 sm:px-6">
+      {/* No top padding on the wrapper: `.ui-bar` owns the space above it, so this header
+          lands on /profile/edit's line instead of a further 24-32px down. */}
       <PageHeader backTo="/community" title={t('cmHelpSectionTitle')} />
 
       <article className="overflow-hidden rounded-sm border border-border bg-surface">
