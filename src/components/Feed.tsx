@@ -19,9 +19,13 @@ import { EventFeedCard } from './EventFeedCard';
 import { CommunityHelpFeedCard } from './CommunityHelpFeedCard';
 import { PollFeedCard } from './PollFeedCard';
 import { AdFeedCard } from './AdFeedCard';
+import { PeopleSuggestions } from './PeopleSuggestions';
+import { usePeopleSuggestions } from '../hooks/usePeopleSuggestions';
+import { PEOPLE_PER_RAIL, peopleSuggestionSlot, canShowPeopleSuggestions } from '../lib/peopleSuggestions';
 import { adForFeedSlot, useFeedAds } from '../lib/feedAds';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
+import { mapReferencedArticle, POST_REFERENCE_SELECT } from '../lib/postReference';
 import {
   FEED_QUERY_KEY,
   FEED_FRESHNESS,
@@ -387,7 +391,7 @@ export function Feed() {
             status, moderation_note,
             author:profiles(name:full_name, avatar:avatar_url, role),
             business:business_profiles(id, name:business_name, avatar:logo_url, is_verified, public_id),
-            ${POST_SLIDES_SELECT}, ${POLL_SELECT}
+            ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}
           `;
       // Full rows come back from `.in(...)` in an arbitrary order — the session's whole
       // point is the ORDER, so every fetch here re-sorts by the id list the ranker returned.
@@ -490,7 +494,7 @@ export function Feed() {
             status, moderation_note,
             author:profiles(name:full_name, avatar:avatar_url, role),
             business:business_profiles(id, name:business_name, avatar:logo_url, is_verified, public_id),
-            ${POST_SLIDES_SELECT}, ${POLL_SELECT}
+            ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}
           `)
           .is('youtube_url', null)
           .order('created_at', { ascending: false })
@@ -615,6 +619,7 @@ export function Feed() {
           vertical_align: post.vertical_align,
           slides: mapSlideRows(post.slides),
           poll: mapPollRow(post.poll),
+          referencedArticle: mapReferencedArticle(post.referenced_article),
           // RLS only ever hands a non-approved post back to its own author (or an
           // admin/worker with permission) — surfacing the state here is what lets
           // PostCard's "aguarda aprovação, visível só para si" banner actually fire.
@@ -960,10 +965,24 @@ export function Feed() {
   // the whole flattened, cross-page list rather than per page, so the running count stays
   // correct as more pages load — a per-page splice would restart the count at zero on every
   // page and place an ad far too often.
+  const peopleVisit = useMemo(() => ({
+    enabled: canShowPeopleSuggestions(session?.user.id, profile?.companions_count),
+  }), [session?.user.id]);
+  const suggestedPeople = usePeopleSuggestions(
+    !isAnonymous && feedMode === 'text' && peopleVisit.enabled && algorithmicFeedItems.length >= 5,
+  );
   const visibleItems = useMemo(() => {
+    let postCount = 0;
     const withInserts: any[] = [];
     algorithmicFeedItems.forEach((item: any, index: number) => {
       withInserts.push(item);
+      if (item.type === 'post') {
+        postCount += 1;
+        const slot = peopleSuggestionSlot(postCount, profile?.companions_count);
+        if (peopleVisit.enabled && slot !== null) {
+          withInserts.push({ id: 'people-slot-' + slot, type: 'people_suggestions', slot });
+        }
+      }
       const realCount = index + 1;
       if (realCount === viralShortsSlotRef.current) {
         withInserts.push({ id: 'viral-shorts-row', type: 'viral_shorts' });
@@ -977,7 +996,7 @@ export function Feed() {
       withInserts.push({ id: 'viral-shorts-row', type: 'viral_shorts' });
     }
     return withInserts;
-  }, [algorithmicFeedItems, feedAds]);
+  }, [algorithmicFeedItems, feedAds, peopleVisit, profile?.companions_count]);
 
   // --- YouTube videos (the "Vídeos" tab) ------------------------------------------------
   // The community's posts that carry a YouTube link, newest first. This is what the
@@ -1386,6 +1405,17 @@ export function Feed() {
                     }
                     return (
                       <PostCard key={item.id} post={item} session={session} className="mb-0" priority={index === 0} />
+                    );
+                  }
+                  if (item.type === 'people_suggestions') {
+                    return (
+                      <PeopleSuggestions
+                        key={item.id}
+                        people={suggestedPeople.people.slice(item.slot * PEOPLE_PER_RAIL, (item.slot + 1) * PEOPLE_PER_RAIL)}
+                        onDismiss={suggestedPeople.dismiss}
+                        dismissingId={suggestedPeople.dismissingId}
+                        viewerId={session?.user.id}
+                      />
                     );
                   }
                   if (item.type === 'viral_shorts') {

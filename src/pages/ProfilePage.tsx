@@ -17,6 +17,7 @@ import { sensitiveQueryOptions, publicContentQueryOptions } from '../lib/queryOp
 import { queryKeys } from '../lib/queryKeys';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
+import { mapReferencedArticle, POST_REFERENCE_SELECT } from '../lib/postReference';
 import { CreatePostModal } from '../components/CreatePostModal';
 import { getCachedCanvasEntry, getCanvasCategory, getCanvasManifest, resolveCanvasUrl } from '../lib/canvas/catalog';
 import { useCanvasEntry } from '../hooks/useCanvasCatalog';
@@ -419,7 +420,7 @@ export function ProfilePage() {
             stamps:stamps(author_id),
             comments:comments(id),
             reposts:reposts(author_id),
-            ${POST_SLIDES_SELECT}, ${POLL_SELECT}
+            ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}
           `)
           .eq('author_id', effectiveId)
           .is('business_id', null)
@@ -454,6 +455,7 @@ export function ProfilePage() {
           youtube_url: post.youtube_url,
           slides: mapSlideRows(post.slides),
           poll: mapPollRow(post.poll),
+          referencedArticle: mapReferencedArticle(post.referenced_article),
           // RLS only returns a non-approved post to its own author (or an admin),
           // so surfacing the state here is safe and tells them where it stands.
           status: post.status,
@@ -495,7 +497,7 @@ export function ProfilePage() {
               stamps:stamps(author_id),
               comments:comments(id),
               reposts:reposts(author_id),
-              ${POST_SLIDES_SELECT}, ${POLL_SELECT}
+              ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}
             )
           `)
           .eq('author_id', effectiveId)
@@ -534,6 +536,7 @@ export function ProfilePage() {
             youtube_url: post.youtube_url,
             slides: mapSlideRows(post.slides),
             poll: mapPollRow(post.poll),
+            referencedArticle: mapReferencedArticle(post.referenced_article),
             status: post.status,
             moderation_note: post.moderation_note,
             likes: post.stamps?.length || 0,

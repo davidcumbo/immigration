@@ -9,6 +9,13 @@
 // already resolved into these values, so the runtime needs no second dictionary.
 
 const fr: Record<string, string> = {
+  "peopleSuggestionsTitle": "Suggestions pour vous",
+  "peopleDiscoverTitle": "Découvrir des personnes",
+  "peopleFindMore": "Découvrir plus de profils",
+  "peopleFindMoreDescription": "Rechercher des personnes dans la communauté",
+  "peopleDismiss": "Masquer la suggestion",
+  "peopleDismissFailed": "Impossible de masquer cette suggestion. Réessayez.",
+  "peopleSuggestionsEmpty": "Aucune nouvelle suggestion pour le moment.",
   // Blocking and muting management.
   "recBlockedLabel": "Comptes bloqués",
   "recBlocked": "Bloqué",
@@ -2479,6 +2486,9 @@ const fr: Record<string, string> = {
   "articlePublishedToast": "Article publié !",
   "articleUpdatedToast": "Article mis à jour !",
   "errPublishArticle": "Erreur lors de la publication de l'article : ",
+  "postReferenceLabel": "Référencer un article",
+  "searchArticlesPlaceholder": "Rechercher un article par titre...",
+  "postArticleReferenceCta": "Référence",
   "fillAllFields": "Veuillez remplir tous les champs.",
   "saveArticleTitle": "Enregistrer l'article",
   "consularInterviewPrepDesc": "Préparez votre entretien consulaire avec Panfilo.ai : une simulation personnalisée basée sur votre profil complet et vos documents soumis pour favoriser votre approbation.",

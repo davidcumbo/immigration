@@ -6516,6 +6516,7 @@ export type Database = {
           moderated_at: string | null
           moderated_by: string | null
           moderation_note: string | null
+          referenced_article_id: string | null
           reposts_count: number
           status: string
           text_align: string
@@ -6537,6 +6538,7 @@ export type Database = {
           moderated_at?: string | null
           moderated_by?: string | null
           moderation_note?: string | null
+          referenced_article_id?: string | null
           reposts_count?: number
           status?: string
           text_align?: string
@@ -6558,6 +6560,7 @@ export type Database = {
           moderated_at?: string | null
           moderated_by?: string | null
           moderation_note?: string | null
+          referenced_article_id?: string | null
           reposts_count?: number
           status?: string
           text_align?: string
@@ -6585,6 +6588,13 @@ export type Database = {
             columns: ["business_id"]
             isOneToOne: false
             referencedRelation: "business_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_referenced_article_id_fkey"
+            columns: ["referenced_article_id"]
+            isOneToOne: false
+            referencedRelation: "blog_posts"
             referencedColumns: ["id"]
           },
         ]

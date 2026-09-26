@@ -13,6 +13,7 @@ import {
   AlertCircle,
   KeyRound,
   BarChart3,
+  Link2,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -22,6 +23,7 @@ import { useToast } from '../lib/ToastContext';
 import { Skeleton } from './ui/Skeleton';
 import { POST_SLIDES_SELECT, mapSlideRows } from '../lib/postSlides';
 import { POLL_SELECT } from '../lib/pollDraft';
+import { POST_REFERENCE_SELECT, mapReferencedArticle } from '../lib/postReference';
 
 type QueueFilter = 'pending' | 'approved' | 'rejected';
 
@@ -40,6 +42,8 @@ interface QueuePost {
   business?: { id: string; business_name: string | null; logo_url: string | null } | null;
   slides?: { id: string }[] | null;
   poll?: { id: string; question: string; options: { id: string; label: string }[] } | null;
+  // Normalized (never the raw array embed) before this state is set — see loadPosts.
+  referenced_article?: { id: string; title: string; slug: string } | null;
 }
 
 /**
@@ -96,7 +100,7 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
             moderation_note, author_id, business_id,
             author:profiles_private!posts_author_id_fkey(full_name, email),
             business:business_profiles(id, business_name, logo_url),
-            ${POST_SLIDES_SELECT}, ${POLL_SELECT}
+            ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}
           `)
           .eq('status', filter)
           .order('created_at', { ascending: filter === 'pending' })
@@ -107,9 +111,13 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
       // The `poll:polls(...)` embed's cardinality isn't reliably inferred as
       // to-one (see pollDraft.ts's mapPollRow comment) — normalize here so the
       // rest of this component can treat `poll` as a single object or null.
+      // referenced_article uses the same shared normalizer as everywhere else
+      // (mapReferencedArticle), just without postReference.ts's field renaming —
+      // this queue reads the row shape directly rather than through PostCard's model.
       const normalized = (data || []).map((post: any) => ({
         ...post,
         poll: Array.isArray(post.poll) ? (post.poll[0] ?? null) : (post.poll ?? null),
+        referenced_article: mapReferencedArticle(post.referenced_article),
       }));
       setPosts(normalized as unknown as QueuePost[]);
       setPendingCount(count || 0);
@@ -488,6 +496,18 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
                       <span className="flex items-center gap-1 text-xs font-bold text-accent px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-sm">
                         <BookOpen size={11} /> {slideCount} {slideCount === 1 ? (t('slideSingular') || 'Slide') : (t('slidesPlural') || 'Slides')}
                       </span>
+                    )}
+                    {post.referenced_article && (
+                      <Link
+                        to={`/blog?slug=${encodeURIComponent(post.referenced_article.slug)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 text-xs font-bold text-muted-foreground hover:text-accent transition-colors px-2 py-0.5 bg-surface-2 border border-border rounded-sm max-w-[220px]"
+                        title={post.referenced_article.title}
+                      >
+                        <Link2 size={11} className="shrink-0" />
+                        <span className="truncate">{post.referenced_article.title}</span>
+                      </Link>
                     )}
                     <Link
                       to={`/post/${post.id}`}

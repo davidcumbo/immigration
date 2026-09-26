@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { openSafeExternalUrl } from '../lib/safeUrl';
 import { createPortal } from 'react-dom';
-import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, Languages, Calendar, Clock, MoreHorizontal, Play, Repeat2 } from 'lucide-react';
+import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, Languages, Calendar, Clock, MoreHorizontal, Play, Repeat2, BookOpen } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, getYouTubeId, extractYouTubeUrl, formatRelativeTime } from '../lib/utils';
@@ -26,6 +26,7 @@ import { isPickedCover } from '../lib/postCovers';
 import { useCanvasEntry } from '../hooks/useCanvasCatalog';
 import { resolveCanvasUrl } from '../lib/canvas/catalog';
 import type { Poll } from '../lib/pollDraft';
+import type { ReferencedArticle } from '../lib/postReference';
 
 // Interaction panels are sizeable and closed for almost every feed render.
 // Download each one only after its action is selected.
@@ -59,6 +60,10 @@ export interface PostProps {
   /** Poll attached to this post, if any — mutually exclusive with slides/video.
    *  Already mapped to the view model (mapPollRow) by whichever query fetched it. */
   poll?: Poll | null;
+  /** A published article this post links to as "read more" — see postReference.ts.
+   *  Already mapped (mapReferencedArticle) by whichever query fetched it; null/absent
+   *  is the overwhelmingly common case (no reference attached). */
+  referencedArticle?: ReferencedArticle | null;
   /** Moderation state. Only the author and admins ever receive a non-approved post. */
   status?: 'pending' | 'approved' | 'rejected';
   /** Admin's message attached to the moderation decision. */
@@ -1004,6 +1009,42 @@ const PostCardImpl: React.FC<{
                   />
                 );
               })}
+              {/* Beside the dots, not stacked below them — same row, same z-layer,
+                  so it reads as one small cluster of controls over the cover. */}
+              {post.referencedArticle && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigate(`/blog?slug=${encodeURIComponent(post.referencedArticle!.slug)}`);
+                  }}
+                  title={post.referencedArticle.title}
+                  className="ml-1 flex shrink-0 items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm transition-colors hover:bg-black/70"
+                >
+                  <BookOpen size={10} className="shrink-0" />
+                  {t('postArticleReferenceCta') || 'Referência'}
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* A post with no carousel (single image, uploaded photo, video) has nowhere
+              to sit beside — the corner is the only place left, so the button stands
+              alone there instead of being dropped. */}
+          {!hasSlides && post.referencedArticle && (
+            <div className="absolute bottom-3 right-3 z-30">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  navigate(`/blog?slug=${encodeURIComponent(post.referencedArticle!.slug)}`);
+                }}
+                title={post.referencedArticle.title}
+                className="flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm transition-colors hover:bg-black/70"
+              >
+                <BookOpen size={10} className="shrink-0" />
+                {t('postArticleReferenceCta') || 'Referência'}
+              </button>
             </div>
           )}
 

@@ -6,6 +6,7 @@ import { PostCard } from '../components/PostCard';
 import { PollDetailView } from '../components/PollDetailView';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
+import { mapReferencedArticle, POST_REFERENCE_SELECT } from '../lib/postReference';
 import { Loader2 } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { PostSkeleton } from '../components/ui/Skeleton';
@@ -35,7 +36,7 @@ export function PostPage() {
           stamps:stamps(author_id),
           comments:comments(id),
           reposts:reposts(author_id),
-          ${POST_SLIDES_SELECT}, ${POLL_SELECT}
+          ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}
         `)
         .eq('id', id)
         .single();
@@ -68,6 +69,7 @@ export function PostPage() {
           // the position is remembered per post for the life of the tab.
           slides: mapSlideRows(data.slides),
           poll: mapPollRow(data.poll),
+          referencedArticle: mapReferencedArticle(data.referenced_article),
           likes: data.stamps?.length || 0,
           comments: data.comments?.length || 0,
           reposts: data.reposts?.length || 0,

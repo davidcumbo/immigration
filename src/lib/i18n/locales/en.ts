@@ -9,6 +9,13 @@
 // already resolved into these values, so the runtime needs no second dictionary.
 
 const en: Record<string, string> = {
+  "peopleSuggestionsTitle": "Suggestions for you",
+  "peopleDiscoverTitle": "Discover people",
+  "peopleFindMore": "Discover more profiles",
+  "peopleFindMoreDescription": "Search for people in the community",
+  "peopleDismiss": "Dismiss suggestion",
+  "peopleDismissFailed": "Could not dismiss this suggestion. Try again.",
+  "peopleSuggestionsEmpty": "No new suggestions right now.",
   // Blocking and muting management.
   "recBlockedLabel": "Blocked accounts",
   "recBlocked": "Blocked",
@@ -2479,6 +2486,9 @@ const en: Record<string, string> = {
   "articlePublishedToast": "Article published!",
   "articleUpdatedToast": "Article updated!",
   "errPublishArticle": "Error publishing article: ",
+  "postReferenceLabel": "Reference an article",
+  "searchArticlesPlaceholder": "Search for an article by title...",
+  "postArticleReferenceCta": "Reference",
   "fillAllFields": "Please fill in all fields.",
   "saveArticleTitle": "Save article",
   "consularInterviewPrepDesc": "Prepare for your consular interview with Panfilo.ai — a personalised simulation based on your full profile and submitted documents to help secure your approval.",

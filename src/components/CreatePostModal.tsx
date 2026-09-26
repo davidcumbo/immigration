@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Send, Image as ImageIcon, X, Video, Search, BarChart3, ChevronDown } from 'lucide-react';
+import { Check, Send, Image as ImageIcon, X, Video, Search, BarChart3, ChevronDown, BookOpen, Link2, Loader2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Session } from '@supabase/supabase-js';
 import type { Editor } from '@tiptap/react';
@@ -9,6 +9,7 @@ import { PostSlidesEditor, COVER_KEY } from './PostSlidesEditor';
 import { SlideDraft, TextAlign, VerticalAlign, DEFAULT_TEXT_ALIGN, DEFAULT_VERTICAL_ALIGN, toSlidePayload, mapSlideRows, slidesToDrafts, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { PollComposer } from './PollComposer';
 import { PollDraft, createEmptyPollDraft, isPollDraftValid, toCreatePollParams, mapPollRow, POLL_SELECT } from '../lib/pollDraft';
+import { ReferencedArticle, POST_REFERENCE_SELECT, mapReferencedArticle, useArticleReferenceSearch } from '../lib/postReference';
 import { CanvasPicker } from './canvas/CanvasPicker';
 import { PostCoverEditor } from './PostCoverEditor';
 import { useCanvasEntry } from '../hooks/useCanvasCatalog';
@@ -52,6 +53,16 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
   const [pollDraft, setPollDraft] = useState<PollDraft>(createEmptyPollDraft());
   const [newPostSlides, setNewPostSlides] = useState<SlideDraft[]>([]);
   const [activeSlideKey, setActiveSlideKey] = useState<string>(COVER_KEY);
+  // "Read more" link to one of the author's own published articles. Available on every
+  // post type — it is one field on `posts`, independent of content type — collapsed by
+  // default like the group picker below, since attaching one is optional.
+  const [showArticlePicker, setShowArticlePicker] = useState(false);
+  const [articleQuery, setArticleQuery] = useState('');
+  const [referencedArticle, setReferencedArticle] = useState<ReferencedArticle | null>(null);
+  const { results: articleResults, loading: articleSearchLoading } = useArticleReferenceSearch(
+    articleQuery,
+    showArticlePicker && !referencedArticle
+  );
   const [editor, setEditor] = useState<Editor | null>(null);
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [allCommunityGroups, setAllCommunityGroups] = useState<any[]>([]);
@@ -113,7 +124,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
     (async () => {
       const { data, error } = await supabase
         .from('posts')
-        .select(`id, title, content, image_url, background_id, youtube_url, author_id, text_align, vertical_align, ${POST_SLIDES_SELECT}, ${POLL_SELECT}`)
+        .select(`id, title, content, image_url, background_id, youtube_url, author_id, text_align, vertical_align, ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}`)
         .eq('id', editPostId)
         .maybeSingle();
 
@@ -155,6 +166,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
       setPostType('image');
       setNewPostSlides(slidesToDrafts(mapSlideRows(data.slides as any)));
       setActiveSlideKey(COVER_KEY);
+      setReferencedArticle(mapReferencedArticle((data as any).referenced_article));
     })();
 
     return () => { cancelled = true; };
@@ -179,6 +191,9 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
     setSelectedGroupIds([]);
     setGroupSearchQuery('');
     setShowGroupsPanel(false);
+    setReferencedArticle(null);
+    setArticleQuery('');
+    setShowArticlePicker(false);
     setEditingPostId(null);
     onClose();
   };
@@ -191,7 +206,11 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
       if (editingPostId) {
         const { error } = await supabase
           .from('posts')
-          .update({ title, content, image_url: image, background_id: backgroundId, text_align: newPostTextAlign, vertical_align: newPostVerticalAlign })
+          .update({
+            title, content, image_url: image, background_id: backgroundId,
+            text_align: newPostTextAlign, vertical_align: newPostVerticalAlign,
+            referenced_article_id: referencedArticle?.id ?? null,
+          })
           .eq('id', editingPostId);
         if (error) throw error;
       } else {
@@ -204,7 +223,8 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
             image_url: image,
             background_id: backgroundId,
             text_align: newPostTextAlign,
-            vertical_align: newPostVerticalAlign
+            vertical_align: newPostVerticalAlign,
+            referenced_article_id: referencedArticle?.id ?? null,
           })
           .select('id')
           .single();
@@ -261,6 +281,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
           author_id: sessionUser.id,
           business_id: businessProfile?.id || null,
           content: newPostContent.trim() || null,
+          referenced_article_id: referencedArticle?.id ?? null,
         })
         .select('id')
         .single();
@@ -329,7 +350,8 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
             business_id: businessProfile?.id || null,
             title: newPostTitle,
             content: newPostContent,
-            youtube_url: newPostVideoUrl
+            youtube_url: newPostVideoUrl,
+            referenced_article_id: referencedArticle?.id ?? null,
           })
           .select()
           .single();
@@ -567,6 +589,90 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                   />
                 </PostSlidesEditor>
               )}
+
+              {/* "Read more" reference to one of the author's own published articles.
+                  One field on `posts`, so it's offered for every content type — not
+                  folded into any single tab's content above. Collapsed by default,
+                  same pattern as the video tab's group picker. The real gate is the
+                  enforce_post_referenced_article trigger (only a published, non-news
+                  article can be attached); this only searches among rows that already
+                  passed that bar. */}
+              <div className="ui-card ui-card--flush bg-surface-2">
+                <button
+                  type="button"
+                  onClick={() => setShowArticlePicker((open) => !open)}
+                  aria-expanded={showArticlePicker}
+                  className="w-full flex items-center justify-between gap-3 p-2.5 sm:p-4 text-left"
+                >
+                  <span className="flex items-center gap-2 min-w-0 text-sm font-semibold text-muted-foreground">
+                    <Link2 size={14} className="shrink-0" />
+                    <span className="truncate">{t('postReferenceLabel') || 'Referenciar um artigo'}</span>
+                    {referencedArticle && (
+                      <span className="ui-chip ui-chip--sm ui-chip--accent shrink-0 truncate max-w-[140px]">
+                        {referencedArticle.title}
+                      </span>
+                    )}
+                  </span>
+                  <ChevronDown
+                    size={16}
+                    className={cn("shrink-0 text-muted-foreground transition-transform", showArticlePicker && "rotate-180")}
+                  />
+                </button>
+
+                {showArticlePicker && (
+                  <div className="px-2.5 sm:px-4 pb-2.5 sm:pb-4">
+                    {referencedArticle ? (
+                      <div className="flex items-center justify-between gap-2 rounded-[14px] bg-surface px-3 py-2">
+                        <span className="flex items-center gap-2 min-w-0 text-sm font-semibold text-foreground">
+                          <BookOpen size={14} className="shrink-0 text-accent" />
+                          <span className="truncate">{referencedArticle.title}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setReferencedArticle(null)}
+                          title={t('remove') || 'Remover'}
+                          aria-label={t('remove') || 'Remover'}
+                          className="shrink-0 text-muted-foreground hover:text-foreground transition-colors"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-2 rounded-[14px] bg-surface px-3 py-1">
+                          <Search size={14} className="text-muted-foreground shrink-0" />
+                          <input
+                            type="text"
+                            placeholder={t('searchArticlesPlaceholder') || 'Pesquisar artigo pelo título...'}
+                            value={articleQuery}
+                            onChange={(e) => setArticleQuery(e.target.value)}
+                            className="w-full bg-transparent border-none text-sm text-foreground focus:outline-none"
+                          />
+                          {articleSearchLoading && (
+                            <Loader2 size={14} className="animate-spin text-muted-foreground shrink-0" />
+                          )}
+                        </div>
+
+                        {articleResults.length > 0 && (
+                          <div className="mt-2 max-h-[160px] overflow-y-auto space-y-0.5">
+                            {articleResults.map((article) => (
+                              <button
+                                key={article.id}
+                                type="button"
+                                onClick={() => { setReferencedArticle(article); setArticleQuery(''); }}
+                                className="w-full flex items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm font-semibold text-foreground hover:bg-surface transition-colors"
+                              >
+                                <BookOpen size={13} className="shrink-0 text-accent" />
+                                <span className="truncate">{article.title}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
 
               {/* Sticky status bar — a fixed shape, always one row, on any screen:
                   the content-type switcher on the left, Post on the right. Every
