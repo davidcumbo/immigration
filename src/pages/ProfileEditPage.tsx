@@ -387,11 +387,11 @@ export function ProfileEditPage() {
           {picker === 'poster' && (
             <button
               type="button"
-              className="ui-pill w-full !justify-center"
+              className="ui-pill ui-pill--keep-label w-full"
               onClick={() => setShowCanvasPicker(true)}
             >
-              <Images size={13} className="shrink-0" />
-              <span className="whitespace-nowrap">{t('useCanvasBackground')}</span>
+              <Images size={16} />
+              {t('useCanvasBackground')}
             </button>
           )}
         </div>

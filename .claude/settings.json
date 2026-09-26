@@ -1,5 +1,4 @@
 {
-  "enableAllProjectMcpServers": true,
   "permissions": {
     "allow": [
       "Bash(npm install *)",
@@ -34,7 +33,24 @@
       "WebSearch",
       "WebFetch(*)",
       "Skill(update-config)",
-      "Skill(update-config:*)"
+      "Skill(update-config:*)",
+      "PowerShell($p = Get-Process msedge -ErrorAction SilentlyContinue; if \\($p\\) { \"msedge still running: $\\($p.Count\\)\" } else { \"msedge processes: 0\" })",
+      "Bash(rm \"CANVAS/novos canvas/7ffab57814d9c51d2bedf975256f8f7c.jpg\")",
+      "Bash(sed -i '/7ffab57814d9c51d2bedf975256f8f7c\\\\.jpg/d' /tmp/novos_batch_02)",
+      "Bash(git -C /c/tmp/immi-headers log --oneline -1)",
+      "PowerShell(New-Item -ItemType Junction -Path 'C:\\\\tmp\\\\immi-headers\\\\node_modules' -Target 'C:\\\\Users\\\\Dav HUSTLER\\\\Documents\\\\IMMIGRATION\\\\Immigration project\\\\node_modules')",
+      "PowerShell(Select-Object LinkType)",
+      "Bash(python3 -c ' *)",
+      "Bash(rm \"CANVAS/novos canvas/9013d0df498619b47b1b24b93acfd345.jpg\")",
+      "Bash(rm \"CANVAS/novos canvas/16f46424b4df2f1d111ffd7d4154f415.jpg\")",
+      "Bash(rm \"CANVAS/novos canvas/b36a5cb9becc9bbfe4c109038bbb6934.jpg\")",
+      "Bash(sed -i \"s/title={t\\('post'\\) || 'Publicação'}/title=\\\\\"Publicação\\\\\"/g\" src/pages/PostPage.tsx)",
+      "Bash(sed -i '/^import { Loader2, ArrowLeft } from '\\\\''lucide-react'\\\\'';$/c\\\\ *)",
+      "Bash(curl -sI \"https://5a6874fe.immi7.pages.dev/canvas/manifest.json\")",
+      "Bash(git -C /c/tmp/immi-deploy-cf312cc log --oneline -1)",
+      "Bash(git -C /c/tmp/immi-deploy-cf312cc status --short)",
+      "PowerShell(New-Item -ItemType Junction -Path 'C:\\\\tmp\\\\immi-deploy-cf312cc\\\\node_modules' -Target 'C:\\\\Users\\\\Dav HUSTLER\\\\Documents\\\\IMMIGRATION\\\\Immigration project\\\\node_modules')"
     ]
-  }
+  },
+  "enableAllProjectMcpServers": true
 }
