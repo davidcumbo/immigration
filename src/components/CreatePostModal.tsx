@@ -29,11 +29,17 @@ interface CreatePostModalProps {
    *  caller reads it (ProfilePage's `?edit=<id>` search param). The modal
    *  fetches, authorizes and pre-fills the composer itself. */
   editPostId?: string | null;
+  /** Deep-link from an article's "Criar post com este artigo" button
+   *  (ProfilePage's `?refArticle=<id>` search param) — pre-attaches that
+   *  article as the new post's reference and opens the picker already
+   *  expanded, so the attachment is visible rather than a silent side effect.
+   *  Ignored while editing an existing post (editPostId takes priority). */
+  initialReferencedArticleId?: string | null;
 }
 
 // The create/edit post composer. Extracted out of ProfilePage so Feed.tsx can
 // open the same composer in place instead of navigating to /profile first.
-export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: CreatePostModalProps) {
+export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initialReferencedArticleId }: CreatePostModalProps) {
   const sessionUser = session?.user;
   const { t } = useLanguage();
   const { addToast } = useToast();
@@ -173,6 +179,36 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
     // Only re-run when the target post itself changes, not on every session poll.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editPostId, sessionUser?.id]);
+
+  // Deep-linked reference (`/profile?refArticle=<id>`, from BlogPage's "Criar post com
+  // este artigo" button): fetch just that one article's public fields — the same shape
+  // useArticleReferenceSearch already returns, so it drops straight into the same state —
+  // and expand the picker so the attachment is visible, not a silent side effect. Skipped
+  // entirely while editing (editPostId already populates referencedArticle from the post
+  // being edited, and that takes priority).
+  useEffect(() => {
+    if (!initialReferencedArticleId || editPostId) return;
+
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await supabase
+        .from('blog_posts')
+        .select('id, title, slug, summary, cover_image, category')
+        .eq('id', initialReferencedArticleId)
+        .eq('is_published', true)
+        .eq('is_news', false)
+        .maybeSingle();
+      if (cancelled) return;
+      if (error || !data) {
+        console.error('Error loading referenced article:', error);
+        return;
+      }
+      setReferencedArticle(mapReferencedArticle(data));
+      setShowArticlePicker(true);
+    })();
+
+    return () => { cancelled = true; };
+  }, [initialReferencedArticleId, editPostId]);
 
   // Shared by both the success path and the modal's own close button, so
   // reopening "create" after an edit never carries over stale post state.

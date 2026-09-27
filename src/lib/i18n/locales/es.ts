@@ -9,6 +9,16 @@
 // already resolved into these values, so the runtime needs no second dictionary.
 
 const es: Record<string, string> = {
+  "communitySuggestionsTitle": "Comunidades para ti",
+  "discoverCommunitiesTitle": "Descubrir comunidades",
+  "discoverCommunitiesDescription": "Encuentra comunidades según tus intereses y destinos.",
+  "communitySuggestionJoin": "Unirse",
+  "communitySuggestionDismiss": "Descartar comunidad",
+  "communityDismissFailed": "No se pudo descartar esta comunidad. Inténtalo de nuevo.",
+  "communitySuggestionJoined": "Ya formas parte de la comunidad.",
+  "communitySuggestionsEmpty": "No hay nuevas comunidades sugeridas por ahora.",
+  "communitySuggestionsLoadFailed": "No se pudieron cargar las comunidades.",
+  "communityBrowseAll": "Explorar comunidades",
   "peopleSuggestionsTitle": "Sugerencias para ti",
   "peopleDiscoverTitle": "Descubrir personas",
   "peopleFindMore": "Descubre más perfiles",
@@ -2489,6 +2499,7 @@ const es: Record<string, string> = {
   "postReferenceLabel": "Referenciar un artículo",
   "searchArticlesPlaceholder": "Buscar artículo por título...",
   "postArticleReferenceCta": "Referencia",
+  "createPostFromArticle": "Crear Post con Este Artículo",
   "fillAllFields": "Completa todos los campos.",
   "saveArticleTitle": "Guardar artículo",
   "consularInterviewPrepDesc": "Prepárate para tu entrevista consular con Panfilo.ai: una simulación personalizada basada en tu perfil completo y los documentos enviados para asegurar tu aprobación.",

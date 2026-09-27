@@ -101,10 +101,11 @@ export function ProfilePage() {
     };
   }, [selectedSavedItem]);
 
-  // Opened from PostCard's "Editar" menu (`/profile?edit=<id>`) — CreatePostModal
+  // Opened from PostCard's "Editar" menu (`/profile?edit=<id>`) or from an article's
+  // "Criar post com este artigo" button (`/profile?refArticle=<id>`) — CreatePostModal
   // does the actual fetch/authorize/pre-fill itself; this just needs to mount it.
   useEffect(() => {
-    if (searchParams.get('edit')) setShowCreatePost(true);
+    if (searchParams.get('edit') || searchParams.get('refArticle')) setShowCreatePost(true);
   }, [searchParams]);
   const { data: profile, isLoading: loadingProfile } = useQuery({
     queryKey: queryKeys.profiles.detail(effectiveId || ''),
@@ -1709,9 +1710,10 @@ export function ProfilePage() {
           session={session}
           avatarUrl={profile?.avatar_url}
           editPostId={searchParams.get('edit') || undefined}
+          initialReferencedArticleId={searchParams.get('refArticle') || undefined}
           onClose={() => {
             setShowCreatePost(false);
-            if (searchParams.get('edit')) setSearchParams({}, { replace: true });
+            if (searchParams.get('edit') || searchParams.get('refArticle')) setSearchParams({}, { replace: true });
           }}
         />
       )}

@@ -1,6 +1,6 @@
 ﻿import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useEntityView } from '../lib/recommendations/useEntityView';
 import { AnimatePresence, motion } from 'motion/react';
 import { supabase } from '../lib/supabase';
@@ -177,6 +177,7 @@ export function BlogPage() {
   const { user, profile } = useAuth();
   const { addToast } = useToast();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   // `/blog?slug=X` is the platform's public individual-article surface (the `/blog` list is
   // not). A shared link or a search result lands here with a slug and no other context, so
@@ -527,6 +528,26 @@ export function BlogPage() {
           </div>
 
           <div className="flex items-center gap-3">
+            {/* Deep-links into the post composer with this article pre-attached as the
+                reference (`/profile?refArticle=<id>` — CreatePostModal does the fetch/
+                pre-fill itself, see its initialReferencedArticleId prop). News items are
+                excluded: only an ARTICLE can be referenced (enforce_post_referenced_article,
+                20260926150000_post_article_reference.sql) — showing this on a news item
+                would just fail silently at publish time. */}
+            {/* isNewsPost alone isn't enough here: the anonymous ?slug= deep-link path
+                (fetchPublicBlogPost) doesn't select is_news, so it always falls through to
+                the category heuristic — checking NEWS_CREATE_CATEGORIES directly closes that
+                gap for the two real news categories without a backend change. */}
+            {user && !isNewsPost(activeReadingPost) && !NEWS_CREATE_CATEGORIES.includes(activeReadingPost.category || '') && (
+              <button
+                id="btn-create-post-from-article"
+                onClick={() => navigate(`/profile?refArticle=${activeReadingPost.id}`)}
+                className="ui-pill ui-pill--primary"
+              >
+                <Plus size={16} />
+                <span className="hidden md:inline">{t('createPostFromArticle')}</span>
+              </button>
+            )}
             <button
               id="btn-save-post"
               onClick={() => toggleSavePost(activeReadingPost.id)}
