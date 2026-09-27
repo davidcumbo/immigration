@@ -49,7 +49,7 @@ const useCc = () => {
 };
 
 /** One tap target: a route or an action, with the menu closing after it unless it is a toggle. */
-function Target({ item, className, children, iconOnly }: { item: CcItem; className: string; children: React.ReactNode; iconOnly?: boolean }) {
+function Target({ item, className, children, iconOnly, style }: { item: CcItem; className: string; children: React.ReactNode; iconOnly?: boolean; style?: React.CSSProperties }) {
   const cc = useCc();
   const active = cc.isActive(item.to);
   const done = () => { if (!item.keepOpen) cc.close(); };
@@ -61,6 +61,7 @@ function Target({ item, className, children, iconOnly }: { item: CcItem; classNa
       <Link
         to={to}
         className={className}
+        style={style}
         aria-current={active ? 'page' : undefined}
         onClick={done}
         onMouseEnter={() => cc.prefetch?.(to)}
@@ -73,7 +74,7 @@ function Target({ item, className, children, iconOnly }: { item: CcItem; classNa
     );
   }
   return (
-    <button type="button" className={className} onClick={() => { item.onClick?.(); done(); }} {...naming}>
+    <button type="button" className={className} style={style} onClick={() => { item.onClick?.(); done(); }} {...naming}>
       {children}
     </button>
   );
@@ -103,7 +104,7 @@ function Words({ item, chevrons }: { item: CcItem; chevrons?: boolean }) {
   );
 }
 
-function ItemTile({ tile }: { tile: Extract<CcTile, { kind: 'pill' | 'pill2' | 'square' | 'round' }> }) {
+function ItemTile({ tile, style }: { tile: Extract<CcTile, { kind: 'pill' | 'pill2' | 'square' | 'round' }>; style?: React.CSSProperties }) {
   const cc = useCc();
   const active = cc.isActive(tile.to);
   const shape =
@@ -113,14 +114,14 @@ function ItemTile({ tile }: { tile: Extract<CcTile, { kind: 'pill' | 'pill2' | '
   if (tile.kind === 'round') {
     const Icon = tile.icon;
     return (
-      <Target item={tile} className={className} iconOnly>
+      <Target item={tile} className={className} style={style} iconOnly>
         <Icon aria-hidden="true" />
         {tile.dot && <span className="cc-dot" aria-hidden="true" />}
       </Target>
     );
   }
   return (
-    <Target item={tile} className={className}>
+    <Target item={tile} className={className} style={style}>
       <Disc item={tile} />
       <Words item={tile} chevrons={tile.kind === 'square' ? Boolean(tile.chevrons) : false} />
       {tile.chevrons && tile.kind !== 'square' && <ChevronsUpDown className="cc-chev" aria-hidden="true" />}
@@ -128,7 +129,7 @@ function ItemTile({ tile }: { tile: Extract<CcTile, { kind: 'pill' | 'pill2' | '
   );
 }
 
-function ClusterTile({ tile }: { tile: Extract<CcTile, { kind: 'cluster' }> }) {
+function ClusterTile({ tile, style }: { tile: Extract<CcTile, { kind: 'cluster' }>; style?: React.CSSProperties }) {
   const cc = useCc();
   const button = (item: CcItem, cls: 'cc-big' | 'cc-mini') => {
     const Icon = item.icon;
@@ -140,26 +141,20 @@ function ClusterTile({ tile }: { tile: Extract<CcTile, { kind: 'cluster' }> }) {
     );
   };
   return (
-    <div
-      className="cc-glass cc-cluster"
-      role="group"
-      aria-label={tile.label}
-      // As in the reference, the tile's own background opens the detailed page for its group.
-      onClick={(e) => { if (e.target === e.currentTarget && tile.expandTo) cc.scrollToPage(tile.expandTo); }}
-    >
+    <div className="cc-glass cc-cluster" role="group" aria-label={tile.label} style={style}>
       {tile.big.map((i) => button(i, 'cc-big'))}
       <div className="cc-mini-grid">{tile.mini.map((i) => button(i, 'cc-mini'))}</div>
     </div>
   );
 }
 
-function TallTile({ tile }: { tile: Extract<CcTile, { kind: 'tall' }> }) {
+function TallTile({ tile, style }: { tile: Extract<CcTile, { kind: 'tall' }>; style?: React.CSSProperties }) {
   const Icon = tile.icon;
   return (
     <button
       type="button"
       className={cn('cc-glass cc-tall', tile.fill > 0.33 && 'cc-filled')}
-      style={{ ['--cc-level' as string]: tile.fill }}
+      style={{ ...style, ['--cc-level' as string]: tile.fill }}
       aria-label={tile.label}
       title={tile.label}
       onClick={tile.onClick}
@@ -171,11 +166,20 @@ function TallTile({ tile }: { tile: Extract<CcTile, { kind: 'tall' }> }) {
   );
 }
 
-function renderTile(tile: CcTile) {
+/**
+ * `--cc-i` is the tile's place in its page, which control-center.css turns into an animation
+ * delay: the tiles settle in a short cascade rather than all at once, the way the reference's do.
+ * It is a CSS animation on each tile, not a motion wrapper around it, for two reasons — a wrapper
+ * would become the grid item and break every `grid-column: span` the shapes rely on, and an
+ * ancestor that animates opacity would become the glass tiles' backdrop root and kill the blur
+ * they exist for (see this file's and the stylesheet's header).
+ */
+function renderTile(tile: CcTile, index: number) {
+  const style = { ['--cc-i' as string]: index } as React.CSSProperties;
   switch (tile.kind) {
-    case 'cluster': return <ClusterTile key={tile.id} tile={tile} />;
-    case 'tall': return <TallTile key={tile.id} tile={tile} />;
-    default: return <ItemTile key={tile.id} tile={tile} />;
+    case 'cluster': return <ClusterTile key={tile.id} tile={tile} style={style} />;
+    case 'tall': return <TallTile key={tile.id} tile={tile} style={style} />;
+    default: return <ItemTile key={tile.id} tile={tile} style={style} />;
   }
 }
 
@@ -245,9 +249,14 @@ function Content(props: ControlCenterProps) {
       </div>
 
       <div ref={scrollRef} className="cc-scroll" onClick={dismissOnEmpty}>
-        {pages.map((page) => (
+        {pages.map((page, pageIndex) => (
           <section key={page.id} data-page={page.id} className="cc-page" aria-label={page.label}>
-            <div className="cc-grid">{page.tiles.map(renderTile)}</div>
+            {/* The cascade restarts on each page, but the second page starts a beat later, so a
+                reader who opens straight onto it still sees it settle rather than find it
+                already there. */}
+            <div className="cc-grid" style={{ ['--cc-page-i' as string]: pageIndex }}>
+              {page.tiles.map((tile, i) => renderTile(tile, i))}
+            </div>
           </section>
         ))}
       </div>
@@ -291,9 +300,17 @@ function Menu(props: ControlCenterProps) {
     };
   }, [onClose, variant]);
 
-  // Transform only, never opacity: an ancestor with opacity < 1 (or a filter) would become the
-  // glass tiles' backdrop root and they would stop blurring the page behind them.
-  const spring = { type: 'spring' as const, damping: 27, stiffness: 320 };
+  // Transform only on the shell, never opacity: an ancestor with opacity < 1 (or a filter) would
+  // become the glass tiles' backdrop root and they would stop blurring the page behind them.
+  //
+  // Two different motions, because iOS uses two. Presenting is a spring — it overshoots a hair and
+  // settles, which is what reads as "physical". Dismissing is a short ease-in tween: a spring on
+  // the way out wobbles as it leaves, which reads as sloppy, and iOS gets out of the way faster
+  // than it arrives (~0.2s against ~0.45s). `bounce`/`visualDuration` rather than raw
+  // stiffness/damping: they say the intent — how long it looks like it takes, and how springy —
+  // instead of two numbers that have to be solved backwards into that.
+  const present = { type: 'spring' as const, visualDuration: 0.44, bounce: 0.2 };
+  const dismiss = { duration: 0.2, ease: [0.4, 0, 1, 1] as const };
 
   if (variant === 'panel') {
     return (
@@ -301,10 +318,9 @@ function Menu(props: ControlCenterProps) {
         <div className="cc-dismiss" onClick={onClose} />
         <motion.div
           className="cc-panel-host"
-          initial={{ x: -18, scale: 0.98 }}
-          animate={{ x: 0, scale: 1 }}
-          exit={{ x: -12, scale: 0.985 }}
-          transition={spring}
+          initial={{ x: -20, scale: 0.97 }}
+          animate={{ x: 0, scale: 1, transition: present }}
+          exit={{ x: -10, scale: 0.985, transition: dismiss }}
         >
           <div ref={shellRef} className="cc-panel" role="dialog" aria-label={labels.menu} tabIndex={-1}>
             <Content {...props} />
@@ -319,19 +335,22 @@ function Menu(props: ControlCenterProps) {
       <motion.div
         className="cc-scrim"
         initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.22 }}
+        animate={{ opacity: 1, transition: { duration: 0.3, ease: [0.32, 0.72, 0, 1] } }}
+        // The dim lifts a touch faster than the shell leaves, so the page is already legible
+        // underneath as the last of the glass goes.
+        exit={{ opacity: 0, transition: { duration: 0.18, ease: 'linear' } }}
         onClick={onClose}
       />
       <motion.div
         ref={shellRef}
         className="cc-shell"
         tabIndex={-1}
-        initial={{ scale: 0.94, y: 16 }}
-        animate={{ scale: 1, y: 0 }}
-        exit={{ scale: 0.96, y: 8 }}
-        transition={spring}
+        // It arrives from slightly below and slightly small — the reference's Control Center
+        // comes down from the edge it was summoned from, and this menu is summoned from the bar
+        // at the bottom of the screen.
+        initial={{ scale: 0.93, y: 22 }}
+        animate={{ scale: 1, y: 0, transition: present }}
+        exit={{ scale: 0.965, y: 10, transition: dismiss }}
       >
         <Content {...props} />
       </motion.div>

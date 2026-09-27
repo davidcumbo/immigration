@@ -89,7 +89,11 @@ body .cc-panel-host {
      lg, so it ends at 296px / 392px. The old flyout sat at 244px / 276px and covered its labels. */
   left: 304px;
   width: 388px;
-  height: min(720px, calc(100vh - 96px));
+  /* Tall enough that both pages fit exactly, so the panel pages like the phone does instead of
+     leaving the second one to scroll inside itself. Measured at 388px wide: the taller page needs
+     740px of tiles and the bar/status/padding above them take 98px. A short window still falls
+     back to `100vh - 80px` and scrolls a little — there is no height to give it there. */
+  height: min(840px, calc(100vh - 80px));
   --cc-margin: 30px;
   --cc-blur: none;
   color: var(--cc-text);
@@ -181,11 +185,23 @@ body .cc-scroll {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* `proximity`, deliberately, not `mandatory`. Mandatory is the firmer, more iOS-like snap, but
+     the second page grows past one screen the moment the education accordion opens, and a
+     mandatory snap on an over-tall page drags the reader back to its top when they try to read
+     its middle. Proximity snaps when they let go near a page edge and leaves them alone
+     otherwise. */
   scroll-snap-type: y proximity;
+  /* Momentum on iOS, and a smooth glide when the pager scrolls a page into view. */
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
   scrollbar-width: none;
   /* The pages are as tall as this box (`100cqh`), so each opens as one whole screen, exactly
      like the reference, with nothing of the next page peeking in below. */
   container-type: size;
+}
+/* A reader who asked the system for less motion gets the jump, not the glide. */
+@media (prefers-reduced-motion: reduce) {
+  body .cc-scroll { scroll-behavior: auto; }
 }
 body .cc-scroll::-webkit-scrollbar { display: none; }
 body .cc-page {
@@ -249,6 +265,9 @@ body .cc-glass {
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
   transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.18s;
+  /* The arrival cascade; `cc-tile-in` and the reasoning are at the foot of this file. */
+  animation: cc-tile-in 0.42s cubic-bezier(0.2, 0.9, 0.24, 1) backwards;
+  animation-delay: calc(min(var(--cc-i, 0) * 26ms, 260ms) + var(--cc-page-i, 0) * 60ms);
 }
 /* The rim: bright along the top edge, cool along the bottom, faint at the sides — the edge
    light the reference's glass catches. A gradient ring made with a mask, so the fill stays clear. */
@@ -379,7 +398,6 @@ body .cc-sub {
 }
 body .cc-chev { width: 14px; height: 14px; flex-shrink: 0; color: var(--cc-text-dim); }
 body .cc-pill > .cc-chev { margin-left: auto; margin-right: 2px; }
-body .cc-pill--half .cc-title { -webkit-line-clamp: 2; }
 
 /* the cluster's buttons */
 body .cc-big,
@@ -458,8 +476,31 @@ body .cc-tall-badge {
   color: var(--cc-text-dim);
 }
 
-/* opening: the shell scales and rises a little (set in the component); reduced motion just appears */
+/* ── arriving ─────────────────────────────────────────────────────────────────────────────
+   The shell itself springs in from the component (transform only — see the header). The tiles
+   then settle in a short cascade on top of that, which is what stops a dense page of glass from
+   reading as one flat sheet that blinks into place.
+
+   Per tile, not per row: `--cc-i` is the tile's index within its page and `--cc-page-i` the
+   page's own, so the second page starts a beat after the first and a reader who opens straight
+   onto it still sees it settle. 26ms apart, capped by `min()` so a long page (the education
+   accordion open: twenty-odd pills) never trails into a visible queue — the last tile is in
+   within ~300ms of the first whatever the count.
+
+   `backwards` fill matters: without it each tile paints at full size for the frame before its
+   delay elapses, which is the flash this is meant to avoid. Opacity here is safe — it is on the
+   tile itself, never on an ancestor of one, which is what would break the blur. */
+@keyframes cc-tile-in {
+  from { opacity: 0; transform: scale(0.88) translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Everything the reader asked not to see move. The tiles appear; the shell still crosses the
+   distance, but motion/react reads the same preference and shortens that to nothing. */
 @media (prefers-reduced-motion: reduce) {
+  body .cc-glass {
+    animation: none;
+  }
   body .cc-glass,
   body .cc-big,
   body .cc-mini,

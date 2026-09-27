@@ -80,10 +80,17 @@ describe('the platform menu keeps every destination', () => {
 });
 
 describe('the platform menu is well formed', () => {
-  it('has the five pages, each with tiles', () => {
+  it('has two pages and no more, each with tiles', () => {
     const pages = buildMenuPages(ctx());
-    expect(pages.map((p) => p.id)).toEqual(['compact', 'connect', 'discover', 'services', 'account']);
+    expect(pages.map((p) => p.id)).toEqual(['compact', 'more']);
     for (const p of pages) expect(p.tiles.length).toBeGreaterThan(0);
+  });
+
+  it('puts every destination on exactly one page', () => {
+    const tiles = buildMenuPages(ctx()).flatMap((p) => flat(p.tiles));
+    const routes = tiles.map((t) => ('to' in t ? t.to : undefined)).filter(Boolean) as string[];
+    const twice = routes.filter((r, i) => routes.indexOf(r) !== i);
+    expect(twice).toEqual([]);
   });
 
   it('never shows an emoji, even if a translation still carries one', () => {

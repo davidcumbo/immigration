@@ -1,8 +1,8 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Award, Baby, Bell, Book, BookOpen, Briefcase, Building2, Calendar, Clapperboard, Globe, GraduationCap,
-  Heart, HelpCircle, Home, Languages, LogOut, MapPin, MessageSquare, Moon, Pin, Search, Settings, Shield,
-  ShoppingBag, Sparkles, Star, Sun, User, UserCog, Users, Wrench,
+  Heart, HelpCircle, Home, Languages, LayoutGrid, LogOut, MapPin, MessageSquare, Moon, Pin, Search, Settings,
+  Shield, ShoppingBag, Sparkles, Star, Sun, User, UserCog, Users, Wrench,
 } from 'lucide-react';
 
 /**
@@ -10,6 +10,15 @@ import {
  * (see ControlCenter.tsx), which has a handful of tile shapes and no headings, so this file
  * decides which destination gets which shape — and is the one place a destination can be lost,
  * which is why menuModel.test.ts asserts every route the old drawer and flyout had is still here.
+ *
+ * TWO pages, and every destination appears on exactly one of them (the owner's call: "nao quero
+ * que tenha varias telas de scroling no menu, apenas 2"). It used to be five, and the extra three
+ * were near-duplicates by construction: each cluster on page one had an `expandTo` that scrolled
+ * to a page repeating the same destinations as full pills. That is how the reference behaves, but
+ * here it meant Mensagens, Notificações, Comunidade, Eventos, Especialistas, Alojamentos, Empregos,
+ * Serviços, Mercado, Educação, Perfil, Créditos, Definições and Suporte each existed twice. Page
+ * one is unchanged; page two is now exactly the remainder — what page one has no room for — so
+ * nothing repeats and nothing was dropped. `menuRoutes` + the test still guard the second half.
  */
 
 export interface CcItem {
@@ -32,7 +41,7 @@ export type CcTile =
   /** pill = full width, pill2 = half width, square = 2×2 cells, round = 1×1. */
   | (CcItem & { kind: 'pill' | 'pill2' | 'square' | 'round'; chevrons?: boolean })
   /** A 2×2 tile of round buttons: three large, and a 2×2 of small ones in the fourth cell. */
-  | { kind: 'cluster'; id: string; label: string; big: CcItem[]; mini: CcItem[]; expandTo?: string }
+  | { kind: 'cluster'; id: string; label: string; big: CcItem[]; mini: CcItem[] }
   /** A 1×2 vertical pill drawn like a slider; here a two-or-more-state control. */
   | { kind: 'tall'; id: string; icon: LucideIcon; label: string; fill: number; badge?: string; onClick: () => void };
 
@@ -127,9 +136,9 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
     solid: true,
     label: L('inicio', 'Início'),
     tiles: [
-      { kind: 'cluster', id: 'cluster-social', label: L('connectionsAndMessages', 'Conexões & Mensagens'), expandTo: 'connect',
+      { kind: 'cluster', id: 'cluster-social', label: L('connectionsAndMessages', 'Conexões & Mensagens'),
         big: [home, messages, notifications], mini: [explore, community, events, shorts] },
-      { kind: 'cluster', id: 'cluster-services', label: L('services', 'Serviços'), expandTo: 'services',
+      { kind: 'cluster', id: 'cluster-services', label: L('services', 'Serviços'),
         big: [specialists, accommodations, jobs], mini: [services, market, education, turismo] },
       { kind: 'round', ...profile, subtitle: undefined },
       { kind: 'round', ...settings },
@@ -143,40 +152,15 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
     ],
   };
 
-  // ── page 2: connections (the reference's expanded page, full pills and squares) ───────
-  const connect: CcPage = {
-    id: 'connect',
-    icon: Users,
-    solid: true,
-    label: L('connectionsAndMessages', 'Conexões & Mensagens'),
-    tiles: [
-      { kind: 'pill', ...messages },
-      { kind: 'pill', ...notifications },
-      ...(ctx.datingParticipating ? [{ kind: 'pill' as const, ...relationships }] : []),
-      { kind: 'square', ...community },
-      { kind: 'square', ...myGroups },
-      { kind: 'square', ...events },
-      { kind: 'pill2', ...home },
-    ],
-  };
-
-  // ── page 3: explore ───────────────────────────────────────────────────────────────────
-  const discover: CcPage = {
-    id: 'discover',
-    icon: Globe,
-    label: L('generalShortcuts', 'Atalhos Gerais'),
-    tiles: [
-      { kind: 'pill', ...explore },
-      { kind: 'square', ...turismo },
-      { kind: 'square', ...destinations },
-      { kind: 'square', ...pins },
-      { kind: 'square', ...videos },
-      { kind: 'pill2', ...shorts },
-      { kind: 'pill2', ...blog },
-    ],
-  };
-
-  // ── page 4: services and education ────────────────────────────────────────────────────
+  // ── page 2: the remainder ─────────────────────────────────────────────────────────────
+  // Everything page one has no room for, and nothing it already carries — and it has to FIT one
+  // screen, because a page that scrolls past its own height is the third screen the owner asked
+  // not to have. Measured at 390×844: one row of two squares, three rows of half pills and four
+  // full pills come to ~705px against a 746px viewport. Four squares (two rows) overflowed by
+  // 120px, which is why only the two most pictorial destinations keep that shape.
+  //
+  // The education accordion is the one thing allowed to push past the fold: the reader opened it,
+  // so the scrolling is theirs, and it still adds no page.
   const eduToggle: CcItem = {
     id: 'edu-categories',
     icon: GraduationCap,
@@ -184,48 +168,37 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
     onClick: ctx.onToggleEducation,
     keepOpen: true,
   };
-  const servicesPage: CcPage = {
-    id: 'services',
-    icon: Briefcase,
+  const more: CcPage = {
+    id: 'more',
+    icon: LayoutGrid,
     solid: true,
-    label: L('services', 'Serviços'),
+    label: L('more', 'Mais'),
     tiles: [
-      { kind: 'square', ...specialists },
-      { kind: 'square', ...services },
-      { kind: 'square', ...accommodations },
-      { kind: 'square', ...jobs },
-      { kind: 'pill', ...market },
-      { kind: 'pill', ...education },
+      ...(ctx.datingParticipating ? [{ kind: 'pill' as const, ...relationships }] : []),
+      { kind: 'square', ...destinations },
+      { kind: 'square', ...videos },
+      { kind: 'pill2', ...myGroups },
+      { kind: 'pill2', ...blog },
+      { kind: 'pill2', ...scholarships },
+      { kind: 'pill2', ...reservations },
       { kind: 'pill', ...eduToggle, chevrons: true },
+      // The nine categories only. The old list ended with a "Ver Tudo" row pointing at
+      // `/education`, which page one's own Educação button already is — the same duplication in
+      // miniature.
       ...(ctx.eduExpanded
-        ? [
-            ...eduCategories.map((c) => ({ kind: 'pill' as const, id: `edu-${c.id}`, icon: c.icon, label: c.label, to: `/education?category=${c.id}` })),
-            { kind: 'pill' as const, id: 'edu-all', icon: BookOpen, label: L('viewAll', 'Ver Tudo'), to: '/education' },
-          ]
+        ? eduCategories.map((c) => ({ kind: 'pill' as const, id: `edu-${c.id}`, icon: c.icon, label: c.label, to: `/education?category=${c.id}` }))
         : []),
-      { kind: 'pill', ...scholarships },
-      { kind: 'pill', ...reservations },
-    ],
-  };
-
-  // ── page 5: the account ───────────────────────────────────────────────────────────────
-  const account: CcPage = {
-    id: 'account',
-    icon: User,
-    solid: true,
-    label: L('accountSettings', 'Conta'),
-    tiles: [
-      { kind: 'pill', ...profile },
-      { kind: 'pill', ...credits },
-      { kind: 'pill', ...settings },
-      { kind: 'pill', ...support },
-      ...(ctx.isAdmin ? [{ kind: 'pill' as const, ...go('admin', Shield, L('adminPanel', 'Painel de Administração'), '/admin') }] : []),
-      ...(ctx.isWorker ? [{ kind: 'pill' as const, ...go('worker', UserCog, L('workerPanelTitle', 'Painel de Funcionário'), '/admin') }] : []),
+      // Both panels are the same route; an admin who is also a worker used to get the row twice.
+      ...(ctx.isAdmin
+        ? [{ kind: 'pill' as const, ...go('admin', Shield, L('adminPanel', 'Painel de Administração'), '/admin') }]
+        : ctx.isWorker
+          ? [{ kind: 'pill' as const, ...go('worker', UserCog, L('workerPanelTitle', 'Painel de Funcionário'), '/admin') }]
+          : []),
       ...(ctx.signedIn ? [{ kind: 'pill' as const, id: 'signout', icon: LogOut, label: L('logOut', 'Sair'), onClick: ctx.onSignOut, quiet: true }] : []),
     ],
   };
 
-  return [compact, connect, discover, servicesPage, account];
+  return [compact, more];
 }
 
 /** Every route reachable from a set of pages — what the "nothing was lost" test compares. */
