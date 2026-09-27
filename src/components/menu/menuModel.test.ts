@@ -93,6 +93,17 @@ describe('the platform menu is well formed', () => {
     expect(twice).toEqual([]);
   });
 
+  // The owner could not find Comunidades: it was one of four unlabelled mini icons in a cluster,
+  // wearing the same `Users` glyph as Meus Grupos, which does carry a label. A mini slot is not a
+  // place to put a destination a reader is expected to go looking for.
+  it('gives the destinations a reader hunts for a tile with a label, not a bare icon', () => {
+    const pages = buildMenuPages(ctx());
+    const labelled = new Set(
+      pages.flatMap((p) => p.tiles).filter((t) => t.kind !== 'cluster' && t.kind !== 'round').map((t) => ('to' in t ? t.to : undefined)),
+    );
+    for (const route of ['/community', '/blog', '/countries']) expect(labelled.has(route)).toBe(true);
+  });
+
   it('never shows an emoji, even if a translation still carries one', () => {
     const pages = buildMenuPages(ctx({ t: () => '📍 Some label' }));
     const labels = pages.flatMap((p) => flat(p.tiles)).map((t) => t.label);
@@ -113,6 +124,6 @@ describe('the platform menu is well formed', () => {
 
   it('keeps the compact page in the reference\'s slot order', () => {
     const kinds = buildMenuPages(ctx())[0].tiles.map((t) => t.kind);
-    expect(kinds).toEqual(['cluster', 'cluster', 'round', 'round', 'tall', 'tall', 'pill2', 'round', 'round']);
+    expect(kinds).toEqual(['cluster', 'cluster', 'round', 'round', 'tall', 'tall', 'pill2', 'pill', 'round', 'round']);
   });
 });

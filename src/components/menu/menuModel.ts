@@ -136,8 +136,12 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
     solid: true,
     label: L('inicio', 'Início'),
     tiles: [
+      // Comunidades is NOT in this mini grid. The four mini buttons carry no label, and two of the
+      // menu's destinations share the same `Users` glyph — so an unlabelled Comunidades here read
+      // as "Meus Grupos" and the owner could not find it at all. It now has a named tile below;
+      // Meus Grupos, the narrower of the two, takes the icon slot.
       { kind: 'cluster', id: 'cluster-social', label: L('connectionsAndMessages', 'Conexões & Mensagens'),
-        big: [home, messages, notifications], mini: [explore, community, events, shorts] },
+        big: [home, messages, notifications], mini: [explore, myGroups, events, shorts] },
       { kind: 'cluster', id: 'cluster-services', label: L('services', 'Serviços'),
         big: [specialists, accommodations, jobs], mini: [services, market, education, turismo] },
       { kind: 'round', ...profile, subtitle: undefined },
@@ -147,6 +151,9 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
       { kind: 'tall', id: 'theme', icon: theme === 'dark' ? Moon : Sun, label: L('appearance', 'Aparência'), fill: theme === 'dark' ? 0.43 : 1, onClick: ctx.onToggleTheme },
       { kind: 'tall', id: 'language', icon: Languages, label: L('language', 'Idioma'), fill: (ctx.languageIndex + 1) / Math.max(1, ctx.languageCount), badge: ctx.languageCode, onClick: ctx.onCycleLanguage },
       { kind: 'pill2', ...credits },
+      // A full row, not a half one: "Comunidades" is a single long word that does not fit a half
+      // pill at any size the clamp allows, and broke mid-word as "Comunidad/es".
+      { kind: 'pill', ...community },
       { kind: 'round', ...pins },
       { kind: 'round', ...support, keepOpen: false },
     ],
@@ -177,7 +184,6 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
       ...(ctx.datingParticipating ? [{ kind: 'pill' as const, ...relationships }] : []),
       { kind: 'square', ...destinations },
       { kind: 'square', ...videos },
-      { kind: 'pill2', ...myGroups },
       { kind: 'pill2', ...blog },
       { kind: 'pill2', ...scholarships },
       { kind: 'pill2', ...reservations },
