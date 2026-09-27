@@ -2,10 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Search as SearchIcon, Users, Briefcase, ArrowRight, FileText, GraduationCap, Home, User,
   MapPin, ShoppingBag, Calendar, Globe, Video, HeartHandshake, Newspaper, Compass, Loader2,
-  AlertTriangle, ThumbsUp, Eye, MessageCircle, Clapperboard, BadgeCheck,
+  AlertTriangle, ThumbsUp, Eye, MessageCircle, Clapperboard, BadgeCheck, Play,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { cn } from '../lib/utils';
 import { Avatar } from '../components/Avatar';
@@ -14,6 +15,7 @@ import { FollowBusinessButton } from '../components/FollowBusinessButton';
 import { SearchResultSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
+import { ShortsBrowseGrid } from '../components/shorts/ShortsBrowseGrid';
 import { recordRecEvent, recordSearch } from '../lib/recommendations/signals';
 import type { RecEntityKind } from '../lib/recommendations/types';
 import { formatShortCount } from '../lib/shortsConfig';
@@ -159,6 +161,7 @@ export function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const urlQuery = searchParams.get('q') || '';
   const { t } = useLanguage();
+  const { session } = useAuth();
 
   const [inputValue, setInputValue] = useState(urlQuery);
   const [activeCategory, setActiveCategory] = useState('all');
@@ -286,41 +289,62 @@ export function SearchPage() {
   const isDefaultView = sortBy === 'relevance' && activeCategory === 'all';
 
   /**
-   * The top image grid — the platform-equivalent of the mixed photo row a broad Facebook
-   * search opens with. Pulled from the WHOLE ranked result list (not per group), because
-   * relevance ordering, not content type, decides what leads a broad query. Capped at 6 so
-   * it reads as a highlight strip, not a second results page before the real one.
+   * The top grid — this platform's equivalent of Instagram's own mixed "Top" results block:
+   * one relevance-ordered grid of whatever has a thumbnail, Shorts included, rather than
+   * segregating video into a section of its own below. Instagram does not give Reels a
+   * separate heading inside search either — a Reel tile sits wherever it ranks, carrying
+   * only a small play badge (added on MediaTile below) to still read as video at a glance.
    *
-   * Shorts are deliberately EXCLUDED here and given their own grid below: a Short is not a
-   * photo with a caption, it is vertical video, and this platform already treats Shorts as
-   * a distinct surface from both regular posts and the separate YouTube "Vídeos" tab
-   * (Home's own video tab points at the Shorts grid, not YouTube — see ShortsGrid.tsx).
-   * Mixing a 4:3-cropped Short thumbnail into the photo grid would blur a distinction the
-   * rest of the app is careful to keep.
+   * Pulled from the WHOLE ranked result list (not per group), because relevance ordering,
+   * not content type, decides what leads a broad query. Capped at 9 (a clean 3x3 block) so
+   * it reads as a highlight strip, not a second results page before the real one.
    */
-  const mediaResults = useMemo(() => {
+  const topGridResults = useMemo(() => {
     if (!isDefaultView) return [];
-    return results.filter((result) => Boolean(result.thumbnail) && result.type !== 'short').slice(0, 6);
+    return results
+      .filter((result) => {
+        if (result.type === 'short') {
+          // A Short's `thumbnail` is always null from the server by design (see
+          // search_hydrate_v1's short branch / the 2026-09-12 poster-path migration) — only
+          // the opaque posterPath/videoPath key comes back, and MediaTile mints its own
+          // token for it below.
+          const meta = result.meta as { posterPath?: unknown; videoPath?: unknown } | undefined;
+          return Boolean(meta?.posterPath || meta?.videoPath);
+        }
+        return Boolean(result.thumbnail);
+      })
+      .slice(0, 9);
   }, [results, isDefaultView]);
 
   /**
-   * Shorts get their own vertical grid — same shape as ShortsGrid.tsx's own browse grid
-   * (3 tight columns, 3:4 crop, one view-count badge), because a search result for a Short
-   * should look like a Short, not like a photo. Capped at 9 (a full 3x3 block).
+   * Poster tokens for the Shorts inside the top grid above. Posters are served through the
+   * same tokenized media route as full playback (the bucket is never addressable directly),
+   * so a token is minted client-side here exactly like ShortsBrowseGrid/BusinessShortsTab do.
    */
-  const shortResults = useMemo(() => {
-    if (!isDefaultView) return [];
-    return results.filter((result) => result.type === 'short').slice(0, 9);
-  }, [results, isDefaultView]);
+  const [shortPosterTokens, setShortPosterTokens] = useState<Record<string, ShortPlaybackToken>>({});
+  useEffect(() => {
+    const ids = topGridResults
+      .filter((result) => result.type === 'short' && !isPlaybackTokenUsable(shortPosterTokens[result.id]))
+      .map((result) => result.id);
+    if (ids.length === 0) return;
+    let cancelled = false;
+    fetchPlaybackTokens(ids)
+      .then((minted) => { if (!cancelled) setShortPosterTokens((current) => ({ ...current, ...minted })); })
+      .catch(() => {
+        // A poster that never gets a token falls back to the placeholder icon MediaTile
+        // already renders — not worth a toast for a grid the viewer is just browsing.
+      });
+    return () => { cancelled = true; };
+    // `shortPosterTokens` deliberately absent — same guard every other Shorts poster grid uses.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [topGridResults]);
 
   /** Only groups with results are rendered — an empty heading is noise, not structure. */
   const sections = useMemo(() => {
     if (!isDefaultView) {
       return [{ group: null as SearchGroup | null, results: visibleResults }];
     }
-    const pulledOutKeys = new Set(
-      [...mediaResults, ...shortResults].map((result) => `${result.type}:${result.id}`),
-    );
+    const pulledOutKeys = new Set(topGridResults.map((result) => `${result.type}:${result.id}`));
     const byKey = new Map(results.map((result) => [`${result.type}:${result.id}`, result]));
     return groups
       .map((section) => ({
@@ -330,7 +354,7 @@ export function SearchPage() {
           .filter((value): value is SearchResult => Boolean(value) && !pulledOutKeys.has(`${value.type}:${value.id}`)),
       }))
       .filter((section) => section.results.length > 0);
-  }, [groups, results, visibleResults, isDefaultView, mediaResults, shortResults]);
+  }, [groups, results, visibleResults, isDefaultView, topGridResults]);
 
   const hasQuery = urlQuery.trim().length >= SEARCH_MIN_QUERY_LENGTH;
 
@@ -430,11 +454,19 @@ export function SearchPage() {
             description={error}
           />
         ) : !hasQuery ? (
-          <EmptyState
-            icon={<SearchIcon size={32} className="text-muted-foreground" />}
-            title={t('startSearching')}
-            description={t('searchEverythingDesc')}
-          />
+          // Instagram's own Explore/search tab is never a blank "type something" prompt —
+          // it opens straight into a full grid to browse. This is that surface here: the
+          // same infinite Shorts browse grid /videos mounts (fetchBrowseFeed, tokenized
+          // posters, the real full-screen player on tap), reused rather than forked, filling
+          // the page edge-to-edge (`-mx-4` cancels this container's own gutter for just this
+          // block) the way the reference screenshot showed it.
+          <div className="-mx-4">
+            <ShortsBrowseGrid
+              enabled={Boolean(session)}
+              emptyMessage={t('noShortsYet') || 'Ainda não há Shorts para mostrar.'}
+              endMessage={t('noMoreShorts') || 'Viste todos os Shorts por agora.'}
+            />
+          </div>
         ) : results.length === 0 ? (
           <EmptyState
             icon={<SearchIcon size={32} className="text-muted-foreground" />}
@@ -443,24 +475,26 @@ export function SearchPage() {
           />
         ) : (
           <div className="space-y-10">
-            {mediaResults.length > 0 && (
+            {topGridResults.length > 0 && (
               <section>
-                {/* Edge-to-edge, no per-tile border/padding — the same tight grid
-                    convention ShortsGrid.tsx already uses for Shorts, applied here to a
-                    mix of content types. Identification lives on the tile the tap lands
-                    on, not on a caption card; a search result exists to be opened. */}
+                {/* Edge-to-edge, no per-tile border/padding — the same tight grid every
+                    poster grid on this platform uses (ShortsGrid.tsx). Identification
+                    lives on the tile the tap lands on, not on a caption card; a search
+                    result exists to be opened, and a Short in this grid carries its own
+                    play badge so it still reads as video, Instagram's own convention for
+                    mixing Reels into a single results grid instead of a section of their
+                    own. */}
                 <div className="grid grid-cols-2 gap-[2px] bg-background sm:grid-cols-3">
-                  {mediaResults.map((result, index) => (
-                    <MediaTile key={`${result.type}-${result.id}`} result={result} index={index} onOpen={trackOpen} />
+                  {topGridResults.map((result, index) => (
+                    <MediaTile
+                      key={`${result.type}-${result.id}`}
+                      result={result}
+                      index={index}
+                      onOpen={trackOpen}
+                      token={result.type === 'short' ? shortPosterTokens[result.id] : undefined}
+                    />
                   ))}
                 </div>
-              </section>
-            )}
-
-            {shortResults.length > 0 && (
-              <section>
-                <h2 className="mb-4 text-sm font-semibold text-foreground">{t('shorts') || 'Shorts'}</h2>
-                <ShortsResultGrid results={shortResults} onOpen={trackOpen} />
               </section>
             )}
 
@@ -705,14 +739,38 @@ function GroupCard({ result, onOpen, t }: { result: SearchResult; onOpen: (resul
 }
 
 /**
- * The top image grid's tile: image plus one engagement badge over a flat black scrim, and
- * nothing else — the exact tile shape ShortsGrid.tsx already uses for its own view-count
- * pill. No caption card, no author row, no border or rounding on the tile itself; the grid
+ * The top grid's tile: image plus one engagement badge over a flat black scrim, and nothing
+ * else — the exact tile shape ShortsGrid.tsx already uses for its own view-count pill. No
+ * caption card, no author row, no border or rounding on the tile itself; the grid
  * container's 2px gap is what separates tiles, same as ShortsGrid. A search result exists
  * to be opened, not to be read in place, so identification rides on the tap, not the tile.
+ *
+ * A Short is rendered by the SAME tile, not a fork: its poster is never a plain public URL
+ * on this platform (the bucket is not addressable directly), so it resolves through the
+ * tokenized media route via the `token` SearchPage already minted for it, the same way
+ * ShortsBrowseGrid/BusinessShortsTab do — and it carries a small Reel badge (top-right,
+ * the same "this is a video" marker TurismoFeedCard already uses for a video story) so it
+ * still reads as video at a glance among the photo tiles, matching how Instagram's own
+ * mixed search grid marks a Reel rather than giving it a section of its own.
  */
-function MediaTile({ result, index, onOpen }: { result: SearchResult; index: number; onOpen: (result: SearchResult) => void }) {
-  const metric = primaryMetric(result);
+function MediaTile({
+  result, index, onOpen, token,
+}: { result: SearchResult; index: number; onOpen: (result: SearchResult) => void; token?: ShortPlaybackToken }) {
+  const isShort = result.type === 'short';
+  const shortMeta = isShort
+    ? (result.meta as { posterPath?: string | null; videoPath?: string | null } | undefined)
+    : undefined;
+  const posterUrl = isShort
+    ? shortMediaUrl(result.id, shortMeta?.posterPath || shortMeta?.videoPath || null, token)
+    : (result.thumbnail ?? null);
+
+  // Views lead a Short's badge — matching every other Shorts surface on this platform —
+  // rather than the generic likes-first priority the rest of the grid uses.
+  const metric = isShort
+    ? (typeof result.metrics?.views === 'number' && result.metrics.views > 0
+      ? { icon: Eye, value: formatShortCount(result.metrics.views) }
+      : null)
+    : primaryMetric(result);
   const MetricIcon = metric?.icon;
 
   return (
@@ -722,15 +780,28 @@ function MediaTile({ result, index, onOpen }: { result: SearchResult; index: num
       aria-label={result.title}
       className="group relative block aspect-[4/3] overflow-hidden bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
     >
-      <img
-        src={result.thumbnail}
-        alt=""
-        loading={index < 6 ? 'eager' : 'lazy'}
-        fetchPriority={index < 3 ? 'high' : 'auto'}
-        decoding="async"
-        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-        referrerPolicy="no-referrer"
-      />
+      {posterUrl ? (
+        <img
+          src={posterUrl}
+          alt=""
+          loading={index < 6 ? 'eager' : 'lazy'}
+          fetchPriority={index < 3 ? 'high' : 'auto'}
+          decoding="async"
+          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+          referrerPolicy={isShort ? undefined : 'no-referrer'}
+        />
+      ) : isShort ? (
+        <div className="flex h-full w-full items-center justify-center">
+          <Clapperboard size={20} className="text-muted-foreground" />
+        </div>
+      ) : null}
+
+      {isShort && (
+        <span className="pointer-events-none absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full bg-black/65 text-white">
+          <Play size={12} fill="currentColor" />
+        </span>
+      )}
+
       {metric && MetricIcon && (
         <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-sm bg-black/55 px-1.5 py-0.5 text-[11px] font-bold text-white">
           <MetricIcon size={11} />
@@ -738,79 +809,6 @@ function MediaTile({ result, index, onOpen }: { result: SearchResult; index: num
         </span>
       )}
     </Link>
-  );
-}
-
-/**
- * Shorts get their own vertical grid, matching ShortsGrid.tsx's tile exactly (3 columns,
- * 3:4 crop, one view-count badge over a flat scrim, no caption) — a search result for a
- * Short should look like a Short, not like a photo card. Tapping one still opens the SAME
- * `/shorts/:id` route every other Short link on the platform uses, which deep-links
- * straight into the real full-screen player and continues into the normal swipeable feed
- * from there — no second player is built for this surface.
- *
- * Posters are never a plain public URL on this platform (the bucket is not addressable
- * directly) — they are served through a tokenized media route, minted client-side here the
- * same way ShortsBrowseGrid does it, from the poster_path/video_path search_hydrate_v1
- * exposes in `meta`.
- */
-function ShortsResultGrid({ results, onOpen }: { results: SearchResult[]; onOpen: (result: SearchResult) => void }) {
-  const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>({});
-
-  useEffect(() => {
-    const ids = results
-      .filter((result) => {
-        const meta = result.meta as { posterPath?: unknown; videoPath?: unknown } | undefined;
-        return (meta?.posterPath || meta?.videoPath) && !isPlaybackTokenUsable(tokens[result.id]);
-      })
-      .map((result) => result.id);
-    if (ids.length === 0) return;
-    let cancelled = false;
-    fetchPlaybackTokens(ids)
-      .then((minted) => { if (!cancelled) setTokens((current) => ({ ...current, ...minted })); })
-      .catch(() => { /* a poster that never gets a token falls back to the placeholder icon */ });
-    return () => { cancelled = true; };
-    // `tokens` deliberately absent — same guard ShortsBrowseGrid uses for its identical effect.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [results]);
-
-  return (
-    <div className="grid grid-cols-3 gap-[2px] bg-background">
-      {results.map((result, index) => {
-        const meta = result.meta as { posterPath?: string | null; videoPath?: string | null } | undefined;
-        const posterUrl = shortMediaUrl(result.id, meta?.posterPath || meta?.videoPath || null, tokens[result.id]);
-        const views = typeof result.metrics?.views === 'number' ? result.metrics.views : 0;
-        return (
-          <Link
-            key={result.id}
-            to={result.link}
-            onClick={() => onOpen(result)}
-            aria-label={result.title}
-            className="group relative block aspect-[3/4] overflow-hidden bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
-          >
-            {posterUrl ? (
-              <img
-                src={posterUrl}
-                alt=""
-                loading={index < 6 ? 'eager' : 'lazy'}
-                decoding="async"
-                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center">
-                <Clapperboard size={20} className="text-muted-foreground" />
-              </div>
-            )}
-            {views > 0 && (
-              <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-sm bg-black/55 px-1.5 py-0.5 text-[11px] font-bold text-white">
-                <Eye size={11} />
-                {formatShortCount(views)}
-              </span>
-            )}
-          </Link>
-        );
-      })}
-    </div>
   );
 }
 
