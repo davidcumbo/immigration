@@ -14,7 +14,7 @@ import { AccompanyButton } from '../components/AccompanyButton';
 import { FollowBusinessButton } from '../components/FollowBusinessButton';
 import { SearchResultSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
-import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
+import { PageFilterBar, SearchField, filterSelectClassName } from '../components/ui/PageFilters';
 import { ShortsBrowseGrid } from '../components/shorts/ShortsBrowseGrid';
 import { recordRecEvent, recordSearch } from '../lib/recommendations/signals';
 import type { RecEntityKind } from '../lib/recommendations/types';
@@ -378,40 +378,67 @@ export function SearchPage() {
 
   return (
     <div className="ui-page min-h-screen bg-background text-foreground">
-      <div className="max-w-5xl mx-auto px-4">
-        <PageHeader
-          backTo="/"
-          icon={<SearchIcon className="text-accent shrink-0" size={28} />}
-          title={t('search')}
-        />
-        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('searchEverythingDesc')}</p>
-      </div>
+      {/* Before a query this screen IS the browse grid, and an explore grid carries no
+          page furniture: no title bar, no back arrow, no explanatory copy — the reference
+          it is built against puts the search field at the very top and the first row of
+          tiles directly under it. The floating bottom nav is the way out of here, exactly
+          as it is in that reference. Searching brings the platform's normal header back,
+          because a result list does want its title, its back arrow and its filter funnel. */}
+      {hasQuery && (
+        <div className="max-w-5xl mx-auto px-4">
+          <PageHeader
+            backTo="/"
+            icon={<SearchIcon className="text-accent shrink-0" size={28} />}
+            title={t('search')}
+          />
+          <p className="text-sm font-semibold text-muted-foreground mb-6">{t('searchEverythingDesc')}</p>
+        </div>
+      )}
 
-      <div className="bg-background border-b border-border z-40">
-        <div className="max-w-5xl mx-auto px-4 py-6">
-          <PageFilterBar
-            label={t('filters') || 'Filtrar por:'}
-            searchValue={inputValue}
-            onSearchChange={setInputValue}
-            searchPlaceholder={t('searchPlaceholder')}
-            onSearchKeyDown={(event) => { if (event.key === 'Enter') submit(inputValue); }}
-            searchAutoFocus
-            onSearchSubmit={() => submit(inputValue)}
-            searchActionLabel={t('search')}
-            className="mb-6"
-          >
-            <select
-              value={sortBy}
-              onChange={(event) => setSortBy(event.target.value as 'relevance' | 'new')}
-              className={filterSelectClassName}
-              aria-label={t('sortBy') || 'Ordenar'}
+      <div className={cn('bg-background z-40', hasQuery && 'border-b border-border')}>
+        <div className={cn('max-w-5xl mx-auto px-4', hasQuery ? 'py-6' : 'pb-2 pt-2')}>
+          {hasQuery ? (
+            <PageFilterBar
+              label={t('filters') || 'Filtrar por:'}
+              searchValue={inputValue}
+              onSearchChange={setInputValue}
+              searchPlaceholder={t('searchPlaceholder')}
+              onSearchKeyDown={(event) => { if (event.key === 'Enter') submit(inputValue); }}
+              searchAutoFocus
+              onSearchSubmit={() => submit(inputValue)}
+              searchActionLabel={t('search')}
+              className="mb-6"
             >
-              <option value="relevance">{t('relevance')}</option>
-              <option value="new">{t('new')}</option>
-            </select>
-          </PageFilterBar>
+              <select
+                value={sortBy}
+                onChange={(event) => setSortBy(event.target.value as 'relevance' | 'new')}
+                className={filterSelectClassName}
+                aria-label={t('sortBy') || 'Ordenar'}
+              >
+                <option value="relevance">{t('relevance')}</option>
+                <option value="new">{t('new')}</option>
+              </select>
+            </PageFilterBar>
+          ) : (
+            // The bare field, not PageFilterBar: the explore state has nothing to filter or
+            // sort yet, and the card + "Pesquisar" button + filter funnel that bar brings
+            // are three controls the reference screen does not have. Enter runs the search
+            // (onKeyDown below), which is how that reference submits too. SearchField is the
+            // design system's own primitive, so this is the same input, just unwrapped.
+            <SearchField
+              value={inputValue}
+              onValueChange={setInputValue}
+              placeholder={t('searchPlaceholder')}
+              onKeyDown={(event) => { if (event.key === 'Enter') submit(inputValue); }}
+              autoFocus
+              wrapperClassName="md:w-full"
+            />
+          )}
 
-          <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-2">
+          {/* Only once there is something to narrow. Before a query `visibleTabs` is a
+              single lone "Todos" pill — a control that filters nothing, sitting exactly
+              where the reference screen has the first row of tiles. */}
+          <div className={cn('flex items-center gap-2 overflow-x-auto scrollbar-hide pb-2', !hasQuery && 'hidden')}>
             {visibleTabs.map((tab) => (
               <button
                 key={tab.id}
@@ -431,7 +458,10 @@ export function SearchPage() {
         </div>
       </div>
 
-      <div className="max-w-5xl mx-auto px-4 py-8">
+      {/* No top padding before the browse grid: in the reference the first row of tiles
+          starts directly under the search field. A real result list still gets its normal
+          breathing room. */}
+      <div className={cn('max-w-5xl mx-auto px-4', hasQuery ? 'py-8' : 'py-0')}>
         {degraded && !loading && (
           <div className="mb-6 flex items-center gap-3 rounded-sm border border-border bg-surface-2 px-4 py-3">
             <AlertTriangle size={16} className="shrink-0 text-accent" />
