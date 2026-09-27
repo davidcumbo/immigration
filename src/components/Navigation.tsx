@@ -507,7 +507,12 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
   const navItems = [
     { icon: Home, label: t('feed'), path: '/' },
     { icon: MapPin, label: t('turismo'), path: '/turismo' },
-    { icon: Clapperboard, label: t('videos') || 'Vídeos', path: '/videos' },
+    // Straight into playback, not a wall of thumbnails: this goes to /shorts — the
+    // full-screen ranked feed (shorts_for_you_feed), the way every vertical-video app
+    // opens — rather than to /videos, the recency-ordered browse grid it used to point
+    // at. The grid is still a destination of its own, reached from the menu's "Vídeos"
+    // tile; what changed is only which of the two the footer's primary tap lands on.
+    { icon: Clapperboard, label: t('shorts') || 'Shorts', path: '/shorts' },
     { icon: Users, label: t('community'), path: '/my-groups' },
     { icon: Menu, label: t('menu'), onClick: onMenuClick },
   ];
@@ -537,7 +542,13 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
         )}
       >
         {navItems.map((item) => {
-          const isActive = item.path ? location.pathname === item.path : false;
+          // A nested route is still its parent's destination — a shared Short opened at
+          // /shorts/:id is the Shorts tab, so the icon stays filled instead of leaving the
+          // bar looking like nowhere is selected. "/" is exempt by construction: nothing
+          // starts with "//".
+          const isActive = item.path
+            ? location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
+            : false;
           const isHeart = item.path === '/relationships';
 
           if (item.onClick) {
@@ -811,7 +822,12 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
           <div className="flex flex-col space-y-1.5 px-2">
             {[
               { icon: MapPin, label: t('turismo') || 'Turismo', path: '/turismo' },
-              { icon: Clapperboard, label: t('videos') || 'Vídeos', path: '/videos' },
+              // Same destination as the phone's footer row: the Clapperboard opens playback
+              // (/shorts), so one icon does not mean two different screens depending on the
+              // width. Relabelled with it — this row shows its label, and calling the player
+              // "Vídeos" while the menu's "Vídeos" tile opens the grid would name two
+              // screens the same thing.
+              { icon: Clapperboard, label: t('shorts') || 'Shorts', path: '/shorts' },
               { icon: Users, label: t('myGroups') || 'Meus Grupos', path: '/my-groups' },
               { icon: Calendar, label: t('events') || 'Eventos', path: '/eventos' },
               { icon: Wrench, label: t('specialists') || 'Especialistas', path: '/specialists' },
@@ -829,7 +845,13 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 isActive: isMoreOpen
               }
             ].map((item) => {
-              const isActive = item.path ? location.pathname === item.path : (item.isActive || false);
+              // Nested routes highlight their parent row, same rule as the phone's bar: a
+              // Short opened at /shorts/:id, a destination under /turismo, keeps the row it
+              // belongs to marked. No path here is a prefix of another, so nothing
+              // double-highlights.
+              const isActive = item.path
+                ? location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
+                : (item.isActive || false);
               const Icon = item.icon;
 
               const content = (
