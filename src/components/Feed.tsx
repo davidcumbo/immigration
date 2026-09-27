@@ -1437,7 +1437,7 @@ export function Feed() {
                   }
                   if (item.type === 'ad') {
                     return (
-                      <AdFeedCard key={item.id} ad={item.ad} className="mb-0" />
+                      <AdFeedCard key={item.id} ad={item.ad} session={session} className="mb-0" />
                     );
                   }
                   return null;

@@ -1,13 +1,64 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import type { Session } from '@supabase/supabase-js';
 import { ChevronRight, Megaphone } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
+import { adEvents } from '../lib/adEvents';
 import type { FeedAd } from '../lib/feedAds';
 
 interface AdFeedCardProps {
   ad: FeedAd;
+  session: Session | null;
   className?: string;
+}
+
+/** How long, and how much of the card, counts as a real look rather than a pixel scrolling
+ *  past — the common "viewable impression" definition (IAB/MRC: ≥50% for ≥1s). */
+const VIEWABLE_THRESHOLD = 0.5;
+const VIEWABLE_DWELL_MS = 1000;
+
+/**
+ * Reports this exposure to the server: IMPRESSION once the card is in the DOM (mount), VIEWABLE
+ * once it has actually been looked at, CLICK when the reader follows it. `ad.id` is the ad
+ * UNIT's id (see `public_feed_ads()`), which is what `ads_ingest_events` attributes against.
+ * All three are fire-and-forget from the caller's side — see adEvents.ts for why nothing here
+ * ever throws or blocks rendering.
+ */
+function useAdReporting(session: Session | null, unitId: string) {
+  const rootRef = useRef<HTMLAnchorElement>(null);
+
+  useEffect(() => {
+    adEvents.impression(session, unitId);
+  }, [session, unitId]);
+
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    let dwellTimer: ReturnType<typeof setTimeout> | null = null;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          if (dwellTimer) return;
+          dwellTimer = setTimeout(() => {
+            adEvents.viewable(session, unitId);
+            observer.disconnect(); // One viewable report per mount is enough.
+          }, VIEWABLE_DWELL_MS);
+        } else if (dwellTimer) {
+          clearTimeout(dwellTimer); // Scrolled past before the dwell threshold — not a view.
+          dwellTimer = null;
+        }
+      },
+      { threshold: VIEWABLE_THRESHOLD },
+    );
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      if (dwellTimer) clearTimeout(dwellTimer);
+    };
+  }, [session, unitId]);
+
+  return { rootRef, onClick: () => adEvents.click(session, unitId) };
 }
 
 /**
@@ -27,16 +78,19 @@ interface AdFeedCardProps {
  * advertiser's site — the click is a page navigation the viewer can back out of, and the
  * detail page is where the actual external link, promo code and related ads live.
  */
-export function AdFeedCard({ ad, className }: AdFeedCardProps) {
+export function AdFeedCard({ ad, session, className }: AdFeedCardProps) {
   const { t } = useLanguage();
   const title = ad.title?.trim() || t('sponsored');
   const subtitle = ad.content?.trim() || null;
   const cta = ad.cta_label?.trim() || t('visitAdvertiser');
   const hasImage = ad.type === 'image' && !!ad.image_url;
+  const { rootRef, onClick } = useAdReporting(session, ad.id);
 
   if (hasImage) {
     return (
       <Link
+        ref={rootRef}
+        onClick={onClick}
         to={`/publicidade/${ad.id}`}
         className={cn(
           'group relative mb-4 block h-[560px] overflow-hidden rounded-sm border border-border bg-surface transition-colors hover:border-muted-foreground md:h-[600px]',
@@ -92,6 +146,8 @@ export function AdFeedCard({ ad, className }: AdFeedCardProps) {
 
   return (
     <Link
+      ref={rootRef}
+      onClick={onClick}
       to={`/publicidade/${ad.id}`}
       className={cn(
         'relative mb-4 flex flex-col items-center justify-center gap-1.5 overflow-hidden rounded-sm border border-ad/30 bg-surface p-4 text-center transition-colors hover:border-ad/60',

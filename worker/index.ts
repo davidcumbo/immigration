@@ -237,6 +237,7 @@ const POST_API_PATHS = new Set([
   "/api/social/message",
   "/api/social/admin-message",
   "/api/social/group-message",
+  "/api/social/ad-events",
 ]);
 
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
@@ -854,6 +855,10 @@ async function allowRateLimit(
 const allowRequest = (userId: string, env: Env) => allowRateLimit(userId, "ai", 60, RATE_LIMIT_MAX, env);
 const allowChatRequest = (userId: string, env: Env) => allowRateLimit(userId, "chat", 3600, CHAT_RATE_LIMIT_MAX, env);
 const allowCheckoutRequest = (userId: string, env: Env) => allowRateLimit(userId, "checkout", 3600, CHECKOUT_RATE_LIMIT_MAX, env);
+// A feed session reports a handful of small batches as the reader scrolls (each batch capped
+// at 50 events by `ads_ingest_events` itself) — 30/hour is generous for real use and bounds a
+// scripted caller to roughly one batch every two minutes.
+const allowAdsEventsRequest = (userId: string, env: Env) => allowRateLimit(userId, "ads-events", 3600, 30, env);
 
 // =====================================================================================
 // Production hardening — social toggle writes (stamp/repost/save/business-follow).
@@ -1026,6 +1031,54 @@ async function handleSocialToggle(request: Request, env: Env, kind: SocialToggle
 }
 
 const handleSocialStamp = (request: Request, env: Env) => handleSocialToggle(request, env, "stamp", "postId");
+
+/**
+ * Feed ad impressions/clicks, reported by the client. Never cached (contrast `/api/public/ads`,
+ * which is the same-shaped GET this pairs with) — every call here is per-viewer and mutates.
+ *
+ * This route is deliberately thin. The real judgement — is the campaign active, is the
+ * placement enabled, is there budget left, has this viewer hit the frequency cap — happens in
+ * `ads_ingest_events` (supabase/migrations/20260927090000_himmih_ads_delivery_feed.sql), called
+ * with the caller's OWN token so `auth.uid()` and RLS apply exactly as they would to a direct
+ * call. The Worker only authenticates, rate-limits, and bounds the payload.
+ *
+ * Named under /api/social/, not /api/ads/: the latter prefix is host-isolated to the Ads
+ * Manager backend (worker/ads/api.ts) and returns 404 for everything but the SSO handoff on
+ * this (social) surface — see "Host isolation runs before every other route" below.
+ */
+async function handleAdsEvents(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
+
+  if (!(await allowAdsEventsRequest(userId, env))) {
+    return json({ error: "Too many requests. Please slow down.", code: "RATE_LIMITED" }, 429);
+  }
+
+  let body: { events?: unknown };
+  try {
+    body = await readBoundedJson<{ events?: unknown }>(request, 16 * 1024);
+  } catch (error) {
+    return json(
+      { error: error instanceof RangeError ? "Request body too large." : "Invalid request body.", code: "INVALID_INPUT" },
+      error instanceof RangeError ? 413 : 400,
+    );
+  }
+
+  // Real validation (shape, unit ownership, campaign/budget/cap state) is the RPC's job under
+  // the caller's own privileges — this is only enough to reject an obviously wrong payload
+  // without spending a round trip to Postgres on it.
+  if (!Array.isArray(body.events) || body.events.length === 0 || body.events.length > 50) {
+    return json({ error: "Invalid request.", code: "INVALID_INPUT" }, 400);
+  }
+
+  const { ok, status, data } = await callUserRpc("ads_ingest_events", { p_events: body.events }, token, env);
+  if (!ok) {
+    console.error("ads_ingest_events failed:", status, data);
+    return json({ error: "Could not record events.", code: "SERVER_ERROR" }, 502);
+  }
+  return json({ success: true, ...data });
+}
 const handleSocialRepost = (request: Request, env: Env) => handleSocialToggle(request, env, "repost", "postId");
 const handleSocialSave = (request: Request, env: Env) => handleSocialToggle(request, env, "save", "postId");
 const handleSocialFollow = (request: Request, env: Env) => handleSocialToggle(request, env, "follow", "businessId");
@@ -4826,6 +4879,9 @@ export default {
       }
       if (pathname === "/api/delete" && request.method === "POST") {
         return await handleDelete(request, env);
+      }
+      if (pathname === "/api/social/ad-events" && request.method === "POST") {
+        return await handleAdsEvents(request, env);
       }
       if (pathname === "/api/social/stamp" && request.method === "POST") {
         return await handleSocialStamp(request, env);

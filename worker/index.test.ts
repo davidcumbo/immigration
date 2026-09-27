@@ -1230,6 +1230,85 @@ describe('Social toggle writes (production hardening)', () => {
     expect(response.status).toBe(405);
     expect(response.headers.get('Allow')).toBe('POST');
   });
+
+  // --- Feed ad delivery events ---------------------------------------------------------
+  // The route pairs with the cached GET /api/public/ads. It is deliberately thin: the
+  // judgement (campaign active, budget, frequency cap) lives in `ads_ingest_events`, called
+  // with the caller's own token. What is worth testing here is that the Worker authenticates,
+  // bounds the payload, and forwards it unchanged to that RPC and no other.
+  describe('ad delivery events', () => {
+    const UNIT_ID = '33333333-3333-3333-3333-333333333333';
+    const event = { unit_id: UNIT_ID, event_type: 'VIEWABLE', idempotency_key: `${UNIT_ID}:user-1:VIEWABLE:489000` };
+
+    function stubIngestFetch(opts: { userId?: string | null; rpcStatus?: number; rpcBody?: unknown } = {}) {
+      const calls: { url: string; method: string; body?: string }[] = [];
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method ?? 'GET';
+        calls.push({ url, method, body: init?.body ? String(init.body) : undefined });
+        if (url.includes('/auth/v1/user')) {
+          return opts.userId === null
+            ? new Response(JSON.stringify({}), { status: 401 })
+            : Response.json({ id: opts.userId ?? 'user-1' });
+        }
+        if (url.includes('/rest/v1/rpc/ads_ingest_events')) {
+          return new Response(
+            JSON.stringify(opts.rpcBody ?? { seen: 1, accepted: 1, rejected: 0 }),
+            { status: opts.rpcStatus ?? 200 },
+          );
+        }
+        throw new Error(`Unexpected fetch: ${method} ${url}`);
+      }));
+      return calls;
+    }
+
+    it('forwards the batch to ads_ingest_events and returns what the RPC reported', async () => {
+      const calls = stubIngestFetch();
+      const response = await post('/api/social/ad-events', { events: [event] });
+
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({ success: true, seen: 1, accepted: 1, rejected: 0 });
+      const rpc = calls.find((c) => c.url.includes('/rest/v1/rpc/ads_ingest_events'));
+      expect(rpc).toBeDefined();
+      expect(JSON.parse(rpc!.body!)).toEqual({ p_events: [event] });
+    });
+
+    it('refuses an unauthenticated report without reaching the database', async () => {
+      const calls = stubIngestFetch({ userId: null });
+      const response = await post('/api/social/ad-events', { events: [event] }, null);
+
+      expect(response.status).toBe(401);
+      expect(calls.some((c) => c.url.includes('ads_ingest_events'))).toBe(false);
+    });
+
+    it('rejects a missing, empty or oversized batch before spending a round trip', async () => {
+      const calls = stubIngestFetch();
+      for (const body of [{}, { events: [] }, { events: Array.from({ length: 51 }, () => event) }]) {
+        const response = await post('/api/social/ad-events', body);
+        expect(response.status).toBe(400);
+      }
+      expect(calls.some((c) => c.url.includes('ads_ingest_events'))).toBe(false);
+    });
+
+    it('reports an RPC failure as a 502 rather than claiming the events were recorded', async () => {
+      stubIngestFetch({ rpcStatus: 500, rpcBody: { message: 'db is down' } });
+      const response = await post('/api/social/ad-events', { events: [event] });
+
+      expect(response.status).toBe(502);
+      await expect(response.json()).resolves.toMatchObject({ code: 'SERVER_ERROR' });
+    });
+
+    it('is a POST-only route: a GET gets 405, not 404', async () => {
+      stubIngestFetch();
+      const response = await worker.fetch(
+        new Request('https://example.test/api/social/ad-events', { method: 'GET' }),
+        socialEnv,
+        { waitUntil: vi.fn() } as any,
+      );
+      expect(response.status).toBe(405);
+      expect(response.headers.get('Allow')).toBe('POST');
+    });
+  });
 });
 
 describe('Comment writes (production hardening)', () => {
