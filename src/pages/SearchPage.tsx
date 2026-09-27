@@ -378,22 +378,22 @@ export function SearchPage() {
 
   return (
     <div className="ui-page min-h-screen bg-background text-foreground">
-      {/* Before a query this screen IS the browse grid, and an explore grid carries no
-          page furniture: no title bar, no back arrow, no explanatory copy — the reference
-          it is built against puts the search field at the very top and the first row of
-          tiles directly under it. The floating bottom nav is the way out of here, exactly
-          as it is in that reference. Searching brings the platform's normal header back,
-          because a result list does want its title, its back arrow and its filter funnel. */}
-      {hasQuery && (
-        <div className="max-w-5xl mx-auto px-4">
-          <PageHeader
-            backTo="/"
-            icon={<SearchIcon className="text-accent shrink-0" size={28} />}
-            title={t('search')}
-          />
+      {/* The header stays on both states, by the owner's call: unlike the explore tab this
+          screen is modelled on, /search is not a bottom-nav destination here — it is opened
+          from the feed's search control — so the back arrow is the way out, and every other
+          page on the platform carries this same bar. What the explore state drops is only
+          what sits BELOW it: the explanatory copy, the card around the search field with its
+          submit button, and the category pills. */}
+      <div className="max-w-5xl mx-auto px-4">
+        <PageHeader
+          backTo="/"
+          icon={<SearchIcon className="text-accent shrink-0" size={28} />}
+          title={t('search')}
+        />
+        {hasQuery && (
           <p className="text-sm font-semibold text-muted-foreground mb-6">{t('searchEverythingDesc')}</p>
-        </div>
-      )}
+        )}
+      </div>
 
       <div className={cn('bg-background z-40', hasQuery && 'border-b border-border')}>
         <div className={cn('max-w-5xl mx-auto px-4', hasQuery ? 'py-6' : 'pb-2 pt-2')}>
