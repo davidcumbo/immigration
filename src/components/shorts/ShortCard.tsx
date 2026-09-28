@@ -758,9 +758,11 @@ export function ShortCard({
           'shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.35)]',
           'transition-colors hover:bg-white/20 active:bg-white/25',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
-          'md:bottom-[calc(0.75rem+env(safe-area-inset-bottom))]',
+          // Low, close to the screen edge: only the safe-area inset and a hair of margin
+          // under it, so the field sits almost flush at the bottom as in the reference.
+          'md:bottom-[calc(0.25rem+env(safe-area-inset-bottom))]',
           immersive
-            ? 'bottom-[calc(0.75rem+env(safe-area-inset-bottom))]'
+            ? 'bottom-[calc(0.25rem+env(safe-area-inset-bottom))]'
             : 'bottom-[calc(3.875rem+env(safe-area-inset-bottom))]',
         )}
       >
