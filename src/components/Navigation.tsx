@@ -533,7 +533,7 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
   if (location.pathname.startsWith('/shorts')) return null;
 
   return (
-    <div className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] left-0 right-0 z-50 flex justify-center px-4 md:hidden pointer-events-none">
+    <div className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] left-0 right-0 z-50 flex justify-center px-3 md:hidden pointer-events-none">
       <motion.nav
         ref={navRef}
         animate={{ y: isVisible ? 0 : 24, opacity: isVisible ? 1 : 0 }}
@@ -546,12 +546,13 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
         // forma, por isso é seguro deixar sempre posto.
         style={{ x: dragX, touchAction: 'pan-y' }}
         className={cn(
-          // A floating capsule, per the reference screenshot the owner sent: fully
-          // round, 56px tall, its items evenly spread, the current one solid rather
-          // than sitting in a tinted box. This replaces the 40px square-cornered
-          // strip — the height went back up because the shape in that image only
-          // reads right with room around the icons.
-          "ui-glass-float h-14 w-full max-w-sm bg-surface/95 dark:bg-surface/50 backdrop-blur-xl border rounded-full flex items-center justify-around px-3 select-none transition-colors",
+          // The Shorts comment bar is the reference (ShortCard.tsx): same material, same
+          // shape, same height. 34px is what that bar measures — `px-4 py-2.5` on a
+          // <button>, whose vertical padding index.css rewrites to 6px, around a 20px line
+          // box. Stated as a height here because this is a <nav>, so that rewrite would not
+          // apply and `py-2.5` would render 42px. Full width less the wrapper's 12px, like
+          // the bar's `mx-3`, so no `max-w-*` pulls it in.
+          "ui-glass-float ui-glass-float--liquid h-[34px] w-full border rounded-full flex items-center justify-around px-4 select-none transition-colors",
           swipeArmed ? "border-accent" : "border-border",
           isVisible ? "pointer-events-auto" : "pointer-events-none"
         )}
@@ -572,9 +573,9 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
                 key={item.label}
                 onClick={item.onClick}
                 aria-label={item.label}
-                className="grid size-10 place-items-center rounded-full transition-all active:scale-90 text-muted-foreground hover:bg-foreground/5"
+                className="grid h-8 w-9 place-items-center rounded-full transition-all active:scale-90 text-muted-foreground hover:bg-foreground/5"
               >
-                <item.icon size={24} />
+                <item.icon size={18} />
               </button>
             );
           }
@@ -586,12 +587,15 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
               aria-label={item.label}
               aria-current={isActive ? 'page' : undefined}
               className={cn(
-                "grid size-10 place-items-center rounded-full transition-all active:scale-90 relative",
+                // Taller than the 20px the bar's padding leaves, so the touch target is
+                // the whole 34px pill rather than just the glyph. The bar's own explicit
+                // height keeps it from growing.
+                "grid h-8 w-9 place-items-center rounded-full transition-all active:scale-90 relative",
                 isActive ? "text-foreground" : "text-muted-foreground hover:bg-foreground/5"
               )}
             >
               <item.icon
-                size={24}
+                size={18}
                 className={cn(
                   // The current destination is filled, the rest are outlines —
                   // the same way the reference marks it.
@@ -609,12 +613,14 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
           to="/profile"
           aria-label={t('profile') || 'Perfil'}
           aria-current={location.pathname === '/profile' ? 'page' : undefined}
-          className={cn(
-            "size-9 shrink-0 overflow-hidden rounded-full border transition-all active:scale-90",
-            location.pathname === '/profile' ? "border-foreground" : "border-border"
-          )}
+          className="grid h-8 w-9 shrink-0 place-items-center rounded-full transition-all active:scale-90"
         >
-          <Avatar src={navProfile?.avatar_url} className="h-full w-full" />
+          <span className={cn(
+            "block size-[18px] overflow-hidden rounded-full border",
+            location.pathname === '/profile' ? "border-foreground" : "border-border"
+          )}>
+            <Avatar src={navProfile?.avatar_url} className="h-full w-full" />
+          </span>
         </Link>
       </motion.nav>
     </div>

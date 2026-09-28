@@ -432,10 +432,10 @@ function Layout({ children }: { children: React.ReactNode }) {
           // Clears the fixed Sidebar: its own left offset plus its width, so the
           // content starts flush against the rail instead of under it.
           (!isAuthPage && location.pathname !== '/admin') && "md:pl-[296px] lg:pl-[392px]",
-          // Matches BottomNav's own fixed offset (bottom-[1.25rem+inset] + its h-10)
-          // — grows past the plain 5rem only when a real safe-area inset is present
+          // Matches BottomNav's own fixed offset (bottom-[1.25rem+inset] + its 34px)
+          // — grows past the plain 3.625rem only when a real safe-area inset is present
           // (installed iOS standalone with a home indicator), a no-op everywhere else.
-          location.pathname !== '/admin' && !isShortsRoute && !isMessagesRoute && "pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0",
+          location.pathname !== '/admin' && !isShortsRoute && !isMessagesRoute && "pb-[calc(3.625rem+env(safe-area-inset-bottom))] md:pb-0",
           "flex-grow relative transition-all duration-300",
           // Matches Navbar's own fixed height (h-[2rem+inset]) — same reasoning.
           !isChatOpenOnMobile && !hideNavbar && !isShortsRoute && !isContactProfileRoute && "pt-[calc(2rem+env(safe-area-inset-top))]",
