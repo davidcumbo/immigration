@@ -53,6 +53,12 @@ interface CommentSectionProps {
   threadOptions?: Array<{ id: string; label: string }>;
   activeThreadId?: string;
   onThreadSelect?: (id: string) => void;
+  /**
+   * Draw the sheet in the platform's liquid-glass material instead of the opaque card
+   * fill. For surfaces that sit over video, where a solid panel reads as a lid dropped on
+   * the frame. Off everywhere else, so no existing caller changes.
+   */
+  glass?: boolean;
 }
 
 
@@ -102,7 +108,7 @@ function updateCommentInTree(nodes: Comment[], id: string, updater: (c: Comment)
   });
 }
 
-export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session, onClose, resourceType = 'post', onCommentCountChange, threadOptions, activeThreadId, onThreadSelect }) => {
+export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session, onClose, resourceType = 'post', onCommentCountChange, threadOptions, activeThreadId, onThreadSelect, glass = false }) => {
   const [comments, setComments] = useState<Comment[]>([]);
   const [newComment, setNewComment] = useState('');
   const [replyText, setReplyText] = useState('');
@@ -530,7 +536,14 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         role="dialog"
         aria-modal="true"
         aria-label={t('comments')}
-        className="ui-card ui-card--flush ui-card--sheet relative flex w-full flex-col sm:max-w-lg"
+        className={cn(
+          'ui-card ui-card--flush ui-card--sheet relative flex w-full flex-col sm:max-w-lg',
+          // Opt-in only. Over a Short the sheet sits on someone's video, so it takes the
+          // platform's liquid-glass material instead of the opaque card fill — the same
+          // class the floating nav uses, which carries its own no-backdrop-filter
+          // fallback. Every other caller keeps the flat surface it has today.
+          glass && 'ui-glass-float ui-glass-float--liquid',
+        )}
         style={{ height: 'min(82vh, 720px)' }}
       >
         <div className="ui-sheet-head">

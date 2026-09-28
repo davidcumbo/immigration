@@ -844,6 +844,7 @@ export function ShortCard({
             postId={short.id}
             resourceType="short"
             session={session}
+            glass
             onClose={() => setComments(false)}
             onCommentCountChange={(delta) =>
               onCountsChange(short.id, { comments_count: Math.max(0, short.comments_count + delta) })

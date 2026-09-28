@@ -567,6 +567,18 @@ async function startServer() {
     "/api/public/",
     "/api/reference/",
     "/api/home/",
+    // The write surface. These were missing, and the failure was silent in the worst way:
+    // unrouted, they fell through to Vite's SPA middleware, so a POST to
+    // /api/social/short-like answered 200 with the app shell (or 404), the client's JSON
+    // parse failed, and the optimistic update rolled back. Liking, saving, following and
+    // commenting therefore appeared to do nothing at all in local development — the count
+    // ticked up for one frame and snapped back. Same root cause as the Shorts media
+    // routes above, same fix.
+    "/api/social/",
+    "/api/feed/",
+    "/api/profile/",
+    "/api/stories/",
+    "/api/assets/",
   ];
   const PROXIED_EXACT = new Set(["/api/upload", "/api/sign", "/api/delete"]);
 
