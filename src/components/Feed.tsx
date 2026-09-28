@@ -1120,12 +1120,12 @@ export function Feed() {
           <div className="lg:col-span-8 space-y-4">
             {/* The same single row the loaded bar draws, so nothing moves when
                 the data lands. */}
-            <nav aria-label="Modos do feed" className="ui-card p-2 flex items-center gap-1.5">
-              <button type="button" disabled className="ui-pill ui-pill--primary flex-1"><FileText size={14} /><span className="ui-pill-label">Texto</span></button>
+            <nav aria-label="Modos do feed" className="ui-card ui-glass-float ui-glass-float--liquid p-2 flex items-center gap-1.5">
+              <button type="button" disabled className="ui-pill ui-pill--glass ui-pill--primary flex-1"><FileText size={14} /><span className="ui-pill-label">Texto</span></button>
               {Array.from({ length: 5 }).map((_, i) => (
                 <button key={i} type="button" disabled aria-hidden="true" className="ui-control" />
               ))}
-              <button type="button" disabled className="ui-pill flex-1"><Youtube size={14} /><span className="ui-pill-label">Vídeos</span></button>
+              <button type="button" disabled className="ui-pill ui-pill--glass flex-1"><Youtube size={14} /><span className="ui-pill-label">Vídeos</span></button>
             </nav>
             <div className="-mx-1 space-y-4 sm:mx-0 lg:max-w-[480px] lg:mx-auto">
               <PostSkeleton />
@@ -1210,7 +1210,11 @@ export function Feed() {
               // It used to be `ui-card--flush` (margin-bottom: 0) + `mb-[14px]`, and the
               // utility never applied: surface.css is unlayered, Tailwind v4's utilities
               // are layered, so the unlayered 0 won and the bar sat on the first post.
-              "ui-card sticky z-20 lg:max-w-[480px] lg:mx-auto overflow-hidden transition-[top] duration-300",
+              // Liquid glass rather than the card's flat surface: this bar is sticky, so
+              // the feed scrolls underneath it and there is something to see through.
+              // It keeps `ui-card`'s 14px radius and 1px edge — only the material changes,
+              // and the `--liquid` rules out-rank `.ui-card`'s own background.
+              "ui-card ui-glass-float ui-glass-float--liquid sticky z-20 lg:max-w-[480px] lg:mx-auto overflow-hidden transition-[top] duration-300",
               // env(safe-area-inset-top) added on top of both branches — even when
               // the Navbar itself has scrolled away (top-0 branch) reclaiming its
               // 32px, the physical notch/status bar hasn't moved, so this still
@@ -1257,7 +1261,7 @@ export function Feed() {
                 <button
                   onClick={() => { setFeedMode('text'); setIsCreateMenuOpen(false); }}
                   aria-pressed={feedMode === 'text'}
-                  className={cn("ui-pill flex-1", feedMode === 'text' && "ui-pill--primary")}
+                  className={cn("ui-pill ui-pill--glass flex-1", feedMode === 'text' && "ui-pill--primary")}
                 >
                   <FileText size={14} className="shrink-0" />
                   <span className="ui-pill-label">{t('feedTabText') || 'Texto'}</span>
@@ -1303,7 +1307,7 @@ export function Feed() {
                 <button
                   onClick={() => { setFeedMode('video'); setIsCreateMenuOpen(false); }}
                   aria-pressed={feedMode === 'video'}
-                  className={cn("ui-pill flex-1", feedMode === 'video' && "ui-pill--primary")}
+                  className={cn("ui-pill ui-pill--glass flex-1", feedMode === 'video' && "ui-pill--primary")}
                 >
                   <Youtube size={14} className="shrink-0" />
                   <span className="ui-pill-label">{t('feedTabVideos') || 'Vídeos'}</span>

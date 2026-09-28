@@ -488,6 +488,17 @@ body .ui-pill {
   body .ui-pill.ui-filter-trigger--desktop { display: none; }
 }
 body .ui-pill--primary { border-color: transparent; color: #ffffff; background: #1d9bf0; }
+/* The `ui-control` material on a pill, for a pill sitting on a glass surface where the
+   flat `--color-surface-2` fill would read as the only opaque thing in the row. The
+   `:not()` keeps a selected pill blue: it lifts this to two classes, so it cannot be
+   beaten by `--primary` above on source order alone. */
+body .ui-pill--glass:not(.ui-pill--primary) {
+  border-color: var(--ui-glass-border);
+  background: var(--ui-glass-bg);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
+  box-shadow: var(--ui-glass-highlight), var(--ui-glass-lift-sm);
+}
 body .ui-pill--danger { color: #f4212e; }
 body .ui-pill:active { transform: scale(0.97); }
 
@@ -639,5 +650,6 @@ body .ui-glass-float.ui-glass-float--liquid:not(.border-accent) { border-color: 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .ui-bar, body .site-navbar { background: var(--color-background); }
   body .ui-control, body .ui-glass-float,
-  body .ui-glass-float.ui-glass-float--liquid { background: var(--color-surface-2); }
+  body .ui-glass-float.ui-glass-float--liquid,
+  body .ui-pill--glass:not(.ui-pill--primary) { background: var(--color-surface-2); }
 }
