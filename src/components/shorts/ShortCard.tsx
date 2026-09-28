@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { animate, useMotionValue } from 'motion/react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
-  Bookmark, Compass, EyeOff, Flag, Heart, Loader2, MessageCircle, MoreVertical, Send, UserPlus,
-  Volume2, VolumeX, X,
+  Bookmark, Compass, EyeOff, Flag, Heart, Loader2, MessageCircle, MoreVertical, Plus, Send,
+  UserPlus, Volume2, VolumeX, X,
 } from 'lucide-react';
 import { socialApi } from '../../lib/socialApi';
 import { useAuth } from '../../lib/AuthContext';
@@ -57,9 +57,20 @@ interface ShortCardProps {
   /** Lets the feed drop a short the viewer hid, without waiting for a refetch. */
   onDismiss: (shortId: string) => void;
   onCountsChange: (shortId: string, patch: Partial<ShortFeedItem>) => void;
+  /** Forwarded to the player: the clip finished, so the feed moves to the next card. */
+  onPlaybackComplete?: () => void;
 }
 
-/** Round action button used down the right-hand rail. */
+/**
+ * Action button down the right-hand rail.
+ *
+ * Bare glyph, no disc behind it — the reference screenshot has a solid white icon sitting
+ * directly on the video with its count in bold underneath, and nothing framing either.
+ * What keeps them readable over bright footage is the shadow, not a background: a tight
+ * dark edge on the glyph and the same two-layer halo the caption uses on the number.
+ * (The liquid-glass material stays where it was asked for — the comment bar, the back
+ * control and the play button — all of which are surfaces rather than glyphs.)
+ */
 function RailButton({
   label, active, onClick, children, count,
 }: {
@@ -70,14 +81,16 @@ function RailButton({
   count?: number;
 }) {
   return (
-    <div className="flex flex-col items-center gap-0.5">
+    <div className="flex flex-col items-center gap-1">
       <button
         type="button"
         onClick={onClick}
         aria-label={label}
         aria-pressed={active}
         className={cn(
-          'flex h-9 w-9 items-center justify-center rounded-full bg-transparent text-white transition-all active:scale-90 hover:bg-black/35',
+          'flex h-11 w-11 items-center justify-center rounded-full bg-transparent',
+          'text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)]',
+          'transition-transform active:scale-90',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
           active && 'text-accent'
         )}
@@ -85,7 +98,9 @@ function RailButton({
         {children}
       </button>
       {typeof count === 'number' && (
-        <span className="text-xs font-black text-white/90 drop-shadow">{formatShortCount(count)}</span>
+        <span className="-mt-0.5 text-[13px] font-bold tabular-nums text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
+          {formatShortCount(count)}
+        </span>
       )}
     </div>
   );
@@ -94,7 +109,13 @@ function RailButton({
 export function ShortCard({
   short, token, tokenFailed, tokenRefused, onRetryToken, onPlaybackError,
   isActive, isNear, isNext, muted, onToggleMuted, surface, ad, onDismiss, onCountsChange,
+  onPlaybackComplete,
 }: ShortCardProps) {
+  // The /shorts route draws no Navbar and no BottomNav (see Navigation.tsx), so the
+  // overlays there sit where the desktop ones already sat — there is no floating pill
+  // left to clear. Everywhere else this card appears, it is the ShortViewerModal opened
+  // over a normal page, and that page's BottomNav is still floating underneath it.
+  const immersive = useLocation().pathname.startsWith('/shorts');
   const { user, session } = useAuth();
   const { t } = useLanguage();
   const { addToast } = useToast();
@@ -104,6 +125,39 @@ export function ShortCard({
   const [reporting, setReporting] = useState(false);
   const [busy, setBusy] = useState<'like' | 'save' | 'follow' | null>(null);
   const [expanded, setExpanded] = useState(false);
+
+  // --- Name + caption auto-hide -----------------------------------------------------
+  /**
+   * The name and caption clear themselves a second after this card becomes the one being
+   * watched, so nothing sits over the video while it plays, and any touch brings them
+   * back for another second. Only this block fades; the rail, the comment bar and the
+   * video's own tap-to-pause are untouched.
+   *
+   * An expanded caption stays put: someone who tapped "mais" is reading it, and pulling
+   * it out from under them mid-sentence would be the opposite of helpful.
+   */
+  const [captionVisible, setCaptionVisible] = useState(true);
+  const captionTimerRef = useRef<number | null>(null);
+
+  const revealCaption = useCallback(() => {
+    setCaptionVisible(true);
+    if (captionTimerRef.current) window.clearTimeout(captionTimerRef.current);
+    captionTimerRef.current = window.setTimeout(() => setCaptionVisible(false), 1000);
+  }, []);
+
+  useEffect(() => {
+    if (captionTimerRef.current) window.clearTimeout(captionTimerRef.current);
+    // An inactive card is not being read; it simply keeps its overlay for when it becomes
+    // active, at which point the timer below starts the hide.
+    if (!isActive || expanded) {
+      setCaptionVisible(true);
+      return;
+    }
+    captionTimerRef.current = window.setTimeout(() => setCaptionVisible(false), 1000);
+    return () => {
+      if (captionTimerRef.current) window.clearTimeout(captionTimerRef.current);
+    };
+  }, [isActive, expanded]);
 
   // --- Swipe-right Path panel -------------------------------------------------------
   //
@@ -483,6 +537,11 @@ export function ShortCard({
     <section
       className="relative h-full w-full snap-start snap-always overflow-hidden bg-black"
       aria-roledescription="Short"
+      // Any touch anywhere on the card brings the name and caption back for another
+      // second. Capture phase and no preventDefault/stopPropagation on purpose: this only
+      // observes the touch, it never takes it, so the video's own tap-to-pause and every
+      // button below keep behaving exactly as they did.
+      onPointerDownCapture={revealCaption}
       aria-label={short.caption || `Short de ${short.page_name ?? 'uma página'}`}
       // touch-action:pan-y so the browser's native vertical scroll-snap keeps working;
       // the pointer handler below only tracks horizontal intent. Without this, a firm
@@ -509,12 +568,51 @@ export function ShortCard({
         // Pause the video while any overlay steals focus. Same principle as when the
         // comment sheet is open: the reader is no longer looking at the video.
         pauseOverride={pathDrawer || comments}
+        onPlaybackComplete={onPlaybackComplete}
       />
 
       {/* Right-hand action rail. Bottom offset clears the floating BottomNav pill
           (mobile only — it's `md:hidden`) plus the safe-area inset on top of that;
           desktop has no BottomNav so it only needs the inset (normally 0). */}
-      <div className="absolute bottom-[calc(10.5rem+env(safe-area-inset-bottom))] right-2 z-20 flex flex-col items-center gap-3 md:bottom-[calc(2rem+env(safe-area-inset-bottom))]">
+      <div className={cn(
+        'absolute right-2 z-20 flex flex-col items-center gap-3 md:bottom-[calc(4rem+env(safe-area-inset-bottom))]',
+        immersive
+          ? 'bottom-[calc(4rem+env(safe-area-inset-bottom))]'
+          : 'bottom-[calc(9.125rem+env(safe-area-inset-bottom))]',
+      )}>
+        {/* The creator, at the head of the rail, with the follow control tucked into the
+            lower edge of their avatar — the arrangement the reference screenshot uses.
+            The badge disappears once you follow, so the rail never offers an action that
+            has already been taken. */}
+        <div className="relative mb-2">
+          <Link
+            to={`/specialists/${short.business_page_id}`}
+            onClick={onVisitPage}
+            aria-label={short.page_name ?? 'Página'}
+            className="block rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+          >
+            <Avatar
+              src={short.page_logo_url}
+              alt={short.page_name ?? ''}
+              className="h-11 w-11 rounded-full border-2 border-white"
+            />
+          </Link>
+
+          {!short.viewer_following && (
+            <button
+              type="button"
+              onClick={onFollow}
+              disabled={busy === 'follow'}
+              aria-label={t('follow')}
+              className="absolute -bottom-2.5 left-1/2 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full bg-accent text-white shadow-[0_1px_4px_rgba(0,0,0,0.35)] transition-transform active:scale-90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              {busy === 'follow'
+                ? <Loader2 size={13} strokeWidth={3} className="animate-spin" />
+                : <Plus size={16} strokeWidth={3.2} />}
+            </button>
+          )}
+        </div>
+
         {/* Sound toggle. Sits right above "Gostar", and only for the active card — muting
             an inactive neighbour's silent, non-playing video would toggle a state nobody
             can hear anything from. */}
@@ -524,7 +622,7 @@ export function ShortCard({
             active={!muted}
             onClick={onToggleMuted}
           >
-            {muted ? <VolumeX size={18} strokeWidth={2.8} /> : <Volume2 size={18} strokeWidth={2.8} />}
+            {muted ? <VolumeX size={26} strokeWidth={2.2} /> : <Volume2 size={26} strokeWidth={2.2} />}
           </RailButton>
         )}
 
@@ -534,14 +632,16 @@ export function ShortCard({
           onClick={onLike}
           count={short.likes_count}
         >
+          {/* Filled, not outlined — the reference's glyphs are solid white shapes, and the
+              liked state turns that same solid shape to the accent colour. */}
           {busy === 'like'
-            ? <Loader2 size={18} strokeWidth={2.8} className="animate-spin" />
-            : <Heart size={18} strokeWidth={2.8} className={cn(short.viewer_liked && 'fill-accent text-accent')} />}
+            ? <Loader2 size={32} strokeWidth={2.5} className="animate-spin" />
+            : <Heart size={32} strokeWidth={1.5} className={cn('fill-current', short.viewer_liked && 'text-accent')} />}
         </RailButton>
 
-        <RailButton label="Comentários" onClick={() => setComments(true)} count={short.comments_count}>
-          <MessageCircle size={18} strokeWidth={2.8} />
-        </RailButton>
+        {/* Comments are NOT here any more — they moved under the caption, where the count
+            reads beside the icon. Leaving a second entry point in the rail would be two
+            controls for one action sitting a thumb's width apart. */}
 
         <RailButton
           label={short.viewer_saved ? 'Remover dos guardados' : 'Guardar'}
@@ -550,12 +650,12 @@ export function ShortCard({
           count={short.saves_count}
         >
           {busy === 'save'
-            ? <Loader2 size={18} strokeWidth={2.8} className="animate-spin" />
-            : <Bookmark size={18} strokeWidth={2.8} className={cn(short.viewer_saved && 'fill-accent text-accent')} />}
+            ? <Loader2 size={32} strokeWidth={2.5} className="animate-spin" />
+            : <Bookmark size={32} strokeWidth={1.5} className={cn('fill-current', short.viewer_saved && 'text-accent')} />}
         </RailButton>
 
         <RailButton label="Partilhar" onClick={onShare} count={short.shares_count}>
-          <Send size={18} strokeWidth={2.8} />
+          <Send size={30} strokeWidth={1.5} className="fill-current" />
         </RailButton>
 
         {/* Path button — the button-based entry point for people who don't swipe
@@ -568,56 +668,50 @@ export function ShortCard({
             active={pathDrawer}
             onClick={openPath}
           >
-            <Compass size={18} strokeWidth={2.8} />
+            <Compass size={26} strokeWidth={2.2} />
           </RailButton>
         )}
 
         <RailButton label="Mais opções" onClick={() => setMenu(true)}>
-          <MoreVertical size={18} strokeWidth={2.8} />
+          <MoreVertical size={26} strokeWidth={2.2} />
         </RailButton>
       </div>
 
-      {/* Creator identity + caption. Same BottomNav + safe-area clearance as the
-          action rail above, mobile only — desktop keeps sitting flush at bottom-0
-          (plus the inset, normally 0) since there's no floating nav to clear there. */}
-      <div className="absolute inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 p-3 pb-3 pr-14 md:bottom-[env(safe-area-inset-bottom)]">
+      {/* Author name + caption. Sits above the comment bar below, which is what the
+          bottom offsets here clear — plus the floating BottomNav when this card is the
+          viewer modal opened over a normal page rather than the /shorts surface. */}
+      <div className={cn(
+        'absolute inset-x-0 z-10 p-3 pb-3 pr-14 md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))]',
+        // Fades rather than cuts, and stops taking taps once gone so it never swallows a
+        // touch meant for the video underneath it.
+        'transition-opacity duration-500',
+        captionVisible ? 'opacity-100' : 'pointer-events-none opacity-0',
+        immersive
+          ? 'bottom-[calc(3.5rem+env(safe-area-inset-bottom))]'
+          : 'bottom-[calc(6.625rem+env(safe-area-inset-bottom))]',
+      )}>
         {/* Sponsored card, directly above the creator row. Times itself against the active
             card and never pauses the video; it holds its slot even while hidden, so this
             block's contents never shift under the viewer. */}
         {ad && <ShortAdOverlay ad={ad} isActive={isActive} />}
 
+        {/* Name only. The avatar and the follow control moved to the head of the rail on
+            the right, so this line is the author's name sitting directly above their
+            caption — the shape the reference screenshot uses. */}
         <div className="flex items-center gap-2">
           <Link
             to={`/specialists/${short.business_page_id}`}
             onClick={onVisitPage}
-            className="flex items-center gap-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           >
-            <Avatar
-              src={short.page_logo_url}
-              alt={short.page_name ?? ''}
-              className="h-9 w-9 rounded-full border border-white/25"
-            />
-            {/* Same shadow as the author name on a feed PostCard (drop-shadow-sm) — not the
-                stronger default `drop-shadow` this used before. Keeps a Short's identity row
-                visually consistent with the rest of the platform's video/photo overlays. */}
-            <span className="text-sm font-semibold text-white drop-shadow-sm">
+            {/* A tight dark halo rather than a soft drop-shadow: white text over video has
+                no predictable background, and this is what keeps it crisp over a bright
+                frame instead of dissolving into it. Two layers — a hard 2px edge for the
+                letterforms and a wider, softer one to lift them off busy footage. */}
+            <span className="text-[15px] font-bold text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
               {short.page_name ?? 'Página'}
             </span>
           </Link>
-
-          {!short.viewer_following && (
-            <button
-              type="button"
-              onClick={onFollow}
-              disabled={busy === 'follow'}
-              className="flex h-7 items-center gap-1 rounded-full bg-black/35 px-2 text-xs font-bold text-white transition-colors hover:bg-black/55 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-            >
-              {busy === 'follow'
-                ? <Loader2 size={12} strokeWidth={2.8} className="animate-spin" />
-                : <UserPlus size={12} strokeWidth={2.8} />}
-              {t('follow')}
-            </button>
-          )}
 
           {short.is_sponsored && (
             // Paid placement is labelled and is excluded from organic ranking server-side.
@@ -628,7 +722,7 @@ export function ShortCard({
         </div>
 
         {caption && (
-          <p className="mt-1.5 max-w-xl whitespace-pre-wrap text-sm font-medium leading-5 text-white/95 drop-shadow">
+          <p className="mt-1.5 max-w-xl whitespace-pre-wrap text-sm font-semibold leading-[1.35] text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
             {/*
               Rendered as TEXT, never as HTML. The platform's global text trigger already
               strips control characters at write time; this is the second half of that
@@ -646,7 +740,36 @@ export function ShortCard({
             )}
           </p>
         )}
+
       </div>
+
+      {/* The comment bar: full width at the very bottom, the way the reference screenshot
+          has it. Liquid glass — a translucent white fill with the video blurred through it
+          and a hairline lit rim — and deliberately NO dark outline, so nothing frames it
+          against the video. The count lives inside the field, at its right end, rather
+          than on a separate control. It opens the same comment sheet the rail used to. */}
+      <button
+        type="button"
+        onClick={() => setComments(true)}
+        aria-label={`Comentários (${short.comments_count})`}
+        className={cn(
+          'absolute inset-x-0 z-20 mx-3 flex items-center gap-2 rounded-full px-4 py-2.5',
+          'border border-white/25 bg-white/10 backdrop-blur-xl',
+          'shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.35)]',
+          'transition-colors hover:bg-white/20 active:bg-white/25',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
+          'md:bottom-[calc(0.75rem+env(safe-area-inset-bottom))]',
+          immersive
+            ? 'bottom-[calc(0.75rem+env(safe-area-inset-bottom))]'
+            : 'bottom-[calc(3.875rem+env(safe-area-inset-bottom))]',
+        )}
+      >
+        <span className="text-[13px] font-medium text-white/70">Adicionar comentário...</span>
+        <span className="ml-auto flex items-center gap-1 text-[13px] font-bold tabular-nums text-white">
+          <MessageCircle size={15} strokeWidth={2.6} />
+          {formatShortCount(short.comments_count)}
+        </span>
+      </button>
 
       {/* Overflow menu */}
       {menu && (

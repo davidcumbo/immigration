@@ -1,6 +1,7 @@
 import express from "express";
 import path from "path";
 import { Readable } from "stream";
+import { pipeline } from "stream/promises";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
@@ -516,13 +517,26 @@ async function startServer() {
         // Non-fatal — the client falls back to polling the usage status RPC directly.
       }
       if (upstream.body) {
-        Readable.fromWeb(upstream.body as any).pipe(res);
+        // Same reasoning as the Worker proxy below: a reader who closes the tab mid-answer
+        // aborts this stream, and an unhandled 'error' on the Readable would kill the
+        // process rather than just ending one response.
+        try {
+          await pipeline(Readable.fromWeb(upstream.body as any), res);
+        } catch (streamError: any) {
+          if (streamError?.code !== "ERR_STREAM_PREMATURE_CLOSE") {
+            console.warn("Chat stream ended early:", streamError?.message || streamError);
+          }
+        }
       } else {
         res.end();
       }
     } catch (error: any) {
       console.error("Chat proxy error:", error);
-      res.status(500).json({ error: "O assistente de IA está temporariamente indisponível. Tenta novamente em instantes." });
+      if (res.headersSent) {
+        res.end();
+      } else {
+        res.status(500).json({ error: "O assistente de IA está temporariamente indisponível. Tenta novamente em instantes." });
+      }
     }
   });
 
@@ -600,13 +614,38 @@ async function startServer() {
         res.setHeader(name, value);
       });
       if (upstream.body) {
-        Readable.fromWeb(upstream.body as any).pipe(res);
+        // `pipeline`, not `.pipe`: a proxied Short is a long range request that the browser
+        // CANCELS on every swipe to the next video. That cancellation terminates the upstream
+        // fetch, whose stream then emits 'error' — and an unhandled 'error' on a Readable is
+        // fatal to the whole Node process. `.pipe` attaches no error handler, so a single
+        // swipe could take this entire dev server down with `TypeError: terminated`, which
+        // then looks like "Shorts are broken" for everything that follows. pipeline()
+        // propagates failure both ways, destroys both halves, and rejects instead.
+        try {
+          await pipeline(Readable.fromWeb(upstream.body as any), res);
+        } catch (streamError: any) {
+          // Nothing to answer with: the headers went out long ago and both halves are
+          // already destroyed. A cancelled media request is normal traffic here, not a
+          // fault, so it is a log line rather than an error path.
+          if (streamError?.code !== "ERR_STREAM_PREMATURE_CLOSE") {
+            console.warn(
+              `Worker proxy stream ended early (${req.originalUrl}):`,
+              streamError?.message || streamError,
+            );
+          }
+        }
       } else {
         res.end();
       }
     } catch (error: any) {
       console.error(`Worker proxy error (${req.method} ${req.originalUrl}):`, error?.message || error);
-      res.status(502).json({ error: "O serviço de media está indisponível em desenvolvimento." });
+      // Once the response has started there is no status left to set; writing one throws
+      // ERR_HTTP_HEADERS_SENT and turns a handled failure back into a crash.
+      if (res.headersSent) {
+        res.end();
+      } else {
+        res.status(502).json({ error: "O serviço de media está indisponível em desenvolvimento." });
+      }
     }
   });
 
@@ -627,6 +666,20 @@ async function startServer() {
 
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on http://0.0.0.0:${PORT}`);
+  });
+
+  // Last-resort backstop, deliberately dev-only reasoning: this process exists to keep a
+  // local session alive while the app is being used, and the default behaviour for an
+  // unhandled 'error' event or rejection is to exit — which took the whole server down
+  // mid-Shorts-session more than once (see the pipeline() note in the Worker proxy above).
+  // The real causes are fixed at their source; this only stops an unforeseen one from
+  // ending the session, and it logs loudly rather than silently swallowing. It is NOT a
+  // pattern to copy into worker/index.ts, where a crash is Cloudflare's to handle.
+  process.on("uncaughtException", (error) => {
+    console.error("[dev-server] uncaught exception (kept alive):", error);
+  });
+  process.on("unhandledRejection", (reason) => {
+    console.error("[dev-server] unhandled rejection (kept alive):", reason);
   });
 }
 

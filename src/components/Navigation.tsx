@@ -135,6 +135,14 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
   // had its own vertical padding trimmed to fit under 32px; the mobile back
   // button, the right-side avatar and the logged-out "Log In" pill already fit
   // exactly.
+  //
+  // Shorts draws no bar at all: the player is a full-bleed video canvas, and a header
+  // over it is chrome the viewer did not ask for. ShortsPage supplies its own floating
+  // back control instead, so hiding this (and the BottomNav below) does not strand
+  // anyone. A render guard, not an early return above the hooks — everything above
+  // still runs, exactly as in BottomNav.
+  if (location.pathname.startsWith('/shorts')) return null;
+
   return (
     <nav className={cn(
       // h-8 is the actual content band (unchanged); pt-[env(...)] grows the bar
@@ -516,6 +524,13 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
     { icon: Users, label: t('community'), path: '/my-groups' },
     { icon: Menu, label: t('menu'), onClick: onMenuClick },
   ];
+
+  // Shorts is a full-screen video surface, so the bar does not draw over it — it would
+  // float on top of someone's video and of the card's own action rail. Deliberately a
+  // RENDER guard rather than an early return above the hooks: every hook in this component
+  // still runs, so the rules of hooks hold and the scroll/pointer effects simply find no
+  // node. Leaving Shorts is the back arrow its own header draws over the video.
+  if (location.pathname.startsWith('/shorts')) return null;
 
   return (
     <div className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] left-0 right-0 z-50 flex justify-center px-4 md:hidden pointer-events-none">

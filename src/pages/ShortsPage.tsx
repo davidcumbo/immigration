@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Video } from 'lucide-react';
+import { ArrowLeft, Plus, Video } from 'lucide-react';
 import { useAuth } from '../lib/AuthContext';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { DEFAULT_SHORTS_CONFIG, SHORTS_PLAYBACK } from '../lib/shortsConfig';
@@ -98,10 +98,10 @@ export function ShortsPage() {
     <div className="flex h-[100dvh] w-full justify-center overflow-hidden bg-[#1a1a1b]">
       <div className="relative h-full w-full overflow-hidden bg-black md:w-auto md:aspect-[9/16] md:border-x md:border-white/10">
       {/* Tabs float over the video rather than pushing it down, so a Short always fills
-          the full height it was shot for. top offset clears the fixed Navbar (h-8 = 2rem,
-          itself already safe-area-padded) plus the safe-area inset again here since this
-          sits behind it, not below it. */}
-      <div className="pointer-events-none absolute inset-x-0 top-[calc(2rem+env(safe-area-inset-top))] z-30 flex items-center justify-center gap-1 p-3">
+          the full height it was shot for. They used to clear the fixed Navbar's 2rem; the
+          Navbar no longer draws on this route, so they sit directly under the safe-area
+          inset, level with the back and publish controls beside them. */}
+      <div className="pointer-events-none absolute inset-x-0 top-[env(safe-area-inset-top)] z-30 flex items-center justify-center gap-1 p-3">
         <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-black/40 p-1 backdrop-blur-sm">
           {(user ? (['for_you', 'following'] as Tab[]) : (['for_you'] as Tab[])).map((value) => (
             <button
@@ -126,12 +126,26 @@ export function ShortsPage() {
         </div>
       </div>
 
+      {/* The way out. Neither the Navbar nor the BottomNav draws over this surface any
+          more — it is a full-bleed video canvas — so this floating control is the only
+          thing standing between a viewer and the browser's own back gesture, which a
+          standalone iOS PWA does not have. Same liquid-glass material as the comment
+          pill on the card, so the two overlay controls read as one system. */}
+      <button
+        type="button"
+        onClick={() => navigate(-1)}
+        aria-label="Voltar"
+        className="absolute left-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-30 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.35),0_2px_8px_rgba(0,0,0,0.28)] backdrop-blur-xl transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+      >
+        <ArrowLeft size={18} strokeWidth={2.6} />
+      </button>
+
       {canPublish && (
         <button
           type="button"
           onClick={() => setComposing(true)}
-          className="absolute left-3 top-[calc(2rem+env(safe-area-inset-top)+0.75rem)] z-30 flex h-8 w-8 items-center justify-center rounded-full bg-transparent text-white transition-colors hover:bg-black/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           aria-label="Publicar um Short"
+          className="absolute right-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-30 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.35),0_2px_8px_rgba(0,0,0,0.28)] backdrop-blur-xl transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
         >
           <Plus size={17} strokeWidth={2.8} />
         </button>

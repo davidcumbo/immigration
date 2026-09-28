@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, Video } from 'lucide-react';
+import { Loader2, Video, WifiOff } from 'lucide-react';
 import { SHORTS_PLAYBACK } from '../../lib/shortsConfig';
 import type { ShortsSurface } from '../../lib/shortsConfig';
 import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
@@ -44,6 +44,9 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
   // Set when the mint REQUEST failed (network, session, a route that never reached the
   // Worker) — as opposed to the server deliberately minting nothing for an id.
   const [tokenRequestFailed, setTokenRequestFailed] = useState(false);
+  // The feed REQUEST itself failed (network, session, RPC error) — as opposed to the feed
+  // legitimately having nothing to return. See the catch in loadMore.
+  const [loadFailed, setLoadFailed] = useState(false);
   // Ids the server answered about and declined to mint for. That is an authorization
   // answer about one short, not a failure, and it is what lets the card say "this Short is
   // no longer available" instead of spinning forever.
@@ -118,6 +121,13 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
       }
       setExhausted(true);
     } catch {
+      // A failed REQUEST is not an empty feed, and conflating the two is how a broken
+      // network, an expired session or a Postgres error all came out as "Ainda não há
+      // Shorts para mostrar" — a sentence that told the viewer the catalogue was empty
+      // when it was not. `exhausted` still stops the load effect from spinning on a
+      // persistent failure; `loadFailed` is what lets the empty state say what actually
+      // happened and offer a retry.
+      setLoadFailed(true);
       setExhausted(true);
     } finally {
       loadingRef.current = false;
@@ -136,6 +146,7 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
     );
     setActiveIndex(0);
     setExhausted(false);
+    setLoadFailed(false);
     setTokenRequestFailed(false);
     setRefusedTokenIds(new Set());
     loadingRef.current = false;
@@ -373,6 +384,27 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
       <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-black px-8 text-center">
         {loading ? (
           <Loader2 size={28} className="animate-spin text-white/60" />
+        ) : loadFailed ? (
+          // Told apart from an empty catalogue on purpose: this one is recoverable, and
+          // saying "there are no Shorts" to someone whose request simply failed is both
+          // wrong and a dead end.
+          <>
+            <WifiOff size={28} className="text-white/50" />
+            <p className="text-sm font-semibold text-white/70">
+              Não foi possível carregar os Shorts.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setLoadFailed(false);
+                setExhausted(false);
+                seenIdsRef.current = new Set();
+              }}
+              className="rounded-full bg-white/90 px-4 py-1.5 text-[13px] font-bold text-black transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              Tentar de novo
+            </button>
+          </>
         ) : (
           <>
             <Video size={28} className="text-white/50" />
@@ -421,6 +453,15 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
               ad={shortAdForIndex(ads, index)}
               onDismiss={handleDismiss}
               onCountsChange={handleCountsChange}
+              // Finishing a clip scrolls to the next one, the way the swipe would. Only
+              // the ACTIVE card gets this: an inactive neighbour is paused and cannot
+              // reach its end, but were one ever to fire, it would yank the viewer off
+              // the video they are actually watching.
+              onPlaybackComplete={
+                visibility[index].isActive
+                  ? () => scrollToIndex(Math.min(index + 1, items.length - 1))
+                  : undefined
+              }
             />
           ) : (
             // Distant cards render as an empty snap slot: no <video>, no decoder, no

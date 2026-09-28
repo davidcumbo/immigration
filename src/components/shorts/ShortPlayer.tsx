@@ -37,6 +37,12 @@ interface ShortPlayerProps {
    * `isActive`-driven lifecycle: `isActive && !pauseOverride` is the play condition.
    */
   pauseOverride?: boolean;
+  /**
+   * The video reached its end. Provided by a feed that has somewhere to go next, which
+   * uses it to advance; omitted by single-Short surfaces, where the player falls back to
+   * replaying in place rather than leaving the viewer on a finished, frozen frame.
+   */
+  onPlaybackComplete?: () => void;
 }
 
 /**
@@ -68,6 +74,7 @@ export function ShortPlayer({
   surface,
   onFirstMeaningfulView,
   pauseOverride = false,
+  onPlaybackComplete,
 }: ShortPlayerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [paused, setPaused] = useState(false);
@@ -239,15 +246,24 @@ export function ShortPlayer({
   const handleEnded = useCallback(() => {
     const video = videoRef.current;
     push({ type: 'completed', watch_ms: maxWatchMsRef.current, percent: 100 });
+
+    // Finishing a Short advances to the next one. The feed owns the scroll, so it hands
+    // this player the move; a surface with no next card (a single-Short viewer) passes
+    // nothing and keeps the old behaviour of replaying in place instead of dead-ending.
+    if (onPlaybackComplete) {
+      onPlaybackComplete();
+      return;
+    }
+
     if (!video) return;
-    // Shorts loop. A replay is reported so the ranking can reward genuinely re-watchable
-    // content, but the server only ever counts the viewer's BEST watch, so looping cannot
-    // be used to inflate watch time.
+    // A replay is reported so the ranking can reward genuinely re-watchable content, but
+    // the server only ever counts the viewer's BEST watch, so looping cannot be used to
+    // inflate watch time.
     push({ type: 'replayed' });
     milestonesRef.current.clear();
     video.currentTime = 0;
     void video.play().catch(() => setPaused(true));
-  }, [push]);
+  }, [push, onPlaybackComplete]);
 
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
@@ -287,7 +303,6 @@ export function ShortPlayer({
           onEnded={handleEnded}
           onCanPlay={() => setReady(true)}
           onError={handleMediaError}
-          onClick={togglePlay}
           aria-label={short.caption || `Short de ${short.page_name ?? 'uma página'}`}
         >
           {/*
@@ -365,17 +380,24 @@ export function ShortPlayer({
         </div>
       )}
 
-      {/* Tap-to-play affordance. Also the recovery path when autoplay was refused. */}
-      {isActive && paused && (
+      {/* Pausing is the CENTRE of the frame only — the patch of screen the play button
+          itself occupies — not the whole video. Tapping anywhere else (to read the
+          caption, to reach for a control, or just resting a thumb while watching) no
+          longer stops playback, which is the behaviour this surface is modelled on.
+          Rendered whether or not it is paused, so the same target both pauses and
+          resumes; only the dimming and the glyph appear once it is actually paused. */}
+      {isActive && (
         <button
           type="button"
           onClick={togglePlay}
-          className="absolute inset-0 flex items-center justify-center bg-black/25"
-          aria-label="Reproduzir"
+          aria-label={paused ? 'Reproduzir' : 'Pausar'}
+          className="absolute left-1/2 top-1/2 flex h-24 w-24 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
         >
-          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/55">
-            <Play size={28} className="translate-x-0.5 text-white" fill="currentColor" />
-          </span>
+          {paused && (
+            <span className="flex h-16 w-16 items-center justify-center rounded-full border border-white/25 bg-white/10 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.35)] backdrop-blur-xl">
+              <Play size={28} className="translate-x-0.5 text-white" fill="currentColor" />
+            </span>
+          )}
         </button>
       )}
 
