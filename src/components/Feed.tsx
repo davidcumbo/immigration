@@ -1121,11 +1121,11 @@ export function Feed() {
             {/* The same single row the loaded bar draws, so nothing moves when
                 the data lands. */}
             <nav aria-label="Modos do feed" className="ui-card ui-glass-float ui-glass-float--liquid p-2 flex items-center gap-1.5">
-              <button type="button" disabled className="ui-pill ui-pill--glass ui-pill--primary flex-1"><FileText size={14} /><span className="ui-pill-label">Texto</span></button>
+              <button type="button" disabled className="ui-pill ui-pill--liquid ui-pill--primary flex-1"><FileText size={14} /><span className="ui-pill-label">Texto</span></button>
               {Array.from({ length: 5 }).map((_, i) => (
-                <button key={i} type="button" disabled aria-hidden="true" className="ui-control" />
+                <button key={i} type="button" disabled aria-hidden="true" className="ui-control ui-control--liquid" />
               ))}
-              <button type="button" disabled className="ui-pill ui-pill--glass flex-1"><Youtube size={14} /><span className="ui-pill-label">Vídeos</span></button>
+              <button type="button" disabled className="ui-pill ui-pill--liquid flex-1"><Youtube size={14} /><span className="ui-pill-label">Vídeos</span></button>
             </nav>
             <div className="-mx-1 space-y-4 sm:mx-0 lg:max-w-[480px] lg:mx-auto">
               <PostSkeleton />
@@ -1261,16 +1261,16 @@ export function Feed() {
                 <button
                   onClick={() => { setFeedMode('text'); setIsCreateMenuOpen(false); }}
                   aria-pressed={feedMode === 'text'}
-                  className={cn("ui-pill ui-pill--glass flex-1", feedMode === 'text' && "ui-pill--primary")}
+                  className={cn("ui-pill ui-pill--liquid flex-1", feedMode === 'text' && "ui-pill--primary")}
                 >
                   <FileText size={14} className="shrink-0" />
                   <span className="ui-pill-label">{t('feedTabText') || 'Texto'}</span>
                 </button>
 
-                <Link to="/search" title={t('search') || 'Pesquisar'} className="ui-control">
+                <Link to="/search" title={t('search') || 'Pesquisar'} className="ui-control ui-control--liquid">
                   <Search size={15} />
                 </Link>
-                <Link to="/messages" title={t('messages') || 'Mensagens'} className="relative ui-control">
+                <Link to="/messages" title={t('messages') || 'Mensagens'} className="relative ui-control ui-control--liquid">
                   <MessageSquare size={15} className={cn(hasNewMessages && "text-accent")} />
                   {hasNewMessages && (
                     <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-accent rounded-full border border-surface" />
@@ -1283,7 +1283,7 @@ export function Feed() {
                   aria-expanded={isCreateMenuOpen}
                   // Open state says so in the language's own words (the filled
                   // primary control), not a bespoke accent tint.
-                  className={cn("ui-control", isCreateMenuOpen && "ui-control--primary")}
+                  className={cn("ui-control ui-control--liquid", isCreateMenuOpen && "ui-control--primary")}
                 >
                   <motion.span
                     animate={{ rotate: isCreateMenuOpen ? 45 : 0 }}
@@ -1294,20 +1294,20 @@ export function Feed() {
                   </motion.span>
                 </button>
 
-                <Link to="/notifications" title={t('notifications') || 'Notificações'} className="relative ui-control">
+                <Link to="/notifications" title={t('notifications') || 'Notificações'} className="relative ui-control ui-control--liquid">
                   <Bell size={15} className={cn(hasNewNotifications && "fill-foreground")} />
                   {hasNewNotifications && (
                     <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-accent rounded-full border border-surface" />
                   )}
                 </Link>
-                <Link to="/profile" title={t('profile') || 'Perfil'} className="ui-control overflow-hidden">
+                <Link to="/profile" title={t('profile') || 'Perfil'} className="ui-control ui-control--liquid overflow-hidden">
                   <Avatar src={profile?.avatar_url} className="w-full h-full" />
                 </Link>
 
                 <button
                   onClick={() => { setFeedMode('video'); setIsCreateMenuOpen(false); }}
                   aria-pressed={feedMode === 'video'}
-                  className={cn("ui-pill ui-pill--glass flex-1", feedMode === 'video' && "ui-pill--primary")}
+                  className={cn("ui-pill ui-pill--liquid flex-1", feedMode === 'video' && "ui-pill--primary")}
                 >
                   <Youtube size={14} className="shrink-0" />
                   <span className="ui-pill-label">{t('feedTabVideos') || 'Vídeos'}</span>

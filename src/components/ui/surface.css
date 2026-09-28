@@ -488,17 +488,6 @@ body .ui-pill {
   body .ui-pill.ui-filter-trigger--desktop { display: none; }
 }
 body .ui-pill--primary { border-color: transparent; color: #ffffff; background: #1d9bf0; }
-/* The `ui-control` material on a pill, for a pill sitting on a glass surface where the
-   flat `--color-surface-2` fill would read as the only opaque thing in the row. The
-   `:not()` keeps a selected pill blue: it lifts this to two classes, so it cannot be
-   beaten by `--primary` above on source order alone. */
-body .ui-pill--glass:not(.ui-pill--primary) {
-  border-color: var(--ui-glass-border);
-  background: var(--ui-glass-bg);
-  -webkit-backdrop-filter: blur(28px) saturate(1.8);
-  backdrop-filter: blur(28px) saturate(1.8);
-  box-shadow: var(--ui-glass-highlight), var(--ui-glass-lift-sm);
-}
 body .ui-pill--danger { color: #f4212e; }
 body .ui-pill:active { transform: scale(0.97); }
 
@@ -646,10 +635,24 @@ body .ui-glass-float.ui-glass-float--liquid {
   box-shadow: var(--ui-glass-highlight-liquid);
 }
 body .ui-glass-float.ui-glass-float--liquid:not(.border-accent) { border-color: var(--ui-glass-border-liquid); }
+/* The same thin material for a control or a pill sitting ON a liquid surface. Without it
+   the buttons are the only heavy thing left in the row — `ui-control`'s own fill is the
+   72%/78% tint, which over a 10% bar reads as a solid blob rather than as glass.
+   The `:not()` keeps a selected/open control blue, which is the only thing saying which
+   tab you are on; it also lifts these to two classes, so they out-rank the base rules. */
+body .ui-control--liquid:not(.ui-control--primary),
+body .ui-pill--liquid:not(.ui-pill--primary) {
+  border-color: var(--ui-glass-border-liquid);
+  background: var(--ui-glass-bg-liquid);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  box-shadow: var(--ui-glass-highlight-liquid);
+}
 /* Where the device cannot blur, glass falls back to the opaque surface it replaces. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .ui-bar, body .site-navbar { background: var(--color-background); }
   body .ui-control, body .ui-glass-float,
   body .ui-glass-float.ui-glass-float--liquid,
-  body .ui-pill--glass:not(.ui-pill--primary) { background: var(--color-surface-2); }
+  body .ui-control--liquid:not(.ui-control--primary),
+  body .ui-pill--liquid:not(.ui-pill--primary) { background: var(--color-surface-2); }
 }
