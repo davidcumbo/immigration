@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useIsPresent } from 'motion/react';
 import { ChevronsUpDown, Languages, LogIn, Plus, Power } from 'lucide-react';
 import { Avatar } from '../Avatar';
 import { cn } from '../../lib/utils';
@@ -254,7 +254,10 @@ function Content(props: ControlCenterProps) {
             {/* The cascade restarts on each page, but the second page starts a beat later, so a
                 reader who opens straight onto it still sees it settle rather than find it
                 already there. */}
-            <div className="cc-grid" style={{ ['--cc-page-i' as string]: pageIndex }}>
+            {/* `--cc-count` is what lets the exit cascade run in reverse: the delay counts down
+                from it, so the last tile leaves first. It has to be the real count because the
+                page's length changes with the reader's roles and the education accordion. */}
+            <div className="cc-grid" style={{ ['--cc-page-i' as string]: pageIndex, ['--cc-count' as string]: page.tiles.length }}>
               {page.tiles.map((tile, i) => renderTile(tile, i))}
             </div>
           </section>
@@ -304,13 +307,25 @@ function Menu(props: ControlCenterProps) {
   // become the glass tiles' backdrop root and they would stop blurring the page behind them.
   //
   // Two different motions, because iOS uses two. Presenting is a spring — it overshoots a hair and
-  // settles, which is what reads as "physical". Dismissing is a short ease-in tween: a spring on
-  // the way out wobbles as it leaves, which reads as sloppy, and iOS gets out of the way faster
-  // than it arrives (~0.2s against ~0.45s). `bounce`/`visualDuration` rather than raw
-  // stiffness/damping: they say the intent — how long it looks like it takes, and how springy —
-  // instead of two numbers that have to be solved backwards into that.
+  // settles, which is what reads as "physical". Dismissing is an ease-in tween: a spring on the way
+  // out wobbles as it leaves, which reads as sloppy, and iOS gets out of the way faster than it
+  // arrives. `bounce`/`visualDuration` rather than raw stiffness/damping: they say the intent — how
+  // long it looks like it takes, and how springy — instead of two numbers that have to be solved
+  // backwards into that.
+  //
+  // The dismiss travels a real distance (0.28s, and far enough to read as leaving) because the old
+  // one did not: it nudged 10px over 0.2s and then the whole thing blinked out of existence, which
+  // is what made the menu look stuck on rather than dismissed. It also has to outlast the tiles'
+  // own exit — AnimatePresence keeps the tree mounted for exactly as long as this runs, so if it
+  // finished first the tiles would be cut off mid-leave.
   const present = { type: 'spring' as const, visualDuration: 0.44, bounce: 0.2 };
-  const dismiss = { duration: 0.2, ease: [0.4, 0, 1, 1] as const };
+  const dismiss = { duration: 0.28, ease: [0.36, 0, 0.66, -0.2] as const };
+
+  // False from the moment AnimatePresence starts unmounting until the exit above finishes: the only
+  // window in which the tiles can be told to leave. The attribute goes on the shell, and the
+  // animation it triggers is on each tile — never on an ancestor of one, so the glass keeps its
+  // backdrop the whole way out.
+  const leaving = !useIsPresent();
 
   if (variant === 'panel') {
     return (
@@ -318,11 +333,11 @@ function Menu(props: ControlCenterProps) {
         <div className="cc-dismiss" onClick={onClose} />
         <motion.div
           className="cc-panel-host"
-          initial={{ x: -20, scale: 0.97 }}
+          initial={{ x: -24, scale: 0.96 }}
           animate={{ x: 0, scale: 1, transition: present }}
-          exit={{ x: -10, scale: 0.985, transition: dismiss }}
+          exit={{ x: -20, scale: 0.94, transition: dismiss }}
         >
-          <div ref={shellRef} className="cc-panel" role="dialog" aria-label={labels.menu} tabIndex={-1}>
+          <div ref={shellRef} className="cc-panel" role="dialog" aria-label={labels.menu} tabIndex={-1} data-leaving={leaving ? 'true' : undefined}>
             <Content {...props} />
           </div>
         </motion.div>
@@ -336,21 +351,23 @@ function Menu(props: ControlCenterProps) {
         className="cc-scrim"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1, transition: { duration: 0.3, ease: [0.32, 0.72, 0, 1] } }}
-        // The dim lifts a touch faster than the shell leaves, so the page is already legible
-        // underneath as the last of the glass goes.
-        exit={{ opacity: 0, transition: { duration: 0.18, ease: 'linear' } }}
+        // The dim holds most of its weight while the glass is still on screen and clears late, so
+        // the page does not flash back at full brightness with the menu still visibly over it.
+        exit={{ opacity: 0, transition: { duration: 0.26, ease: [0.4, 0, 0.9, 1] } }}
         onClick={onClose}
       />
       <motion.div
         ref={shellRef}
         className="cc-shell"
         tabIndex={-1}
-        // It arrives from slightly below and slightly small — the reference's Control Center
-        // comes down from the edge it was summoned from, and this menu is summoned from the bar
-        // at the bottom of the screen.
-        initial={{ scale: 0.93, y: 22 }}
+        data-leaving={leaving ? 'true' : undefined}
+        // It arrives from below and slightly small — the reference's Control Center comes from the
+        // edge it was summoned from, and this menu is summoned from the bar at the bottom of the
+        // screen. It leaves the same way, downward and shrinking, so opening and closing are the
+        // same gesture run in opposite directions rather than an entrance and a disappearance.
+        initial={{ scale: 0.92, y: 34 }}
         animate={{ scale: 1, y: 0, transition: present }}
-        exit={{ scale: 0.965, y: 10, transition: dismiss }}
+        exit={{ scale: 0.9, y: 46, transition: dismiss }}
       >
         <Content {...props} />
       </motion.div>

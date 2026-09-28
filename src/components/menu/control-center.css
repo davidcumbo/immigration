@@ -495,10 +495,37 @@ body .cc-tall-badge {
   to { opacity: 1; transform: none; }
 }
 
+/* ── leaving ──────────────────────────────────────────────────────────────────────────────
+   Closing used to be the one thing the menu did not animate: the shell nudged a few pixels and
+   every tile blinked out with it. An entrance with no matching exit is what made the menu look
+   stuck onto the screen and peeled off again, rather than dismissed.
+
+   So the tiles leave the way they arrived, in reverse. `--cc-i` counts up the page, and the delay
+   below counts DOWN from `--cc-exit-span`, so the last tile goes first and the cascade runs back
+   up towards the top of the page — the entrance played backwards, which is what makes the two
+   directions feel like one gesture.
+
+   Everything here is faster and shorter than the entrance: 0.16s against 0.42s, 14ms apart against
+   26ms, and it barely moves. Dismissal should get out of the way, and the whole cascade has to be
+   finished inside the shell's own 0.28s exit or AnimatePresence unmounts the tree mid-animation.
+   `forwards` holds the last frame so nothing snaps back to full size for the final frame. */
+@keyframes cc-tile-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(0.94) translateY(4px); }
+}
+body .cc-shell[data-leaving='true'] .cc-glass,
+body .cc-panel[data-leaving='true'] .cc-glass {
+  --cc-exit-span: min(var(--cc-count, 10) * 14ms, 98ms);
+  animation: cc-tile-out 0.16s cubic-bezier(0.4, 0, 0.9, 1) forwards;
+  animation-delay: calc(var(--cc-exit-span) - min(var(--cc-i, 0) * 14ms, 98ms));
+}
+
 /* Everything the reader asked not to see move. The tiles appear; the shell still crosses the
    distance, but motion/react reads the same preference and shortens that to nothing. */
 @media (prefers-reduced-motion: reduce) {
-  body .cc-glass {
+  body .cc-glass,
+  body .cc-shell[data-leaving='true'] .cc-glass,
+  body .cc-panel[data-leaving='true'] .cc-glass {
     animation: none;
   }
   body .cc-glass,
