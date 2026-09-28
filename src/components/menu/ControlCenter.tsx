@@ -109,7 +109,8 @@ function ItemTile({ tile, style }: { tile: Extract<CcTile, { kind: 'pill' | 'pil
   const active = cc.isActive(tile.to);
   const shape =
     tile.kind === 'square' ? 'cc-square' : tile.kind === 'round' ? 'cc-round' : cn('cc-pill', tile.kind === 'pill2' && 'cc-pill--half');
-  const className = cn('cc-glass', shape, active && 'cc-on', tile.quiet && 'cc-quiet');
+  // `ui-liquid` is the glass itself (surface.css); `cc-glass` is the menu's cut of it.
+  const className = cn('cc-glass ui-liquid', shape, active && 'cc-on', tile.quiet && 'cc-quiet');
 
   if (tile.kind === 'round') {
     const Icon = tile.icon;
@@ -141,7 +142,7 @@ function ClusterTile({ tile, style }: { tile: Extract<CcTile, { kind: 'cluster' 
     );
   };
   return (
-    <div className="cc-glass cc-cluster" role="group" aria-label={tile.label} style={style}>
+    <div className="cc-glass ui-liquid cc-cluster" role="group" aria-label={tile.label} style={style}>
       {tile.big.map((i) => button(i, 'cc-big'))}
       <div className="cc-mini-grid">{tile.mini.map((i) => button(i, 'cc-mini'))}</div>
     </div>
@@ -153,7 +154,7 @@ function TallTile({ tile, style }: { tile: Extract<CcTile, { kind: 'tall' }>; st
   return (
     <button
       type="button"
-      className={cn('cc-glass cc-tall', tile.fill > 0.33 && 'cc-filled')}
+      className={cn('cc-glass ui-liquid cc-tall', tile.fill > 0.33 && 'cc-filled')}
       style={{ ...style, ['--cc-level' as string]: tile.fill }}
       aria-label={tile.label}
       title={tile.label}
@@ -337,7 +338,7 @@ function Menu(props: ControlCenterProps) {
           animate={{ x: 0, scale: 1, transition: present }}
           exit={{ x: -20, scale: 0.94, transition: dismiss }}
         >
-          <div ref={shellRef} className="cc-panel" role="dialog" aria-label={labels.menu} tabIndex={-1} data-leaving={leaving ? 'true' : undefined}>
+          <div ref={shellRef} className="cc-panel ui-liquid" role="dialog" aria-label={labels.menu} tabIndex={-1} data-leaving={leaving ? 'true' : undefined}>
             <Content {...props} />
           </div>
         </motion.div>

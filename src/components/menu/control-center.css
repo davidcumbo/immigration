@@ -1,12 +1,19 @@
 /* The platform menu, drawn like the iOS Control Center the owner supplied as the reference
    ("menu imagens/"). It is a deliberately different material from the flat surface language in
-   surface.css — translucent glass, a bright rim on the top edge, a cool one at the bottom — and
-   it lives only here, behind the `cc-` prefix, so the two never leak into each other.
+   surface.css, and its layout lives only here, behind the `cc-` prefix.
+
+   The GLASS itself is not drawn here. Every tile (and the desktop panel) also carries
+   `ui-liquid`, the platform's one liquid material in surface.css, measured from the owner's
+   iOS 26 Control Center screenshot of 2026-09-29: this file only sets that material's tokens
+   for the menu (`--lg-*` on `.cc-glass`) and the menu's own states (current page, sliders).
 
    Geometry is measured from the reference (375pt wide): content margins 10.3% of the width,
-   tiles on a 4-column grid whose cell is square, a 16px gap both ways, corner radius 0.39 of a
-   cell, icon discs 0.59 of a cell. Everything below is stated in terms of that cell, so the
-   phone and the desktop panel are the same drawing at two sizes.
+   tiles on a 4-column grid whose cell is square, a 16px gap both ways, icon discs 0.59 of a
+   cell inset 0.205 of a cell — and a corner radius of HALF a cell, which is exactly the disc's
+   radius plus its inset: iOS 26 draws every tile concentric with its disc (32pt at a 63.4pt
+   cell). It was 0.39, measured from the older reference, and read visibly squarer than the
+   new one. Everything below is stated in terms of that cell, so the phone and the desktop
+   panel are the same drawing at two sizes.
 
    Two rules this file must keep:
    - No ancestor of a glass tile may have `backdrop-filter`, `filter`, `opacity < 1` or a mask.
@@ -21,34 +28,25 @@
   --cc-accent: #1d9bf0;
   --cc-scrim: rgba(0, 0, 0, 0.46);
   --cc-glass: rgba(255, 255, 255, 0.2);
-  --cc-glass-hover: rgba(255, 255, 255, 0.27);
   --cc-solid: rgba(62, 62, 65, 0.93);
-  --cc-disc: rgba(255, 255, 255, 0.3);
+  /* The reference's inactive disc is the tile's own veil once more: measured at 0.14–0.25 over
+     the tile (median 0.2) with a crisp edge and no rim. It was 0.3, a visibly lighter blob. */
+  --cc-disc: rgba(255, 255, 255, 0.2);
   --cc-text: #ffffff;
   --cc-text-dim: rgba(255, 255, 255, 0.62);
-  --cc-rim-top: rgba(255, 255, 255, 0.58);
-  --cc-rim-side: rgba(255, 255, 255, 0.1);
-  --cc-rim-bottom: rgba(176, 210, 255, 0.4);
-  --cc-sheen: rgba(255, 255, 255, 0.16);
   --cc-meter: #f6f6f7;
   --cc-meter-ink: #2b2b2e;
   --cc-track: rgba(62, 62, 65, 0.93);
-  --cc-blur: blur(22px) saturate(1.7) brightness(1.12);
   --cc-pager-dim: rgba(255, 255, 255, 0.42);
   --cc-panel: rgba(30, 30, 33, 0.55);
 }
 :root[data-theme="light"] {
   --cc-scrim: rgba(226, 226, 232, 0.5);
   --cc-glass: rgba(255, 255, 255, 0.56);
-  --cc-glass-hover: rgba(255, 255, 255, 0.72);
   --cc-solid: rgba(255, 255, 255, 0.94);
   --cc-disc: rgba(120, 120, 128, 0.2);
   --cc-text: #141416;
   --cc-text-dim: rgba(60, 60, 67, 0.64);
-  --cc-rim-top: rgba(255, 255, 255, 0.95);
-  --cc-rim-side: rgba(0, 0, 0, 0.06);
-  --cc-rim-bottom: rgba(0, 0, 0, 0.12);
-  --cc-sheen: rgba(255, 255, 255, 0.5);
   --cc-meter: #ffffff;
   --cc-meter-ink: #2b2b2e;
   --cc-track: rgba(176, 176, 184, 0.85);
@@ -64,13 +62,17 @@ body .cc-overlay {
   color: var(--cc-text);
   --cc-margin: min(10.3vw, 44px);
 }
-/* The blurred, dimmed page behind the menu. A sibling of the shell, never its ancestor. */
+/* The blurred, dimmed page behind the menu. A sibling of the shell, never its ancestor.
+   7px, not the 34px it was: measured on the reference, the Control Center blurs the screen
+   behind it by a sigma of ~6–8pt — app icons stay readable as soft blobs, which is what its
+   glass tiles then show through them. At 34px (plus the tiles' own 22px) the tiles could only
+   ever show a grey mush, which was the single biggest difference from the image. */
 body .cc-scrim {
   position: absolute;
   inset: 0;
   background: var(--cc-scrim);
-  -webkit-backdrop-filter: blur(34px) saturate(1.5);
-  backdrop-filter: blur(34px) saturate(1.5);
+  -webkit-backdrop-filter: blur(7px) saturate(1.5);
+  backdrop-filter: blur(7px) saturate(1.5);
 }
 body .cc-shell {
   position: absolute;
@@ -95,7 +97,6 @@ body .cc-panel-host {
      back to `100vh - 80px` and scrolls a little — there is no height to give it there. */
   height: min(840px, calc(100vh - 80px));
   --cc-margin: 30px;
-  --cc-blur: none;
   color: var(--cc-text);
 }
 @media (min-width: 1024px) {
@@ -105,31 +106,26 @@ body .cc-panel-host {
 @media (max-width: 860px) and (min-width: 768px) {
   body .cc-panel-host { width: calc(100vw - 320px); min-width: 300px; }
 }
+/* The desktop panel is itself liquid glass (`ui-liquid` in the markup) — with the heavier,
+   darker body the phone gets from its scrim, since here it IS the tiles' backdrop. Its glass
+   is in pseudo-elements rather than on the panel, so the panel is not a backdrop root: the
+   tiles inside see the page through it, exactly as the phone's tiles see it through the scrim.
+   (It used to blur the page itself, which left its tiles only a flat fill to show.) */
 body .cc-panel {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
   border-radius: 36px;
-  background: var(--cc-panel);
-  -webkit-backdrop-filter: blur(42px) saturate(1.7);
-  backdrop-filter: blur(42px) saturate(1.7);
-  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.42);
   overflow: hidden;
   outline: none;
-}
-body .cc-panel::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1.2px;
-  pointer-events: none;
-  z-index: 3;
-  background: linear-gradient(180deg, var(--cc-rim-top), var(--cc-rim-side) 24%, var(--cc-rim-side) 70%, var(--cc-rim-bottom));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
+  --lg-veil: var(--cc-panel);
+  --lg-blur: 7px;
+  --lg-bright: 1;
+  --lg-sat: 1.5;
+  /* Its lift, through the token `ui-liquid` paints with — a plain `box-shadow` here would tie
+     with that rule's, and which one won would depend on bundle order. */
+  --lg-lift: 0 30px 90px rgba(0, 0, 0, 0.42);
 }
 body .cc-dismiss { position: fixed; inset: 0; z-index: 9499; }
 
@@ -215,7 +211,8 @@ body .cc-grid {
   --cc-cell: calc((100cqw - 3 * var(--cc-gap)) / 4);
   --cc-pad: calc(var(--cc-cell) * 0.205);
   --cc-disc-size: calc(var(--cc-cell) * 0.59);
-  --cc-radius: calc(var(--cc-cell) * 0.39);
+  /* Concentric: the disc's radius (0.295) plus its inset (0.205). See the header. */
+  --cc-radius: calc(var(--cc-cell) * 0.5);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-auto-rows: var(--cc-cell);
@@ -253,52 +250,44 @@ body .cc-pager svg { width: 22px; height: 22px; fill: none; stroke: currentColor
 body .cc-pager button[aria-current="true"] svg { stroke-width: 2.4; }
 body .cc-pager button[aria-current="true"][data-solid] svg { fill: currentColor; }
 
-/* ── glass ────────────────────────────────────────────────────────────────────────────── */
+/* ── glass ──────────────────────────────────────────────────────────────────────────────
+   The material is surface.css's `ui-liquid` (the markup carries both classes): a body layer
+   in ::before, the reference's 1pt contour in ::after, nothing painted by the tile itself.
+   What is set here is the menu's cut of it. The scrim (or the desktop panel) has already
+   blurred the page by the reference's ~7px, so a tile adds only a touch more (2px); and the
+   scrim has dimmed the page, which the reference's glass visibly does not pass on — inside
+   its tiles the mean luminance is about twice the scrim's — so a tile lifts it back (1.25). */
 body .cc-glass {
   position: relative;
-  isolation: isolate;
   min-width: 0;
-  background-color: var(--cc-glass);
-  -webkit-backdrop-filter: var(--cc-blur);
-  backdrop-filter: var(--cc-blur);
+  --lg-veil: var(--cc-glass);
+  --lg-blur: 2px;
+  --lg-bright: 1.25;
   color: var(--cc-text);
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.18s;
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
   /* The arrival cascade; `cc-tile-in` and the reasoning are at the foot of this file. */
   animation: cc-tile-in 0.42s cubic-bezier(0.2, 0.9, 0.24, 1) backwards;
   animation-delay: calc(min(var(--cc-i, 0) * 26ms, 260ms) + var(--cc-page-i, 0) * 60ms);
 }
-/* The rim: bright along the top edge, cool along the bottom, faint at the sides — the edge
-   light the reference's glass catches. A gradient ring made with a mask, so the fill stays clear. */
-body .cc-glass::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1.2px;
-  pointer-events: none;
-  background: linear-gradient(180deg, var(--cc-rim-top) 0%, var(--cc-rim-side) 24%, var(--cc-rim-side) 70%, var(--cc-rim-bottom) 100%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
+/* The fade half of the arrival runs on the glass layers and the contents, never on the tile:
+   a tile at opacity < 1 would be the backdrop root of its own ::before/::after, and the glass
+   would show a flat fill for the length of the animation before snapping to glass. */
+body .cc-glass::before,
+body .cc-glass::after,
+body .cc-glass > * {
+  animation: cc-tile-fade-in 0.42s cubic-bezier(0.2, 0.9, 0.24, 1) backwards;
+  animation-delay: calc(min(var(--cc-i, 0) * 26ms, 260ms) + var(--cc-page-i, 0) * 60ms);
 }
-/* A soft sheen from the top-left, under the content. */
-body .cc-glass::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  background: radial-gradient(130% 95% at 16% -12%, var(--cc-sheen), transparent 58%);
-}
-body .cc-glass:hover { background-color: var(--cc-glass-hover); }
+/* In daylight the veil is already near-white; lifting the page under it only washes it out. */
+:root[data-theme="light"] body .cc-glass { --lg-bright: 1.05; }
 body .cc-glass:active { transform: scale(0.965); }
 body .cc-glass:focus-visible { outline: 2px solid var(--cc-accent); outline-offset: 3px; }
-/* The current page: the reference's "on" tiles are a flat, darker fill. */
-body .cc-glass.cc-on { background-color: var(--cc-solid); }
-body .cc-glass.cc-round.cc-on { background-color: var(--cc-accent); color: #fff; }
+/* The current page: the reference's "on" tiles are a flat, darker fill. Stated as the veil
+   token, not as a ::before background, so it holds whichever stylesheet the bundle puts last. */
+body .cc-glass.cc-on { --lg-veil: var(--cc-solid); --lg-veil-press: var(--cc-solid); }
+body .cc-glass.cc-round.cc-on { --lg-veil: var(--cc-accent); --lg-veil-press: var(--cc-accent); color: #fff; }
 body .cc-glass.cc-quiet { color: var(--cc-text-dim); }
 
 /* ── tile shapes ──────────────────────────────────────────────────────────────────────── */
@@ -438,8 +427,8 @@ body .cc-tall {
   border-radius: 999px;
   overflow: hidden;
   /* Its own track colour, not the tile fill: in light mode both were near-white and the level
-     could not be read at all. */
-  background-color: var(--cc-track);
+     could not be read at all. Set as the glass's veil, which is what paints the body now. */
+  --lg-veil: var(--cc-track);
   display: block;
   padding: 0;
 }
@@ -488,11 +477,20 @@ body .cc-tall-badge {
    within ~300ms of the first whatever the count.
 
    `backwards` fill matters: without it each tile paints at full size for the frame before its
-   delay elapses, which is the flash this is meant to avoid. Opacity here is safe — it is on the
-   tile itself, never on an ancestor of one, which is what would break the blur. */
+   delay elapses, which is the flash this is meant to avoid.
+
+   The motion is split in two, with one timing. The tile moves (`cc-tile-in`, transform only);
+   its glass layers and its contents fade (`cc-tile-fade-in`). Fading the tile itself would make
+   it, for 0.42s, the backdrop root of its own ::before/::after — the liquid glass would show a
+   flat veil and then snap to glass as the fade ended. Opacity on the layers themselves is safe:
+   an element's own opacity never cuts it off from what is behind it. */
 @keyframes cc-tile-in {
-  from { opacity: 0; transform: scale(0.88) translateY(10px); }
-  to { opacity: 1; transform: none; }
+  from { transform: scale(0.88) translateY(10px); }
+  to { transform: none; }
+}
+@keyframes cc-tile-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 /* ── leaving ──────────────────────────────────────────────────────────────────────────────
@@ -510,13 +508,27 @@ body .cc-tall-badge {
    finished inside the shell's own 0.28s exit or AnimatePresence unmounts the tree mid-animation.
    `forwards` holds the last frame so nothing snaps back to full size for the final frame. */
 @keyframes cc-tile-out {
-  from { opacity: 1; transform: none; }
-  to { opacity: 0; transform: scale(0.94) translateY(4px); }
+  from { transform: none; }
+  to { transform: scale(0.94) translateY(4px); }
 }
+@keyframes cc-tile-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+/* Same split as the arrival: the tile moves, its layers and contents fade. */
 body .cc-shell[data-leaving='true'] .cc-glass,
 body .cc-panel[data-leaving='true'] .cc-glass {
   --cc-exit-span: min(var(--cc-count, 10) * 14ms, 98ms);
   animation: cc-tile-out 0.16s cubic-bezier(0.4, 0, 0.9, 1) forwards;
+  animation-delay: calc(var(--cc-exit-span) - min(var(--cc-i, 0) * 14ms, 98ms));
+}
+body .cc-shell[data-leaving='true'] .cc-glass::before,
+body .cc-shell[data-leaving='true'] .cc-glass::after,
+body .cc-shell[data-leaving='true'] .cc-glass > *,
+body .cc-panel[data-leaving='true'] .cc-glass::before,
+body .cc-panel[data-leaving='true'] .cc-glass::after,
+body .cc-panel[data-leaving='true'] .cc-glass > * {
+  animation: cc-tile-fade-out 0.16s cubic-bezier(0.4, 0, 0.9, 1) forwards;
   animation-delay: calc(var(--cc-exit-span) - min(var(--cc-i, 0) * 14ms, 98ms));
 }
 
@@ -524,8 +536,17 @@ body .cc-panel[data-leaving='true'] .cc-glass {
    distance, but motion/react reads the same preference and shortens that to nothing. */
 @media (prefers-reduced-motion: reduce) {
   body .cc-glass,
+  body .cc-glass::before,
+  body .cc-glass::after,
+  body .cc-glass > *,
   body .cc-shell[data-leaving='true'] .cc-glass,
-  body .cc-panel[data-leaving='true'] .cc-glass {
+  body .cc-shell[data-leaving='true'] .cc-glass::before,
+  body .cc-shell[data-leaving='true'] .cc-glass::after,
+  body .cc-shell[data-leaving='true'] .cc-glass > *,
+  body .cc-panel[data-leaving='true'] .cc-glass,
+  body .cc-panel[data-leaving='true'] .cc-glass::before,
+  body .cc-panel[data-leaving='true'] .cc-glass::after,
+  body .cc-panel[data-leaving='true'] .cc-glass > * {
     animation: none;
   }
   body .cc-glass,

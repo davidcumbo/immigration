@@ -394,7 +394,7 @@ export function ShortPlayer({
           className="absolute left-1/2 top-1/2 flex h-24 w-24 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
         >
           {paused && (
-            <span className="flex h-16 w-16 items-center justify-center rounded-full border border-white/25 bg-white/10 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.35)] backdrop-blur-xl">
+            <span className="ui-liquid ui-liquid--dark flex h-16 w-16 items-center justify-center rounded-full">
               <Play size={28} className="translate-x-0.5 text-white" fill="currentColor" />
             </span>
           )}

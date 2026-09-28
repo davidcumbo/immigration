@@ -744,20 +744,20 @@ export function ShortCard({
       </div>
 
       {/* The comment bar: full width at the very bottom, the way the reference screenshot
-          has it. Liquid glass — a translucent white fill with the video blurred through it
-          and a hairline lit rim — and deliberately NO dark outline, so nothing frames it
-          against the video. The count lives inside the field, at its right end, rather
-          than on a separate control. It opens the same comment sheet the rail used to. */}
+          has it. The platform's liquid glass (`ui-liquid`, surface.css) in its dark cut, so
+          it is the owner's iOS 26 material over the video in either theme — and deliberately
+          NO dark outline, so nothing frames it against the video. The count lives inside the
+          field, at its right end, rather than on a separate control. It opens the same
+          comment sheet the rail used to. */}
       <button
         type="button"
         onClick={() => setComments(true)}
         aria-label={`Comentários (${short.comments_count})`}
         className={cn(
           'absolute inset-x-0 z-20 mx-3 flex items-center gap-2 rounded-full px-4 py-2.5',
-          'border border-white/25 bg-white/10 backdrop-blur-xl',
-          'shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.35)]',
-          'transition-colors hover:bg-white/20 active:bg-white/25',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
+          // The transparent 1px border keeps the 34px the bar (and the tab bar copying it)
+          // has always measured; `--lg-bw` lets the glass reach over it to the true edge.
+          'ui-liquid ui-liquid--dark border border-transparent [--lg-bw:1px]',
           // Low, close to the screen edge: only the safe-area inset and a hair of margin
           // under it, so the field sits almost flush at the bottom as in the reference.
           'md:bottom-[calc(0.25rem+env(safe-area-inset-bottom))]',

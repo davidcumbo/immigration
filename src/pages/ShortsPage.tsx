@@ -130,12 +130,13 @@ export function ShortsPage() {
           more — it is a full-bleed video canvas — so this floating control is the only
           thing standing between a viewer and the browser's own back gesture, which a
           standalone iOS PWA does not have. Same liquid-glass material as the comment
-          pill on the card, so the two overlay controls read as one system. */}
+          pill on the card (`ui-liquid`, surface.css), so the overlay controls read as one
+          system. */}
       <button
         type="button"
         onClick={() => navigate(-1)}
         aria-label="Voltar"
-        className="absolute left-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-30 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.35),0_2px_8px_rgba(0,0,0,0.28)] backdrop-blur-xl transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+        className="ui-liquid ui-liquid--dark absolute left-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-30 flex h-9 w-9 items-center justify-center rounded-full text-white"
       >
         <ArrowLeft size={18} strokeWidth={2.6} />
       </button>
@@ -145,7 +146,7 @@ export function ShortsPage() {
           type="button"
           onClick={() => setComposing(true)}
           aria-label="Publicar um Short"
-          className="absolute right-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-30 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.35),0_2px_8px_rgba(0,0,0,0.28)] backdrop-blur-xl transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+          className="ui-liquid ui-liquid--dark absolute right-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-30 flex h-9 w-9 items-center justify-center rounded-full text-white"
         >
           <Plus size={17} strokeWidth={2.8} />
         </button>
