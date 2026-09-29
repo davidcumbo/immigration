@@ -459,6 +459,28 @@ body .ui-page :where(.grid, .flex) > * { min-width: 0; }
 body .ui-card > :where(.ui-field, .ui-row) + :where(.ui-field, .ui-row) {
   border-top: 1px solid var(--color-border);
 }
+/* A row that leads with a picture — a product, a group, a booking, a review: the picture, the
+   words, then the row's own control. Same padding and hairline as `.ui-row`, so a list inside a
+   card is rows, never little boxes. */
+.ui-row.ui-row--media { grid-template-columns: auto minmax(0, 1fr) auto; }
+.ui-row-thumb {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  color: var(--color-muted-foreground);
+  background: var(--color-surface-2);
+  font-size: 15px;
+  font-weight: 700;
+}
+.ui-row-thumb > img { width: 100%; height: 100%; object-fit: cover; }
+/* A person: the round picture. A modifier, not `rounded-full` — this file is unlayered, so a
+   Tailwind radius utility beside `.ui-row-thumb` would be dead (the layering trap). */
+.ui-row-thumb.ui-row-thumb--round { border-radius: 999px; }
+/* A row that is only a card's closing actions: full-width pills, stacked. */
+.ui-row.ui-row--actions { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 /* index.css paints every input with `background-color: var(--color-input) !important`,
    so a field is always a visible box — it gets the card's own radius and real inner
    padding rather than text sitting against its edge. */
@@ -750,6 +772,12 @@ body :is(.ui-liquid, .ui-glass-float.ui-glass-float--liquid)::after {
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
+/* A card can be liquid too (the profiles' tab cards): the same trade as the liquid bar — its
+   1px border becomes 1px of padding, so the contour sits on the true edge and the box keeps
+   its size. A padded card and the empty state keep their own inset plus that pixel. */
+body .ui-card.ui-liquid { border-width: 0; padding: 1px; }
+body .ui-card.ui-card--padded.ui-liquid { padding: 15px; }
+body .ui-card.ui-empty.ui-liquid { padding: 41px 21px; }
 body .ui-glass-float.ui-glass-float--liquid.border-accent::after {
   background: #1d9bf0;
   -webkit-backdrop-filter: none;

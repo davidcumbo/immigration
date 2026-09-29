@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, Shield, MoreHorizontal, Copy, Check, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe, BarChart3 } from 'lucide-react';
+import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, Shield, MoreHorizontal, Copy, Check, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe, BarChart3, ChevronRight } from 'lucide-react';
+import { UiSectionLabel, UiEmptyState } from '../components/ui/Surface';
 import { ContactProfileHeader, ContactProfileAction } from '../components/ContactProfileHeader';
 import { Avatar } from '../components/Avatar';
 import { motion, AnimatePresence } from 'motion/react';
@@ -963,6 +964,84 @@ export function ProfilePage() {
     </>
   );
 
+  // The "Sobre" TAB's card, in the reference format (/profile/edit): one field per row, label
+  // on the left, value on the right, a hairline between rows, the actions as full-width pills
+  // closing the card. Same content and conditions as `aboutInfoRows` above, which the desktop
+  // sidebar keeps exactly as it was — the owner asked for the tab cards only.
+  const aboutFieldRows = (
+    <>
+      {profile.bio && (
+        <div className="ui-field">
+          <span className="ui-field-label ui-field-label--inline">{t('bio')}</span>
+          <p className="ui-row-title whitespace-pre-line">{profile.bio}</p>
+        </div>
+      )}
+      {profile.profession && (
+        <div className="ui-field">
+          <span className="ui-field-label ui-field-label--inline">{t('profession')}</span>
+          <p className="ui-row-title">{profile.profession}</p>
+        </div>
+      )}
+      {(profile.current_city || profile.country) && (
+        <div className="ui-field">
+          <span className="ui-field-label ui-field-label--inline">{t('currentLocationLabel')}</span>
+          <p className="ui-row-title">{[profile.current_city, profile.country].filter(Boolean).join(', ')}</p>
+        </div>
+      )}
+      {(profile.origin_city || profile.origin_country) && (
+        <div className="ui-field">
+          <span className="ui-field-label ui-field-label--inline">{t('placeOfOrigin')}</span>
+          <p className="ui-row-title">{[profile.origin_city, profile.origin_country].filter(Boolean).join(', ')}</p>
+        </div>
+      )}
+      {profile.spoken_languages?.length > 0 && (
+        <div className="ui-field">
+          <span className="ui-field-label ui-field-label--inline">{t('spokenLanguages')}</span>
+          {/* Stored as display-ready strings — never through t(). */}
+          <div className="ui-chips">
+            {profile.spoken_languages.map((lang: string) => <span key={lang} className="ui-chip ui-chip--sm">{lang}</span>)}
+          </div>
+        </div>
+      )}
+      {profile.interests?.length > 0 && (
+        <div className="ui-field">
+          <span className="ui-field-label ui-field-label--inline">{t('areaOfInterest')}</span>
+          {/* Stored as i18n keys — always through t(). */}
+          <div className="ui-chips">
+            {profile.interests.map((key: string) => <span key={key} className="ui-chip ui-chip--sm ui-chip--accent">{t(key) || key}</span>)}
+          </div>
+        </div>
+      )}
+      {!hasAboutInfo && (
+        <div className="ui-row">
+          <p className="ui-row-desc">{t('nadaParaMostrar') || 'Nada para mostrar aqui ainda...'}</p>
+        </div>
+      )}
+      <div className="ui-field">
+        <span className="ui-field-label ui-field-label--inline">{t('joinedIn')}</span>
+        <p className="ui-row-title">{new Date(profile.created_at).toLocaleDateString()}</p>
+      </div>
+      {isOwnProfile && (
+        <div className="ui-row ui-row--actions">
+          {businessProfile ? (
+            <>
+              <button type="button" onClick={() => navigate('/dashboard')} className="ui-pill ui-pill--primary ui-pill--keep-label w-full">
+                {t('specialistDashboard')}
+              </button>
+              <button type="button" onClick={() => navigate(`/specialists/${businessProfile.id}`)} className="ui-pill ui-pill--keep-label w-full">
+                {t('viewBusinessProfile')}
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => navigate('/register-business')} className="ui-pill ui-pill--primary ui-pill--keep-label w-full">
+              {t('becomeSpecialist')}
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+
   const getSavedItemPresentation = (saved: any) => {
     const displayText = (value: unknown): string => (
       typeof value === 'string' || typeof value === 'number'
@@ -1228,6 +1307,97 @@ export function ProfilePage() {
     </>
   );
 
+  // The same three cards for the "Sobre" TAB (below lg), in the reference format: each one
+  // introduced by its section label, its items as rows of one card (a picture, the words, a
+  // chevron) instead of little boxes, its "see all" as the card's last row. The desktop aside
+  // keeps `sidebarCards` above, unchanged.
+  const tabSidebarCards = (
+    <>
+      <UiSectionLabel>{t('mercadoAfro') || 'Mercado de Emigrantes'}</UiSectionLabel>
+      <section className="ui-card ui-liquid">
+        {!marketItems || marketItems.length === 0 ? (
+          <div className="ui-row">
+            <p className="ui-row-desc">{t('noItemsAvailable') || 'Sem itens disponíveis'}</p>
+          </div>
+        ) : (
+          marketItems.map((item: any) => (
+            <Link key={item.id} to="/market" className="ui-row ui-row--media">
+              <span className="ui-row-thumb">
+                <img src={item.image} alt={item.name} referrerPolicy="no-referrer" />
+              </span>
+              <span className="min-w-0">
+                <span className="ui-row-title block truncate">{item.name}</span>
+                <span className="ui-row-desc block"><CoinAmount value={item.price} decimals={1} /></span>
+              </span>
+              <ChevronRight size={18} className="text-muted-foreground" aria-hidden="true" />
+            </Link>
+          ))
+        )}
+        <Link to="/market" className="ui-row">
+          <span className="ui-row-title">{t('verGanhos') || 'Ver Ganhos'}</span>
+          <ChevronRight size={18} className="text-muted-foreground" aria-hidden="true" />
+        </Link>
+      </section>
+
+      <UiSectionLabel>{t('myGroups')}</UiSectionLabel>
+      <section className="ui-card ui-liquid">
+        {!userJoinedGroups || userJoinedGroups.length === 0 ? (
+          <div className="ui-row">
+            <p className="ui-row-desc">{t('noGroupFound')}</p>
+          </div>
+        ) : (
+          userJoinedGroups.map((group: any) => (
+            <Link key={group.id} to={`/chat-group/${group.id}`} className="ui-row ui-row--media">
+              <span className="ui-row-thumb">{group.flag ? group.flag : group.name?.charAt(0).toUpperCase()}</span>
+              <span className="min-w-0">
+                <span className="ui-row-title block truncate">r/{group.name?.replace(/\s+/g, '')}</span>
+                <span className="ui-row-desc block">{t('activeCommunity')}</span>
+              </span>
+              <ChevronRight size={18} className="text-muted-foreground" aria-hidden="true" />
+            </Link>
+          ))
+        )}
+        <Link to="/my-groups" className="ui-row">
+          <span className="ui-row-title">{t('viewAllPlural')}</span>
+          <ChevronRight size={18} className="text-muted-foreground" aria-hidden="true" />
+        </Link>
+      </section>
+
+      <UiSectionLabel>{t('services')}</UiSectionLabel>
+      <section className="ui-card ui-liquid">
+        {!userBookings || userBookings.length === 0 ? (
+          <div className="ui-row">
+            <p className="ui-row-desc">{t('noServiceHired')}</p>
+          </div>
+        ) : (
+          userBookings.slice(0, 5).map((booking: any) => (
+            <div key={booking.id} className="ui-row ui-row--media">
+              <span className="ui-row-thumb">
+                <img
+                  src={booking.business?.logo_url || 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?q=80&w=150'}
+                  alt={booking.business?.business_name}
+                />
+              </span>
+              <span className="min-w-0">
+                <span className="ui-row-title block truncate">{booking.service?.title}</span>
+                <span className="ui-row-desc block truncate">{booking.business?.business_name}</span>
+              </span>
+              <span className="ui-chip ui-chip--sm ui-chip--accent">
+                {booking.status === 'approved' ? t('confirmed') : booking.status === 'rejected' ? t('rejected') : t('pending')}
+              </span>
+            </div>
+          ))
+        )}
+        {userBookings.length > 0 && (
+          <Link to="/services" className="ui-row">
+            <span className="ui-row-title">{t('viewAllPlural')}</span>
+            <ChevronRight size={18} className="text-muted-foreground" aria-hidden="true" />
+          </Link>
+        )}
+      </section>
+    </>
+  );
+
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
@@ -1455,22 +1625,13 @@ export function ProfilePage() {
                   </div>
                 )}
                 {activeTab === 'about' && (
-                  <div className="space-y-4">
-                    <div className="bg-surface border border-border rounded-sm overflow-hidden">
-                      <div className="p-4 border-b border-border">
-                        <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                          <User size={14} className="text-accent" /> {t('about') || 'Sobre'}
-                        </h3>
-                      </div>
-                      <div className="p-4 space-y-4">
-                        {aboutInfoRows}
-                      </div>
-                    </div>
+                  <div className="contact-profile-tab-cards">
+                    {/* The reference format (/profile/edit): label, card, label, card. */}
+                    <UiSectionLabel>{t('about') || 'Sobre'}</UiSectionLabel>
+                    <section className="ui-card ui-liquid">{aboutFieldRows}</section>
                     {/* The sidebar is desktop-only (same as the specialist page), so
-                        its cards ride along here below lg. The About card above now
-                        carries the join date and specialistCta itself — they used to
-                        live in a second "Sobre o cidadão" card down here. */}
-                    {sidebarCards}
+                        its cards ride along here below lg, in the same format. */}
+                    {tabSidebarCards}
                   </div>
                 )}
                 {activeTab === 'reposts' && (
@@ -1495,22 +1656,19 @@ export function ProfilePage() {
                 {activeTab === 'journey' && (
                   <div className="space-y-6">
                     {isOwnProfile && (
-                      <div className="rounded-sm border border-border bg-surface p-5 sm:p-6">
-                        <h3 className="m-0 text-base font-bold text-foreground">
-                          {t('journeyWithPanfilo')}
-                        </h3>
-                        <p className="m-0 mt-2 max-w-2xl text-xs font-medium leading-relaxed text-muted-foreground sm:text-sm">
-                          {t('journeyPanfiloDescription')}
-                        </p>
-
-                        <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                          <button type="button" onClick={() => navigate('/my-journey')} className="w-full rounded-sm border border-cta bg-cta px-4 py-2.5 text-xs font-black text-cta-foreground transition-colors hover:bg-cta-hover">
-                            {t('manageJourney')}
-                          </button>
-                          <button type="button" onClick={() => navigate('/process')} className="w-full rounded-sm border border-border bg-background px-4 py-2.5 text-xs font-bold text-foreground transition-colors hover:bg-surface-2">
-                            {t('viewGuide')}
-                          </button>
-                        </div>
+                      <div className="contact-profile-tab-cards">
+                        <UiSectionLabel>{t('journeyWithPanfilo')}</UiSectionLabel>
+                        <section className="ui-card ui-card--padded ui-card--flush ui-liquid">
+                          <p className="ui-row-desc">{t('journeyPanfiloDescription')}</p>
+                          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <button type="button" onClick={() => navigate('/my-journey')} className="ui-pill ui-pill--primary ui-pill--keep-label w-full">
+                              {t('manageJourney')}
+                            </button>
+                            <button type="button" onClick={() => navigate('/process')} className="ui-pill ui-pill--keep-label w-full">
+                              {t('viewGuide')}
+                            </button>
+                          </div>
+                        </section>
                       </div>
                     )}
                     {/* Journeys List */}
@@ -1540,55 +1698,53 @@ export function ProfilePage() {
                           ))}
                         </div>
                       ) : (
-                        <div className="text-center py-16 bg-surface border border-border rounded-sm text-muted-foreground text-xs">
-                          {isOwnProfile 
-                            ? 'Ainda não publicou nenhuma teia interativa ou experiência.' 
+                        <UiEmptyState
+                          className="ui-card--flush ui-liquid"
+                          icon={<Compass size={26} />}
+                          title={isOwnProfile
+                            ? 'Ainda não publicou nenhuma teia interativa ou experiência.'
                             : 'Este usuário ainda não publicou nenhuma teia interativa ou experiência.'}
-                        </div>
+                        />
                       )}
                     </div>
                   </div>
                 )}
                 {activeTab === 'reservations' && isOwnProfile && (
                   <div>
+                    {/* The reference format: one card, one row per booking, a hairline
+                        between rows; the empty state is the reference's own. */}
                     {loadingBookings ? (
-                      <div className="overflow-hidden rounded-sm border border-border bg-surface">
-                        <Skeleton className="h-20 w-full rounded-none" />
-                        <Skeleton className="h-20 w-full rounded-none border-t border-border" />
-                      </div>
+                      <section className="ui-card ui-card--flush ui-liquid">
+                        <Skeleton className="h-[70px] w-full rounded-none" />
+                        <Skeleton className="h-[70px] w-full rounded-none border-t border-border" />
+                      </section>
                     ) : userBookings.length === 0 ? (
-                      <div className="rounded-sm border border-border bg-surface py-16 text-center text-sm text-muted-foreground">
-                        {t('noReservationsYet')}
-                      </div>
+                      <UiEmptyState className="ui-card--flush ui-liquid" icon={<Ticket size={26} />} title={t('noReservationsYet')} />
                     ) : (
-                      <div className="overflow-hidden rounded-sm border border-border bg-surface">
+                      <section className="ui-card ui-card--flush ui-liquid">
                         {userBookings.map((booking: any) => (
-                          <div key={booking.id} className="group flex items-center gap-3 border-b border-border px-3 py-3 last:border-b-0 sm:px-4">
-                            <div className="h-12 w-12 shrink-0 overflow-hidden rounded-sm bg-surface-2 sm:h-14 sm:w-14">
+                          <div key={booking.id} className="ui-row ui-row--media">
+                            <span className="ui-row-thumb">
                               <Avatar src={booking.business?.logo_url} className="h-full w-full object-cover" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="ui-row-title truncate">{booking.business?.business_name}</p>
+                              <p className="ui-row-desc truncate">{booking.service?.title}</p>
+                              <p className="ui-row-desc">
+                                {booking.status === 'approved' ? t('confirmed') : booking.status === 'rejected' ? t('rejected') : t('pending')}
+                                {' · '}{String(booking.booking_date || '').split('-').reverse().join('/')}
+                                {' · '}{String(booking.booking_time || '').slice(0, 5)}
+                              </p>
                             </div>
-                            <div className="min-w-0 flex-1">
-                              <h4 className="truncate text-sm font-bold leading-tight text-foreground">{booking.business?.business_name}</h4>
-                              <p className="mt-0.5 truncate text-xs font-semibold text-muted-foreground">{booking.service?.title}</p>
-                              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-muted-foreground sm:text-[11px]">
-                                <span className="font-bold text-accent">
-                                  {booking.status === 'approved' ? t('confirmed') : booking.status === 'rejected' ? t('rejected') : t('pending')}
-                                </span>
-                                <span aria-hidden="true">·</span>
-                                <span>{String(booking.booking_date || '').split('-').reverse().join('/')}</span>
-                                <span aria-hidden="true">·</span>
-                                <span>{String(booking.booking_time || '').slice(0, 5)}</span>
-                              </div>
-                            </div>
-                            <div className="flex shrink-0 items-center gap-1.5">
+                            <div className="flex shrink-0 items-center gap-2">
                               {booking.status === 'approved' && (
                                 <Link
                                   to={`/messages?type=user&id=${booking.business?.owner_id}`}
                                   title={t('messageBusiness')}
-                                  className="inline-flex h-8 items-center justify-center gap-1.5 rounded-sm bg-surface-2 px-2.5 text-[11px] font-bold text-foreground transition-colors hover:bg-border"
+                                  aria-label={t('messageBusiness')}
+                                  className="ui-control ui-control--liquid"
                                 >
-                                  <MessageCircle size={14} />
-                                  <span className="hidden sm:inline">{t('messageBusiness')}</span>
+                                  <MessageCircle size={16} />
                                 </Link>
                               )}
                               <button
@@ -1596,54 +1752,50 @@ export function ProfilePage() {
                                 onClick={() => handleDeleteBooking(booking.id)}
                                 disabled={deleteBookingMutation.isPending}
                                 title={t('deleteBooking')}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-surface-2 hover:text-accent disabled:opacity-50"
+                                aria-label={t('deleteBooking')}
+                                className="ui-control ui-control--liquid"
                               >
-                                <Trash2 size={15} />
-                                <span className="sr-only">{t('deleteBooking')}</span>
+                                <Trash2 size={16} />
                               </button>
                             </div>
                           </div>
                         ))}
-                      </div>
+                      </section>
                     )}
                   </div>
                 )}
                 {activeTab === 'saved' && isOwnProfile && (
                   <div>
                     {loadingSaved ? (
-                      <div className="overflow-hidden rounded-sm border border-border bg-surface">
-                        <Skeleton className="h-20 w-full rounded-none" />
-                        <Skeleton className="h-20 w-full rounded-none border-t border-border" />
-                      </div>
+                      <section className="ui-card ui-card--flush ui-liquid">
+                        <Skeleton className="h-[70px] w-full rounded-none" />
+                        <Skeleton className="h-[70px] w-full rounded-none border-t border-border" />
+                      </section>
                     ) : savedItems?.length === 0 ? (
-                      <div className="rounded-sm border border-border bg-surface py-16 text-center text-sm text-muted-foreground">
-                        {t('noSavedItems')}
-                      </div>
+                      <UiEmptyState className="ui-card--flush ui-liquid" icon={<Bookmark size={26} />} title={t('noSavedItems')} />
                     ) : (
-                      <div className="overflow-hidden rounded-sm border border-border bg-surface">
+                      <section className="ui-card ui-card--flush ui-liquid">
                         {savedItems?.map((saved: any) => {
                           const details = getSavedItemPresentation(saved);
 
                           return (
-                            <div key={saved.id} className="group flex items-center gap-3 border-b border-border px-3 py-3 last:border-b-0 sm:px-4">
-                              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface-2 text-muted-foreground sm:h-14 sm:w-14">
+                            <div key={saved.id} className="ui-row ui-row--media">
+                              <span className="ui-row-thumb">
                                 {details.image ? (
-                                  <img src={details.image} alt="" className="h-full w-full object-cover" loading="lazy" referrerPolicy="no-referrer" />
+                                  <img src={details.image} alt="" loading="lazy" referrerPolicy="no-referrer" />
                                 ) : (
                                   <Bookmark size={18} />
                                 )}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="ui-row-title truncate">{details.title}</p>
+                                <p className="ui-row-desc truncate">{details.type}</p>
                               </div>
-                              <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-bold text-foreground">{details.title}</p>
-                                <p className="mt-1 truncate text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-                                  {details.type}
-                                </p>
-                              </div>
-                              <div className="flex shrink-0 items-center gap-1.5">
+                              <div className="flex shrink-0 items-center gap-2">
                                 <button
                                   type="button"
                                   onClick={() => setSelectedSavedItem(saved)}
-                                  className="rounded-sm bg-surface-2 px-2.5 py-2 text-[11px] font-bold text-foreground transition-colors hover:bg-border"
+                                  className="ui-chip"
                                 >
                                   {t('viewDetails')}
                                 </button>
@@ -1654,16 +1806,16 @@ export function ProfilePage() {
                                     if (!error) queryClient.invalidateQueries({ queryKey: queryKeys.profiles.saved(effectiveId) });
                                   }}
                                   title={t('delete') || 'Remover'}
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-surface-2 hover:text-accent"
+                                  aria-label={t('delete') || 'Remover'}
+                                  className="ui-control ui-control--liquid"
                                 >
-                                  <Trash2 size={15} />
-                                  <span className="sr-only">{t('delete') || 'Remover'}</span>
+                                  <Trash2 size={16} />
                                 </button>
                               </div>
                             </div>
                           );
                         })}
-                      </div>
+                      </section>
                     )}
                   </div>
                 )}

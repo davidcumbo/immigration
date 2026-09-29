@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { MapPin, Briefcase, Star, CheckCircle2, MessageSquare, Calendar, MoreHorizontal, Grid, FileText, StarHalf, X, Clock, DollarSign, Check, PlusCircle, Send, Image as ImageIcon, Loader2, User, Trash2, Shield, Mail, Phone, Bookmark, Share2, Bell, CheckCircle, AlertCircle, AlertTriangle, Edit3, Globe, Zap, Package, Copy, Video, Search, LayoutDashboard, Settings as LucideSettings, Plus, Clapperboard, Megaphone, BarChart3 } from 'lucide-react';
 import { ContactProfileHeader, ContactProfileAction } from './ContactProfileHeader';
-import { UiField } from './ui/Surface';
+import { UiField, UiEmptyState } from './ui/Surface';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, extractYouTubeUrl } from '../lib/utils';
@@ -1571,38 +1571,39 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             )}
 
             {activeTab === 'services' && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              // The reference format (/profile/edit): the service's name and description as a
+              // row, its duration and price as field rows (label left, value right), the action
+              // closing the card — hairlines between rows, 14px between cards.
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-[14px]">
                 {profile.services.map((service) => (
-                  <div key={service.id} className="ui-card ui-card--flush ui-card--padded flex flex-col justify-between hover:border-accent/40 transition-all group">
-                    <div className="mb-4">
-                      <p className="ui-row-title">{service.title}</p>
-                      <p className="text-sm text-foreground line-clamp-2 mb-4 font-medium">"{service.description}"</p>
-                      <div className="flex flex-wrap gap-2">
-                        <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground/50 bg-surface-2 px-2 py-1 rounded-sm">
-                          <Clock size={12} /> {service.duration}
-                        </div>
-                        <div className="flex items-center gap-1.5 text-sm font-semibold text-accent bg-accent/10 px-2 py-1 rounded-sm">
-                          <DollarSign size={12} /> {service.price} {service.currency || 'USD'}
-                        </div>
+                  <section key={service.id} className="ui-card ui-card--flush ui-liquid">
+                    <div className="ui-row">
+                      <div className="min-w-0">
+                        <p className="ui-row-title">{service.title}</p>
+                        {service.description && <p className="ui-row-desc line-clamp-2">{service.description}</p>}
                       </div>
                     </div>
-                    {isOwner ? (
-                      <button 
-                        onClick={() => handleDeleteService(service.id)}
-                        className="ui-pill w-full"
-                      >
-                        {t('deleteService')}
-                      </button>
-                    ) : (
-                      <button 
-                        onClick={() => handleBookClick(service.id)}
-                        className="w-full py-3 bg-cta text-cta-foreground font-bold rounded-sm hover:bg-cta-hover transition-all flex items-center justify-center gap-2 text-sm tracking-[0.2em] active:scale-95 border border-cta"
-                      >
-                        <Calendar size={14} className="shrink-0" />
-                        <span className="hidden md:inline">{t('bookNow')}</span>
-                      </button>
-                    )}
-                  </div>
+                    <div className="ui-field">
+                      <span className="ui-field-label ui-field-label--inline">{t('duration') || 'Duração'}</span>
+                      <p className="ui-row-title">{service.duration}</p>
+                    </div>
+                    <div className="ui-field">
+                      <span className="ui-field-label ui-field-label--inline">{t('price') || 'Preço'}</span>
+                      <p className="ui-row-title">{service.price} {service.currency || 'USD'}</p>
+                    </div>
+                    <div className="ui-row ui-row--actions">
+                      {isOwner ? (
+                        <button type="button" onClick={() => handleDeleteService(service.id)} className="ui-pill ui-pill--keep-label w-full">
+                          {t('deleteService')}
+                        </button>
+                      ) : (
+                        <button type="button" onClick={() => handleBookClick(service.id)} className="ui-pill ui-pill--primary ui-pill--keep-label w-full">
+                          <Calendar size={16} className="shrink-0" />
+                          <span className="ui-pill-label">{t('bookNow')}</span>
+                        </button>
+                      )}
+                    </div>
+                  </section>
                 ))}
               </div>
             )}
@@ -1630,24 +1631,25 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               </div>
             )}
               {activeTab === 'menu' && !interactiveMenu && (
-              <div id="empty-menu-message" className="ui-card ui-card--flush py-20 text-center px-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                <AlertCircle className="text-accent mx-auto mb-6" size={40} />
-                <h3 className="ui-section-label">{t('noMenuAvailable')}</h3>
-                <p className="text-muted-foreground max-w-md mx-auto font-medium">"{t('noMenuContactInfo')}"</p>
-                <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
-                  <button 
-                    onClick={() => setActiveTab('services')}
-                    className="ui-pill ui-pill--keep-label"
-                  >
-                    {t('viewServices')}
-                  </button>
-                  <button 
-                    onClick={() => setShowContactModal(true)}
-                    className="ui-pill ui-pill--primary ui-pill--keep-label"
-                  >
-                    {t('contact')}
-                  </button>
-                </div>
+              // The reference's own empty state. The id stays on a wrapper: the menu scroll above
+              // looks this element up by it.
+              <div id="empty-menu-message" className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <UiEmptyState
+                  className="ui-card--flush ui-liquid"
+                  icon={<AlertCircle size={26} />}
+                  title={t('noMenuAvailable')}
+                  desc={t('noMenuContactInfo')}
+                  action={
+                    <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                      <button type="button" onClick={() => setActiveTab('services')} className="ui-pill ui-pill--keep-label">
+                        {t('viewServices')}
+                      </button>
+                      <button type="button" onClick={() => setShowContactModal(true)} className="ui-pill ui-pill--primary ui-pill--keep-label">
+                        {t('contact')}
+                      </button>
+                    </div>
+                  }
+                />
               </div>
             )}
 
@@ -1665,90 +1667,82 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   {bookings.filter(b => b.status === 'pending').length > 0 && (
                     <div className="space-y-3">
                       <p className="text-sm font-semibold text-accent tracking-[0.2em] ml-1 mb-2">{t('pendingRequests')}</p>
-                      {bookings.filter(b => b.status === 'pending').map((booking) => (
-                        <div key={booking.id} className="ui-card ui-card--flush ui-card--padded flex flex-col md:flex-row md:items-center justify-between gap-4">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-full overflow-hidden bg-surface-2 border border-border">
+                      {/* The reference format: one card, a row per request, a hairline between. */}
+                      <section className="ui-card ui-card--flush ui-liquid">
+                        {bookings.filter(b => b.status === 'pending').map((booking) => (
+                          <div key={booking.id} className="ui-row ui-row--media">
+                            <span className="ui-row-thumb ui-row-thumb--round">
                               <Avatar src={booking.user?.avatar_url} className="w-full h-full" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="ui-row-title truncate">{booking.user?.full_name}</p>
+                              <p className="ui-row-desc">{booking.service?.title} • {booking.booking_date} {booking.booking_time}</p>
                             </div>
-                            <div className="text-left font-medium">
-                              <p className="text-sm font-semibold text-foreground tracking-tight">{booking.user?.full_name}</p>
-                              <p className="text-sm text-muted-foreground">{booking.service?.title} • {booking.booking_date} {booking.booking_time}</p>
+                            <div className="flex shrink-0 items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => openMessages(navigate, `/messages?type=user&id=${booking.user_id}&businessId=${profile.id}`)}
+                                title={t('message')}
+                                aria-label={t('message')}
+                                className="ui-control ui-control--liquid"
+                              >
+                                <MessageSquare size={16} />
+                              </button>
+                              <button type="button" onClick={() => updateBookingStatus(booking.id, 'approved')} className="ui-pill ui-pill--primary" title={t('approve')}>
+                                <Check size={16} /><span className="ui-pill-label">{t('approve')}</span>
+                              </button>
+                              <button type="button" onClick={() => updateBookingStatus(booking.id, 'rejected')} className="ui-pill" title={t('reject')}>
+                                <X size={16} /><span className="ui-pill-label">{t('reject')}</span>
+                              </button>
                             </div>
                           </div>
-                          <div className="flex items-center gap-2">
-                            <button 
-                              onClick={() => openMessages(navigate, `/messages?type=user&id=${booking.user_id}&businessId=${profile.id}`)}
-                              className="p-2 text-muted-foreground hover:text-foreground transition-colors"
-                              title={t('message')}
-                            >
-                              <MessageSquare size={16} />
-                            </button>
-                            <button 
-                              onClick={() => updateBookingStatus(booking.id, 'approved')}
-                              className="bg-cta text-cta-foreground px-4 py-2 rounded-sm text-sm font-bold hover:bg-cta-hover transition-all flex items-center gap-1.5 active:scale-95 border border-cta"
-                            >
-                              <Check size={14} /> {t('approve')}
-                            </button>
-                            <button 
-                              onClick={() => updateBookingStatus(booking.id, 'rejected')}
-                              className="bg-surface-2 text-muted-foreground px-4 py-2 rounded-sm text-sm font-semibold hover:bg-background hover:text-foreground transition-all flex items-center gap-1.5 active:scale-95"
-                            >
-                              <X size={14} /> {t('reject')}
-                            </button>
-                          </div>
-                        </div>
-                      ))}
+                        ))}
+                      </section>
                     </div>
                   )}
 
                   {bookings.filter(b => b.status === 'approved').length > 0 && (
                     <div className="space-y-3">
                       <p className="text-sm font-semibold text-accent tracking-[0.2em] ml-1 mb-2">{t('confirmedAppointments')}</p>
-                      {bookings.filter(b => b.status === 'approved').reverse().slice(0, 10).map((booking) => (
-                        <div key={booking.id} className="ui-card ui-card--flush ui-card--padded flex flex-col md:flex-row md:items-center justify-between gap-4 group">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-full overflow-hidden bg-surface-2 border border-border">
+                      <section className="ui-card ui-card--flush ui-liquid">
+                        {bookings.filter(b => b.status === 'approved').reverse().slice(0, 10).map((booking) => (
+                          <div key={booking.id} className="ui-row ui-row--media">
+                            <span className="ui-row-thumb ui-row-thumb--round">
                               <Avatar src={booking.user?.avatar_url} className="w-full h-full" />
-                            </div>
-                            <div className="text-left font-medium">
-                              <p className="text-sm font-semibold text-foreground tracking-tight">{booking.user?.full_name}</p>
-                              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                <span>{booking.service?.title}</span>
-                                <span className="w-1 h-1 bg-border rounded-full" />
-                                <span>{booking.booking_date} {booking.booking_time}</span>
-                              </div>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <button 
-                              onClick={() => openMessages(navigate, `/messages?type=user&id=${booking.user_id}&businessId=${profile.id}`)}
-                              className="p-2 text-muted-foreground hover:text-foreground transition-colors"
-                              title={t('message')}
-                            >
-                              <MessageSquare size={16} />
-                            </button>
-                            <span className="flex items-center gap-1.5 text-xs font-semibold text-accent bg-accent/10 px-2.5 py-1 rounded-sm border border-accent/20">
-                              <CheckCircle2 size={12} /> {t('confirmed')}
                             </span>
-                            <button 
-                              onClick={() => updateBookingStatus(booking.id, 'cancelled')}
-                              className="p-2 text-muted-foreground hover:text-accent transition-colors opacity-0 group-hover:opacity-100"
-                              title={t('cancel')}
-                            >
-                              <X size={16} />
-                            </button>
+                            <div className="min-w-0">
+                              <p className="ui-row-title truncate">{booking.user?.full_name}</p>
+                              <p className="ui-row-desc">{booking.service?.title} • {booking.booking_date} {booking.booking_time}</p>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-2">
+                              <span className="ui-chip ui-chip--sm ui-chip--accent"><CheckCircle2 size={12} /> {t('confirmed')}</span>
+                              <button
+                                type="button"
+                                onClick={() => openMessages(navigate, `/messages?type=user&id=${booking.user_id}&businessId=${profile.id}`)}
+                                title={t('message')}
+                                aria-label={t('message')}
+                                className="ui-control ui-control--liquid"
+                              >
+                                <MessageSquare size={16} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => updateBookingStatus(booking.id, 'cancelled')}
+                                title={t('cancel')}
+                                aria-label={t('cancel')}
+                                className="ui-control ui-control--liquid"
+                              >
+                                <X size={16} />
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        ))}
+                      </section>
                     </div>
                   )}
 
                   {bookings.length === 0 && (
-                    <div className="ui-card ui-card--flush ui-card--padded py-12 text-center text-muted-foreground">
-                      <Calendar size={32} className="mx-auto mb-4 opacity-20" />
-                      {t('noBookingsYet')}
-                    </div>
+                    <UiEmptyState className="ui-card--flush ui-liquid" icon={<Calendar size={26} />} title={t('noBookingsYet')} />
                   )}
                 </div>
 
@@ -1765,30 +1759,30 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         <Loader2 className="animate-spin text-accent" size={24} />
                       </div>
                     ) : businessNotifications.length === 0 ? (
-                      <div className="ui-card ui-card--flush ui-card--padded py-12 text-center text-muted-foreground">
-                        <Bell size={32} className="mx-auto mb-4 opacity-20" />
-                        {t('noNotifications')}
-                      </div>
+                      <UiEmptyState className="ui-card--flush ui-liquid" icon={<Bell size={26} />} title={t('noNotifications')} />
                     ) : (
-                      <div className="space-y-3">
+                      <section className="ui-card ui-card--flush ui-liquid">
                         {businessNotifications.map((notification) => (
-                          <div key={notification.id} className="ui-card ui-card--flush ui-card--padded flex items-start justify-between gap-4 group">
-                            <div className="flex-1 text-left font-medium">
-                              <div className="flex items-center gap-2 mb-1">
-                                {!notification.is_read && <div className="w-1.5 h-1.5 bg-accent rounded-full" />}
-                                <p className="ui-row-title">{notification.title}</p>
-                              </div>
-                              <p className="text-xs text-foreground leading-relaxed">"{notification.content || notification.message}"</p>
+                          <div key={notification.id} className="ui-row">
+                            <div className="min-w-0">
+                              <p className="ui-row-title flex items-center gap-2">
+                                {!notification.is_read && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />}
+                                <span className="min-w-0">{notification.title}</span>
+                              </p>
+                              <p className="ui-row-desc">{notification.content || notification.message}</p>
                             </div>
-                            <button 
+                            <button
+                              type="button"
                               onClick={() => deleteNotification(notification.id)}
-                              className="p-1 text-muted-foreground hover:text-accent opacity-0 group-hover:opacity-100 transition-all"
+                              title={t('delete') || 'Remover'}
+                              aria-label={t('delete') || 'Remover'}
+                              className="ui-control ui-control--liquid"
                             >
-                              <Trash2 size={14} />
+                              <Trash2 size={16} />
                             </button>
                           </div>
                         ))}
-                      </div>
+                      </section>
                     )}
                   </div>
                 </div>
@@ -1797,7 +1791,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
             {activeTab === 'reviews' && (
               <div className="space-y-6">
-                <div className="ui-card ui-card--flush ui-card--padded text-center flex flex-col items-center">
+                <div className="ui-card ui-card--flush ui-card--padded ui-liquid text-center flex flex-col items-center">
                   <div className="text-5xl font-semibold mb-4 text-foreground">{averageRating}</div>
                   <div className="flex justify-center gap-1.5 mb-4">
                     {[1, 2, 3, 4, 5].map((i) => (
@@ -1815,29 +1809,28 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   )}
                 </div>
 
-                <div className="space-y-4">
-                  {reviews.map((review) => (
-                    <div key={review.id} className="ui-card ui-card--flush ui-card--padded hover:border-accent/40 transition-colors">
-                      <div className="flex items-center justify-between mb-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full overflow-hidden bg-surface-2 border border-border">
-                            <Avatar src={review.user?.avatar_url} className="w-full h-full" />
-                          </div>
-                          <div className="text-left font-medium">
-                            <p className="text-sm font-semibold text-foreground tracking-tight">{review.user?.full_name || t('user')}</p>
-                            <p className="text-sm text-muted-foreground font-semibold">{new Date(review.created_at).toLocaleDateString()}</p>
-                          </div>
+                {/* The reference format: the reviews are rows of one card, not a card each. */}
+                {reviews.length > 0 && (
+                  <section className="ui-card ui-card--flush ui-liquid">
+                    {reviews.map((review) => (
+                      <div key={review.id} className="ui-row ui-row--media">
+                        <span className="ui-row-thumb ui-row-thumb--round">
+                          <Avatar src={review.user?.avatar_url} className="w-full h-full" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="ui-row-title truncate">{review.user?.full_name || t('user')}</p>
+                          <p className="ui-row-desc">{new Date(review.created_at).toLocaleDateString()}</p>
+                          {review.comment && <p className="ui-row-title mt-1.5 whitespace-pre-line">{review.comment}</p>}
                         </div>
-                        <div className="flex gap-0.5">
+                        <div className="flex gap-0.5" aria-label={`${review.rating}/5`}>
                           {[1, 2, 3, 4, 5].map((i) => (
                             <Star key={i} size={14} className={i <= review.rating ? "fill-accent text-accent" : "text-border"} />
                           ))}
                         </div>
                       </div>
-                      <p className="text-sm text-foreground leading-relaxed text-left font-medium">"{review.comment}"</p>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </section>
+                )}
               </div>
             )}
               </motion.div>

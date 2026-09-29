@@ -180,6 +180,11 @@
   flex-direction: column;
   align-items: center;
   gap: 12px;
+  /* The owner's call (2026-09-29): the avatar sits 24px lower under the toolbar, at every width;
+     the toolbar above does not move. Padding, not margin: a margin here collapses into the
+     toolbar's own bottom margin (18px, 24px at ≤420px, 40px from lg) and measured 0px of
+     movement on a 390px phone. */
+  padding-top: 24px;
   text-align: center;
 }
 .contact-profile-avatar {
@@ -302,6 +307,9 @@
   overflow-wrap: anywhere;
 }
 .contact-profile-card p { margin: 0; line-height: 1.5; }
+/* A tab's cards in the reference format (/profile/edit): section label, card, label, card. The
+   first label sits right under the tab bar's own gap instead of adding the label's 24px to it. */
+.contact-profile-tab-cards > .ui-section-label:first-child { margin-top: 0; }
 /* The column's content cards (Sobre, Jornada, Reservas, Salvos…) are arbitrary markup that
    cannot all carry the two glass layers, so the same liquid is drawn on the element itself:
    the veil over the page blurred by the same tokens, and the same side-lit contour (the
