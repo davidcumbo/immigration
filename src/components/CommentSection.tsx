@@ -522,11 +522,11 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         exit={{ opacity: 0 }}
         className="absolute inset-0 bg-black/70 backdrop-blur-sm"
       />
-      {/* The sheet is the reference's card and nothing else: 1px `--color-border`, the
-          14px radius, the flat `surface` fill. It was a 2px white/black frame over a
-          blurred translucent panel with a drop shadow — an outline the reference does not
-          have anywhere. Top corners only on a phone, where the sheet is anchored to the
-          screen edge (`ui-card--sheet`). */}
+      {/* The sheet is the platform's liquid card (`ui-liquid-dialog`, surface.css) for every
+          caller now — the owner asked for all modals in liquid, the comments first: the
+          card's 14px radius, the liquid material, the contour on the true edge, top corners
+          only on a phone where it meets the screen edge (`--sheet`). The dimmed page behind
+          is the sibling above, so the glass sees it. */}
       <motion.div
         initial={{ y: "100%" }}
         animate={{ y: 0 }}
@@ -536,14 +536,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         role="dialog"
         aria-modal="true"
         aria-label={t('comments')}
-        className={cn(
-          'ui-card ui-card--flush ui-card--sheet relative flex w-full flex-col sm:max-w-lg',
-          // Opt-in only. Over a Short the sheet sits on someone's video, so it takes the
-          // platform's liquid-glass material instead of the opaque card fill — the same
-          // class the floating nav uses, which carries its own no-backdrop-filter
-          // fallback. Every other caller keeps the flat surface it has today.
-          glass && 'ui-glass-float ui-glass-float--liquid',
-        )}
+        className="ui-card ui-card--flush ui-card--sheet ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col sm:max-w-lg"
         style={{ height: 'min(82vh, 720px)' }}
       >
         <div className="ui-sheet-head">
@@ -551,7 +544,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           <button
             onClick={onClose}
             aria-label={t('close')}
-            className="ui-control"
+            className="ui-control ui-control--liquid"
           >
             <X size={18} />
           </button>

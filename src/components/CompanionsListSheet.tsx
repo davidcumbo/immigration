@@ -74,7 +74,7 @@ export function CompanionsListSheet({
             aria-modal="true"
             aria-label={title}
             onClick={(e) => e.stopPropagation()}
-            className="relative flex max-h-[75vh] w-full flex-col overflow-hidden rounded-t-sm border-t border-border bg-surface sm:max-h-[70vh] sm:max-w-md sm:rounded-sm sm:border"
+            className="ui-liquid-dialog ui-liquid-dialog--sheet relative flex max-h-[75vh] w-full flex-col overflow-hidden sm:max-h-[70vh] sm:max-w-md"
           >
             <div className="relative shrink-0 border-b border-border pb-3 pt-2">
               <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" />

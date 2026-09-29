@@ -78,7 +78,7 @@ export const PaymentModal: React.FC<{ open: boolean; onClose: () => void }> = ({
         >
           <motion.div
             initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }}
-            className="bg-background border border-border rounded-t-sm sm:rounded-sm w-full sm:max-w-lg max-h-[90vh] overflow-hidden flex flex-col"
+            className="ui-liquid-dialog ui-liquid-dialog--sheet w-full sm:max-w-lg max-h-[90vh] overflow-hidden flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="p-5 border-b border-border flex items-center justify-between shrink-0">

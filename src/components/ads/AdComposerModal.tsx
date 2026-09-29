@@ -193,7 +193,7 @@ export function AdComposerModal({ mode, businessPageId, onClose, onCreated }: Ad
         initial={{ opacity: 0, scale: 0.95, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        className="bg-surface border border-border rounded-sm w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="ui-liquid-dialog w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
       >
         <div className="p-6 border-b border-border flex items-center justify-between">
           <div>
@@ -453,7 +453,7 @@ export function AdComposerModal({ mode, businessPageId, onClose, onCreated }: Ad
           )}
         </div>
 
-        <div className="p-6 bg-surface-2 flex items-center justify-end gap-4 border-t border-border">
+        <div className="p-6 flex items-center justify-end gap-4 border-t border-border">
           <button
             onClick={onClose}
             className="px-6 py-2.5 text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"

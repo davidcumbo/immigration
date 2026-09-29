@@ -155,7 +155,7 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
   if (pages.length === 0) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-        <div className="w-full max-w-md rounded-sm border border-border bg-surface p-8">
+        <div className="ui-liquid-dialog w-full max-w-md p-8">
           <h2 className="text-base font-semibold text-foreground">Publicar Shorts</h2>
           <p className="mt-2 text-sm font-semibold leading-relaxed text-muted-foreground">
             Só páginas de negócio aprovadas podem publicar Shorts. Se tens uma página ativa e
@@ -175,7 +175,7 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 md:items-center">
-      <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-sm border border-border bg-surface md:rounded-sm">
+      <div className="ui-liquid-dialog ui-liquid-dialog--sheet flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden">
         <div className="flex items-center justify-between border-b border-border p-4">
           <h2 className="text-base font-semibold text-foreground">Novo Short</h2>
           <button

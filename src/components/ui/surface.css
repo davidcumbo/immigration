@@ -279,7 +279,7 @@ body .ui-sheet-head {
 :is(#root, body) .ui-sheet-head .ui-section-label { margin: 0; text-align: center; }
 body .ui-sheet-head > .ui-control { position: absolute; top: 10px; right: 14px; }
 @media (max-width: 639px) {
-  body .ui-card--sheet .ui-sheet-head::before {
+  body :is(.ui-card--sheet, .ui-liquid-dialog--sheet) .ui-sheet-head::before {
     content: "";
     position: absolute;
     top: 6px;
@@ -783,6 +783,72 @@ body .ui-glass-float.ui-glass-float--liquid.border-accent::after {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   box-shadow: none;
+}
+/* ── Liquid dialogs ─────────────────────────────────────────────────────────────────────────
+   The owner, 2026-09-29: "todos os modais da plataforma sejam liquid, exactamente com o formato
+   dos cartões do novo design". Every modal panel is the liquid card: the card's 14px radius, the
+   liquid material, the contour on the true edge (the frame's width goes, so the light sits where
+   the border was). The material is drawn on the panel itself rather than in two layers: dialog
+   markup is too varied to host them (the profile content cards' reason), and a panel's own
+   fade-in opacity cannot blind its own backdrop filter the way it would blind a child layer.
+   `--sheet`: a bottom sheet keeps a square bottom on a phone, where it meets the screen edge. */
+body .ui-liquid-dialog {
+  border-width: 0;
+  border-radius: var(--ui-radius);
+  color: var(--color-foreground);
+  background: var(--lg-veil);
+  -webkit-backdrop-filter: blur(var(--lg-blur)) brightness(var(--lg-bright)) saturate(var(--lg-sat));
+  backdrop-filter: blur(var(--lg-blur)) brightness(var(--lg-bright)) saturate(var(--lg-sat));
+  box-shadow: var(--lg-contour), var(--lg-lift);
+}
+@media (max-width: 639px) {
+  body .ui-liquid-dialog.ui-liquid-dialog--sheet { border-radius: var(--ui-radius) var(--ui-radius) 0 0; }
+}
+/* A full-height drawer from the right edge: round only on the side that faces the page. */
+body .ui-liquid-dialog.ui-liquid-dialog--drawer { border-radius: var(--ui-radius) 0 0 var(--ui-radius); }
+/* The dimmed page behind a liquid dialog keeps its blur, but on a layer UNDER the dialog: an
+   overlay that blurs AND contains the panel is the panel's backdrop root, and the glass would
+   show a flat grey. So such an overlay's own blur is switched off and redrawn in its ::before —
+   the same arrangement as the menu's scrim. (An overlay drawn as the panel's sibling needs
+   nothing: it does not contain the panel.) */
+body [class*="backdrop-blur"]:has(.ui-liquid-dialog) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body [class*="backdrop-blur"]:has(.ui-liquid-dialog)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(var(--lg-blur));
+  backdrop-filter: blur(var(--lg-blur));
+}
+/* A control or pill inside a liquid dialog is the reference's disc on its glass (the same veil
+   again, no frame of its own), whatever markup the dialog gives it; a primary stays blue. */
+body .ui-liquid-dialog .ui-control:not(.ui-control--primary),
+body .ui-liquid-dialog .ui-pill:not(.ui-pill--primary) {
+  border-color: transparent;
+  background: var(--lg-disc);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+/* A dialog's closing actions take the editor's pill size and shape whatever classes the caller
+   gave its buttons (the Community Management dialogs pass their own) — the reference has one
+   control size, 38px, fully round, 13px/600. */
+:is(#root, body) .ui-dialog-foot > :is(button, a) {
+  min-height: 38px;
+  padding-inline: 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  body .ui-liquid-dialog { background: var(--lg-solid); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  body .ui-liquid-dialog { background: var(--lg-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 /* A liquid control brightens under the finger, as the reference's glass does. */
 body :is(button, a).ui-liquid:active::before { background: var(--lg-veil-press); }

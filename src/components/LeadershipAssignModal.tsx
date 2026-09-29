@@ -102,7 +102,7 @@ export function LeadershipAssignModal({ mode, countryId, onClose, onSuccess }: L
         />
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}
-          className="relative w-full max-w-md bg-surface-2 border border-border rounded-2xl p-8"
+          className="ui-liquid-dialog relative w-full max-w-md p-8"
         >
           <div className="flex items-center justify-between mb-6">
             <h3 className="text-xl font-semibold tracking-tight text-foreground">{title}</h3>

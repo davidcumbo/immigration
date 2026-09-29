@@ -180,11 +180,12 @@
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  /* The owner's call (2026-09-29): the avatar sits 24px lower under the toolbar, at every width;
-     the toolbar above does not move. Padding, not margin: a margin here collapses into the
+  /* The owner's call (2026-09-29): the avatar sits lower under the toolbar, at every width; the
+     toolbar above does not move. 24px first, then "faça descer mais" twice, the second time
+     "desça mais para baixo": 96px. Padding, not margin: a margin here collapses into the
      toolbar's own bottom margin (18px, 24px at ≤420px, 40px from lg) and measured 0px of
      movement on a 390px phone. */
-  padding-top: 24px;
+  padding-top: 96px;
   text-align: center;
 }
 .contact-profile-avatar {

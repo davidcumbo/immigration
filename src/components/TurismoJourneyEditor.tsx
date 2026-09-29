@@ -678,7 +678,7 @@ export function TurismoJourneyEditor({
       {/* STEP DETAILS MODAL */}
       {isStepModalOpen && (
         <div className="fixed inset-0 z-[110] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="ui-card ui-card--flush w-full max-w-lg flex flex-col text-left">
+          <div className="ui-card ui-card--flush ui-liquid-dialog w-full max-w-lg flex flex-col text-left">
             <header className="ui-bar" style={{ position: 'static', margin: 0, padding: '10px 14px' }}>
               <button type="button" className="ui-control" onClick={() => setIsStepModalOpen(false)} aria-label={t('cancel')}>
                 <X size={20} />

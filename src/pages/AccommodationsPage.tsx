@@ -824,7 +824,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
         initial={{ opacity: 0, scale: 0.98, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.98, y: 10 }}
-        className="ui-card ui-card--flush relative w-full max-w-3xl max-h-[90vh] flex flex-col"
+        className="ui-card ui-card--flush ui-liquid-dialog relative w-full max-w-3xl max-h-[90vh] flex flex-col"
       >
         <header className="ui-bar" style={{ position: 'static', margin: 0 }}>
           <button type="button" onClick={onClose} className="ui-control" aria-label={t('close')}>
@@ -834,7 +834,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
           <span className="ui-control-spacer" aria-hidden="true" />
         </header>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-8 custom-scrollbar bg-surface-2">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-8 custom-scrollbar">
           {/* Basic Info */}
           <div className="space-y-6">
             <p className="ui-row-title">

@@ -685,7 +685,7 @@ const PostCardImpl: React.FC<{
                 role="dialog"
                 aria-modal="true"
                 aria-label={t('noMenuAvailable')}
-                className="ui-card ui-card--flush ui-card--padded relative w-full max-w-sm text-center"
+                className="ui-card ui-card--flush ui-card--padded ui-liquid-dialog relative w-full max-w-sm text-center"
               >
                 <h3 className="ui-section-label">{t('noMenuAvailable')}</h3>
                 <p className="ui-row-desc mb-4">
@@ -723,7 +723,7 @@ const PostCardImpl: React.FC<{
                 role="dialog"
                 aria-modal="true"
                 aria-label={t('report') || 'Denunciar'}
-                className="ui-card ui-card--flush relative flex max-h-[85vh] w-full max-w-sm flex-col"
+                className="ui-card ui-card--flush ui-liquid-dialog relative flex max-h-[85vh] w-full max-w-sm flex-col"
               >
                 <div className="shrink-0 px-[14px] pb-3 pt-[14px] text-center">
                   <h3 className="ui-section-label">{t('report') || 'Denunciar'}</h3>
@@ -807,7 +807,7 @@ const PostCardImpl: React.FC<{
                 role="dialog"
                 aria-modal="true"
                 aria-label={t('deletePost') || 'Apagar publicação'}
-                className="ui-card ui-card--flush ui-card--padded relative w-full max-w-sm text-center"
+                className="ui-card ui-card--flush ui-card--padded ui-liquid-dialog relative w-full max-w-sm text-center"
               >
                 <h3 className="ui-section-label">{t('deletePost') || 'Apagar publicação'}</h3>
                 <p className="ui-row-desc mb-4">
@@ -1139,7 +1139,7 @@ const PostCardImpl: React.FC<{
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="ui-card ui-card--flush w-full max-w-2xl relative"
+                className="ui-card ui-card--flush ui-liquid-dialog w-full max-w-2xl relative"
                 onClick={(e) => e.stopPropagation()}
               >
                 <button
@@ -1190,7 +1190,7 @@ const PostCardImpl: React.FC<{
                 aria-modal="true"
                 aria-label={t('postOptions')}
                 onClick={(e) => e.stopPropagation()}
-                className="ui-card ui-card--flush ui-card--sheet relative flex w-full flex-col sm:max-w-lg"
+                className="ui-card ui-card--flush ui-card--sheet ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col sm:max-w-lg"
               >
                 <div className="ui-sheet-head">
                   <h3 className="ui-section-label">{t('postOptions')}</h3>

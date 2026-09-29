@@ -413,7 +413,7 @@ export function CountriesPage() {
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
                 transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-                className="bg-surface border border-border w-full max-w-4xl max-h-[85vh] rounded-sm overflow-hidden flex flex-col text-left relative z-[1000]"
+                className="ui-liquid-dialog w-full max-w-4xl max-h-[85vh] overflow-hidden flex flex-col text-left relative z-[1000]"
               >
                 <button 
                   onClick={() => setExpandedCountry(null)}
@@ -422,7 +422,7 @@ export function CountriesPage() {
                   <X size={14} />
                 </button>
 
-                <div className="p-6 border-b border-border flex items-center gap-6 bg-surface shrink-0">
+                <div className="p-6 border-b border-border flex items-center gap-6 shrink-0">
                   <div className="w-16 h-16 rounded-sm bg-background border border-border flex items-center justify-center text-2xl font-semibold text-foreground select-none">
                     {country.code}
                   </div>
@@ -438,7 +438,7 @@ export function CountriesPage() {
                   </div>
                 </div>
 
-                <div className="flex-grow overflow-y-auto p-6 custom-scrollbar bg-background">
+                <div className="flex-grow overflow-y-auto p-6 custom-scrollbar">
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                     {/* Cost of Living */}
                     <div className="space-y-3">
@@ -514,7 +514,7 @@ export function CountriesPage() {
                   </div>
                 </div>
 
-                <div className="p-4 border-t border-border bg-surface flex justify-center items-center">
+                <div className="p-4 border-t border-border flex justify-center items-center">
                   <div className="flex gap-1">
                     {[...Array(5)].map((_, i) => (
                       <Star key={i} size={14} className={cn("fill-current", i < Math.floor(parseFloat(country.popularity)/2) ? "text-accent" : "text-border")} />

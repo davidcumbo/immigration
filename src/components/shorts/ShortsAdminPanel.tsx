@@ -502,7 +502,7 @@ export function ShortsAdminPanel() {
           required rather than optional — "rejected, no explanation" is a support ticket. */}
       {rejectFor && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-md rounded-sm border border-border bg-surface p-6">
+          <div className="ui-liquid-dialog w-full max-w-md p-6">
             <h3 className="text-base font-semibold text-foreground">Recusar Short</h3>
             <p className="mt-1 text-sm font-semibold text-muted-foreground">
               O motivo é enviado ao autor por notificação.

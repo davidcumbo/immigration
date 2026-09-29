@@ -184,7 +184,7 @@ export const BookingModal: React.FC = () => {
         animate={{ y: 0 }}
         exit={{ y: "100%" }}
         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-        className="relative w-full max-w-lg bg-surface border border-border rounded-sm overflow-hidden"
+        className="ui-liquid-dialog relative w-full max-w-lg overflow-hidden"
       >
         {loading ? (
           <div className="p-20 flex flex-col items-center justify-center gap-4">
@@ -320,7 +320,7 @@ export const BookingModal: React.FC = () => {
               )}
             </div>
 
-            <div className="p-6 bg-surface-2 flex items-center justify-end gap-3 border-t border-border">
+            <div className="p-6 flex items-center justify-end gap-3 border-t border-border">
               <button 
                 onClick={closeBooking}
                 className="px-6 py-2.5 text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"

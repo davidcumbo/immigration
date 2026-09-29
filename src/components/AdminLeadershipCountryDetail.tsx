@@ -256,7 +256,7 @@ export function AdminLeadershipCountryDetail({ countryId, countryName, countryFl
         {editingCoordinator && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setEditingCoordinator(null)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-sm bg-surface-2 border border-border rounded-2xl p-8">
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="ui-liquid-dialog relative w-full max-w-sm p-8">
               <h3 className="text-xl font-semibold tracking-tight text-foreground mb-6">{t('editCoordinatorCity')}</h3>
               <input
                 type="text"
@@ -288,7 +288,7 @@ export function AdminLeadershipCountryDetail({ countryId, countryName, countryFl
         {confirmRemove && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setConfirmRemove(null)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-sm bg-surface-2 border border-border rounded-2xl p-8">
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="ui-liquid-dialog relative w-full max-w-sm p-8">
               <h3 className="text-xl font-semibold tracking-tight text-foreground mb-3">
                 {confirmRemove.type === 'leader' ? t('confirmRemoveLeader') : t('confirmRemoveCoordinator')}
               </h3>

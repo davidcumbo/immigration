@@ -107,7 +107,7 @@ export function PinDetailSheet({ pin, currentUserId, isAdmin, onClose, onChanged
           />
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className="relative w-full max-w-sm bg-surface rounded-sm border border-border overflow-hidden max-h-[85vh] flex flex-col"
+            className="ui-liquid-dialog relative w-full max-w-sm overflow-hidden max-h-[85vh] flex flex-col"
           >
             <div className="p-6 pb-4 text-center shrink-0">
               <div className="w-16 h-16 bg-accent/10 rounded-sm border border-accent/20 flex items-center justify-center mx-auto mb-4">
@@ -168,7 +168,7 @@ export function PinDetailSheet({ pin, currentUserId, isAdmin, onClose, onChanged
         />}
         <motion.div
           initial={{ opacity: 0, scale: 0.95, y: floating ? 18 : 0 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: floating ? 18 : 0 }}
-          className={cn('relative pointer-events-auto w-full max-w-md bg-surface border border-border p-6 overflow-y-auto', floating ? 'rounded-2xl max-h-[72vh] mb-16 md:mb-0 shadow-[0_18px_50px_rgba(0,0,0,0.55)]' : 'rounded-sm max-h-[85vh]')}
+          className={cn('ui-liquid-dialog relative pointer-events-auto w-full max-w-md p-6 overflow-y-auto', floating ? 'max-h-[72vh] mb-16 md:mb-0' : 'max-h-[85vh]')}
         >
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-base font-semibold text-foreground">{editing ? t('editPin') : pin.title}</h3>

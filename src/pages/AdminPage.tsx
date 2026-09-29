@@ -95,7 +95,7 @@ function CreateCoverAdModal({ onClose, onSuccess }: { onClose: () => void; onSuc
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-md bg-surface-2 border border-border rounded-xl p-8">
+      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="ui-liquid-dialog relative w-full max-w-md p-8">
         <h3 className="text-2xl font-bold mb-6 text-foreground">{t('createCoverAd')}</h3>
         <form onSubmit={handleSubmit} className="space-y-6">
           <div>
@@ -192,7 +192,7 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-6">
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-      <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-2xl bg-surface border border-border rounded-sm overflow-hidden">
+      <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="ui-liquid-dialog relative w-full max-w-2xl overflow-hidden">
         <div className="p-6 border-b border-border flex items-center justify-between">
           <h3 className="text-base font-semibold text-foreground">{t('postNewScholarship')}</h3>
           <button onClick={onClose} className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground">
@@ -3161,7 +3161,7 @@ export function AdminPage() {
                       initial={{ opacity: 0, scale: 0.95 }}
                       animate={{ opacity: 1, scale: 1 }}
                       exit={{ opacity: 0, scale: 0.95 }}
-                      className="bg-surface border border-border rounded-sm w-full max-w-4xl max-h-[90vh] overflow-y-auto p-8 relative text-left"
+                      className="ui-liquid-dialog w-full max-w-4xl max-h-[90vh] overflow-y-auto p-8 relative text-left"
                     >
                       <button
                         onClick={() => setShowCreateBlogModal(false)}
@@ -3530,7 +3530,7 @@ export function AdminPage() {
                 {showInstructionModal && (
                   <div className="fixed inset-0 z-[200] flex items-center justify-center p-6">
                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowInstructionModal(false)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-                    <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-2xl bg-background border border-border rounded-sm overflow-hidden">
+                    <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="ui-liquid-dialog relative w-full max-w-2xl overflow-hidden">
                       <div className="p-6 border-b border-border flex items-center justify-between">
                         <div>
                           <h3 className="text-sm font-semibold text-foreground">{selectedInstruction ? t('editMemory') : t('newBrainInstruction')}</h3>
@@ -4290,7 +4290,7 @@ export function AdminPage() {
                 {creditAdjustTarget && (
                   <div className="fixed inset-0 z-[200] flex items-center justify-center p-6">
                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setCreditAdjustTarget(null)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-                    <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-md bg-background border border-border rounded-sm overflow-hidden">
+                    <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="ui-liquid-dialog relative w-full max-w-md overflow-hidden">
                       <div className="p-6 border-b border-border flex items-center justify-between">
                         <h3 className="text-sm font-semibold text-foreground">
                           {t('adminAdjustCreditsFor')} {creditAdjustTarget.name}
@@ -4341,7 +4341,7 @@ export function AdminPage() {
                 {showPackageModal && (
                   <div className="fixed inset-0 z-[200] flex items-center justify-center p-6">
                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowPackageModal(false)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-                    <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-lg bg-background border border-border rounded-sm overflow-hidden">
+                    <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="ui-liquid-dialog relative w-full max-w-lg overflow-hidden">
                       <div className="p-6 border-b border-border flex items-center justify-between">
                         <div>
                           <h3 className="text-sm font-semibold text-foreground">
@@ -4447,7 +4447,7 @@ export function AdminPage() {
                 {fulfillingRequest && (
                   <div className="fixed inset-0 z-[200] flex items-center justify-center p-6">
                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setFulfillingRequest(null)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-                    <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-md bg-background border border-border rounded-sm overflow-hidden">
+                    <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="ui-liquid-dialog relative w-full max-w-md overflow-hidden">
                       <div className="p-6 border-b border-border flex items-center justify-between">
                         <h3 className="text-sm font-semibold text-foreground">
                           {t('aiFulfillFor')} {fulfillingRequest.user?.full_name || fulfillingRequest.user?.email}
@@ -4490,8 +4490,8 @@ export function AdminPage() {
                 {showPlanModal && (
                   <div className="fixed inset-0 z-[200] flex items-center justify-center p-6">
                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowPlanModal(false)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-                    <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-lg bg-background border border-border rounded-sm overflow-hidden max-h-[90vh] overflow-y-auto">
-                      <div className="p-6 border-b border-border flex items-center justify-between sticky top-0 bg-background z-10">
+                    <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="ui-liquid-dialog relative w-full max-w-lg overflow-hidden max-h-[90vh] overflow-y-auto">
+                      <div className="p-6 border-b border-border flex items-center justify-between sticky top-0 backdrop-blur-xl z-10">
                         <div>
                           <h3 className="text-sm font-semibold text-foreground">
                             {editingPlan ? t('aiEditPlan') : t('aiNewPlan')}
@@ -4713,7 +4713,7 @@ export function AdminPage() {
                 {activatingRequest && (
                   <div className="fixed inset-0 z-[200] flex items-center justify-center p-6">
                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setActivatingRequest(null)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-                    <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-md bg-background border border-border rounded-sm overflow-hidden">
+                    <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="ui-liquid-dialog relative w-full max-w-md overflow-hidden">
                       <div className="p-6 border-b border-border flex items-center justify-between">
                         <h3 className="text-sm font-semibold text-foreground">
                           {t('aiActivateFor')} {activatingRequest.user?.full_name || activatingRequest.user?.email}
@@ -4961,9 +4961,9 @@ export function AdminPage() {
             />
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-2xl bg-surface-2 border border-border rounded-2xl overflow-hidden flex flex-col max-h-[85vh]"
+              className="ui-liquid-dialog relative w-full max-w-2xl overflow-hidden flex flex-col max-h-[85vh]"
             >
-              <div className="p-8 border-b border-border flex items-center justify-between bg-surface/30 shrink-0">
+              <div className="p-8 border-b border-border flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-4">
                   <div className="w-12 h-12 bg-red-500/10 rounded-2xl flex items-center justify-center border border-red-500/20">
                     <ThumbsDown className="text-red-500" size={22} />
@@ -5066,7 +5066,7 @@ export function AdminPage() {
         {showDeactivateModal && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowDeactivateModal(false)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-md bg-surface-2 border border-border rounded-2xl p-8">
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="ui-liquid-dialog relative w-full max-w-md p-8">
               <h3 className="text-2xl font-semibold tracking-tight text-foreground mb-6 leading-tight">{t('deactivate')} {deactivationType}</h3>
               <div className="space-y-8">
                 <div className="space-y-3">
@@ -5114,9 +5114,9 @@ export function AdminPage() {
         {selectedUser && activeTab !== 'messages' && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSelectedUser(null)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-2xl bg-surface-2 border border-border rounded-2xl flex flex-col h-[80vh] overflow-hidden">
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="ui-liquid-dialog relative w-full max-w-2xl flex flex-col h-[80vh] overflow-hidden">
               {/* Header */}
-              <div className="p-6 border-b border-border flex items-center justify-between bg-surface/30">
+              <div className="p-6 border-b border-border flex items-center justify-between">
                 <div className="flex items-center gap-4">
                   <div className="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center font-semibold text-black">
                     {selectedUser?.full_name?.charAt(0) || '?'}
@@ -5132,7 +5132,7 @@ export function AdminPage() {
               </div>
 
               {/* Chat Area */}
-              <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide bg-surface/10">
+              <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide">
                 {messages.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center text-slate-500 space-y-4">
                     <MessageSquare size={64} className="opacity-10" />
@@ -5167,7 +5167,7 @@ export function AdminPage() {
               </div>
 
               {/* Input Area */}
-              <div className="p-6 border-t border-border bg-surface/30">
+              <div className="p-6 border-t border-border">
                 <div className="flex items-end gap-3">
                   <div className="flex-1 relative">
                     <textarea 

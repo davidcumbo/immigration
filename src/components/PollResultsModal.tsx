@@ -71,7 +71,7 @@ export function PollResultsModal({ pollId, viewerId, onClose, onDeleted }: PollR
           initial={{ opacity: 0, scale: 0.97, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.97, y: 20 }}
-          className="ui-card ui-card--flush relative flex max-h-[85vh] w-full max-w-md flex-col rounded-t-[14px] bg-surface sm:max-h-[80vh] sm:rounded-sm sm:border-b"
+          className="ui-card ui-card--flush ui-liquid-dialog ui-liquid-dialog--sheet relative flex max-h-[85vh] w-full max-w-md flex-col sm:max-h-[80vh]"
         >
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3">
             <h3 className="ui-section-label min-w-0 truncate">

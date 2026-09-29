@@ -421,7 +421,9 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
       <motion.div
         initial={{ opacity: 0, scale: 0.98, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        className="ui-card ui-card--flush w-full max-w-5xl flex flex-col h-full sm:h-auto sm:max-h-[94vh] overflow-hidden shadow-2xl shadow-black/40"
+        // The platform's liquid card (surface.css `ui-liquid-dialog`): full height on a phone
+        // with its top corners round (`--sheet`), a centred card from 640px.
+        className="ui-card ui-card--flush ui-liquid-dialog ui-liquid-dialog--sheet w-full max-w-5xl flex flex-col h-full sm:h-auto sm:max-h-[94vh] overflow-hidden"
       >
         {/* Word-style composer header: identity and document state stay
             separate from the ribbon, so every tool remains easy to scan.
@@ -430,7 +432,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
             flush against the screen's physical top edge/notch); `sm:` and up
             centers the dialog away from the edge, so it drops back to plain
             padding there. */}
-        <div className="shrink-0 px-3 sm:px-5 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:pt-4 pb-2 sm:pb-3 border-b border-border bg-surface">
+        <div className="shrink-0 px-3 sm:px-5 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:pt-4 pb-2 sm:pb-3 border-b border-border">
           <div className="flex items-center justify-between gap-3 mb-2 sm:mb-3">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full overflow-hidden border border-border bg-surface-2 shrink-0">
@@ -448,9 +450,9 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
             <button
               onClick={resetComposer}
               aria-label={t('close') || 'Fechar'}
-              className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 flex items-center justify-center border border-transparent hover:border-border hover:bg-surface-2 rounded-sm transition-colors"
+              className="ui-control ui-control--liquid"
             >
-              <X size={20} className="text-muted-foreground" />
+              <X size={18} />
             </button>
           </div>
           <RichTextToolbar editor={editor} />

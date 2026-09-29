@@ -344,18 +344,20 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
             role="dialog"
             aria-modal="true"
             aria-label={t('postOnTurismo')}
-            className="ui-card ui-card--flush flex max-h-[100dvh] w-full max-w-md flex-col rounded-t-[14px] text-left sm:max-h-[calc(100dvh-2rem)] sm:rounded-sm sm:border-b"
+            // The platform's liquid card (surface.css `ui-liquid-dialog`), a sheet on a phone.
+            className="ui-card ui-card--flush ui-liquid-dialog ui-liquid-dialog--sheet flex max-h-[100dvh] w-full max-w-md flex-col text-left sm:max-h-[calc(100dvh-2rem)]"
           >
-            <div className="grid min-h-12 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-surface px-3 py-2 sm:min-h-14 sm:px-4">
+            {/* The reference's bar in miniature: a round control left, the title, the action right. */}
+            <div className="grid min-h-[58px] shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border px-[14px] py-2.5">
               <button
                 type="button"
                 onClick={close}
                 disabled={busy}
                 aria-label={t('cancel')}
-                className="inline-flex h-8 w-8 items-center justify-center whitespace-nowrap rounded-sm border border-border bg-surface p-0 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground disabled:opacity-40 sm:w-auto sm:px-3"
+                title={t('cancel')}
+                className="ui-control ui-control--liquid"
               >
-                <X size={16} className="sm:hidden" />
-                <span className="hidden sm:inline">{t('cancel')}</span>
+                <X size={18} />
               </button>
               <h3 className="ui-section-label min-w-0 truncate text-center">
                 {t('postOnTurismo')}
@@ -374,14 +376,14 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                   if (file) uploadMutation.mutate({ kind: 'media', file, description, isVideo });
                 }}
                 disabled={(mode === 'poll' ? !isPollDraftValid(pollDraft) : mode === 'text' ? !text.trim() : !media) || busy}
-                className="ui-pill ui-pill--primary ui-pill--keep-label whitespace-nowrap text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:opacity-30 sm:px-3"
+                className="ui-pill ui-pill--primary ui-pill--keep-label whitespace-nowrap disabled:opacity-30"
               >
                 {busy && <Loader2 size={12} className="animate-spin" />}
                 <span>{t('postNow')}</span>
               </button>
             </div>
 
-            <div className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto bg-background p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-foreground sm:p-5">
+            <div className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto p-[14px] pb-[max(14px,env(safe-area-inset-bottom))] text-foreground sm:p-5">
               {/* The reason, in the composer itself. Shown whether or not a file is still
                   selected, and it stays until the next attempt so it cannot be missed. */}
               {error && (

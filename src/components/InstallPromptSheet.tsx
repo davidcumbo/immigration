@@ -54,7 +54,7 @@ export function InstallPromptSheet() {
             role="dialog"
             aria-modal="true"
             aria-label={t('installSheetTitle')}
-            className="relative flex max-h-[88dvh] w-full flex-col overflow-y-auto rounded-t-sm border border-b-0 border-border bg-surface pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-sm sm:rounded-sm sm:border-b"
+            className="ui-liquid-dialog ui-liquid-dialog--sheet relative flex max-h-[88dvh] w-full flex-col overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-sm"
           >
             <button
               type="button"

@@ -220,9 +220,9 @@ export function ImageCropperModal({
 
   return (
     <div className="fixed inset-0 z-[200] bg-black/90 backdrop-blur-sm flex flex-col items-center justify-center p-4">
-      <div className="ui-card ui-card--flush w-full max-w-2xl flex flex-col">
+      <div className="ui-card ui-card--flush ui-liquid-dialog w-full max-w-2xl flex flex-col">
         {/* Modal Header */}
-        <div className="p-4 border-b border-surface-2 bg-surface flex items-center justify-between">
+        <div className="p-4 border-b border-surface-2 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <span className="text-xs font-semibold text-accent">{t('organiseCropImage')}</span>
             {/* The shape being framed to, so the ratio is never a surprise after upload.
@@ -240,7 +240,7 @@ export function ImageCropperModal({
         </div>
 
         {/* Crop Viewport Box */}
-        <div className="p-6 bg-background flex flex-col items-center justify-center">
+        <div className="p-6 flex flex-col items-center justify-center">
           <p className="ui-row-desc mb-4 flex items-center gap-1.5">
             <Move size={12} className="text-accent" />
             {t('dragToAdjustPhoto')}
@@ -328,7 +328,7 @@ export function ImageCropperModal({
         </div>
 
         {/* Controls Panel */}
-        <div className="p-5 border-t border-surface-2 bg-background space-y-4">
+        <div className="p-5 border-t border-surface-2 space-y-4">
           {/* Zoom Control Slider */}
           <div className="flex items-center gap-4">
             <span className="text-sm font-semibold text-muted-foreground min-w-[40px]">{t('zoomLabelPlain')}</span>

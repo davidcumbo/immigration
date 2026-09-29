@@ -203,7 +203,7 @@ export function ScholarshipsPage() {
               initial={{ opacity: 0, scale: 0.9, y: 40 }} 
               animate={{ opacity: 1, scale: 1, y: 0 }} 
               exit={{ opacity: 0, scale: 0.9, y: 40 }} 
-              className="relative w-full max-w-2xl bg-surface border border-border rounded-sm overflow-hidden"
+              className="ui-liquid-dialog relative w-full max-w-2xl overflow-hidden"
             >
               <div className="absolute top-0 left-0 right-0 h-1 bg-accent" />
               

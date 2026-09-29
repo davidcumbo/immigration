@@ -219,18 +219,16 @@ function AppointmentsModal({
             aria-modal="true"
             aria-label={t('bookedServices')}
             onClick={(event) => event.stopPropagation()}
-            className="relative flex w-full flex-col overflow-hidden rounded-t-sm border-2 border-white bg-[rgba(255,255,255,0.42)] shadow-[0_24px_80px_rgba(0,0,0,0.55)] backdrop-blur-[28px] dark:border-black/95 dark:bg-[rgba(26,26,27,0.70)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.80)] sm:max-w-lg sm:rounded-sm"
+            // The platform's liquid card (surface.css `ui-liquid-dialog`) in place of this sheet's
+            // own older glass (a 2px white frame, a 42% veil, a drop shadow); a sheet on a phone.
+            className="ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col overflow-hidden sm:max-w-lg"
             style={{ maxHeight: 'min(82vh, 720px)' }}
           >
-            <div className="relative shrink-0 border-b border-black/25 bg-[rgba(255,255,255,0.16)] pb-3 pt-2 backdrop-blur-xl dark:border-black/90 dark:bg-[rgba(0,0,0,0.10)]">
-              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-black/25 dark:bg-white/20 sm:hidden" />
-              <h3 className="text-center text-sm font-semibold text-foreground">{t('bookedServices')}</h3>
-              <button
-                type="button"
-                onClick={onClose}
-                className="absolute right-3 top-2 rounded-sm border border-transparent p-1.5 text-muted-foreground transition-colors hover:border-border hover:bg-surface-2 hover:text-foreground"
-                aria-label={t('close')}
-              >
+            {/* The reference's sheet head: title centred, round control right, one hairline;
+                the grip on a phone is drawn by the sheet itself. */}
+            <div className="ui-sheet-head">
+              <h3 className="ui-section-label">{t('bookedServices')}</h3>
+              <button type="button" onClick={onClose} className="ui-control" aria-label={t('close')}>
                 <X size={18} />
               </button>
             </div>

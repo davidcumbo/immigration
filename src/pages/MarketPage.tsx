@@ -725,10 +725,10 @@ export function MarketPage() {
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className="ui-card ui-card--flush relative w-full max-w-md text-left flex flex-col"
+            className="ui-card ui-card--flush ui-liquid-dialog relative w-full max-w-md text-left flex flex-col"
           >
             {/* Checkout Header */}
-            <div className="p-4 border-b border-border flex items-center justify-between bg-surface-2">
+            <div className="p-4 border-b border-border flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <CreditCard size={16} className="text-accent" />
                 <h3 className="ui-section-label">{t('confirmPayment')}</h3>
@@ -742,7 +742,7 @@ export function MarketPage() {
             </div>
 
             {/* Product Brief */}
-            <div className="p-4 bg-background border-b border-border flex gap-3 items-center">
+            <div className="p-4 border-b border-border flex gap-3 items-center">
               <div className="w-14 h-14 bg-surface rounded-sm overflow-hidden border border-border shrink-0">
                 <img src={selectedItemForCheckout.image} alt={selectedItemForCheckout.name} className="w-full h-full object-cover" />
               </div>
@@ -821,7 +821,7 @@ export function MarketPage() {
             </div>
 
             {/* Checkout Actions */}
-            <div className="p-4 border-t border-border flex justify-end gap-3 bg-surface-2">
+            <div className="p-4 border-t border-border flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setSelectedItemForCheckout(null)}

@@ -57,9 +57,9 @@ export function AddToCalendarButton({
     }
   };
 
-  const itemClass =
-    'flex w-full items-center gap-3 rounded-sm border border-border bg-background px-4 py-3.5 text-left text-sm font-semibold text-foreground ' +
-    'transition-colors hover:border-accent/40 hover:bg-surface-2 focus:outline-none focus:ring-1 focus:ring-accent min-h-12';
+  // A choice in a dialog is a row, not a boxed tile: the reference's list format, one hairline
+  // between rows (the wrapper's `divide-y`).
+  const itemClass = 'ui-row w-full text-left transition-colors hover:bg-foreground/5';
 
   return (
     <>
@@ -78,15 +78,19 @@ export function AddToCalendarButton({
       </button>
 
       {open && (
-        <Modal title={t('addToCalendar')} onClose={() => setOpen(false)}>
-          <div className="space-y-3">
+        <Modal title={t('addToCalendar')} onClose={() => setOpen(false)} flush>
+          <div className="divide-y divide-border">
             <button type="button" onClick={handleGoogle} className={itemClass}>
-              <CalendarIcon size={18} className="shrink-0 text-accent" />
-              {t('googleCalendar')}
+              <span className="ui-row-title flex items-center gap-3">
+                <CalendarIcon size={18} className="shrink-0 text-accent" />
+                {t('googleCalendar')}
+              </span>
             </button>
             <button type="button" onClick={handleApple} className={itemClass}>
-              <Apple size={18} className="shrink-0 text-accent" />
-              {t('appleCalendar')}
+              <span className="ui-row-title flex items-center gap-3">
+                <Apple size={18} className="shrink-0 text-accent" />
+                {t('appleCalendar')}
+              </span>
             </button>
           </div>
         </Modal>

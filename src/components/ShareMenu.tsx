@@ -85,7 +85,7 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({ url, title, onClose }) => 
         role="dialog"
         aria-modal="true"
         aria-label={t('sharePost') || 'Partilhar'}
-        className="ui-card ui-card--flush relative w-full max-w-sm"
+        className="ui-card ui-card--flush ui-liquid-dialog relative w-full max-w-sm"
       >
         {/* The same head as the comment sheet and the post-options sheet — title
             centred, round control right, one hairline under it — instead of a

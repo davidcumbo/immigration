@@ -592,7 +592,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="ui-card ui-card--flush w-full max-w-md"
+              className="ui-card ui-card--flush ui-liquid-dialog w-full max-w-md"
             >
               <div className="p-4 border-b border-border flex items-center justify-between">
                 <h3 className="ui-section-label">{t('postPublicity')}</h3>
@@ -705,7 +705,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                 )}
               </div>
 
-              <div className="p-4 bg-surface-2 border-t border-border flex justify-end gap-3">
+              <div className="p-4 border-t border-border flex justify-end gap-3">
                 <button
                   onClick={() => {
                     setIsPosting(false);

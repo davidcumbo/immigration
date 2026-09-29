@@ -203,7 +203,7 @@ export function UserActionMenu({
                 aria-modal="true"
                 aria-label={t('userOptions') || 'Opções'}
                 onClick={(e) => e.stopPropagation()}
-                className="ui-card ui-card--flush relative flex w-full flex-col rounded-t-[14px] sm:max-w-lg sm:border"
+                className="ui-card ui-card--flush ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col sm:max-w-lg"
               >
                 <div className="relative shrink-0 border-b border-border pb-3 pt-2">
                   <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" />
@@ -287,7 +287,7 @@ export function UserActionMenu({
                 initial={{ opacity: 0, scale: 0.95, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                className="ui-card ui-card--flush ui-card--padded relative w-full max-w-sm"
+                className="ui-card ui-card--flush ui-card--padded ui-liquid-dialog relative w-full max-w-sm"
               >
                 <div className="text-center">
                   <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-sm border border-border bg-surface-2">
@@ -342,7 +342,7 @@ export function UserActionMenu({
                 initial={{ opacity: 0, scale: 0.95, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                className="ui-card ui-card--flush ui-card--padded relative w-full max-w-sm"
+                className="ui-card ui-card--flush ui-card--padded ui-liquid-dialog relative w-full max-w-sm"
               >
                 <h3 className="ui-section-label text-center">
                   {t('report') || 'Denunciar'}

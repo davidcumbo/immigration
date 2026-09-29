@@ -3699,7 +3699,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 deliberately explicit about what is about to be lost. */}
             {isResetConfirmOpen && (
               <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-                <div className="ui-card ui-card--flush w-full max-w-md flex flex-col">
+                <div className="ui-card ui-card--flush ui-liquid-dialog w-full max-w-md flex flex-col">
                   <div className="p-4 border-b border-border flex items-center justify-between">
                     <h4 className="ui-section-label">{t('restartProcess')}</h4>
                     <button
@@ -3719,7 +3719,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     </p>
                   </div>
 
-                  <div className="p-4 bg-surface-2 border-t border-border flex items-center justify-end gap-3">
+                  <div className="p-4 border-t border-border flex items-center justify-end gap-3">
                     <button
                       onClick={() => setIsResetConfirmOpen(false)}
                       disabled={isResetting}
@@ -3743,7 +3743,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
             {/* Unified Profile + Goal Wizard Modal */}
             {isProfileWizardOpen && (
               <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-                <div className="ui-card ui-card--flush w-full max-w-lg flex flex-col max-h-[85vh]">
+                <div className="ui-card ui-card--flush ui-liquid-dialog w-full max-w-lg flex flex-col max-h-[85vh]">
                   <div className="p-4 border-b border-border flex items-center justify-between">
                     <div>
                       <h4 className="ui-section-label">{t('profile')}</h4>
@@ -4107,7 +4107,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     )}
                   </div>
 
-                  <div className="p-4 bg-surface-2 border-t border-border flex items-center justify-between gap-3">
+                  <div className="p-4 border-t border-border flex items-center justify-between gap-3">
                     <button
                       onClick={() => setWizardStep((s) => Math.max(0, s - 1))}
                       disabled={wizardStep === 0}
@@ -5055,7 +5055,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="ui-card ui-card--flush relative w-full max-w-md text-left"
+              className="ui-card ui-card--flush ui-liquid-dialog relative w-full max-w-md text-left"
             >
               <div className="ui-bar" style={{ position: 'static', margin: 0 }}>
                 <h3 className="ui-section-label">
@@ -5078,7 +5078,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                   {activeGuide === 'extra' && "Extras: Use esta seção para gerenciar tarefas, cursos e notas importantes para sua jornada."}
                 </p>
               </div>
-              <div className="p-4 border-t border-border bg-surface flex justify-end">
+              <div className="p-4 border-t border-border flex justify-end">
                 <button 
                   onClick={() => setActiveGuide(null)} 
                   className="ui-pill ui-pill--primary"
@@ -5097,7 +5097,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="ui-card ui-card--flush relative w-full max-w-md text-left"
+              className="ui-card ui-card--flush ui-liquid-dialog relative w-full max-w-md text-left"
             >
               <div className="ui-bar" style={{ position: 'static', margin: 0 }}>
                 <h3 className="ui-section-label">{t('addDocument')}</h3>
@@ -5151,7 +5151,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                   </div>
                 </UiField>
               </div>
-              <div className="p-4 border-t border-border flex justify-end gap-3 bg-surface">
+              <div className="p-4 border-t border-border flex justify-end gap-3">
                 <button 
                   onClick={() => setIsAddingDocument(null)} 
                   className="ui-pill"
@@ -5177,7 +5177,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="ui-card ui-card--flush relative w-full max-w-4xl max-h-[85vh] flex flex-col text-left"
+              className="ui-card ui-card--flush ui-liquid-dialog relative w-full max-w-4xl max-h-[85vh] flex flex-col text-left"
             >
               <div className="ui-bar" style={{ position: 'static', margin: 0 }}>
                 <div>
@@ -5253,7 +5253,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               </div>
 
               {viewingDocument.ai_feedback && (
-                <div className="p-6 bg-surface border-t border-border">
+                <div className="p-6 border-t border-border">
                   <div className="flex items-start gap-4">
                     <PanfiloAvatar className="w-9 h-9 border border-accent/20 shrink-0" />
                     <div>
@@ -5276,7 +5276,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="ui-card ui-card--flush relative w-full max-w-4xl max-h-[85vh] flex flex-col text-left"
+              className="ui-card ui-card--flush ui-liquid-dialog relative w-full max-w-4xl max-h-[85vh] flex flex-col text-left"
             >
               <div className="ui-bar" style={{ position: 'static', margin: 0 }}>
                 <h3 className="ui-section-label">
@@ -5289,12 +5289,12 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                   <X size={12} />
                 </button>
               </div>
-              <div className="flex-1 overflow-y-auto p-1 bg-background">
+              <div className="flex-1 overflow-y-auto p-1">
                 <div className="m-6 p-8 bg-[#fafafa] border border-border rounded-sm font-sans text-background leading-relaxed text-sm min-h-[350px] select-text">
                   {generatedDoc}
                 </div>
               </div>
-              <div className="p-4 border-t border-border flex justify-end gap-3 bg-surface">
+              <div className="p-4 border-t border-border flex justify-end gap-3">
                 <button 
                   onClick={handleCopyToClipboard}
                   className="ui-pill"
@@ -5319,7 +5319,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="ui-card ui-card--flush relative w-full max-w-md text-left"
+              className="ui-card ui-card--flush ui-liquid-dialog relative w-full max-w-md text-left"
             >
               <div className="ui-bar" style={{ position: 'static', margin: 0 }}>
                 <h3 className="ui-section-label">
@@ -5369,7 +5369,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                   </UiField>
                 )}
               </div>
-              <div className="p-4 border-t border-border flex justify-end gap-3 bg-surface">
+              <div className="p-4 border-t border-border flex justify-end gap-3">
                 <button 
                   onClick={() => setIsFinancialModalOpen(false)} 
                   className="ui-pill"

@@ -109,7 +109,7 @@ export function PostEditModal({ post, session, onClose }: PostEditModalProps) {
         role="dialog"
         aria-modal="true"
         aria-label={t('editingPostBanner')}
-        className="ui-card ui-card--flush flex h-full w-full flex-col sm:h-auto sm:max-h-[92vh] sm:max-w-3xl sm:border-border"
+        className="ui-card ui-card--flush ui-liquid-dialog ui-liquid-dialog--sheet flex h-full w-full flex-col sm:h-auto sm:max-h-[92vh] sm:max-w-3xl"
       >
         {/* pt grows by the safe-area inset on mobile only — see
             CreatePostModal.tsx's identical header for the full reasoning

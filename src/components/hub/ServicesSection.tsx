@@ -108,8 +108,8 @@ function ServiceForm({
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4" role="dialog" aria-modal="true">
       <button type="button" aria-label={t('close') || 'Fechar'} className="absolute inset-0 cursor-default" onClick={onClose} />
-      <div className="relative w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-background border border-border rounded-sm">
-        <div className="sticky top-0 bg-background border-b border-border px-3 sm:px-4 py-3 flex items-center justify-between gap-3">
+      <div className="ui-liquid-dialog ui-liquid-dialog--sheet relative w-full sm:max-w-lg max-h-[90vh] overflow-y-auto">
+        <div className="sticky top-0 backdrop-blur-xl border-b border-border px-3 sm:px-4 py-3 flex items-center justify-between gap-3">
           <h2 className="text-sm font-semibold text-foreground min-w-0 break-words">
             {form.id ? t('hubEditService') || 'Editar serviço' : t('hubCreateService') || 'Criar serviço'}
           </h2>

@@ -2072,7 +2072,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="ui-card ui-card--flush relative w-full max-w-lg flex flex-col max-h-[90vh]"
+              className="ui-card ui-card--flush ui-liquid-dialog relative w-full max-w-lg flex flex-col max-h-[90vh]"
             >
               <div className="p-4 border-b border-border flex items-center justify-between shrink-0">
                 <h3 className="ui-section-label">{t('createService')}</h3>
@@ -2209,7 +2209,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   </div>
                 </UiField>
               </div>
-              <div className="p-6 bg-surface-2 flex items-center justify-end gap-3 border-t border-border">
+              <div className="p-6 flex items-center justify-end gap-3 border-t border-border">
                 <button 
                   onClick={() => setShowCreateService(false)}
                   className="px-6 py-2.5 text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
@@ -2237,7 +2237,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="ui-card ui-card--flush w-full max-w-3xl flex flex-col h-full sm:h-auto sm:max-h-[92vh]"
+            className="ui-card ui-card--flush ui-liquid-dialog ui-liquid-dialog--sheet w-full max-w-3xl flex flex-col h-full sm:h-auto sm:max-h-[92vh]"
           >
             {/* Sticky header: title row, then the single formatting toolbar. On a
                 phone they stack so neither gets squeezed. pt grows by the
@@ -2466,7 +2466,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="ui-card ui-card--flush relative w-full max-w-lg"
+              className="ui-card ui-card--flush ui-liquid-dialog relative w-full max-w-lg"
             >
               <div className="p-4 border-b border-border flex items-center justify-between">
                 <p className="ui-row-title">
@@ -2538,7 +2538,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="ui-card ui-card--flush relative w-full max-w-lg"
+              className="ui-card ui-card--flush ui-liquid-dialog relative w-full max-w-lg"
             >
               <div className="p-4 border-b border-border flex items-center justify-between">
                 <p className="ui-row-title">{t('evaluate')} {profile.name}</p>
@@ -2602,9 +2602,9 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             <motion.div 
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="ui-card ui-card--flush w-full max-w-4xl max-h-[90vh] overflow-y-auto scrollbar-hide"
+              className="ui-card ui-card--flush ui-liquid-dialog w-full max-w-4xl max-h-[90vh] overflow-y-auto scrollbar-hide"
             >
-              <div className="p-4 border-b border-border flex items-center justify-between sticky top-0 bg-surface z-10">
+              <div className="p-4 border-b border-border flex items-center justify-between sticky top-0 backdrop-blur-xl z-10">
                 <h2 className="ui-section-label">{t('editBusinessProfile')}</h2>
                 <button onClick={() => setIsEditing(false)} className="ui-control" aria-label={t('close')}>
                   <X size={20} />
@@ -2762,7 +2762,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             <motion.div 
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="ui-card ui-card--flush ui-card--padded w-full max-w-md text-center"
+              className="ui-card ui-card--flush ui-card--padded ui-liquid-dialog w-full max-w-md text-center"
             >
               <AlertCircle className="text-accent mx-auto mb-6" size={40} />
               <h2 className="ui-section-label">{t('editConfirmationTitle')}</h2>
@@ -2845,7 +2845,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               exit={{ opacity: 0, scale: 0.98 }}
               role="dialog"
               aria-modal="true"
-              className="ui-card ui-card--flush relative z-10 flex max-h-[96vh] w-full max-w-2xl flex-col sm:rounded-sm sm:border sm:border-border"
+              className="ui-card ui-card--flush ui-liquid-dialog relative z-10 flex max-h-[96vh] w-full max-w-2xl flex-col"
             >
               <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
                 <span className="truncate text-sm font-bold text-foreground">{profile.name}</span>
@@ -2917,7 +2917,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               initial={{ scale: 0.9, opacity: 0, y: 20 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.9, opacity: 0, y: 20 }}
-              className="ui-card ui-card--flush ui-card--padded relative w-full max-w-md text-center z-10"
+              className="ui-card ui-card--flush ui-card--padded ui-liquid-dialog relative w-full max-w-md text-center z-10"
               onClick={(e) => e.stopPropagation()}
             >
               <AlertTriangle className="text-accent mx-auto mb-6" size={40} />

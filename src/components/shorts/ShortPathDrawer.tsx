@@ -191,13 +191,15 @@ export function ShortPathDrawer({
           pointerEvents: open ? 'auto' : 'none',
         }}
         className={cn(
-          'relative w-full sm:w-[420px] h-full bg-surface border-l border-border',
-          'flex flex-col overflow-y-auto rounded-l-sm',
+          // The platform's liquid card as a right-edge drawer (surface.css `ui-liquid-dialog`).
+          'ui-liquid-dialog ui-liquid-dialog--drawer relative w-full sm:w-[420px] h-full',
+          'flex flex-col overflow-y-auto',
         )}
       >
           {/* Header. Sticky so long stage lists don't push the close control out of view
-              on a phone. Same top-strip pattern the news modal uses. */}
-          <div className="sticky top-0 z-10 flex items-center justify-between gap-3 p-4 border-b border-border bg-surface">
+              on a phone. Same top-strip pattern the news modal uses. Glass, not a solid
+              strip: it blurs the list scrolling under it. */}
+          <div className="sticky top-0 z-10 flex items-center justify-between gap-3 p-4 border-b border-border backdrop-blur-xl">
             <span className="flex items-center gap-1.5 text-xs font-bold text-accent min-w-0">
               <Compass size={12} className="shrink-0" />
               <span className="truncate">

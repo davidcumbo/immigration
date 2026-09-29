@@ -44,15 +44,17 @@ describe('platform responsive form contract', () => {
     expect(css).toContain('outline: 2px solid var(--color-accent)');
   });
 
-  it('uses a full-height mobile sheet with compact modal controls', () => {
+  it('uses a full-height mobile sheet of liquid glass with the round modal control', () => {
+    expect(modal).toContain('ui-liquid-dialog ui-liquid-dialog--sheet');
     expect(modal).toContain('max-h-[100dvh]');
-    expect(modal).toContain('pb-[max(0.75rem,env(safe-area-inset-bottom))]');
-    expect(modal).toContain('h-8 w-8');
+    expect(modal).toContain('pb-[max(14px,env(safe-area-inset-bottom))]');
+    expect(modal).toContain('className="ui-control ui-control--liquid"');
   });
 
-  it('keeps the Turismo cancel action icon-only on phones', () => {
+  it('keeps the Turismo cancel action icon-only, with its accessible name', () => {
     const composer = readSource('src/components/StoryComposer.tsx');
-    expect(composer).toContain('<X size={16} className="sm:hidden" />');
-    expect(composer).toContain('<span className="hidden sm:inline">{t(\'cancel\')}</span>');
+    expect(composer).toContain("aria-label={t('cancel')}");
+    expect(composer).toContain('className="ui-control ui-control--liquid"');
+    expect(composer).not.toContain('<span className="hidden sm:inline">{t(\'cancel\')}</span>');
   });
 });

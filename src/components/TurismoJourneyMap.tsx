@@ -1461,7 +1461,7 @@ export function TurismoJourneyMap({
               exit={{ scale: 0.95, opacity: 0 }}
               transition={{ duration: 0.2 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-background border border-accent rounded-sm p-6 max-w-lg w-full relative text-left"
+              className="ui-liquid-dialog p-6 max-w-lg w-full relative text-left"
             >
               {/* Vintage map frame styling */}
               <div className="absolute top-1 left-1 w-2 h-2 border-t border-l border-accent/50" />
@@ -1534,10 +1534,10 @@ export function TurismoJourneyMap({
                 exit={{ scale: 0.92, y: 24, opacity: 0 }}
                 transition={{ type: "spring", stiffness: 380, damping: 28, mass: 0.9 }}
                 onClick={(e) => e.stopPropagation()}
-                className="bg-background border border-border rounded-sm max-w-2xl w-full h-[85vh] max-h-[680px] min-h-[480px] overflow-hidden text-left flex flex-col my-8"
+                className="ui-liquid-dialog max-w-2xl w-full h-[85vh] max-h-[680px] min-h-[480px] overflow-hidden text-left flex flex-col my-8"
               >
                 {/* Header */}
-                <div className="p-4 border-b border-border flex items-center justify-between bg-surface shrink-0">
+                <div className="p-4 border-b border-border flex items-center justify-between shrink-0">
                   {(() => {
                     const stepIndex = initializedSteps.findIndex(s => s.id === selectedStep.id);
                     const stepNum = stepIndex !== -1 ? stepIndex + 1 : 1;
@@ -1560,7 +1560,7 @@ export function TurismoJourneyMap({
 
                 {showSubStepPrompt ? (
                   /* Wizard-style Sub-step view choice */
-                  <div className="flex-1 p-8 space-y-6 bg-background text-foreground flex flex-col justify-center items-center text-center overflow-y-auto custom-scrollbar">
+                  <div className="flex-1 p-8 space-y-6 text-foreground flex flex-col justify-center items-center text-center overflow-y-auto custom-scrollbar">
                     <div className="w-16 h-16 rounded-full bg-accent/10 border border-accent/20 flex items-center justify-center text-accent animate-pulse shrink-0">
                       <Info size={28} />
                     </div>
@@ -1648,7 +1648,7 @@ export function TurismoJourneyMap({
                       initial={{ opacity: 0, y: 12 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ type: "spring", stiffness: 350, damping: 26, mass: 0.9 }}
-                      className="flex-1 overflow-y-auto custom-scrollbar text-foreground bg-background flex flex-col"
+                      className="flex-1 overflow-y-auto custom-scrollbar text-foreground flex flex-col"
                     >
                       {/* Step Media */}
                       {selectedStep.media_url && (
@@ -1760,7 +1760,7 @@ export function TurismoJourneyMap({
                       const hasSubSteps = subSteps && subSteps.length > 0;
 
                       return (
-                        <div className="p-4 bg-surface border-t border-border flex items-center justify-between gap-3 shrink-0">
+                        <div className="p-4 border-t border-border flex items-center justify-between gap-3 shrink-0">
                           {/* Left Side: Recuar button */}
                           {hasPrev ? (
                             <button
@@ -1836,7 +1836,7 @@ export function TurismoJourneyMap({
                 animate={{ scale: 1, y: 0, opacity: 1 }}
                 exit={{ scale: 0.92, y: 24, opacity: 0 }}
                 transition={{ type: "spring", stiffness: 380, damping: 28, mass: 0.9 }}
-                className="bg-background border border-surface-2 rounded-sm w-full max-w-md h-[75vh] max-h-[550px] min-h-[400px] overflow-hidden relative text-left flex flex-col"
+                className="ui-liquid-dialog w-full max-w-md h-[75vh] max-h-[550px] min-h-[400px] overflow-hidden relative text-left flex flex-col"
                 onClick={(e) => e.stopPropagation()}
               >
                 {/* Header Accent Bar */}
@@ -1938,7 +1938,7 @@ export function TurismoJourneyMap({
           </div>
 
           {/* Action Button Navigation Footer */}
-            <div className="p-4 bg-surface border-t border-surface-2 flex items-center justify-between gap-3 shrink-0">
+            <div className="p-4 border-t border-surface-2 flex items-center justify-between gap-3 shrink-0">
               {selectedSubStepDetail.subStepsList && typeof selectedSubStepDetail.currentSubIdx === 'number' ? (
                 <>
                   {/* Recuar Button */}

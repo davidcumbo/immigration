@@ -965,7 +965,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 role="dialog"
                 aria-modal="true"
                 aria-label={t('support')}
-                className="ui-card ui-card--flush relative flex max-h-[90vh] w-full max-w-md flex-col text-left"
+                className="ui-card ui-card--flush ui-liquid-dialog relative flex max-h-[90vh] w-full max-w-md flex-col text-left"
               >
                 <div className="ui-sheet-head">
                   <h3 className="ui-section-label">{t('support')}</h3>

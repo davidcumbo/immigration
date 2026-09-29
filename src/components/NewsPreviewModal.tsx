@@ -87,9 +87,9 @@ export function NewsPreviewModal({ news, onClose, onRead }: NewsPreviewModalProp
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 30, stiffness: 320 }}
-            className="ui-card ui-card--flush relative w-full sm:max-w-lg rounded-t-[14px] max-h-[85vh] overflow-y-auto"
+            className="ui-card ui-card--flush ui-liquid-dialog ui-liquid-dialog--sheet relative w-full sm:max-w-lg max-h-[85vh] overflow-y-auto"
           >
-            <div className="flex items-center justify-between gap-3 p-4 border-b border-border sticky top-0 bg-surface z-10">
+            <div className="flex items-center justify-between gap-3 p-4 border-b border-border sticky top-0 backdrop-blur-xl z-10">
               <span className="flex items-center gap-1.5 text-xs font-bold text-accent min-w-0">
                 <Rss size={12} className="shrink-0" />
                 <span className="truncate">{t('breakingNews') || 'Notícias de Última Hora'}</span>

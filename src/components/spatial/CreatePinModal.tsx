@@ -68,7 +68,7 @@ export function CreatePinModal({ placedPose, trackingMode, status = 'active', er
         />
         <motion.div
           initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }}
-          className="relative w-full sm:max-w-lg bg-surface border border-border rounded-sm p-6 md:p-8 max-h-[90vh] overflow-y-auto"
+          className="ui-liquid-dialog ui-liquid-dialog--sheet relative w-full sm:max-w-lg p-6 md:p-8 max-h-[90vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between mb-6">
             <h3 className="text-base font-semibold text-foreground">{t('pinsCreate')}</h3>

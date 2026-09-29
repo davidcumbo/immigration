@@ -467,10 +467,10 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
         initial={{ opacity: 0, scale: 0.95, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        className="relative w-full max-w-4xl bg-background border border-zinc-800/80 rounded-lg overflow-hidden flex flex-col md:flex-row h-[90vh] md:h-auto md:max-h-[85vh] z-10"
+        className="ui-liquid-dialog relative w-full max-w-4xl overflow-hidden flex flex-col md:flex-row h-[90vh] md:h-auto md:max-h-[85vh] z-10"
       >
-        {/* LEFT SIDE: Preview Area */}
-        <div className="flex-1 bg-[#050506] p-6 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-zinc-800/80 overflow-y-auto max-h-[45vh] md:max-h-none select-none">
+        {/* LEFT SIDE: Preview Area — on the dialog's glass; the card mockup inside keeps its own fill. */}
+        <div className="flex-1 p-6 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-border overflow-y-auto max-h-[45vh] md:max-h-none select-none">
           <span className="text-xs text-zinc-500 font-semibold mb-4 self-start">
             {t('cardPreview')}
           </span>
@@ -567,7 +567,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
         </div>
 
         {/* RIGHT SIDE: Control & Actions Panel */}
-        <div className="w-full md:w-[380px] p-6 flex flex-col justify-between overflow-y-auto max-h-[45vh] md:max-h-none text-left bg-background">
+        <div className="w-full md:w-[380px] p-6 flex flex-col justify-between overflow-y-auto max-h-[45vh] md:max-h-none text-left">
           {/* Header */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">

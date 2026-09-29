@@ -1891,7 +1891,7 @@ export function ProfilePage() {
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.97, y: 12 }}
                 transition={{ duration: 0.18 }}
-                className="relative z-10 flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-sm border border-border bg-surface shadow-2xl"
+                className="ui-liquid-dialog relative z-10 flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden"
                 onClick={(event) => event.stopPropagation()}
               >
                 <header className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
@@ -1962,7 +1962,7 @@ export function ProfilePage() {
             initial={{ scale: 0.9, opacity: 0, y: 20 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.9, opacity: 0, y: 20 }}
-            className="relative w-full max-w-md bg-surface border border-border rounded-sm p-8 text-center z-10"
+            className="ui-liquid-dialog relative w-full max-w-md p-8 text-center z-10"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-16 h-16 bg-surface-2 rounded-sm border border-border flex items-center justify-center mx-auto mb-6">

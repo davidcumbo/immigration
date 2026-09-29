@@ -1137,7 +1137,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                     exit={{ y: "100%", opacity: 0 }}
                     transition={{ type: 'spring', damping: 25, stiffness: 300 }}
                     onClick={(e) => e.stopPropagation()}
-                    className="relative w-full sm:max-w-sm bg-surface rounded-sm border border-border overflow-hidden"
+                    className="ui-liquid-dialog relative w-full sm:max-w-sm overflow-hidden"
                   >
                     <div className="p-4 border-b border-border flex items-center justify-between">
                       <h3 className="text-sm font-semibold text-foreground">{t('conversationMode')}</h3>

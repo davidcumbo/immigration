@@ -1290,15 +1290,20 @@ export function StoryLightbox({
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   onClick={() => setViewersOpen(false)}
-                  className="absolute inset-0 z-20 bg-black/40"
+                  // The platform's sheet scrim (the comments' and the options' 70%): the sheet
+                  // is liquid glass now, and a photo dimmed only 40% left its text unreadable.
+                  className="absolute inset-0 z-20 bg-black/70"
                 />
+                {/* The platform's liquid card (surface.css `ui-liquid-dialog`), docked to the
+                    viewer's bottom edge at every width, so only its top corners are round. */}
                 <motion.div
                   initial={{ y: '100%' }}
                   animate={{ y: 0 }}
                   exit={{ y: '100%' }}
                   transition={{ type: 'spring', damping: 30, stiffness: 320 }}
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute inset-x-0 bottom-0 z-30 max-h-[75%] flex flex-col bg-background rounded-t-sm border-t border-border overflow-hidden"
+                  className="ui-liquid-dialog absolute inset-x-0 bottom-0 z-30 max-h-[75%] flex flex-col overflow-hidden"
+                  style={{ borderRadius: 'var(--ui-radius) var(--ui-radius) 0 0' }}
                 >
                   <div
                     onPointerDown={(e) => { viewersDragStart.current = e.clientY; }}
@@ -1392,7 +1397,7 @@ export function StoryLightbox({
                   aria-modal="true"
                   aria-label={t('storyOptions')}
                   onClick={(e) => e.stopPropagation()}
-                  className="ui-card ui-card--flush relative flex w-full flex-col rounded-t-[14px] sm:max-w-sm sm:border"
+                  className="ui-card ui-card--flush ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col sm:max-w-sm"
                 >
                   <div className="relative shrink-0 border-b border-border pb-3 pt-2">
                     <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" />
@@ -1438,7 +1443,7 @@ export function StoryLightbox({
                   initial={{ opacity: 0, scale: 0.95, y: 20 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                  className="ui-card ui-card--flush ui-card--padded relative w-full max-w-sm"
+                  className="ui-card ui-card--flush ui-card--padded ui-liquid-dialog relative w-full max-w-sm"
                 >
                   <div className="text-center">
                     <div className="w-16 h-16 bg-danger/10 rounded-sm border border-danger/20 flex items-center justify-center mx-auto mb-4">

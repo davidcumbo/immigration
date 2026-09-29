@@ -180,7 +180,7 @@ export function FilterDialog({ title, children, triggerLabel = 'Filtros', trigge
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={titleId}
-                className="relative flex w-full flex-col overflow-hidden rounded-t-sm border-t border-border bg-surface sm:max-w-lg sm:rounded-sm sm:border"
+                className="ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col overflow-hidden sm:max-w-lg"
                 style={{ maxHeight: 'min(82vh, 720px)' }}
               >
                 <header className="relative shrink-0 border-b border-border pb-3 pt-2">

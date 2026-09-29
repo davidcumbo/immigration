@@ -63,7 +63,7 @@ export const CanvasPicker: React.FC<CanvasPickerProps> = ({ open, value, onSelec
             role="dialog"
             aria-modal="true"
             aria-label={t('canvasPickerTitle') || 'Fundos'}
-            className="ui-card ui-card--flush relative w-full max-w-3xl max-h-[85vh] flex flex-col"
+            className="ui-card ui-card--flush ui-liquid-dialog relative w-full max-w-3xl max-h-[85vh] flex flex-col"
           >
             <div className="p-4 border-b border-border flex items-start justify-between gap-4 shrink-0">
               <div className="min-w-0">

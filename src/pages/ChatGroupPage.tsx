@@ -1901,9 +1901,9 @@ export function ChatGroupPage() {
                                   aria-modal="true"
                                   aria-label={t('moreOptions')}
                                   onClick={(e) => e.stopPropagation()}
-                                  className="relative flex max-h-[82vh] w-full flex-col overflow-hidden rounded-t-sm border border-border bg-surface/95 text-foreground shadow-xl backdrop-blur-xl sm:max-w-lg sm:rounded-sm"
+                                  className="ui-liquid-dialog ui-liquid-dialog--sheet relative flex max-h-[82vh] w-full flex-col overflow-hidden text-foreground sm:max-w-lg"
                                 >
-                                  <div className="relative shrink-0 border-b border-border bg-surface-2 pb-3 pt-2">
+                                  <div className="relative shrink-0 border-b border-border pb-3 pt-2">
                                     <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/30 sm:hidden" />
                                     <h3 className="flex items-center justify-center gap-2 px-12 text-center text-sm font-semibold text-foreground">
                                         <Info size={15} className="shrink-0" />
@@ -2269,9 +2269,9 @@ export function ChatGroupPage() {
                                   aria-modal="true"
                                   aria-label={t('messageOptions')}
                                   onClick={(e) => e.stopPropagation()}
-                                  className="message-bubble relative flex w-full flex-col overflow-hidden rounded-t-sm border border-border bg-surface/95 text-foreground shadow-xl backdrop-blur-xl sm:max-w-lg sm:rounded-sm"
+                                  className="message-bubble ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col overflow-hidden text-foreground sm:max-w-lg"
                                 >
-                                  <div className="relative shrink-0 border-b border-border bg-surface-2 pb-3 pt-2">
+                                  <div className="relative shrink-0 border-b border-border pb-3 pt-2">
                                     <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/30 sm:hidden" />
                                     <h3 className="text-center text-sm font-semibold text-foreground">{t('messageOptions')}</h3>
                                     <button
@@ -2655,7 +2655,7 @@ export function ChatGroupPage() {
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="w-full max-w-md bg-surface/95 backdrop-blur-xl border border-border rounded-3xl p-6 text-foreground flex flex-col max-h-[85vh]"
+              className="ui-liquid-dialog w-full max-w-md p-6 text-foreground flex flex-col max-h-[85vh]"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between mb-6">
@@ -2802,7 +2802,7 @@ export function ChatGroupPage() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-4xl bg-surface rounded-2xl overflow-hidden relative"
+              className="ui-liquid-dialog w-full max-w-4xl overflow-hidden relative"
               onClick={(e) => e.stopPropagation()}
             >
               <button 
@@ -2888,7 +2888,7 @@ export function ChatGroupPage() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="w-full max-w-lg bg-surface border border-border rounded-2xl p-6 flex flex-col max-h-[85vh] relative"
+              className="ui-liquid-dialog w-full max-w-lg p-6 flex flex-col max-h-[85vh] relative"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between pb-4 border-b border-border mb-6">
@@ -3006,7 +3006,7 @@ export function ChatGroupPage() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-surface border border-border w-full max-w-md rounded-2xl p-6 relative text-foreground"
+              className="ui-liquid-dialog w-full max-w-md p-6 relative text-foreground"
               onClick={(e) => e.stopPropagation()}
             >
               <button
@@ -3090,7 +3090,7 @@ export function ChatGroupPage() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-surface border border-border w-full max-w-md rounded-2xl p-6 relative text-foreground"
+              className="ui-liquid-dialog w-full max-w-md p-6 relative text-foreground"
               onClick={(e) => e.stopPropagation()}
             >
               <button
@@ -3177,7 +3177,7 @@ export function ChatGroupPage() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-surface border border-border w-full max-w-lg rounded-2xl p-6 relative text-foreground flex flex-col max-h-[80vh]"
+              className="ui-liquid-dialog w-full max-w-lg p-6 relative text-foreground flex flex-col max-h-[80vh]"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between border-b border-border pb-4 mb-4">

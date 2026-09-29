@@ -774,7 +774,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
               initial={{ scale: 0.95, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, y: 20 }}
-              className="ui-card ui-card--flush p-6 max-w-xs w-full text-left"
+              className="ui-card ui-card--flush ui-liquid-dialog p-6 max-w-xs w-full text-left"
             >
               <div className={cn(
                 "w-12 h-12 rounded-sm mb-4 flex items-center justify-center border",

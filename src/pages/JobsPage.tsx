@@ -365,7 +365,7 @@ export function JobsPage() {
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="ui-card ui-card--flush w-full max-w-4xl max-h-[90vh] flex flex-col relative z-[1000]"
+              className="ui-card ui-card--flush ui-liquid-dialog w-full max-w-4xl max-h-[90vh] flex flex-col relative z-[1000]"
             >
               <div className="ui-bar" style={{ position: 'static', margin: 0 }}>
                 <div className="flex items-center gap-4">
@@ -477,7 +477,7 @@ export function JobsPage() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="ui-card ui-card--flush ui-card--padded relative w-full max-w-2xl"
+              className="ui-card ui-card--flush ui-card--padded ui-liquid-dialog relative w-full max-w-2xl"
             >
               <div>
                 <div className="flex items-center justify-between mb-8">

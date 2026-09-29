@@ -68,7 +68,7 @@ function HelpTooltip({ content }: { content: string }) {
                 initial={{ scale: 0.9, opacity: 0, y: 20 }}
                 animate={{ scale: 1, opacity: 1, y: 0 }}
                 exit={{ scale: 0.9, opacity: 0, y: 20 }}
-                className="relative w-full max-w-sm bg-surface border border-border p-8 rounded-sm"
+                className="ui-liquid-dialog relative w-full max-w-sm p-8"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex items-center gap-3 mb-6">
@@ -336,10 +336,10 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
       <motion.div 
         initial={{ scale: 0.95, opacity: 0, y: 30 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
-        className="relative bg-surface border border-border rounded-sm w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col"
+        className="ui-liquid-dialog relative w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col"
       >
         {/* Header */}
-        <div className="p-8 border-b border-border flex items-center justify-between bg-surface">
+        <div className="p-8 border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-4">
             <div className="p-3 rounded-sm bg-accent/10 text-accent border border-accent/20">
               <Zap size={24} className="fill-current" />
@@ -355,7 +355,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
         </div>
 
         {/* Tabs */}
-        <div className="px-8 border-b border-border flex gap-8 bg-surface overflow-x-auto scrollbar-hide">
+        <div className="px-8 border-b border-border flex gap-8 overflow-x-auto scrollbar-hide">
           {[
             { id: 'general', label: t('flyerStyle'), icon: Settings },
             { id: 'services', label: t('services'), icon: Globe },
@@ -377,7 +377,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-10 scrollbar-hide bg-surface">
+        <div className="flex-1 overflow-y-auto p-10 scrollbar-hide">
           {activeTab === 'general' && (
             <div className="space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
                <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
@@ -929,7 +929,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
         </div>
 
         {/* Footer */}
-        <div className="p-8 border-t border-border flex gap-6 bg-surface">
+        <div className="p-8 border-t border-border flex gap-6">
           <button 
             onClick={onClose}
             className="flex-1 py-5 text-sm font-semibold text-muted-foreground hover:bg-surface-2 rounded-sm transition-all border border-transparent hover:border-border"

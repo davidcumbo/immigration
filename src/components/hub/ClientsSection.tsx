@@ -81,8 +81,8 @@ function ClientDetail({
         className="absolute inset-0 cursor-default"
         onClick={onClose}
       />
-      <div className="relative w-full sm:max-w-md bg-background border-l border-border h-full overflow-y-auto">
-        <div className="sticky top-0 bg-background border-b border-border px-3 sm:px-4 py-3 flex items-center gap-3">
+      <div className="ui-liquid-dialog ui-liquid-dialog--drawer relative w-full sm:max-w-md h-full overflow-y-auto">
+        <div className="sticky top-0 backdrop-blur-xl border-b border-border px-3 sm:px-4 py-3 flex items-center gap-3">
           <div className="w-9 h-9 rounded-full overflow-hidden border border-border shrink-0">
             <Avatar src={data?.client?.avatar_url ?? ''} className="w-full h-full" />
           </div>

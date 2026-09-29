@@ -1108,7 +1108,7 @@ export function TurismoJourneyList({
           onClick={() => setSelectedSubStepDetail(null)}
         >
           <div 
-            className="ui-card ui-card--flush w-full max-w-md relative animate-in fade-in zoom-in-95 duration-150 text-left"
+            className="ui-card ui-card--flush ui-liquid-dialog w-full max-w-md relative animate-in fade-in zoom-in-95 duration-150 text-left"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header Accent Bar */}

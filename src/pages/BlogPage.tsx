@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useEntityView } from '../lib/recommendations/useEntityView';
@@ -1043,7 +1043,7 @@ export function BlogPage() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="ui-card ui-card--flush ui-card--padded w-full max-w-2xl max-h-[90vh] overflow-y-auto relative text-left"
+              className="ui-card ui-card--flush ui-card--padded ui-liquid-dialog w-full max-w-2xl max-h-[90vh] overflow-y-auto relative text-left"
             >
               <button
                 onClick={() => setShowPostModal(false)}

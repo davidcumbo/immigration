@@ -3,10 +3,10 @@ import { motion } from 'motion/react';
 import { X } from 'lucide-react';
 
 /**
- * Shared modal shell: fixed inset, blurred backdrop, bottom sheet on mobile /
- * centered on desktop, `rounded-sm` surface. Used platform-wide so every
- * dialog — Community Management's, calendar export, anything future — looks
- * and behaves the same way.
+ * Shared modal shell: fixed inset, dimmed and blurred page behind, bottom sheet on a phone /
+ * centred card from 640px. The panel is the platform's liquid card (`ui-liquid-dialog`,
+ * surface.css) with the reference's sheet head — title centred, round control right, one
+ * hairline under it. Used platform-wide so every dialog looks and behaves the same way.
  */
 export function Modal({
   title,
@@ -14,12 +14,15 @@ export function Modal({
   children,
   footer,
   wide,
+  flush,
 }: {
   title: React.ReactNode;
   onClose: () => void;
   children: React.ReactNode;
   footer?: React.ReactNode;
   wide?: boolean;
+  /** The body is a list of rows that reach the panel's edges (hairlines between them). */
+  flush?: boolean;
 }) {
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -59,22 +62,17 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={typeof title === 'string' ? title : undefined}
-        className={`relative flex max-h-[100dvh] w-full min-w-0 flex-col overflow-hidden rounded-t-sm border border-b-0 border-border bg-surface sm:max-h-[calc(100dvh-2rem)] sm:border-b ${wide ? 'sm:max-w-4xl' : 'sm:max-w-xl'} sm:rounded-sm`}
+        className={`ui-liquid-dialog ui-liquid-dialog--sheet relative flex max-h-[100dvh] w-full min-w-0 flex-col overflow-hidden sm:max-h-[calc(100dvh-2rem)] ${wide ? 'sm:max-w-4xl' : 'sm:max-w-xl'}`}
       >
-        <div className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2 sm:min-h-14 sm:px-5 sm:py-3">
-          <h3 className="m-0 min-w-0 truncate text-sm font-bold text-foreground sm:text-base">{title}</h3>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-border text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:h-9 sm:w-9"
-          >
-            <X size={17} />
+        <div className="ui-sheet-head">
+          <h3 className="ui-section-label">{title}</h3>
+          <button type="button" onClick={onClose} aria-label="Close" className="ui-control ui-control--liquid">
+            <X size={18} />
           </button>
         </div>
-        <div className="custom-scrollbar min-h-0 grow overflow-y-auto p-3 sm:p-5 lg:p-6">{children}</div>
+        <div className={`custom-scrollbar min-h-0 grow overflow-y-auto ${flush ? '' : 'p-[14px] sm:p-5'}`}>{children}</div>
         {footer && (
-          <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&>button]:min-h-9 [&>button]:px-3 [&>button]:text-xs sm:flex-row sm:justify-end sm:p-4 sm:[&>button]:text-sm">
+          <div className="ui-dialog-foot flex shrink-0 flex-col-reverse gap-2 border-t border-border p-[14px] pb-[max(14px,env(safe-area-inset-bottom))] sm:flex-row sm:justify-end">
             {footer}
           </div>
         )}

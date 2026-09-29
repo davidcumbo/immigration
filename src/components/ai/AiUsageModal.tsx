@@ -64,7 +64,7 @@ export const AiUsageModal: React.FC<{ usage: AiUsageStatus | null; onClose: () =
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: 16 }}
         onClick={(e) => e.stopPropagation()}
-        className="bg-background border border-border rounded-sm w-full max-w-sm p-6 space-y-5"
+        className="ui-liquid-dialog w-full max-w-sm p-6 space-y-5"
       >
         <div className="flex items-center justify-between gap-4">
           <h3 className="text-xs font-semibold text-muted-foreground tracking-[0.15em] uppercase">

@@ -335,9 +335,9 @@ export function Dashboard() {
         {showChat && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowChat(false)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-2xl bg-surface-2 border border-border rounded-lg flex flex-col h-[80vh] overflow-hidden">
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="ui-liquid-dialog relative w-full max-w-2xl flex flex-col h-[80vh] overflow-hidden">
               {/* Header */}
-              <div className="p-6 border-b border-border flex items-center justify-between bg-surface/30">
+              <div className="p-6 border-b border-border flex items-center justify-between">
                 <div className="flex items-center gap-4">
                   <div className="w-12 h-12 bg-blue-600 rounded-lg flex items-center justify-center">
                     <Shield size={24} className="text-foreground" />
@@ -353,7 +353,7 @@ export function Dashboard() {
               </div>
 
               {/* Chat Area */}
-              <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide bg-surface/10">
+              <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide">
                 {loadingMessages ? (
                   <MessageSkeleton />
                 ) : messages.length === 0 ? (
@@ -393,7 +393,7 @@ export function Dashboard() {
               </div>
 
               {/* Input Area */}
-              <div className="p-6 border-t border-border bg-surface/30">
+              <div className="p-6 border-t border-border">
                 <div className="flex items-end gap-3">
                   <div className="flex-1 relative">
                     <textarea
