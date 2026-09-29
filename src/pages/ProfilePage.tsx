@@ -1311,7 +1311,7 @@ export function ProfilePage() {
 
 
               {((profile.community_visas || 0) > 0 || (communityStats?.eventsAttended || 0) > 0) && (
-                <button type="button" onClick={() => isOwnProfile && navigate('/profile/community')} disabled={!isOwnProfile} className="contact-profile-card flex items-center justify-center gap-3 text-sm font-bold">
+                <button type="button" onClick={() => isOwnProfile && navigate('/profile/community')} disabled={!isOwnProfile} className="contact-profile-card ui-liquid flex items-center justify-center gap-3 text-sm font-bold">
                   <Users size={20} />{t('inPersonCommunityMember') || 'Membro da Comunidade Presencial'}
                 </button>
               )}
@@ -1320,7 +1320,7 @@ export function ProfilePage() {
               {showProfileShare && <ShareMenu url={window.location.href} title={profile.full_name || 'Utilizador'} onClose={() => setShowProfileShare(false)} />}
             </AnimatePresence>
             {coverSlides.length > 0 && (<>            <section
-              className="contact-profile-cover"
+              className="contact-profile-cover ui-liquid"
               onMouseEnter={() => setIsAdPaused(true)}
               onMouseLeave={() => setIsAdPaused(false)}
               onFocusCapture={() => setIsAdPaused(true)}
@@ -1387,7 +1387,7 @@ export function ProfilePage() {
             </section></>)}
                           <nav
                 aria-label={t('profileNavigation') || 'Conteúdo do perfil'}
-                className="contact-profile-tabs"
+                className="contact-profile-tabs ui-liquid"
               >
                 <div className="flex items-center overflow-x-auto scrollbar-hide">
                   {[

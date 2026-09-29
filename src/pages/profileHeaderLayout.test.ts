@@ -65,16 +65,20 @@ describe('contact profile header', () => {
     act(() => host.querySelector('button')?.click());
     expect(action).toHaveBeenCalledTimes(1);
   });
-  it('keeps the iOS glass, gradient and responsive inline navigation styles', () => {
+  it('keeps the responsive inline navigation styles and draws its glass with the platform liquid', () => {
     const css = readSource('src/components/contactProfile.css');
     expect(css).toContain('background: #000000');
     expect(css).toContain(':root[data-theme="light"] .contact-profile-page');
-    expect(css).toContain('backdrop-filter: blur(var(--glass-blur-regular))');
-    expect(css).toContain('radial-gradient(circle at 35% 28%');
+    // The glass is `ui-liquid` (the owner's iOS 26 reference), not a profile-only recipe: the old
+    // gradient pill is gone and the content cards read the same liquid tokens.
+    expect(css).not.toContain('radial-gradient(circle at 35% 28%');
+    expect(css).toContain('box-shadow: var(--lg-contour), var(--lg-lift)');
+    expect(css).toContain('backdrop-filter: blur(var(--lg-blur))');
     expect(css).toContain('.contact-profile-header { display: contents; }');
     expect(css).toContain('.contact-profile-toolbar {\n  position: sticky');
     expect(css).toContain('.contact-profile-actions {\n  position: sticky');
-    expect(css).toContain('.contact-profile-tabs {\n  position: static');
+    // Inline in the page, never sticky or fixed; `relative` only so the glass layers have a box.
+    expect(css).toContain('.contact-profile-tabs {\n  position: relative');
     expect(css).toContain('top: calc(66px + env(safe-area-inset-top))');
     expect(css).toContain('.contact-profile-poster img');
     expect(css).toContain('position: sticky');
@@ -102,8 +106,33 @@ describe('contact profile header', () => {
       expect(source).toContain("backgroundImage={(");
       expect(source).toContain("resolveCanvasUrl(");
       expect(source).toContain("'preview')) || profile.");
-      expect(source).toContain('className="contact-profile-tabs"');
+      expect(source).toContain('className="contact-profile-tabs ui-liquid"');
       expect(source).toContain('aria-current={activeTab');
     }
+  });
+
+  it('draws every glass surface of the header with the platform liquid', () => {
+    const source = readSource('src/components/ContactProfileHeader.tsx');
+    for (const surface of ['contact-profile-control', 'contact-profile-options-panel', 'contact-profile-avatar', 'contact-profile-action']) {
+      expect(source).toContain(`className="${surface} ui-liquid"`);
+    }
+  });
+
+  it('marks the page as dark liquid only while a cartaz is shown, and clears it on unmount', () => {
+    const page = document.createElement('div');
+    page.className = 'contact-profile-page';
+    host.appendChild(page);
+    const pageRoot = createRoot(page);
+    const render = (backgroundImage: string | null) => act(() => pageRoot.render(React.createElement(ContactProfileHeader, {
+      name: 'Olivia Rico', backLabel: 'Voltar', optionsLabel: 'Opções', onBack: vi.fn(),
+      actions: null, children: null, backgroundImage,
+    })));
+    render('https://example.com/cartaz.jpg');
+    expect(page.dataset.liquid).toBe('dark');
+    render(null);
+    expect(page.dataset.liquid).toBeUndefined();
+    render('https://example.com/cartaz.jpg');
+    act(() => pageRoot.unmount());
+    expect(page.dataset.liquid).toBeUndefined();
   });
 });

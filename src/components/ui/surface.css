@@ -33,9 +33,11 @@
 }
 /* `.ui-liquid--dark` restates the dark values on the element itself, so glass that sits on a
    video (Shorts) stays the reference's dark glass in the light theme too — its icons and
-   words are white whatever the theme, and a daylight veil under them would erase them. */
+   words are white whatever the theme, and a daylight veil under them would erase them.
+   `[data-liquid="dark"]` does the same for a whole region (the profiles over their cartaz). */
 :root,
-.ui-liquid--dark {
+.ui-liquid--dark,
+[data-liquid="dark"] {
   /* LIQUID glass — the iOS 26 material, measured pixel by pixel from the owner's Control
      Center screenshot (2026-09-29, 1125×2436 @3x). Not guessed: every value below was fitted
      against that image and checked as numbers in headless Edge. What the image shows:
@@ -61,9 +63,20 @@
   --lg-spec-2: rgba(255, 255, 255, 0.38);
   --lg-spec-3: rgba(255, 255, 255, 0.32);
   --lg-edge: rgba(255, 255, 255, 0.08);
-  --lg-lift: none;
+  /* A zero shadow rather than `none`, so the lift can be listed after the contour. */
+  --lg-lift: 0 0 #0000;
   --lg-disc: rgba(255, 255, 255, 0.2);
   --lg-disc-press: rgba(255, 255, 255, 0.3);
+  /* The contour's light, as one list: 1/3, 2/3 and 1px horizontal inset shadows (a side's
+     three device pixels, brightest outside) plus the faint outer pixel all round. Declared
+     here, with the values it reads, so each theme and dark region resolves its own. */
+  --lg-contour:
+    inset 0.34px 0 0 0 var(--lg-spec-1), inset -0.34px 0 0 0 var(--lg-spec-1),
+    inset 0.67px 0 0 0 var(--lg-spec-2), inset -0.67px 0 0 0 var(--lg-spec-2),
+    inset 1px 0 0 0 var(--lg-spec-3), inset -1px 0 0 0 var(--lg-spec-3),
+    inset 0 0 0 0.34px var(--lg-edge);
+  /* What the glass becomes where the reader asked for no transparency, or nothing can blur. */
+  --lg-solid: rgba(44, 44, 46, 0.96);
 }
 :root[data-theme="light"] {
   --ui-glass-bg: rgba(246, 246, 248, 0.78);
@@ -87,6 +100,7 @@
   --lg-lift: 0 4px 16px rgba(0, 0, 0, 0.08);
   --lg-disc: rgba(118, 118, 128, 0.12);
   --lg-disc-press: rgba(118, 118, 128, 0.2);
+  --lg-solid: rgba(246, 246, 248, 0.97);
 }
 .ui-page {
   /* Same 4px gutter the feed gives its cards on a phone (`px-1 sm:px-4`). */
@@ -731,11 +745,7 @@ body :is(.ui-liquid, .ui-glass-float.ui-glass-float--liquid)::after {
   padding: 1px;
   -webkit-backdrop-filter: brightness(var(--lg-rim-bright)) saturate(var(--lg-rim-sat));
   backdrop-filter: brightness(var(--lg-rim-bright)) saturate(var(--lg-rim-sat));
-  box-shadow:
-    inset 0.34px 0 0 0 var(--lg-spec-1), inset -0.34px 0 0 0 var(--lg-spec-1),
-    inset 0.67px 0 0 0 var(--lg-spec-2), inset -0.67px 0 0 0 var(--lg-spec-2),
-    inset 1px 0 0 0 var(--lg-spec-3), inset -1px 0 0 0 var(--lg-spec-3),
-    inset 0 0 0 0.34px var(--lg-edge);
+  box-shadow: var(--lg-contour);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
@@ -772,7 +782,15 @@ body .ui-pill--liquid:not(.ui-pill--primary) {
   body .ui-control, body .ui-glass-float,
   body .ui-control--liquid:not(.ui-control--primary),
   body .ui-pill--liquid:not(.ui-pill--primary) { background: var(--color-surface-2); }
-  body :is(.ui-liquid, .ui-glass-float.ui-glass-float--liquid)::before { background: var(--color-surface-2); }
-  body .ui-liquid--dark::before { background: rgba(44, 44, 46, 0.94); }
+  body :is(.ui-liquid, .ui-glass-float.ui-glass-float--liquid)::before { background: var(--lg-solid); }
   body :is(.ui-liquid, .ui-glass-float.ui-glass-float--liquid)::after { background: var(--color-border); }
+}
+/* A reader who asked the system for less transparency gets the same shapes, contour and
+   discs on an opaque body. */
+@media (prefers-reduced-transparency: reduce) {
+  body :is(.ui-liquid, .ui-glass-float.ui-glass-float--liquid)::before {
+    background: var(--lg-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }

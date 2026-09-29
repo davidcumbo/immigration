@@ -1446,7 +1446,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 {/* Below lg only: the sidebar's "Sobre" card isn't rendered there,
                     so this carries the same content. Above lg it would repeat it. */}
                 {(profile.bio || profile.location || profile.phone || profile.email) && (
-                  <div className="contact-profile-card lg:hidden">
+                  <div className="contact-profile-card ui-liquid lg:hidden">
                     {profile.bio && <div><span className="contact-profile-card-label">{t('about') || 'Sobre'}</span><p className="whitespace-pre-line">{profile.bio}</p></div>}
                     {profile.phone && <div className="contact-profile-row"><Phone size={20} /><div><span className="contact-profile-card-label">{t('phone') || 'Telefone'}</span><p>{profile.phone}</p></div></div>}
                     {profile.email && <div className="contact-profile-row"><Mail size={20} /><div><span className="contact-profile-card-label">Email</span><p>{profile.email}</p></div></div>}
@@ -1459,7 +1459,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 {activeSharePostId === 'profile' && <ShareMenu url={window.location.href} title={profile.name} onClose={() => setActiveSharePostId(null)} />}
               </AnimatePresence>
 
-                              <nav aria-label={t('profileNavigation') || 'Conteúdo do especialista'} className="contact-profile-tabs">
+                              <nav aria-label={t('profileNavigation') || 'Conteúdo do especialista'} className="contact-profile-tabs ui-liquid">
                   <div className="flex items-center overflow-x-auto scrollbar-hide">
                     {(['posts', 'shorts', 'services', ...((interactiveMenu || activeTab === 'menu') ? ['menu'] : []), 'reviews', ...(isOwner ? ['appointments'] : [])] as const).map((tab) => (
                       <button
