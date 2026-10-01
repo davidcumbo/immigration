@@ -56,10 +56,12 @@ const SITES: MigratedSite[] = [
     keyExpression: "queryKeys.bookings.forBusiness(businessProfile?.id ?? '')",
     totalExpectedOccurrences: 3, // 1 definition + 2 invalidations (update-status, cancel)
   },
+  // The profile's saved list (`queryKeys.profiles.saved(effectiveId)`) left ProfilePage with the
+  // saved tab: Guardados is its own page under `queryKeys.savedItems`, see savedCollections.test.ts.
   {
     file: 'src/pages/ProfilePage.tsx',
     keyExpression: 'queryKeys.profiles.saved(effectiveId)',
-    totalExpectedOccurrences: 2, // 1 definition + 1 invalidation (toggle-save)
+    totalExpectedOccurrences: 0,
   },
   {
     file: 'src/pages/ProfilePage.tsx',

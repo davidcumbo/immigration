@@ -7299,6 +7299,77 @@ export type Database = {
           },
         ]
       }
+      saved_collection_items: {
+        Row: {
+          added_at: string
+          collection_id: string
+          saved_item_id: string
+          user_id: string
+        }
+        Insert: {
+          added_at?: string
+          collection_id: string
+          saved_item_id: string
+          user_id?: string
+        }
+        Update: {
+          added_at?: string
+          collection_id?: string
+          saved_item_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saved_collection_items_collection_id_fkey"
+            columns: ["collection_id"]
+            isOneToOne: false
+            referencedRelation: "saved_collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "saved_collection_items_saved_item_id_fkey"
+            columns: ["saved_item_id"]
+            isOneToOne: false
+            referencedRelation: "saved_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      saved_collections: {
+        Row: {
+          cover_saved_item_id: string | null
+          created_at: string
+          id: string
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          cover_saved_item_id?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          cover_saved_item_id?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saved_collections_cover_saved_item_id_fkey"
+            columns: ["cover_saved_item_id"]
+            isOneToOne: false
+            referencedRelation: "saved_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       saved_items: {
         Row: {
           accommodation_id: string | null
@@ -11310,6 +11381,18 @@ export type Database = {
       list_companions: {
         Args: { p_limit?: number; p_offset?: number; p_user_id: string }
         Returns: Json
+      }
+      list_saved_collections: {
+        Args: never
+        Returns: {
+          cover_saved_item_id: string
+          created_at: string
+          id: string
+          item_count: number
+          name: string
+          preview_saved_item_ids: string[]
+          updated_at: string
+        }[]
       }
       mark_event_no_shows: { Args: never; Returns: undefined }
       mark_no_show: { Args: { p_registration_id: string }; Returns: Json }

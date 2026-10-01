@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, extractYouTubeUrl } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
+import { dismissSavePrompt, promptSaveToCollection } from '../lib/savePrompt';
 import { socialApi, messageApi } from '../lib/socialApi';
 import { fetchContinents as fetchContinentsReference, fetchCountriesByContinent } from '../lib/referenceGeo';
 import { sanitizeHtml } from '../lib/sanitize';
@@ -925,9 +926,11 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           next.delete(postId);
           return next;
         });
+        dismissSavePrompt({ type: 'post', targetId: postId });
       } else {
         await socialApi.save(postId, true);
         setSavedPostIds(prev => new Set(prev).add(postId));
+        promptSaveToCollection({ type: 'post', targetId: postId });
       }
     } catch (err) {
       console.error('Error toggling save post:', err);

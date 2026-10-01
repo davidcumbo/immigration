@@ -281,10 +281,10 @@ export function useToggleRepost(viewerId: ViewerId) {
  * Save / bookmark.
  *
  * Unlike the other two this DOES invalidate on settle, because a save also
- * appears in the viewer's saved-items list on their profile — a different
- * query, holding whole joined rows this mutation has no way to synthesise.
- * The invalidation is entity-level (that one viewer's saved list), not a feed
- * or profile root.
+ * appears on the viewer's Guardados page (its grid, its collections' mosaics
+ * and counts) — different queries, holding whole joined rows this mutation has
+ * no way to synthesise. The invalidation is that one viewer's saved-items
+ * prefix, not a feed or profile root.
  */
 export const SAVE_TOGGLE_CONFIG: ToggleConfig = {
   field: 'saved',
@@ -292,7 +292,7 @@ export const SAVE_TOGGLE_CONFIG: ToggleConfig = {
     await socialApi.save(postId, nextValue);
   },
   onSettledExtra: (queryClient, viewer) => {
-    queryClient.invalidateQueries({ queryKey: queryKeys.profiles.saved(viewer) });
+    queryClient.invalidateQueries({ queryKey: queryKeys.savedItems.allForViewer(viewer) });
   },
 };
 

@@ -95,6 +95,7 @@ export const QUERY_ROOTS = Object.freeze([
   'recommendations',
   'accompany',
   'polls',
+  'saved-items',
 ] as const);
 
 export type QueryRoot = (typeof QUERY_ROOTS)[number];
@@ -390,6 +391,30 @@ export const queryKeys = {
 
   admin: {
     all: ['admin'] as const,
+  /**
+   * Guardados — what one person bookmarked and the collections they sorted it into. All of it
+   * is private to that person, so every key is viewer-scoped, and the viewer sits right after
+   * the root (not at the end) so `allForViewer` is a real prefix: one invalidation refreshes
+   * the grid, the collections, the mosaics and the "Guardar em" sheet together. Root is on
+   * PRIVATE_QUERY_ROOTS below, never persisted.
+   */
+  savedItems: {
+    all: ['saved-items'] as const,
+    allForViewer: (viewerId: ViewerId) => viewerScoped(['saved-items'], viewerId),
+    collections: (viewerId: ViewerId) => [...viewerScoped(['saved-items'], viewerId), 'collections'] as const,
+    summary: (viewerId: ViewerId) => [...viewerScoped(['saved-items'], viewerId), 'summary'] as const,
+    /** `scope` is 'all' or a collection id; `filter` is a SavedFilter. */
+    list: (viewerId: ViewerId, scope: string, filter: string) =>
+      [...viewerScoped(['saved-items'], viewerId), 'list', scope, filter] as const,
+    byIds: (viewerId: ViewerId, ids: readonly string[]) =>
+      [...viewerScoped(['saved-items'], viewerId), 'by-ids', [...ids].sort().join(',')] as const,
+    members: (viewerId: ViewerId, collectionId: string) =>
+      [...viewerScoped(['saved-items'], viewerId), 'members', collectionId] as const,
+    /** One saved thing, by what it is: its saved_items row and which collections hold it. */
+    entry: (viewerId: ViewerId, type: string, targetId: string) =>
+      [...viewerScoped(['saved-items'], viewerId), 'entry', type, targetId] as const,
+  },
+
     userStats: (viewerId: ViewerId) => viewerScoped(['admin', 'user-stats'], viewerId),
     employeeDashboard: (viewerId: ViewerId) =>
       viewerScoped(['admin', 'employee-dashboard'], viewerId),
@@ -428,3 +453,5 @@ export const PRIVATE_QUERY_ROOTS = Object.freeze([
   // polls key factory's own comment.
   'polls',
 ] as const);
+  // Bookmarks and collections — see the savedItems key factory's own comment.
+  'saved-items',

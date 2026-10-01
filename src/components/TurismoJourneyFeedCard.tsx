@@ -8,6 +8,7 @@ import { CommentSection } from './CommentSection';
 import { ShareMenu } from './ShareMenu';
 import { cn, formatRelativeTime } from '../lib/utils';
 import { supabase } from '../lib/supabase';
+import { dismissSavePrompt, promptSaveToCollection } from '../lib/savePrompt';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useQueryClient } from '@tanstack/react-query';
@@ -160,6 +161,8 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
         : await socialDb.from('saved_items').insert({ journey_id: journey.id, user_id: session!.user.id, item_type: 'journey' });
       if (error && error.code !== '23505') throw error;
       if (error?.code === '23505') setIsSaved(true);
+      if (wasSaved) dismissSavePrompt({ type: 'journey', targetId: journey.id });
+      else promptSaveToCollection({ type: 'journey', targetId: journey.id });
     } catch (error) {
       console.error('Error saving journey:', error);
       setIsSaved(wasSaved);

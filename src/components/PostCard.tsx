@@ -15,6 +15,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useBooking } from '../lib/BookingContext';
 import { useToast } from '../lib/ToastContext';
 import { useToggleRepost, useToggleSave, useToggleStamp } from '../lib/feedInteractionMutations';
+import { dismissSavePrompt, promptSaveToCollection } from '../lib/savePrompt';
 import { describeSocialError } from '../lib/socialApi';
 import { CommentSection } from './CommentSection';
 import { ShareMenu } from './ShareMenu';
@@ -425,6 +426,9 @@ const PostCardImpl: React.FC<{
 
     try {
       await runToggle(() => toggleSave.mutateAsync({ postId: post.id, isActive: wasSaved }));
+      // Instagram's "Guardado · Guardar na coleção" — and gone again if it was an un-save.
+      if (wasSaved) dismissSavePrompt({ type: 'post', targetId: post.id });
+      else promptSaveToCollection({ type: 'post', targetId: post.id });
     } catch (err) {
       console.error('Error toggling save:', err);
       setIsSaved(wasSaved);

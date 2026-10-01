@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Search, MapPin, Bed, Bath, Home, Plus, Filter, Loader2, Heart, Share2, Info, CheckCircle2, Building2, Globe, DollarSign, ArrowRight, FileText, Camera, Trash2, MessageSquare, X, Send, AlertTriangle, Bookmark } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { supabase } from '../lib/supabase';
+import { dismissSavePrompt, promptSaveToCollection } from '../lib/savePrompt';
 import { messageApi } from '../lib/socialApi';
 import { fetchPublicAccommodation } from '../lib/publicSeoDetail';
 import { uploadToR2 } from '../lib/storage';
@@ -179,6 +180,7 @@ export function AccommodationsPage() {
           next.delete(accId);
           return next;
         });
+        dismissSavePrompt({ type: 'accommodation', targetId: accId });
       } else {
         const { error } = await supabase
           .from('saved_items')
@@ -190,6 +192,7 @@ export function AccommodationsPage() {
         
         if (error) throw error;
         setSavedAccIds(prev => new Set(prev).add(accId));
+        promptSaveToCollection({ type: 'accommodation', targetId: accId });
       }
     } catch (err) {
       console.error('Error toggling save accommodation:', err);

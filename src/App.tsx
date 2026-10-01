@@ -77,6 +77,9 @@ const MyReservationsPage = lazy(() => import('./pages/MyReservationsPage').then(
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage').then(m => ({ default: m.NotificationsPage })));
 const AccommodationsPage = lazy(() => import('./pages/AccommodationsPage').then(m => ({ default: m.AccommodationsPage })));
 const EducationPage = lazy(() => import('./pages/EducationPage').then(m => ({ default: m.EducationPage })));
+const SavedPage = lazy(() => import('./pages/SavedPage').then(m => ({ default: m.SavedPage })));
+const SavedCollectionPage = lazy(() => import('./pages/SavedCollectionPage').then(m => ({ default: m.SavedCollectionPage })));
+const SaveToCollectionHost = lazy(() => import('./components/saved/SaveToCollectionHost').then(m => ({ default: m.SaveToCollectionHost })));
 const MyGroups = lazy(() => import('./pages/MyGroups'));
 const BlogPage = lazy(routeImporters['/blog']);
 const ShortsPage = lazy(routeImporters['/shorts']);
@@ -636,6 +639,9 @@ function AppContent() {
               <Route path="/notifications" element={session ? <NotificationsPage /> : <Navigate to="/auth" replace />} />
               <Route path="/my-groups" element={session ? <MyGroups /> : <Navigate to="/auth" replace />} />
               <Route path="/accommodations" element={<AccommodationsPage />} />
+              <Route path="/saved" element={session ? <SavedPage /> : <Navigate to="/auth" replace />} />
+              <Route path="/saved/all" element={session ? <SavedCollectionPage /> : <Navigate to="/auth" replace />} />
+              <Route path="/saved/:collectionId" element={session ? <SavedCollectionPage /> : <Navigate to="/auth" replace />} />
               <Route path="/accommodations/:id" element={<AccommodationsPage />} />
               <Route path="/education" element={<EducationPage />} />
               <Route path="/blog" element={<BlogPage />} />
@@ -707,6 +713,8 @@ function AppContent() {
         {session && <ComplianceGate />}
       </BookingProvider>
     </ToastProvider>
+        {/* "Guardado · Guardar na coleção" after any save, and the sheet it opens. */}
+        {session && <Suspense fallback={null}><SaveToCollectionHost /></Suspense>}
   );
 }
 

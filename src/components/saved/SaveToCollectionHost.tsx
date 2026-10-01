@@ -1,0 +1,75 @@
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'motion/react';
+import { Bookmark } from 'lucide-react';
+import { useLanguage } from '../../lib/LanguageContext';
+import { dismissSavePrompt, useSavePrompt } from '../../lib/savePrompt';
+import type { SavedItemRef } from '../../lib/savedItems';
+import { SaveToCollectionSheet } from './SaveToCollectionSheet';
+import './saved.css';
+
+const SNACKBAR_MS = 5000;
+
+/**
+ * Mounted once (App.tsx, signed-in only). After any save it shows Instagram's prompt —
+ * "Guardado · Guardar na coleção" — for five seconds; its action opens the "Guardar em" sheet.
+ * Save buttons raise it through `promptSaveToCollection` (lib/savePrompt.ts).
+ *
+ * The snackbar is liquid glass and only ever animates `transform`: a liquid surface whose own
+ * opacity is below 1 loses the page behind its glass (see project_liquid_glass).
+ */
+export function SaveToCollectionHost() {
+  const { t } = useLanguage();
+  const prompt = useSavePrompt();
+  const [sheetItem, setSheetItem] = useState<SavedItemRef | null>(null);
+
+  useEffect(() => {
+    if (!prompt) return;
+    if (prompt.mode === 'sheet') {
+      setSheetItem(prompt.ref);
+      dismissSavePrompt();
+      return;
+    }
+    const timer = window.setTimeout(() => dismissSavePrompt(prompt.ref), SNACKBAR_MS);
+    return () => window.clearTimeout(timer);
+  }, [prompt]);
+
+  const snackbar = prompt?.mode === 'snackbar' ? prompt : null;
+
+  return (
+    <>
+      {createPortal(
+        <AnimatePresence>
+          {snackbar && (
+            <motion.div
+              key={snackbar.seq}
+              role="status"
+              initial={{ y: 96 }}
+              animate={{ y: 0 }}
+              exit={{ y: 120 }}
+              transition={{ type: 'spring', damping: 30, stiffness: 360 }}
+              className="saved-snackbar ui-liquid"
+            >
+              <Bookmark size={18} className="shrink-0 fill-accent text-accent" aria-hidden="true" />
+              <span className="saved-snackbar-label">{t('savedToast')}</span>
+              <button
+                type="button"
+                className="saved-snackbar-action"
+                onClick={() => {
+                  setSheetItem(snackbar.ref);
+                  dismissSavePrompt();
+                }}
+              >
+                {t('savedSaveToCollection')}
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
+      <SaveToCollectionSheet open={!!sheetItem} item={sheetItem} onClose={() => setSheetItem(null)} />
+    </>
+  );
+}
+
+export default SaveToCollectionHost;

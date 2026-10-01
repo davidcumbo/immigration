@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, MapPin, Briefcase, PlusCircle, Loader2, Globe, Building2, Clock, X, CheckCircle2, ArrowRight, ExternalLink, Bookmark, Filter } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { dismissSavePrompt, promptSaveToCollection } from '../lib/savePrompt';
 import { fetchPublicJob } from '../lib/publicSeoDetail';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -183,6 +184,7 @@ export function JobsPage() {
           next.delete(jobId);
           return next;
         });
+        dismissSavePrompt({ type: 'job', targetId: jobId });
       } else {
         const { error } = await supabase
           .from('saved_items')
@@ -194,6 +196,7 @@ export function JobsPage() {
         
         if (error) throw error;
         setSavedJobIds(prev => new Set(prev).add(jobId));
+        promptSaveToCollection({ type: 'job', targetId: jobId });
       }
     } catch (err) {
       console.error('Error toggling save job:', err);

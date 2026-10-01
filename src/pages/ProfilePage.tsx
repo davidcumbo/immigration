@@ -8,7 +8,6 @@ import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
-import { safeHref } from '../lib/safeUrl';
 import { openMessages } from '../lib/desktopMessages';
 import { businessCache } from '../lib/businessCache';
 import { Skeleton, PostSkeleton, ProfileSkeleton } from '../components/ui/Skeleton';
@@ -36,9 +35,11 @@ import { useRouteUiState } from '../hooks/useRouteUiState';
 import { shouldShowInitialSkeleton } from '../lib/initialLoading';
 import { CoinAmount } from '../components/CoinAmount';
 
-type ProfileTab = 'posts' | 'about' | 'reposts' | 'reservations' | 'saved' | 'journey';
+// "Salvos" is its own page now (/saved, with collections) rather than a tab; a remembered
+// 'saved' tab from before falls back to the default through isProfileTab.
+type ProfileTab = 'posts' | 'about' | 'reposts' | 'reservations' | 'journey';
 const isProfileTab = (value: unknown): value is ProfileTab =>
-  ['posts', 'about', 'reposts', 'reservations', 'saved', 'journey'].includes(String(value));
+  ['posts', 'about', 'reposts', 'reservations', 'journey'].includes(String(value));
 
 /** Short "25 Aug" style label for a cover event. Falls back to the raw value
  *  rather than rendering "Invalid Date" if the column is ever malformed. */
@@ -77,7 +78,6 @@ export function ProfilePage() {
   const [isActivating, setIsActivating] = useState(false);
   const [activationRequestSent, setActivationRequestSent] = useState(false);
   const [showRejectedModal, setShowRejectedModal] = useState(false);
-  const [selectedSavedItem, setSelectedSavedItem] = useState<any | null>(null);
   const [ads, setAds] = useState<any[]>([]);
   // Upcoming events in this member's own country, shown in the cover rotation
   // alongside sponsored slides so the community's calendar reaches them where
@@ -85,22 +85,6 @@ export function ProfilePage() {
   const [coverEvents, setCoverEvents] = useState<any[]>([]);
   const [currentAdIndex, setCurrentAdIndex] = useState(0);
   const [isAdPaused, setIsAdPaused] = useState(false);
-
-  useEffect(() => {
-    if (!selectedSavedItem) return;
-
-    const previousOverflow = document.body.style.overflow;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSelectedSavedItem(null);
-    };
-
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [selectedSavedItem]);
 
   // Opened from PostCard's "Editar" menu (`/profile?edit=<id>`) or from an article's
   // "Criar post com este artigo" button (`/profile?refArticle=<id>`) — CreatePostModal
@@ -349,59 +333,6 @@ export function ProfilePage() {
     }
   };
 
-  const { data: rawSavedItems = [], isLoading: loadingSaved } = useQuery({
-    ...sensitiveQueryOptions(),
-    // effectiveId doubles as the viewer's own id here: this query is gated
-    // `enabled: isOwnProfile && !!effectiveId` below, and isOwnProfile is by
-    // definition only true when effectiveId === the signed-in user's id — so
-    // queryKeys.profiles.saved's viewer scoping and this identity coincide.
-    queryKey: queryKeys.profiles.saved(effectiveId),
-    queryFn: async () => {
-      if (!effectiveId) return [];
-      const { data, error } = await supabase
-        .from('saved_items')
-        .select(`
-          id,
-          item_type,
-          created_at,
-          post_id,
-          job_id,
-          accommodation_id,
-          message_id,
-          direct_message_id,
-          journey_id,
-          post:posts(
-            id, title, content, image_url,
-            business:business_profiles(id, business_name, logo_url)
-          ),
-          job:jobs(
-            id, title, description, location, country,
-            author:profiles(full_name, avatar_url)
-          ),
-          accommodation:accommodations(
-            id, title, description, images, location_city, location_country,
-            profiles:owner_id(full_name, avatar_url)
-          ),
-          message:messages(
-            id, body, text, image_url, media_url,
-            sender:sender_id(full_name, avatar_url)
-          ),
-          direct_message:direct_messages(
-            id, content,
-            sender:sender_id(full_name, avatar_url)
-          ),
-          journey:turismo_journeys(
-            id, title, description, media_url
-          )
-        `)
-        .eq('user_id', effectiveId)
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      return data;
-    },
-    enabled: isOwnProfile && !!effectiveId,
-  });
-  const savedItems = Array.isArray(rawSavedItems) ? rawSavedItems : [];
 
   const { data: userPosts, isLoading: loadingPosts } = useQuery({
     queryKey: queryKeys.profiles.posts(effectiveId || ''),
@@ -1042,92 +973,6 @@ export function ProfilePage() {
     </>
   );
 
-  const getSavedItemPresentation = (saved: any) => {
-    const displayText = (value: unknown): string => (
-      typeof value === 'string' || typeof value === 'number'
-        ? String(value).trim()
-        : ''
-    );
-    const firstText = (...values: unknown[]): string => (
-      values.map(displayText).find(Boolean) || ''
-    );
-    const itemType = displayText(saved?.item_type);
-    const type = firstText(itemType.replace(/_/g, ' '), t('savedItem'), 'Item guardado');
-    const title = firstText(
-      saved?.post?.title,
-      saved?.job?.title,
-      saved?.accommodation?.title,
-      saved?.journey?.title,
-      saved?.message?.sender?.full_name,
-      saved?.direct_message?.sender?.full_name,
-      t('savedItem'),
-      'Item guardado',
-    );
-    const rawDescription = firstText(
-      saved?.post?.content,
-      saved?.job?.description,
-      saved?.accommodation?.description,
-      saved?.journey?.description,
-      saved?.message?.body,
-      saved?.message?.text,
-      saved?.direct_message?.content,
-    );
-    const description = rawDescription
-      .replace(/<br\s*\/?>/gi, '\n')
-      .replace(/<\/p>/gi, '\n')
-      .replace(/<[^>]*>/g, ' ')
-      .replace(/[ \t]+/g, ' ')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
-    const accommodationImage = Array.isArray(saved?.accommodation?.images)
-      ? saved.accommodation.images.find((value: unknown) => typeof value === 'string')
-      : '';
-    const rawImage = firstText(
-      saved?.post?.image_url,
-      saved?.post?.business?.logo_url,
-      saved?.job?.author?.avatar_url,
-      accommodationImage,
-      saved?.accommodation?.profiles?.avatar_url,
-      saved?.journey?.media_url,
-      saved?.message?.image_url,
-      saved?.message?.media_url,
-      saved?.message?.sender?.avatar_url,
-      saved?.direct_message?.sender?.avatar_url,
-    );
-    const image = safeHref(rawImage, { allowRelative: true }) || '';
-    const context = firstText(
-      saved?.post?.business?.business_name,
-      [firstText(saved?.job?.location), firstText(saved?.job?.country)].filter(Boolean).join(', '),
-      saved?.job?.author?.full_name,
-      [firstText(saved?.accommodation?.location_city), firstText(saved?.accommodation?.location_country)].filter(Boolean).join(', '),
-      saved?.message?.sender?.full_name,
-      saved?.direct_message?.sender?.full_name,
-    );
-
-    const idsByType: Record<string, unknown> = {
-      post: saved?.post_id,
-      job: saved?.job_id,
-      accommodation: saved?.accommodation_id,
-      journey: saved?.journey_id,
-    };
-    const itemId = displayText(idsByType[itemType]);
-    const safeItemId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(itemId)
-      ? itemId
-      : '';
-    const destination = itemType === 'post' && safeItemId
-      ? `/post/${safeItemId}`
-      : itemType === 'job' && safeItemId
-        ? `/jobs/${safeItemId}`
-        : itemType === 'accommodation' && safeItemId
-          ? `/accommodations/${safeItemId}`
-          : itemType === 'journey' && safeItemId
-            ? `/turismo/jornada/${safeItemId}`
-            : itemType === 'message' || itemType === 'direct_message'
-              ? '/messages'
-              : '#';
-
-    return { type, title, description, image, context, destination };
-  };
   const renderProfilePostGrid = (posts: any[]) => (
     <div className="grid grid-cols-3 gap-[2px] bg-background sm:gap-1">
       {posts.map((post: any) => {
@@ -1465,7 +1310,7 @@ export function ProfilePage() {
               }
               options={isOwnProfile ? <>
                 <button type="button" onClick={() => setActiveTab('reservations')}><Ticket size={18} />{t('reservations') || 'Reservas'}</button>
-                <button type="button" onClick={() => setActiveTab('saved')}><Bookmark size={18} />{t('saved') || 'Salvos'}</button>
+                <button type="button" onClick={() => navigate('/saved')}><Bookmark size={18} />{t('savedPageTitle')}</button>
               </> : (
                 <button type="button" onClick={() => setShowUserActions(true)}><Shield size={18} />{t('userOptions') || 'Opções'}</button>
               )}
@@ -1569,7 +1414,6 @@ export function ProfilePage() {
                     { id: 'journey', label: t('journey') || 'Jornada', icon: Compass, hideOnDesktop: false },
                     // Own-only sections are opened from the "…" menu; the tab
                     // only joins the bar once selected, so it can stay highlighted.
-                    isOwnProfile && activeTab === 'saved' && { id: 'saved', label: t('saved') || 'Salvos', icon: Bookmark, hideOnDesktop: false },
                     isOwnProfile && activeTab === 'reservations' && { id: 'reservations', label: t('reservations') || 'Reservas', icon: Ticket, hideOnDesktop: false }
                   ].filter((tab): tab is { id: string; label: string; icon: typeof Grid; hideOnDesktop: boolean } => !!tab).map((tab) => (
                     <button
@@ -1764,61 +1608,6 @@ export function ProfilePage() {
                     )}
                   </div>
                 )}
-                {activeTab === 'saved' && isOwnProfile && (
-                  <div>
-                    {loadingSaved ? (
-                      <section className="ui-card ui-card--flush ui-liquid">
-                        <Skeleton className="h-[70px] w-full rounded-none" />
-                        <Skeleton className="h-[70px] w-full rounded-none border-t border-border" />
-                      </section>
-                    ) : savedItems?.length === 0 ? (
-                      <UiEmptyState className="ui-card--flush ui-liquid" icon={<Bookmark size={26} />} title={t('noSavedItems')} />
-                    ) : (
-                      <section className="ui-card ui-card--flush ui-liquid">
-                        {savedItems?.map((saved: any) => {
-                          const details = getSavedItemPresentation(saved);
-
-                          return (
-                            <div key={saved.id} className="ui-row ui-row--media">
-                              <span className="ui-row-thumb">
-                                {details.image ? (
-                                  <img src={details.image} alt="" loading="lazy" referrerPolicy="no-referrer" />
-                                ) : (
-                                  <Bookmark size={18} />
-                                )}
-                              </span>
-                              <div className="min-w-0">
-                                <p className="ui-row-title truncate">{details.title}</p>
-                                <p className="ui-row-desc truncate">{details.type}</p>
-                              </div>
-                              <div className="flex shrink-0 items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedSavedItem(saved)}
-                                  className="ui-chip"
-                                >
-                                  {t('viewDetails')}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={async () => {
-                                    const { error } = await supabase.from('saved_items').delete().eq('id', saved.id);
-                                    if (!error) queryClient.invalidateQueries({ queryKey: queryKeys.profiles.saved(effectiveId) });
-                                  }}
-                                  title={t('delete') || 'Remover'}
-                                  aria-label={t('delete') || 'Remover'}
-                                  className="ui-control ui-control--liquid"
-                                >
-                                  <Trash2 size={16} />
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </section>
-                    )}
-                  </div>
-                )}
                 </motion.div>
               </AnimatePresence>
             </div>
@@ -1869,85 +1658,6 @@ export function ProfilePage() {
           }}
         />
       )}
-      <AnimatePresence>
-        {selectedSavedItem && (() => {
-          const details = getSavedItemPresentation(selectedSavedItem);
-          return (
-            <div className="fixed inset-0 z-[10000] flex items-center justify-center p-3 sm:p-5">
-              <motion.button
-                type="button"
-                aria-label={t('close')}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setSelectedSavedItem(null)}
-                className="absolute inset-0 bg-black/85 backdrop-blur-sm"
-              />
-              <motion.section
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="saved-item-modal-title"
-                initial={{ opacity: 0, scale: 0.97, y: 12 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.97, y: 12 }}
-                transition={{ duration: 0.18 }}
-                className="ui-liquid-dialog relative z-10 flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden"
-                onClick={(event) => event.stopPropagation()}
-              >
-                <header className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-[10px] font-black uppercase tracking-[0.16em] text-accent">{details.type}</p>
-                    <h2 id="saved-item-modal-title" className="mt-0.5 truncate text-base font-bold text-foreground">{details.title}</h2>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedSavedItem(null)}
-                    aria-label={t('close')}
-                    className="ml-3 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
-                  >
-                    <X size={18} />
-                  </button>
-                </header>
-
-                <div className="overflow-y-auto">
-                  {details.image && (
-                    <div className="flex max-h-[48vh] min-h-48 items-center justify-center bg-black">
-                      <img src={details.image} alt="" className="max-h-[48vh] w-full object-contain" referrerPolicy="no-referrer" />
-                    </div>
-                  )}
-                  <div className="p-4 sm:p-5">
-                    {details.context && <p className="mb-2 text-xs font-bold text-accent">{details.context}</p>}
-                    {details.description ? (
-                      <p className="whitespace-pre-wrap text-sm font-medium leading-relaxed text-foreground">{details.description}</p>
-                    ) : (
-                      <p className="text-sm font-medium text-muted-foreground">{t('nadaParaMostrar') || 'Nada para mostrar aqui ainda...'}</p>
-                    )}
-                  </div>
-                </div>
-
-                <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedSavedItem(null)}
-                    className="rounded-sm bg-surface-2 px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-border"
-                  >
-                    {t('close')}
-                  </button>
-                  {details.destination !== '#' && (
-                    <Link
-                      to={details.destination}
-                      onClick={() => setSelectedSavedItem(null)}
-                      className="rounded-sm bg-cta px-4 py-2 text-xs font-black text-cta-foreground transition-colors hover:bg-cta-hover"
-                    >
-                      {t('showOriginal')}
-                    </Link>
-                  )}
-                </footer>
-              </motion.section>
-            </div>
-          );
-        })()}
-      </AnimatePresence>
       {/* Rejected Modal */}
       {showRejectedModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">

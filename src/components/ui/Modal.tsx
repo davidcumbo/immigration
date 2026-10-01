@@ -15,6 +15,7 @@ export function Modal({
   footer,
   wide,
   flush,
+  layer = 'z-[100]',
 }: {
   title: React.ReactNode;
   onClose: () => void;
@@ -23,6 +24,8 @@ export function Modal({
   wide?: boolean;
   /** The body is a list of rows that reach the panel's edges (hairlines between them). */
   flush?: boolean;
+  /** Stacking layer. A dialog that can open over the Shorts viewer (z-[120]–[140]) needs more. */
+  layer?: string;
 }) {
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -45,7 +48,7 @@ export function Modal({
     // a row with its own onClick) from also triggering that row's own handler,
     // since React re-bubbles through the component tree even out of a portal.
     <div
-      className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-4 lg:p-6"
+      className={`fixed inset-0 ${layer} flex items-end justify-center sm:items-center sm:p-4 lg:p-6`}
       onClick={(e) => e.stopPropagation()}
     >
       <motion.div

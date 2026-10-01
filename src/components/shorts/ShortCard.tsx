@@ -8,6 +8,7 @@ import {
 import { socialApi } from '../../lib/socialApi';
 import { useAuth } from '../../lib/AuthContext';
 import { useToast } from '../../lib/ToastContext';
+import { dismissSavePrompt, promptSaveToCollection } from '../../lib/savePrompt';
 import { REPORT_REASONS } from '../../lib/reportReasons';
 import { useLanguage } from '../../lib/LanguageContext';
 import { formatShortCount } from '../../lib/shortsConfig';
@@ -461,6 +462,8 @@ export function ShortCard({
     setBusy('save');
     try {
       await toggleShortSave(short.id, next);
+      if (next) promptSaveToCollection({ type: 'short', targetId: short.id });
+      else dismissSavePrompt({ type: 'short', targetId: short.id });
     } catch (error) {
       onCountsChange(short.id, { viewer_saved: !next, saves_count: short.saves_count });
       addToast(shortsErrorMessage(error), 'error');

@@ -320,7 +320,7 @@ describe('useToggleSave', () => {
 
     await runMutation(queryClient, SAVE_TOGGLE_CONFIG, VIEWER_A, { postId: POST_ID, isActive: false });
 
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: queryKeys.profiles.saved(VIEWER_A) });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: queryKeys.savedItems.allForViewer(VIEWER_A) });
   });
 
   it('does NOT move a public counter — saves have none', async () => {

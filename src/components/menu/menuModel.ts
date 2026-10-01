@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  Award, Baby, Bell, Book, BookOpen, Briefcase, Building2, Calendar, Clapperboard, Globe, GraduationCap,
+  Award, Baby, Bell, Book, BookOpen, Bookmark, Briefcase, Building2, Calendar, Clapperboard, Globe, GraduationCap,
   Heart, HelpCircle, Home, Languages, LayoutGrid, LogOut, MapPin, MessageSquare, Moon, Pin, Search, Settings,
   Shield, ShoppingBag, Sparkles, Star, Sun, User, UserCog, Users, Wrench,
 } from 'lucide-react';
@@ -109,6 +109,7 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   const market = go('market', ShoppingBag, L('marketCentral', 'Mercado'), '/market');
   const scholarships = go('scholarships', Star, L('scholarships', 'Bolsas de Estudo'), '/statistics');
   const reservations = go('reservations', Calendar, L('myReservations', 'Minhas Reservas'), '/reservations');
+  const saved = go('saved', Bookmark, L('savedPageTitle', 'Guardados'), '/saved');
   const profile = go('profile', User, L('profile', 'Perfil'), '/profile', { subtitle: ctx.handle ? `@${ctx.handle}` : undefined });
   const credits = go('credits', Sparkles, L('aiCredits', 'Créditos de IA'), '/credits');
   const settings = go('settings', Settings, L('accountSettings', 'Configurações'), '/settings');
@@ -187,6 +188,8 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
       { kind: 'pill2', ...blog },
       { kind: 'pill2', ...scholarships },
       { kind: 'pill2', ...reservations },
+      // Fills the half row Reservas left empty, so page two gains a destination but no height.
+      { kind: 'pill2', ...saved },
       { kind: 'pill', ...eduToggle, chevrons: true },
       // The nine categories only. The old list ended with a "Ver Tudo" row pointing at
       // `/education`, which page one's own Educação button already is — the same duplication in
