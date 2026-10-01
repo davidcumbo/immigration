@@ -389,8 +389,6 @@ export const queryKeys = {
     results: (viewerId: ViewerId, pollId: string) => viewerScoped(['polls', 'results', pollId], viewerId),
   },
 
-  admin: {
-    all: ['admin'] as const,
   /**
    * Guardados — what one person bookmarked and the collections they sorted it into. All of it
    * is private to that person, so every key is viewer-scoped, and the viewer sits right after
@@ -415,6 +413,8 @@ export const queryKeys = {
       [...viewerScoped(['saved-items'], viewerId), 'entry', type, targetId] as const,
   },
 
+  admin: {
+    all: ['admin'] as const,
     userStats: (viewerId: ViewerId) => viewerScoped(['admin', 'user-stats'], viewerId),
     employeeDashboard: (viewerId: ViewerId) =>
       viewerScoped(['admin', 'employee-dashboard'], viewerId),
@@ -452,6 +452,6 @@ export const PRIVATE_QUERY_ROOTS = Object.freeze([
   // A viewer's own poll vote and the creator-only results breakdown — see the
   // polls key factory's own comment.
   'polls',
-] as const);
   // Bookmarks and collections — see the savedItems key factory's own comment.
   'saved-items',
+] as const);
