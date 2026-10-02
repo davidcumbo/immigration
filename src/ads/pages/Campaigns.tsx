@@ -7,20 +7,12 @@ import { rpc } from '../api';
 import { formatDate, formatMoney, formatNumber, formatPercent, OBJECTIVES } from '../format';
 import { BudgetBar, Card, EmptyState, ErrorNote, Notice, PageHeader, Spinner, StatusBadge, Tabs } from '../ui';
 import { DeliveryNotice } from './Overview';
+import { useAdsT } from '../i18n';
 import type { CampaignListItem } from '../types';
 
-const FILTERS = [
-  { value: 'ALL', label: 'All' },
-  { value: 'ACTIVE', label: 'Active' },
-  { value: 'APPROVED', label: 'Approved & scheduled' },
-  { value: 'PENDING_REVIEW', label: 'In review' },
-  { value: 'PENDING_PAYMENT', label: 'Waiting for funds' },
-  { value: 'DRAFT', label: 'Drafts' },
-  { value: 'PAUSED', label: 'Paused' },
-  { value: 'COMPLETED', label: 'Completed' },
-  { value: 'REJECTED', label: 'Not approved' },
-] as const;
-type Filter = typeof FILTERS[number]['value'];
+// Tab labels are read through t() at render (campaigns.filter.<value>).
+const FILTERS = ['ALL', 'ACTIVE', 'APPROVED', 'PENDING_REVIEW', 'PENDING_PAYMENT', 'DRAFT', 'PAUSED', 'COMPLETED', 'REJECTED'] as const;
+type Filter = typeof FILTERS[number];
 const PAGE_SIZE = 25;
 
 type SortKey = 'name' | 'status' | 'budget' | 'spent' | 'impressions' | 'clicks' | 'ctr' | 'start' | 'end';
@@ -43,6 +35,7 @@ export function canPause(status: string) { return ['ACTIVE', 'APPROVED', 'LIMITE
 export function canResume(status: string) { return status === 'PAUSED'; }
 
 export function PauseToggle({ accountId, campaign, onChanged }: { accountId: string; campaign: { id: string; status: string; name?: string }; onChanged(): void }) {
+  const { t } = useAdsT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pause = canPause(campaign.status);
@@ -54,16 +47,16 @@ export function PauseToggle({ accountId, campaign, onChanged }: { accountId: str
       await rpc('ads_set_campaign_paused', { p_account_id: accountId, p_campaign_id: campaign.id, p_paused: pause });
       onChanged();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not update.');
+      setError(err instanceof Error ? err.message : t('common.updateFailed'));
     } finally {
       setBusy(false);
     }
   }
   return (
     <span className="inline-flex flex-col items-end gap-1">
-      <button type="button" className="ads-btn h-8 px-2.5" onClick={toggle} disabled={busy} aria-label={`${pause ? 'Pause' : 'Resume'} ${campaign.name ?? 'campaign'}`}>
+      <button type="button" className="ads-btn h-8 px-2.5" onClick={toggle} disabled={busy} aria-label={t(pause ? 'campaigns.pauseNamed' : 'campaigns.resumeNamed', { name: campaign.name ?? t('search.campaign') })}>
         {pause ? <Pause className="h-3.5 w-3.5" aria-hidden="true" /> : <Play className="h-3.5 w-3.5" aria-hidden="true" />}
-        {pause ? 'Pause' : 'Resume'}
+        {pause ? t('campaigns.pause') : t('campaigns.resume')}
       </button>
       {error && <span role="alert" className="text-xs text-ads-text">{error}</span>}
     </span>
@@ -87,9 +80,10 @@ function SortHeader({ label, sortKey, sort, onSort, numeric = false }: {
 export function Campaigns() {
   useCrumb(null);
   const { account, can, refreshSummary } = useAds();
+  const { t, tn } = useAdsT();
   const [params, setParams] = useSearchParams();
   const requested = params.get('status') as Filter | null;
-  const filter: Filter = FILTERS.some((f) => f.value === requested) ? (requested as Filter) : 'ALL';
+  const filter: Filter = requested && FILTERS.includes(requested) ? requested : 'ALL';
   const [page, setPage] = useState(0);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'start', dir: -1 });
@@ -132,7 +126,7 @@ export function Campaigns() {
       }
     }
     setBulkBusy(false);
-    setBulkResult(`${done} of ${targets.length} campaign(s) ${pause ? 'paused' : 'resumed'}.`);
+    setBulkResult(tn(pause ? 'campaigns.bulkPaused' : 'campaigns.bulkResumed', targets.length, { done }));
     setSelected(new Set());
     list.reload();
     refreshSummary();
@@ -143,81 +137,83 @@ export function Campaigns() {
   return (
     <>
       <PageHeader
-        title="Campaigns"
-        description="Each campaign has one ad set (audience, placements, bid) and up to five ads."
-        actions={canWrite ? <Link to="/campaigns/new" className="ads-btn-primary"><Plus className="h-4 w-4" aria-hidden="true" />Create campaign</Link> : undefined}
+        title={t('nav.campaigns')}
+        description={t('campaigns.description')}
+        actions={canWrite ? <Link to="/campaigns/new" className="ads-btn-primary"><Plus className="h-4 w-4" aria-hidden="true" />{t('campaigns.create')}</Link> : undefined}
       />
       <div className="mb-4"><DeliveryNotice /></div>
-      <Tabs<Filter> label="Campaign status" tabs={FILTERS} value={filter}
+      <Tabs<Filter> label={t('campaigns.statusTabs')} tabs={FILTERS.map((value) => ({ value, label: t(`campaigns.filter.${value}`) }))} value={filter}
         onChange={(v) => setParams(v === 'ALL' ? {} : { status: v }, { replace: true })} />
 
       <Card flush>
         <div className="flex flex-wrap items-center gap-2 border-b border-ads-border p-3">
           <label className="relative w-full sm:w-72">
-            <span className="sr-only">Search campaigns on this page</span>
+            <span className="sr-only">{t('campaigns.searchLabel')}</span>
             <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-ads-muted" aria-hidden="true" />
-            <input className="ads-input pl-8" type="search" placeholder="Search by campaign name" value={query} maxLength={120} onChange={(e) => setQuery(e.target.value)} />
+            <input className="ads-input pl-8" type="search" placeholder={t('campaigns.searchPlaceholder')} value={query} maxLength={120} onChange={(e) => setQuery(e.target.value)} />
           </label>
           {canWrite && chosen.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Bulk actions">
-              <span className="text-sm text-ads-muted">{chosen.length} selected</span>
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('campaigns.bulkActions')}>
+              <span className="text-sm text-ads-muted">{tn('common.selected', chosen.length)}</span>
               <button type="button" className="ads-btn h-8" disabled={bulkBusy || !pausable.length} onClick={() => bulk(true)}>
-                <Pause className="h-3.5 w-3.5" aria-hidden="true" />Pause {pausable.length || ''}
+                <Pause className="h-3.5 w-3.5" aria-hidden="true" />{t('campaigns.pause')} {pausable.length || ''}
               </button>
               <button type="button" className="ads-btn h-8" disabled={bulkBusy || !resumable.length} onClick={() => bulk(false)}>
-                <Play className="h-3.5 w-3.5" aria-hidden="true" />Resume {resumable.length || ''}
+                <Play className="h-3.5 w-3.5" aria-hidden="true" />{t('campaigns.resume')} {resumable.length || ''}
               </button>
             </div>
           )}
           <div className="ml-auto flex items-center gap-1 text-sm text-ads-muted">
-            <span>Page {page + 1}</span>
-            <button type="button" className="ads-icon-btn" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))} aria-label="Previous page"><ChevronLeft className="h-4 w-4" aria-hidden="true" /></button>
-            <button type="button" className="ads-icon-btn" disabled={!hasNext} onClick={() => setPage((p) => p + 1)} aria-label="Next page"><ChevronRight className="h-4 w-4" aria-hidden="true" /></button>
+            <span>{t('common.page', { page: page + 1 })}</span>
+            <button type="button" className="ads-icon-btn" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))} aria-label={t('common.previousPage')}><ChevronLeft className="h-4 w-4" aria-hidden="true" /></button>
+            <button type="button" className="ads-icon-btn" disabled={!hasNext} onClick={() => setPage((p) => p + 1)} aria-label={t('common.nextPage')}><ChevronRight className="h-4 w-4" aria-hidden="true" /></button>
           </div>
         </div>
         {bulkResult && <div className="border-b border-ads-border p-3"><Notice tone="info">{bulkResult}</Notice></div>}
         <ErrorNote message={list.error} onRetry={list.reload} />
 
         {list.loading && !list.data ? <Spinner /> : !rows.length ? (
-          <EmptyState title={query ? 'No campaigns match your search' : 'No campaigns here'}
-            body={filter === 'ALL' && !query ? 'Start with an objective and a prepaid budget.' : 'Try another filter or search.'}
-            action={canWrite && filter === 'ALL' && !query ? <Link to="/campaigns/new" className="ads-btn-primary">Create campaign</Link> : undefined} />
+          <EmptyState title={query ? t('campaigns.noSearchMatch') : t('campaigns.noneHere')}
+            body={filter === 'ALL' && !query ? t('campaigns.startHint') : t('common.tryAnotherFilter')}
+            action={canWrite && filter === 'ALL' && !query ? <Link to="/campaigns/new" className="ads-btn-primary">{t('campaigns.create')}</Link> : undefined} />
         ) : (
           <>
             <div className="hidden overflow-x-auto md:block">
               <table className="ads-table">
-                <caption className="sr-only">Campaigns, sortable by column</caption>
+                <caption className="sr-only">{t('campaigns.tableCaption')}</caption>
                 <thead>
                   <tr>
                     {canWrite && (
-                      <th className="w-10"><input type="checkbox" className="ads-checkbox" aria-label="Select all campaigns on this page" checked={allSelected}
+                      <th className="w-10"><input type="checkbox" className="ads-checkbox" aria-label={t('campaigns.selectAll')} checked={allSelected}
                         onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((c) => c.id)))} /></th>
                     )}
-                    <SortHeader label="Status" sortKey="status" sort={sort} onSort={onSort} />
-                    <SortHeader label="Campaign" sortKey="name" sort={sort} onSort={onSort} />
-                    <th className="hidden xl:table-cell">Objective</th>
-                    <SortHeader label="Budget" sortKey="budget" sort={sort} onSort={onSort} numeric />
-                    <SortHeader label="Amount spent" sortKey="spent" sort={sort} onSort={onSort} numeric />
-                    <SortHeader label="Impressions" sortKey="impressions" sort={sort} onSort={onSort} numeric />
-                    <SortHeader label="Clicks" sortKey="clicks" sort={sort} onSort={onSort} numeric />
-                    <SortHeader label="CTR" sortKey="ctr" sort={sort} onSort={onSort} numeric />
-                    <SortHeader label="Start" sortKey="start" sort={sort} onSort={onSort} />
-                    <SortHeader label="End" sortKey="end" sort={sort} onSort={onSort} />
-                    {canWrite && <th><span className="sr-only">Actions</span></th>}
+                    <SortHeader label={t('col.status')} sortKey="status" sort={sort} onSort={onSort} />
+                    <SortHeader label={t('col.campaign')} sortKey="name" sort={sort} onSort={onSort} />
+                    <th className="hidden xl:table-cell">{t('col.objective')}</th>
+                    <SortHeader label={t('col.budget')} sortKey="budget" sort={sort} onSort={onSort} numeric />
+                    <SortHeader label={t('metric.amountSpent')} sortKey="spent" sort={sort} onSort={onSort} numeric />
+                    <SortHeader label={t('metric.impressions')} sortKey="impressions" sort={sort} onSort={onSort} numeric />
+                    <SortHeader label={t('metric.clicks')} sortKey="clicks" sort={sort} onSort={onSort} numeric />
+                    <SortHeader label={t('metric.ctr')} sortKey="ctr" sort={sort} onSort={onSort} numeric />
+                    <SortHeader label={t('col.start')} sortKey="start" sort={sort} onSort={onSort} />
+                    <SortHeader label={t('col.end')} sortKey="end" sort={sort} onSort={onSort} />
+                    {canWrite && <th><span className="sr-only">{t('col.actions')}</span></th>}
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((c) => (
                     <tr key={c.id} aria-selected={selected.has(c.id)}>
                       {canWrite && (
-                        <td><input type="checkbox" className="ads-checkbox" aria-label={`Select ${c.name}`} checked={selected.has(c.id)}
+                        <td><input type="checkbox" className="ads-checkbox" aria-label={t('common.selectNamed', { name: c.name })} checked={selected.has(c.id)}
                           onChange={() => setSelected((s) => { const next = new Set(s); if (next.has(c.id)) next.delete(c.id); else next.add(c.id); return next; })} /></td>
                       )}
                       <td><StatusBadge status={c.status} startAt={c.start_at} /></td>
                       <td className="max-w-[18rem]"><Link to={`/campaigns/${c.id}`} className="block truncate font-semibold text-ads-text hover:underline">{c.name}</Link></td>
                       <td className="hidden xl:table-cell">{objectiveLabel(c.objective)}</td>
                       <td className="num">
-                        {c.budget_cents != null ? `${formatMoney(c.budget_cents, c.currency)}${c.budget_type === 'DAILY' ? '/day' : ''}` : '—'}
+                        {c.budget_cents == null ? '—'
+                          : c.budget_type === 'DAILY' ? t('common.perDayShort', { amount: formatMoney(c.budget_cents, c.currency) })
+                            : formatMoney(c.budget_cents, c.currency)}
                       </td>
                       <td className="num">
                         <span className="block">{c.spent_cents != null ? formatMoney(c.spent_cents, c.currency) : '—'}</span>
@@ -244,9 +240,9 @@ export function Campaigns() {
                     <StatusBadge status={c.status} startAt={c.start_at} />
                   </div>
                   <dl className="mt-2 grid grid-cols-3 gap-2 text-xs">
-                    <div><dt className="text-ads-muted">Spent</dt><dd className="font-semibold text-ads-text">{formatMoney(c.spent_cents ?? 0, c.currency)}</dd></div>
-                    <div><dt className="text-ads-muted">Impr.</dt><dd className="font-semibold text-ads-text">{formatNumber(c.impressions)}</dd></div>
-                    <div><dt className="text-ads-muted">CTR</dt><dd className="font-semibold text-ads-text">{formatPercent(c.clicks, c.impressions)}</dd></div>
+                    <div><dt className="text-ads-muted">{t('col.spent')}</dt><dd className="font-semibold text-ads-text">{formatMoney(c.spent_cents ?? 0, c.currency)}</dd></div>
+                    <div><dt className="text-ads-muted">{t('metric.impressionsShort')}</dt><dd className="font-semibold text-ads-text">{formatNumber(c.impressions)}</dd></div>
+                    <div><dt className="text-ads-muted">{t('metric.ctr')}</dt><dd className="font-semibold text-ads-text">{formatPercent(c.clicks, c.impressions)}</dd></div>
                   </dl>
                   {c.total_budget_cents ? <div className="mt-2"><BudgetBar spent={c.spent_cents ?? 0} total={c.total_budget_cents} /></div> : null}
                   {canWrite && <div className="mt-2 flex justify-end"><PauseToggle accountId={account.id} campaign={c} onChanged={() => { list.reload(); refreshSummary(); }} /></div>}

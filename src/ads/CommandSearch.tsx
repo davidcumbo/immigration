@@ -5,6 +5,7 @@ import { useAds } from './AdsContext';
 import { rpc } from './api';
 import { ADS_NAV } from './nav';
 import type { CampaignListItem, CreativeRow } from './types';
+import { useAdsT } from './i18n';
 
 interface Result { key: string; label: string; detail: string; to: string; kind: 'page' | 'campaign' | 'creative' | 'advertiser' }
 
@@ -15,6 +16,7 @@ interface Result { key: string; label: string; detail: string; to: string; kind:
  */
 export function CommandSearch({ autoFocus = false, shortcut = true, onNavigate }: { autoFocus?: boolean; shortcut?: boolean; onNavigate?: () => void } = {}) {
   const { account, bootstrap } = useAds();
+  const { t, language } = useAdsT();
   const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
@@ -56,24 +58,26 @@ export function CommandSearch({ autoFocus = false, shortcut = true, onNavigate }
     }
     const timer = window.setTimeout(() => {
       rpc<Array<{ id: string; name: string; advertiser_type: string }>>('ads_admin_search_accounts', { p_query: query.trim(), p_limit: 5 })
-        .then((rows) => setAdvertisers(rows.map((r) => ({ key: `adv-${r.id}`, label: r.name, detail: 'Advertiser account · staff', to: '/admin?section=advertisers', kind: 'advertiser' as const }))))
+        .then((rows) => setAdvertisers(rows.map((r) => ({ key: `adv-${r.id}`, label: r.name, detail: t('search.advertiserDetail'), to: '/admin?section=advertisers', kind: 'advertiser' as const }))))
         .catch(() => setAdvertisers([]));
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [query, isStaff]);
+  }, [query, isStaff, t]);
 
   const results = useMemo<Result[]>(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
+    // `item.label` is the page name in the reader's language, so a Portuguese reader typing
+    // "campanhas" finds the Campaigns page — searching English names would find nothing.
     const pages = ADS_NAV.filter((item) => item.section !== 'staff' || isStaff)
       .filter((item) => item.label.toLowerCase().includes(q))
-      .map((item) => ({ key: `page-${item.to}`, label: item.label, detail: 'Go to page', to: item.to, kind: 'page' as const }));
+      .map((item) => ({ key: `page-${item.to}`, label: item.label, detail: t('search.goToPage'), to: item.to, kind: 'page' as const }));
     const campaigns = (index?.campaigns ?? []).filter((c) => c.name.toLowerCase().includes(q)).slice(0, 6)
-      .map((c) => ({ key: `c-${c.id}`, label: c.name, detail: 'Campaign', to: `/campaigns/${c.id}`, kind: 'campaign' as const }));
+      .map((c) => ({ key: `c-${c.id}`, label: c.name, detail: t('search.campaign'), to: `/campaigns/${c.id}`, kind: 'campaign' as const }));
     const creatives = (index?.creatives ?? []).filter((c) => `${c.name} ${c.headline}`.toLowerCase().includes(q)).slice(0, 5)
-      .map((c) => ({ key: `cr-${c.id}`, label: c.name, detail: 'Creative', to: '/creatives', kind: 'creative' as const }));
+      .map((c) => ({ key: `cr-${c.id}`, label: c.name, detail: t('search.creative'), to: '/creatives', kind: 'creative' as const }));
     return [...pages, ...campaigns, ...creatives, ...advertisers];
-  }, [query, index, advertisers, isStaff]);
+  }, [query, index, advertisers, isStaff, t, language]);
 
   function go(result: Result) {
     setOpen(false);
@@ -94,7 +98,7 @@ export function CommandSearch({ autoFocus = false, shortcut = true, onNavigate }
   return (
     <div className="relative w-full max-w-md" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false); }}>
       <label className="relative flex items-center">
-        <span className="sr-only">Search HIMMIH Ads</span>
+        <span className="sr-only">{t('shell.searchAria')}</span>
         <Search className="pointer-events-none absolute left-2.5 h-4 w-4 text-ads-muted" aria-hidden="true" />
         <input
           ref={input}
@@ -105,7 +109,7 @@ export function CommandSearch({ autoFocus = false, shortcut = true, onNavigate }
           aria-controls="ads-command-results"
           aria-autocomplete="list"
           className="ads-input pl-8 pr-14"
-          placeholder="Search campaigns, creatives, pages"
+          placeholder={t('search.placeholder')}
           value={query}
           maxLength={120}
           onFocus={() => { setOpen(true); void ensureIndex(); }}
@@ -117,7 +121,7 @@ export function CommandSearch({ autoFocus = false, shortcut = true, onNavigate }
       {open && query.trim() && (
         <ul id="ads-command-results" role="listbox" className="ads-popover absolute left-0 right-0 top-11 z-40 max-h-80 overflow-y-auto p-1">
           {results.length === 0 ? (
-            <li className="px-3 py-2 text-sm text-ads-muted">No matches</li>
+            <li className="px-3 py-2 text-sm text-ads-muted">{t('common.noMatches')}</li>
           ) : results.map((result, i) => {
             const ResultIcon = Icon[result.kind];
             return (

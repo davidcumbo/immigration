@@ -4,20 +4,22 @@ import { Pencil, Wallet } from 'lucide-react';
 import { useAds, useRpc } from '../AdsContext';
 import { useCrumb, useDeliveryLive } from '../AdsManagerShell';
 import { rpc } from '../api';
-import { centsToInput, costPer, formatDate, formatMoney, formatNumber, formatPercent, OBJECTIVES, parseMoneyToCents } from '../format';
+import { centsToInput, costPer, formatDate, formatMoney, formatNumber, formatPercent, OBJECTIVES, parseMoneyToCents, placementLabel } from '../format';
 import { targetingParts } from '../targeting';
 import { AdPreview, BudgetBar, Card, Dialog, ErrorNote, Field, MetricCard, Notice, PageHeader, Spinner, StatusBadge } from '../ui';
 import { PauseToggle } from './Campaigns';
+import { useAdsT } from '../i18n';
 import type { CampaignDetailData, CreativeRow } from '../types';
 
 function BudgetDialog({ accountId, detail, open, onClose, onDone }: { accountId: string; detail: CampaignDetailData; open: boolean; onClose(): void; onDone(): void }) {
+  const { t } = useAdsT();
   const [value, setValue] = useState(centsToInput(detail.campaign.budget_cents));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function save() {
     const cents = parseMoneyToCents(value);
     if (cents === null || cents <= 0) {
-      setError('Enter an amount such as 150 or 150.50.');
+      setError(t('budget.enterAmount'));
       return;
     }
     setBusy(true);
@@ -27,17 +29,17 @@ function BudgetDialog({ accountId, detail, open, onClose, onDone }: { accountId:
       onDone();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not change the budget.');
+      setError(err instanceof Error ? err.message : t('budget.changeFailed'));
     } finally {
       setBusy(false);
     }
   }
   return (
-    <Dialog open={open} title="Change budget" onClose={onClose}
-      footer={<><button type="button" className="ads-btn" onClick={onClose}>Cancel</button><button type="button" className="ads-btn-primary" onClick={save} disabled={busy}>Update budget</button></>}>
+    <Dialog open={open} title={t('budget.change')} onClose={onClose}
+      footer={<><button type="button" className="ads-btn" onClick={onClose}>{t('common.cancel')}</button><button type="button" className="ads-btn-primary" onClick={save} disabled={busy}>{t('budget.update')}</button></>}>
       <div className="space-y-3">
-        <Field label={detail.campaign.budget_type === 'DAILY' ? 'Daily budget (EUR)' : 'Lifetime budget (EUR)'} htmlFor="budget-change"
-          hint="Raising the budget reserves the difference from your balance. Lowering it returns the difference, never below what has already been spent.">
+        <Field label={detail.campaign.budget_type === 'DAILY' ? t('budget.dailyEur') : t('budget.lifetimeEur')} htmlFor="budget-change"
+          hint={t('budget.changeHint')}>
           <input id="budget-change" className="ads-input" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
         </Field>
         <ErrorNote message={error} />
@@ -49,6 +51,7 @@ function BudgetDialog({ accountId, detail, open, onClose, onDone }: { accountId:
 export function CampaignDetail() {
   const { id } = useParams();
   const { account, bootstrap, can, refreshSummary } = useAds();
+  const { t, tn } = useAdsT();
   const navigate = useNavigate();
   const deliveryLive = useDeliveryLive();
   const detail = useRpc<CampaignDetailData>('ads_get_campaign', account && id ? { p_account_id: account.id, p_campaign_id: id } : null);
@@ -81,7 +84,7 @@ export function CampaignDetail() {
       detail.reload();
       refreshSummary();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Action failed.');
+      setActionError(err instanceof Error ? err.message : t('common.actionFailed'));
     } finally {
       setBusy(false);
     }
@@ -94,32 +97,32 @@ export function CampaignDetail() {
         description={(
           <span className="inline-flex flex-wrap items-center gap-2">
             <StatusBadge status={c.status} startAt={c.start_at} />
-            <span>{OBJECTIVES.find((o) => o.code === c.objective)?.label ?? 'No objective yet'}</span>
+            <span>{OBJECTIVES.find((o) => o.code === c.objective)?.label ?? t('detail.noObjective')}</span>
             <span aria-hidden="true">·</span>
             <span>{formatDate(c.start_at, true)} – {formatDate(c.end_at, true)}</span>
           </span>
         )}
         actions={canWrite ? (
           <>
-            {editable && <Link to={`/campaigns/${c.id}/edit`} className="ads-btn"><Pencil className="h-4 w-4" aria-hidden="true" />Edit</Link>}
-            {c.status === 'DRAFT' && <Link to={`/campaigns/${c.id}/edit?step=review`} className="ads-btn-primary">Review and submit</Link>}
+            {editable && <Link to={`/campaigns/${c.id}/edit`} className="ads-btn"><Pencil className="h-4 w-4" aria-hidden="true" />{t('common.edit')}</Link>}
+            {c.status === 'DRAFT' && <Link to={`/campaigns/${c.id}/edit?step=review`} className="ads-btn-primary">{t('detail.reviewAndSubmit')}</Link>}
             {c.status === 'PENDING_PAYMENT' && (
               <button type="button" className="ads-btn-primary" disabled={busy} onClick={() => act('ads_submit_campaign', { p_expected_version: c.version },
-                (r) => (r?.status === 'PENDING_REVIEW' ? 'Submitted for review. The budget is reserved from your balance.' : 'Still waiting for funds. Add balance in Billing.'))}>
-                Submit again
+                (r) => (r?.status === 'PENDING_REVIEW' ? t('detail.submittedForReview') : t('detail.stillWaitingFunds')))}>
+                {t('detail.submitAgain')}
               </button>
             )}
             {['PENDING_REVIEW', 'PENDING_PAYMENT'].includes(c.status) && (
-              <button type="button" className="ads-btn" disabled={busy} onClick={() => act('ads_withdraw_campaign', {}, () => 'Withdrawn. Reserved funds were returned to your balance.')}>Withdraw</button>
+              <button type="button" className="ads-btn" disabled={busy} onClick={() => act('ads_withdraw_campaign', {}, () => t('detail.withdrawn'))}>{t('detail.withdraw')}</button>
             )}
-            {live && <button type="button" className="ads-btn" onClick={() => setBudgetOpen(true)}><Wallet className="h-4 w-4" aria-hidden="true" />Change budget</button>}
+            {live && <button type="button" className="ads-btn" onClick={() => setBudgetOpen(true)}><Wallet className="h-4 w-4" aria-hidden="true" />{t('budget.change')}</button>}
             <PauseToggle accountId={account.id} campaign={c} onChanged={() => { detail.reload(); refreshSummary(); }} />
             {live && (
               <button type="button" className="ads-btn" disabled={busy} onClick={() => {
-                if (window.confirm('End this campaign now? Unspent budget returns to your balance. This cannot be undone.')) {
-                  act('ads_end_campaign', {}, () => 'Campaign ended. Unspent budget was returned to your balance.');
+                if (window.confirm(t('detail.endConfirm'))) {
+                  act('ads_end_campaign', {}, () => t('detail.ended'));
                 }
-              }}>End</button>
+              }}>{t('detail.end')}</button>
             )}
           </>
         ) : undefined}
@@ -129,52 +132,55 @@ export function CampaignDetail() {
         {result && <Notice tone="info">{result}</Notice>}
         <ErrorNote message={actionError} />
         {c.status === 'PENDING_PAYMENT' && (
-          <Notice tone="info">This campaign needs more balance before it can be reviewed. <button type="button" className="font-semibold underline" onClick={() => navigate('/billing')}>Add funds</button></Notice>
+          <Notice tone="info">{t('detail.needsBalance')} <button type="button" className="font-semibold underline" onClick={() => navigate('/billing')}>{t('overview.cta.addFunds')}</button></Notice>
         )}
-        {c.status === 'PENDING_REVIEW' && <Notice>HIMMIH is reviewing this campaign. Payment never approves an ad — review does.</Notice>}
-        {c.review_note && <Notice>Reviewer note: {c.review_note}</Notice>}
-        {live && !deliveryLive && <Notice>Approved, but not delivering: ad delivery to HIMMIH members has not launched yet. Nothing is spent until it does.</Notice>}
+        {c.status === 'PENDING_REVIEW' && <Notice>{t('detail.inReview')}</Notice>}
+        {c.review_note && <Notice>{t('detail.reviewerNote', { note: c.review_note })}</Notice>}
+        {live && !deliveryLive && <Notice>{t('detail.approvedNotDelivering')}</Notice>}
       </div>
 
-      <section aria-label="Results" className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <MetricCard label="Amount spent" value={formatMoney(d.budget?.spent_cents ?? 0, c.currency)} hint={d.budget ? `of ${formatMoney(d.budget.total_cents, c.currency)}` : undefined} />
-        <MetricCard label="Impressions" value={formatNumber(d.metrics.impressions)} />
-        <MetricCard label="Clicks" value={formatNumber(d.metrics.clicks)} hint={`CTR ${formatPercent(d.metrics.clicks, d.metrics.impressions)}`} />
-        <MetricCard label="Average CPC" value={costPer(d.metrics.spend_cents, d.metrics.clicks, 1, c.currency)} />
+      <section aria-label={t('detail.results')} className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <MetricCard label={t('metric.amountSpent')} value={formatMoney(d.budget?.spent_cents ?? 0, c.currency)} hint={d.budget ? t('detail.ofTotal', { amount: formatMoney(d.budget.total_cents, c.currency) }) : undefined} />
+        <MetricCard label={t('metric.impressions')} value={formatNumber(d.metrics.impressions)} />
+        <MetricCard label={t('metric.clicks')} value={formatNumber(d.metrics.clicks)} hint={`${t('metric.ctr')} ${formatPercent(d.metrics.clicks, d.metrics.impressions)}`} />
+        <MetricCard label={t('metric.avgCpc')} value={costPer(d.metrics.spend_cents, d.metrics.clicks, 1, c.currency)} />
       </section>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
-          <Card title="Budget">
+          <Card title={t('col.budget')}>
             {d.budget ? (
               <div className="space-y-2">
                 <BudgetBar spent={d.budget.spent_cents} total={d.budget.total_cents} />
                 <p className="text-sm text-ads-text-2">
-                  {formatMoney(d.budget.spent_cents, c.currency)} spent · {formatMoney(d.budget.reserved_cents, c.currency)} reserved ·{' '}
-                  {c.budget_type === 'DAILY' ? `${formatMoney(c.budget_cents ?? 0, c.currency)} per day` : 'lifetime budget'}
+                  {[
+                    t('detail.amountSpent', { amount: formatMoney(d.budget.spent_cents, c.currency) }),
+                    t('detail.amountReserved', { amount: formatMoney(d.budget.reserved_cents, c.currency) }),
+                    c.budget_type === 'DAILY' ? t('common.perDay', { amount: formatMoney(c.budget_cents ?? 0, c.currency) }) : t('detail.lifetimeBudget'),
+                  ].join(' · ')}
                 </p>
               </div>
-            ) : <p className="text-sm text-ads-muted">The budget is reserved from your balance when the campaign is submitted.</p>}
+            ) : <p className="text-sm text-ads-muted">{t('detail.budgetOnSubmit')}</p>}
           </Card>
 
-          <Card title="Ad set">
+          <Card title={t('detail.adSet')}>
             {d.ad_set ? (
               <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-                <div><dt className="text-ads-muted">Placements</dt><dd className="font-semibold text-ads-text">{d.ad_set.placements.join(', ') || '—'}</dd></div>
-                <div><dt className="text-ads-muted">Billing</dt><dd className="font-semibold text-ads-text">{d.ad_set.billing_event} · max bid {d.ad_set.bid_cents ? formatMoney(d.ad_set.bid_cents, c.currency) : '—'}</dd></div>
+                <div><dt className="text-ads-muted">{t('detail.placements')}</dt><dd className="font-semibold text-ads-text">{d.ad_set.placements.map((p) => placementLabel(p)).join(', ') || '—'}</dd></div>
+                <div><dt className="text-ads-muted">{t('nav.billing')}</dt><dd className="font-semibold text-ads-text">{d.ad_set.billing_event} · {t('detail.maxBid', { amount: d.ad_set.bid_cents ? formatMoney(d.ad_set.bid_cents, c.currency) : '—' })}</dd></div>
                 {targetingParts(d.ad_set.targeting, contextLabels).map(([k, v]) => (
                   <div key={k}><dt className="text-ads-muted">{k}</dt><dd className="font-semibold text-ads-text">{v}</dd></div>
                 ))}
-                <div><dt className="text-ads-muted">Frequency cap</dt><dd className="font-semibold text-ads-text">{d.ad_set.frequency_cap_per_day} per person per day</dd></div>
+                <div><dt className="text-ads-muted">{t('detail.frequencyCap')}</dt><dd className="font-semibold text-ads-text">{tn('detail.perPersonPerDay', d.ad_set.frequency_cap_per_day)}</dd></div>
               </dl>
-            ) : <p className="text-sm text-ads-muted">No ad set yet.</p>}
+            ) : <p className="text-sm text-ads-muted">{t('detail.noAdSet')}</p>}
           </Card>
         </div>
 
-        <Card title={`Ads (${selected.length})`}>
+        <Card title={t('detail.adsCount', { count: selected.length })}>
           <div className="space-y-3">
             {selected.length ? selected.map((cr) => <AdPreview key={cr.id} creative={cr} advertiser={account.name} />)
-              : <p className="text-sm text-ads-muted">No ads attached.</p>}
+              : <p className="text-sm text-ads-muted">{t('detail.noAds')}</p>}
           </div>
         </Card>
       </div>

@@ -5,10 +5,12 @@ import { useCrumb } from '../AdsManagerShell';
 import { rpc } from '../api';
 import { ADVERTISER_TYPES, VERIFICATION_LABELS } from '../format';
 import { Card, ErrorNote, Field, Notice, PageHeader, Spinner } from '../ui';
+import { useAdsT } from '../i18n';
 
 export function Verification() {
   useCrumb(null);
   const { account, summary, can, refreshSummary, refresh } = useAds();
+  const { t } = useAdsT();
   const [level, setLevel] = useState('BUSINESS_VERIFIED');
   const [legalName, setLegalName] = useState('');
   const [registration, setRegistration] = useState('');
@@ -20,7 +22,7 @@ export function Verification() {
   if (!account) return null;
   if (!summary) return <Spinner />;
   const verified = ['BUSINESS_VERIFIED', 'ENTERPRISE_VERIFIED', 'BASIC_VERIFIED'].includes(summary.account.verification_level);
-  const status = summary.pending_verification ? 'Pending review' : VERIFICATION_LABELS[summary.account.verification_level];
+  const status = summary.pending_verification ? t('verification.pending') : VERIFICATION_LABELS[summary.account.verification_level];
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -35,7 +37,7 @@ export function Verification() {
       refreshSummary();
       void refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not send the request.');
+      setError(err instanceof Error ? err.message : t('verification.requestFailed'));
     } finally {
       setBusy(false);
     }
@@ -43,40 +45,40 @@ export function Verification() {
 
   return (
     <>
-      <PageHeader title="Verification" description="Business verification unlocks team members, all objectives and higher-risk categories." />
+      <PageHeader title={t('nav.verification')} description={t('verification.description')} />
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card title="Business verification" className="lg:col-span-1">
+        <Card title={t('verification.cardTitle')} className="lg:col-span-1">
           <dl className="space-y-3 text-sm">
-            <div><dt className="text-ads-muted">Status</dt><dd className="mt-0.5 inline-flex items-center gap-1.5 font-semibold text-ads-text">
+            <div><dt className="text-ads-muted">{t('col.status')}</dt><dd className="mt-0.5 inline-flex items-center gap-1.5 font-semibold text-ads-text">
               {summary.pending_verification ? <Clock className="h-4 w-4" aria-hidden="true" /> : verified ? <BadgeCheck className="h-4 w-4 text-ads-accent-text" aria-hidden="true" /> : null}{status}</dd></div>
-            <div><dt className="text-ads-muted">Advertiser</dt><dd className="font-semibold text-ads-text">{summary.account.name}</dd></div>
-            <div><dt className="text-ads-muted">Type</dt><dd className="font-semibold text-ads-text">{ADVERTISER_TYPES[summary.account.advertiser_type]}</dd></div>
-            <div><dt className="text-ads-muted">Plan</dt><dd className="font-semibold capitalize text-ads-text">{summary.account.tier === 'basic' ? 'Professional' : summary.account.tier}</dd></div>
+            <div><dt className="text-ads-muted">{t('verification.advertiser')}</dt><dd className="font-semibold text-ads-text">{summary.account.name}</dd></div>
+            <div><dt className="text-ads-muted">{t('col.type')}</dt><dd className="font-semibold text-ads-text">{ADVERTISER_TYPES[summary.account.advertiser_type]}</dd></div>
+            <div><dt className="text-ads-muted">{t('verification.plan')}</dt><dd className="font-semibold text-ads-text">{t(`plan.${summary.account.tier}`)}</dd></div>
           </dl>
           {summary.account.high_risk && (
-            <p className="mt-4 text-xs text-ads-muted">Immigration, visa, education, insurance, financial and housing advertisers must be business-verified before ads go live.</p>
+            <p className="mt-4 text-xs text-ads-muted">{t('verification.highRisk')}</p>
           )}
         </Card>
 
-        <Card title="Request verification" className="lg:col-span-2">
+        <Card title={t('verification.request')} className="lg:col-span-2">
           {summary.pending_verification || done ? (
-            <Notice tone="info">Your request is under review. HIMMIH may contact you by email if documents are needed.</Notice>
+            <Notice tone="info">{t('verification.underReview')}</Notice>
           ) : !can('account.manage') ? (
-            <p className="text-sm text-ads-muted">Only owners and admins can request verification.</p>
+            <p className="text-sm text-ads-muted">{t('verification.ownersOnly')}</p>
           ) : (
             <form className="grid gap-4 sm:grid-cols-2" onSubmit={submit}>
-              <Field label="Verification level" htmlFor="v-level">
+              <Field label={t('verification.level')} htmlFor="v-level">
                 <select id="v-level" className="ads-select" value={level} onChange={(e) => setLevel(e.target.value)}>
-                  <option value="BASIC_VERIFIED">Verified professional</option>
-                  <option value="BUSINESS_VERIFIED">Business verified</option>
-                  <option value="ENTERPRISE_VERIFIED">Enterprise verified</option>
+                  <option value="BASIC_VERIFIED">{t('verification.levelBasic')}</option>
+                  <option value="BUSINESS_VERIFIED">{VERIFICATION_LABELS.BUSINESS_VERIFIED}</option>
+                  <option value="ENTERPRISE_VERIFIED">{VERIFICATION_LABELS.ENTERPRISE_VERIFIED}</option>
                 </select>
               </Field>
-              <Field label="Legal name" htmlFor="v-legal"><input id="v-legal" className="ads-input" value={legalName} maxLength={200} required minLength={2} onChange={(e) => setLegalName(e.target.value)} /></Field>
-              <Field label="Registration number" htmlFor="v-reg" hint="Company or professional licence number, if any."><input id="v-reg" className="ads-input" value={registration} maxLength={80} onChange={(e) => setRegistration(e.target.value)} /></Field>
-              <Field label="Website" htmlFor="v-web"><input id="v-web" className="ads-input" type="url" value={website} maxLength={2048} onChange={(e) => setWebsite(e.target.value)} /></Field>
-              <Field label="Country of registration" htmlFor="v-country" hint="Two-letter code, e.g. PT."><input id="v-country" className="ads-input uppercase" value={country} required pattern="[A-Za-z]{2}" onChange={(e) => setCountry(e.target.value.slice(0, 2))} /></Field>
-              <div className="flex items-end"><button type="submit" className="ads-btn-primary" disabled={busy}>Submit for review</button></div>
+              <Field label={t('verification.legalName')} htmlFor="v-legal"><input id="v-legal" className="ads-input" value={legalName} maxLength={200} required minLength={2} onChange={(e) => setLegalName(e.target.value)} /></Field>
+              <Field label={t('verification.registration')} htmlFor="v-reg" hint={t('verification.registrationHint')}><input id="v-reg" className="ads-input" value={registration} maxLength={80} onChange={(e) => setRegistration(e.target.value)} /></Field>
+              <Field label={t('verification.website')} htmlFor="v-web"><input id="v-web" className="ads-input" type="url" value={website} maxLength={2048} onChange={(e) => setWebsite(e.target.value)} /></Field>
+              <Field label={t('verification.country')} htmlFor="v-country" hint={t('getStarted.countryHint')}><input id="v-country" className="ads-input uppercase" value={country} required pattern="[A-Za-z]{2}" onChange={(e) => setCountry(e.target.value.slice(0, 2))} /></Field>
+              <div className="flex items-end"><button type="submit" className="ads-btn-primary" disabled={busy}>{t('builder.submitForReview')}</button></div>
               <div className="sm:col-span-2"><ErrorNote message={error} /></div>
             </form>
           )}

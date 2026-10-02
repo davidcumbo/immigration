@@ -1,4 +1,6 @@
-/** HIMMIH mark (the platform's own icon) + the "HIMMIH Ads" product name. */
+import { useAdsT } from './i18n';
+
+/** HIMMIH mark (the platform's own icon) + the "HIMMIH Ads" product name — a brand, never translated. */
 export function AdsLogo({ collapsed = false }: { collapsed?: boolean }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
@@ -13,12 +15,13 @@ export function AdsLogo({ collapsed = false }: { collapsed?: boolean }) {
 }
 
 /** Shown while the session is checked: the Ads brand only — never a glimpse of HIMMIH's social UI. */
-export function OpeningAds({ label = 'Opening HIMMIH Ads…' }: { label?: string }) {
+export function OpeningAds({ label }: { label?: string }) {
+  const { t } = useAdsT();
   return (
     <div className="ads-root flex flex-col items-center justify-center gap-5 px-4" role="status" aria-live="polite">
       <AdsLogo />
       <div className="ads-progress ads-progress-indeterminate w-40" aria-hidden="true"><span /></div>
-      <p className="text-sm text-ads-muted">{label}</p>
+      <p className="text-sm text-ads-muted">{label ?? t('shell.opening')}</p>
     </div>
   );
 }

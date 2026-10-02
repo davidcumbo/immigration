@@ -2,10 +2,11 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import { useAds, useRpc } from '../AdsContext';
 import { useCrumb } from '../AdsManagerShell';
-import { costPer, csvCell, formatMoney, formatNumber, formatPercent, OBJECTIVES } from '../format';
+import { costPer, csvCell, formatMoney, formatNumber, formatPercent, OBJECTIVES, placementLabel } from '../format';
 import { Card, EmptyState, ErrorNote, Field, MetricCard, PageHeader, Segmented, Spinner, StatusBadge } from '../ui';
 import { CHART_METRICS, type ChartMetric } from '../chartMetrics';
-import { DeliveryNotice } from './Overview';
+import { DeliveryNotice, rangeOptions } from './Overview';
+import { useAdsT } from '../i18n';
 import type { CampaignListItem, ReportData } from '../types';
 
 const OverviewChart = lazy(() => import('./OverviewChart'));
@@ -16,6 +17,7 @@ const daysAgo = (n: number) => isoDay(new Date(Date.now() - n * 86_400_000));
 export function Reports() {
   useCrumb(null);
   const { account, bootstrap, can } = useAds();
+  const { t } = useAdsT();
   const [from, setFrom] = useState(daysAgo(29));
   const [to, setTo] = useState(isoDay(new Date()));
   const [campaign, setCampaign] = useState('');
@@ -36,14 +38,18 @@ export function Reports() {
 
   if (!account) return null;
   if (!canReports) {
-    return (<><PageHeader title="Reports" /><Card><p className="text-sm text-ads-text-2">Your role on this account does not include reports.</p></Card></>);
+    return (<><PageHeader title={t('nav.reports')} /><Card><p className="text-sm text-ads-text-2">{t('reports.noAccess')}</p></Card></>);
   }
-  const t = report.data?.totals;
+  const totals = report.data?.totals;
   const rows = report.data?.rows ?? [];
-  const hasDelivery = Boolean(t && t.impressions > 0);
+  const hasDelivery = Boolean(totals && totals.impressions > 0);
 
   function exportCsv() {
-    const header = ['Campaign', 'Status', 'Objective', 'Impressions', 'Viewable impressions', 'Clicks', 'CTR %', 'CPC (EUR)', 'CPM (EUR)', 'Conversions', 'Spend (EUR)'];
+    // Headers follow the reader's language; the numbers stay machine-readable (dot decimals).
+    const header = [
+      t('col.campaign'), t('col.status'), t('col.objective'), t('metric.impressions'), t('reports.viewableImpressions'), t('metric.clicks'),
+      `${t('metric.ctr')} %`, `${t('metric.cpc')} (EUR)`, `${t('metric.cpm')} (EUR)`, t('reports.conversions'), `${t('metric.spend')} (EUR)`,
+    ];
     const lines = [header.map(csvCell).join(',')];
     for (const r of rows) {
       lines.push([
@@ -67,61 +73,61 @@ export function Reports() {
 
   return (
     <>
-      <PageHeader title="Reports" description="Daily aggregated results. Only billable, de-duplicated events count towards spend."
-        actions={rows.length ? <button type="button" className="ads-btn" onClick={exportCsv}><Download className="h-4 w-4" aria-hidden="true" />Export CSV</button> : undefined} />
+      <PageHeader title={t('nav.reports')} description={t('reports.description')}
+        actions={rows.length ? <button type="button" className="ads-btn" onClick={exportCsv}><Download className="h-4 w-4" aria-hidden="true" />{t('reports.exportCsv')}</button> : undefined} />
       <div className="mb-4"><DeliveryNotice /></div>
 
       <Card className="mb-4">
         <div className="flex flex-wrap items-end gap-3">
           <div>
-            <p className="ads-label">Date range</p>
-            <Segmented<'7' | '30' | '90' | 'custom'> label="Date range preset" value={presetDays as '7' | '30' | '90' | 'custom'} onChange={(v) => { if (v !== 'custom') { setFrom(daysAgo(Number(v) - 1)); setTo(isoDay(new Date())); } }}
-              options={[{ value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: '90', label: '90 days' }, { value: 'custom', label: 'Custom' }]} />
+            <p className="ads-label">{t('common.dateRange')}</p>
+            <Segmented<'7' | '30' | '90' | 'custom'> label={t('reports.rangePreset')} value={presetDays as '7' | '30' | '90' | 'custom'} onChange={(v) => { if (v !== 'custom') { setFrom(daysAgo(Number(v) - 1)); setTo(isoDay(new Date())); } }}
+              options={[...rangeOptions(['7', '30', '90'] as const), { value: 'custom', label: t('reports.custom') }]} />
           </div>
-          <Field label="From" htmlFor="r-from"><input id="r-from" type="date" className="ads-input w-40" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></Field>
-          <Field label="To" htmlFor="r-to"><input id="r-to" type="date" className="ads-input w-40" value={to} min={from} max={isoDay(new Date())} onChange={(e) => setTo(e.target.value)} /></Field>
-          <Field label="Campaign" htmlFor="r-campaign">
+          <Field label={t('reports.from')} htmlFor="r-from"><input id="r-from" type="date" className="ads-input w-40" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></Field>
+          <Field label={t('reports.to')} htmlFor="r-to"><input id="r-to" type="date" className="ads-input w-40" value={to} min={from} max={isoDay(new Date())} onChange={(e) => setTo(e.target.value)} /></Field>
+          <Field label={t('col.campaign')} htmlFor="r-campaign">
             <select id="r-campaign" className="ads-select w-56" value={campaign} onChange={(e) => setCampaign(e.target.value)}>
-              <option value="">All campaigns</option>
+              <option value="">{t('reports.allCampaigns')}</option>
               {(campaigns.data?.items ?? []).filter((c) => c.status !== 'DRAFT').map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </Field>
-          <Field label="Placement" htmlFor="r-placement">
+          <Field label={t('landing.preview.placement')} htmlFor="r-placement">
             <select id="r-placement" className="ads-select w-44" value={placement} onChange={(e) => setPlacement(e.target.value)}>
-              <option value="">All placements</option>
-              {(bootstrap?.config.placements ?? []).map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}
+              <option value="">{t('reports.allPlacements')}</option>
+              {(bootstrap?.config.placements ?? []).map((p) => <option key={p.code} value={p.code}>{placementLabel(p.code, p.label)}</option>)}
             </select>
           </Field>
         </div>
-        {!validRange && <p className="ads-hint">The start date must be before the end date.</p>}
+        {!validRange && <p className="ads-hint">{t('reports.badRange')}</p>}
       </Card>
 
       <ErrorNote message={report.error} onRetry={report.reload} />
       {report.loading && !report.data ? <Spinner /> : report.data && (
         <>
-          <section aria-label="Totals" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-            <MetricCard label="Spend" value={formatMoney(t!.spend_cents, currency)} />
-            <MetricCard label="Impressions" value={formatNumber(t!.impressions)} />
-            <MetricCard label="Clicks" value={formatNumber(t!.clicks)} />
-            <MetricCard label="CTR" value={formatPercent(t!.clicks, t!.impressions)} />
-            <MetricCard label="CPC" value={costPer(t!.spend_cents, t!.clicks, 1, currency)} />
-            <MetricCard label="CPM" value={costPer(t!.spend_cents, t!.impressions, 1000, currency)} />
+          <section aria-label={t('reports.totals')} className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            <MetricCard label={t('metric.spend')} value={formatMoney(totals!.spend_cents, currency)} />
+            <MetricCard label={t('metric.impressions')} value={formatNumber(totals!.impressions)} />
+            <MetricCard label={t('metric.clicks')} value={formatNumber(totals!.clicks)} />
+            <MetricCard label={t('metric.ctr')} value={formatPercent(totals!.clicks, totals!.impressions)} />
+            <MetricCard label={t('metric.cpc')} value={costPer(totals!.spend_cents, totals!.clicks, 1, currency)} />
+            <MetricCard label={t('metric.cpm')} value={costPer(totals!.spend_cents, totals!.impressions, 1000, currency)} />
           </section>
 
-          <Card className="mt-4" title="Trend" actions={<Segmented<ChartMetric> label="Chart metric" options={CHART_METRICS} value={metric} onChange={setMetric} />}>
-            {!hasDelivery ? <EmptyState title="No delivery in this range" body="Results appear once approved campaigns deliver." /> : (
-              <Suspense fallback={<Spinner label="Loading chart" />}><OverviewChart series={report.data.series} metric={metric} currency={currency} /></Suspense>
+          <Card className="mt-4" title={t('reports.trend')} actions={<Segmented<ChartMetric> label={t('overview.chartMetric')} options={CHART_METRICS} value={metric} onChange={setMetric} />}>
+            {!hasDelivery ? <EmptyState title={t('reports.noDeliveryTitle')} body={t('reports.noDeliveryBody')} /> : (
+              <Suspense fallback={<Spinner label={t('overview.loadingChart')} />}><OverviewChart series={report.data.series} metric={metric} currency={currency} /></Suspense>
             )}
           </Card>
 
-          <Card className="mt-4" title="By campaign" flush>
-            {!rows.length ? <EmptyState title="Nothing to report" body="Submitted campaigns appear here." /> : (
+          <Card className="mt-4" title={t('reports.byCampaign')} flush>
+            {!rows.length ? <EmptyState title={t('reports.nothingTitle')} body={t('reports.nothingBody')} /> : (
               <div className="overflow-x-auto">
                 <table className="ads-table">
-                  <caption className="sr-only">Results by campaign for the selected range</caption>
+                  <caption className="sr-only">{t('reports.tableCaption')}</caption>
                   <thead>
-                    <tr><th>Campaign</th><th>Status</th><th className="num">Spend</th><th className="num">Impressions</th><th className="num">Clicks</th>
-                      <th className="num">CTR</th><th className="num">CPC</th><th className="num">CPM</th><th className="num">Conversions</th></tr>
+                    <tr><th>{t('col.campaign')}</th><th>{t('col.status')}</th><th className="num">{t('metric.spend')}</th><th className="num">{t('metric.impressions')}</th><th className="num">{t('metric.clicks')}</th>
+                      <th className="num">{t('metric.ctr')}</th><th className="num">{t('metric.cpc')}</th><th className="num">{t('metric.cpm')}</th><th className="num">{t('reports.conversions')}</th></tr>
                   </thead>
                   <tbody>
                     {rows.map((r) => (

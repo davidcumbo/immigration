@@ -1,12 +1,18 @@
+import { activeAdsLocale, t } from './i18n/runtime';
+
 /**
  * Display formatting for Ads Manager. Money is integer cents end to end; the only division
  * happens here, at the moment of display. Parsing user-typed amounts goes string -> cents
  * without ever passing through a float.
+ *
+ * Every Intl call takes `activeAdsLocale()`, never `undefined`: `undefined` means the BROWSER's
+ * locale, so a reader who chose Portuguese on an English device would still get English dates,
+ * thousands separators and country names.
  */
 
 export function formatMoney(cents: number | null | undefined, currency = 'EUR'): string {
   const value = Number.isFinite(cents) ? Number(cents) : 0;
-  return new Intl.NumberFormat(undefined, { style: 'currency', currency, minimumFractionDigits: 2 }).format(value / 100);
+  return new Intl.NumberFormat(activeAdsLocale(), { style: 'currency', currency, minimumFractionDigits: 2 }).format(value / 100);
 }
 
 /** "12", "12.3", "12,34", "1 250.00" -> cents. Null for anything else. */
@@ -27,16 +33,19 @@ export function centsToInput(cents: number | null | undefined): string {
 }
 
 export function formatNumber(value: number | null | undefined): string {
-  return new Intl.NumberFormat().format(Number(value) || 0);
+  return new Intl.NumberFormat(activeAdsLocale()).format(Number(value) || 0);
 }
 
 export function formatCompact(value: number | null | undefined): string {
-  return new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(Number(value) || 0);
+  return new Intl.NumberFormat(activeAdsLocale(), { notation: 'compact', maximumFractionDigits: 1 }).format(Number(value) || 0);
 }
 
+/** Intl's percent style, not `toFixed(2) + '%'`: that hard-codes the English decimal point and
+ *  the missing space, so Portuguese read "12.50%" where "12,50 %" is correct. */
 export function formatPercent(numerator: number, denominator: number): string {
   if (!denominator) return '—';
-  return `${((numerator / denominator) * 100).toFixed(2)}%`;
+  return new Intl.NumberFormat(activeAdsLocale(), { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    .format(numerator / denominator);
 }
 
 export function costPer(spendCents: number, count: number, per = 1, currency = 'EUR'): string {
@@ -48,9 +57,27 @@ export function formatDate(iso: string | null | undefined, withTime = false): st
   if (!iso) return '—';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat(undefined, withTime
+  return new Intl.DateTimeFormat(activeAdsLocale(), withTime
     ? { dateStyle: 'medium', timeStyle: 'short' }
     : { dateStyle: 'medium' }).format(date);
+}
+
+/** "12 Mar" / "Mar 12" / "12 mars" — chart ticks and date ranges. Accepts a Date or a
+ *  'YYYY-MM-DD' day, which is read as LOCAL midnight (a bare ISO date would be UTC and can show
+ *  as the previous day west of Greenwich). */
+export function formatDayMonth(value: Date | string): string {
+  const date = typeof value === 'string' ? new Date(`${value}T00:00:00`) : value;
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat(activeAdsLocale(), { month: 'short', day: 'numeric' }).format(date);
+}
+
+/** A 'YYYY-MM-DD' day in the medium date style, read as local midnight (see formatDayMonth). */
+export function formatDay(day: string): string {
+  return formatDate(`${day}T00:00:00`);
+}
+
+export function formatTime(date: Date): string {
+  return new Intl.DateTimeFormat(activeAdsLocale(), { hour: '2-digit', minute: '2-digit' }).format(date);
 }
 
 /** ISO -> value for <input type="datetime-local"> in the viewer's time zone. */
@@ -68,83 +95,68 @@ export function fromLocalInput(value: string): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
-export const STATUS_LABELS: Record<string, string> = {
-  DRAFT: 'Draft',
-  PENDING_PAYMENT: 'Waiting for funds',
-  PENDING_REVIEW: 'In review',
-  APPROVED: 'Approved',
-  ACTIVE: 'Active',
-  REJECTED: 'Not approved',
-  LIMITED: 'Limited',
-  PAUSED: 'Paused',
-  SUSPENDED: 'Suspended',
-  COMPLETED: 'Completed',
-};
+/**
+ * Code -> label in the active language. Each entry is a GETTER that reads the dictionary at the
+ * moment it is used, so every existing `ADVERTISER_TYPES[code]`, `Object.entries(ROLE_LABELS)`
+ * and `LABELS[code] ?? code` across the pages keeps working unchanged and follows a language
+ * switch on the next render. An unknown code still reads as `undefined`, as it did before.
+ */
+function labelMap(prefix: string, codes: readonly string[]): Readonly<Record<string, string>> {
+  const map: Record<string, string> = {};
+  for (const code of codes) {
+    Object.defineProperty(map, code, { enumerable: true, get: () => t(`${prefix}.${code}`) });
+  }
+  return map;
+}
 
-export const OBJECTIVES: Array<{ code: string; label: string; description: string; businessOnly?: boolean }> = [
-  { code: 'REACH', label: 'Reach', description: 'Show your ad to as many relevant people as possible.' },
-  { code: 'TRAFFIC', label: 'Traffic', description: 'Send people to your website or booking page.' },
-  { code: 'PROFILE_VISITS', label: 'Profile visits', description: 'Grow visits to your HIMMIH page.' },
-  { code: 'POST_ENGAGEMENT', label: 'Post engagement', description: 'Get more reactions and comments on a publication.' },
-  { code: 'MESSAGES', label: 'Messages', description: 'Start conversations with potential clients.', businessOnly: true },
-  { code: 'LEADS', label: 'Leads', description: 'Collect enquiries from interested people.', businessOnly: true },
-  { code: 'VIDEO_VIEWS', label: 'Video views', description: 'Get your video watched.', businessOnly: true },
+export const STATUS_LABELS = labelMap('status', [
+  'DRAFT', 'PENDING_PAYMENT', 'PENDING_REVIEW', 'APPROVED', 'ACTIVE', 'REJECTED', 'LIMITED', 'PAUSED', 'SUSPENDED', 'COMPLETED',
+  // Not stored — ui.tsx's displayStatus derives it (approved, start still ahead) — but labelled
+  // like the rest, instead of the separate hard-coded 'Scheduled' it used to have.
+  'SCHEDULED',
+]);
+
+export interface Objective { code: string; label: string; description: string; businessOnly?: boolean }
+
+function objective(code: string, businessOnly = false): Objective {
+  return {
+    code,
+    ...(businessOnly ? { businessOnly } : {}),
+    get label() { return t(`objective.${code}.label`); },
+    get description() { return t(`objective.${code}.description`); },
+  };
+}
+
+export const OBJECTIVES: readonly Objective[] = [
+  objective('REACH'),
+  objective('TRAFFIC'),
+  objective('PROFILE_VISITS'),
+  objective('POST_ENGAGEMENT'),
+  objective('MESSAGES', true),
+  objective('LEADS', true),
+  objective('VIDEO_VIEWS', true),
 ];
 
-export const ADVERTISER_TYPES: Record<string, string> = {
-  INDIVIDUAL_PROFESSIONAL: 'Individual professional',
-  IMMIGRATION_AGENCY: 'Immigration agency',
-  TRAVEL_AGENCY: 'Travel agency',
-  AIRLINE: 'Airline',
-  INSURANCE_COMPANY: 'Insurance company',
-  UNIVERSITY: 'University',
-  SCHOOL: 'School',
-  TRAINING_CENTER: 'Training center',
-  HOTEL: 'Hotel',
-  ACCOMMODATION_PROVIDER: 'Accommodation provider',
-  TOURISM_ORGANIZATION: 'Tourism organization',
-  FINANCIAL_SERVICE: 'Financial service',
-  OTHER_BUSINESS: 'Other business',
-};
+export const ADVERTISER_TYPES = labelMap('advertiserType', [
+  'INDIVIDUAL_PROFESSIONAL', 'IMMIGRATION_AGENCY', 'TRAVEL_AGENCY', 'AIRLINE', 'INSURANCE_COMPANY', 'UNIVERSITY', 'SCHOOL',
+  'TRAINING_CENTER', 'HOTEL', 'ACCOMMODATION_PROVIDER', 'TOURISM_ORGANIZATION', 'FINANCIAL_SERVICE', 'OTHER_BUSINESS',
+]);
 
-export const CTA_LABELS: Record<string, string> = {
-  LEARN_MORE: 'Learn more',
-  BOOK_NOW: 'Book now',
-  APPLY_NOW: 'Apply now',
-  CONTACT_US: 'Contact us',
-  SIGN_UP: 'Sign up',
-  GET_QUOTE: 'Get a quote',
-  SEND_MESSAGE: 'Send message',
-  VIEW_PROFILE: 'View profile',
-};
+export const CTA_LABELS = labelMap('cta', [
+  'LEARN_MORE', 'BOOK_NOW', 'APPLY_NOW', 'CONTACT_US', 'SIGN_UP', 'GET_QUOTE', 'SEND_MESSAGE', 'VIEW_PROFILE',
+]);
 
-export const ROLE_LABELS: Record<string, string> = {
-  OWNER: 'Owner',
-  ADMIN: 'Admin',
-  CAMPAIGN_MANAGER: 'Campaign manager',
-  CREATIVE_MANAGER: 'Creative manager',
-  ANALYST: 'Analyst',
-  BILLING_MANAGER: 'Billing manager',
-};
+export const ROLE_LABELS = labelMap('role', [
+  'OWNER', 'ADMIN', 'CAMPAIGN_MANAGER', 'CREATIVE_MANAGER', 'ANALYST', 'BILLING_MANAGER',
+]);
 
-export const VERIFICATION_LABELS: Record<string, string> = {
-  UNVERIFIED: 'Unverified',
-  BASIC_VERIFIED: 'Verified',
-  BUSINESS_VERIFIED: 'Business verified',
-  ENTERPRISE_VERIFIED: 'Enterprise verified',
-  RESTRICTED: 'Restricted',
-  SUSPENDED: 'Suspended',
-};
+export const VERIFICATION_LABELS = labelMap('verification', [
+  'UNVERIFIED', 'BASIC_VERIFIED', 'BUSINESS_VERIFIED', 'ENTERPRISE_VERIFIED', 'RESTRICTED', 'SUSPENDED',
+]);
 
-export const LEDGER_LABELS: Record<string, string> = {
-  DEPOSIT: 'Deposit',
-  RESERVE: 'Reserved for campaign',
-  SPEND: 'Delivered',
-  RELEASE: 'Returned from campaign',
-  REFUND: 'Refund',
-  CREDIT: 'Credit',
-  ADJUSTMENT: 'Adjustment',
-};
+export const LEDGER_LABELS = labelMap('ledger', [
+  'DEPOSIT', 'RESERVE', 'SPEND', 'RELEASE', 'REFUND', 'CREDIT', 'ADJUSTMENT',
+]);
 
 /** CSV cell: quoted, and neutralized against spreadsheet formula injection. */
 export function csvCell(value: unknown): string {
@@ -168,7 +180,7 @@ export function parseCodeList(input: string, pattern: RegExp, transform: (s: str
   return { values, invalid };
 }
 
-// ── Geography and language pickers (names from the browser's Intl, no data dependency) ──
+// ── Geography and language pickers (names from Intl, in the reader's language — no data file) ──
 export const COUNTRY_CODES = (
   'AD AE AF AG AI AL AM AO AR AT AU AW AZ BA BB BD BE BF BG BH BI BJ BM BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CL CM CN CO CR CU CV CY CZ '
   + 'DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FM FR GA GB GD GE GH GM GN GQ GR GT GW GY HK HN HR HT HU ID IE IL IN IQ IR IS IT JM JO JP '
@@ -179,9 +191,11 @@ export const COUNTRY_CODES = (
 
 export const LANGUAGE_CODES = 'pt en es fr ar zh hi bn ru de it nl pl uk ro tr fa ur sw am yo ig ha zu tl vi th ko ja id ms ln kg wo ff ne si ta te el sv'.split(' ');
 
+/** Intl.DisplayNames gives every country and language name in all four languages for free —
+ *  ~200 countries and ~40 languages that would otherwise need hand-translating. */
 function displayName(type: 'region' | 'language', code: string): string {
   try {
-    return new Intl.DisplayNames(undefined, { type }).of(code) ?? code;
+    return new Intl.DisplayNames(activeAdsLocale(), { type }).of(code) ?? code;
   } catch {
     return code;
   }
@@ -189,3 +203,20 @@ function displayName(type: 'region' | 'language', code: string): string {
 
 export const countryName = (code: string) => displayName('region', code);
 export const languageName = (code: string) => displayName('language', code);
+
+/**
+ * Names for vocabulary that lives in the database with an English label — targeting contexts
+ * (`ad_context_categories`) and placements (`ad_placements`). The known codes are translated here;
+ * a code the dictionary does not know yet — one added in the database ahead of a release — falls
+ * back to that database label rather than showing `context.NEW_CODE`.
+ */
+function databaseLabel(prefix: string, code: string, fallback?: string): string {
+  const key = `${prefix}.${code}`;
+  const text = t(key);
+  return text === key ? fallback ?? code : text;
+}
+
+export const contextLabel = (code: string, fallback?: string) => databaseLabel('context', code, fallback);
+export const placementLabel = (code: string, fallback?: string) => databaseLabel('placement', code, fallback);
+/** `ads_policy_screen` review flags (GUARANTEE_CLAIM…); an unknown one reads as "guarantee claim". */
+export const policyFlagLabel = (code: string) => databaseLabel('policyFlag', code, code.replace(/_/g, ' ').toLowerCase());

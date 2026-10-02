@@ -14,7 +14,13 @@ installChunkRecovery();
 installTextInputSecurity();
 
 if (surfaceForHostname(window.location.hostname) === 'ads') {
-  startAdsApp();
+  // startAdsApp is async (it loads the reader's language before rendering). Anything that still
+  // fails must not leave the launch screen up forever with nothing behind it — the same guard
+  // src/main.tsx puts around the host router.
+  startAdsApp().catch((error: unknown) => {
+    console.error('HIMMIH Ads failed to start:', error);
+    hideBootSplash();
+  });
 } else {
   // ads.html reached on a HIMMIH host (e.g. someone opened /ads directly). Ads Manager's API
   // only answers on the Ads host, so render a plain notice instead of a broken app.

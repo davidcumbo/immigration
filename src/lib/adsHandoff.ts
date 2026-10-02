@@ -40,6 +40,21 @@ export function adsOrigin(location: Pick<Location, 'hostname' | 'protocol' | 'po
   return PRODUCTION_ADS_ORIGIN;
 }
 
+/**
+ * The Ads callback URL the HIMMIH tab navigates to: the Worker's `callbackUrl`, plus HIMMIH's
+ * language as `?lang=` (ads.immitrip.com is another origin and cannot read this one's storage;
+ * src/ads/i18n/language.ts applies it unless the advertiser chose a language in Ads), plus the
+ * code and state in the fragment. Built with URL, not string concatenation, so a query the Worker
+ * puts on the callback is kept. Throws on an unparseable callback — the caller treats that as a
+ * failed handoff.
+ */
+export function buildHandoffDestination(callbackUrl: string, code: string, state: string, language: string): string {
+  const url = new URL(callbackUrl);
+  url.searchParams.set('lang', language);
+  url.hash = `handoff=${encodeURIComponent(code)}&state=${encodeURIComponent(state)}`;
+  return url.toString();
+}
+
 /** Where HIMMIH (social) lives, as seen from the current page. */
 export function socialOrigin(location: Pick<Location, 'hostname' | 'protocol' | 'port'> = window.location): string {
   if (isLocalDevHost(location.hostname)) return `${location.protocol}//localhost${location.port ? `:${location.port}` : ''}`;

@@ -4,6 +4,7 @@ import { AdsProvider, useAds } from './AdsContext';
 import { AdsManagerShell } from './AdsManagerShell';
 import { AdsLogo, OpeningAds } from './Brand';
 import { ErrorNote, Spinner } from './ui';
+import { useAdsT } from './i18n';
 import { Landing } from './pages/Landing';
 import { Callback } from './pages/Callback';
 import { GetStarted } from './pages/GetStarted';
@@ -32,6 +33,7 @@ function Page({ children }: { children: ReactNode }) {
 
 function AdsRoutes() {
   const { phase, error, bootstrap, account, refresh } = useAds();
+  const { t } = useAdsT();
   const location = useLocation();
 
   // The handoff landing works in every phase: it is how a signed-out tab becomes signed in.
@@ -42,7 +44,7 @@ function AdsRoutes() {
     return (
       <div className="ads-root flex flex-col items-center justify-center gap-6 px-4">
         <AdsLogo />
-        <div className="w-full max-w-md"><ErrorNote message={error ?? 'Something went wrong.'} onRetry={() => { void refresh(); }} /></div>
+        <div className="w-full max-w-md"><ErrorNote message={error ?? t('error.title')} onRetry={() => { void refresh(); }} /></div>
       </div>
     );
   }

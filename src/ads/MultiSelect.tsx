@@ -1,5 +1,6 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Check, ChevronDown, X } from 'lucide-react';
+import { useAdsT } from './i18n';
 
 export interface Option { value: string; label: string }
 
@@ -7,9 +8,10 @@ export interface Option { value: string; label: string }
  * Searchable multi-select (combobox + listbox). Only values from `options` can be chosen, so the
  * control can never produce a code the backend's targeting allowlist would refuse.
  */
-export function MultiSelect({ label, options, value, onChange, placeholder = 'Any', max = 50, id }: {
+export function MultiSelect({ label, options, value, onChange, placeholder, max = 50, id }: {
   label: string; options: Option[]; value: string[]; onChange(next: string[]): void; placeholder?: string; max?: number; id?: string;
 }) {
+  const { t } = useAdsT();
   const autoId = useId();
   const inputId = id ?? `ms-${autoId}`;
   const listId = `${inputId}-list`;
@@ -46,20 +48,20 @@ export function MultiSelect({ label, options, value, onChange, placeholder = 'An
         {value.map((v) => (
           <span key={v} className="inline-flex items-center gap-1 rounded-md bg-ads-hover px-2 py-0.5 text-xs font-semibold text-ads-text">
             {byValue.get(v) ?? v}
-            <button type="button" className="text-ads-muted hover:text-ads-text" onClick={(e) => { e.stopPropagation(); toggle(v); }} aria-label={`Remove ${byValue.get(v) ?? v}`}>
+            <button type="button" className="text-ads-muted hover:text-ads-text" onClick={(e) => { e.stopPropagation(); toggle(v); }} aria-label={t('common.remove', { name: byValue.get(v) ?? v })}>
               <X className="h-3 w-3" aria-hidden="true" />
             </button>
           </span>
         ))}
         <input ref={input} id={inputId} role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list"
           className="h-7 min-w-[6rem] flex-1 bg-transparent px-1 text-[13px] text-ads-text outline-none placeholder:text-ads-muted"
-          placeholder={value.length ? '' : placeholder} value={query} maxLength={60}
+          placeholder={value.length ? '' : placeholder ?? t('common.any')} value={query} maxLength={60}
           onFocus={() => setOpen(true)} onChange={(e) => { setQuery(e.target.value); setActive(0); setOpen(true); }} onKeyDown={onKeyDown} />
         <ChevronDown className="mr-1 h-4 w-4 shrink-0 text-ads-muted" aria-hidden="true" />
       </div>
       {open && (
         <ul id={listId} role="listbox" aria-multiselectable="true" aria-label={label} className="ads-popover absolute left-0 right-0 z-30 mt-1 max-h-60 overflow-y-auto p-1">
-          {filtered.length === 0 ? <li className="px-3 py-2 text-sm text-ads-muted">No matches</li> : filtered.map((o, i) => {
+          {filtered.length === 0 ? <li className="px-3 py-2 text-sm text-ads-muted">{t('common.noMatches')}</li> : filtered.map((o, i) => {
             const selected = value.includes(o.value);
             return (
               <li key={o.value} role="option" aria-selected={selected}>

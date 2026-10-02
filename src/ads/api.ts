@@ -3,6 +3,7 @@
  * session lives in an HttpOnly cookie this code cannot read, and the only secret-ish value
  * held in memory is the per-session CSRF token (useless without the cookie, and never stored).
  */
+import { t } from './i18n/runtime';
 
 export class AdsApiError extends Error {
   constructor(readonly status: number, message: string) {
@@ -34,14 +35,16 @@ async function send<T>(path: string, body: BodyInit, json: boolean, timeoutMs = 
   try {
     response = await fetch(path, { method: 'POST', credentials: 'same-origin', headers, body, signal: AbortSignal.timeout(timeoutMs) });
   } catch {
-    throw new AdsApiError(0, 'Network problem. Check your connection and try again.');
+    throw new AdsApiError(0, t('error.network'));
   }
   const payload = await response.json().catch(() => ({})) as { data?: T; error?: string };
   if (response.status === 401) {
     csrfToken = null;
     window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
   }
-  if (!response.ok) throw new AdsApiError(response.status, payload.error || 'Something went wrong. Try again.');
+  // `payload.error` is the server's own message and is still English — see the note on
+  // `mapRpcError` in worker/ads/api.ts. Only this client-side fallback follows the reader.
+  if (!response.ok) throw new AdsApiError(response.status, payload.error || t('error.generic'));
   return payload.data as T;
 }
 
@@ -60,7 +63,7 @@ export async function exchangeHandoff(code: string, verifier: string): Promise<v
   });
   if (!response.ok) {
     const payload = await response.json().catch(() => ({})) as { error?: string };
-    throw new AdsApiError(response.status, payload.error || 'Sign-in failed. Try again.');
+    throw new AdsApiError(response.status, payload.error || t('error.signInFailed'));
   }
 }
 

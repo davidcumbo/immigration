@@ -5,6 +5,7 @@ import { exchangeHandoff, loadSession } from '../api';
 import { useAds } from '../AdsContext';
 import { AdsLogo, OpeningAds } from '../Brand';
 import { startAdsSignIn } from './Landing';
+import { useAdsT } from '../i18n';
 
 /**
  * ads.immitrip.com/auth/callback#handoff=…&state=…
@@ -16,6 +17,7 @@ import { startAdsSignIn } from './Landing';
 export function Callback() {
   const navigate = useNavigate();
   const { refresh } = useAds();
+  const { t } = useAdsT();
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
 
@@ -35,7 +37,7 @@ export function Callback() {
       // Storage unavailable: treated as a missing verifier below.
     }
     if (!fragment || !verifier || !expectedState || fragment.state !== expectedState) {
-      setError('This sign-in link was not started from this browser tab, or it has expired.');
+      setError(t('callback.invalidLink'));
       return;
     }
     (async () => {
@@ -45,10 +47,10 @@ export function Callback() {
         await refresh();
         navigate('/', { replace: true });
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Sign-in failed.');
+        setError(err instanceof Error ? err.message : t('error.signInFailed'));
       }
     })();
-  }, [navigate, refresh]);
+  }, [navigate, refresh, t]);
 
   if (!error) return <OpeningAds />;
   return (
@@ -56,7 +58,7 @@ export function Callback() {
       <div className="ads-card w-full max-w-md p-6 text-center">
         <div className="mb-6 flex justify-center"><AdsLogo /></div>
         <p role="alert" className="text-ads-text">{error}</p>
-        <button type="button" className="ads-btn-primary mt-6" onClick={() => startAdsSignIn()}>Sign in again</button>
+        <button type="button" className="ads-btn-primary mt-6" onClick={() => startAdsSignIn()}>{t('callback.signInAgain')}</button>
       </div>
     </div>
   );

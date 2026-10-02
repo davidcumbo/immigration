@@ -6,6 +6,7 @@ import { hideBootSplash } from '../lib/bootSplash';
 import { AdsApp } from './AdsApp';
 import { applyTheme, readTheme } from './theme';
 import { removeStaleSocialWorker } from './staleWorker';
+import { AdsLanguageProvider, bootAdsLanguage, t } from './i18n';
 import './ads.css';
 
 /**
@@ -14,21 +15,28 @@ import './ads.css';
  * and none of HIMMIH's social shell is evaluated here. The social app's Service Worker,
  * Supabase client, persisted query cache and realtime channels are never started: Ads talks
  * only to its own same-origin API with an HttpOnly session cookie.
+ *
+ * Async because the reader's dictionary is loaded BEFORE the first render, so a Portuguese
+ * reader never sees the page in English first; the boot splash stays up for that short wait.
+ * `bootAdsLanguage` never rejects (it falls back to English, then to an empty dictionary).
  */
-export function startAdsApp(): void {
-  document.title = 'HIMMIH Ads';
+export async function startAdsApp(): Promise<void> {
   applyTheme(readTheme());
   void removeStaleSocialWorker();
-  const description = document.querySelector('meta[name="description"]');
-  description?.setAttribute('content', 'HIMMIH Ads — reach people planning where to travel, study, live and build their future.');
+  const language = await bootAdsLanguage();
+
+  document.title = 'HIMMIH Ads';
+  document.querySelector('meta[name="description"]')?.setAttribute('content', t('meta.description'));
 
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <AdsErrorBoundary>
-        <BrowserRouter>
-          <AdsApp />
-        </BrowserRouter>
-      </AdsErrorBoundary>
+      <AdsLanguageProvider initialLanguage={language}>
+        <AdsErrorBoundary>
+          <BrowserRouter>
+            <AdsApp />
+          </BrowserRouter>
+        </AdsErrorBoundary>
+      </AdsLanguageProvider>
     </StrictMode>,
   );
   requestAnimationFrame(() => requestAnimationFrame(hideBootSplash));

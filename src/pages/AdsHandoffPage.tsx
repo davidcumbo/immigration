@@ -8,6 +8,7 @@ import {
   PKCE_CHALLENGE_PATTERN,
   SSO_STATE_PATTERN,
   adsOrigin,
+  buildHandoffDestination,
   isTrustedHandoffUrl,
   navigateToTrustedOrigin,
 } from '../lib/adsHandoff';
@@ -21,7 +22,7 @@ import {
  * only that code travels (in a URL fragment) to the fixed Ads callback.
  */
 export function AdsHandoffPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { session, profile } = useAuth() as { session: unknown; profile?: { full_name?: string | null } | null };
   const [params] = useSearchParams();
   const [busy, setBusy] = useState(false);
@@ -48,7 +49,8 @@ export function AdsHandoffPage() {
         setError(body.error || t('adsHandoffError'));
         return;
       }
-      const destination = `${body.callback_url}#handoff=${encodeURIComponent(body.code)}&state=${encodeURIComponent(state)}`;
+      // Carries HIMMIH's language into Ads as ?lang= (see buildHandoffDestination).
+      const destination = buildHandoffDestination(body.callback_url, body.code, state, language);
       if (!body.callback_url.startsWith(adsOrigin()) || !isTrustedHandoffUrl(destination) || !navigateToTrustedOrigin(destination)) {
         setError(t('adsHandoffError'));
       }

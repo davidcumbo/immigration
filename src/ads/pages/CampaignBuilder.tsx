@@ -5,25 +5,21 @@ import { useAds, useRpc } from '../AdsContext';
 import { useCrumb, useDeliveryLive } from '../AdsManagerShell';
 import { AdsApiError, rpc } from '../api';
 import {
-  centsToInput, COUNTRY_CODES, countryName, formatDate, formatMoney, fromLocalInput, LANGUAGE_CODES, languageName, OBJECTIVES, parseMoneyToCents, toLocalInput,
+  centsToInput, contextLabel, COUNTRY_CODES, countryName, formatDate, formatMoney, formatTime, fromLocalInput, LANGUAGE_CODES, languageName, OBJECTIVES,
+  parseMoneyToCents, placementLabel, toLocalInput,
 } from '../format';
 import { MultiSelect } from '../MultiSelect';
 import { AdPreview, Card, Dialog, ErrorNote, Field, Notice, PageHeader, Spinner } from '../ui';
 import { CreativeForm } from './Creatives';
 import { AddFundsDialog } from './Billing';
+import { Interpolate, useAdsT } from '../i18n';
 import type { CampaignDetailData, CreativeRow } from '../types';
 
 type Step = 'objective' | 'audience' | 'placements' | 'creative' | 'budget' | 'schedule' | 'review' | 'payment';
-const STEPS: Array<{ key: Step; label: string; title: string; intro: string }> = [
-  { key: 'objective', label: 'Objective', title: 'Campaign objective', intro: 'What should this campaign achieve?' },
-  { key: 'audience', label: 'Audience', title: 'Audience', intro: 'Reach people by destination, language and context — never by sensitive personal data.' },
-  { key: 'placements', label: 'Placements', title: 'Placements', intro: 'Where in HIMMIH your ads can appear.' },
-  { key: 'creative', label: 'Creative', title: 'Ads', intro: 'Choose up to five creatives for this campaign.' },
-  { key: 'budget', label: 'Budget', title: 'Budget and bidding', intro: 'The total is reserved from your prepaid balance when you submit.' },
-  { key: 'schedule', label: 'Schedule', title: 'Schedule', intro: 'When the campaign may run. Campaigns can last up to 365 days.' },
-  { key: 'review', label: 'Review', title: 'Review', intro: 'Check everything before submitting for HIMMIH review.' },
-  { key: 'payment', label: 'Payment', title: 'Payment', intro: 'Fund the campaign so it can be reviewed.' },
-];
+// Each step's label, title and intro are read through t() at render: builder.step.<key>.label|title|intro.
+const STEPS: Array<{ key: Step }> = (
+  ['objective', 'audience', 'placements', 'creative', 'budget', 'schedule', 'review', 'payment'] as const
+).map((key) => ({ key }));
 
 interface Form {
   name: string;
@@ -117,11 +113,12 @@ function clearBackup(key: string): void {
 }
 
 function Advanced({ children }: { children: ReactNode }) {
+  const { t } = useAdsT();
   const [open, setOpen] = useState(false);
   return (
     <div className="mt-5 border-t border-ads-border pt-4">
       <button type="button" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ads-text-2 hover:text-ads-text" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />Advanced options
+        <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />{t('builder.advanced')}
       </button>
       {open && <div className="mt-4">{children}</div>}
     </div>
@@ -142,6 +139,7 @@ export function CampaignBuilder() {
   const [search] = useSearchParams();
   const navigate = useNavigate();
   const { account, bootstrap, refreshSummary } = useAds();
+  const { t, tn, language, locale } = useAdsT();
   const deliveryLive = useDeliveryLive();
   const detail = useRpc<CampaignDetailData>('ads_get_campaign', account && id ? { p_account_id: account.id, p_campaign_id: id } : null);
   const creatives = useRpc<CreativeRow[]>('ads_list_creatives', account ? { p_account_id: account.id } : null);
@@ -177,9 +175,11 @@ export function CampaignBuilder() {
   const settings = bootstrap?.config.settings ?? {};
   const bidFloor = Number(form.billingEvent === 'CPC' ? settings['billing.cpc_floor_cents'] ?? 10 : settings['billing.cpm_floor_cents'] ?? 150);
   const minDaily = Number(settings['billing.min_daily_budget_cents'] ?? 500);
-  const countryOptions = useMemo(() => COUNTRY_CODES.map((c) => ({ value: c, label: countryName(c) })).sort((a, b) => a.label.localeCompare(b.label)), []);
-  const languageOptions = useMemo(() => LANGUAGE_CODES.map((c) => ({ value: c, label: languageName(c) })).sort((a, b) => a.label.localeCompare(b.label)), []);
-  useCrumb(form.name.trim() || (id ? 'Edit campaign' : 'New campaign'));
+  // Names come from Intl in the reader's language, so the lists are rebuilt (and re-sorted by
+  // that language's collation) when the language changes.
+  const countryOptions = useMemo(() => COUNTRY_CODES.map((c) => ({ value: c, label: countryName(c) })).sort((a, b) => a.label.localeCompare(b.label, locale)), [language, locale]);
+  const languageOptions = useMemo(() => LANGUAGE_CODES.map((c) => ({ value: c, label: languageName(c) })).sort((a, b) => a.label.localeCompare(b.label, locale)), [language, locale]);
+  useCrumb(form.name.trim() || (id ? t('builder.editTitle') : t('builder.newCrumb')));
 
   // Initial load: server draft, or a newer local backup of unsaved edits on top of it.
   useEffect(() => {
@@ -237,7 +237,7 @@ export function CampaignBuilder() {
         if (err instanceof AdsApiError && err.status === 409) setSaveState('conflict');
         else {
           setSaveState('error');
-          setSaveError(err instanceof Error ? err.message : 'Could not save.');
+          setSaveError(err instanceof Error ? err.message : t('builder.saveFailed'));
         }
         return false;
       }
@@ -248,7 +248,7 @@ export function CampaignBuilder() {
     } finally {
       if (inFlight.current === run) inFlight.current = null;
     }
-  }, [account, navigate, bookable]);
+  }, [account, navigate, bookable, t]);
 
   // Autosave: every edit is backed up locally at once and saved to the server shortly after.
   function update(patch: Partial<Form>) {
@@ -282,12 +282,12 @@ export function CampaignBuilder() {
   const selectedCreatives = (creatives.data ?? []).filter((c) => form.creativeIds.includes(c.id));
   const bidCents = parseMoneyToCents(form.bid);
   const checklist: Array<[boolean, string, Step]> = [
-    [Boolean(form.objective), 'Objective chosen', 'objective'],
-    [effectivePlacements.length > 0, 'At least one placement', 'placements'],
-    [form.creativeIds.length > 0, 'At least one ad', 'creative'],
-    [total !== null && total > 0, 'Budget set', 'budget'],
-    [bidCents !== null && bidCents >= bidFloor, `Maximum bid of at least ${formatMoney(bidFloor)}`, 'budget'],
-    [Boolean(form.start && form.end), 'Start and end dates', 'schedule'],
+    [Boolean(form.objective), t('builder.check.objective'), 'objective'],
+    [effectivePlacements.length > 0, t('builder.check.placement'), 'placements'],
+    [form.creativeIds.length > 0, t('builder.check.ad'), 'creative'],
+    [total !== null && total > 0, t('builder.check.budget'), 'budget'],
+    [bidCents !== null && bidCents >= bidFloor, t('builder.check.bid', { amount: formatMoney(bidFloor) }), 'budget'],
+    [Boolean(form.start && form.end), t('builder.check.dates'), 'schedule'],
   ];
 
   async function submit() {
@@ -297,7 +297,7 @@ export function CampaignBuilder() {
     window.clearTimeout(saveTimer.current);
     try {
       if (!(await save()) || !campaignId.current) {
-        setSubmitError('Save the campaign before submitting.');
+        setSubmitError(t('builder.saveBeforeSubmit'));
         return;
       }
       const result = await rpc<{ status: string; total_cents: number; shortfall_cents: number }>('ads_submit_campaign', {
@@ -308,7 +308,7 @@ export function CampaignBuilder() {
       setStep('payment');
       refreshSummary();
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Could not submit.');
+      setSubmitError(err instanceof Error ? err.message : t('builder.submitFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -321,8 +321,8 @@ export function CampaignBuilder() {
   if (id && detail.data && !['DRAFT', 'PENDING_PAYMENT', 'REJECTED'].includes(detail.data.campaign.status) && !submitResult) {
     return (
       <Card>
-        <p className="text-sm text-ads-text-2">This campaign has been submitted, so its content is locked. You can pause it, end it or change its budget from the campaign page.</p>
-        <Link to={`/campaigns/${id}`} className="ads-btn-primary mt-4">Open campaign</Link>
+        <p className="text-sm text-ads-text-2">{t('builder.locked')}</p>
+        <Link to={`/campaigns/${id}`} className="ads-btn-primary mt-4">{t('builder.openCampaign')}</Link>
       </Card>
     );
   }
@@ -334,17 +334,17 @@ export function CampaignBuilder() {
   const back = () => goTo(STEPS[Math.max(stepIndex - 1, 0)].key);
   const objectiveLabel = OBJECTIVES.find((o) => o.code === form.objective)?.label;
 
-  const saveStatus = saveState === 'saving' ? 'Saving…'
-    : saveState === 'saved' && savedAt ? `Draft saved ${savedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-      : saveState === 'error' ? (saveError || 'Not saved yet — your changes are kept in this browser.')
-        : saveState === 'conflict' ? 'Changed in another window — reload to continue.' : 'Changes save automatically';
+  const saveStatus = saveState === 'saving' ? t('builder.saving')
+    : saveState === 'saved' && savedAt ? t('builder.savedAt', { time: formatTime(savedAt) })
+      : saveState === 'error' ? (saveError || t('builder.notSavedYet'))
+        : saveState === 'conflict' ? t('builder.changedElsewhere') : t('builder.autosave');
 
   return (
     <>
-      <PageHeader title={id ? 'Edit campaign' : 'Create campaign'} description={<span aria-live="polite">{saveStatus}</span>}
-        actions={<Link to={campaignId.current ? `/campaigns/${campaignId.current}` : '/campaigns'} className="ads-btn">Close</Link>} />
+      <PageHeader title={id ? t('builder.editTitle') : t('campaigns.create')} description={<span aria-live="polite">{saveStatus}</span>}
+        actions={<Link to={campaignId.current ? `/campaigns/${campaignId.current}` : '/campaigns'} className="ads-btn">{t('common.close')}</Link>} />
 
-      <nav aria-label="Campaign steps" className="ads-card mb-4 overflow-x-auto">
+      <nav aria-label={t('builder.stepsAria')} className="ads-card mb-4 overflow-x-auto">
         <ol className="flex min-w-max">
           {STEPS.map((s, i) => {
             const done = i < stepIndex;
@@ -356,7 +356,7 @@ export function CampaignBuilder() {
                   <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] ${step === s.key ? 'bg-ads-accent font-extrabold text-black' : done ? 'bg-ads-hover text-ads-text' : 'border border-ads-border'}`}>
                     {done ? <Check className="h-3 w-3" aria-hidden="true" /> : i + 1}
                   </span>
-                  {s.label}
+                  {t(`builder.step.${s.key}.label`)}
                 </button>
                 {i < STEPS.length - 1 && <ChevronRight className="h-3.5 w-3.5 text-ads-border-strong" aria-hidden="true" />}
               </li>
@@ -366,34 +366,34 @@ export function CampaignBuilder() {
       </nav>
 
       <div className="mb-4 space-y-2 lg:hidden">
-        <Notice icon={<Monitor className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />}>The campaign builder works best on a tablet or computer.</Notice>
+        <Notice icon={<Monitor className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />}>{t('builder.bestOnLarge')}</Notice>
       </div>
-      {restored && <div className="mb-4"><Notice tone="info">Unsaved changes from your last visit were restored.</Notice></div>}
-      {saveState === 'conflict' && <div className="mb-4"><ErrorNote message="Another window saved a newer version of this campaign." onRetry={() => window.location.reload()} /></div>}
+      {restored && <div className="mb-4"><Notice tone="info">{t('builder.restored')}</Notice></div>}
+      {saveState === 'conflict' && <div className="mb-4"><ErrorNote message={t('builder.conflict')} onRetry={() => window.location.reload()} /></div>}
 
       <div className="grid items-start gap-4 xl:grid-cols-[1fr_18rem]">
         <section aria-labelledby="step-title" className="ads-card">
           <header className="border-b border-ads-border px-5 py-4">
-            <h2 id="step-title" className="text-base font-bold text-ads-text">{current.title}</h2>
-            <p className="mt-0.5 text-sm text-ads-muted">{current.intro}</p>
+            <h2 id="step-title" className="text-base font-bold text-ads-text">{t(`builder.step.${current.key}.title`)}</h2>
+            <p className="mt-0.5 text-sm text-ads-muted">{t(`builder.step.${current.key}.intro`)}</p>
           </header>
           <div className="p-5">
             {step === 'objective' && (
               <>
                 <div className="max-w-md">
-                  <Field label="Campaign name" htmlFor="c-name">
-                    <input id="c-name" className="ads-input" value={form.name} maxLength={120} onChange={(e) => update({ name: e.target.value })} placeholder="e.g. Spring intake 2027 — Portugal" />
+                  <Field label={t('builder.campaignName')} htmlFor="c-name">
+                    <input id="c-name" className="ads-input" value={form.name} maxLength={120} onChange={(e) => update({ name: e.target.value })} placeholder={t('builder.namePlaceholder')} />
                   </Field>
                 </div>
                 <fieldset className="mt-5">
-                  <legend className="ads-label">Objective</legend>
+                  <legend className="ads-label">{t('col.objective')}</legend>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {OBJECTIVES.map((o) => {
                       const locked = o.businessOnly && tier === 'basic';
                       return (
                         <button key={o.code} type="button" className="ads-choice" aria-pressed={form.objective === o.code} disabled={locked} onClick={() => update({ objective: o.code })}>
                           <span className="block text-sm font-bold text-ads-text">{o.label}</span>
-                          <span className="mt-0.5 block text-xs text-ads-muted">{locked ? 'Needs a verified business advertiser account.' : o.description}</span>
+                          <span className="mt-0.5 block text-xs text-ads-muted">{locked ? t('builder.objectiveLocked') : o.description}</span>
                         </button>
                       );
                     })}
@@ -404,23 +404,23 @@ export function CampaignBuilder() {
 
             {step === 'audience' && (
               <div className="grid max-w-2xl gap-4">
-                <MultiSelect label="Destination" options={countryOptions} value={form.destinations} onChange={(v) => update({ destinations: v })} placeholder="Any destination" />
-                <MultiSelect label="Language" options={languageOptions} value={form.languages} onChange={(v) => update({ languages: v })} placeholder="Any language" max={20} />
+                <MultiSelect label={t('builder.destination')} options={countryOptions} value={form.destinations} onChange={(v) => update({ destinations: v })} placeholder={t('builder.anyDestination')} />
+                <MultiSelect label={t('builder.language')} options={languageOptions} value={form.languages} onChange={(v) => update({ languages: v })} placeholder={t('builder.anyLanguage')} max={20} />
                 <fieldset>
-                  <legend className="ads-label">Context</legend>
+                  <legend className="ads-label">{t('builder.context')}</legend>
                   <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
                     {contexts.map((ctx) => (
                       <label key={ctx.code} className="flex items-center gap-2 text-sm text-ads-text-2">
                         <input type="checkbox" className="ads-checkbox" checked={form.contexts.includes(ctx.code)}
                           onChange={(e) => update({ contexts: e.target.checked ? [...form.contexts, ctx.code] : form.contexts.filter((c) => c !== ctx.code) })} />
-                        {ctx.label}{ctx.high_risk && <span className="text-xs text-ads-muted">· verified advertisers</span>}
+                        {contextLabel(ctx.code, ctx.label)}{ctx.high_risk && <span className="text-xs text-ads-muted">· {t('builder.verifiedOnly')}</span>}
                       </label>
                     ))}
                   </div>
                 </fieldset>
-                <p className="text-xs text-ads-muted">HIMMIH never targets by health, religion, ethnicity, sexual orientation, political opinion, union membership, biometrics or immigration difficulties. People known to be under 18 only see contextual ads.</p>
+                <p className="text-xs text-ads-muted">{t('builder.sensitiveNote')}</p>
                 <Advanced>
-                  <MultiSelect label="Where viewers are now (when known)" options={countryOptions} value={form.viewerCountries} onChange={(v) => update({ viewerCountries: v })} placeholder="Anywhere" />
+                  <MultiSelect label={t('builder.viewerNow')} options={countryOptions} value={form.viewerCountries} onChange={(v) => update({ viewerCountries: v })} placeholder={t('builder.anywhere')} />
                 </Advanced>
               </div>
             )}
@@ -428,15 +428,15 @@ export function CampaignBuilder() {
             {step === 'placements' && (
               <div className="max-w-2xl">
                 <fieldset className="space-y-2">
-                  <legend className="sr-only">Placement mode</legend>
+                  <legend className="sr-only">{t('builder.placementMode')}</legend>
                   <label className="ads-choice flex cursor-pointer items-start gap-3" aria-checked={form.placementMode === 'auto'}>
                     <input type="radio" name="placement-mode" className="ads-checkbox mt-0.5" checked={form.placementMode === 'auto'} onChange={() => update({ placementMode: 'auto', placements: bookable })} />
-                    <span><span className="block text-sm font-bold text-ads-text">Automatic placements <span className="font-normal text-ads-muted">· recommended</span></span>
-                      <span className="block text-xs text-ads-muted">Use every placement that is available now: {bookable.join(', ') || 'none'}.</span></span>
+                    <span><span className="block text-sm font-bold text-ads-text">{t('builder.autoPlacements')} <span className="font-normal text-ads-muted">· {t('builder.recommended')}</span></span>
+                      <span className="block text-xs text-ads-muted">{t('builder.autoPlacementsBody', { placements: bookable.map((code) => placementLabel(code)).join(', ') || t('builder.none') })}</span></span>
                   </label>
                   <label className="ads-choice flex cursor-pointer items-start gap-3" aria-checked={form.placementMode === 'manual'}>
                     <input type="radio" name="placement-mode" className="ads-checkbox mt-0.5" checked={form.placementMode === 'manual'} onChange={() => update({ placementMode: 'manual' })} />
-                    <span><span className="block text-sm font-bold text-ads-text">Choose placements</span><span className="block text-xs text-ads-muted">Pick specific surfaces.</span></span>
+                    <span><span className="block text-sm font-bold text-ads-text">{t('builder.choosePlacements')}</span><span className="block text-xs text-ads-muted">{t('builder.choosePlacementsBody')}</span></span>
                   </label>
                 </fieldset>
                 <ul className="mt-4 divide-y divide-ads-border rounded-lg border border-ads-border">
@@ -447,10 +447,12 @@ export function CampaignBuilder() {
                         <label className={`flex items-center gap-2 text-sm ${p.bookable ? 'text-ads-text' : 'text-ads-muted'}`}>
                           <input type="checkbox" className="ads-checkbox" disabled={!p.bookable || form.placementMode === 'auto'} checked={checked}
                             onChange={(e) => update({ placements: e.target.checked ? [...form.placements, p.code] : form.placements.filter((x) => x !== p.code) })} />
-                          {p.label}
+                          {placementLabel(p.code, p.label)}
                         </label>
                         <span className="text-right text-xs text-ads-muted">
-                          {!p.bookable ? 'Coming in a future delivery phase' : deliveryLive ? `Formats: ${p.formats.join(', ').toLowerCase()}` : 'Bookable · delivery not launched yet'}
+                          {!p.bookable ? t('builder.placementLater')
+                            : deliveryLive ? t('builder.formats', { formats: p.formats.map((f) => t(`format.${f}`)).join(', ') })
+                              : t('builder.bookableNotLaunched')}
                         </span>
                       </li>
                     );
@@ -458,9 +460,9 @@ export function CampaignBuilder() {
                 </ul>
                 <Advanced>
                   <div className="max-w-xs">
-                    <Field label="Frequency cap" htmlFor="p-freq" hint="Maximum times one person sees these ads per day.">
+                    <Field label={t('detail.frequencyCap')} htmlFor="p-freq" hint={t('builder.frequencyHint')}>
                       <select id="p-freq" className="ads-select" value={form.frequency} onChange={(e) => update({ frequency: Number(e.target.value) })}>
-                        {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => <option key={n} value={n}>{n} per day</option>)}
+                        {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => <option key={n} value={n}>{tn('builder.timesPerDay', n)}</option>)}
                       </select>
                     </Field>
                   </div>
@@ -471,11 +473,11 @@ export function CampaignBuilder() {
             {step === 'creative' && (
               <>
                 <div className="mb-3 flex items-center justify-between gap-3">
-                  <p className="text-sm text-ads-muted">{form.creativeIds.length} of 5 selected</p>
-                  <button type="button" className="ads-btn" onClick={() => setCreativeDialog(true)}>New creative</button>
+                  <p className="text-sm text-ads-muted">{t('builder.creativesSelected', { count: form.creativeIds.length, max: 5 })}</p>
+                  <button type="button" className="ads-btn" onClick={() => setCreativeDialog(true)}>{t('builder.newCreative')}</button>
                 </div>
                 {creatives.loading && !creatives.data ? <Spinner /> : !creatives.data?.length ? (
-                  <p className="text-sm text-ads-muted">Create your first creative to use it here.</p>
+                  <p className="text-sm text-ads-muted">{t('builder.firstCreative')}</p>
                 ) : (
                   <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
                     {creatives.data.filter((c) => c.review_status !== 'REJECTED').map((c) => {
@@ -498,29 +500,29 @@ export function CampaignBuilder() {
             {step === 'budget' && (
               <div className="max-w-xl space-y-5">
                 <fieldset>
-                  <legend className="ads-label">Budget type</legend>
+                  <legend className="ads-label">{t('builder.budgetType')}</legend>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {(['DAILY', 'LIFETIME'] as const).map((type) => (
                       <button key={type} type="button" className="ads-choice" aria-pressed={form.budgetType === type} onClick={() => update({ budgetType: type })}>
-                        <span className="block text-sm font-bold text-ads-text">{type === 'DAILY' ? 'Daily budget' : 'Lifetime budget'}</span>
-                        <span className="block text-xs text-ads-muted">{type === 'DAILY' ? 'An average amount per day' : 'One total for the whole campaign'}</span>
+                        <span className="block text-sm font-bold text-ads-text">{type === 'DAILY' ? t('builder.dailyBudget') : t('builder.lifetimeBudget')}</span>
+                        <span className="block text-xs text-ads-muted">{type === 'DAILY' ? t('builder.dailyBudgetBody') : t('builder.lifetimeBudgetBody')}</span>
                       </button>
                     ))}
                   </div>
                 </fieldset>
                 <div className="max-w-xs">
-                  <Field label={form.budgetType === 'DAILY' ? 'Daily budget (EUR)' : 'Total budget (EUR)'} htmlFor="b-amount" hint={`At least ${formatMoney(minDaily)} per day on average.`}>
+                  <Field label={form.budgetType === 'DAILY' ? t('budget.dailyEur') : t('builder.totalEur')} htmlFor="b-amount" hint={t('builder.minDailyHint', { amount: formatMoney(minDaily) })}>
                     <input id="b-amount" className="ads-input" inputMode="decimal" value={form.budget} onChange={(e) => update({ budget: e.target.value })} placeholder="20" />
                   </Field>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Pay for" htmlFor="b-billing">
+                  <Field label={t('builder.payFor')} htmlFor="b-billing">
                     <select id="b-billing" className="ads-select" value={form.billingEvent} onChange={(e) => update({ billingEvent: e.target.value as Form['billingEvent'] })}>
-                      <option value="CPM">1,000 impressions (CPM)</option>
-                      <option value="CPC">Clicks (CPC)</option>
+                      <option value="CPM">{t('builder.payForCpm')}</option>
+                      <option value="CPC">{t('builder.payForCpc')}</option>
                     </select>
                   </Field>
-                  <Field label="Maximum bid (EUR)" htmlFor="b-bid" hint={`Minimum ${formatMoney(bidFloor)}. You are never charged above it.`}>
+                  <Field label={t('builder.maxBidEur')} htmlFor="b-bid" hint={t('builder.bidHint', { amount: formatMoney(bidFloor) })}>
                     <input id="b-bid" className="ads-input" inputMode="decimal" value={form.bid} onChange={(e) => update({ bid: e.target.value })} placeholder={centsToInput(bidFloor)} />
                   </Field>
                 </div>
@@ -529,10 +531,10 @@ export function CampaignBuilder() {
 
             {step === 'schedule' && (
               <div className="grid max-w-xl gap-4 sm:grid-cols-2">
-                <Field label="Start" htmlFor="s-start">
+                <Field label={t('col.start')} htmlFor="s-start">
                   <input id="s-start" type="datetime-local" className="ads-input" value={form.start} min={toLocalInput(new Date().toISOString())} onChange={(e) => update({ start: e.target.value })} />
                 </Field>
-                <Field label="End" htmlFor="s-end">
+                <Field label={t('col.end')} htmlFor="s-end">
                   <input id="s-end" type="datetime-local" className="ads-input" value={form.end} min={form.start || undefined} onChange={(e) => update({ end: e.target.value })} />
                 </Field>
               </div>
@@ -545,19 +547,18 @@ export function CampaignBuilder() {
                     <li key={label} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                       <span className={`flex items-center gap-2 ${ok ? 'text-ads-text' : 'text-ads-muted'}`}>
                         <span className={`flex h-5 w-5 items-center justify-center rounded-full ${ok ? 'bg-ads-accent text-black' : 'border border-ads-border-strong'}`}>{ok && <Check className="h-3 w-3" aria-hidden="true" />}</span>
-                        {label}{!ok && <span className="sr-only"> (missing)</span>}
+                        {label}{!ok && <span className="sr-only"> ({t('builder.missing')})</span>}
                       </span>
-                      {!ok && <button type="button" className="text-xs font-semibold text-ads-accent-text hover:underline" onClick={() => goTo(target)}>Fix</button>}
+                      {!ok && <button type="button" className="text-xs font-semibold text-ads-accent-text hover:underline" onClick={() => goTo(target)}>{t('builder.fix')}</button>}
                     </li>
                   ))}
                 </ul>
                 <p className="text-sm text-ads-muted">
-                  Submitting reserves the full budget from your balance and sends the campaign to HIMMIH review.
-                  {deliveryLive ? ' Approved campaigns start on their start date.' : ' Ad delivery has not launched yet: an approved campaign will not be shown to anyone or spend anything until it does.'}
+                  {t('builder.submitReserves')} {deliveryLive ? t('builder.startsOnDate') : t('builder.notLaunchedNote')}
                 </p>
                 <ErrorNote message={submitError} />
                 <button type="button" className="ads-btn-primary mt-4" onClick={submit} disabled={submitting || checklist.some(([ok]) => !ok)}>
-                  {submitting ? 'Submitting…' : 'Submit for review'}
+                  {submitting ? t('builder.submitting') : t('builder.submitForReview')}
                 </button>
               </div>
             )}
@@ -565,18 +566,21 @@ export function CampaignBuilder() {
             {step === 'payment' && submitResult && (
               submitResult.status === 'PENDING_REVIEW' ? (
                 <div className="max-w-xl space-y-3">
-                  <Notice tone="info">Submitted. {formatMoney(submitResult.total_cents)} is reserved from your balance and the campaign is in HIMMIH review.</Notice>
-                  {campaignId.current && <Link to={`/campaigns/${campaignId.current}`} className="ads-btn-primary">Open campaign</Link>}
+                  <Notice tone="info">{t('builder.submitted', { amount: formatMoney(submitResult.total_cents) })}</Notice>
+                  {campaignId.current && <Link to={`/campaigns/${campaignId.current}`} className="ads-btn-primary">{t('builder.openCampaign')}</Link>}
                 </div>
               ) : (
                 <div className="max-w-xl space-y-3">
                   <p className="text-sm text-ads-text-2">
-                    This campaign needs {formatMoney(submitResult.total_cents)}. Your available balance is short by <span className="font-semibold text-ads-text">{formatMoney(submitResult.shortfall_cents)}</span>.
-                    After paying, open the campaign and choose <span className="font-semibold text-ads-text">Submit again</span>.
+                    <Interpolate template={t('builder.shortfall')} values={{
+                      total: formatMoney(submitResult.total_cents),
+                      shortfall: <span className="font-semibold text-ads-text">{formatMoney(submitResult.shortfall_cents)}</span>,
+                      action: <span className="font-semibold text-ads-text">{t('detail.submitAgain')}</span>,
+                    }} />
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className="ads-btn-primary" onClick={() => setFundsOpen(true)}>Add funds</button>
-                    {campaignId.current && <Link to={`/campaigns/${campaignId.current}`} className="ads-btn">Later</Link>}
+                    <button type="button" className="ads-btn-primary" onClick={() => setFundsOpen(true)}>{t('overview.cta.addFunds')}</button>
+                    {campaignId.current && <Link to={`/campaigns/${campaignId.current}`} className="ads-btn">{t('builder.later')}</Link>}
                   </div>
                 </div>
               )
@@ -584,28 +588,32 @@ export function CampaignBuilder() {
           </div>
           {step !== 'review' && step !== 'payment' && (
             <footer className="flex items-center justify-between border-t border-ads-border px-5 py-3">
-              <button type="button" className="ads-btn" onClick={back} disabled={stepIndex === 0}><ChevronLeft className="h-4 w-4" aria-hidden="true" />Back</button>
-              <button type="button" className="ads-btn-primary" onClick={next}>Continue<ChevronRight className="h-4 w-4" aria-hidden="true" /></button>
+              <button type="button" className="ads-btn" onClick={back} disabled={stepIndex === 0}><ChevronLeft className="h-4 w-4" aria-hidden="true" />{t('common.back')}</button>
+              <button type="button" className="ads-btn-primary" onClick={next}>{t('overview.cta.continue')}<ChevronRight className="h-4 w-4" aria-hidden="true" /></button>
             </footer>
           )}
         </section>
 
-        <aside aria-label="Campaign summary" className="ads-card sticky top-20 px-4 py-3">
-          <h2 className="text-sm font-bold text-ads-text">Campaign summary</h2>
+        <aside aria-label={t('builder.summary')} className="ads-card sticky top-20 px-4 py-3">
+          <h2 className="text-sm font-bold text-ads-text">{t('builder.summary')}</h2>
           <dl className="mt-1 divide-y divide-ads-border text-sm">
-            <SummaryRow label="Objective" value={objectiveLabel ?? '—'} />
-            <SummaryRow label="Budget" value={parseMoneyToCents(form.budget) !== null ? `${formatMoney(parseMoneyToCents(form.budget))}${form.budgetType === 'DAILY' ? '/day' : ''}` : '—'} />
-            <SummaryRow label="Duration" value={days ? `${days} day${days === 1 ? '' : 's'}` : '—'} />
-            <SummaryRow label="Maximum" value={total !== null ? formatMoney(total) : '—'} />
-            <SummaryRow label="Placements" value={effectivePlacements.map((code) => placements.find((p) => p.code === code)?.label ?? code).join(', ') || '—'} />
-            <SummaryRow label="Audience" value={form.destinations.length ? form.destinations.map(countryName).join(', ') : 'Any destination'} />
-            <SummaryRow label="Ads" value={selectedCreatives.length} />
-            <SummaryRow label="Schedule" value={form.start ? `${formatDate(fromLocalInput(form.start))} – ${formatDate(fromLocalInput(form.end))}` : '—'} />
+            <SummaryRow label={t('col.objective')} value={objectiveLabel ?? '—'} />
+            <SummaryRow label={t('col.budget')} value={(() => {
+              const cents = parseMoneyToCents(form.budget);
+              if (cents === null) return '—';
+              return form.budgetType === 'DAILY' ? t('common.perDayShort', { amount: formatMoney(cents) }) : formatMoney(cents);
+            })()} />
+            <SummaryRow label={t('builder.duration')} value={days ? tn('common.days', days) : '—'} />
+            <SummaryRow label={t('builder.maximum')} value={total !== null ? formatMoney(total) : '—'} />
+            <SummaryRow label={t('detail.placements')} value={effectivePlacements.map((code) => placementLabel(code, placements.find((p) => p.code === code)?.label)).join(', ') || '—'} />
+            <SummaryRow label={t('builder.audience')} value={form.destinations.length ? form.destinations.map(countryName).join(', ') : t('builder.anyDestination')} />
+            <SummaryRow label={t('nav.ads')} value={selectedCreatives.length} />
+            <SummaryRow label={t('col.schedule')} value={form.start ? `${formatDate(fromLocalInput(form.start))} – ${formatDate(fromLocalInput(form.end))}` : '—'} />
           </dl>
         </aside>
       </div>
 
-      <Dialog open={creativeDialog} wide title="New creative" onClose={() => setCreativeDialog(false)}>
+      <Dialog open={creativeDialog} wide title={t('builder.newCreative')} onClose={() => setCreativeDialog(false)}>
         <CreativeForm accountId={account.id} advertiser={account.name} onCancel={() => setCreativeDialog(false)}
           onSaved={(newId) => { setCreativeDialog(false); creatives.reload(); if (form.creativeIds.length < 5) update({ creativeIds: [...form.creativeIds, newId] }); }} />
       </Dialog>

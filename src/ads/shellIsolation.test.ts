@@ -181,8 +181,12 @@ const PAGE_HEADINGS: Record<string, string> = { '/': 'Overview', '/campaigns': '
 let root: Root | null = null;
 let container: HTMLDivElement | null = null;
 
-beforeAll(() => {
+beforeAll(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  // What startAdsApp's bootAdsLanguage() does before the first render; English, so the
+  // assertions below read the same text a reader on an English device sees.
+  const [{ setActiveAdsLanguage }, { default: en }] = await Promise.all([import('./i18n/runtime'), import('./i18n/en')]);
+  setActiveAdsLanguage('en', en);
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.endsWith('/api/ads/session')) return Response.json({ authenticated: true, user_id: 'u1', csrf_token: 'csrf' });

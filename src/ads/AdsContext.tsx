@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AdsApiError, SIGNED_OUT_EVENT, loadSession, rpc } from './api';
 import { accountAllows, type AdsPermission } from './permissions';
 import type { AccountSummary } from './types';
+import { t } from './i18n/runtime';
 
 export interface AdsAccountSummary {
   id: string;
@@ -90,7 +91,7 @@ export function AdsProvider({ children }: { children: ReactNode }) {
         setPhase('signed-out');
         return;
       }
-      setError(err instanceof Error ? err.message : 'Something went wrong.');
+      setError(err instanceof Error ? err.message : t('error.title'));
       setPhase('error');
     }
   }, []);
@@ -107,7 +108,7 @@ export function AdsProvider({ children }: { children: ReactNode }) {
         }
         await refresh();
       } catch {
-        setError('HIMMIH Ads could not be reached. Check your connection and reload.');
+        setError(t('error.unreachable'));
         setPhase('error');
       }
     })();
@@ -182,7 +183,7 @@ export function useRpc<T>(name: string, args: Record<string, unknown> | null) {
     setState((s) => ({ data: sameQuery ? s.data : null, error: null, loading: true }));
     rpc<T>(name, JSON.parse(key))
       .then((data) => { if (active) setState({ data, error: null, loading: false }); })
-      .catch((err) => { if (active) setState({ data: null, error: err instanceof Error ? err.message : 'Failed to load.', loading: false }); });
+      .catch((err) => { if (active) setState({ data: null, error: err instanceof Error ? err.message : t('error.loadFailed'), loading: false }); });
     return () => { active = false; };
   }, [name, key, nonce]);
 
