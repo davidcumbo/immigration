@@ -71,7 +71,7 @@ export function CreatePinModal({ placedPose, trackingMode, status = 'active', er
           className="ui-liquid-dialog ui-liquid-dialog--sheet relative w-full sm:max-w-lg p-6 md:p-8 max-h-[90vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between mb-6">
-            <h3 className="text-base font-semibold text-foreground">{t('pinsCreate')}</h3>
+            <h3 className="ui-section-label">{t('pinsCreate')}</h3>
             <button onClick={onClose} className="p-1.5 text-muted-foreground hover:text-foreground transition-colors">
               <X size={18} />
             </button>
@@ -79,7 +79,7 @@ export function CreatePinModal({ placedPose, trackingMode, status = 'active', er
 
           <div className="mb-6 p-4 bg-surface-2 border border-border rounded-sm flex items-center gap-3 min-h-[52px]">
             {status === 'error' ? (
-              <p className="text-xs font-bold text-red-500">{error === 'orientation_permission_denied' ? t('pinsOrientationDenied') : t('pinsLocationError')}</p>
+              <p className="text-xs font-bold text-danger">{error === 'orientation_permission_denied' ? t('pinsOrientationDenied') : t('pinsLocationError')}</p>
             ) : ready ? (
               <>
                 <MapPin size={16} className="text-accent shrink-0" />

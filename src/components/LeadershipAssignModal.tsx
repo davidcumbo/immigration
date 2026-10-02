@@ -105,7 +105,7 @@ export function LeadershipAssignModal({ mode, countryId, onClose, onSuccess }: L
           className="ui-liquid-dialog relative w-full max-w-md p-8"
         >
           <div className="flex items-center justify-between mb-6">
-            <h3 className="text-xl font-semibold tracking-tight text-foreground">{title}</h3>
+            <h3 className="ui-section-label">{title}</h3>
             <button onClick={onClose} className="p-1.5 text-muted-foreground hover:text-foreground transition-colors">
               <X size={20} />
             </button>

@@ -87,7 +87,7 @@ export const PaymentModal: React.FC<{ open: boolean; onClose: () => void }> = ({
                   <Landmark size={16} />
                 </div>
                 <div>
-                  <h2 className="text-sm font-semibold text-foreground">{t('finPayTitle') || 'Efetuar Pagamento'}</h2>
+                  <h2 className="ui-section-label">{t('finPayTitle') || 'Efetuar Pagamento'}</h2>
                   <p className="text-xs text-muted-foreground">{t('finPaySubtitle') || 'Escolhe um banco para veres os dados de transferência.'}</p>
                 </div>
               </div>

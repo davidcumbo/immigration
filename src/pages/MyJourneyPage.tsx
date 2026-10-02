@@ -5181,7 +5181,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
             >
               <div className="ui-bar" style={{ position: 'static', margin: 0 }}>
                 <div>
-                  <h3 className="ui-section-label">{viewingDocument.title}</h3>
+                  <h3 className="truncate">{viewingDocument.title}</h3>
                   <p className="text-xs text-muted-foreground font-semibold">{t('protectedPreview')}</p>
                 </div>
                 <div className="flex items-center gap-2.5">

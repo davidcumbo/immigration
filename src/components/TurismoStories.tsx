@@ -776,11 +776,8 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
               exit={{ scale: 0.95, y: 20 }}
               className="ui-card ui-card--flush ui-liquid-dialog p-6 max-w-xs w-full text-left"
             >
-              <div className={cn(
-                "w-12 h-12 rounded-sm mb-4 flex items-center justify-center border",
-                customAlert.type === 'error' ? "bg-accent/10 border-accent/20 text-accent" : 
-                customAlert.type === 'confirm' ? "bg-amber-500/10 border-amber-500/20 text-amber-500" : "bg-accent/10 border-accent/20 text-accent"
-              )}>
+              {/* One mark for every kind of alert: the platform has no amber (AGENTS.md). */}
+              <div className="w-12 h-12 rounded-sm mb-4 flex items-center justify-center border bg-accent/10 border-accent/20 text-accent">
                 {customAlert.type === 'error' ? <X size={20} /> : 
                  customAlert.type === 'confirm' ? <Trash2 size={20} /> : <User size={20} />}
               </div>
@@ -810,10 +807,11 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                       setCustomAlert(null);
                     }
                   }}
+                  // A delete is the destructive pill (the call-to-action inside a dialog, no red);
+                  // "understood" is the primary.
                   className={cn(
-                    "flex-1 px-4 py-3 rounded-sm text-sm font-semibold transition-all border",
-                    customAlert.type === 'error' ? "bg-cta border-red-600/20 text-cta-foreground hover:bg-red-700" :
-                    customAlert.type === 'confirm' ? "bg-cta border-red-600/20 text-cta-foreground hover:bg-red-700" : "bg-cta border-accent/20 text-cta-foreground hover:opacity-90"
+                    'ui-pill ui-pill--keep-label flex-1',
+                    customAlert.type === 'confirm' ? 'ui-pill--danger' : 'ui-pill--primary',
                   )}
                 >
                   {customAlert.type === 'confirm' ? t('delete') : t('understood')}

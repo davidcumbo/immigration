@@ -67,7 +67,7 @@ export const AiUsageModal: React.FC<{ usage: AiUsageStatus | null; onClose: () =
         className="ui-liquid-dialog w-full max-w-sm p-6 space-y-5"
       >
         <div className="flex items-center justify-between gap-4">
-          <h3 className="text-xs font-semibold text-muted-foreground tracking-[0.15em] uppercase">
+          <h3 className="ui-section-label">
             {t('aiUsageModalTitle')}
           </h3>
           <button

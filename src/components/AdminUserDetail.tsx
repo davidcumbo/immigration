@@ -56,7 +56,7 @@ const WorkerConfirmModal: React.FC<{ userId: string; onClose: () => void; onConf
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
       <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="ui-liquid-dialog relative w-full max-w-sm p-8">
         <div className="flex items-center justify-between mb-6">
-          <h3 className="text-base font-semibold text-foreground">{t('workerConfirmTitle') || 'Confirmação de Funcionário'}</h3>
+          <h3 className="ui-section-label">{t('workerConfirmTitle') || 'Confirmação de Funcionário'}</h3>
           <button onClick={onClose} className="p-1.5 hover:bg-surface-2 rounded-sm text-muted-foreground"><X size={16} /></button>
         </div>
         <p className="text-xs text-muted-foreground mb-4 leading-relaxed">
@@ -69,10 +69,10 @@ const WorkerConfirmModal: React.FC<{ userId: string; onClose: () => void; onConf
           placeholder={WORKER_CONFIRM_WORD}
           className={cn(
             "w-full px-4 py-3 bg-surface-2 border rounded-sm text-sm text-foreground outline-none transition-colors",
-            error ? "border-red-500/50 focus:border-red-500" : "border-border focus:border-accent"
+            error ? "border-danger/50 focus:border-danger" : "border-border focus:border-accent"
           )}
         />
-        {error && <p className="text-xs font-semibold text-red-400 mt-2">{t('incorrectWord') || 'Palavra incorreta'}</p>}
+        {error && <p className="text-xs font-semibold text-danger mt-2">{t('incorrectWord') || 'Palavra incorreta'}</p>}
         <div className="flex gap-3 mt-6">
           <button onClick={onClose} className="flex-1 py-3 bg-surface-2 border border-border text-foreground rounded-sm text-xs font-semibold hover:bg-border transition-all">
             {t('cancel') || 'Cancelar'}

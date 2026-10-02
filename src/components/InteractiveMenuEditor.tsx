@@ -345,7 +345,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
               <Zap size={24} className="fill-current" />
             </div>
             <div>
-              <h2 className="text-2xl font-semibold text-foreground">{t('menuConfigurator')}</h2>
+              <h2 className="ui-section-label">{t('menuConfigurator')}</h2>
               <p className="text-sm text-muted-foreground font-semibold">{t('menuStrategyDesc')}</p>
             </div>
           </div>

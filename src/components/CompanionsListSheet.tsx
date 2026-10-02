@@ -76,20 +76,14 @@ export function CompanionsListSheet({
             onClick={(e) => e.stopPropagation()}
             className="ui-liquid-dialog ui-liquid-dialog--sheet relative flex max-h-[75vh] w-full flex-col overflow-hidden sm:max-h-[70vh] sm:max-w-md"
           >
-            <div className="relative shrink-0 border-b border-border pb-3 pt-2">
-              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" />
-              <div className="flex items-center justify-between gap-4 px-4">
-                <h3 className="text-sm font-semibold text-foreground">
-                  {title} · {rows.length}
-                </h3>
-                <button
-                  onClick={onClose}
-                  aria-label={t('close') || 'Fechar'}
-                  className="-m-1 p-1 text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  <X size={16} />
-                </button>
-              </div>
+            {/* The platform's sheet head: title centred, round control right, the grip on a phone. */}
+            <div className="ui-sheet-head">
+              <h3 className="ui-section-label">
+                {title} · {rows.length}
+              </h3>
+              <button onClick={onClose} aria-label={t('close') || 'Fechar'} className="ui-control">
+                <X size={18} />
+              </button>
             </div>
 
             <div className="custom-scrollbar flex-1 overflow-y-auto px-2 pb-2 pt-1">

@@ -127,7 +127,7 @@ export function ComplianceGate() {
             <ShieldAlert size={18} />
           </div>
           <div>
-            <h2 className="text-sm font-semibold text-foreground">
+            <h2 className="ui-section-label">
               {active.demand_type === 'photo' ? t('forcedPhotoTitle') : t('forcedGpsTitle')}
             </h2>
             <p className="text-xs text-muted-foreground mt-1 leading-relaxed">

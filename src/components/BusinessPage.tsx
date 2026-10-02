@@ -2860,7 +2860,8 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   <X size={20} />
                 </button>
               </div>
-              <div className="overflow-y-auto">
+              {/* `ui-embed`: the post keeps its own design inside the glass dialog (surface.css). */}
+              <div className="ui-embed overflow-y-auto">
                 <PostCard
                   post={toProfilePost(selectedProfilePost)}
                   session={session}

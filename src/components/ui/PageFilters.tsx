@@ -183,10 +183,9 @@ export function FilterDialog({ title, children, triggerLabel = 'Filtros', trigge
                 className="ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col overflow-hidden sm:max-w-lg"
                 style={{ maxHeight: 'min(82vh, 720px)' }}
               >
-                <header className="relative shrink-0 border-b border-border pb-3 pt-2">
-                  <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" />
-                  <h2 id={titleId} className="m-0 text-center text-sm font-semibold text-foreground">{title || triggerLabel}</h2>
-                  <button type="button" onClick={() => setOpen(false)} aria-label="Fechar" className="absolute right-3 top-2 rounded-sm p-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"><X size={18} /></button>
+                <header className="ui-sheet-head">
+                  <h2 id={titleId} className="ui-section-label">{title || triggerLabel}</h2>
+                  <button type="button" onClick={() => setOpen(false)} aria-label="Fechar" className="ui-control"><X size={18} /></button>
                 </header>
                 <div className="scrollbar-hide flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 [&>*]:!w-full [&>*]:!max-w-none">
                   {children}

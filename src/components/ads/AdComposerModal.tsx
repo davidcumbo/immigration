@@ -197,7 +197,7 @@ export function AdComposerModal({ mode, businessPageId, onClose, onCreated }: Ad
       >
         <div className="p-6 border-b border-border flex items-center justify-between">
           <div>
-            <h3 className="text-base font-semibold text-foreground">
+            <h3 className="ui-section-label">
               {isBusiness ? t('sponsorMyPage') : t('createNewAd')}
             </h3>
             <p className="text-sm font-semibold text-muted-foreground mt-1">

@@ -1140,7 +1140,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                     className="ui-liquid-dialog relative w-full sm:max-w-sm overflow-hidden"
                   >
                     <div className="p-4 border-b border-border flex items-center justify-between">
-                      <h3 className="text-sm font-semibold text-foreground">{t('conversationMode')}</h3>
+                      <h3 className="ui-section-label">{t('conversationMode')}</h3>
                       <button
                         onClick={() => setShowConversationSettings(false)}
                         className="p-1.5 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground hover:text-foreground"

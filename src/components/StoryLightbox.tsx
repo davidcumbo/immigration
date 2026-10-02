@@ -1399,14 +1399,9 @@ export function StoryLightbox({
                   onClick={(e) => e.stopPropagation()}
                   className="ui-card ui-card--flush ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col sm:max-w-sm"
                 >
-                  <div className="relative shrink-0 border-b border-border pb-3 pt-2">
-                    <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" />
-                    <h3 className="ui-section-label text-center">{t('storyOptions')}</h3>
-                    <button
-                      onClick={() => setShowMenu(false)}
-                      className="absolute right-3 top-2 rounded-sm p-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
-                      aria-label={t('close')}
-                    >
+                  <div className="ui-sheet-head">
+                    <h3 className="ui-section-label">{t('storyOptions')}</h3>
+                    <button onClick={() => setShowMenu(false)} className="ui-control" aria-label={t('close')}>
                       <X size={18} />
                     </button>
                   </div>
@@ -1464,7 +1459,7 @@ export function StoryLightbox({
                       <button
                         onClick={deleteStory}
                         disabled={deleting}
-                        className="flex-1 py-3 bg-danger text-white font-semibold text-sm rounded-sm border border-danger hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                        className="ui-pill ui-pill--danger ui-pill--keep-label flex-1 disabled:opacity-50"
                       >
                         {deleting ? <Loader2 size={16} className="animate-spin" /> : t('delete')}
                       </button>

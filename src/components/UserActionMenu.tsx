@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Ban, Bell, BellOff, Loader2, ShieldCheck, Trash2 } from 'lucide-react';
+import { AlertCircle, Ban, Bell, BellOff, Loader2, ShieldCheck, Trash2, X } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
@@ -205,11 +205,13 @@ export function UserActionMenu({
                 onClick={(e) => e.stopPropagation()}
                 className="ui-card ui-card--flush ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col sm:max-w-lg"
               >
-                <div className="relative shrink-0 border-b border-border pb-3 pt-2">
-                  <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" />
-                  <h3 className="ui-section-label truncate px-6 text-center">
-                    {userName}
-                  </h3>
+                {/* The platform's sheet head. The title is the person's name — what they wrote,
+                    so not the uppercase section voice. */}
+                <div className="ui-sheet-head">
+                  <h3 className="max-w-full truncate">{userName}</h3>
+                  <button type="button" onClick={onClose} aria-label={t('close') || 'Fechar'} className="ui-control">
+                    <X size={18} />
+                  </button>
                 </div>
                 <div className="p-2">
                   {deleteOnly ? null : kind === 'block' ? (

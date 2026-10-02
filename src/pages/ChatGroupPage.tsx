@@ -1903,16 +1903,17 @@ export function ChatGroupPage() {
                                   onClick={(e) => e.stopPropagation()}
                                   className="ui-liquid-dialog ui-liquid-dialog--sheet relative flex max-h-[82vh] w-full flex-col overflow-hidden text-foreground sm:max-w-lg"
                                 >
-                                  <div className="relative shrink-0 border-b border-border pb-3 pt-2">
-                                    <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/30 sm:hidden" />
-                                    <h3 className="flex items-center justify-center gap-2 px-12 text-center text-sm font-semibold text-foreground">
+                                  {/* The platform's sheet head. The topic's name is what a member wrote,
+                                      so it keeps its own case. */}
+                                  <div className="ui-sheet-head">
+                                    <h3 className="flex max-w-full items-center justify-center gap-2">
                                         <Info size={15} className="shrink-0" />
                                         <span className="truncate">{t('topicInfoHash')}{activeTopic.name}</span>
                                     </h3>
                                     <button
                                       type="button"
                                       onClick={() => setShowChatHeaderMenu(false)}
-                                      className="absolute right-3 top-2 rounded-sm border border-transparent p-1.5 text-muted-foreground transition-colors hover:border-border hover:bg-surface-2 hover:text-foreground"
+                                      className="ui-control"
                                       aria-label={t('close')}
                                     >
                                       <X size={18} />
@@ -2271,13 +2272,12 @@ export function ChatGroupPage() {
                                   onClick={(e) => e.stopPropagation()}
                                   className="message-bubble ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col overflow-hidden text-foreground sm:max-w-lg"
                                 >
-                                  <div className="relative shrink-0 border-b border-border pb-3 pt-2">
-                                    <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/30 sm:hidden" />
-                                    <h3 className="text-center text-sm font-semibold text-foreground">{t('messageOptions')}</h3>
+                                  <div className="ui-sheet-head">
+                                    <h3 className="ui-section-label">{t('messageOptions')}</h3>
                                     <button
                                       type="button"
                                       onClick={() => setActiveMessageMenuId(null)}
-                                      className="absolute right-3 top-2 rounded-sm border border-transparent p-1.5 text-muted-foreground transition-colors hover:border-border hover:bg-surface-2 hover:text-foreground"
+                                      className="ui-control"
                                       aria-label={t('close')}
                                     >
                                       <X size={18} />
@@ -2659,8 +2659,8 @@ export function ChatGroupPage() {
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between mb-6">
-                <h4 className="text-xl font-bold text-foreground flex items-center gap-2">
-                  <Hash size={24} /> {t('groupTopics')}
+                <h4 className="ui-section-label">
+                  {t('groupTopics')}
                 </h4>
                 <button onClick={() => setShowTopicSelector(false)} className="text-muted-foreground hover:text-foreground p-2 bg-surface-2 rounded-full transition-colors">
                   <X size={24} />
@@ -2897,7 +2897,7 @@ export function ChatGroupPage() {
                     <Shield size={22} />
                   </div>
                   <div>
-                    <h3 className="text-lg font-semibold text-foreground">{t('communityRules')}</h3>
+                    <h3 className="ui-section-label">{t('communityRules')}</h3>
                     <p className="text-sm text-muted-foreground font-bold">{t('guidelinesGoodConduct')}</p>
                   </div>
                 </div>
@@ -3186,7 +3186,7 @@ export function ChatGroupPage() {
                     <Users size={20} />
                   </div>
                   <div>
-                    <h3 className="font-semibold text-base text-foreground">{t('chatMembers')}</h3>
+                    <h3 className="ui-section-label">{t('chatMembers')}</h3>
                     <p className="text-xs text-muted-foreground">{t('manageAndRemoveParticipants')}</p>
                   </div>
                 </div>

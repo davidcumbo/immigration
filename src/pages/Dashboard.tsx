@@ -339,12 +339,12 @@ export function Dashboard() {
               {/* Header */}
               <div className="p-6 border-b border-border flex items-center justify-between">
                 <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 bg-blue-600 rounded-lg flex items-center justify-center">
-                    <Shield size={24} className="text-foreground" />
+                  <div className="w-12 h-12 bg-accent rounded-lg flex items-center justify-center">
+                    <Shield size={24} className="text-black" />
                   </div>
                   <div>
-                    <h3 className="font-semibold text-foreground">{t('supportLabel')}</h3>
-                    <p className="text-sm text-blue-500 font-semibold">{t('administration')}</p>
+                    <h3 className="ui-section-label">{t('supportLabel')}</h3>
+                    <p className="text-sm text-accent font-semibold">{t('administration')}</p>
                   </div>
                 </div>
                 <button onClick={() => setShowChat(false)} className="p-2 hover:bg-foreground/5 rounded-full transition-colors text-slate-500 hover:text-foreground">
@@ -368,10 +368,10 @@ export function Dashboard() {
                       <div key={msg.id} className={cn("flex", isMe ? "justify-end" : "justify-start")}>
                         <div className={cn(
                           "max-w-[80%] p-4 rounded-lg space-y-2 relative",
-                          isMe ? "bg-blue-600 text-black rounded-tr-none px-5" : "bg-border border border-border rounded-tl-none px-5"
+                          isMe ? "bg-accent text-black rounded-tr-none px-5" : "bg-border border border-border rounded-tl-none px-5"
                         )}>
                           {!isMe && (
-                            <p className="text-xs font-semibold text-blue-500">
+                            <p className="text-xs font-semibold text-accent">
                               {t('teamLabel')}
                             </p>
                           )}
@@ -411,13 +411,13 @@ export function Dashboard() {
                     />
                     <label className="absolute right-3 bottom-3 p-2 hover:bg-foreground/10 rounded-xl cursor-pointer transition-all active:scale-95">
                       <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploadingImage} />
-                      {uploadingImage ? <Loader2 className="animate-spin text-blue-500" size={20} /> : <ImageIcon size={20} className="text-slate-500" />}
+                      {uploadingImage ? <Loader2 className="animate-spin text-accent" size={20} /> : <ImageIcon size={20} className="text-slate-500" />}
                     </label>
                   </div>
                   <button
                     onClick={() => sendMessage()}
                     disabled={!newMessage.trim() && !uploadingImage}
-                    className="p-4 bg-blue-600 hover:bg-blue-700 text-black rounded-2xl transition-all flex items-center justify-center disabled:opacity-50 active:scale-90"
+                    className="p-4 bg-accent hover:bg-accent-hover text-black rounded-2xl transition-all flex items-center justify-center disabled:opacity-50 active:scale-90"
                   >
                     <Send size={24} />
                   </button>

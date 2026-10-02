@@ -300,7 +300,7 @@ export function AdminLeadershipCountryDetail({ countryId, countryName, countryFl
                 <button
                   onClick={handleRemove}
                   disabled={actionLoading}
-                  className="flex-1 py-4 bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20 font-semibold text-sm rounded-xl transition-all flex items-center justify-center gap-3 active:scale-95 disabled:opacity-50"
+                  className="flex-1 py-4 bg-cta hover:opacity-90 text-cta-foreground font-semibold text-sm rounded-xl transition-all flex items-center justify-center gap-3 active:scale-95 disabled:opacity-50"
                 >
                   {actionLoading ? <Loader2 className="animate-spin" size={18} /> : <Trash2 size={18} />} {t('remove')}
                 </button>

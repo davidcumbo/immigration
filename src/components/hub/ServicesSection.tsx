@@ -110,7 +110,7 @@ function ServiceForm({
       <button type="button" aria-label={t('close') || 'Fechar'} className="absolute inset-0 cursor-default" onClick={onClose} />
       <div className="ui-liquid-dialog ui-liquid-dialog--sheet relative w-full sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="sticky top-0 backdrop-blur-xl border-b border-border px-3 sm:px-4 py-3 flex items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold text-foreground min-w-0 break-words">
+          <h2 className="ui-section-label min-w-0 break-words">
             {form.id ? t('hubEditService') || 'Editar serviço' : t('hubCreateService') || 'Criar serviço'}
           </h2>
           <button

@@ -177,7 +177,7 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 md:items-center">
       <div className="ui-liquid-dialog ui-liquid-dialog--sheet flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden">
         <div className="flex items-center justify-between border-b border-border p-4">
-          <h2 className="text-base font-semibold text-foreground">Novo Short</h2>
+          <h2 className="ui-section-label">Novo Short</h2>
           <button
             type="button"
             onClick={handleCancel}

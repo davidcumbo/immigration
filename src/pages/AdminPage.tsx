@@ -133,7 +133,7 @@ function CreateCoverAdModal({ onClose, onSuccess }: { onClose: () => void; onSuc
           </div>
           <div className="flex gap-4 pt-4">
             <button type="button" onClick={onClose} className="flex-1 py-3 bg-foreground/5 hover:bg-foreground/10 rounded-xl font-bold transition-all">{t('cancel')}</button>
-            <button type="submit" disabled={loading} className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-black font-bold rounded-xl transition-all flex items-center justify-center gap-2 active:scale-95">
+            <button type="submit" disabled={loading} className="flex-1 py-3 bg-accent hover:bg-accent-hover text-black font-bold rounded-xl transition-all flex items-center justify-center gap-2 active:scale-95">
               {loading ? <Loader2 className="animate-spin" size={18} /> : <Plus size={18} />} {t('create')}
             </button>
           </div>
@@ -194,7 +194,7 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
       <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="ui-liquid-dialog relative w-full max-w-2xl overflow-hidden">
         <div className="p-6 border-b border-border flex items-center justify-between">
-          <h3 className="text-base font-semibold text-foreground">{t('postNewScholarship')}</h3>
+          <h3 className="ui-section-label">{t('postNewScholarship')}</h3>
           <button onClick={onClose} className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground">
             <X size={20} />
           </button>
@@ -3533,7 +3533,7 @@ export function AdminPage() {
                     <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="ui-liquid-dialog relative w-full max-w-2xl overflow-hidden">
                       <div className="p-6 border-b border-border flex items-center justify-between">
                         <div>
-                          <h3 className="text-sm font-semibold text-foreground">{selectedInstruction ? t('editMemory') : t('newBrainInstruction')}</h3>
+                          <h3 className="ui-section-label">{selectedInstruction ? t('editMemory') : t('newBrainInstruction')}</h3>
                           <p className="text-xs font-semibold text-muted-foreground mt-1">{t('affectsPanfiloImmediately')}</p>
                         </div>
                         <button onClick={() => setShowInstructionModal(false)} className="p-2 hover:bg-foreground/10 rounded-full transition-colors text-muted-foreground">
@@ -4344,7 +4344,7 @@ export function AdminPage() {
                     <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="ui-liquid-dialog relative w-full max-w-lg overflow-hidden">
                       <div className="p-6 border-b border-border flex items-center justify-between">
                         <div>
-                          <h3 className="text-sm font-semibold text-foreground">
+                          <h3 className="ui-section-label">
                             {editingPackage ? t('adminManagePackages') : t('adminNewPackage')}
                           </h3>
                           <p className="text-xs font-semibold text-muted-foreground mt-1">{t('adminPackagesHint')}</p>
@@ -4493,7 +4493,7 @@ export function AdminPage() {
                     <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="ui-liquid-dialog relative w-full max-w-lg overflow-hidden max-h-[90vh] overflow-y-auto">
                       <div className="p-6 border-b border-border flex items-center justify-between sticky top-0 backdrop-blur-xl z-10">
                         <div>
-                          <h3 className="text-sm font-semibold text-foreground">
+                          <h3 className="ui-section-label">
                             {editingPlan ? t('aiEditPlan') : t('aiNewPlan')}
                           </h3>
                           <p className="text-xs font-semibold text-muted-foreground mt-1">{t('aiPlansAdminHint')}</p>
@@ -4965,11 +4965,11 @@ export function AdminPage() {
             >
               <div className="p-8 border-b border-border flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 bg-red-500/10 rounded-2xl flex items-center justify-center border border-red-500/20">
-                    <ThumbsDown className="text-red-500" size={22} />
+                  <div className="w-12 h-12 bg-surface-2 rounded-2xl flex items-center justify-center border border-border">
+                    <ThumbsDown className="text-muted-foreground" size={22} />
                   </div>
                   <div>
-                    <h3 className="text-lg font-semibold tracking-tight text-foreground">{t('badReviewsTitle')}</h3>
+                    <h3 className="ui-section-label">{t('badReviewsTitle')}</h3>
                     <p className="text-sm text-muted-foreground font-semibold">{badReviewsModal.businessName}</p>
                   </div>
                 </div>
@@ -5016,7 +5016,7 @@ export function AdminPage() {
                             >
                               {review.user?.full_name || t('user')}
                             </button>
-                            <span className="text-xs font-semibold text-red-500 shrink-0">
+                            <span className="text-xs font-semibold text-accent shrink-0">
                               {'★'.repeat(Math.max(0, review.rating || 0))}{'☆'.repeat(Math.max(0, 5 - (review.rating || 0)))}
                             </span>
                           </div>
@@ -5074,7 +5074,7 @@ export function AdminPage() {
                   <select 
                     value={deactivationMonths} 
                     onChange={(e) => setDeactivationMonths(parseInt(e.target.value))}
-                    className="w-full px-5 py-4 bg-border border border-border rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-red-500/50 transition-all appearance-none cursor-pointer"
+                    className="w-full px-5 py-4 bg-border border border-border rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all appearance-none cursor-pointer"
                   >
                     {[1, 2, 3, 4].map(m => <option key={m} value={m} className="bg-surface-2">{m} {t('month')}{m > 1 ? 's' : ''}</option>)}
                   </select>
@@ -5093,13 +5093,13 @@ export function AdminPage() {
                   <textarea 
                     value={adminMessage} 
                     onChange={(e) => setAdminMessage(e.target.value)}
-                    className="w-full px-5 py-4 bg-border border border-border rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-red-500/50 transition-all resize-none h-32 placeholder:text-slate-500 placeholder:italic"
+                    className="w-full px-5 py-4 bg-border border border-border rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all resize-none h-32 placeholder:text-slate-500 placeholder:italic"
                     placeholder={t('writeReason')}
                   />
                 </div>
                 <div className="flex gap-4 pt-4">
                   <button onClick={() => setShowDeactivateModal(false)} className="flex-1 py-4 bg-border hover:bg-surface-2 text-foreground rounded-xl font-semibold text-sm transition-all active:scale-95 border border-border">{t('cancel')}</button>
-                  <button onClick={confirmDeactivation} disabled={actionLoading} className="flex-1 py-4 bg-cta hover:bg-red-700 text-cta-foreground font-semibold text-sm rounded-xl transition-all flex items-center justify-center gap-3 active:scale-95">
+                  <button onClick={confirmDeactivation} disabled={actionLoading} className="flex-1 py-4 bg-cta hover:opacity-90 text-cta-foreground font-semibold text-sm rounded-xl transition-all flex items-center justify-center gap-3 active:scale-95">
                     {actionLoading ? <Loader2 className="animate-spin" size={18} /> : <XCircle size={18} />} {t('deactivate')}
                   </button>
                 </div>
@@ -5118,12 +5118,12 @@ export function AdminPage() {
               {/* Header */}
               <div className="p-6 border-b border-border flex items-center justify-between">
                 <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center font-semibold text-black">
+                  <div className="w-12 h-12 bg-accent rounded-full flex items-center justify-center font-semibold text-black">
                     {selectedUser?.full_name?.charAt(0) || '?'}
                   </div>
                   <div>
                     <h3 className="font-semibold text-foreground">{selectedUser?.full_name || 'User'}</h3>
-                    <p className="text-sm text-blue-500 font-semibold">{t('directChat')}</p>
+                    <p className="text-sm text-accent font-semibold">{t('directChat')}</p>
                   </div>
                 </div>
                 <button onClick={() => setSelectedUser(null)} className="p-2 hover:bg-foreground/5 rounded-full transition-colors text-slate-500 hover:text-foreground">
@@ -5145,9 +5145,9 @@ export function AdminPage() {
                       <div key={msg.id} className={cn("flex", isMe ? "justify-end" : "justify-start")}>
                         <div className={cn(
                           "max-w-[80%] p-4 rounded-2xl space-y-2 relative",
-                          isMe ? "bg-blue-600 text-black rounded-tr-none px-5" : "bg-border border border-border rounded-tl-none px-5"
+                          isMe ? "bg-accent text-black rounded-tr-none px-5" : "bg-border border border-border rounded-tl-none px-5"
                         )}>
-                            <p className={cn("text-xs font-semibold", isMe ? "text-foreground/70" : "text-blue-500")}>
+                            <p className={cn("text-xs font-semibold", isMe ? "text-black/70" : "text-accent")}>
                               {isMe ? t('teamLabel') : selectedUser.full_name}
                             </p>
                           {msg.image_url && (
@@ -5185,13 +5185,13 @@ export function AdminPage() {
                     />
                     <label className="absolute right-3 bottom-3 p-2 hover:bg-foreground/10 rounded-xl cursor-pointer transition-all active:scale-95">
                       <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploadingImage} />
-                      {uploadingImage ? <Loader2 className="animate-spin text-blue-500" size={20} /> : <ImageIcon size={20} className="text-slate-500" />}
+                      {uploadingImage ? <Loader2 className="animate-spin text-accent" size={20} /> : <ImageIcon size={20} className="text-slate-500" />}
                     </label>
                   </div>
                   <button 
                     onClick={() => sendMessage(selectedUser.id)} 
                     disabled={actionLoading || (!adminMessage.trim() && !uploadingImage)} 
-                    className="p-4 bg-blue-600 hover:bg-blue-700 text-black rounded-2xl transition-all flex items-center justify-center disabled:opacity-50 active:scale-90"
+                    className="p-4 bg-accent hover:bg-accent-hover text-black rounded-2xl transition-all flex items-center justify-center disabled:opacity-50 active:scale-90"
                   >
                     {actionLoading ? <Loader2 className="animate-spin" size={24} /> : <Send size={24} />}
                   </button>

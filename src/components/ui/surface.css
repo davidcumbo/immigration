@@ -77,6 +77,12 @@
     inset 0 0 0 0.34px var(--lg-edge);
   /* What the glass becomes where the reader asked for no transparency, or nothing can blur. */
   --lg-solid: rgba(44, 44, 46, 0.96);
+  /* The dimmed page behind a dialog, over the material's 7px blur. The menu's scrim is 46%
+     (control-center.css `--cc-scrim`) and carries icons; a dialog carries sentences, and measured
+     over a white photo — the worst page behind it — 46% left white words at 2.6:1 on the glass.
+     60% is the lightest dim that keeps them at 3.7:1 there (and above 6:1 over a normal page),
+     while the page still shows through the glass in its colours. */
+  --lg-scrim: rgba(0, 0, 0, 0.6);
 }
 :root[data-theme="light"] {
   --ui-glass-bg: rgba(246, 246, 248, 0.78);
@@ -101,6 +107,7 @@
   --lg-disc: rgba(118, 118, 128, 0.12);
   --lg-disc-press: rgba(118, 118, 128, 0.2);
   --lg-solid: rgba(246, 246, 248, 0.97);
+  --lg-scrim: rgba(226, 226, 232, 0.5);
 }
 .ui-page {
   /* Same 4px gutter the feed gives its cards on a phone (`px-1 sm:px-4`). */
@@ -834,12 +841,13 @@ body .ui-liquid-dialog .ui-pill:not(.ui-pill--primary) {
   backdrop-filter: none;
   box-shadow: none;
 }
-/* A dialog's closing actions take the editor's pill size and shape whatever classes the caller
-   gave its buttons (the Community Management dialogs pass their own) — the reference has one
-   control size, 38px, fully round, 13px/600. */
+/* A dialog's closing actions take the dialog's pill size and shape whatever classes the caller
+   gave its buttons (the Community Management dialogs pass their own) — fully round, 13px/600,
+   34px: the owner asked for small buttons in modals (2026-10-02), and 34px is the platform's
+   chip height, the one smaller control size it already has. */
 :is(#root, body) .ui-dialog-foot > :is(button, a) {
-  min-height: 38px;
-  padding-inline: 18px;
+  min-height: 34px;
+  padding-inline: 14px;
   border-radius: 999px;
   font-size: 13px;
   font-weight: 600;
@@ -849,6 +857,291 @@ body .ui-liquid-dialog .ui-pill:not(.ui-pill--primary) {
 }
 @media (prefers-reduced-transparency: reduce) {
   body .ui-liquid-dialog { background: var(--lg-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+/* ── Dialog anatomy: one material and one scale for every modal ──────────────────────────────
+   The owner, 2026-10-02: "organize bem os cards de modais para serem mais profissionais, mais
+   transparentes, mais responsivos para telemóveis muito pequenos, com botões pequenos — todos os
+   modais devem seguir o atual design da plataforma". 104 panels in 57 files, written over two
+   years in a dozen styles and mostly portaled to <body>, where the page's compatibility layer
+   (`.ui-page`) never reaches them. Everything below is scoped to `.ui-liquid-dialog`, uses only
+   sizes the platform already has, and changes nothing in a dialog built on the primitives.
+   `ui-embed` marks content a dialog SHOWS rather than is — a post opened from a profile, the
+   picture of a share card — which keeps its own design: the rules below do not reach into it.
+
+   1. The page behind. Dialogs sat on 70–90% black, so their glass had nothing to show but a flat
+   grey. They now sit on the platform menu's scrim (`--lg-scrim` + the material's 7px blur), and
+   the glass shows the page through it, as the reference does. Two shapes reach it: a scrim drawn
+   as the panel's earlier sibling, or the overlay that holds the panel itself. */
+body :is(.absolute, .fixed).inset-0:has(~ .ui-liquid-dialog) {
+  background-color: var(--lg-scrim);
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(1.5);
+  backdrop-filter: blur(var(--lg-blur)) saturate(1.5);
+}
+/* The overlay around such a scrim paints nothing itself: one dim, not two. */
+body .fixed.inset-0:has(> :is(.absolute, .fixed).inset-0 ~ .ui-liquid-dialog) {
+  background-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body .fixed.inset-0:has(> :is(.absolute, .fixed).inset-0 ~ .ui-liquid-dialog)::before { content: none; }
+/* An overlay that holds the panel directly IS the scrim. Its blur is drawn on a layer under the
+   panel (an ancestor that blurs would be the glass's backdrop root, see above), and that layer is
+   `fixed` so it stays put when a tall dialog scrolls the overlay. A pass-through overlay (a card
+   floating over the map, `pointer-events-none`) does not dim the page at all. */
+body .fixed.inset-0:not([class*="pointer-events-none"]):has(> .ui-liquid-dialog):not(:has(> :is(.absolute, .fixed).inset-0 ~ .ui-liquid-dialog)) {
+  background-color: var(--lg-scrim);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body .fixed.inset-0:not([class*="pointer-events-none"]):has(> .ui-liquid-dialog):not(:has(> :is(.absolute, .fixed).inset-0 ~ .ui-liquid-dialog))::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(1.5);
+  backdrop-filter: blur(var(--lg-blur)) saturate(1.5);
+}
+/* 2. Small phones. A centred dialog keeps 12px from the screen's edges (8px on the smallest)
+   rather than the 16–24px its overlay asked for — 48px of a 320px screen was gone to margins. */
+@media (max-width: 639px) {
+  body .fixed.inset-0:has(> .ui-liquid-dialog:not(.ui-liquid-dialog--sheet):not(.ui-liquid-dialog--drawer)) { padding: 12px; }
+}
+@media (max-width: 360px) {
+  body .fixed.inset-0:has(> .ui-liquid-dialog:not(.ui-liquid-dialog--sheet):not(.ui-liquid-dialog--drawer)) { padding: 8px; }
+}
+/* 3. The panel. `--dlg-pad` is the dialog's one inset at its three sizes. A panel that sets no
+   height of its own never grows past the screen, and one with no scroller inside scrolls itself:
+   on a small phone a tall form had its buttons below the fold, out of reach. */
+body .ui-liquid-dialog {
+  --dlg-pad: 20px;
+  overscroll-behavior: contain;
+}
+/* Words on dark glass. The page's muted grey (#9a9ca3) fell to ~2.4:1 on glass over a lit photo;
+   secondary words in a dark dialog take the platform's light slate (#d7dadc, AGENTS.md's grey for
+   secondary content). A dialog inside a region that is dark glass in either theme (a profile
+   over its cartaz) also takes white words, or daylight's black would sit on dark glass. */
+:root:not([data-theme="light"]) .ui-liquid-dialog { --color-muted-foreground: #d7dadc; }
+[data-liquid="dark"] .ui-liquid-dialog,
+.ui-liquid--dark.ui-liquid-dialog {
+  --color-foreground: #ffffff;
+  --color-muted-foreground: #d7dadc;
+  --color-border: rgba(255, 255, 255, 0.14);
+}
+body .ui-liquid-dialog :is(input, textarea)::placeholder {
+  color: var(--color-muted-foreground);
+  opacity: 0.75;
+}
+@media (max-width: 639px) { body .ui-liquid-dialog { --dlg-pad: 16px; } }
+@media (max-width: 360px) { body .ui-liquid-dialog { --dlg-pad: 14px; } }
+body .ui-liquid-dialog:not([class*="max-h-"]):not([class*="h-full"]):not([class*="h-["]) {
+  max-height: calc(100dvh - 24px);
+}
+body .ui-liquid-dialog:not(:has([class*="overflow-y-auto"], [class*="overflow-auto"], [class*="overflow-y-scroll"])) {
+  overflow-y: auto;
+}
+/* 4. One inset. A panel or block that asked for 24–48px of padding takes the dialog's; a bleed
+   that cancelled that padding follows it. */
+body .ui-liquid-dialog:is(.p-5, .p-6, .p-7, .p-8, .p-10, .p-12),
+body .ui-liquid-dialog :is(.p-6, .p-7, .p-8, .p-10, .p-12):not(.ui-embed, .ui-embed *) { padding: var(--dlg-pad); }
+body .ui-liquid-dialog :is(.px-6, .px-7, .px-8, .px-10, .px-12):not(.ui-embed, .ui-embed *) { padding-inline: var(--dlg-pad); }
+body .ui-liquid-dialog :is(.py-6, .py-7, .py-8, .py-10, .py-12):not(.ui-embed, .ui-embed *) { padding-block: var(--dlg-pad); }
+body .ui-liquid-dialog :is(.-mx-6, .-mx-7, .-mx-8, .-mx-10, .-mx-12):not(.ui-embed, .ui-embed *) { margin-inline: calc(-1 * var(--dlg-pad)); }
+/* 5. The head. The sheet head at the dialog's scale: 52px, its 34px control 9px in. The page bar
+   used as a dialog head stands down to a plain hairline row — its 72% black glass was an opaque
+   band across the top of the glass. A hand-made head row (title left, close right) takes the
+   same height and insets. */
+body .ui-liquid-dialog .ui-sheet-head { min-height: 52px; padding: 9px 50px; }
+body .ui-liquid-dialog .ui-sheet-head > .ui-control { top: 9px; right: 12px; }
+body .ui-liquid-dialog .ui-bar {
+  min-height: 52px;
+  margin: 0;
+  padding: 9px 12px;
+  gap: 10px;
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body .ui-liquid-dialog > :first-child:is(div, header)[class~="border-b"][class*="justify-between"] {
+  min-height: 52px;
+  padding: 9px 12px 9px var(--dlg-pad);
+  gap: 10px;
+}
+/* 6. One title size. A heading a dialog typed by hand (20–30px, three weights) takes the bar
+   title's voice at the dialog's scale: 16px/700, sentence case — some of them are what a person
+   wrote (a job, a country, an institution), and those must never be uppercased. A title already
+   written as `ui-section-label` keeps the section voice. */
+:is(#root, body) .ui-liquid-dialog :is(h1, h2, h3, h4):not(.ui-section-label):not(.ui-embed, .ui-embed *) {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+/* A title in a dialog's head row sits on the row's centre line: the label's page margins (24px
+   above, 8px below, the gap between sections) belong to a stack, not to a row. A label that
+   opens a block has nothing above it. */
+body .ui-liquid-dialog :is(.flex, .grid, .ui-bar) > .ui-section-label { margin: 0; }
+body .ui-liquid-dialog .ui-section-label:first-child { margin-top: 0; }
+/* A centred alert — a mark, a title, a line, two actions — is iOS's alert, and the platform's own
+   rule for a centred status card already says its title is a sentence, not the section label's
+   capitals (`.ui-page .text-center > .ui-section-label` above). The same in a dialog. */
+:is(#root, body) .ui-liquid-dialog .text-center > .ui-section-label,
+:is(#root, body) .ui-liquid-dialog.text-center > .ui-section-label {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+/* 7. Small controls. Every control in a dialog is 34px — the platform's chip height — round or
+   pill: the round control, the pill, the footer actions and the hand-made action buttons (48–60px
+   blocks of `py-3/4/5`). Rows drawn as buttons (`text-left`, or holding a heading or picture),
+   tabs (`border-b-2`), toggles and anything that sizes itself (`h-*`) keep their own shape. */
+:is(#root, body) .ui-liquid-dialog .ui-control { width: 34px; height: 34px; }
+:is(#root, body) .ui-liquid-dialog .ui-control > svg { width: 18px; height: 18px; }
+body .ui-liquid-dialog .ui-control-spacer { width: 34px; height: 34px; }
+:is(#root, body) .ui-liquid-dialog .ui-pill { height: 34px; padding: 0 14px; gap: 6px; font-size: 13px; }
+@media (max-width: 639px) {
+  :is(#root, body) .ui-liquid-dialog .ui-pill:has(> svg):not(.ui-pill--keep-label) { width: 34px; padding-inline: 0; }
+}
+:is(#root, body) .ui-liquid-dialog :where(button, a[class*="bg-"]):not(.ui-embed, .ui-embed *):is([class*="px-"], [class*="py-"]):not([class^="ui-"]):not([class*=" ui-"]):not([class*="text-left"]):not([class*="flex-col"]):not([class*="justify-between"]):not([class*="absolute"]):not([class*="border-b-2"]):not([class*="h-"]):not(:has(:where(h1, h2, h3, h4, p, img, input, textarea, select))):not(:has(> svg:is(.lucide-x, .lucide-circle-x):only-child)) {
+  min-height: 34px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+:is(#root, body) .ui-liquid-dialog :where(button, a[class*="bg-"]):not(.ui-embed, .ui-embed *):is([class*="px-"], [class*="py-"]):not([class^="ui-"]):not([class*=" ui-"]):not([class*="text-left"]):not([class*="flex-col"]):not([class*="justify-between"]):not([class*="absolute"]):not([class*="border-b-2"]):not([class*="h-"]):not(:has(:where(h1, h2, h3, h4, p, img, input, textarea, select))) > svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+/* A secondary action drawn as a bare outline or bare words is the disc, like every other
+   secondary control on the glass: one look for "the other choice". */
+:is(#root, body) .ui-liquid-dialog :where(button, a[class*="bg-"]):not(.ui-embed, .ui-embed *):is([class*="px-"], [class*="py-"]):not([class^="ui-"]):not([class*=" ui-"]):not([class^="bg-"]):not([class*=" bg-"]):not([class*="text-left"]):not([class*="flex-col"]):not([class*="justify-between"]):not([class*="absolute"]):not([class*="border-b-2"]):not([class*="h-"]):not(:has(:where(h1, h2, h3, h4, p, img, input, textarea, select))):not(:has(> svg:is(.lucide-x, .lucide-circle-x):only-child)) {
+  border-color: transparent;
+  background-color: var(--lg-disc);
+}
+/* The close: the round 34px disc wherever a dialog drew its own X, in its head or pinned to its
+   corner (an X anywhere else removes a picture or a row, and keeps its size). Pinned, it sits
+   where the head's control sits: 10px down, 12px in. */
+:is(#root, body) .ui-liquid-dialog > :first-child :is(button, a):not([class^="ui-"]):not([class*=" ui-"]):has(> svg:is(.lucide-x, .lucide-circle-x):only-child),
+:is(#root, body) .ui-liquid-dialog > :is(button, a):not([class^="ui-"]):not([class*=" ui-"]):has(> svg:is(.lucide-x, .lucide-circle-x):only-child) {
+  width: 34px;
+  height: 34px;
+  min-height: 0;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: var(--color-foreground);
+  background: var(--lg-disc);
+}
+:is(#root, body) .ui-liquid-dialog > :first-child :is(button, a):not([class^="ui-"]):not([class*=" ui-"]):has(> svg:is(.lucide-x, .lucide-circle-x):only-child) > svg,
+:is(#root, body) .ui-liquid-dialog > :is(button, a):not([class^="ui-"]):not([class*=" ui-"]):has(> svg:is(.lucide-x, .lucide-circle-x):only-child) > svg {
+  width: 18px;
+  height: 18px;
+}
+:is(#root, body) .ui-liquid-dialog > :is(button, a)[class*="absolute"]:not([class^="ui-"]):not([class*=" ui-"]):has(> svg:is(.lucide-x, .lucide-circle-x):only-child) {
+  top: 10px;
+  right: 12px;
+}
+/* Words on the blue are black and bold (AGENTS.md: legible contrast on #1d9bf0). */
+:is(#root, body) .ui-liquid-dialog :is(.ui-pill--primary, .ui-control--primary) { color: #000000; font-weight: 700; }
+/* The platform has no red: a destructive action in a dialog is its call-to-action pill (white on
+   black, black on white), and its words say what it does. */
+:is(#root, body) .ui-liquid-dialog .ui-pill--danger { border-color: transparent; color: var(--color-cta-foreground); background: var(--color-cta); }
+:is(#root, body) .ui-liquid-dialog .ui-control--danger { color: var(--color-foreground); }
+/* 8. Fields are discs on the glass, not black wells: the control's veil, no frame, the
+   reference's field inset. index.css paints every field `--color-input !important` inside its base
+   layer, and a layered !important outranks an unlayered one, so the fill is stated in that same
+   layer with an id-weight selector (`:is(#root, body)` reaches portals too). A field that says it
+   is transparent — the text canvas of a story — is. */
+@layer base {
+  :is(#root, body) .ui-liquid-dialog :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]), textarea, select):not(.ui-embed, .ui-embed *) {
+    background-color: var(--lg-disc) !important;
+  }
+  :is(#root, body) .ui-liquid-dialog :is(input, textarea)[class*="bg-transparent"]:not(.ui-embed, .ui-embed *) {
+    background-color: transparent !important;
+  }
+}
+body .ui-liquid-dialog :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]), textarea, select):not([class^="ui-"]):not([class*=" ui-"]):not([class*="bg-transparent"]):not(.ui-embed, .ui-embed *) {
+  border-color: transparent;
+  border-radius: var(--ui-radius);
+}
+/* The reference's 10px 14px inset — except where the field leaves room for an icon inside it. */
+body .ui-liquid-dialog :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]), textarea, select):not([class^="ui-"]):not([class*=" ui-"]):not([class*="bg-transparent"]):not([class*="pl-"]):not([class*="pr-"]):not(.ui-embed, .ui-embed *) {
+  padding: 10px 14px;
+}
+body .ui-liquid-dialog :is(input, textarea, select):focus-visible {
+  outline: 2px solid #1d9bf0;
+  outline-offset: 1px;
+}
+/* 9. Nothing opaque on the glass. A box, a row or a button a dialog filled with the page's surface
+   (or the page's black) becomes the disc — the reference's veil once more — so the dialog reads as
+   one sheet of glass; pressed, it is the pressed disc. A card inside a dialog is the same disc,
+   unframed (no card in a card). The scroll body that holds the content takes no fill at all. Only
+   whole fill classes are read (`bg-surface`, `bg-surface-2/40`…), never a `hover:`/`dark:` one. */
+body .ui-liquid-dialog :is([class^="bg-surface"], [class*=" bg-surface"], [class^="bg-background"], [class*=" bg-background"], [class^="bg-zinc-"], [class*=" bg-zinc-"]):not(input, textarea, select):not(.ui-embed, .ui-embed *),
+body .ui-liquid-dialog :is(button, a)[class~="bg-border"]:not(.ui-embed, .ui-embed *) {
+  background-color: var(--lg-disc);
+}
+body .ui-liquid-dialog :is([class*="overflow-y-auto"], [class~="flex-1"], [class~="flex-grow"], [class~="grow"]):is([class^="bg-surface"], [class*=" bg-surface"], [class^="bg-background"], [class*=" bg-background"]):not(button, a, label) {
+  background-color: transparent;
+}
+body .ui-liquid-dialog .ui-card:not(.ui-embed, .ui-embed *) {
+  border-color: transparent;
+  background: var(--lg-disc);
+}
+@media (hover: hover) {
+  body .ui-liquid-dialog :is(button, a, label):is([class^="bg-surface"], [class*=" bg-surface"], [class^="bg-background"], [class*=" bg-background"], [class*="hover:bg-surface"], [class*="hover:bg-background"], [class*="hover:bg-border"]):not(.ui-embed, .ui-embed *):hover {
+    background-color: var(--lg-disc-press);
+  }
+}
+/* 10. A strip that stays put while the dialog scrolls (a sticky head or foot) blurs what passes
+   under it, as the page bar does. */
+body .ui-liquid-dialog .sticky {
+  -webkit-backdrop-filter: blur(20px) saturate(1.8);
+  backdrop-filter: blur(20px) saturate(1.8);
+}
+/* 11. The mark at the top of a confirm (a 48–96px box, a 40px glyph) is the platform's status disc
+   at the dialog's scale: 48px round, a 24px icon, 14px above the title. A bare glyph is 32px. */
+body .ui-liquid-dialog :is(.w-12.h-12, .w-14.h-14, .w-16.h-16, .w-20.h-20, .w-24.h-24):has(> svg:only-child):not(.ui-embed, .ui-embed *) {
+  width: 48px;
+  height: 48px;
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--lg-disc);
+}
+body .ui-liquid-dialog :is(.w-12.h-12, .w-14.h-14, .w-16.h-16, .w-20.h-20, .w-24.h-24):has(> svg:only-child):not(.ui-embed, .ui-embed *) > svg {
+  width: 24px;
+  height: 24px;
+}
+body .ui-liquid-dialog :is(.w-12.h-12, .w-14.h-14, .w-16.h-16, .w-20.h-20, .w-24.h-24)[class~="mx-auto"]:has(> svg:only-child):not(.ui-embed, .ui-embed *) { margin-bottom: 14px; }
+body .ui-liquid-dialog > svg[class~="mx-auto"],
+body .ui-liquid-dialog > :first-child > svg[class~="mx-auto"] {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 12px;
+}
+/* 12. The page's responsive floors, inside dialogs too: nothing pushes past the panel, a long word
+   breaks, and a four-across grid is two-across on the smallest phones. */
+body .ui-liquid-dialog :where(img, video, canvas, iframe) { max-width: 100%; }
+body .ui-liquid-dialog :where(h1, h2, h3, h4, p, li) { overflow-wrap: break-word; }
+body .ui-liquid-dialog :where(.grid, .flex) > * { min-width: 0; }
+@media (max-width: 380px) {
+  body .ui-liquid-dialog [class~="grid-cols-4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* A liquid control brightens under the finger, as the reference's glass does. */
 body :is(button, a).ui-liquid:active::before { background: var(--lg-veil-press); }

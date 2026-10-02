@@ -133,7 +133,7 @@ export const WorkerHomeTab: React.FC = () => {
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setCloseModalOpen(false)}>
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} className="ui-liquid-dialog w-full max-w-sm p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-foreground">{t('finCloseShiftConfirmTitle') || 'Confirmar fecho de turno'}</h3>
+                <h3 className="ui-section-label">{t('finCloseShiftConfirmTitle') || 'Confirmar fecho de turno'}</h3>
                 <button onClick={() => setCloseModalOpen(false)} className="p-1.5 hover:bg-surface-2 rounded-sm text-muted-foreground"><X size={16} /></button>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">

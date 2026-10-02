@@ -475,9 +475,11 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
             {t('cardPreview')}
           </span>
 
-          {/* Device Mockup with Custom Aspect Ratio Frame */}
-          <div 
-            className={`relative bg-background border border-zinc-800 rounded-md overflow-hidden flex flex-col justify-between transition-all duration-300 max-w-full ${
+          {/* Device Mockup with Custom Aspect Ratio Frame. A picture of the exported card, so it is
+              `ui-embed`: the dialog's glass rules (surface.css) leave its fills, sizes and
+              headings as the card draws them. */}
+          <div
+            className={`ui-embed relative bg-background border border-zinc-800 rounded-md overflow-hidden flex flex-col justify-between transition-all duration-300 max-w-full ${
               activeRatio === '9:16' ? 'aspect-[9/16] h-[340px] md:h-[480px]' :
               activeRatio === '4:5' ? 'aspect-[4/5] h-[340px] md:h-[420px]' :
               'aspect-square h-[300px] md:h-[380px]'
@@ -602,8 +604,8 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
                   onClick={() => setActiveRatio(ratio)}
                   className={`py-2 text-xs font-semibold rounded-md border text-center transition-all cursor-pointer ${
                     activeRatio === ratio
-                      ? 'bg-cta border-red-600 text-cta-foreground'
-                      : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-foreground hover:border-zinc-700'
+                      ? 'bg-cta border-cta text-cta-foreground'
+                      : 'bg-surface-2 border-border text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   {ratio === '9:16' ? 'Stories (9:16)' :
@@ -621,7 +623,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
             <button
               onClick={handleDownloadCard}
               disabled={isGenerating}
-              className="w-full py-2.5 bg-cta hover:bg-danger disabled:bg-zinc-800 disabled:text-zinc-500 text-cta-foreground border border-accent/20 rounded-md text-sm font-semibold transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-2.5 bg-cta hover:opacity-90 disabled:opacity-50 text-cta-foreground border border-accent/20 rounded-md text-sm font-semibold transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
             >
               {isGenerating ? (
                 <>
