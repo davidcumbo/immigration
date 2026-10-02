@@ -55,7 +55,7 @@ describe('platform responsive form contract', () => {
     const composer = readSource('src/components/StoryComposer.tsx');
     expect(composer).toContain("aria-label={t('cancel')}");
     // The story editor's close is Instagram's disc on the photo (owner's reference, 2026-10-02).
-    expect(composer).toContain('className="story-ed-disc story-ed-close story-ed-chrome"');
+    expect(composer).toContain('className="story-ed-disc ui-liquid ui-liquid--dark story-ed-close story-ed-chrome"');
     expect(composer).not.toContain('<span className="hidden sm:inline">{t(\'cancel\')}</span>');
   });
 });

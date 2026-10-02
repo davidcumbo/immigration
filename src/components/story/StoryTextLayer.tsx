@@ -338,7 +338,7 @@ export function StoryTextLayer({
         />
       ))}
       {dragId && (
-        <div className="story-ed-trash" data-active={overTrash ? 'true' : undefined} aria-label={trashLabel} role="img">
+        <div className="story-ed-trash ui-liquid ui-liquid--dark" data-active={overTrash ? 'true' : undefined} aria-label={trashLabel} role="img">
           <Trash2 size={22} strokeWidth={2.2} />
         </div>
       )}

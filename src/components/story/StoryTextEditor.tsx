@@ -207,7 +207,7 @@ export function StoryTextEditor({ open, draft, box, frameW, inputRef, onChange, 
           <div className="story-ed-textedit-tools">
             <button
               type="button"
-              className="story-ed-disc"
+              className="story-ed-disc ui-liquid ui-liquid--dark"
               tabIndex={open ? 0 : -1}
               aria-label={labels.style}
               title={labels.style}
@@ -217,7 +217,7 @@ export function StoryTextEditor({ open, draft, box, frameW, inputRef, onChange, 
             </button>
             <button
               type="button"
-              className="story-ed-disc"
+              className="story-ed-disc ui-liquid ui-liquid--dark"
               tabIndex={open ? 0 : -1}
               aria-label={labels.align}
               title={labels.align}

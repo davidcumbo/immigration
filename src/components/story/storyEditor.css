@@ -20,7 +20,7 @@
   z-index: 110;
   overflow: hidden;
   color: #ffffff;
-  background: #000000;
+  background: transparent;
   font-family: var(--font-sans);
   -webkit-user-select: none;
   user-select: none;
@@ -37,10 +37,27 @@
   .story-ed { padding-top: max(env(safe-area-inset-top), 1.75rem); }
 }
 @media (min-width: 768px) {
-  .story-ed {
-    padding: 24px;
-    background: rgba(0, 0, 0, 0.88);
-  }
+  .story-ed { padding: 24px; }
+}
+
+/* LIQUID, like "Criar publicação" (owner, 2026-10-03): the page dimmed and blurred exactly as
+   CreatePostModal's overlay (black 80%, blur-sm), and the editor's own card is the platform's
+   liquid dialog (`ui-liquid-dialog`, surface.css) — full screen on a phone, wrapped round the
+   story on a desktop. The scrim is the panel's SIBLING, never its parent: an element that blurs
+   and contains the glass is the glass's backdrop root and would turn it flat grey. The panel
+   holds nothing either — the story and its controls sit beside it — so none of the dialog
+   anatomy rules (inputs as discs, 34px pills…) reach the editor. The editor is dark glass in
+   both themes (`data-liquid="dark"` on the root), as the photo under it is. */
+.story-ed-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.8);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.story-ed-panel {
+  position: absolute;
+  pointer-events: none;
 }
 
 .story-ed-frame {
@@ -50,6 +67,8 @@
   background: #1a1a1b;
   isolation: isolate;
 }
+/* Before a photo or background is chosen there is nothing to frame: the choices sit on the glass. */
+.story-ed-frame[data-mode="start"] { background: transparent; }
 .story-ed-fill {
   position: absolute;
   inset: 0;
@@ -76,7 +95,10 @@
   background: linear-gradient(to top, rgba(0, 0, 0, 0.34), rgba(0, 0, 0, 0));
 }
 
-/* ── discs: the reference's dark glass buttons ──────────────────────────────────────────── */
+/* ── discs: the reference's round buttons, in the platform's liquid ─────────────────────────
+   Their MATERIAL is `ui-liquid ui-liquid--dark` (surface.css — the glass for controls over a
+   photo or a video, as on the Shorts); this file only sizes and places them. Nothing here may set
+   a background or a backdrop-filter on a disc: a selected one changes the glass's own token. */
 .story-ed {
   --story-disc: 44px;
   --story-inset: 12px;
@@ -96,18 +118,12 @@
   border: 0;
   border-radius: 999px;
   color: #ffffff;
-  background: rgba(0, 0, 0, 0.46);
-  -webkit-backdrop-filter: blur(20px) saturate(1.2);
-  backdrop-filter: blur(20px) saturate(1.2);
   cursor: pointer;
-  transition: transform 150ms, opacity 150ms, background-color 150ms;
+  transition: transform 150ms, opacity 150ms;
 }
 .story-ed-disc:not(:disabled):active { transform: scale(0.92); }
-@media (hover: hover) {
-  .story-ed-disc:not(:disabled):hover { background: rgba(0, 0, 0, 0.6); }
-}
 .story-ed-disc:disabled { opacity: 0.4; cursor: default; }
-.story-ed-disc[aria-pressed="true"] { color: #000000; background: #1d9bf0; }
+.story-ed-disc[aria-pressed="true"] { color: #000000; --lg-veil: #1d9bf0; --lg-veil-press: #1a8cd8; }
 .story-ed :is(button, label, [role="button"], [role="slider"]):focus-visible {
   outline: 2px solid #ffffff;
   outline-offset: 2px;
@@ -181,17 +197,14 @@
   margin-left: -26px;
   border-radius: 999px;
   color: #ffffff;
-  background: rgba(0, 0, 0, 0.46);
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
-  border: 1.5px solid rgba(255, 255, 255, 0.85);
   pointer-events: none;
-  transition: transform 150ms, background-color 150ms;
+  transition: transform 150ms;
 }
+/* The bin is the same liquid disc; under a block about to be dropped it turns solid white. */
 .story-ed-trash[data-active="true"] {
   transform: scale(1.22);
   color: #000000;
-  background: #ffffff;
+  --lg-veil: #ffffff;
 }
 .story-ed-hint {
   position: absolute;
@@ -243,7 +256,7 @@
 .story-ed-caption[data-lifted="true"] {
   padding: 12px 16px;
   border-radius: 14px;
-  background: #272729;
+  background: var(--lg-solid);
   text-shadow: none;
 }
 .story-ed-caption[data-lifted="true"]::placeholder { color: #818384; }
@@ -277,7 +290,8 @@
   border: 0;
   border-radius: 999px;
   color: #ffffff;
-  background: #272729;
+  /* The liquid disc on the glass (--lg-disc), not a grey of its own. */
+  background: var(--lg-disc);
   font-family: var(--font-sans);
   font-size: 15px;
   font-weight: 700;
@@ -286,7 +300,7 @@
   transition: opacity 150ms, transform 150ms, background-color 150ms;
 }
 @media (hover: hover) {
-  .story-ed-pill:not(:disabled):hover { background: #333336; }
+  .story-ed-pill:not(:disabled):hover { background: var(--lg-disc-press); }
 }
 .story-ed-pill:not(:disabled):active { transform: scale(0.98); }
 .story-ed-pill:disabled { cursor: default; }
@@ -386,7 +400,7 @@
   border: 0;
   border-radius: 999px;
   color: #ffffff;
-  background: #272729;
+  background: var(--lg-disc);
   font-family: var(--font-sans);
   font-size: 15px;
   font-weight: 700;
@@ -396,7 +410,7 @@
 .story-ed-choice input[type="file"] { display: none; }
 .story-ed-choice:active { transform: scale(0.98); }
 @media (hover: hover) {
-  .story-ed-choice:hover { background: #333336; }
+  .story-ed-choice:hover { background: var(--lg-disc-press); }
 }
 /* Black and bold on the blue (AGENTS.md). */
 .story-ed-choice--primary { color: #000000; background: #1d9bf0; font-weight: 800; }
@@ -429,9 +443,6 @@
   padding: 11px 12px;
   border-radius: 14px;
   color: #ffffff;
-  background: rgba(0, 0, 0, 0.78);
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
 }
 .story-ed-banner p {
   flex: 1;
@@ -643,9 +654,5 @@
   .story-ed *, .story-ed *::before { transition: none !important; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .story-ed-disc, .story-ed-trash, .story-ed-banner {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background: rgba(28, 28, 30, 0.94);
-  }
+  .story-ed-scrim { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }

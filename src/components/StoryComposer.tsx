@@ -470,7 +470,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
 
   const replaceMediaTool = (
     <label
-      className="story-ed-disc"
+      className="story-ed-disc ui-liquid ui-liquid--dark"
       aria-label={t('storyReplaceMedia') || t('selectPhotoOrVideo')}
       title={t('storyReplaceMedia') || t('selectPhotoOrVideo')}
       tabIndex={0}
@@ -558,19 +558,36 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
           aria-modal="true"
           aria-label={t('postOnTurismo')}
           className="story-ed"
+          // Dark glass in both themes: the editor sits over a photo, like the Shorts controls.
+          data-liquid="dark"
           data-compact={frameW > 0 && frameW < 320 ? 'true' : undefined}
           data-dragging={dragging ? 'true' : undefined}
           data-editing={editing ? 'true' : undefined}
           onClick={(event) => event.stopPropagation()}
-          onPointerDown={(event) => {
-            // Desktop: a press on the dimmed page beside the card is a request to close.
-            if (layout.isDesktop && event.target === event.currentTarget) requestClose();
-          }}
         >
+          {/* The page dimmed exactly as "Criar publicação" dims it; on a desktop a press on it
+              beside the card is a request to close. */}
+          <div
+            className="story-ed-scrim"
+            onPointerDown={() => { if (layout.isDesktop) requestClose(); }}
+          />
           {layout.ready && (
             <>
+              {/* The editor's card: the platform's liquid dialog, the same one "Criar publicação" is
+                  drawn in — the whole screen on a phone, wrapped round the story on a desktop. It
+                  holds nothing; the story and its controls sit on it. */}
+              <div
+                aria-hidden
+                // `max-h-none`: the dialog anatomy caps a liquid panel at 100dvh − 24px unless it
+                // states a height; this one is the whole screen on a phone.
+                className="ui-card ui-card--flush ui-liquid-dialog ui-liquid-dialog--sheet max-h-none story-ed-panel"
+                style={layout.isDesktop
+                  ? { left: frameLeft - 12, top: frameTop - 12, width: frameW + 24, height: frameH + STORY_BAR_GAP + STORY_BAR_HEIGHT + 24 }
+                  : { inset: 0 }}
+              />
               <div
                 className="story-ed-frame"
+                data-mode={mode}
                 style={{ left: frameLeft, top: frameTop, width: frameW, height: frameH }}
               >
                 {renderBackground()}
@@ -650,7 +667,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                   disabled={busy}
                   aria-label={t('cancel')}
                   title={t('cancel')}
-                  className="story-ed-disc story-ed-close story-ed-chrome"
+                  className="story-ed-disc ui-liquid ui-liquid--dark story-ed-close story-ed-chrome"
                 >
                   <X size={26} strokeWidth={2} />
                 </button>
@@ -660,7 +677,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                     {textAllowed && (
                       <button
                         type="button"
-                        className="story-ed-disc"
+                        className="story-ed-disc ui-liquid ui-liquid--dark"
                         onClick={startNewText}
                         disabled={busy || overlays.length >= STORY_TEXT_OVERLAY_MAX_COUNT}
                         aria-label={t('storyAddText') || 'Texto'}
@@ -672,7 +689,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                     {mode === 'canvas' && (
                       <button
                         type="button"
-                        className="story-ed-disc"
+                        className="story-ed-disc ui-liquid ui-liquid--dark"
                         onClick={() => setPickerOpen(true)}
                         disabled={busy}
                         aria-label={t('storyTextBackground') || 'Fundo'}
@@ -684,7 +701,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                     {mode === 'video' && (
                       <button
                         type="button"
-                        className="story-ed-disc"
+                        className="story-ed-disc ui-liquid ui-liquid--dark"
                         onClick={() => setMuted((value) => !value)}
                         aria-label={muted ? t('unmute') : t('mute')}
                         title={muted ? t('unmute') : t('mute')}
@@ -698,7 +715,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                 )}
 
                 {error && (
-                  <div className="story-ed-banner" role="alert" aria-live="assertive">
+                  <div className="story-ed-banner ui-liquid ui-liquid--dark" role="alert" aria-live="assertive">
                     <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
                     <p>{error}</p>
                     <button type="button" onClick={() => setError(null)} aria-label={t('close')}>
