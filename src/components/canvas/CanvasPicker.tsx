@@ -12,7 +12,12 @@ interface CanvasPickerProps {
   open: boolean;
   /** Selected background id, or null for "Clean" (no photo). */
   value: string | null;
-  onSelect: (id: string | null) => void;
+  /**
+   * `entry` is the tile that was tapped (null for "Clean"). Its thumbnail is already in the
+   * browser's cache, so a caller can paint it the same instant — the story composer does,
+   * while the full-size photo resolves behind it. Callers that only need the id ignore it.
+   */
+  onSelect: (id: string | null, entry: CanvasBackground | CanvasPopularEntry | null) => void;
   onClose: () => void;
   /** Drives aspect ratio only — both frames read the same static catalog. */
   frame: 'post' | 'story';
@@ -104,7 +109,7 @@ export const CanvasPicker: React.FC<CanvasPickerProps> = ({ open, value, onSelec
               <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
                 <button
                   type="button"
-                  onClick={() => { onSelect(null); onClose(); }}
+                  onClick={() => { onSelect(null, null); onClose(); }}
                   aria-pressed={value === null}
                   aria-label={t('canvasClean') || 'Limpo (sem fundo)'}
                   className={cn(
@@ -131,7 +136,7 @@ export const CanvasPicker: React.FC<CanvasPickerProps> = ({ open, value, onSelec
                     <button
                       key={entry.id}
                       type="button"
-                      onClick={() => { onSelect(entry.id); onClose(); }}
+                      onClick={() => { onSelect(entry.id, entry); onClose(); }}
                       aria-pressed={selected}
                       className={cn(
                         aspectClass,

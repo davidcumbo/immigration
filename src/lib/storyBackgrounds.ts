@@ -132,6 +132,28 @@ export function wrapLines(
 }
 
 /**
+ * Fills a canvas with a preset. Shared with the story composer's export, which paints the same
+ * dark default under a story's text when the author chose no photo background.
+ */
+export function paintStoryGradient(
+  context: CanvasRenderingContext2D, background: StoryBackground, width: number, height: number
+) {
+  // CSS angles measure clockwise from "to top"; canvas gradients take two points. Convert
+  // so the painted direction matches the preview exactly.
+  const radians = ((background.angle - 90) * Math.PI) / 180;
+  const half = Math.max(width, height);
+  const cx = width / 2;
+  const cy = height / 2;
+  const gradient = context.createLinearGradient(
+    cx - Math.cos(radians) * half / 2, cy - Math.sin(radians) * half / 2,
+    cx + Math.cos(radians) * half / 2, cy + Math.sin(radians) * half / 2
+  );
+  for (const stop of background.stops) gradient.addColorStop(stop.offset, stop.color);
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, width, height);
+}
+
+/**
  * Paints a text story into a 9:16 canvas and returns it as an image blob.
  *
  * This is what fills `media_url`. Every surface that shows a story as a thumbnail — the
@@ -159,19 +181,9 @@ export async function renderStoryTextToBlob(
     const context = canvas.getContext('2d');
     if (!context) return null;
 
-    // CSS angles measure clockwise from "to top"; canvas gradients take two points. Convert
-    // so the painted direction matches the preview exactly.
-    const radians = ((background.angle - 90) * Math.PI) / 180;
-    const half = Math.max(width, height);
+    paintStoryGradient(context, background, width, height);
     const cx = width / 2;
     const cy = height / 2;
-    const gradient = context.createLinearGradient(
-      cx - Math.cos(radians) * half / 2, cy - Math.sin(radians) * half / 2,
-      cx + Math.cos(radians) * half / 2, cy + Math.sin(radians) * half / 2
-    );
-    for (const stop of background.stops) gradient.addColorStop(stop.offset, stop.color);
-    context.fillStyle = gradient;
-    context.fillRect(0, 0, width, height);
 
     const trimmed = text.trim();
     if (trimmed) {

@@ -1,0 +1,651 @@
+/* The story composer — Instagram's story editor, measured from the owner's reference
+   (iPhone screenshot, 1125×2436 @3x = 375×812pt, 2026-10-02). The numbers, in CSS px:
+   - the story is a 9:16 card the full width of the phone, starting right under the status
+     bar, corners 21px (63 device px);
+   - over it: a close disc top-left and a column of tool discs top-right, both 12px in from the
+     card's corner; discs 44px, 52px apart, black at ~46% over a heavily blurred photo
+     (measured: inside 97 over a wall at 179, flat — no texture shows through), no border;
+   - the caption, "Adiciona uma legenda…", bold white on the photo, 20px in, ~16px up;
+   - under the card, 14px below it, one row 44px tall: a dark pill (#2E2F2F measured; the
+     platform's #272729 here) with the author's avatar and "Your story", and a round send
+     button. Ours is the platform blue with a black arrow (AGENTS.md: black on the blue).
+   The composer is portalled to <body> and is always dark, like the story viewer: it is a
+   full-screen immersive editor, not a dialog (only its "discard?" prompt is the liquid card).
+   Unlayered, like surface.css — no Tailwind utility on these elements sets a property this
+   file sets (the layering trap). */
+
+.story-ed {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  overflow: hidden;
+  color: #ffffff;
+  background: #000000;
+  font-family: var(--font-sans);
+  -webkit-user-select: none;
+  user-select: none;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  /* Measured by useStoryLayout: the card starts below the status bar and the send row stays
+     clear of the home indicator. */
+  padding-top: max(env(safe-area-inset-top), 8px);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+/* Installed as an app, the page runs under the status bar — and a phone without a notch can
+   report a 0 inset there (the viewer's same floor, StoryLightbox.tsx). */
+@media (display-mode: standalone) {
+  .story-ed { padding-top: max(env(safe-area-inset-top), 1.75rem); }
+}
+@media (min-width: 768px) {
+  .story-ed {
+    padding: 24px;
+    background: rgba(0, 0, 0, 0.88);
+  }
+}
+
+.story-ed-frame {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 21px;
+  background: #1a1a1b;
+  isolation: isolate;
+}
+.story-ed-fill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.story-ed-fill--cover { object-fit: cover; }
+.story-ed-fill--contain { object-fit: contain; background: #000000; }
+.story-ed-fill--fade { opacity: 0; transition: opacity 180ms ease-out; }
+.story-ed-fill--fade[data-loaded="true"] { opacity: 1; }
+/* The Canvas library's build-time scrim — the export paints the same gradient. */
+.story-ed-canvas-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.55) 100%);
+}
+/* Editor-only: lets the white caption read on a bright photo. Not painted into the story. */
+.story-ed-caption-scrim {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 26%;
+  pointer-events: none;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.34), rgba(0, 0, 0, 0));
+}
+
+/* ── discs: the reference's dark glass buttons ──────────────────────────────────────────── */
+.story-ed {
+  --story-disc: 44px;
+  --story-inset: 12px;
+}
+.story-ed[data-compact="true"] {
+  --story-disc: 38px;
+  --story-inset: 10px;
+}
+.story-ed-disc {
+  display: grid;
+  place-items: center;
+  width: var(--story-disc);
+  height: var(--story-disc);
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: #ffffff;
+  background: rgba(0, 0, 0, 0.46);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  backdrop-filter: blur(20px) saturate(1.2);
+  cursor: pointer;
+  transition: transform 150ms, opacity 150ms, background-color 150ms;
+}
+.story-ed-disc:not(:disabled):active { transform: scale(0.92); }
+@media (hover: hover) {
+  .story-ed-disc:not(:disabled):hover { background: rgba(0, 0, 0, 0.6); }
+}
+.story-ed-disc:disabled { opacity: 0.4; cursor: default; }
+.story-ed-disc[aria-pressed="true"] { color: #000000; background: #1d9bf0; }
+.story-ed :is(button, label, [role="button"], [role="slider"]):focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+.story-ed-disc input[type="file"] { display: none; }
+/* "Aa" is a word on the reference's disc, not an icon. */
+.story-ed-aa {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+/* The chrome that sits on the photo — it steps aside while a block is being dragged, as on
+   Instagram, so the author sees the whole story and the bin. */
+.story-ed-chrome { transition: opacity 160ms; }
+.story-ed[data-dragging="true"] .story-ed-chrome,
+.story-ed[data-editing="true"] .story-ed-chrome {
+  opacity: 0;
+  pointer-events: none;
+}
+.story-ed-close {
+  position: absolute;
+  top: var(--story-inset);
+  left: var(--story-inset);
+  z-index: 6;
+}
+.story-ed-tools {
+  position: absolute;
+  top: var(--story-inset);
+  right: var(--story-inset);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ── text blocks on the frame ───────────────────────────────────────────────────────────── */
+.story-ed-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  touch-action: none;
+}
+.story-ed-block {
+  position: absolute;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  transition: opacity 120ms;
+}
+.story-ed-block:active { cursor: grabbing; }
+.story-ed-block[data-hidden="true"] { opacity: 0; pointer-events: none; }
+.story-ed-guide {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  background: #1d9bf0;
+}
+.story-ed-guide--x { top: 0; bottom: 0; left: 50%; width: 1px; margin-left: -0.5px; }
+.story-ed-guide--y { left: 0; right: 0; top: 50%; height: 1px; margin-top: -0.5px; }
+.story-ed-trash {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-left: -26px;
+  border-radius: 999px;
+  color: #ffffff;
+  background: rgba(0, 0, 0, 0.46);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+  transition: transform 150ms, background-color 150ms;
+}
+.story-ed-trash[data-active="true"] {
+  transform: scale(1.22);
+  color: #000000;
+  background: #ffffff;
+}
+.story-ed-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 0 12%;
+  pointer-events: none;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* ── caption ─────────────────────────────────────────────────────────────────────────────── */
+.story-ed-caption {
+  position: absolute;
+  z-index: 7;
+  display: block;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  resize: none;
+  overflow-y: auto;
+  scrollbar-width: none;
+  /* index.css paints every field `var(--color-input) !important`: the variable is the one
+     thing that rule leaves us. */
+  --color-input: transparent;
+  background: transparent;
+  color: #ffffff;
+  caret-color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 21px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.story-ed-caption::-webkit-scrollbar { display: none; }
+.story-ed-caption::placeholder { color: #ffffff; opacity: 1; }
+/* Typing a caption with the keyboard up: the field rides above the keyboard on a dark band,
+   the rest of the editor dimmed behind it. */
+.story-ed-caption[data-lifted="true"] {
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: #272729;
+  text-shadow: none;
+}
+.story-ed-caption[data-lifted="true"]::placeholder { color: #818384; }
+.story-ed-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+/* ── the send row ───────────────────────────────────────────────────────────────────────── */
+.story-ed-bar {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  height: 44px;
+  padding: 0 10px;
+  box-sizing: border-box;
+}
+.story-ed-pill {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  padding: 0 20px 0 14px;
+  border: 0;
+  border-radius: 999px;
+  color: #ffffff;
+  background: #272729;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: opacity 150ms, transform 150ms, background-color 150ms;
+}
+@media (hover: hover) {
+  .story-ed-pill:not(:disabled):hover { background: #333336; }
+}
+.story-ed-pill:not(:disabled):active { transform: scale(0.98); }
+.story-ed-pill:disabled { cursor: default; }
+.story-ed-pill[data-idle="true"] { opacity: 0.45; }
+.story-ed-pill-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.story-ed-avatar {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1.5px #ffffff;
+}
+.story-ed-send {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: #000000;
+  background: #1d9bf0;
+  cursor: pointer;
+  transition: opacity 150ms, transform 150ms, background-color 150ms;
+}
+@media (hover: hover) {
+  .story-ed-send:not(:disabled):hover { background: #1a8cd8; }
+}
+.story-ed-send:not(:disabled):active { transform: scale(0.92); }
+.story-ed-send:disabled { opacity: 0.35; cursor: default; }
+.story-ed-send[data-busy="true"] { opacity: 1; }
+.story-ed-progress {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 8;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.2);
+}
+.story-ed-progress > span {
+  display: block;
+  height: 100%;
+  background: #1d9bf0;
+  transition: width 300ms;
+}
+
+/* ── start: what kind of story ───────────────────────────────────────────────────────────── */
+.story-ed-start {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 64px 24px 24px;
+  text-align: center;
+}
+.story-ed-start-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #ffffff;
+}
+.story-ed-start-hint {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #d7dadc;
+}
+.story-ed-start-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 270px;
+}
+.story-ed-choice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 46px;
+  margin: 0;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  color: #ffffff;
+  background: #272729;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 150ms, background-color 150ms;
+}
+.story-ed-choice input[type="file"] { display: none; }
+.story-ed-choice:active { transform: scale(0.98); }
+@media (hover: hover) {
+  .story-ed-choice:hover { background: #333336; }
+}
+/* Black and bold on the blue (AGENTS.md). */
+.story-ed-choice--primary { color: #000000; background: #1d9bf0; font-weight: 800; }
+@media (hover: hover) {
+  .story-ed-choice--primary:hover { background: #1a8cd8; }
+}
+
+/* ── poll ────────────────────────────────────────────────────────────────────────────────── */
+.story-ed-poll {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: calc(var(--story-disc) + 2 * var(--story-inset)) 14px 20px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* ── a message on the story (an upload that failed, a file refused) ─────────────────────── */
+.story-ed-banner {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 76px;
+  z-index: 8;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  color: #ffffff;
+  background: rgba(0, 0, 0, 0.78);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+.story-ed-banner p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.story-ed-banner button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: -2px -2px 0 0;
+  padding: 0;
+  border: 0;
+  color: #d7dadc;
+  background: none;
+  cursor: pointer;
+}
+
+/* ── typing a block ──────────────────────────────────────────────────────────────────────── */
+.story-ed-textedit {
+  position: absolute;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms;
+}
+.story-ed-textedit[data-open="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.story-ed-textedit-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  background: rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms;
+}
+.story-ed-textedit-dim[data-open="true"] { opacity: 1; pointer-events: auto; }
+.story-ed-textedit-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+  height: 60px;
+  padding: 0 12px;
+}
+.story-ed-textedit-tools { display: flex; gap: 10px; }
+.story-ed-done {
+  height: 40px;
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  color: #ffffff;
+  background: none;
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+/* The style button shows the style it is on: a filled, a half-filled or a bare "A". */
+.story-ed-style-mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 22px;
+  border-radius: 5px;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+}
+.story-ed-style-mark[data-style="box"] { color: #000000; background: #ffffff; }
+.story-ed-style-mark[data-style="soft"] { color: #ffffff; background: rgba(255, 255, 255, 0.35); }
+.story-ed-style-mark[data-style="plain"] { color: #ffffff; box-shadow: inset 0 0 0 1.5px #ffffff; }
+.story-ed-textedit-middle {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.story-ed-textedit-middle::-webkit-scrollbar { display: none; }
+.story-ed-textedit-block {
+  position: relative;
+  margin: auto;
+  flex-shrink: 0;
+}
+.story-ed-textedit-boxes {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.story-ed-textedit-mirror {
+  visibility: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.story-ed-textedit-input {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  --color-input: transparent;
+  background: transparent;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.story-ed-textedit-input::placeholder { color: currentColor; opacity: 0.55; }
+/* Instagram's size slider: a tapered track down the left edge, its knob the size. */
+.story-ed-size {
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  z-index: 2;
+  width: 36px;
+  height: min(220px, 62%);
+  transform: translateY(-50%);
+  touch-action: none;
+  cursor: ns-resize;
+}
+.story-ed-size::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  margin-left: -5px;
+  /* A wedge: wide at the top (big), a point at the bottom (small). */
+  background: rgba(255, 255, 255, 0.55);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.story-ed-size-knob {
+  position: absolute;
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+.story-ed-colors {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-shrink: 0;
+  height: 60px;
+  padding: 0 12px;
+}
+.story-ed-color {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px #ffffff;
+  cursor: pointer;
+  transition: transform 150ms;
+}
+.story-ed-color[aria-pressed="true"] {
+  transform: scale(1.22);
+  box-shadow: 0 0 0 2px #000000, 0 0 0 4px #ffffff;
+}
+
+/* ── discard prompt (the platform's liquid card) ─────────────────────────────────────────── */
+.story-ed-confirm {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.7);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.story-ed-confirm .ui-card { width: 100%; max-width: 340px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .story-ed *, .story-ed *::before { transition: none !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .story-ed-disc, .story-ed-trash, .story-ed-banner {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(28, 28, 30, 0.94);
+  }
+}

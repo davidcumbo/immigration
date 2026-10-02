@@ -54,7 +54,8 @@ describe('platform responsive form contract', () => {
   it('keeps the Turismo cancel action icon-only, with its accessible name', () => {
     const composer = readSource('src/components/StoryComposer.tsx');
     expect(composer).toContain("aria-label={t('cancel')}");
-    expect(composer).toContain('className="ui-control ui-control--liquid"');
+    // The story editor's close is Instagram's disc on the photo (owner's reference, 2026-10-02).
+    expect(composer).toContain('className="story-ed-disc story-ed-close story-ed-chrome"');
     expect(composer).not.toContain('<span className="hidden sm:inline">{t(\'cancel\')}</span>');
   });
 });

@@ -1,21 +1,31 @@
 /**
- * Paints a Canvas photo background + text into a 9:16 canvas and returns it as an image
- * blob — the photo-background sibling of storyBackgrounds.ts's renderStoryTextToBlob.
+ * Paints a composed story — a background plus the author's text blocks — into a 9:16 image
+ * blob. This is what the story composer uploads whenever the author wrote on the story.
  *
- * Kept as a separate module rather than folded into storyBackgrounds.ts: that file is
- * deliberately gradient-only now (the permanent legacy-compatibility layer for stories
- * published before the Canvas photo library existed — see its own header comment and
- * isLegacyStoryGradientId). This module reuses its text-layout primitives (wrapLines,
- * storyTextScale, STORY_FONT_STACK) so a caption lays out pixel-identically either way,
- * without duplicating that logic.
+ * Three backgrounds, matching what the composer can show behind the text:
+ *   photo    — the author's own picture (an object URL), `cover`-fitted exactly as the editor
+ *              frame and the viewers show it;
+ *   canvas   — a photo from the static Canvas library, with its build-time scrim;
+ *   gradient — a legacy preset (storyBackgrounds.ts), the "clean" choice in the picker.
+ *
+ * The text itself is drawn by storyOverlay.ts — the same code that draws it on the editor's
+ * frame — so the posted picture is what the author saw. Kept apart from storyBackgrounds.ts,
+ * which stays the permanent compatibility layer for gradient-only text stories.
  */
 import { resolveCanvasUrl } from './catalog';
-import { wrapLines, storyTextScale, STORY_FONT_STACK } from '../storyBackgrounds';
+import { paintStoryGradient, type StoryBackground } from '../storyBackgrounds';
+import { paintStoryTextOverlays, type StoryTextOverlay } from '../storyOverlay';
 import type { CanvasBackground } from './types';
+
+export type StoryCompositionBackground =
+  | { kind: 'photo'; src: string }
+  | { kind: 'canvas'; entry: CanvasBackground }
+  | { kind: 'gradient'; background: StoryBackground };
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    img.decoding = 'async';
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error(`failed to load ${src}`));
     img.src = src;
@@ -24,72 +34,56 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 
 /** `cover`-fits `img` into the canvas: fills the frame, cropping the longer side. */
 function drawCover(context: CanvasRenderingContext2D, img: HTMLImageElement, width: number, height: number) {
-  const scale = Math.max(width / img.width, height / img.height);
-  const drawWidth = img.width * scale;
-  const drawHeight = img.height * scale;
-  const dx = (width - drawWidth) / 2;
-  const dy = (height - drawHeight) / 2;
-  context.drawImage(img, dx, dy, drawWidth, drawHeight);
+  const scale = Math.max(width / img.naturalWidth, height / img.naturalHeight);
+  const drawWidth = img.naturalWidth * scale;
+  const drawHeight = img.naturalHeight * scale;
+  context.drawImage(img, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
 }
 
-export async function renderStoryPhotoTextToBlob(
-  text: string,
-  entry: CanvasBackground,
+/**
+ * The Canvas library's scrim, for photos the build flagged as neither clearly dark nor clearly
+ * bright (see textThemeFromLuminance in scripts/canvas/lib.mjs). The editor draws the same
+ * gradient in CSS: transparent at 55% of the height, 55% black at the bottom.
+ */
+function paintCanvasScrim(context: CanvasRenderingContext2D, width: number, height: number) {
+  const gradient = context.createLinearGradient(0, height * 0.55, 0, height);
+  gradient.addColorStop(0, 'rgba(0,0,0,0)');
+  gradient.addColorStop(1, 'rgba(0,0,0,0.55)');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, width, height);
+}
+
+export async function renderStoryCompositionToBlob(
+  background: StoryCompositionBackground,
+  overlays: StoryTextOverlay[],
   options: { width?: number; quality?: number } = {}
 ): Promise<Blob | null> {
   const { width = 1080, quality = 0.9 } = options;
   const height = Math.round((width * 16) / 9);
 
   try {
-    const img = await loadImage(resolveCanvasUrl(entry, 'preview'));
-
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const context = canvas.getContext('2d');
     if (!context) return null;
 
-    drawCover(context, img, width, height);
+    // Black under everything: a photo that fails to cover (a 0×0 decode) never posts as
+    // transparent pixels, which JPEG would turn into an arbitrary colour.
+    context.fillStyle = '#000000';
+    context.fillRect(0, 0, width, height);
 
-    // A subtle scrim only where the build-time luminance analysis flagged the photo as
-    // not confidently dark or bright either way — see textThemeFromLuminance in
-    // scripts/canvas/lib.mjs. Most photos get none: the library stays visually premium.
-    if (entry.overlay === 'subtle-dark') {
-      const gradient = context.createLinearGradient(0, height * 0.55, 0, height);
-      gradient.addColorStop(0, 'rgba(0,0,0,0)');
-      gradient.addColorStop(1, 'rgba(0,0,0,0.55)');
-      context.fillStyle = gradient;
-      context.fillRect(0, 0, width, height);
+    if (background.kind === 'photo') {
+      drawCover(context, await loadImage(background.src), width, height);
+    } else if (background.kind === 'canvas') {
+      // `full`, not `preview`: the export is 1080px wide and preview tops out at 960.
+      drawCover(context, await loadImage(resolveCanvasUrl(background.entry, 'full')), width, height);
+      if (background.entry.overlay === 'subtle-dark') paintCanvasScrim(context, width, height);
+    } else {
+      paintStoryGradient(context, background.background, width, height);
     }
 
-    const trimmed = text.trim();
-    if (trimmed) {
-      const maxWidth = width * 0.82;
-      let fontSize = Math.round(width * storyTextScale(trimmed));
-      context.textAlign = 'center';
-      context.textBaseline = 'middle';
-      // entry.textTheme "light" means the photo is dark -> light (white) text reads best.
-      context.fillStyle = entry.textTheme === 'light' ? '#FFFFFF' : '#111111';
-      context.shadowColor = entry.textTheme === 'light' ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.55)';
-      context.shadowBlur = width * 0.01;
-
-      let lines: string[] = [];
-      for (let attempt = 0; attempt < 12; attempt++) {
-        context.font = STORY_FONT_STACK.replace('{size}', String(fontSize));
-        lines = wrapLines(context, trimmed, maxWidth);
-        if (lines.length * fontSize * 1.28 <= height * 0.78) break;
-        fontSize = Math.round(fontSize * 0.88);
-      }
-
-      const cx = width / 2;
-      const cy = height / 2;
-      const lineHeight = fontSize * 1.28;
-      const startY = cy - ((lines.length - 1) * lineHeight) / 2;
-      lines.forEach((line, index) => {
-        context.fillText(line, cx, startY + index * lineHeight, maxWidth);
-      });
-      context.shadowBlur = 0;
-    }
+    paintStoryTextOverlays(context, overlays, width, height);
 
     const encode = (type: string): Promise<Blob | null> =>
       new Promise((resolve) => {
@@ -100,10 +94,12 @@ export async function renderStoryPhotoTextToBlob(
         }
       });
 
+    // Safari ignores a WebP request and hands back PNG — check the type, never assume it.
     const webp = await encode('image/webp');
     if (webp && webp.type === 'image/webp') return webp;
     return await encode('image/jpeg');
-  } catch {
+  } catch (err) {
+    console.error('renderStoryCompositionToBlob failed', err);
     return null;
   }
 }

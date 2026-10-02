@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'motion/react';
-import { AlertCircle, BarChart3, Camera, Loader2, Plus, Type, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, BarChart3, ImagePlus, Loader2, Type, Volume2, VolumeX, Wallpaper, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { captureStoryPosition } from '../lib/turismoStoriesClient';
@@ -16,15 +17,30 @@ import {
   DEFAULT_STORY_BACKGROUND,
   STORY_TEXT_MAX_LENGTH,
   renderStoryTextToBlob,
-  storyTextScale,
+  storyBackgroundCss,
 } from '../lib/storyBackgrounds';
-import { renderStoryPhotoTextToBlob } from '../lib/canvas/renderStoryCanvas';
-import { resolveVariantUrls } from '../lib/canvas/catalog';
+import {
+  STORY_TEXT_OVERLAY_MAX_COUNT,
+  clampStoryTextOverlay,
+  createStoryTextOverlay,
+  hasStoryText,
+  type StoryTextOverlay,
+} from '../lib/storyOverlay';
+import { renderStoryCompositionToBlob, type StoryCompositionBackground } from '../lib/canvas/renderStoryCanvas';
+import { resolveCanvasEntry, resolveVariantUrls } from '../lib/canvas/catalog';
+import type { CanvasVariant } from '../lib/canvas/types';
+import { getSlidePalette, DEFAULT_SLIDE_COLOR } from '../lib/slideThemes';
 import { useCanvasEntry, useCanvasManifest } from '../hooks/useCanvasCatalog';
 import { CanvasPicker } from './canvas/CanvasPicker';
 import { PollComposer } from './PollComposer';
 import { PollDraft, createEmptyPollDraft, isPollDraftValid, toCreatePollParams } from '../lib/pollDraft';
 import { useLanguage } from '../lib/LanguageContext';
+import { useAuth } from '../lib/AuthContext';
+import { Avatar } from './Avatar';
+import { StoryTextLayer } from './story/StoryTextLayer';
+import { StoryTextEditor, type StoryEditorBox } from './story/StoryTextEditor';
+import { STORY_BAR_GAP, STORY_BAR_HEIGHT, useStoryLayout } from './story/useStoryLayout';
+import './story/storyEditor.css';
 
 interface StoryComposerProps {
   open: boolean;
@@ -34,96 +50,144 @@ interface StoryComposerProps {
   /** Fires after the story is stored, before the composer closes itself. */
   onPosted?: () => void;
   /**
-   * OPTIONAL extra reporting on top of the composer's own inline message — /turismo passes
-   * its themed alert. It is not how the user finds out something went wrong: the composer
-   * always shows the reason itself.
-   *
-   * It used to be the only channel, and two of the three mount sites (Feed.tsx,
-   * StoriesCoverflow.tsx) never passed one — so a failed video upload printed to the console
-   * and showed the user nothing at all. An optional callback is the wrong place for the only
-   * copy of an error message.
+   * OPTIONAL extra reporting on top of the composer's own message — /turismo passes its themed
+   * alert. It is not how the user finds out something went wrong: the composer always shows the
+   * reason itself (two of the mount sites never passed one, and a failed video upload once
+   * reached nobody but the console).
    */
   onError?: (message: string) => void;
 }
 
+type Mode = 'start' | 'photo' | 'video' | 'canvas' | 'poll';
+
 /**
- * "Post on Turismo" — the story composer.
+ * The background of a Canvas story. `auto` follows the library's first popular photo once the
+ * manifest loads; `photo` is one the author picked (its thumbnail rides along so it shows the
+ * instant it is tapped); `plain` is the picker's "clean" choice, the default dark gradient.
+ */
+type CanvasChoice =
+  | { kind: 'auto' }
+  | { kind: 'photo'; id: string; thumb: CanvasVariant | null }
+  | { kind: 'plain' };
+
+type PublishInput =
+  | { kind: 'photo'; file: File; src: string; caption: string; overlays: StoryTextOverlay[] }
+  | { kind: 'video'; file: File; caption: string }
+  | { kind: 'canvas'; canvasId: string | null; caption: string; overlays: StoryTextOverlay[] }
+  | { kind: 'poll'; draft: PollDraft };
+
+const CAPTION_LINE = 21;
+const CAPTION_IDLE_LINES = 3;
+
+function pollHasContent(draft: PollDraft): boolean {
+  return Boolean(draft.question.trim() || draft.options.some((option) => option.trim()));
+}
+
+/**
+ * "Post a story" — Instagram's story editor (the owner's reference screenshot, 2026-10-02).
  *
- * Handles both kinds of story, and the two paths are deliberately different:
+ * The story is a 9:16 card with a close disc top-left and the tools top-right; the caption is
+ * typed on the card's foot; under it, "Your story" and the blue send button. The photo, the
+ * video or the Canvas background is on the card the moment it is chosen, and the author writes
+ * ON it with the "Aa" tool (story/StoryTextEditor + story/StoryTextLayer).
  *
- *   PHOTO — cropped 9:16, straight through /api/upload to R2, then one INSERT into
- *           `turismo_posts`. Unchanged, except that it now writes to the `stories/` prefix
- *           so the R2 lifecycle rule can expire it (see docs/story-media-lifecycle.md).
- *   VIDEO — the Shorts pipeline: a resumable multipart upload, the Worker probing the bytes
- *           that actually landed, then a separate publish step. Never cropped — a video is
- *           not sent to a canvas; it is letterboxed at render time instead.
+ * What is stored, per kind — every surface outside the two viewers only ever shows `media_url`
+ * as a picture, and that invariant is kept:
+ *   PHOTO, no text  — the file as picked, straight to R2's `stories/` prefix (unchanged).
+ *   PHOTO with text — the photo and the text painted into one 1080×1920 image (what Instagram
+ *                     posts too), so the text is in every thumbnail as well as the story.
+ *   CANVAS          — the same: the library photo (or the dark gradient) with the author's text,
+ *                     painted to one image and stored as an ordinary photo story.
+ *   VIDEO           — the Shorts pipeline (resumable upload, server-side probe, publish). The
+ *                     text tool is not offered: words cannot be painted into a video here.
+ *   POLL            — unchanged: a preview image plus the `polls` row the viewer draws from.
+ * The caption is `description`, which the viewer shows on the photo's foot like Instagram's.
  *
- * A video story is still a STORY: same reactions, same views, same map pin, same 48h
- * expiry, and no comments. The only thing the rest of the app has to know is that
- * `media_type` is 'video'; `media_url` still holds a poster image, so every surface that
- * just renders a thumbnail keeps working untouched.
+ * Portalled to <body> and always dark, like the story viewer it opens over: an immersive
+ * editor, not a dialog — only its "discard?" prompt is the platform's liquid card.
  */
 export function StoryComposer({ open, onClose, onPosted, onError, initialFile }: StoryComposerProps) {
   const { t } = useLanguage();
+  const { profile } = useAuth();
   const queryClient = useQueryClient();
-  const [media, setMedia] = useState<string | null>(null);
+
+  const [mode, setMode] = useState<Mode>('start');
   const [file, setFile] = useState<File | null>(null);
-  const [isVideo, setIsVideo] = useState(false);
-  const [description, setDescription] = useState('');
+  const [mediaUrl, setMediaUrl] = useState<string | null>(null);
+  const [caption, setCaption] = useState('');
+  const [overlays, setOverlays] = useState<StoryTextOverlay[]>([]);
+  const [editing, setEditing] = useState<StoryTextOverlay | null>(null);
+  const [canvasChoice, setCanvasChoice] = useState<CanvasChoice>({ kind: 'auto' });
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pollDraft, setPollDraft] = useState<PollDraft>(createEmptyPollDraft());
+  const [muted, setMuted] = useState(true);
+  const [dragging, setDragging] = useState(false);
+  const [captionFocused, setCaptionFocused] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // 'media' is the photo/video path; 'text' is a message on a coloured background; 'poll'
-  // is a question with options. Chosen from the empty state and never switched under a
-  // selected file.
-  const [mode, setMode] = useState<'media' | 'text' | 'poll'>('media');
-  const [text, setText] = useState('');
-  // null = not chosen yet; auto-defaults to the catalog's first "popular" photo once it
-  // loads (see the effect below). Falls back to the legacy flat-colour default if the
-  // Canvas catalog never resolves (offline, etc.) — the composer never looks broken.
-  const [canvasBackgroundId, setCanvasBackgroundId] = useState<string | null>(null);
-  const [showCanvasPicker, setShowCanvasPicker] = useState(false);
-  const { data: manifest } = useCanvasManifest();
-  const { data: canvasEntry } = useCanvasEntry(canvasBackgroundId);
-  useEffect(() => {
-    if (mode === 'text' && canvasBackgroundId === null && manifest?.popular?.length) {
-      setCanvasBackgroundId(manifest.popular[0].id);
-    }
-  }, [mode, canvasBackgroundId, manifest]);
-  const [pollDraft, setPollDraft] = useState<PollDraft>(createEmptyPollDraft());
+  const [loadedFullId, setLoadedFullId] = useState<string | null>(null);
 
-  /** Shows the reason in the composer AND hands it to the optional callback. */
+  const rootRef = useRef<HTMLDivElement>(null);
+  const textInputRef = useRef<HTMLTextAreaElement>(null);
+  const captionRef = useRef<HTMLTextAreaElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  // The colour, style, alignment and size the author last used — a new block starts from them,
+  // as on Instagram.
+  const lastLook = useRef<Pick<StoryTextOverlay, 'colorId' | 'style' | 'align' | 'size'> | null>(null);
+  // One key per composed story, so a retry after a dropped connection resumes the same upload
+  // session instead of starting a second one (and a second R2 object).
+  const idempotencyKey = useRef<string>(crypto.randomUUID());
+  // Object URLs, not data: URLs — a phone photo read through FileReader is base64'd into memory
+  // and arrives seconds later; an object URL shows the picture immediately.
+  const objectUrl = useRef<string | null>(null);
+
+  const layout = useStoryLayout(rootRef, open);
+  const { data: manifest } = useCanvasManifest();
+
+  const canvasId = canvasChoice.kind === 'photo'
+    ? canvasChoice.id
+    : canvasChoice.kind === 'auto'
+      ? manifest?.popular?.[0]?.id ?? null
+      : null;
+  const canvasThumb = canvasChoice.kind === 'photo'
+    ? canvasChoice.thumb ?? manifest?.popular?.find((entry) => entry.id === canvasChoice.id)?.thumb ?? null
+    : canvasChoice.kind === 'auto'
+      ? manifest?.popular?.[0]?.thumb ?? null
+      : null;
+  const { data: canvasEntry } = useCanvasEntry(mode === 'canvas' ? canvasId : null);
+
+  const releaseObjectUrl = () => {
+    if (objectUrl.current) {
+      URL.revokeObjectURL(objectUrl.current);
+      objectUrl.current = null;
+    }
+  };
+  useEffect(() => releaseObjectUrl, []);
+
+  /** Shows the reason on the story AND hands it to the optional callback. */
   const reportError = (message: string) => {
     setError(message);
     onError?.(message);
   };
 
-  // One key per composed story, so a retry after a dropped connection resumes the same
-  // upload session instead of starting a second one (and a second R2 object).
-  const idempotencyKey = useRef<string>(crypto.randomUUID());
-
-  // Object URLs are used for the video preview because a 30 MB clip read through
-  // FileReader as a data: URL would be base64'd into memory for no reason.
-  const previewUrl = useRef<string | null>(null);
-  const releasePreview = () => {
-    if (previewUrl.current) {
-      URL.revokeObjectURL(previewUrl.current);
-      previewUrl.current = null;
-    }
-  };
-  useEffect(() => releasePreview, []);
-
   const reset = () => {
-    releasePreview();
-    setMedia(null);
+    releaseObjectUrl();
+    setMode('start');
     setFile(null);
-    setIsVideo(false);
-    setDescription('');
+    setMediaUrl(null);
+    setCaption('');
+    setOverlays([]);
+    setEditing(null);
+    setCanvasChoice({ kind: 'auto' });
+    setPickerOpen(false);
+    setPollDraft(createEmptyPollDraft());
+    setMuted(true);
+    setDragging(false);
+    setCaptionFocused(false);
+    setConfirmDiscard(false);
     setProgress(null);
     setError(null);
-    setMode('media');
-    setText('');
-    setCanvasBackgroundId(null);
-    setPollDraft(createEmptyPollDraft());
     idempotencyKey.current = crypto.randomUUID();
   };
 
@@ -133,34 +197,23 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   };
 
   const uploadMutation = useMutation({
-    mutationFn: async (
-      input:
-        | { kind: 'media'; file: File; description: string; isVideo: boolean }
-        | { kind: 'text'; text: string }
-        | { kind: 'poll'; draft: PollDraft }
-    ) => {
+    mutationFn: async (input: PublishInput) => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Not authenticated');
 
-      // Tags the story so it can surface as an avatar pin on the HIMMIH map. Resolves to
-      // null when location is refused or unavailable — the story is still published, it
-      // just never appears on the map.
+      // Tags the story so it can surface as an avatar pin on the HIMMIH map. Resolves to null
+      // when location is refused or unavailable — the story is still published, just never on
+      // the map.
       const position = await captureStoryPosition();
+      const coordinates = { latitude: position?.latitude ?? null, longitude: position?.longitude ?? null };
 
       if (input.kind === 'poll') {
-        // Reuses the exact text-story trick: the question is rendered into the same 9:16
-        // canvas every thumbnail surface already knows how to display as a plain <img> —
-        // no new rendering code needed. The live, interactive voting UI only exists in the
-        // full-screen story viewer (StoryPoll), fetched separately from `polls`; this
-        // stored image is just a static preview.
+        // The question rendered into the same 9:16 picture every thumbnail surface already
+        // shows as a plain <img>; the live voting UI only exists in the viewer (StoryPoll).
         const rendered = await renderStoryTextToBlob(`\u{1F4CA} ${input.draft.question}`, DEFAULT_STORY_BACKGROUND);
         if (!rendered) throw new Error(t('storyTextRenderFailed'));
-
         const extension = rendered.type === 'image/webp' ? 'webp' : 'jpg';
-        const { url: publicUrl } = await uploadToR2('stories', rendered, {
-          filename: `story-poll.${extension}`,
-        });
-
+        const { url: publicUrl } = await uploadToR2('stories', rendered, { filename: `story-poll.${extension}` });
         const { data: storyRow, error: insertError } = await supabase
           .from('turismo_posts')
           .insert({
@@ -168,13 +221,11 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
             media_url: publicUrl,
             media_type: 'poll',
             description: input.draft.question.slice(0, STORY_TEXT_MAX_LENGTH),
-            latitude: position?.latitude ?? null,
-            longitude: position?.longitude ?? null,
+            ...coordinates,
           })
           .select('id')
           .single();
         if (insertError) throw insertError;
-
         const { error: pollError } = await supabase.rpc('create_poll', {
           // Genuinely null at the DB level (create_poll requires exactly one of
           // p_post_id/p_story_id) — the generated RPC type just doesn't know that.
@@ -186,73 +237,45 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
         return;
       }
 
-      if (input.kind === 'text') {
-        // The text story is painted into a 9:16 canvas and uploaded as an ordinary image,
-        // so `media_url` is a real picture and every thumbnail surface — the coverflow
-        // strip, the /turismo grid, the feed card, the map pin — renders it with no changes
-        // at all. The text and the background id are ALSO stored, and that is what the two
-        // full viewers (StoryText) draw from, so what a reader opens is crisp and
-        // selectable rather than a picture of words. Same arrangement video stories use
-        // for their poster.
-        //
-        // Prefer the resolved Canvas photo; if the catalog never resolved (offline, a
-        // transient fetch failure) fall back to the legacy flat-colour renderer rather
-        // than blocking the post — the composer already showed that same gradient as its
-        // placeholder while canvasEntry was loading, so this matches what was on screen.
-        const rendered = canvasEntry
-          ? await renderStoryPhotoTextToBlob(input.text, canvasEntry)
-          : await renderStoryTextToBlob(input.text, DEFAULT_STORY_BACKGROUND);
-        if (!rendered) throw new Error(t('storyTextRenderFailed'));
+      const description = input.caption.trim().slice(0, STORY_TEXT_MAX_LENGTH);
 
-        const extension = rendered.type === 'image/webp' ? 'webp' : 'jpg';
-        const { url: publicUrl } = await uploadToR2('stories', rendered, {
-          filename: `story-text.${extension}`,
-        });
-
-        const { error: insertError } = await supabase
-          .from('turismo_posts')
-          .insert({
-            user_id: user.id,
-            media_url: publicUrl,
-            description: input.text.slice(0, STORY_TEXT_MAX_LENGTH),
-            media_type: 'text',
-            background_id: canvasEntry ? canvasEntry.id : DEFAULT_STORY_BACKGROUND.id,
-            latitude: position?.latitude ?? null,
-            longitude: position?.longitude ?? null,
-          });
-        if (insertError) throw insertError;
-        return;
-      }
-
-      const { file, description, isVideo } = input;
-      if (isVideo) {
+      if (input.kind === 'video') {
         await publishStoryVideo({
-          file,
+          file: input.file,
           description,
-          latitude: position?.latitude ?? null,
-          longitude: position?.longitude ?? null,
+          ...coordinates,
           idempotencyKey: idempotencyKey.current,
           onProgress: setProgress,
         });
         return;
       }
 
-      // `stories`, not `publicity-screens`: story media is the only ephemeral thing in the
-      // bucket and needs its own prefix so the R2 lifecycle rule can expire it. Writing it
-      // alongside permanent publicity/journey uploads is what left every expired story's
-      // image in R2 forever. See docs/story-media-lifecycle.md.
-      const { url: publicUrl } = await uploadToR2('stories', file);
+      // `stories`, never `publicity-screens`: story media is the bucket's only ephemeral thing and
+      // needs its own prefix for the R2 lifecycle rule to expire it (docs/story-media-lifecycle.md).
+      let publicUrl: string;
+      if (input.kind === 'photo' && !hasStoryText(input.overlays)) {
+        publicUrl = (await uploadToR2('stories', input.file)).url;
+      } else {
+        let background: StoryCompositionBackground;
+        if (input.kind === 'photo') {
+          background = { kind: 'photo', src: input.src };
+        } else {
+          // The library photo at full size; if the catalog cannot be reached the story still
+          // posts, on the same dark gradient the editor showed while it was loading.
+          const entry = input.canvasId
+            ? (canvasEntry && canvasEntry.id === input.canvasId ? canvasEntry : await resolveCanvasEntry(input.canvasId).catch(() => null))
+            : null;
+          background = entry ? { kind: 'canvas', entry } : { kind: 'gradient', background: DEFAULT_STORY_BACKGROUND };
+        }
+        const rendered = await renderStoryCompositionToBlob(background, input.overlays);
+        if (!rendered) throw new Error(t('storyTextRenderFailed'));
+        const extension = rendered.type === 'image/webp' ? 'webp' : 'jpg';
+        publicUrl = (await uploadToR2('stories', rendered, { filename: `story.${extension}` })).url;
+      }
 
       const { error: insertError } = await supabase
         .from('turismo_posts')
-        .insert({
-          user_id: user.id,
-          media_url: publicUrl,
-          description,
-          latitude: position?.latitude ?? null,
-          longitude: position?.longitude ?? null,
-        });
-
+        .insert({ user_id: user.id, media_url: publicUrl, description, ...coordinates });
       if (insertError) throw insertError;
     },
     onSuccess: () => {
@@ -265,27 +288,18 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
     onError: (err) => {
       console.error('Error posting tourism story:', err);
       setProgress(null);
-      // A StoryUploadError already carries a specific reason straight from the server (too
-      // long, unsupported format, quota, poster refused). Replacing it with the generic
-      // message would throw away the only thing that tells the user what to do next.
+      // A StoryUploadError carries a specific reason straight from the server (too long,
+      // unsupported format, quota, poster refused) — the only thing that says what to do next.
       reportError(err instanceof StoryUploadError ? err.message : t('errorPostingTourismPhoto'));
     },
   });
-
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const picked = e.target.files?.[0];
-    e.target.value = '';
-    if (!picked) return;
-    acceptFile(picked);
-  };
+  const busy = uploadMutation.isPending;
 
   const acceptFile = (picked: File) => {
     setError(null);
-    // A different file is a different story. Without a fresh key, picking a second video
-    // after a failed attempt would RESUME the first one's upload session and publish the
-    // wrong video.
+    // A different file is a different story: without a fresh key, a second video picked after a
+    // failed attempt would RESUME the first one's upload session and publish the wrong video.
     idempotencyKey.current = crypto.randomUUID();
-
     const video = isVideoFile(picked);
     if (video) {
       if (!(STORY_VIDEO_FORMAT.acceptedMimeTypes as readonly string[]).includes(picked.type)) {
@@ -296,314 +310,532 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
         reportError(t('storyVideoTooLarge'));
         return;
       }
-      releasePreview();
-      previewUrl.current = URL.createObjectURL(picked);
-      setIsVideo(true);
-      setFile(picked);
-      setMedia(previewUrl.current);
-      return;
     }
-
-    // The photo is posted as-is — no crop step. The preview below is `object-cover` in a
-    // 9:16 frame, so a photo of any shape still reads as a normal story on screen; this
-    // just stopped forcing the user through a crop dialog to get there.
-    releasePreview();
-    setIsVideo(false);
+    releaseObjectUrl();
+    objectUrl.current = URL.createObjectURL(picked);
     setFile(picked);
-    const reader = new FileReader();
-    reader.onloadend = () => setMedia(reader.result as string);
-    reader.readAsDataURL(picked);
+    setMediaUrl(objectUrl.current);
+    setEditing(null);
+    if (video) {
+      // Words cannot be painted into a video, so a video story carries none.
+      setOverlays([]);
+      setMode('video');
+    } else {
+      // Text written on a Canvas background moves onto the photo with it.
+      setMode('photo');
+    }
+    setPollDraft(createEmptyPollDraft());
   };
 
-  // A file chosen BEFORE the composer opened (the story viewer's end-of-tray prompt picks
-  // the file first, then opens the composer already holding it) goes through exactly the
-  // same validation as one picked inside it.
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = event.target.files?.[0];
+    event.target.value = '';
+    if (picked) acceptFile(picked);
+  };
+
+  // A file chosen BEFORE the composer opened (the story viewer's end-of-tray prompt) goes
+  // through exactly the same validation as one picked inside it.
   useEffect(() => {
     if (open && initialFile) acceptFile(initialFile);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialFile]);
 
-  const busy = uploadMutation.isPending;
-  const percent = progress ? Math.round(progress.progress * 100) : 0;
+  useEffect(() => {
+    const video = videoRef.current;
+    if (video) video.muted = muted;
+  }, [muted, mediaUrl]);
 
-  return (
-    <>
-      <AnimatePresence>
+  /* ── text blocks ───────────────────────────────────────────────────────────────────────── */
+
+  const textAllowed = mode === 'photo' || mode === 'canvas';
+
+  /**
+   * Opens the editor on `draft`. The focus happens HERE, inside the tap that called it — iOS
+   * raises the keyboard only for a focus made during a user gesture, never from an effect.
+   */
+  const openEditor = (draft: StoryTextOverlay) => {
+    textInputRef.current?.focus({ preventScroll: true });
+    setEditing(draft);
+  };
+
+  const startNewText = () => {
+    if (!textAllowed || busy || overlays.length >= STORY_TEXT_OVERLAY_MAX_COUNT) return;
+    openEditor(createStoryTextOverlay(lastLook.current ?? {}));
+  };
+
+  const finishEditing = (lines: string[]) => {
+    const draft = editing;
+    setEditing(null);
+    if (!draft) return;
+    if (!draft.text.trim()) {
+      setOverlays((list) => list.filter((overlay) => overlay.id !== draft.id));
+      return;
+    }
+    const next = clampStoryTextOverlay({ ...draft, lines: lines.length ? lines : draft.text.split('\n') });
+    lastLook.current = { colorId: next.colorId, style: next.style, align: next.align, size: next.size };
+    setOverlays((list) => (list.some((overlay) => overlay.id === next.id)
+      ? list.map((overlay) => (overlay.id === next.id ? next : overlay))
+      : [...list, next]));
+  };
+
+  const updateOverlay = useCallback((next: StoryTextOverlay) => {
+    setOverlays((list) => list.map((overlay) => (overlay.id === next.id ? next : overlay)));
+  }, []);
+
+  const removeOverlay = useCallback((id: string) => {
+    setOverlays((list) => list.filter((overlay) => overlay.id !== id));
+  }, []);
+
+  /* ── closing ───────────────────────────────────────────────────────────────────────────── */
+
+  const dirty = Boolean(file)
+    || hasStoryText(overlays)
+    || Boolean(caption.trim())
+    || (mode === 'poll' && pollHasContent(pollDraft));
+
+  const requestClose = () => {
+    if (busy) return;
+    if (dirty) setConfirmDiscard(true);
+    else close();
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (pickerOpen) return; // the picker closes itself
+      if (confirmDiscard) { setConfirmDiscard(false); return; }
+      if (editing) return; // the editor's own field finishes on Escape
+      if (captionFocused) { captionRef.current?.blur(); return; }
+      requestClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  /* ── publishing ────────────────────────────────────────────────────────────────────────── */
+
+  const canPublish = !busy && (
+    mode === 'photo' || mode === 'video'
+      ? Boolean(file)
+      : mode === 'canvas'
+        ? hasStoryText(overlays)
+        : mode === 'poll'
+          ? isPollDraftValid(pollDraft)
+          : false
+  );
+
+  const publish = () => {
+    if (!canPublish) return;
+    setError(null);
+    if (mode === 'poll') uploadMutation.mutate({ kind: 'poll', draft: pollDraft });
+    else if (mode === 'canvas') uploadMutation.mutate({ kind: 'canvas', canvasId, caption, overlays });
+    else if (mode === 'video' && file) uploadMutation.mutate({ kind: 'video', file, caption });
+    else if (mode === 'photo' && file && mediaUrl) uploadMutation.mutate({ kind: 'photo', file, src: mediaUrl, caption, overlays });
+  };
+
+  /* ── caption auto-height ───────────────────────────────────────────────────────────────── */
+
+  const captionLifted = captionFocused && layout.keyboard;
+  useLayoutEffect(() => {
+    const field = captionRef.current;
+    if (!field) return;
+    const max = captionLifted ? 5 * CAPTION_LINE + 24 : CAPTION_IDLE_LINES * CAPTION_LINE;
+    field.style.height = 'auto';
+    field.style.height = `${Math.min(field.scrollHeight, max)}px`;
+  }, [caption, captionLifted, layout.frameW, mode]);
+
+  /* ── rendering ─────────────────────────────────────────────────────────────────────────── */
+
+  const { frameW, frameH, frameLeft, frameTop } = layout;
+  const captionAllowed = mode === 'photo' || mode === 'video' || mode === 'canvas';
+  // On a phone: the screen's width, from under the status bar down to the keyboard's edge.
+  const editorTop = Math.max(layout.visibleTop, frameTop);
+  const editorBox: StoryEditorBox = layout.isDesktop
+    ? { left: frameLeft, top: frameTop, width: frameW, height: frameH }
+    : {
+        left: 0,
+        top: editorTop,
+        width: layout.rootW,
+        height: Math.max(0, Math.min(layout.visibleTop + layout.visibleHeight, frameTop + frameH + STORY_BAR_GAP + STORY_BAR_HEIGHT) - editorTop),
+      };
+  const percent = progress ? Math.round(progress.progress * 100) : 0;
+  const pollPalette = getSlidePalette(DEFAULT_SLIDE_COLOR);
+
+  const pillLabel = busy
+    ? mode === 'video'
+      ? progress?.phase === 'finalizing' ? t('storyVideoProcessing') : `${t('storyVideoUploading')} ${percent}%`
+      : t('posting')
+    : t('storyYourStory') || 'A sua história';
+
+  const replaceMediaTool = (
+    <label
+      className="story-ed-disc"
+      aria-label={t('storyReplaceMedia') || t('selectPhotoOrVideo')}
+      title={t('storyReplaceMedia') || t('selectPhotoOrVideo')}
+      tabIndex={0}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          (event.currentTarget.querySelector('input') as HTMLInputElement | null)?.click();
+        }
+      }}
+    >
+      <ImagePlus size={22} strokeWidth={2} />
+      <input type="file" accept={STORY_VIDEO_FORMAT.acceptAttributeWithImages} onChange={handleFileSelect} disabled={busy} />
+    </label>
+  );
+
+  const renderBackground = () => {
+    if (mode === 'photo' && mediaUrl) {
+      // `cover`: the viewers show a photo story cover-fitted, and the text export paints it so.
+      return <img src={mediaUrl} alt={t('previewAlt')} className="story-ed-fill story-ed-fill--cover" draggable={false} />;
+    }
+    if (mode === 'video' && mediaUrl) {
+      // `contain`: a story video is never cropped, so a clip that is not 9:16 is letterboxed.
+      return (
+        <video
+          ref={videoRef}
+          src={mediaUrl}
+          className="story-ed-fill story-ed-fill--contain"
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="auto"
+        />
+      );
+    }
+    if (mode === 'canvas') {
+      if (canvasChoice.kind === 'plain' || (!canvasThumb && !canvasEntry)) {
+        return <div className="story-ed-fill" style={{ background: storyBackgroundCss(DEFAULT_STORY_BACKGROUND) }} />;
+      }
+      const thumb = canvasThumb ? resolveVariantUrls(canvasThumb) : null;
+      const full = canvasEntry && canvasEntry.id === canvasId ? resolveVariantUrls(canvasEntry.full) : null;
+      return (
+        <>
+          {/* The thumbnail the picker just showed is already cached: it fills the card the
+              instant a background is chosen, and the full-size photo fades in over it. */}
+          {thumb && (
+            <picture key={`thumb-${canvasId}`}>
+              <source srcSet={thumb.avif} type="image/avif" />
+              <img src={thumb.webp} alt="" className="story-ed-fill story-ed-fill--cover" draggable={false} />
+            </picture>
+          )}
+          {full && (
+            <picture key={`full-${canvasId}`}>
+              <source srcSet={full.avif} type="image/avif" />
+              <img
+                src={full.webp}
+                alt=""
+                decoding="async"
+                draggable={false}
+                className="story-ed-fill story-ed-fill--cover story-ed-fill--fade"
+                data-loaded={loadedFullId === canvasId ? 'true' : undefined}
+                onLoad={() => setLoadedFullId(canvasId)}
+              />
+            </picture>
+          )}
+          {canvasEntry?.overlay === 'subtle-dark' && <div className="story-ed-canvas-scrim" />}
+        </>
+      );
+    }
+    if (mode === 'poll') return <div className="story-ed-fill" style={{ background: pollPalette.background }} />;
+    return null;
+  };
+
+  const body = (
+    <AnimatePresence>
       {open && (
         <motion.div
+          key="story-composer"
+          ref={rootRef}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[100] flex items-end justify-center bg-black/85 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          transition={{ duration: 0.18 }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('postOnTurismo')}
+          className="story-ed"
+          data-compact={frameW > 0 && frameW < 320 ? 'true' : undefined}
+          data-dragging={dragging ? 'true' : undefined}
+          data-editing={editing ? 'true' : undefined}
+          onClick={(event) => event.stopPropagation()}
+          onPointerDown={(event) => {
+            // Desktop: a press on the dimmed page beside the card is a request to close.
+            if (layout.isDesktop && event.target === event.currentTarget) requestClose();
+          }}
         >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            role="dialog"
-            aria-modal="true"
-            aria-label={t('postOnTurismo')}
-            // The platform's liquid card (surface.css `ui-liquid-dialog`), a sheet on a phone.
-            className="ui-card ui-card--flush ui-liquid-dialog ui-liquid-dialog--sheet flex max-h-[100dvh] w-full max-w-md flex-col text-left sm:max-h-[calc(100dvh-2rem)]"
-          >
-            {/* The reference's bar in miniature: a round control left, the title, the action right. */}
-            <div className="grid min-h-[58px] shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border px-[14px] py-2.5">
-              <button
-                type="button"
-                onClick={close}
-                disabled={busy}
-                aria-label={t('cancel')}
-                title={t('cancel')}
-                className="ui-control ui-control--liquid"
+          {layout.ready && (
+            <>
+              <div
+                className="story-ed-frame"
+                style={{ left: frameLeft, top: frameTop, width: frameW, height: frameH }}
               >
-                <X size={18} />
-              </button>
-              <h3 className="ui-section-label min-w-0 truncate text-center">
-                {t('postOnTurismo')}
-              </h3>
-              <button
-                type="button"
-                onClick={() => {
-                  if (mode === 'poll') {
-                    if (isPollDraftValid(pollDraft)) uploadMutation.mutate({ kind: 'poll', draft: pollDraft });
-                    return;
-                  }
-                  if (mode === 'text') {
-                    if (text.trim()) uploadMutation.mutate({ kind: 'text', text });
-                    return;
-                  }
-                  if (file) uploadMutation.mutate({ kind: 'media', file, description, isVideo });
-                }}
-                disabled={(mode === 'poll' ? !isPollDraftValid(pollDraft) : mode === 'text' ? !text.trim() : !media) || busy}
-                className="ui-pill ui-pill--primary ui-pill--keep-label whitespace-nowrap disabled:opacity-30"
-              >
-                {busy && <Loader2 size={12} className="animate-spin" />}
-                <span>{t('postNow')}</span>
-              </button>
-            </div>
+                {renderBackground()}
+                {captionAllowed && <div className="story-ed-caption-scrim" />}
 
-            <div className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto p-[14px] pb-[max(14px,env(safe-area-inset-bottom))] text-foreground sm:p-5">
-              {/* The reason, in the composer itself. Shown whether or not a file is still
-                  selected, and it stays until the next attempt so it cannot be missed. */}
-              {error && (
-                <div
-                  role="alert"
-                  aria-live="assertive"
-                  className="flex items-start gap-2.5 rounded-sm border border-danger/30 bg-danger/10 p-3"
-                >
-                  <AlertCircle size={15} className="mt-0.5 shrink-0 text-danger" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold leading-snug text-foreground">{error}</p>
-                  </div>
-                  <button
-                    onClick={() => setError(null)}
-                    aria-label={t('close')}
-                    className="shrink-0 p-0.5 text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    <X size={13} />
-                  </button>
-                </div>
-              )}
-
-              {media ? (
-                <div className="space-y-4">
-                  <div className="w-full aspect-[3/4] rounded-sm overflow-hidden relative border border-border bg-black">
-                    {isVideo ? (
-                      // `contain`, not `cover`: a story video is never cropped, so a clip
-                      // that is not 9:16 is letterboxed rather than having its subject cut.
-                      <video
-                        src={media}
-                        className="absolute inset-0 w-full h-full object-contain"
-                        controls
-                        playsInline
-                        muted
-                        preload="metadata"
-                      />
-                    ) : (
-                      <img src={media} alt={t('previewAlt')} className="w-full h-full object-cover" />
-                    )}
-                    {!busy && (
-                      <button
-                        onClick={() => { releasePreview(); setMedia(null); setFile(null); setIsVideo(false); }}
-                        className="ui-control absolute top-3 right-3 backdrop-blur-md hover:text-foreground transition-colors"
-                      >
-                        <X size={14} />
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Video uploads are slow enough on mobile data that a spinner alone
-                      reads as a hang. Parts land one at a time, so real progress is
-                      available and worth showing. */}
-                  {busy && isVideo && (
-                    <div className="space-y-1.5">
-                      <div className="h-1 w-full overflow-hidden rounded-full bg-surface-2">
-                        <div
-                          className="h-full bg-accent transition-[width] duration-300"
-                          style={{ width: `${Math.max(4, percent)}%` }}
-                        />
-                      </div>
-                      <p className="text-xs font-semibold text-muted-foreground">
-                        {progress?.phase === 'finalizing' ? t('storyVideoProcessing') : `${t('storyVideoUploading')} ${percent}%`}
+                {mode === 'start' && (
+                  <div className="story-ed-start">
+                    <div>
+                      <p className="story-ed-start-title">{t('shareYourMoment')}</p>
+                      <p className="story-ed-start-hint">
+                        {t('photoVisible48h')}
+                        <br />
+                        {t('storyVideoHint')}
                       </p>
                     </div>
-                  )}
-
-                  <div className="space-y-1.5">
-                    <label className="ui-field-label ml-1">{t('whereIsThisPlace') || 'Onde é este lugar?'}</label>
-                    <textarea
-                      placeholder={t('whereIsThisPlace')}
-                      disabled={busy}
-                      className="w-full bg-surface rounded-[14px] p-3.5 text-[15px] text-foreground placeholder-muted-foreground/50 outline-accent/50 focus:border-accent/50 focus:ring-0 transition-all font-semibold min-h-[100px] resize-none disabled:opacity-60"
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                    />
+                    <div className="story-ed-start-actions">
+                      <label className="story-ed-choice story-ed-choice--primary">
+                        <ImagePlus size={18} strokeWidth={2.4} />
+                        <span>{t('selectPhotoOrVideo')}</span>
+                        <input type="file" accept={STORY_VIDEO_FORMAT.acceptAttributeWithImages} onChange={handleFileSelect} />
+                      </label>
+                      <button
+                        type="button"
+                        className="story-ed-choice"
+                        onClick={() => {
+                          setError(null);
+                          setMode('canvas');
+                          // Straight into typing, like Instagram's "Create": the keyboard comes up
+                          // with the first tap.
+                          openEditor(createStoryTextOverlay(lastLook.current ?? {}));
+                        }}
+                      >
+                        <Type size={18} strokeWidth={2.4} />
+                        <span>{t('storyWriteText')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="story-ed-choice"
+                        onClick={() => { setError(null); setMode('poll'); }}
+                      >
+                        <BarChart3 size={18} strokeWidth={2.4} />
+                        <span>{t('storyCreatePoll') || 'Criar sondagem'}</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ) : mode === 'text' ? (
-                <div className="space-y-4">
-                  {/* The frame the story is actually posted as. Typing happens directly on
-                      the Canvas photo — the textarea is transparent and sits over it — so
-                      the composer IS the preview rather than a form beside one. While the
-                      catalog is still resolving (or failed to load), the legacy flat-colour
-                      default fills the frame instead of a blank box — see the mutation's
-                      own fallback to the same default for what actually gets posted then. */}
+                )}
+
+                {mode === 'poll' && (
+                  <div className="story-ed-poll">
+                    <PollComposer draft={pollDraft} onDraftChange={setPollDraft} disabled={busy} />
+                  </div>
+                )}
+
+                {mode === 'canvas' && !hasStoryText(overlays) && !editing && (
+                  <div className="story-ed-hint" aria-hidden>{t('storyTapToType') || 'Toque para escrever'}</div>
+                )}
+
+                {textAllowed && (
+                  <StoryTextLayer
+                    overlays={overlays}
+                    frameW={frameW}
+                    frameH={frameH}
+                    hiddenId={editing?.id ?? null}
+                    onChange={updateOverlay}
+                    onRemove={removeOverlay}
+                    onEdit={(overlay) => { if (!busy) openEditor({ ...overlay }); }}
+                    onTapEmpty={mode === 'canvas' && !hasStoryText(overlays) ? startNewText : undefined}
+                    onDraggingChange={setDragging}
+                    labelFor={(overlay) => `${t('storyEditText') || 'Editar texto'}: ${overlay.text}`}
+                    trashLabel={t('storyDragToDelete') || 'Arraste para aqui para apagar'}
+                  />
+                )}
+
+                <button
+                  type="button"
+                  onClick={requestClose}
+                  disabled={busy}
+                  aria-label={t('cancel')}
+                  title={t('cancel')}
+                  className="story-ed-disc story-ed-close story-ed-chrome"
+                >
+                  <X size={26} strokeWidth={2} />
+                </button>
+
+                {mode !== 'start' && (
+                  <div className="story-ed-tools story-ed-chrome">
+                    {textAllowed && (
+                      <button
+                        type="button"
+                        className="story-ed-disc"
+                        onClick={startNewText}
+                        disabled={busy || overlays.length >= STORY_TEXT_OVERLAY_MAX_COUNT}
+                        aria-label={t('storyAddText') || 'Texto'}
+                        title={t('storyAddText') || 'Texto'}
+                      >
+                        <span className="story-ed-aa">Aa</span>
+                      </button>
+                    )}
+                    {mode === 'canvas' && (
+                      <button
+                        type="button"
+                        className="story-ed-disc"
+                        onClick={() => setPickerOpen(true)}
+                        disabled={busy}
+                        aria-label={t('storyTextBackground') || 'Fundo'}
+                        title={t('storyTextBackground') || 'Fundo'}
+                      >
+                        <Wallpaper size={22} strokeWidth={2} />
+                      </button>
+                    )}
+                    {mode === 'video' && (
+                      <button
+                        type="button"
+                        className="story-ed-disc"
+                        onClick={() => setMuted((value) => !value)}
+                        aria-label={muted ? t('unmute') : t('mute')}
+                        title={muted ? t('unmute') : t('mute')}
+                        aria-pressed={!muted}
+                      >
+                        {muted ? <VolumeX size={22} strokeWidth={2} /> : <Volume2 size={22} strokeWidth={2} />}
+                      </button>
+                    )}
+                    {replaceMediaTool}
+                  </div>
+                )}
+
+                {error && (
+                  <div className="story-ed-banner" role="alert" aria-live="assertive">
+                    <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+                    <p>{error}</p>
+                    <button type="button" onClick={() => setError(null)} aria-label={t('close')}>
+                      <X size={14} />
+                    </button>
+                  </div>
+                )}
+
+                {/* Video uploads are slow enough on mobile data that a spinner alone reads as a
+                    hang; parts land one at a time, so real progress is shown. */}
+                {busy && mode === 'video' && (
+                  <div className="story-ed-progress" aria-hidden>
+                    <span style={{ width: `${Math.max(4, percent)}%` }} />
+                  </div>
+                )}
+              </div>
+
+              {captionAllowed && (
+                <>
+                  {captionLifted && <div className="story-ed-dim" onPointerDown={(event) => { event.preventDefault(); captionRef.current?.blur(); }} />}
+                  <textarea
+                    ref={captionRef}
+                    className="story-ed-caption story-ed-chrome"
+                    data-lifted={captionLifted ? 'true' : undefined}
+                    value={caption}
+                    rows={1}
+                    maxLength={STORY_TEXT_MAX_LENGTH}
+                    disabled={busy}
+                    placeholder={t('storyCaptionPlaceholder') || 'Adicione uma legenda…'}
+                    aria-label={t('storyCaptionPlaceholder') || 'Adicione uma legenda…'}
+                    onChange={(event) => setCaption(event.target.value.slice(0, STORY_TEXT_MAX_LENGTH))}
+                    onFocus={() => setCaptionFocused(true)}
+                    onBlur={() => setCaptionFocused(false)}
+                    style={captionLifted
+                      ? { left: 10, width: layout.rootW - 20, bottom: layout.rootH - (layout.visibleTop + layout.visibleHeight) + 10 }
+                      : { left: frameLeft + 20, width: Math.max(40, frameW - 40), bottom: layout.rootH - (frameTop + frameH) + 16 }}
+                  />
+                </>
+              )}
+
+              <div
+                className="story-ed-bar story-ed-chrome"
+                style={{ left: frameLeft, top: frameTop + frameH + STORY_BAR_GAP, width: frameW, height: STORY_BAR_HEIGHT }}
+              >
+                <button
+                  type="button"
+                  className="story-ed-pill"
+                  onClick={publish}
+                  disabled={!canPublish}
+                  data-idle={!canPublish && !busy ? 'true' : undefined}
+                  aria-label={`${t('publish')} — ${t('storyYourStory') || 'A sua história'}`}
+                >
+                  <Avatar src={profile?.avatar_url} alt="" className="story-ed-avatar" />
+                  <span className="story-ed-pill-label">{pillLabel}</span>
+                </button>
+                <button
+                  type="button"
+                  className="story-ed-send"
+                  onClick={publish}
+                  disabled={!canPublish}
+                  data-busy={busy ? 'true' : undefined}
+                  aria-label={t('publish')}
+                  title={t('publish')}
+                >
+                  {busy ? <Loader2 size={22} strokeWidth={2.75} className="animate-spin" /> : <ArrowRight size={24} strokeWidth={2.75} />}
+                </button>
+              </div>
+
+              {/* Mounted on the start screen too: "Write a text" focuses its field inside the
+                  tap itself, before the Canvas story exists, or iOS would not raise the keyboard. */}
+              {(textAllowed || mode === 'start') && (
+                <StoryTextEditor
+                  open={editing !== null}
+                  draft={editing}
+                  box={editorBox}
+                  frameW={frameW}
+                  inputRef={textInputRef}
+                  onChange={setEditing}
+                  onDone={finishEditing}
+                  labels={{
+                    done: t('done'),
+                    placeholder: t('storyTextPlaceholder'),
+                    style: t('storyTextStyle') || 'Estilo do texto',
+                    align: t('storyTextAlign') || 'Alinhamento',
+                    size: t('storyTextSize') || 'Tamanho do texto',
+                    color: t('storyTextColor') || 'Cor',
+                  }}
+                />
+              )}
+
+              {confirmDiscard && (
+                <div className="story-ed-confirm" onPointerDown={(event) => { if (event.target === event.currentTarget) setConfirmDiscard(false); }}>
                   <div
-                    className="relative w-full aspect-[3/4] overflow-hidden rounded-sm border border-border"
-                    style={{
-                      background: canvasEntry ? undefined : 'linear-gradient(180deg, #1F2430 0%, #0B0D12 100%)',
-                      // The container the `cqw` below resolves against. It has to sit on the
-                      // WRAPPER: container units query an ancestor container, never the
-                      // element that declares one, so putting this on the textarea would
-                      // leave its font-size resolving against something else entirely.
-                      containerType: 'inline-size',
-                    }}
+                    role="alertdialog"
+                    aria-modal="true"
+                    aria-label={t('discardChanges')}
+                    className="ui-card ui-card--flush ui-card--padded ui-liquid-dialog"
                   >
-                    {canvasEntry && (
-                      <picture>
-                        <source srcSet={resolveVariantUrls(canvasEntry.preview).avif} type="image/avif" />
-                        <img
-                          src={resolveVariantUrls(canvasEntry.preview).webp}
-                          alt=""
-                          className="absolute inset-0 h-full w-full object-cover"
-                          decoding="async"
-                        />
-                      </picture>
-                    )}
-                    {canvasEntry?.overlay === 'subtle-dark' && (
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
-                    )}
-                    <textarea
-                      value={text}
-                      onChange={(e) => setText(e.target.value.slice(0, STORY_TEXT_MAX_LENGTH))}
-                      disabled={busy}
-                      autoFocus
-                      placeholder={t('storyTextPlaceholder')}
-                      aria-label={t('storyTextPlaceholder')}
-                      style={{
-                        color: canvasEntry?.textTheme === 'dark' ? '#111111' : '#FFFFFF',
-                        // The same length-driven scale the canvas renderer uses, expressed
-                        // against the frame's width — so what is typed here is the size that
-                        // gets painted into the uploaded image.
-                        fontSize: `clamp(14px, ${(storyTextScale(text) * 100).toFixed(2)}cqw, 44px)`,
-                      }}
-                      className="absolute inset-0 h-full w-full resize-none border-0 bg-transparent px-6 py-8 text-center font-semibold leading-snug outline-none placeholder:opacity-60 disabled:opacity-70"
-                    />
-                    <span
-                      aria-hidden
-                      className="pointer-events-none absolute bottom-2 right-3 text-xs font-bold"
-                      style={{ color: canvasEntry?.textTheme === 'dark' ? '#111111' : '#FFFFFF', opacity: 0.7 }}
-                    >
-                      {text.length}/{STORY_TEXT_MAX_LENGTH}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => setShowCanvasPicker(true)}
-                    className="ui-pill ui-pill--keep-label w-full text-foreground transition-colors hover:bg-surface-2 disabled:opacity-50"
-                  >
-                    {t('storyTextBackground') || 'Fundo'}
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => { setMode('media'); setText(''); }}
-                    className="text-xs font-semibold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
-                  >
-                    {t('storyUsePhotoInstead')}
-                  </button>
-                </div>
-              ) : mode === 'poll' ? (
-                <div className="space-y-4">
-                  <PollComposer draft={pollDraft} onDraftChange={setPollDraft} disabled={busy} />
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => { setMode('media'); setPollDraft(createEmptyPollDraft()); }}
-                    className="text-xs font-semibold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
-                  >
-                    {t('storyUsePhotoInstead')}
-                  </button>
-                </div>
-              ) : (
-                <div className="flex min-h-[min(24rem,calc(100dvh-5rem))] flex-col items-center justify-center gap-4 px-2 py-5 text-center sm:min-h-0 sm:gap-5 sm:px-4 sm:py-8">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-sm border border-accent/20 bg-accent/10 text-accent sm:h-14 sm:w-14">
-                    <Camera size={22} />
-                  </div>
-                  <div className="max-w-xs">
-                    <p className="ui-row-title mb-1">{t('shareYourMoment')}</p>
-                    <p className="text-xs font-medium leading-relaxed text-muted-foreground">{t('photoVisible48h')}</p>
-                    <p className="mt-0.5 text-xs font-medium leading-relaxed text-muted-foreground/80">
-                      {t('storyVideoHint')}
-                    </p>
-                  </div>
-                  <div className="flex w-full max-w-xs flex-col gap-2">
-                    <label className="ui-pill ui-pill--primary ui-pill--keep-label w-full cursor-pointer text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] active:scale-[0.99]">
-                      <Plus size={13} />
-                      <span>{t('selectPhotoOrVideo')}</span>
-                      <input
-                        type="file"
-                        accept={STORY_VIDEO_FORMAT.acceptAttributeWithImages}
-                        className="hidden"
-                        onChange={handleFileSelect}
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => { setError(null); setMode('text'); }}
-                      className="ui-pill ui-pill--keep-label w-full text-foreground transition-colors hover:bg-surface-2 active:scale-[0.99]"
-                    >
-                      <Type size={13} />
-                      <span>{t('storyWriteText')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setError(null); setMode('poll'); }}
-                      className="ui-pill ui-pill--keep-label w-full text-foreground transition-colors hover:bg-surface-2 active:scale-[0.99]"
-                    >
-                      <BarChart3 size={13} />
-                      <span>{t('storyCreatePoll') || 'Criar sondagem'}</span>
-                    </button>
+                    <h3 className="ui-section-label">{t('discardChanges')}</h3>
+                    <p className="ui-row-desc">{t('storyDiscardBody') || 'Se sair agora, a história não é publicada e perde as alterações.'}</p>
+                    {/* Stacked, as on Instagram — and so neither label wraps on a 320px phone. */}
+                    <div className="ui-dialog-foot" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
+                      <button type="button" className="ui-pill ui-pill--danger ui-pill--keep-label" onClick={close}>
+                        {t('storyDiscard') || 'Descartar'}
+                      </button>
+                      <button type="button" className="ui-pill ui-pill--keep-label" onClick={() => setConfirmDiscard(false)}>
+                        {t('storyKeepEditing') || 'Continuar a editar'}
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
-            </div>
-          </motion.div>
+            </>
+          )}
         </motion.div>
       )}
-      </AnimatePresence>
+    </AnimatePresence>
+  );
 
-      <CanvasPicker
-        open={showCanvasPicker}
-        value={canvasBackgroundId}
-        onSelect={setCanvasBackgroundId}
-        onClose={() => setShowCanvasPicker(false)}
-        frame="story"
-      />
+  if (typeof document === 'undefined') return null;
+  return (
+    <>
+      {createPortal(body, document.body)}
+      {/* Beside the composer in <body>, so it opens above it wherever the composer was mounted. */}
+      {createPortal(
+        <CanvasPicker
+          open={pickerOpen}
+          value={canvasId}
+          onSelect={(id, entry) => {
+            if (id === null) setCanvasChoice({ kind: 'plain' });
+            else setCanvasChoice({ kind: 'photo', id, thumb: entry?.thumb ?? null });
+          }}
+          onClose={() => setPickerOpen(false)}
+          frame="story"
+        />,
+        document.body,
+      )}
     </>
   );
 }
