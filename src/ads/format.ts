@@ -220,3 +220,5 @@ export const contextLabel = (code: string, fallback?: string) => databaseLabel('
 export const placementLabel = (code: string, fallback?: string) => databaseLabel('placement', code, fallback);
 /** `ads_policy_screen` review flags (GUARANTEE_CLAIM…); an unknown one reads as "guarantee claim". */
 export const policyFlagLabel = (code: string) => databaseLabel('policyFlag', code, code.replace(/_/g, ' ').toLowerCase());
+/** `ad_audit_logs.action` ("campaign.submitted") as words; an unknown one reads as "campaign submitted". */
+export const auditActionLabel = (action: string) => databaseLabel('audit', action, action.replace(/[._]/g, ' '));

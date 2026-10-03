@@ -4,6 +4,7 @@
  * held in memory is the per-session CSRF token (useless without the cookie, and never stored).
  */
 import { t } from './i18n/runtime';
+import { translateServerError } from './i18n/serverErrors';
 
 export class AdsApiError extends Error {
   constructor(readonly status: number, message: string) {
@@ -42,9 +43,9 @@ async function send<T>(path: string, body: BodyInit, json: boolean, timeoutMs = 
     csrfToken = null;
     window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
   }
-  // `payload.error` is the server's own message and is still English — see the note on
-  // `mapRpcError` in worker/ads/api.ts. Only this client-side fallback follows the reader.
-  if (!response.ok) throw new AdsApiError(response.status, payload.error || t('error.generic'));
+  // `payload.error` is the server's English sentence (worker/ads/api.ts `mapRpcError`); it is
+  // translated here by text — see src/ads/i18n/serverErrors.ts.
+  if (!response.ok) throw new AdsApiError(response.status, payload.error ? translateServerError(payload.error) : t('error.generic'));
   return payload.data as T;
 }
 
@@ -63,7 +64,7 @@ export async function exchangeHandoff(code: string, verifier: string): Promise<v
   });
   if (!response.ok) {
     const payload = await response.json().catch(() => ({})) as { error?: string };
-    throw new AdsApiError(response.status, payload.error || t('error.signInFailed'));
+    throw new AdsApiError(response.status, payload.error ? translateServerError(payload.error) : t('error.signInFailed'));
   }
 }
 

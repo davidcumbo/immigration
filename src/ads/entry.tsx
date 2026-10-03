@@ -9,6 +9,8 @@ import { installChunkRecovery } from '../lib/chunkRecovery';
 import { hideBootSplash } from '../lib/bootSplash';
 import { surfaceForHostname } from '../surface';
 import { startAdsApp } from './main';
+import { applyDocumentLanguage, peekAdsLanguage } from './i18n/language';
+import { loadAdsDictionary } from './i18n/load';
 
 installChunkRecovery();
 installTextInputSecurity();
@@ -23,17 +25,26 @@ if (surfaceForHostname(window.location.hostname) === 'ads') {
   });
 } else {
   // ads.html reached on a HIMMIH host (e.g. someone opened /ads directly). Ads Manager's API
-  // only answers on the Ads host, so render a plain notice instead of a broken app.
-  hideBootSplash();
+  // only answers on the Ads host, so render a plain notice instead of a broken app — in the
+  // reader's HIMMIH language (this origin's storage IS HIMMIH's; read it, never write it).
   const root = document.getElementById('root');
-  if (root) {
+  const show = (text: string) => {
+    hideBootSplash();
+    if (!root) return;
     const link = document.createElement('a');
     link.href = 'https://ads.immitrip.com/';
-    link.textContent = 'Open HIMMIH Ads at ads.immitrip.com';
+    link.textContent = text;
     link.className = 'ads-btn-primary';
     const wrap = document.createElement('div');
     wrap.className = 'ads-root flex items-center justify-center';
     wrap.append(link);
     root.replaceChildren(wrap);
-  }
+  };
+  const language = peekAdsLanguage();
+  // loadAdsDictionary never rejects (English, then empty, on failure) — the English sentence is the
+  // last resort for an empty dictionary.
+  void loadAdsDictionary(language).then((dictionary) => {
+    applyDocumentLanguage(language);
+    show(dictionary['wrongHost.open'] ?? 'Open HIMMIH Ads at ads.immitrip.com');
+  });
 }

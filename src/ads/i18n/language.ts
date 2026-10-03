@@ -94,6 +94,16 @@ export function resolveInitialAdsLanguage(search: string = typeof window === 'un
 }
 
 /**
+ * The language to use WITHOUT writing anything: the stored `language` if it is one of the four,
+ * else the browser's. For ads.html opened on a HIMMIH address (src/ads/entry.tsx), where the
+ * storage is HIMMIH's own — so this reads the reader's HIMMIH language, and must never overwrite it.
+ */
+export function peekAdsLanguage(): AdsLanguage {
+  const stored = read(LANGUAGE_KEY);
+  return isAdsLanguage(stored) ? stored : detectBrowserLanguage();
+}
+
+/**
  * Drops `?lang=` from the address bar once it has been read, so it does not end up in a bookmark
  * or a shared link. The path and — crucially on /auth/callback — the `#handoff=` fragment are
  * kept exactly as they were.

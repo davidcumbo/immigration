@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useAds, useRpc } from '../AdsContext';
 import { useCrumb } from '../AdsManagerShell';
 import { rpc } from '../api';
-import { ADVERTISER_TYPES, formatDate, ROLE_LABELS, VERIFICATION_LABELS } from '../format';
+import { ADVERTISER_TYPES, auditActionLabel, formatDate, ROLE_LABELS, VERIFICATION_LABELS } from '../format';
 import { useAdsTheme } from '../theme';
 import { Card, EmptyState, ErrorNote, Field, Notice, PageHeader, Segmented, Spinner } from '../ui';
 import { ADS_LANGUAGES, ADS_LANGUAGE_NAMES, useAdsT, type AdsLanguage } from '../i18n';
@@ -23,7 +23,7 @@ function ActivityLog({ accountId }: { accountId: string }) {
                 <tr key={`${row.created_at}-${i}`}>
                   <td className="whitespace-nowrap">{formatDate(row.created_at, true)}</td>
                   <td>{row.actor_kind === 'staff' ? t('user.roleStaff') : row.actor_kind === 'system' ? 'HIMMIH' : row.actor || t('team.member')}</td>
-                  <td>{row.action.replace(/[._]/g, ' ')}</td>
+                  <td>{auditActionLabel(row.action)}</td>
                 </tr>
               ))}
             </tbody>
