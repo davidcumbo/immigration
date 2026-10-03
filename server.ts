@@ -6,7 +6,8 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
 import dotenv from "dotenv";
-import { normalizeUserText, sanitizeAiContents, sanitizeAiSystemInstruction, TEXT_LIMITS } from "./src/lib/textSecurity";
+import { normalizeUserText, sanitizeAiContentsWithReport, sanitizeAiSystemInstruction, TEXT_LIMITS } from "./src/lib/textSecurity";
+import { ATTACHMENT_REJECTED_MESSAGE, withServerSafetyRules } from "./worker/ai/safety";
 
 dotenv.config();
 
@@ -288,7 +289,12 @@ async function startServer() {
       }
 
       const { model, contents, config } = req.body;
-      const safeContents = sanitizeAiContents(contents);
+      // Mirrors worker/index.ts's handleGenerate: a dropped attachment refuses the request
+      // instead of letting the model answer from the prompt text alone.
+      const { contents: safeContents, droppedAttachments } = sanitizeAiContentsWithReport(contents);
+      if (droppedAttachments > 0) {
+        return res.status(422).json({ error: ATTACHMENT_REJECTED_MESSAGE, code: "attachment_rejected" });
+      }
       if (safeContents.length === 0) return res.status(400).json({ error: "No valid AI content provided." });
       if (model !== undefined && (typeof model !== "string" || !ALLOWED_GEMINI_MODELS.has(model))) {
         return res.status(400).json({ error: "Unsupported AI model." });
@@ -350,8 +356,7 @@ async function startServer() {
               ? { maxOutputTokens: Math.min(MAX_GEMINI_TOKENS, Math.max(1, Math.trunc(config.maxOutputTokens))) } : { maxOutputTokens: MAX_GEMINI_TOKENS }),
             ...(config?.responseMimeType === "application/json" || config?.responseMimeType === "text/plain"
               ? { responseMimeType: config.responseMimeType } : {}),
-            ...(sanitizeAiSystemInstruction(config?.systemInstruction)
-              ? { systemInstruction: sanitizeAiSystemInstruction(config.systemInstruction) } : {}),
+            systemInstruction: withServerSafetyRules(sanitizeAiSystemInstruction(config?.systemInstruction)),
           }
           });
           return res.json({ text: response.text, usage: usage.usageStatus });
@@ -481,7 +486,7 @@ async function startServer() {
         },
         body: JSON.stringify({
           model: glmModel,
-          messages: [{ role: "system", content: baseSystem }, ...datedMessages],
+          messages: [{ role: "system", content: withServerSafetyRules(baseSystem) }, ...datedMessages],
           stream: true,
           // GLM-4.7-Flash bills its internal reasoning pass against max_tokens, so a low
           // cap can exhaust the budget before any final content is emitted.

@@ -3911,7 +3911,11 @@ const es: Record<string, string> = {
   "adsHandoffSignIn": "Inicia sesión en HIMMIH primero y luego vuelve a HIMMIH Ads y elige Iniciar sesión de nuevo.",
   "adsHandoffSignInButton": "Iniciar sesión en HIMMIH",
   "adsHandoffInvalid": "Este enlace no es válido. Vuelve a ads.immitrip.com y elige Iniciar sesión de nuevo.",
-  "adsHandoffError": "No pudimos iniciar tu sesión en HIMMIH Ads. Inténtalo de nuevo."
+  "adsHandoffError": "No pudimos iniciar tu sesión en HIMMIH Ads. Inténtalo de nuevo.",
+  "aiDocFetchFailed": "No se pudo abrir el archivo de este documento. Vuelve a subirlo e inténtalo de nuevo.",
+  "aiDocUnsupportedType": "Este tipo de archivo no se puede analizar. Envía una foto (JPG o PNG) o un PDF.",
+  "aiDocTooLarge": "El archivo es demasiado grande para analizarlo. Envía una foto más pequeña o solo la página principal del documento.",
+  "aiDocUnreadable": "No se pudo leer la imagen. Prueba con otra foto en JPG o PNG."
 };
 
 export default es;

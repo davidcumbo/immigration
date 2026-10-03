@@ -52,7 +52,14 @@
  *   Workers AI / Google directly when unset).
  */
 
-import { normalizeUserText, sanitizeAiContents, sanitizeAiSystemInstruction, TEXT_LIMITS } from '../src/lib/textSecurity';
+import {
+  normalizeUserText,
+  sanitizeAiContents,
+  sanitizeAiContentsWithReport,
+  sanitizeAiSystemInstruction,
+  TEXT_LIMITS,
+} from '../src/lib/textSecurity';
+import { ATTACHMENT_REJECTED_MESSAGE, withServerSafetyRules } from './ai/safety';
 import { botDefenseResponse } from './botDefense';
 import { handleAdsRequest, handleAdsStripeEvent, type AdsDeps } from './ads/api';
 import { loadReferenceGeo } from './cache/referenceGeo';
@@ -2227,8 +2234,8 @@ async function handleChat(request: Request, env: Env, ctx: ExecutionContext): Pr
   const usage = await consumeUsage(token, "glm_chat", env);
   if (!usage.ok) return usageErrorResponse(usage);
 
-  const baseSystem =
-    typeof body.system === "string" && body.system.trim() ? normalizeUserText(body.system, TEXT_LIMITS.aiSystem) : DEFAULT_CHAT_SYSTEM_PROMPT;
+  const clientSystem = typeof body.system === "string" && body.system.trim() ? body.system : null;
+  const baseSystem = clientSystem ? normalizeUserText(clientSystem, TEXT_LIMITS.aiSystem) : DEFAULT_CHAT_SYSTEM_PROMPT;
   // The model's training data has no notion of "today" — without this, it can (and does) answer
   // relative-date questions ("what's the deadline in 3 weeks?", "is that visa still valid?") from
   // whatever date happened to be salient in training, not the real one. clientDateTime/clientTimeZone
@@ -2246,7 +2253,8 @@ async function handleChat(request: Request, env: Env, ctx: ExecutionContext): Pr
       ? { ...message, content: message.content + dateContext }
       : message
   );
-  const conversation = [{ role: "system", content: baseSystem }, ...datedMessages];
+  // The server's own rules go first, so no caller-supplied system prompt can remove them.
+  const conversation = [{ role: "system", content: withServerSafetyRules(baseSystem) }, ...datedMessages];
   const temperature = typeof body.temperature === "number" && Number.isFinite(body.temperature)
     ? Math.min(2, Math.max(0, body.temperature)) : undefined;
   const maxTokens = typeof body.max_tokens === "number" && Number.isFinite(body.max_tokens)
@@ -2300,8 +2308,14 @@ async function handleChat(request: Request, env: Env, ctx: ExecutionContext): Pr
         502
       );
     }
-    // Sanitized: which stage answered and the routing tier, never prompt/response content.
-    console.log("chat_upstream_served", { stage: finalStage, tier });
+    // Sanitized: which stage answered, the routing tier, and whether the caller replaced the
+    // default system prompt (and had it cut at the limit) — never prompt/response content.
+    console.log("chat_upstream_served", {
+      stage: finalStage,
+      tier,
+      system: clientSystem ? "client" : "default",
+      systemTruncated: !!clientSystem && clientSystem.length > TEXT_LIMITS.aiSystem,
+    });
 
     // Once the stream has started successfully, it's billable — a mid-stream cutoff after this
     // point is a known, accepted v1 simplification (see the migration/plan notes) rather than a
@@ -2437,7 +2451,17 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
   if (model !== undefined && (typeof model !== "string" || !ALLOWED_GEMINI_MODELS.has(model))) {
     return json({ error: "Unsupported AI model." }, 400);
   }
+  // An attachment the sanitizer had to drop (too large, unreadable type, malformed) used to
+  // vanish silently: the request went on with the prompt text alone and the model "analysed"
+  // a document it never received. Refuse instead — before any usage is consumed.
+  const { droppedAttachments } = sanitizeAiContentsWithReport(contents);
+  if (droppedAttachments > 0) {
+    console.warn("generate_attachment_rejected", { dropped: droppedAttachments });
+    return json({ error: ATTACHMENT_REJECTED_MESSAGE, code: "attachment_rejected" }, 422);
+  }
   const body = buildRestBody(contents, config);
+  // The server's own rules go first, ahead of any instruction the caller supplied.
+  body.systemInstruction = { parts: [{ text: withServerSafetyRules(body.systemInstruction?.parts?.[0]?.text) }] };
   const feature: AIFeature = isVisionRequest(body.contents) ? "gemini_vision" : "gemini_generate";
 
   // Consume usage BEFORE calling Gemini — plan allowance first, then credits, then refuse — so

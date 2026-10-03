@@ -2,7 +2,10 @@ export const TEXT_LIMITS = {
   short: 500,
   message: 6000,
   rich: 50000,
-  aiSystem: 8000,
+  // The browser has always sent up to 18,000 characters here (Panfilo's discovery prompt
+  // carries the journey state, documents and catalogue at its end), while the server cut at
+  // 8,000 — silently dropping exactly that state. One limit, shared by both sides.
+  aiSystem: 18000,
   aiTotal: 100000,
   url: 4096,
 } as const;
@@ -32,7 +35,13 @@ const ALLOWED_INLINE_MIME_TYPES = new Set([
 ]);
 const MAX_AI_TURNS = 20;
 const MAX_AI_PARTS_PER_TURN = 24;
-const MAX_INLINE_DATA_CHARS = 400000;
+
+/**
+ * Ceiling for one inline attachment, in base64 characters (about 293 KiB of file). The Worker
+ * refuses a request whose attachment does not fit (see sanitizeAiContentsWithReport), and the
+ * browser shrinks files to fit before sending (src/lib/aiInlineFile.ts) — one number for both.
+ */
+export const AI_INLINE_DATA_MAX_CHARS = 400000;
 
 function cleanInlineData(part: any): { inlineData: { mimeType: string; data: string } } | null {
   const source = part?.inlineData ?? part?.inline_data;
@@ -43,13 +52,34 @@ function cleanInlineData(part: any): { inlineData: { mimeType: string; data: str
     !ALLOWED_INLINE_MIME_TYPES.has(mimeType) ||
     typeof data !== 'string' ||
     data.length === 0 ||
-    data.length > MAX_INLINE_DATA_CHARS ||
+    data.length > AI_INLINE_DATA_MAX_CHARS ||
     !/^[A-Za-z0-9+/]*={0,2}$/.test(data)
   ) return null;
   return { inlineData: { mimeType, data } };
 }
 
+function isAttachmentPart(part: unknown): boolean {
+  if (!part || typeof part !== 'object') return false;
+  const p = part as Record<string, unknown>;
+  return !!(p.inlineData || p.inline_data || p.fileData || p.file_data);
+}
+
+export interface SanitizedAiContents {
+  contents: Array<{ role?: string; parts: any[] }>;
+  /**
+   * Attachments the caller sent that did not survive sanitization: too large, a type the
+   * model cannot read, malformed base64, a remote file reference, or beyond the turn/part
+   * caps. A request with any of these must be refused — answered from the text alone, the
+   * model "analyses" a document it never received.
+   */
+  droppedAttachments: number;
+}
+
 export function sanitizeAiContents(contents: unknown): Array<{ role?: string; parts: any[] }> {
+  return sanitizeAiContentsWithReport(contents).contents;
+}
+
+export function sanitizeAiContentsWithReport(contents: unknown): SanitizedAiContents {
   const initial = typeof contents === 'string'
     ? [{ role: 'user', parts: [{ text: contents }] }]
     : Array.isArray(contents)
@@ -60,6 +90,14 @@ export function sanitizeAiContents(contents: unknown): Array<{ role?: string; pa
 
   let remainingText = TEXT_LIMITS.aiTotal;
   const result: Array<{ role?: string; parts: any[] }> = [];
+
+  // Counted over everything the caller sent, not just the turns kept below, so an attachment
+  // pushed out by the turn or part caps is reported as dropped too.
+  let sentAttachments = 0;
+  for (const item of initial) {
+    const parts = item && typeof item === 'object' ? (item as any).parts : null;
+    if (Array.isArray(parts)) sentAttachments += parts.filter(isAttachmentPart).length;
+  }
 
   for (const item of initial.slice(-MAX_AI_TURNS)) {
     if (!item || typeof item !== 'object' || !Array.isArray((item as any).parts)) continue;
@@ -81,7 +119,12 @@ export function sanitizeAiContents(contents: unknown): Array<{ role?: string; pa
 
     if (parts.length) result.push({ role, parts });
   }
-  return result;
+
+  const keptAttachments = result.reduce(
+    (sum, turn) => sum + turn.parts.filter((part) => 'inlineData' in part).length,
+    0,
+  );
+  return { contents: result, droppedAttachments: sentAttachments - keptAttachments };
 }
 
 export function sanitizeAiSystemInstruction(value: unknown): string {

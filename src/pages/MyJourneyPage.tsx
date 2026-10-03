@@ -74,6 +74,7 @@ import { getMyUsageStatus, type AiUsageStatus } from '../lib/aiUsageClient';
 import { AiUsageBanner, AiLimitInlineNotice } from '../components/ai/AiUsageBanner';
 import { AiUsagePill } from '../components/ai/AiUsagePill';
 import { uploadToR2, getSignedUrl, deleteFromR2 } from '../lib/storage';
+import { AI_INLINE_FILE_ERROR_KEYS, prepareAiInlineFile } from '../lib/aiInlineFile';
 import { useImageCropper } from '../components/useImageCropper';
 import { cacheGet, cacheSet, cacheRemove } from '../lib/userCache';
 import { format, differenceInDays, parseISO } from 'date-fns';
@@ -2003,42 +2004,6 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
     }
   };
 
-  const resizeImage = async (blob: Blob, maxWidth: number = 2048, maxHeight: number = 2048): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        let width = img.width;
-        let height = img.height;
-
-        if (width > height) {
-          if (width > maxWidth) {
-            height *= maxWidth / width;
-            width = maxWidth;
-          }
-        } else {
-          if (height > maxHeight) {
-            width *= maxHeight / height;
-            height = maxHeight;
-          }
-        }
-
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('Could not get canvas context'));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
-        resolve(dataUrl.split(',')[1]);
-      };
-      img.onerror = reject;
-      img.src = URL.createObjectURL(blob);
-    });
-  };
-
   // `feature` names which AI call site is injecting the brain instructions (discovery_chat,
   // document_analysis, document_generation, interview_prep, situation_analysis,
   // auto_list_documents) — logged fire-and-forget for the admin usage-frequency chart.
@@ -2069,11 +2034,11 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
 
     try {
       setDocuments(prev => prev.map(d => d.id === docId ? { ...d, status: 'analyzing' } : d));
-      
-      let blob: Blob;
-      let isFallback = false;
-      let finalMimeType = 'image/png';
 
+      // No real file means nothing to analyse. This used to fall back to a blank 1×1 pixel
+      // and ask the model for a "simulated" analysis of a valid document — which could mark
+      // a document nobody had seen as approved. Now it stops here, before any AI call.
+      let blob: Blob;
       try {
         // Re-sign from the stored private key so the link is always fresh.
         let fetchUrl = imageUrl;
@@ -2083,45 +2048,20 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
         const response = await fetch(fetchUrl);
         if (!response.ok) throw new Error(`HTTP error ${response.status}`);
         blob = await response.blob();
-        finalMimeType = blob.type;
       } catch (fetchErr) {
-        console.warn('Failed to fetch original file, using high-quality virtual document fallback:', fetchErr);
-        // Create a 1x1 transparent pixel as a fallback blob
-        const byteCharacters = atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
-        const byteNumbers = new Array(byteCharacters.length);
-        for (let i = 0; i < byteCharacters.length; i++) {
-          byteNumbers[i] = byteCharacters.charCodeAt(i);
-        }
-        const byteArray = new Uint8Array(byteNumbers);
-        blob = new Blob([byteArray], { type: 'image/png' });
-        finalMimeType = 'image/png';
-        isFallback = true;
+        console.warn('Document file could not be fetched; skipping AI analysis:', fetchErr);
+        addToast(t('aiDocFetchFailed'), 'error');
+        setDocuments(prev => prev.map(d => d.id === docId ? { ...d, status: 'pending' } : d));
+        return;
       }
-      
-      let base64Data = '';
 
-      if (finalMimeType.startsWith('image/')) {
-        // Resize image if it's an image to avoid "Unable to process" errors with large files
-        try {
-          base64Data = await resizeImage(blob);
-          finalMimeType = 'image/jpeg'; // resizeImage always returns jpeg
-        } catch (resizeErr) {
-          console.warn('Error resizing image, falling back to original:', resizeErr);
-          base64Data = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onloadend = () => resolve((reader.result as string).split(',')[1]);
-            reader.onerror = reject;
-            reader.readAsDataURL(blob);
-          });
-        }
-      } else {
-        // For non-images (like PDF), just convert to base64
-        base64Data = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onloadend = () => resolve((reader.result as string).split(',')[1]);
-          reader.onerror = reject;
-          reader.readAsDataURL(blob);
-        });
+      // Shrinks images until they fit what the server accepts; refuses what the model cannot
+      // read instead of relabelling it as an image.
+      const inlineFile = await prepareAiInlineFile(blob);
+      if ('reason' in inlineFile) {
+        addToast(t(AI_INLINE_FILE_ERROR_KEYS[inlineFile.reason]), 'error');
+        setDocuments(prev => prev.map(d => d.id === docId ? { ...d, status: 'pending' } : d));
+        return;
       }
 
       const langName = getAiLanguageName(language);
@@ -2135,8 +2075,6 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
           {
             parts: [
               { text: `Você é o Panfilo.ai, Assistente de Viagem humano e altamente especializado em emigração e vistos. Sua missão é analisar documentos com rigor técnico e empatia humana.
-              
-              ${isFallback ? `[NOTA DO SISTEMA: O arquivo original do documento não pôde ser recuperado devido a restrições de sandbox ou arquivo inexistente no bucket de teste. Por favor, realize uma análise simulada e extremamente profissional e realista de um documento válido de "${targetDoc.title}" enviado por este usuário, dando-lhe sugestões exatas e de alta qualidade de próximos passos e um feedback encorajador.]` : ''}
 
               ${getBrainInstructions('document_analysis')}
 
@@ -2180,11 +2118,11 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 "feedback": "O documento fornecido não corresponde ao esperado.",
                 "suggestions": ["Por favor, substitua pelo arquivo correto."]
               }` },
-              { 
-                inlineData: { 
-                  mimeType: (finalMimeType.startsWith('image/') || finalMimeType === 'application/pdf') ? finalMimeType : 'image/jpeg', 
-                  data: base64Data 
-                } 
+              {
+                inlineData: {
+                  mimeType: inlineFile.mimeType,
+                  data: inlineFile.data
+                }
               }
             ]
           }

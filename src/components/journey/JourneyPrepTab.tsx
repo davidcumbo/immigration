@@ -33,38 +33,12 @@ import {
 } from '../../lib/aiRequestCoordinator';
 import { getMyUsageStatus, type AiUsageStatus } from '../../lib/aiUsageClient';
 import { getSignedUrl } from '../../lib/storage';
+import { AI_INLINE_FILE_ERROR_KEYS, prepareAiInlineFile } from '../../lib/aiInlineFile';
 import { supabase } from '../../lib/supabase';
 import type { Json } from '../../lib/database.types';
 import { PanfiloAvatar } from '../PanfiloAvatar';
 import { AiUsageBanner, AiLimitInlineNotice } from '../ai/AiUsageBanner';
 import { AiUsagePill } from '../ai/AiUsagePill';
-
-// Mirrors resizeImage in MyJourneyPage.tsx (not exported from there, so kept
-// local) — keeps the document image within a size Gemini's vision endpoint
-// accepts without a separate shared-utils extraction for one call site.
-const resizeImageToBase64 = async (blob: Blob, maxWidth = 2048, maxHeight = 2048): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      let width = img.width;
-      let height = img.height;
-      if (width > height) {
-        if (width > maxWidth) { height *= maxWidth / width; width = maxWidth; }
-      } else {
-        if (height > maxHeight) { width *= maxHeight / height; height = maxHeight; }
-      }
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) { reject(new Error('Could not get canvas context')); return; }
-      ctx.drawImage(img, 0, 0, width, height);
-      resolve(canvas.toDataURL('image/jpeg', 0.8).split(',')[1]);
-    };
-    img.onerror = reject;
-    img.src = URL.createObjectURL(blob);
-  });
-};
 
 interface PickableDocument {
   id: string;
@@ -820,20 +794,11 @@ REGRAS CRUCIAIS:
       if (!response.ok) throw new Error(`HTTP error ${response.status}`);
       const blob = await response.blob();
 
-      let base64Data: string;
-      let mimeType: string;
-      if (blob.type.startsWith('image/')) {
-        base64Data = await resizeImageToBase64(blob);
-        mimeType = 'image/jpeg';
-      } else {
-        mimeType = blob.type || 'application/pdf';
-        base64Data = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onloadend = () => resolve((reader.result as string).split(',')[1]);
-          reader.onerror = reject;
-          reader.readAsDataURL(blob);
-        });
-      }
+      // Shrinks images until they fit what the server accepts, and refuses what the model
+      // cannot read — the officer must never "react" to a document it did not receive.
+      const inlineFile = await prepareAiInlineFile(blob);
+      if ('reason' in inlineFile) throw new Error(t(AI_INLINE_FILE_ERROR_KEYS[inlineFile.reason]));
+      const { mimeType, data: base64Data } = inlineFile;
 
       // Last 10 turns is enough context for the officer to react coherently
       // without ballooning the prompt on a long simulation.

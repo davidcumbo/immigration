@@ -3911,7 +3911,11 @@ const fr: Record<string, string> = {
   "adsHandoffSignIn": "Connectez-vous d'abord à HIMMIH, puis revenez sur HIMMIH Ads et choisissez à nouveau Se connecter.",
   "adsHandoffSignInButton": "Se connecter à HIMMIH",
   "adsHandoffInvalid": "Ce lien n'est pas valide. Retournez sur ads.immitrip.com et choisissez à nouveau Se connecter.",
-  "adsHandoffError": "Impossible de vous connecter à HIMMIH Ads. Veuillez réessayer."
+  "adsHandoffError": "Impossible de vous connecter à HIMMIH Ads. Veuillez réessayer.",
+  "aiDocFetchFailed": "Impossible d'ouvrir le fichier de ce document. Téléversez-le à nouveau et réessayez.",
+  "aiDocUnsupportedType": "Ce type de fichier ne peut pas être analysé. Envoyez une photo (JPG ou PNG) ou un PDF.",
+  "aiDocTooLarge": "Le fichier est trop volumineux pour être analysé. Envoyez une photo plus petite ou seulement la page principale du document.",
+  "aiDocUnreadable": "Impossible de lire l'image. Essayez une autre photo en JPG ou PNG."
 };
 
 export default fr;

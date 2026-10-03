@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { installTextInputSecurity } from './installTextInputSecurity';
-import { normalizeUserText, sanitizeAiContents, sanitizeAiSystemInstruction, TEXT_LIMITS } from './textSecurity';
+import {
+  AI_INLINE_DATA_MAX_CHARS,
+  normalizeUserText,
+  sanitizeAiContents,
+  sanitizeAiContentsWithReport,
+  sanitizeAiSystemInstruction,
+  TEXT_LIMITS,
+} from './textSecurity';
 
 describe('text security', () => {
   it('removes control and bidi spoofing characters while preserving line breaks', () => {
@@ -25,6 +32,59 @@ describe('text security', () => {
     }]);
     expect(result).toEqual([{ role: 'user', parts: [{ text: 'safe prompt' }, { inlineData: { mimeType: 'image/png', data: 'aGVsbG8=' } }] }]);
     expect(sanitizeAiSystemInstruction({ parts: [{ text: 'x\u202Ey' }] })).toBe('xy');
+  });
+
+  describe('attachment report (a dropped attachment must never pass as text-only)', () => {
+    const image = (data: string, mimeType = 'image/jpeg') => ({ inlineData: { mimeType, data } });
+
+    it('reports nothing dropped for valid attachments and plain prompts', () => {
+      expect(sanitizeAiContentsWithReport('just text').droppedAttachments).toBe(0);
+      const report = sanitizeAiContentsWithReport([{ role: 'user', parts: [{ text: 'look' }, image('aGVsbG8=')] }]);
+      expect(report.droppedAttachments).toBe(0);
+      expect(report.contents[0].parts).toHaveLength(2);
+    });
+
+    it('counts an attachment over the size ceiling as dropped', () => {
+      const oversized = 'A'.repeat(AI_INLINE_DATA_MAX_CHARS + 4);
+      const report = sanitizeAiContentsWithReport({ parts: [{ text: 'analyse this passport' }, image(oversized)] });
+      expect(report.droppedAttachments).toBe(1);
+      expect(report.contents).toEqual([{ role: 'user', parts: [{ text: 'analyse this passport' }] }]);
+    });
+
+    it('accepts an attachment exactly at the ceiling', () => {
+      const atLimit = 'A'.repeat(AI_INLINE_DATA_MAX_CHARS);
+      expect(sanitizeAiContentsWithReport({ parts: [image(atLimit)] }).droppedAttachments).toBe(0);
+    });
+
+    it('counts unreadable types, malformed base64 and remote file references as dropped', () => {
+      const report = sanitizeAiContentsWithReport([{
+        role: 'user',
+        parts: [
+          image('PHNjcmlwdD4=', 'text/html'),
+          image('not base64!'),
+          { inline_data: { mime_type: 'application/msword', data: 'aGVsbG8=' } },
+          { fileData: { fileUri: 'https://example.test/doc.pdf' } },
+        ],
+      }]);
+      expect(report.droppedAttachments).toBe(4);
+    });
+
+    it('counts attachments pushed out by the turn cap', () => {
+      const turns = Array.from({ length: 25 }, (_, index) => ({
+        role: 'user',
+        parts: index === 0 ? [image('aGVsbG8=')] : [{ text: `turn ${index}` }],
+      }));
+      expect(sanitizeAiContentsWithReport(turns).droppedAttachments).toBe(1);
+    });
+
+    it('keeps sanitizeAiContents returning only the contents', () => {
+      expect(sanitizeAiContents('hi')).toEqual(sanitizeAiContentsWithReport('hi').contents);
+    });
+  });
+
+  it('gives AI system prompts the same ceiling the browser sends', () => {
+    expect(TEXT_LIMITS.aiSystem).toBe(18000);
+    expect(sanitizeAiSystemInstruction('x'.repeat(20000))).toHaveLength(18000);
   });
 
   it('protects existing and dynamically inserted text fields', async () => {

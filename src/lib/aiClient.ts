@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { TEXT_LIMITS } from './textSecurity';
 import type { AiLimitType, AiUsageStatus } from './aiUsageClient';
 import type { Language } from './LanguageContext';
 
@@ -164,7 +165,8 @@ export const AI_CHAT_POLICY = Object.freeze({
   maxHistoryMessages: 12,
   maxMessageCharacters: 2400,
   maxTotalCharacters: 18000,
-  maxSystemCharacters: 18000,
+  // The server's own limit (it used to cut at 8,000 while this said 18,000).
+  maxSystemCharacters: TEXT_LIMITS.aiSystem,
   maxOutputTokens: 2048,
 });
 

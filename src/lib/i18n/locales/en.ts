@@ -3911,7 +3911,11 @@ const en: Record<string, string> = {
   "adsHandoffSignIn": "Sign in to HIMMIH first, then return to HIMMIH Ads and choose Sign in again.",
   "adsHandoffSignInButton": "Sign in to HIMMIH",
   "adsHandoffInvalid": "This link is not valid. Go back to ads.immitrip.com and choose Sign in again.",
-  "adsHandoffError": "We couldn't sign you in to HIMMIH Ads. Please try again."
+  "adsHandoffError": "We couldn't sign you in to HIMMIH Ads. Please try again.",
+  "aiDocFetchFailed": "We couldn't open this document's file. Upload it again and retry.",
+  "aiDocUnsupportedType": "This file type can't be analysed. Send a photo (JPG or PNG) or a PDF.",
+  "aiDocTooLarge": "The file is too large to analyse. Send a smaller photo or just the document's main page.",
+  "aiDocUnreadable": "We couldn't read the image. Try another photo in JPG or PNG."
 };
 
 export default en;
