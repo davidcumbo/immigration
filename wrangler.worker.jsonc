@@ -130,7 +130,8 @@
     "AI_GATEWAY_ID": "immigration-chatbot",
     // AI assistant v2 (/api/ai/*): "off" answers 404, "staff" opens it to AI staff only
     // (ai_can_manage()), "on" to everyone. Promote one step at a time.
-    "AI_ASSISTANT_V2": "off"
+    // 2026-10-03: "staff" on the owner's instruction — everyone else still gets 404.
+    "AI_ASSISTANT_V2": "staff"
   },
 
   "observability": {
