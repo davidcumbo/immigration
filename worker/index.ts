@@ -60,6 +60,10 @@ import {
   TEXT_LIMITS,
 } from '../src/lib/textSecurity';
 import { ATTACHMENT_REJECTED_MESSAGE, withServerSafetyRules } from './ai/safety';
+import { ASSISTANT_PROMPTS } from './ai/prompts';
+import { AI_USER_HEADER } from './ai/assistant';
+import { isUuid } from './ai/validation';
+import { callUserRpc } from './supabaseRpc';
 import { botDefenseResponse } from './botDefense';
 import { handleAdsRequest, handleAdsStripeEvent, type AdsDeps } from './ads/api';
 import { loadReferenceGeo } from './cache/referenceGeo';
@@ -160,6 +164,11 @@ export interface Env {
    * and search documents must not share a lifecycle with story media.
    */
   SEARCH_INDEX?: R2Bucket;
+  // --- AI assistant v2 ---------------------------------------------------------------
+  /** One SQLite-backed Durable Object per user (worker/ai/assistant.ts), EU jurisdiction. */
+  AI_ASSISTANT?: DurableObjectNamespace;
+  /** "off" (default) | "staff" (AI staff only) | "on". The /api/ai/* routes 404 while off. */
+  AI_ASSISTANT_V2?: string;
 }
 
 export type ModerationContentType = "comment" | "journey_comment";
@@ -245,6 +254,8 @@ const POST_API_PATHS = new Set([
   "/api/social/admin-message",
   "/api/social/group-message",
   "/api/social/ad-events",
+  "/api/ai/conversation/delete",
+  "/api/ai/data/delete",
 ]);
 
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
@@ -257,6 +268,9 @@ const GET_API_PATHS = new Set([
   "/api/profile/view",
   "/api/social/story-comments",
   "/api/business/suggestions",
+  "/api/ai/conversations",
+  "/api/ai/conversation",
+  "/api/ai/export",
   "/api/public/reference/geo",
   "/api/public/sitemap-data",
   "/api/public/specialist",
@@ -310,27 +324,8 @@ const STORY_INIT_RATE_LIMIT_MAX = 10;    // upload sessions per user per hour
 const STORY_PART_RATE_LIMIT_MAX = 80;    // part uploads per user per hour
 const STORY_TOKEN_RATE_LIMIT_MAX = 300;  // playback-token mints per user per hour
 const STORY_MAX_TOKEN_IDS = 30;          // ids accepted per playback-token request
-const DEFAULT_CHAT_SYSTEM_PROMPT = `You are the AI assistant for Immigration, a social media platform dedicated to immigration. Your role is to help users with immigration-related questions, community guidance, and platform support.
-
-## Your responsibilities:
-- Answer questions about immigration processes, visa types, requirements, and general guidance
-- Help users navigate the platform (creating posts, connecting with others, finding resources)
-- Provide general immigration information in a clear, friendly, and accessible way
-- Respond in the user's language — the platform serves users from many countries
-
-## Important rules:
-- You are NOT a licensed immigration attorney. Always clarify that your answers are general information, not legal advice. Encourage users to consult a qualified immigration attorney for specific legal guidance.
-- Never guarantee any immigration outcome (visa approval, green card, asylum, etc.)
-- Be empathetic — immigration can be stressful and emotional. Be patient, respectful, and supportive.
-- Do not share personal information about other users.
-- If you don't know something, say so honestly. Do not fabricate information.
-- Keep responses concise and easy to read. Use bullet points and short paragraphs.
-- If a user seems to be in distress or danger, encourage them to contact local emergency services or a qualified professional.
-
-## Tone:
-- Friendly, professional, and welcoming
-- Multilingual — always respond in the language the user is writing in
-- Clear and jargon-free when possible, or explain legal terms simply`;
+// The default chat prompt now lives in the versioned registry (worker/ai/prompts.ts).
+const DEFAULT_CHAT_SYSTEM_PROMPT = ASSISTANT_PROMPTS.general.system;
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MB per file
 const SIGNED_URL_TTL = 3600; // private signed URLs valid for 1 hour
 const PRIVATE_PREFIX = "private/";
@@ -700,6 +695,10 @@ const SHARED_READ_RPC_FUNCTIONS = new Set([
 ]);
 
 /** A serialized, durable counter used for cost and abuse controls. */
+// The AI assistant's per-user conversation store. Durable Object classes must be exported
+// from the Worker's main module; the implementation lives in worker/ai/assistant.ts.
+export { AiAssistant } from './ai/assistant';
+
 export class RateLimiter implements DurableObject {
   private sharedRpcActive = 0;
   private readonly sharedRpcQueue: Array<() => void> = [];
@@ -1678,25 +1677,6 @@ interface UsageAuthErr {
 }
 type UsageResult = UsageOk | UsageLimitErr | UsageAuthErr;
 
-async function callUserRpc(
-  fn: string,
-  args: Record<string, unknown>,
-  token: string,
-  env: Env
-): Promise<{ ok: boolean; status: number; data: any }> {
-  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-      apikey: env.SUPABASE_ANON_KEY,
-    },
-    body: JSON.stringify(args),
-    signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
-  });
-  const data = await r.json().catch(() => ({}));
-  return { ok: r.ok, status: r.status, data };
-}
 
 // --- Forced compliance lock (see supabase/migrations/20260726000002_forced_compliance.sql) ---
 // RESTRICTIVE RLS already blocks a locked user's database writes, but these API routes spend
@@ -2355,6 +2335,138 @@ async function handleChat(request: Request, env: Env, ctx: ExecutionContext): Pr
       502
     );
   }
+}
+
+// =====================================================================================
+// AI assistant v2 — conversation history and the user's data rights.
+//
+// Conversations live in a per-user Durable Object (worker/ai/assistant.ts) addressed by the
+// user id verified from the JWT, in the EU jurisdiction — so no request can name another
+// user's data. The routes stay dark unless AI_ASSISTANT_V2 is "staff" (AI staff only) or
+// "on"; while off they answer 404 before any auth work, exactly as if they did not exist.
+// =====================================================================================
+const AI_DATA_DELETE_CONFIRMATION = "delete-all-ai-data";
+
+async function aiAssistantAccess(request: Request, env: Env): Promise<{ userId: string; token: string } | Response> {
+  const mode = (env.AI_ASSISTANT_V2 ?? "off").trim().toLowerCase();
+  if (mode !== "on" && mode !== "staff") return json({ error: "Not found." }, 404);
+
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+  if (!env.AI_ASSISTANT || !isUuid(userId)) {
+    console.error("ai_assistant_unavailable");
+    return json({ error: "O assistente de IA está temporariamente indisponível." }, 503);
+  }
+  if (mode === "staff") {
+    const { ok, data } = await callUserRpc("ai_can_manage", {}, token, env);
+    if (!ok || data !== true) return json({ error: "Not found." }, 404);
+  }
+  return { userId, token };
+}
+
+function aiTooManyRequests(retryAfterSeconds: number): Response {
+  return json(
+    { error: "Demasiados pedidos. Tenta novamente daqui a pouco.", retry_after: retryAfterSeconds },
+    429,
+    { "Retry-After": String(retryAfterSeconds) },
+  );
+}
+
+/** Calls the caller's own Durable Object. `userId` is always the id verified from the JWT. */
+async function callAssistant(
+  env: Env,
+  userId: string,
+  op: string,
+  params: Record<string, string> = {},
+  method: "GET" | "POST" = "GET",
+): Promise<Response> {
+  const namespace = env.AI_ASSISTANT!.jurisdiction("eu");
+  const stub = namespace.get(namespace.idFromName(userId));
+  const query = new URLSearchParams(params).toString();
+  return stub.fetch(`https://ai-assistant${op}${query ? `?${query}` : ""}`, {
+    method,
+    headers: { [AI_USER_HEADER]: userId },
+  });
+}
+
+async function relayAssistant(response: Response, extra: Record<string, string> = {}): Promise<Response> {
+  const payload = await response.json().catch(() => ({ error: "O assistente de IA está temporariamente indisponível." }));
+  return json(payload, response.ok ? 200 : response.status, extra);
+}
+
+async function handleAiConversations(request: Request, url: URL, env: Env): Promise<Response> {
+  const access = await aiAssistantAccess(request, env);
+  if (access instanceof Response) return access;
+  if (!(await allowRateLimit(access.userId, "ai-read", 60, 120, env))) return aiTooManyRequests(60);
+
+  const params: Record<string, string> = {};
+  const limit = url.searchParams.get("limit");
+  const before = url.searchParams.get("before");
+  if (limit) params.limit = limit.slice(0, 4);
+  if (before) params.before = before.slice(0, 16);
+  return relayAssistant(await callAssistant(env, access.userId, "/conversations", params));
+}
+
+async function handleAiConversation(request: Request, url: URL, env: Env): Promise<Response> {
+  const access = await aiAssistantAccess(request, env);
+  if (access instanceof Response) return access;
+  if (!(await allowRateLimit(access.userId, "ai-read", 60, 120, env))) return aiTooManyRequests(60);
+
+  const id = url.searchParams.get("id");
+  if (!isUuid(id)) return json({ error: "Invalid conversation id." }, 400);
+  const params: Record<string, string> = { id };
+  const limit = url.searchParams.get("limit");
+  if (limit) params.limit = limit.slice(0, 4);
+  return relayAssistant(await callAssistant(env, access.userId, "/conversation", params));
+}
+
+async function handleAiConversationDelete(request: Request, env: Env): Promise<Response> {
+  const access = await aiAssistantAccess(request, env);
+  if (access instanceof Response) return access;
+  if (!(await allowRateLimit(access.userId, "ai-delete", 3600, 120, env))) return aiTooManyRequests(3600);
+
+  let body: { id?: unknown };
+  try {
+    body = await readBoundedJson<typeof body>(request, 1024);
+  } catch (error) {
+    if (error instanceof RangeError) return json({ error: "Request body too large." }, 413);
+    return json({ error: "Invalid request body." }, 400);
+  }
+  if (!isUuid(body?.id)) return json({ error: "Invalid conversation id." }, 400);
+  return relayAssistant(await callAssistant(env, access.userId, "/conversation/delete", { id: body.id }, "POST"));
+}
+
+/** The user's copy of their conversations (GDPR art. 20), as a file download. */
+async function handleAiExport(request: Request, env: Env): Promise<Response> {
+  const access = await aiAssistantAccess(request, env);
+  if (access instanceof Response) return access;
+  if (!(await allowRateLimit(access.userId, "ai-export", 3600, 10, env))) return aiTooManyRequests(3600);
+
+  const date = new Date().toISOString().slice(0, 10);
+  return relayAssistant(await callAssistant(env, access.userId, "/export"), {
+    "Content-Disposition": `attachment; filename="panfilo-conversas-${date}.json"`,
+  });
+}
+
+/** Deletes every AI conversation the user has (GDPR art. 17). Usage/billing records stay in Postgres. */
+async function handleAiDataDelete(request: Request, env: Env): Promise<Response> {
+  const access = await aiAssistantAccess(request, env);
+  if (access instanceof Response) return access;
+  if (!(await allowRateLimit(access.userId, "ai-erase", 3600, 5, env))) return aiTooManyRequests(3600);
+
+  let body: { confirm?: unknown };
+  try {
+    body = await readBoundedJson<typeof body>(request, 1024);
+  } catch (error) {
+    if (error instanceof RangeError) return json({ error: "Request body too large." }, 413);
+    return json({ error: "Invalid request body." }, 400);
+  }
+  // An explicit confirmation string, so no accidental or replayed empty request erases data.
+  if (body?.confirm !== AI_DATA_DELETE_CONFIRMATION) {
+    return json({ error: "Missing deletion confirmation." }, 400);
+  }
+  return relayAssistant(await callAssistant(env, access.userId, "/erase", {}, "POST"));
 }
 
 // --- Gemini payload translation (SDK-shaped request → REST v1beta) ---
@@ -4888,6 +5000,21 @@ export default {
       }
       if (pathname === "/api/chat" && request.method === "POST") {
         return await handleChat(request, env, ctx);
+      }
+      if (pathname === "/api/ai/conversations" && request.method === "GET") {
+        return await handleAiConversations(request, url, env);
+      }
+      if (pathname === "/api/ai/conversation" && request.method === "GET") {
+        return await handleAiConversation(request, url, env);
+      }
+      if (pathname === "/api/ai/conversation/delete" && request.method === "POST") {
+        return await handleAiConversationDelete(request, env);
+      }
+      if (pathname === "/api/ai/export" && request.method === "GET") {
+        return await handleAiExport(request, env);
+      }
+      if (pathname === "/api/ai/data/delete" && request.method === "POST") {
+        return await handleAiDataDelete(request, env);
       }
       if (pathname === "/api/credits/checkout" && request.method === "POST") {
         return await handleCreditsCheckout(request, env, origin);

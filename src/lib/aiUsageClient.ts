@@ -290,6 +290,92 @@ export async function rejectSubscriptionRequest(requestId: string, note?: string
   if (error) throw new Error(error.message);
 }
 
+// --- Token-metered turns (AI assistant v2): model prices and the credit value. Staff only. ---
+// Only the v2 assistant is billed this way; every existing feature keeps its flat cost per
+// action (ai_credit_costs) until it moves to the server prompt registry.
+
+export interface AiModelPrice {
+  model_id: string;
+  label: string;
+  input_usd_per_mtok: number;
+  output_usd_per_mtok: number;
+  is_active: boolean;
+  updated_at: string;
+}
+
+export interface AiMeteringSettings {
+  credit_value_usd: number;
+  reservation_ttl_minutes: number;
+  max_input_tokens: number;
+  max_output_tokens: number;
+  updated_at: string;
+}
+
+/** A typical Panfilo turn, used to show what a price means in credits. */
+export const TYPICAL_TURN_TOKENS = { input: 6000, output: 800 } as const;
+
+/**
+ * Credits one turn costs — the same formula as public.ai_credits_for_tokens():
+ * max(1, ceil(model cost in USD / credit value)). Used for previews only; the database is
+ * what actually charges. The epsilon keeps float noise from rounding an exact 1.0 up to 2.
+ */
+export function creditsForTokens(
+  price: Pick<AiModelPrice, 'input_usd_per_mtok' | 'output_usd_per_mtok'>,
+  creditValueUsd: number,
+  inputTokens: number,
+  outputTokens: number,
+): number {
+  if (!(creditValueUsd > 0)) return 0;
+  const cost = (Math.max(0, inputTokens) * Number(price.input_usd_per_mtok)
+    + Math.max(0, outputTokens) * Number(price.output_usd_per_mtok)) / 1_000_000;
+  return Math.max(1, Math.ceil(cost / creditValueUsd - 1e-9));
+}
+
+/** RLS shows these rows only to ai_can_manage() staff. */
+export async function getModelPricesForAdmin(): Promise<AiModelPrice[]> {
+  const { data, error } = await supabase
+    .from('ai_model_prices')
+    .select('model_id, label, input_usd_per_mtok, output_usd_per_mtok, is_active, updated_at')
+    .order('model_id', { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => ({
+    ...row,
+    input_usd_per_mtok: Number(row.input_usd_per_mtok),
+    output_usd_per_mtok: Number(row.output_usd_per_mtok),
+  }));
+}
+
+export async function getMeteringSettingsForAdmin(): Promise<AiMeteringSettings | null> {
+  const { data, error } = await supabase
+    .from('ai_settings')
+    .select('credit_value_usd, reservation_ttl_minutes, max_input_tokens, max_output_tokens, updated_at')
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? { ...data, credit_value_usd: Number(data.credit_value_usd) } : null;
+}
+
+export async function upsertModelPrice(params: {
+  modelId: string;
+  label: string;
+  inputUsdPerMtok: number;
+  outputUsdPerMtok: number;
+  isActive: boolean;
+}): Promise<void> {
+  const { error } = await supabase.rpc('ai_admin_upsert_model_price', {
+    p_model_id: params.modelId,
+    p_label: params.label,
+    p_input_usd_per_mtok: params.inputUsdPerMtok,
+    p_output_usd_per_mtok: params.outputUsdPerMtok,
+    p_is_active: params.isActive,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function updateMeteringSettings(params: { creditValueUsd: number }): Promise<void> {
+  const { error } = await supabase.rpc('ai_admin_update_settings', { p_credit_value_usd: params.creditValueUsd });
+  if (error) throw new Error(error.message);
+}
+
 // --- Formatting helpers -----------------------------------------------------------------------
 
 export function formatPlanPrice(plan: Pick<AiPlan, 'price_amount' | 'currency'>): string {

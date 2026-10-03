@@ -3915,7 +3915,23 @@ const en: Record<string, string> = {
   "aiDocFetchFailed": "We couldn't open this document's file. Upload it again and retry.",
   "aiDocUnsupportedType": "This file type can't be analysed. Send a photo (JPG or PNG) or a PDF.",
   "aiDocTooLarge": "The file is too large to analyse. Send a smaller photo or just the document's main page.",
-  "aiDocUnreadable": "We couldn't read the image. Try another photo in JPG or PNG."
+  "aiDocUnreadable": "We couldn't read the image. Try another photo in JPG or PNG.",
+  "aiMeteringTab": "AI rates",
+  "aiMeteringTitle": "Credit value",
+  "aiMeteringHint": "How much real model cost one credit covers. Applies only to the new assistant (v2); existing features keep their cost per action.",
+  "aiCreditValueLabel": "1 credit covers (US$)",
+  "aiModelPricesTitle": "Price per model",
+  "aiModelPricesHint": "Provider price per million tokens. Always check the provider's official price list before changing it.",
+  "aiModelColumn": "Model",
+  "aiModelInputPrice": "Input (US$/million)",
+  "aiModelOutputPrice": "Output (US$/million)",
+  "aiTypicalTurnCost": "Typical message",
+  "aiModelActive": "Active",
+  "aiModelInactive": "Inactive",
+  "aiMeteringSaved": "Rates saved.",
+  "aiMeteringInvalid": "Invalid value.",
+  "aiMeteringLoadError": "Couldn't load the AI rates.",
+  "aiModelPricesEmpty": "No models configured."
 };
 
 export default en;

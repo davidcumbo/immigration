@@ -89,13 +89,20 @@
 
   // Durable Objects serialize each counter increment. This is required for limits
   // which protect paid AI and storage resources; KV reads/writes are eventually consistent.
+  //
+  // AI_ASSISTANT holds each user's AI conversations — one SQLite-backed object per user,
+  // addressed as AI_ASSISTANT.jurisdiction("eu").idFromName(<verified user id>), so the data is
+  // stored only in the EU and no request can reach another user's object. The jurisdiction is
+  // part of the object id: changing it later would orphan every existing conversation.
   "durable_objects": {
     "bindings": [
-      { "name": "RATE_LIMITER", "class_name": "RateLimiter" }
+      { "name": "RATE_LIMITER", "class_name": "RateLimiter" },
+      { "name": "AI_ASSISTANT", "class_name": "AiAssistant" }
     ]
   },
   "migrations": [
-    { "tag": "v1-rate-limiter", "new_sqlite_classes": ["RateLimiter"] }
+    { "tag": "v1-rate-limiter", "new_sqlite_classes": ["RateLimiter"] },
+    { "tag": "v2-ai-assistant", "new_sqlite_classes": ["AiAssistant"] }
   ],
 
   // Producer only — this Worker never consumes either queue. Both queues and their
@@ -120,7 +127,10 @@
     "CLOUDFLARE_ACCOUNT_ID": "17c5b1e08e1e88ce1d6490ab28ddc4a3",
     // The gateway has "Authenticated Gateway" enabled, so requests also need a
     // CF_AI_GATEWAY_TOKEN secret sent as the `cf-aig-authorization` header (see callWorkersAI).
-    "AI_GATEWAY_ID": "immigration-chatbot"
+    "AI_GATEWAY_ID": "immigration-chatbot",
+    // AI assistant v2 (/api/ai/*): "off" answers 404, "staff" opens it to AI staff only
+    // (ai_can_manage()), "on" to everyone. Promote one step at a time.
+    "AI_ASSISTANT_V2": "off"
   },
 
   "observability": {

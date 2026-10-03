@@ -19,6 +19,7 @@ import { WorkerHomeTab } from '../components/WorkerHomeTab';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
+import { AiModelPricesAdmin } from '../components/ai/AiModelPricesAdmin';
 import { useAuth } from '../lib/AuthContext';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
@@ -477,7 +478,7 @@ export function AdminPage() {
 
   // Horizontal sub-tabs for the Credits admin tab — one screen per concern
   // instead of one long scroll (balances / plans / requests / costs / packages).
-  type CreditsSection = 'balances' | 'ai_plans' | 'pending_subs' | 'active_subs' | 'costs' | 'packages' | 'pending_purchases';
+  type CreditsSection = 'balances' | 'ai_plans' | 'pending_subs' | 'active_subs' | 'costs' | 'metering' | 'packages' | 'pending_purchases';
   const [creditsSection, setCreditsSection] = useState<CreditsSection>('balances');
 
   // Same sub-tab treatment for Desativados (users vs. businesses) and Geral
@@ -3743,6 +3744,7 @@ export function AdminPage() {
                   { id: 'pending_subs', label: t('aiPendingRequestsTitle') || 'Pedidos de subscrição pendentes', icon: Clock, count: aiPendingRequests.length },
                   { id: 'active_subs', label: t('aiActiveSubscriptionsTitle') || 'Subscrições ativas', icon: CheckCircle2 },
                   { id: 'costs', label: t('adminManageCosts') || 'Custo por ação', icon: DollarSign },
+                  { id: 'metering', label: t('aiMeteringTab'), icon: Zap },
                   { id: 'packages', label: t('adminManagePackages') || 'Pacotes de créditos', icon: Package },
                   { id: 'pending_purchases', label: t('aiCreditPurchaseRequestsTitle') || 'Pedidos de compra de pacotes pendentes', icon: ShoppingCart, count: creditPurchaseRequests.length },
                 ] as { id: CreditsSection; label: string; icon: typeof Wallet; count?: number }[]).map((section) => {
@@ -4040,6 +4042,9 @@ export function AdminPage() {
                 </div>
               </div>
               )}
+
+              {/* Token metering for the v2 assistant: credit value + per-model prices. */}
+              {creditsSection === 'metering' && <AiModelPricesAdmin />}
 
               {/* Credit packs */}
               {creditsSection === 'packages' && (

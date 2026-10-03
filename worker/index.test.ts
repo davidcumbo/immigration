@@ -884,6 +884,151 @@ describe('streaming chat failover, privacy, and plan limits', () => {
   });
 });
 
+describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', () => {
+  const USER = '33333333-3333-4333-8333-333333333333';
+
+  /** A Durable Object namespace that records how it was addressed and answers like the object. */
+  function fakeAssistantNamespace(answer: (req: Request) => Response = () => Response.json({ conversations: [], nextBefore: null })) {
+    const calls: Array<{ jurisdiction: string; name: string; path: string; search: string; user: string | null; method: string }> = [];
+    const namespace = {
+      jurisdiction(jurisdiction: string) {
+        return {
+          idFromName: (name: string) => ({ name, jurisdiction }),
+          get: (id: { name: string; jurisdiction: string }) => ({
+            fetch: async (input: string, init?: RequestInit) => {
+              const req = new Request(input, init);
+              const url = new URL(req.url);
+              calls.push({ jurisdiction: id.jurisdiction, name: id.name, path: url.pathname, search: url.search, user: req.headers.get('x-ai-user'), method: req.method });
+              return answer(req);
+            },
+          }),
+        };
+      },
+    };
+    return { namespace, calls };
+  }
+
+  function aiEnv(extra: Record<string, unknown> = {}) {
+    return {
+      SIGNING_SECRET: 'ai-signing-secret',
+      SUPABASE_URL: 'https://db.test',
+      SUPABASE_ANON_KEY: 'anon-key',
+      RATE_LIMITER: allowingRateLimiter,
+      ...extra,
+    } as any;
+  }
+
+  function stubAuth(opts: { canManage?: boolean } = {}) {
+    const rpcCalls: string[] = [];
+    const authCalls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/auth/v1/user')) { authCalls.push(url); return Response.json({ id: USER }); }
+      if (url.includes('/rest/v1/rpc/ai_can_manage')) { rpcCalls.push('ai_can_manage'); return Response.json(opts.canManage === true); }
+      throw new Error(`Unexpected fetch: ${url}`);
+    }));
+    return { rpcCalls, authCalls };
+  }
+
+  const get = (path: string) => new Request(`https://example.test${path}`, { headers: { Authorization: `Bearer ${TEST_JWT}` } });
+  const post = (path: string, body: unknown) => new Request(`https://example.test${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${TEST_JWT}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const ctx = { waitUntil: vi.fn() } as any;
+
+  it('answers 404 while the flag is off, before any auth or storage work', async () => {
+    const { namespace, calls } = fakeAssistantNamespace();
+    const { authCalls } = stubAuth();
+    for (const env of [aiEnv({ AI_ASSISTANT: namespace }), aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'off' })]) {
+      const response = await worker.fetch(get('/api/ai/conversations'), env, ctx);
+      expect(response.status).toBe(404);
+    }
+    expect(authCalls).toHaveLength(0);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('addresses the caller\'s own object in the EU jurisdiction, by the verified user id', async () => {
+    const { namespace, calls } = fakeAssistantNamespace(() => Response.json({ conversations: [{ id: 'c1' }], nextBefore: null }));
+    stubAuth();
+    const response = await worker.fetch(get('/api/ai/conversations?limit=10&before=123'), aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'on' }), ctx);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(await response.json()).toEqual({ conversations: [{ id: 'c1' }], nextBefore: null });
+    expect(calls).toEqual([{ jurisdiction: 'eu', name: USER, path: '/conversations', search: '?limit=10&before=123', user: USER, method: 'GET' }]);
+  });
+
+  it('keeps staff mode closed to everyone who cannot manage AI', async () => {
+    const { namespace, calls } = fakeAssistantNamespace();
+    const denied = stubAuth({ canManage: false });
+    expect((await worker.fetch(get('/api/ai/conversations'), aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'staff' }), ctx)).status).toBe(404);
+    expect(denied.rpcCalls).toEqual(['ai_can_manage']);
+    expect(calls).toHaveLength(0);
+
+    stubAuth({ canManage: true });
+    expect((await worker.fetch(get('/api/ai/conversations'), aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'staff' }), ctx)).status).toBe(200);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('rejects a malformed conversation id without touching storage', async () => {
+    const { namespace, calls } = fakeAssistantNamespace();
+    stubAuth();
+    const response = await worker.fetch(get('/api/ai/conversation?id=..%2Fother'), aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'on' }), ctx);
+    expect(response.status).toBe(400);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('relays a missing conversation as 404', async () => {
+    const { namespace } = fakeAssistantNamespace(() => Response.json({ error: 'not_found' }, { status: 404 }));
+    stubAuth();
+    const response = await worker.fetch(get(`/api/ai/conversation?id=${USER}`), aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'on' }), ctx);
+    expect(response.status).toBe(404);
+  });
+
+  it('erases data only with the explicit confirmation', async () => {
+    const { namespace, calls } = fakeAssistantNamespace(() => Response.json({ erased: true }));
+    stubAuth();
+    const env = aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'on' });
+
+    expect((await worker.fetch(post('/api/ai/data/delete', {}), env, ctx)).status).toBe(400);
+    expect((await worker.fetch(post('/api/ai/data/delete', { confirm: true }), env, ctx)).status).toBe(400);
+    expect(calls).toHaveLength(0);
+
+    const response = await worker.fetch(post('/api/ai/data/delete', { confirm: 'delete-all-ai-data' }), env, ctx);
+    expect(response.status).toBe(200);
+    expect(calls).toEqual([expect.objectContaining({ path: '/erase', method: 'POST', user: USER, jurisdiction: 'eu' })]);
+  });
+
+  it('deletes one conversation by a validated id', async () => {
+    const { namespace, calls } = fakeAssistantNamespace(() => Response.json({ deleted: true }));
+    stubAuth();
+    const env = aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'on' });
+    expect((await worker.fetch(post('/api/ai/conversation/delete', { id: 'nope' }), env, ctx)).status).toBe(400);
+    expect((await worker.fetch(post('/api/ai/conversation/delete', { id: USER }), env, ctx)).status).toBe(200);
+    expect(calls).toEqual([expect.objectContaining({ path: '/conversation/delete', search: `?id=${USER}`, method: 'POST' })]);
+  });
+
+  it('downloads the export as a file', async () => {
+    const { namespace } = fakeAssistantNamespace(() => Response.json({ schemaVersion: 1, conversations: [] }));
+    stubAuth();
+    const response = await worker.fetch(get('/api/ai/export'), aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'on' }), ctx);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Disposition')).toMatch(/^attachment; filename="panfilo-conversas-\d{4}-\d{2}-\d{2}\.json"$/);
+  });
+
+  it('refuses an unauthenticated caller, and reports a missing binding as unavailable', async () => {
+    const { namespace } = fakeAssistantNamespace();
+    stubAuth();
+    const anonymous = new Request('https://example.test/api/ai/conversations');
+    expect((await worker.fetch(anonymous, aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'on' }), ctx)).status).toBe(401);
+
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect((await worker.fetch(get('/api/ai/conversations'), aiEnv({ AI_ASSISTANT_V2: 'on' }), ctx)).status).toBe(503);
+  });
+});
+
 describe('vision requests (/api/generate): attachments the model would not receive', () => {
   const aiEnv = {
     SIGNING_SECRET: 'generate-signing-secret',

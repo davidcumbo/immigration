@@ -3915,7 +3915,23 @@ const fr: Record<string, string> = {
   "aiDocFetchFailed": "Impossible d'ouvrir le fichier de ce document. Téléversez-le à nouveau et réessayez.",
   "aiDocUnsupportedType": "Ce type de fichier ne peut pas être analysé. Envoyez une photo (JPG ou PNG) ou un PDF.",
   "aiDocTooLarge": "Le fichier est trop volumineux pour être analysé. Envoyez une photo plus petite ou seulement la page principale du document.",
-  "aiDocUnreadable": "Impossible de lire l'image. Essayez une autre photo en JPG ou PNG."
+  "aiDocUnreadable": "Impossible de lire l'image. Essayez une autre photo en JPG ou PNG.",
+  "aiMeteringTab": "Tarifs IA",
+  "aiMeteringTitle": "Valeur du crédit",
+  "aiMeteringHint": "Le coût réel de modèle couvert par 1 crédit. S'applique uniquement au nouvel assistant (v2) ; les fonctionnalités actuelles gardent leur coût par action.",
+  "aiCreditValueLabel": "1 crédit couvre (US$)",
+  "aiModelPricesTitle": "Prix par modèle",
+  "aiModelPricesHint": "Prix du fournisseur par million de tokens. Vérifiez toujours la grille officielle du fournisseur avant de le modifier.",
+  "aiModelColumn": "Modèle",
+  "aiModelInputPrice": "Entrée (US$/million)",
+  "aiModelOutputPrice": "Sortie (US$/million)",
+  "aiTypicalTurnCost": "Message type",
+  "aiModelActive": "Actif",
+  "aiModelInactive": "Inactif",
+  "aiMeteringSaved": "Tarifs enregistrés.",
+  "aiMeteringInvalid": "Valeur invalide.",
+  "aiMeteringLoadError": "Impossible de charger les tarifs IA.",
+  "aiModelPricesEmpty": "Aucun modèle configuré."
 };
 
 export default fr;
