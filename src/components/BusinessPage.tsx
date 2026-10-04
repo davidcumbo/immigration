@@ -1388,9 +1388,13 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ type: "spring", stiffness: 260, damping: 20 }}
+      // Opacity only — never a transform — for the same reason as ProfilePage.tsx: the
+      // cartaz is `position: fixed` inside this element, and a transformed ancestor is a
+      // fixed descendant's containing block, so a scale spring made the cover open enlarged
+      // and shrink to size when motion wrote `transform: none`.
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.2, ease: 'easeOut' }}
       className={cn(
         "contact-profile-page min-h-screen overflow-x-hidden overflow-y-auto"
       )}

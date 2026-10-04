@@ -1245,9 +1245,16 @@ export function ProfilePage() {
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ type: "spring", stiffness: 260, damping: 20 }}
+      // Opacity only — never a transform. The cartaz (`.contact-profile-poster`) is
+      // `position: fixed` inside this element, and a transformed ancestor becomes a fixed
+      // descendant's containing block: while the old 0.95 → 1 spring ran, the poster was
+      // sized to this (taller) scroll container and `object-fit: cover` enlarged the photo;
+      // when the spring settled, motion wrote `transform: none`, the poster snapped back to
+      // the viewport and the photo visibly shrank. The same scaled frame also fed
+      // ContactProfileHeader's alignPoster() a 95%-wide main on desktop.
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.2, ease: 'easeOut' }}
       className="contact-profile-page min-h-screen overflow-y-auto overflow-x-hidden"
     >
       <div className="contact-profile-layout">

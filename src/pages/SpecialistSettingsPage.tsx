@@ -28,6 +28,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
+import { useCanvasEntry } from '../hooks/useCanvasCatalog';
+import { resolveCanvasUrl } from '../lib/canvas/catalog';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 
@@ -48,6 +50,10 @@ export function SpecialistSettingsPage() {
     phone: data?.phone || '',
     logo_url: data?.logo_url || '',
     cover_url: data?.cover_url || '',
+    // The cartaz can be a Canvas photo instead of an upload (BusinessPage's editor sets it).
+    // Carried here so a cover uploaded on this page replaces it instead of losing to it:
+    // the page resolves the Canvas pick first, so leaving it set would hide the new upload.
+    cover_background_id: data?.cover_background_id || '',
     continent_id: data?.continent_id || '',
     country_id: data?.country_id || '',
   });
@@ -68,6 +74,7 @@ export function SpecialistSettingsPage() {
 
   const [formData, setFormData] = useState(() => formValues(cachedBusinessProfile));
   const [originalData, setOriginalData] = useState<any>(() => cachedBusinessProfile ? formValues(cachedBusinessProfile) : null);
+  const { data: coverCanvasEntry } = useCanvasEntry(formData.cover_background_id || null);
 
   useEffect(() => {
     if (user) {
@@ -157,6 +164,7 @@ export function SpecialistSettingsPage() {
         formData.phone !== originalData.phone ||
         formData.logo_url !== originalData.logo_url ||
         formData.cover_url !== originalData.cover_url ||
+        formData.cover_background_id !== originalData.cover_background_id ||
         formData.continent_id !== originalData.continent_id ||
         formData.country_id !== originalData.country_id
       )) {
@@ -179,6 +187,8 @@ export function SpecialistSettingsPage() {
         phone: formData.phone,
         logo_url: formData.logo_url,
         cover_url: formData.cover_url,
+        // '' is refused by the column's CHECK; unset is NULL, same as BusinessPage writes it.
+        cover_background_id: formData.cover_background_id || null,
         continent_id: formData.continent_id || null,
         country_id: formData.country_id || null,
       };
@@ -215,7 +225,12 @@ export function SpecialistSettingsPage() {
     try {
       setIsUploading({ ...isUploading, [type]: true });
       const { url: publicUrl } = await uploadToR2('avatars', cropped);
-      setFormData({ ...formData, [type === 'logo' ? 'logo_url' : 'cover_url']: publicUrl });
+      // Functional update: the upload takes a while, and `formData` captured when the picker
+      // opened would roll back anything typed meanwhile. A new cover replaces a Canvas pick —
+      // the same mutual exclusivity BusinessPage's editor and /profile/edit apply.
+      setFormData((current) => (type === 'logo'
+        ? { ...current, logo_url: publicUrl }
+        : { ...current, cover_url: publicUrl, cover_background_id: '' }));
     } catch (err) {
       console.error(`Error uploading ${type}:`, err);
       addToast(t('errorUploadingImage'), 'error');
@@ -459,6 +474,8 @@ export function SpecialistSettingsPage() {
                         <div className="relative w-40 aspect-[9/16] rounded-sm bg-surface overflow-hidden border border-border group">
                           {formData.cover_url ? (
                             <img src={formData.cover_url} alt={t('posterImage')} className="w-full h-full object-cover" />
+                          ) : coverCanvasEntry ? (
+                            <img src={resolveCanvasUrl(coverCanvasEntry, 'thumb')} alt={t('posterImage')} className="w-full h-full object-cover" />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center">
                               <ImageIcon size={48} className="text-muted-foreground" />

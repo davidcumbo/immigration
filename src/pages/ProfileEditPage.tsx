@@ -16,6 +16,14 @@ import { UiField, UiChips } from '../components/ui/Surface';
 import { CanvasPicker } from '../components/canvas/CanvasPicker';
 import { useCanvasEntry } from '../hooks/useCanvasCatalog';
 import { resolveCanvasUrl } from '../lib/canvas/catalog';
+import {
+  EMPTY_PROFILE_EDIT_FORM,
+  PROFILE_EDIT_SELECT,
+  orphanedProfileMedia,
+  profileEditChanges,
+  profileEditFormFromRow,
+  type ProfileEditForm,
+} from '../lib/profileEditForm';
 import './profileEdit.css';
 
 const LANGUAGE_OPTIONS = ['Português', 'Inglês', 'Francês', 'Espanhol', 'Árabe', 'Mandarim', 'Suaíli', 'Lingala', 'Africâner'];
@@ -26,14 +34,7 @@ const INTEREST_OPTIONS = [
   'interestTechnology', 'interestOther',
 ];
 
-const EMPTY_FORM = {
-  full_name: '', username: '', avatar_url: '', poster_url: '', poster_background_id: '', bio: '', profession: '',
-  birth_date: '', gender: '', continent: '', country: '', current_city: '',
-  origin_continent: '', origin_country: '', origin_city: '',
-  spoken_languages: [] as string[], interests: [] as string[],
-};
-
-type Form = typeof EMPTY_FORM;
+type Form = ProfileEditForm;
 type ImageKind = 'avatar' | 'poster';
 
 export function ProfileEditPage() {
@@ -45,7 +46,7 @@ export function ProfileEditPage() {
   const { requestCrop, cropper } = useImageCropper();
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const [form, setForm] = useState<Form>(EMPTY_FORM);
+  const [form, setForm] = useState<Form>(EMPTY_PROFILE_EDIT_FORM);
   const [loaded, setLoaded] = useState<Form | null>(null);
   const [saving, setSaving] = useState(false);
   const [picker, setPicker] = useState<ImageKind | null>(null);
@@ -54,28 +55,41 @@ export function ProfileEditPage() {
   const { data: posterCanvasEntry } = useCanvasEntry(form.poster_background_id || null);
   // Pictures uploaded during this visit that the profile row does not point at yet.
   const unsaved = useRef(new Set<string>());
+  // The form is seeded exactly once per visit (see below).
+  const seeded = useRef(false);
 
   const [continents, setContinents] = useState<any[]>([]);
   const [countries, setCountries] = useState<any[]>([]);
   const [originCountries, setOriginCountries] = useState<any[]>([]);
 
+  // Seed from the row as it is in the database RIGHT NOW, once, and never re-seed while the
+  // person is editing. Two things went wrong with seeding from the cached session profile on
+  // every change of that object: (1) the cache can be stale — the view behind it lacked a
+  // column, and another device or a token refresh can change the row underneath — and a
+  // stale seed is what ends up written back; (2) a profile refresh mid-edit (token refresh,
+  // the pending-avatar claim) replaced the object and silently reset the form, dropping the
+  // cartaz just picked while its upload stayed in `unsaved` to be deleted on save. The session
+  // profile is only the fallback for when the direct read fails.
   useEffect(() => {
-    if (!profile) return;
-    const next: Form = {
-      full_name: profile.full_name || '', username: profile.username || '',
-      avatar_url: profile.avatar_url || '', poster_url: profile.poster_url || '',
-      poster_background_id: profile.poster_background_id || '',
-      bio: profile.bio || '', profession: profile.profession || '',
-      birth_date: profile.birth_date || '', gender: profile.gender || '',
-      continent: profile.continent || '', country: profile.country || '',
-      current_city: profile.current_city || '',
-      origin_continent: profile.origin_continent || '', origin_country: profile.origin_country || '',
-      origin_city: profile.origin_city || '',
-      spoken_languages: profile.spoken_languages || [], interests: profile.interests || [],
-    };
-    setForm(next);
-    setLoaded(next);
-  }, [profile]);
+    if (!user || seeded.current) return;
+    seeded.current = true;
+    let alive = true;
+    (async () => {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select(PROFILE_EDIT_SELECT)
+        .eq('id', user.id)
+        .single();
+      if (!alive) return;
+      if (error) console.warn('Profile edit: fresh read failed, seeding from the session profile:', error.message);
+      const next = profileEditFormFromRow(error ? profile : data);
+      setForm(next);
+      setLoaded(next);
+    })();
+    return () => { alive = false; };
+    // `profile` is deliberately not a dependency: it is the fallback for one failed read, not a
+    // trigger — re-running on its every identity change is exactly the reset described above.
+  }, [user]);
 
   useEffect(() => {
     let alive = true;
@@ -83,19 +97,18 @@ export function ProfileEditPage() {
       .then(async (list) => {
         if (!alive) return;
         setContinents(list);
-        const current = list.find((c: any) => c.name === profile?.continent);
-        const origin = list.find((c: any) => c.name === profile?.origin_continent);
+        const current = list.find((c: any) => c.name === loaded?.continent);
+        const origin = list.find((c: any) => c.name === loaded?.origin_continent);
         if (current) setCountries(await fetchCountriesByContinent(current.id));
         if (origin) setOriginCountries(await fetchCountriesByContinent(origin.id));
       })
       .catch((err) => console.error('Error loading geography:', err));
     return () => { alive = false; };
-  }, [profile?.continent, profile?.origin_continent]);
+  }, [loaded?.continent, loaded?.origin_continent]);
 
-  const dirty = useMemo(
-    () => !!loaded && JSON.stringify(loaded) !== JSON.stringify(form),
-    [loaded, form],
-  );
+  // What a save would send. Empty ⇒ nothing changed ⇒ the save control stays disabled.
+  const changes = useMemo(() => (loaded ? profileEditChanges(loaded, form) : {}), [loaded, form]);
+  const dirty = Object.keys(changes).length > 0;
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((prev) => ({ ...prev, [key]: value }));
 
@@ -160,31 +173,30 @@ export function ProfileEditPage() {
   };
 
   const handleSave = async () => {
-    if (!user) return;
+    if (!user || !loaded) return;
+    if (!dirty) {
+      navigate('/profile');
+      return;
+    }
     try {
       setSaving(true);
-      const { error } = await supabase
+      // A PATCH of the changed columns only (src/lib/profileEditForm.ts). Columns the person
+      // did not touch are not in `changes`, so nothing stale can be written over the row —
+      // this is what used to erase the cartaz. The row comes back as the database now holds
+      // it, and that row — not the form — decides which pictures are orphans below.
+      const { data: saved, error } = await supabase
         .from('profiles')
-        .update({
-          ...form,
-          // "date" and unique-constrained columns reject '' — unset means null, not empty string.
-          birth_date: form.birth_date || null,
-          username: form.username || null,
-          poster_background_id: form.poster_background_id || null,
-        })
-        .eq('id', user.id);
+        .update(changes)
+        .eq('id', user.id)
+        .select('avatar_url, poster_url')
+        .single();
       if (error) throw error;
 
-      // The row now names the new pictures, so the ones it dropped — replaced or
-      // removed, plus anything picked and then abandoned during this visit — are
-      // referenced by nothing. Only after the write succeeds: a failed save must
-      // leave the profile's current picture exactly where it is. The search
-      // projection copies avatar_url, and its trigger ran inside this update.
-      const kept = new Set([form.avatar_url, form.poster_url]);
-      const orphans = new Set(
-        [loaded?.avatar_url, loaded?.poster_url, ...unsaved.current]
-          .filter((url): url is string => !!url && !kept.has(url)),
-      );
+      // Pictures the saved row no longer names — replaced, removed, or picked and then
+      // abandoned during this visit — are referenced by nothing. Only after the write
+      // succeeds: a failed save must leave the profile's current picture exactly where it
+      // is. The search projection copies avatar_url, and its trigger ran inside this update.
+      const orphans = orphanedProfileMedia({ loaded, unsaved: unsaved.current, saved });
       unsaved.current.clear();
       orphans.forEach((url) => void discardObject(url));
 

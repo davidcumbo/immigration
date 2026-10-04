@@ -1,8 +1,28 @@
 // @vitest-environment jsdom
+import fs from 'node:fs';
+import path from 'node:path';
 import React, { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readSource } from '../test/readSource';
+
+/**
+ * The text of the LAST migration that (re)defines a database object, from its CREATE line to
+ * the terminator — what the live database holds, provided migrations are the source of truth.
+ */
+function latestMigrationDefinition(create: RegExp, terminator: RegExp): string {
+  const dir = path.join(process.cwd(), 'supabase', 'migrations');
+  let latest = '';
+  for (const file of fs.readdirSync(dir).filter((name) => name.endsWith('.sql')).sort()) {
+    const source = readSource(path.join(dir, file));
+    const start = source.search(create);
+    if (start === -1) continue;
+    const rest = source.slice(start);
+    const end = rest.search(terminator);
+    latest = end === -1 ? rest : rest.slice(0, end);
+  }
+  return latest;
+}
 import { ContactProfileHeader, ContactProfileAction } from '../components/ContactProfileHeader';
 
 let host: HTMLDivElement;
@@ -109,6 +129,46 @@ describe('contact profile header', () => {
       expect(source).toContain('className="contact-profile-tabs ui-liquid"');
       expect(source).toContain('aria-current={activeTab');
     }
+  });
+
+  // The cartaz is `position: fixed` inside the page element. A transformed ancestor becomes
+  // the containing block of a fixed descendant, so the page's old `scale: 0.95 → 1` entrance
+  // sized the poster to the scroll container (zoomed in), then released it to the viewport
+  // when motion wrote `transform: none` (visibly shrinking) — the "opens zoomed, then shrinks"
+  // bug. The page may fade in; it may never animate a transform (scale, x, y, rotate).
+  it('fades the profile pages in without a transform, so the fixed cartaz is never re-parented', () => {
+    for (const file of ['src/pages/ProfilePage.tsx', 'src/components/BusinessPage.tsx']) {
+      const source = readSource(file);
+      const wrapper = source.match(/<motion\.div[^>]*contact-profile-page[^>]*>/)?.[0];
+      expect(wrapper, `${file}: page wrapper`).toBeTruthy();
+      const animated = [...wrapper!.matchAll(/(?:initial|animate|exit)=\{\{([^}]*)\}\}/g)].map((match) => match[1].trim());
+      expect(animated.length, `${file}: animated props`).toBeGreaterThan(0);
+      for (const props of animated) expect(props, file).toMatch(/^opacity: [\d.]+$/);
+    }
+  });
+
+  // Every read path the profile page uses must carry the cartaz columns. They were added to
+  // the table (poster_url 2026-09-17, poster_background_id 2026-09-25) and only the owner's
+  // direct select kept up: visitors read through get_profile_by_id and the Worker-cached
+  // get_cached_profile_view and saw the avatar in place of the cartaz, and the session view
+  // profiles_private seeded the editor without poster_background_id, so any save erased a
+  // Canvas cartaz. A column the page renders has to exist in all four, or it is a bug waiting
+  // for whoever reads through the path that lacks it.
+  it('exposes the cartaz columns on every read path the profile page uses', () => {
+    const page = readSource('src/pages/ProfilePage.tsx');
+    expect(page).toMatch(/\.select\('id, username, [^']*\bposter_url, poster_background_id\b[^']*'\)/);
+
+    const direct = latestMigrationDefinition(/CREATE OR REPLACE FUNCTION public\.get_profile_by_id\(/i, /\$function\$;|\$\$;/);
+    expect(direct).toContain("'poster_url', p.poster_url");
+    expect(direct).toContain("'poster_background_id', p.poster_background_id");
+
+    const cached = latestMigrationDefinition(/create or replace function public\.get_cached_profile_view\(/i, /\n\$\$;/);
+    expect(cached).toContain("'poster_url', p.poster_url");
+    expect(cached).toContain("'poster_background_id', p.poster_background_id");
+
+    const view = latestMigrationDefinition(/create or replace view public\.profiles_private\b/i, /;\s*\n/);
+    expect(view).toContain('p.poster_url');
+    expect(view).toContain('p.poster_background_id');
   });
 
   it('draws every glass surface of the header with the platform liquid', () => {
