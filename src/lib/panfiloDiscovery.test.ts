@@ -1,4 +1,20 @@
 import { describe, expect, it } from 'vitest';
+import { parseDocumentReview } from './panfiloDocumentReview';
+
+describe('parseDocumentReview', () => {
+  it('accepts the documented JSON (also inside a code fence) and bounds it', () => {
+    expect(parseDocumentReview('```json\n{"status":"needs_correction","feedback":" Falta a página 2 ","suggestions":["Envia a página 2", 3, ""]}\n```'))
+      .toEqual({ status: 'needs_correction', feedback: 'Falta a página 2', suggestions: ['Envia a página 2'] });
+    expect(parseDocumentReview(JSON.stringify({ status: 'approved', feedback: 'ok', suggestions: Array(20).fill('x') }))!.suggestions).toHaveLength(10);
+  });
+
+  it('refuses anything that is not a verdict', () => {
+    expect(parseDocumentReview('Parece bom!')).toBeNull();
+    expect(parseDocumentReview('{"status":"maybe","feedback":"x"}')).toBeNull();
+    expect(parseDocumentReview('{"status":"approved","feedback":"   "}')).toBeNull();
+    expect(parseDocumentReview(undefined)).toBeNull();
+  });
+});
 import {
   buildDiscoveryFastSystemPrompt,
   formatBrainInstructions,

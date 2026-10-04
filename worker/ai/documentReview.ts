@@ -1,0 +1,235 @@
+import { normalizeUserText } from "../../src/lib/textSecurity";
+import { formatBrainInstructions } from "../../src/lib/panfiloDiscovery";
+import {
+  DOCUMENT_REVIEW_PROMPT_VERSION,
+  buildDocumentReviewPrompt,
+  parseDocumentReview,
+  type DocumentReview,
+} from "../../src/lib/panfiloDocumentReview";
+import { AI_SERVER_SAFETY_RULES } from "./safety";
+import type { BeginTurnInput, BeginTurnResult, ReleaseTurnResult, SettleTurnInput, SettleTurnResult, TurnLimit } from "./usage";
+
+/**
+ * POST /api/ai/document-review — the Documents tab's AI analysis, done by the server.
+ *
+ * Before: the browser downloaded the file, sent it to the model with its own prompt and wrote
+ * the verdict (status, is_completed) into journey_documents itself, so anyone could write
+ * "approved". Now the browser names a document; the server reads that document AS THE USER,
+ * reads its file from private storage by the stored key (which must sit under the user's own
+ * prefix), asks the model, and records the verdict through journey_record_ai_review with an HMAC
+ * signature — the only path that can set ai_verified. Money is reserved before and settled from
+ * the provider's token counts after, like every v2 call.
+ */
+
+export const REVIEW_MAX_FILE_BYTES = 8 * 1024 * 1024;
+export const REVIEW_MAX_OUTPUT_TOKENS = 4096;
+/** What an image or a short PDF adds to the prompt for the reservation (settled from real usage). */
+const REVIEW_FILE_TOKEN_ALLOWANCE = 4000;
+const RESERVE_CHARS_PER_TOKEN = 3;
+
+const MESSAGES = Object.freeze({
+  unavailable: "A análise de documentos está temporariamente indisponível.",
+  notFound: "Documento não encontrado.",
+  noFile: "Este documento ainda não tem ficheiro. Faz o upload antes de pedir a análise.",
+  tooLarge: "O ficheiro é demasiado grande para análise (máximo 8 MB). Envia uma foto mais leve ou um PDF mais pequeno.",
+  unsupported: "Este tipo de ficheiro não pode ser analisado. Envia uma foto (JPG, PNG, WEBP, HEIC) ou um PDF.",
+  invalidAnswer: "A análise não devolveu um resultado válido. Tenta novamente.",
+  fileChanged: "O ficheiro foi substituído durante a análise. Pede a análise outra vez.",
+  session: "Sessão inválida ou expirada.",
+});
+
+export interface ReviewDocumentRow {
+  id: string;
+  title: string;
+  storage_key: string | null;
+}
+
+export interface ReviewContext {
+  userName: string | null;
+  profile: { origin_country?: unknown; destination_country?: unknown; visa_type?: unknown } | null;
+  brain: Array<{ id: string; title: string; category: string; content: string }>;
+}
+
+export interface VisionCall {
+  ok: boolean;
+  status: number;
+  text: string;
+  usage: { inputTokens: number; outputTokens: number } | null;
+}
+
+export interface ReviewDeps {
+  userId: string;
+  loadDocument: (documentId: string) => Promise<ReviewDocumentRow | null | "error">;
+  loadContext: () => Promise<ReviewContext | null>;
+  readFile: (key: string) => Promise<Uint8Array | null | "too_large">;
+  logBrainUsage: (brain: ReviewContext["brain"]) => Promise<void>;
+  usage: {
+    begin: (input: BeginTurnInput) => Promise<BeginTurnResult>;
+    settle: (input: SettleTurnInput) => Promise<SettleTurnResult>;
+    release: (reservationId: string, reason: string) => Promise<ReleaseTurnResult>;
+  };
+  modelId: string;
+  callVision: (body: unknown) => Promise<VisionCall>;
+  signingKey: string;
+  record: (args: { documentId: string; storageKey: string; issuedAtMs: number; review: string; signature: string }) =>
+    Promise<{ ok: boolean; status: number; code: string | null }>;
+  limitResponse: (limit: TurnLimit) => Response;
+  error: (status: number, message: string) => Response;
+  json: (data: unknown) => Response;
+  complianceMessage: string;
+  fallbackUserName: (language: string) => string;
+  now: () => number;
+}
+
+export interface ReviewInput {
+  documentId: string;
+  language: string;
+}
+
+/** The file type from its first bytes — never from the name or a browser-supplied MIME. */
+export function sniffReviewMimeType(bytes: Uint8Array): string | null {
+  const starts = (sig: number[], offset = 0) => sig.every((b, i) => bytes[offset + i] === b);
+  if (starts([0xff, 0xd8, 0xff])) return "image/jpeg";
+  if (starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "image/png";
+  if (starts([0x52, 0x49, 0x46, 0x46]) && starts([0x57, 0x45, 0x42, 0x50], 8)) return "image/webp";
+  if (starts([0x25, 0x50, 0x44, 0x46])) return "application/pdf";
+  const brand = new TextDecoder().decode(bytes.slice(4, 12));
+  if (brand.startsWith("ftyp") && /heic|heix|mif1|msf1/.test(brand)) return "image/heic";
+  return null;
+}
+
+export async function sha256Hex(bytes: Uint8Array | string): Promise<string> {
+  const data = typeof bytes === "string" ? new TextEncoder().encode(bytes) : bytes;
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** The signature journey_record_ai_review() recomputes, over exactly these bytes. */
+export async function signReview(
+  key: string,
+  parts: { documentId: string; userId: string; storageKey: string; issuedAtMs: number; review: string },
+): Promise<string> {
+  const message = ["journey-ai-review-v1", parts.documentId.toLowerCase(), parts.userId.toLowerCase(), parts.storageKey, String(parts.issuedAtMs), parts.review].join("|");
+  const cryptoKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = await crypto.subtle.sign("HMAC", cryptoKey, new TextEncoder().encode(message));
+  return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function toBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  return btoa(binary);
+}
+
+function reservationError(result: Exclude<BeginTurnResult, { ok: true }>, deps: ReviewDeps): Response {
+  switch (result.kind) {
+    case "limit":
+      return deps.limitResponse(result.limit);
+    case "compliance":
+      return deps.error(423, deps.complianceMessage);
+    case "auth":
+      return deps.error(401, MESSAGES.session);
+    default:
+      console.error(JSON.stringify({ event: "ai_review_reservation_refused", kind: result.kind }));
+      return deps.error(503, MESSAGES.unavailable);
+  }
+}
+
+export async function runDocumentReview(input: ReviewInput, deps: ReviewDeps): Promise<Response> {
+  const [document, context] = await Promise.all([deps.loadDocument(input.documentId), deps.loadContext()]);
+  if (document === "error" || !context) return deps.error(503, MESSAGES.unavailable);
+  if (!document) return deps.error(404, MESSAGES.notFound);
+  const storageKey = document.storage_key;
+  if (!storageKey) return deps.error(409, MESSAGES.noFile);
+  // RLS already scoped the row to the user; the prefix check keeps the key honest too.
+  if (!storageKey.startsWith(`private/journey/${deps.userId}/`)) {
+    console.error(JSON.stringify({ event: "ai_review_foreign_key" }));
+    return deps.error(404, MESSAGES.notFound);
+  }
+
+  const file = await deps.readFile(storageKey);
+  if (file === "too_large") return deps.error(413, MESSAGES.tooLarge);
+  if (!file) return deps.error(409, MESSAGES.noFile);
+  const mimeType = sniffReviewMimeType(file);
+  if (!mimeType) return deps.error(415, MESSAGES.unsupported);
+  const fileSha256 = await sha256Hex(file);
+
+  const prompt = buildDocumentReviewPrompt({
+    language: input.language,
+    brainInstructions: formatBrainInstructions(context.brain),
+    userName: context.userName || deps.fallbackUserName(input.language),
+    originCountry: context.profile?.origin_country ?? undefined,
+    destinationCountry: context.profile?.destination_country ?? undefined,
+    visaType: context.profile?.visa_type ?? undefined,
+    documentTitle: document.title,
+  });
+
+  const reservation = await deps.usage.begin({
+    feature: "gemini_vision",
+    modelId: deps.modelId,
+    estimatedInputTokens: Math.ceil((prompt.length + AI_SERVER_SAFETY_RULES.length) / RESERVE_CHARS_PER_TOKEN) + REVIEW_FILE_TOKEN_ALLOWANCE,
+    maxOutputTokens: REVIEW_MAX_OUTPUT_TOKENS,
+  });
+  if (!reservation.ok) return reservationError(reservation, deps);
+  void deps.logBrainUsage(context.brain).catch(() => {});
+
+  let call: VisionCall;
+  try {
+    call = await deps.callVision({
+      systemInstruction: { parts: [{ text: AI_SERVER_SAFETY_RULES }] },
+      contents: [{ role: "user", parts: [{ text: prompt }, { inlineData: { mimeType, data: toBase64(file) } }] }],
+      generationConfig: { responseMimeType: "application/json", maxOutputTokens: REVIEW_MAX_OUTPUT_TOKENS },
+    });
+  } catch {
+    call = { ok: false, status: 0, text: "", usage: null };
+  }
+  if (!call.ok) {
+    console.error(JSON.stringify({ event: "ai_review_upstream_unavailable", status: call.status }));
+    await deps.usage.release(reservation.reservationId, "O modelo não respondeu");
+    return deps.error(502, MESSAGES.unavailable);
+  }
+
+  const tokens = call.usage ?? {
+    inputTokens: Math.ceil((prompt.length + AI_SERVER_SAFETY_RULES.length) / 4) + 1000,
+    outputTokens: Math.ceil(call.text.length / 4),
+  };
+  const settled = await deps.usage.settle({
+    reservationId: reservation.reservationId,
+    inputTokens: tokens.inputTokens,
+    outputTokens: tokens.outputTokens,
+    modelId: deps.modelId,
+    tokensEstimated: !call.usage,
+    promptVersion: DOCUMENT_REVIEW_PROMPT_VERSION,
+  });
+  const usage = settled.ok ? settled.usage : null;
+
+  const parsed = parseDocumentReview(call.text);
+  if (!parsed) {
+    console.warn(JSON.stringify({ event: "ai_review_invalid_answer" }));
+    return deps.error(502, MESSAGES.invalidAnswer);
+  }
+  // Clean what the database's text rules would refuse (control and bidi characters).
+  const review: DocumentReview = {
+    status: parsed.status,
+    feedback: normalizeUserText(parsed.feedback, 6000).trim() || MESSAGES.invalidAnswer,
+    suggestions: parsed.suggestions.map((s) => normalizeUserText(s, 500).trim()).filter(Boolean),
+  };
+  const reviewText = JSON.stringify({ ...review, model_id: deps.modelId, prompt_version: DOCUMENT_REVIEW_PROMPT_VERSION, file_sha256: fileSha256 });
+  const issuedAtMs = deps.now();
+  const signature = await signReview(deps.signingKey, { documentId: document.id, userId: deps.userId, storageKey, issuedAtMs, review: reviewText });
+  const recorded = await deps.record({ documentId: document.id, storageKey, issuedAtMs, review: reviewText, signature });
+  if (!recorded.ok) {
+    console.error(JSON.stringify({ event: "ai_review_record_failed", status: recorded.status, code: recorded.code }));
+    if (recorded.code === "40001") return deps.error(409, MESSAGES.fileChanged);
+    return deps.error(503, MESSAGES.unavailable);
+  }
+
+  return deps.json({
+    status: review.status,
+    feedback: review.feedback,
+    suggestions: review.suggestions,
+    aiVerified: review.status === "approved",
+    usage,
+  });
+}

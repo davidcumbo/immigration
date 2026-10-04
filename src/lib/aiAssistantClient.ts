@@ -104,6 +104,36 @@ export async function deleteAssistantConversation(id: string): Promise<void> {
   if (!response.ok && response.status !== 404) throw await errorFromResponse(response);
 }
 
+export interface DocumentReviewResult {
+  status: 'approved' | 'rejected' | 'needs_correction';
+  feedback: string;
+  suggestions: string[];
+  /** True only for a verdict the server recorded with its signature. */
+  aiVerified: boolean;
+  usage: AiUsageStatus | null;
+}
+
+/**
+ * Asks the server to analyse one journey document from its stored file. The server records the
+ * verdict itself; the page only displays what comes back.
+ */
+export async function reviewJourneyDocument(documentId: string, language: string): Promise<DocumentReviewResult> {
+  const response = await fetch('/api/ai/document-review', {
+    method: 'POST',
+    headers: await authHeaders(true),
+    body: JSON.stringify({ documentId, language }),
+  });
+  if (!response.ok) throw await errorFromResponse(response);
+  const data = await response.json();
+  return {
+    status: data.status,
+    feedback: typeof data.feedback === 'string' ? data.feedback : '',
+    suggestions: Array.isArray(data.suggestions) ? data.suggestions.map(String) : [],
+    aiVerified: data.aiVerified === true,
+    usage: data.usage ?? null,
+  };
+}
+
 // Same stall rule as streamChat(): no byte for this long (the response itself included) means
 // the connection died. The server sends a keep-alive comment while the model is still working.
 let streamIdleTimeoutMs = 20_000;

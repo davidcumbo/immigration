@@ -1136,6 +1136,20 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       ]);
     });
 
+    it('keeps /api/ai/document-review dark while off, unavailable without its key, and validates the id', async () => {
+      const off = await realObjectEnv({ mode: 'off' });
+      expect((await worker.fetch(post('/api/ai/document-review', { documentId: USER }), off.env, ctx)).status).toBe(404);
+
+      const noKey = await realObjectEnv();
+      expect((await worker.fetch(post('/api/ai/document-review', { documentId: USER }), { ...noKey.env, AI_GATEWAY_ID: 'gw', CF_AI_GATEWAY_TOKEN: 't' }, ctx)).status).toBe(503);
+
+      const ready = await realObjectEnv();
+      const env = { ...ready.env, AI_GATEWAY_ID: 'gw', CF_AI_GATEWAY_TOKEN: 't', AI_REVIEW_SIGNING_KEY: 'k'.repeat(40) };
+      expect((await worker.fetch(get('/api/ai/document-review'), env, ctx)).status).toBe(405);
+      expect((await worker.fetch(post('/api/ai/document-review', { documentId: '../x' }), env, ctx)).status).toBe(400);
+      expect(ready.rpc).toHaveLength(0);
+    });
+
     it('keeps /api/ai/turn dark while off, and validates the request before any paid work', async () => {
       const off = await realObjectEnv({ mode: 'off' });
       expect((await worker.fetch(post('/api/ai/turn', { assistant: 'discovery', message: 'oi' }), off.env, ctx)).status).toBe(404);

@@ -5976,7 +5976,9 @@ export type Database = {
       journey_documents: {
         Row: {
           ai_feedback: Json | null
+          ai_review_id: string | null
           ai_suggestions: Json | null
+          ai_verified: boolean
           analysis_result: string | null
           created_at: string
           description: string | null
@@ -5986,12 +5988,15 @@ export type Database = {
           is_pinned: boolean
           level: number
           status: string | null
+          storage_key: string | null
           title: string
           user_id: string
         }
         Insert: {
           ai_feedback?: Json | null
+          ai_review_id?: string | null
           ai_suggestions?: Json | null
+          ai_verified?: boolean
           analysis_result?: string | null
           created_at?: string
           description?: string | null
@@ -6001,12 +6006,15 @@ export type Database = {
           is_pinned?: boolean
           level: number
           status?: string | null
+          storage_key?: string | null
           title: string
           user_id: string
         }
         Update: {
           ai_feedback?: Json | null
+          ai_review_id?: string | null
           ai_suggestions?: Json | null
+          ai_verified?: boolean
           analysis_result?: string | null
           created_at?: string
           description?: string | null
@@ -6016,6 +6024,7 @@ export type Database = {
           is_pinned?: boolean
           level?: number
           status?: string | null
+          storage_key?: string | null
           title?: string
           user_id?: string
         }

@@ -37,7 +37,8 @@ function toDiscoveryDocument(row: Record<string, unknown>): DiscoveryDocument {
     title: String(row.title ?? ""),
     level: Number(row.level),
     status: typeof row.status === "string" ? row.status : "pending",
-    image_url: typeof row.image_url === "string" ? row.image_url : null,
+    // The file key moved to storage_key (image_url could never hold it); either means "uploaded".
+    image_url: typeof row.storage_key === "string" && row.storage_key ? row.storage_key : typeof row.image_url === "string" ? row.image_url : null,
     is_completed: row.is_completed === true,
     ai_feedback: typeof row.ai_feedback === "string" ? row.ai_feedback : null,
     analysis_result: typeof row.analysis_result === "string" ? row.analysis_result : null,
@@ -56,7 +57,7 @@ export async function loadDiscoveryState(token: string, userId: string, env: Sup
     const [profileRes, documentsRes, brainRes] = await Promise.all([
       callUserSelect(`journey_profiles?select=${DISCOVERY_UPDATABLE_FIELDS.join(",")}&id=eq.${uid}&limit=1`, token, env),
       callUserSelect(
-        `journey_documents?select=title,level,status,image_url,is_completed,ai_feedback,analysis_result,ai_suggestions`
+        `journey_documents?select=title,level,status,image_url,storage_key,is_completed,ai_feedback,analysis_result,ai_suggestions`
           + `&user_id=eq.${uid}&order=created_at.asc&limit=${DOCUMENTS_MAX}`,
         token,
         env,
@@ -129,6 +130,67 @@ export async function loadLegacyDiscoveryMessages(token: string, userId: string,
         content: row.content as string,
         createdAt: typeof row.created_at === "string" ? row.created_at : null,
       }));
+  } catch {
+    return null;
+  }
+}
+
+/** One journey document, read as the user (RLS: only their own). Null when it does not exist. */
+export async function loadReviewDocument(
+  token: string,
+  documentId: string,
+  env: SupabaseRpcEnv,
+): Promise<{ id: string; title: string; storage_key: string | null } | null | "error"> {
+  try {
+    const result = await callUserSelect(
+      `journey_documents?select=id,title,storage_key&id=eq.${encodeURIComponent(documentId)}&limit=1`,
+      token,
+      env,
+    );
+    if (!result.ok) return "error";
+    const row = rows(result.data)[0];
+    if (!row) return null;
+    return {
+      id: String(row.id),
+      title: String(row.title ?? ""),
+      storage_key: typeof row.storage_key === "string" && row.storage_key ? row.storage_key : null,
+    };
+  } catch {
+    return "error";
+  }
+}
+
+/**
+ * What the document review prompt needs besides the document: the account name the page always
+ * used (auth user_metadata.full_name), three profile fields and the brain. Null on any failure.
+ */
+export async function loadReviewContext(
+  token: string,
+  userId: string,
+  env: SupabaseRpcEnv,
+): Promise<{ userName: string | null; profile: Record<string, unknown> | null; brain: DiscoveryState["brain"] } | null> {
+  try {
+    const [authRes, profileRes, brainRes] = await Promise.all([
+      fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+        headers: { Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY },
+        signal: AbortSignal.timeout(10_000),
+      }),
+      callUserSelect(`journey_profiles?select=origin_country,destination_country,visa_type&id=eq.${encodeURIComponent(userId)}&limit=1`, token, env),
+      callUserSelect(`journey_ai_instructions?select=id,title,category,content&is_active=eq.true`, token, env),
+    ]);
+    if (!authRes.ok || !profileRes.ok || !brainRes.ok) return null;
+    const auth = (await authRes.json().catch(() => null)) as { user_metadata?: { full_name?: unknown } } | null;
+    const fullName = auth?.user_metadata?.full_name;
+    return {
+      userName: typeof fullName === "string" && fullName.trim() ? fullName : null,
+      profile: rows(profileRes.data)[0] ?? null,
+      brain: rows(brainRes.data).map((row) => ({
+        id: String(row.id),
+        title: String(row.title ?? ""),
+        category: String(row.category ?? ""),
+        content: String(row.content ?? ""),
+      })),
+    };
   } catch {
     return null;
   }

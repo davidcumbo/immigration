@@ -70,8 +70,11 @@ import {
   loadDiscoveryCatalog,
   loadDiscoveryState,
   loadLegacyDiscoveryMessages,
+  loadReviewContext,
+  loadReviewDocument,
   logBrainUsage,
 } from './ai/journeyContext';
+import { REVIEW_MAX_FILE_BYTES, runDocumentReview } from './ai/documentReview';
 import { beginTurn as beginAiTurn, releaseTurn as releaseAiTurn, settleTurn as settleAiTurn } from './ai/usage';
 import { isPanfiloLanguage } from '../src/lib/panfiloDiscovery';
 import { callUserRpc } from './supabaseRpc';
@@ -181,6 +184,8 @@ export interface Env {
   AI_ASSISTANT?: DurableObjectNamespace;
   /** "off" (default) | "staff" (AI staff only) | "on". The /api/ai/* routes 404 while off. */
   AI_ASSISTANT_V2?: string;
+  /** HMAC key for document verdicts; the same value lives in Vault as journey_ai_review_signing_key. */
+  AI_REVIEW_SIGNING_KEY?: string;
 }
 
 export type ModerationContentType = "comment" | "journey_comment";
@@ -270,6 +275,7 @@ const POST_API_PATHS = new Set([
   "/api/ai/conversation/delete",
   "/api/ai/data/delete",
   "/api/ai/turn",
+  "/api/ai/document-review",
 ]);
 
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
@@ -2757,6 +2763,96 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
   });
 }
 
+// The vision model the Documents tab has always used. Swapping it (e.g. Gemma 4 on Workers AI)
+// is these two lines plus a price row — after the owner-approved evaluation, not before.
+const REVIEW_GEMINI_MODEL = "gemini-3.5-flash";
+const REVIEW_MODEL_ID = "google-ai-studio/gemini-3.5-flash";
+const USER_SINGULAR: Record<string, string> = { pt: "Utilizador", en: "User", es: "Usuario", fr: "Utilisateur" };
+
+/**
+ * POST /api/ai/document-review { documentId, language } — the Documents tab's AI analysis, run
+ * by the server from the stored file, recorded as a signed verdict. See worker/ai/documentReview.ts.
+ */
+async function handleAiDocumentReview(request: Request, env: Env): Promise<Response> {
+  const access = await aiAssistantAccess(request, env);
+  if (access instanceof Response) return access;
+  const { userId, token } = access;
+  if (!env.AI_REVIEW_SIGNING_KEY || env.AI_REVIEW_SIGNING_KEY.length < 32 || !env.AI_GATEWAY_ID || !env.CF_AI_GATEWAY_TOKEN) {
+    console.error("ai_review_configuration_missing");
+    return json({ error: "A análise de documentos está temporariamente indisponível." }, 503);
+  }
+  if (!(await allowRateLimit(userId, "ai-review-burst", 60, 6, env))) return aiTooManyRequests(60);
+  if (!(await allowRateLimit(userId, "ai-review", 3600, 40, env))) return aiTooManyRequests(3600);
+
+  let body: { documentId?: unknown; language?: unknown };
+  try {
+    body = await readBoundedJson<typeof body>(request, 2048);
+  } catch (error) {
+    if (error instanceof RangeError) return json({ error: "Request body too large." }, 413);
+    return json({ error: "Invalid request body." }, 400);
+  }
+  if (!isUuid(body?.documentId)) return json({ error: "Invalid document id." }, 400);
+  const language = isPanfiloLanguage(body.language) ? body.language : "pt";
+
+  return runDocumentReview({ documentId: body.documentId.toLowerCase(), language }, {
+    userId,
+    loadDocument: (documentId) => loadReviewDocument(token, documentId, env),
+    loadContext: () => loadReviewContext(token, userId, env),
+    readFile: async (key) => {
+      const object = await env.MEDIA.get(key);
+      if (!object) return null;
+      if (object.size > REVIEW_MAX_FILE_BYTES) {
+        await object.body.cancel();
+        return "too_large";
+      }
+      return new Uint8Array(await object.arrayBuffer());
+    },
+    logBrainUsage: (brain) => logBrainUsage(token, brain, "document_analysis", env),
+    usage: {
+      begin: (input) => beginAiTurn(token, input, env),
+      settle: (input) => settleAiTurn(token, input, env),
+      release: (reservationId, reason) => releaseAiTurn(token, reservationId, reason, env),
+    },
+    modelId: REVIEW_MODEL_ID,
+    callVision: async (geminiBody) => {
+      try {
+        const data = await callGeminiRaw(REVIEW_GEMINI_MODEL, geminiBody, env);
+        const parts = data?.candidates?.[0]?.content?.parts ?? [];
+        const text = parts.filter((p: any) => !p?.thought).map((p: any) => p?.text ?? "").join("");
+        const meta = data?.usageMetadata;
+        const input = Number(meta?.promptTokenCount);
+        const output = Number(meta?.candidatesTokenCount ?? 0) + Number(meta?.thoughtsTokenCount ?? 0);
+        const usage = Number.isFinite(input) && Number.isFinite(output) ? { inputTokens: input, outputTokens: output } : null;
+        return { ok: true, status: 200, text, usage };
+      } catch (error) {
+        return { ok: false, status: Number((error as any)?.status) || 0, text: "", usage: null };
+      }
+    },
+    signingKey: env.AI_REVIEW_SIGNING_KEY,
+    record: async ({ documentId, storageKey, issuedAtMs, review, signature }) => {
+      const { ok, status, data } = await callUserRpc("journey_record_ai_review", {
+        p_document_id: documentId,
+        p_storage_key: storageKey,
+        p_issued_at_ms: issuedAtMs,
+        p_review: review,
+        p_signature: signature,
+      }, token, env);
+      return { ok: ok && data?.success === true, status, code: typeof data?.code === "string" ? data.code : null };
+    },
+    limitResponse: (limit) => usageErrorResponse({
+      ok: false,
+      status: 429,
+      error: `${LIMIT_MESSAGES[limit.type] ?? LIMIT_MESSAGES.credits} Compra créditos extra ou faz upgrade do teu plano em "Créditos de IA" para continuares.`,
+      limit,
+    }),
+    error: (status, message) => json({ error: message }, status),
+    json: (data) => json(data),
+    complianceMessage: COMPLIANCE_LOCK_MESSAGE,
+    fallbackUserName: (lang) => USER_SINGULAR[lang] ?? USER_SINGULAR.pt,
+    now: () => Date.now(),
+  });
+}
+
 // --- Gemini payload translation (SDK-shaped request → REST v1beta) ---
 export function normalizeContents(contents: any): any[] {
   return sanitizeAiContents(contents);
@@ -2777,6 +2873,13 @@ export function buildRestBody(contents: any, config: any): any {
 }
 
 async function callGemini(model: string, body: any, env: Env): Promise<string> {
+  const data = await callGeminiRaw(model, body, env);
+  const parts = data?.candidates?.[0]?.content?.parts ?? [];
+  return parts.map((p: any) => p?.text ?? "").filter(Boolean).join("");
+}
+
+/** The whole generateContent response (text AND usageMetadata, which the v2 review settles from). */
+async function callGeminiRaw(model: string, body: any, env: Env): Promise<any> {
   // Prefer routing through the AI Gateway, which holds the Gemini key as a managed Provider
   // Key (Secrets Store) — the raw key never has to live in this Worker's own secrets. Falls
   // back to calling Google directly with GEMINI_API_KEY only if the gateway isn't configured.
@@ -2805,9 +2908,7 @@ async function callGemini(model: string, body: any, env: Env): Promise<string> {
     (err as any).status = r.status;
     throw err;
   }
-  const data = (await r.json()) as any;
-  const parts = data?.candidates?.[0]?.content?.parts ?? [];
-  return parts.map((p: any) => p?.text ?? "").filter(Boolean).join("");
+  return (await r.json()) as any;
 }
 
 // A request counts as "vision" if any part carries inline/file image data — charged the same
@@ -5325,6 +5426,9 @@ export default {
       }
       if (pathname === "/api/ai/turn" && request.method === "POST") {
         return await handleAiTurn(request, env, ctx);
+      }
+      if (pathname === "/api/ai/document-review" && request.method === "POST") {
+        return await handleAiDocumentReview(request, env);
       }
       if (pathname === "/api/credits/checkout" && request.method === "POST") {
         return await handleCreditsCheckout(request, env, origin);

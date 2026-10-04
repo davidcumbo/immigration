@@ -71,10 +71,12 @@ import {
   getDiscoveryOpening as discoveryOpeningFor,
   isDiscoveryUnderstandingConfirmed,
 } from '../lib/panfiloDiscovery';
+import { buildDocumentReviewPrompt } from '../lib/panfiloDocumentReview';
 import {
   AssistantUnavailableError,
   deleteAssistantConversation,
   getJourneyConversation,
+  reviewJourneyDocument,
   streamAssistantTurn,
 } from '../lib/aiAssistantClient';
 import {
@@ -180,6 +182,10 @@ interface JourneyDocument {
   is_completed: boolean;
   image_url: string | null;
   storage_path?: string;
+  /** Private R2 key of the file in the DB (image_url only ever holds a display URL). */
+  storage_key?: string | null;
+  /** Set only by the server's signed verdict — the one approval that cannot be forged. */
+  ai_verified?: boolean;
   analysis_result: string | null;
   // Free-text column in the DB; consumers compare against known values.
   status: string;
@@ -1798,11 +1804,14 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
       console.log(`Found ${docsData.length} documents for ${targetUid}`);
       
       const resolvedDocs = await Promise.all(docsData.map(async (doc) => {
-        // image_url holds a private R2 key; mint a fresh signed URL for display.
-        if (doc.image_url && !doc.image_url.startsWith('http') && !doc.image_url.startsWith('data:') && !doc.image_url.startsWith('blob:')) {
+        // The private R2 key lives in storage_key (older rows: in image_url); mint a fresh
+        // signed URL for display.
+        const privateKey = doc.storage_key
+          || (doc.image_url && !doc.image_url.startsWith('http') && !doc.image_url.startsWith('data:') && !doc.image_url.startsWith('blob:') ? doc.image_url : null);
+        if (privateKey) {
           try {
-            const signedUrl = await getSignedUrl(doc.image_url);
-            return { ...doc, image_url: signedUrl, storage_path: doc.image_url };
+            const signedUrl = await getSignedUrl(privateKey);
+            return { ...doc, image_url: signedUrl, storage_path: privateKey };
           } catch (e) {
             console.warn('Storage error for doc:', doc.id);
           }
@@ -1950,8 +1959,11 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
       // Upload the document privately to R2; store the key, display via a signed URL.
       const { key, url: signedUrl } = await uploadToR2('journey', file, { private: true });
 
+      // The key goes in storage_key: image_url is validated as a URL by the database and
+      // refused every private key, so uploads never saved.
       const { error: updateError } = await supabase.from('journey_documents').update({
-        image_url: key, // Store the private R2 key in DB
+        storage_key: key,
+        image_url: null,
         status: 'uploaded',
         is_completed: false,
         ai_feedback: null,
@@ -1963,6 +1975,8 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
         ...d,
         image_url: signedUrl,
         storage_path: key,
+        storage_key: key,
+        ai_verified: false,
         status: 'uploaded',
         is_completed: false,
         ai_feedback: null,
@@ -1971,8 +1985,9 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
 
       // Automatic analysis trigger
       analyzeDocument(docId, signedUrl);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error uploading document:', err);
+      addToast(err?.message || 'Não foi possível enviar o documento. Tenta novamente.', 'error');
     }
   };
 
@@ -1999,6 +2014,25 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
 
     try {
       setDocuments(prev => prev.map(d => d.id === docId ? { ...d, status: 'analyzing' } : d));
+
+      // v2: the server reads the stored file itself, analyses it and records a signed verdict —
+      // the page only shows the result. The browser path below runs only where v2 is off (404).
+      try {
+        const review = await reviewJourneyDocument(docId, language);
+        setDocuments(prev => prev.map(d => d.id === docId ? {
+          ...d,
+          status: review.status,
+          ai_feedback: review.feedback,
+          ai_suggestions: review.suggestions,
+          analysis_result: review.feedback.slice(0, 2000),
+          is_completed: review.status === 'approved',
+          ai_verified: review.aiVerified,
+        } : d));
+        invalidateJourneyCache(user?.id);
+        return;
+      } catch (reviewError) {
+        if (!(reviewError instanceof AssistantUnavailableError)) throw reviewError;
+      }
 
       // No real file means nothing to analyse. This used to fall back to a blank 1×1 pixel
       // and ask the model for a "simulated" analysis of a valid document — which could mark
@@ -2029,7 +2063,6 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
         return;
       }
 
-      const langName = getAiLanguageName(language);
       const ai = getAiInstance();
       const model = ai.models.generateContent({
         model: "gemini-3.5-flash",
@@ -2039,50 +2072,15 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
         contents: [
           {
             parts: [
-              { text: `Você é o Panfilo.ai, Assistente de Viagem humano e altamente especializado em emigração e vistos. Sua missão é analisar documentos com rigor técnico e empatia humana.
-
-              ${getBrainInstructions('document_analysis')}
-
-              Contexto do Usuário:
-              Nome: ${user?.user_metadata.full_name || t('userSingular')}
-              Origem: ${profile.origin_country}
-              Destino: ${profile.destination_country}
-              Visto: ${profile.visa_type}
-              
-              Documento Esperado para este campo: "${targetDoc.title}"
-              
-              Instruções Críticas de Análise:
-              1. Verificação de Correspondência: Este documento é realmente um "${targetDoc.title}"? 
-                 - Se o usuário enviou um documento diferente (ex: enviou um Passaporte onde deveria estar uma Carta de Aceitação), você deve REJEITAR imediatamente.
-                 - No feedback, diga: "Este documento parece ser um [Tipo Detectado]. Por favor, faça o upload deste documento no campo específico de [Tipo Detectado] e envie a [Título Esperado] aqui."
-              
-              2. Análise Técnica Profunda:
-                 - Verifique se o nome no documento coincide com "${user?.user_metadata.full_name || t('userSingular')}".
-                 - Verifique datas de validade, emissão e expiração. Elas devem estar de acordo com as exigências oficiais de ${profile.destination_country}.
-                 - Verifique a autenticidade aparente, clareza e se o documento está completo.
-                 
-              3. Fontes Oficiais: Baseie sua análise em contextos reais, fontes oficiais (Consulados, Embaixadas, etc.) e atualizadas.
-              
-              4. Aconselhamento Especializado: 
-                 - Em situações extremamente críticas, complexas ou que exijam intervenção legal/técnica que uma IA não pode garantir 100% de precisão, você DEVE aconselhar o usuário a procurar um especialista humano.
-                 - Diga algo como: "Dada a complexidade desta situação específica, recomendo fortemente que você consulte um dos nossos especialistas em emigração/advogados na seção de Especialistas da plataforma para uma análise jurídica detalhada."
-              
-              5. Idioma da Resposta (MUITO IMPORTANTE):
-                 - O feedback detalhado e a lista de sugestões/próximos passos (propriedades "feedback" e "suggestions" do JSON retornado) devem estar inteiramente na seguinte língua: ${langName}.
-              
-              Retorne um JSON estruturado:
-              {
-                "status": "approved" | "rejected" | "needs_correction",
-                "feedback": "Explicação detalhada, profissional e humana escrita na língua ${langName}",
-                "suggestions": ["Lista de correções ou próximos passos exatos escrita na língua ${langName}"]
-              }
-              
-              Exemplo de saída para documento errado (traduzido ou adaptado para a língua desejada):
-              {
-                "status": "rejected",
-                "feedback": "O documento fornecido não corresponde ao esperado.",
-                "suggestions": ["Por favor, substitua pelo arquivo correto."]
-              }` },
+              { text: buildDocumentReviewPrompt({
+                language,
+                brainInstructions: getBrainInstructions('document_analysis'),
+                userName: user?.user_metadata.full_name || t('userSingular'),
+                originCountry: profile.origin_country,
+                destinationCountry: profile.destination_country,
+                visaType: profile.visa_type,
+                documentTitle: targetDoc.title,
+              }) },
               {
                 inlineData: {
                   mimeType: inlineFile.mimeType,
