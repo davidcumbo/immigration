@@ -348,10 +348,39 @@ create table if not exists public.organization_audit_logs (
 create index if not exists organization_audit_logs_org_idx on public.organization_audit_logs (organization_id, id desc);
 create index if not exists organization_audit_logs_actor_idx on public.organization_audit_logs (actor_id, created_at desc);
 
+/**
+ * Append-only, like fin_block_mutation — with the one exception account erasure needs. A direct
+ * UPDATE or DELETE always fails. Inside a referential action (pg_trigger_depth() > 1: the row's
+ * user or parent was deleted), a DELETE cascades and an UPDATE may only null the listed
+ * foreign-key columns (ON DELETE SET NULL); any other change is still refused. Without this,
+ * deleting the account of anyone who ever appears in the log would be impossible.
+ */
+create or replace function public.business_guard_append_only()
+returns trigger language plpgsql
+set search_path = pg_catalog, public
+as $$
+declare
+  v_nullable text[] := coalesce(tg_argv::text[], '{}');
+begin
+  if pg_trigger_depth() > 1 then
+    if tg_op = 'DELETE' then
+      return old;
+    end if;
+    if (to_jsonb(new) - v_nullable) = (to_jsonb(old) - v_nullable)
+       and not exists (select 1 from unnest(v_nullable) c where to_jsonb(new) ->> c is not null and to_jsonb(new) -> c is distinct from to_jsonb(old) -> c) then
+      return new;
+    end if;
+  end if;
+  raise exception '% is append-only; % is not permitted', tg_table_name, tg_op using errcode = '42501';
+end;
+$$;
+
+revoke all on function public.business_guard_append_only() from public, anon, authenticated;
+
 drop trigger if exists organization_audit_logs_immutable on public.organization_audit_logs;
 create trigger organization_audit_logs_immutable
   before update or delete on public.organization_audit_logs
-  for each row execute function public.fin_block_mutation();
+  for each row execute function public.business_guard_append_only('actor_id', 'organization_id');
 
 -- ---------------------------------------------------------------------------
 -- 5. Roles, permissions and guards

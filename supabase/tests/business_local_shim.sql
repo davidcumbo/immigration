@@ -15,3 +15,9 @@ create table if not exists public.notifications (
   dedupe_key text not null unique,
   created_at timestamptz not null default now()
 );
+alter table public.profiles add column if not exists current_city text;
+alter table public.profiles add column if not exists country text;
+alter table public.profiles add column if not exists profession text;
+alter table public.profiles add column if not exists spoken_languages text[];
+-- The legacy jobs board the Talent migration closes for writes.
+create table if not exists public.jobs (id uuid primary key default gen_random_uuid(), author_id uuid, title text, description text, country text, location text, created_at timestamptz default now());

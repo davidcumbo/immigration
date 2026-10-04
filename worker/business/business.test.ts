@@ -345,3 +345,48 @@ describe('SSO handoff', () => {
     expect(response?.headers.get('Set-Cookie')).toContain('Max-Age=0');
   });
 });
+
+describe('Talent CV download', () => {
+  const APP = '44444444-4444-4444-8444-444444444444';
+  const KEY = `private/talent-cv/${USER}/55555555-5555-4555-8555-555555555555.pdf`;
+  const cvRequest = (headers: Record<string, string>, query = `org=${ORG}&application=${APP}`) =>
+    new Request(`${BUSINESS}/api/biz/talent/cv?${query}`, { headers });
+  const mediaEnv = (gets: string[]) => makeEnv({ MEDIA: { get: async (key: string) => { gets.push(key); return { body: '%PDF-1.7' }; } } as unknown as R2Bucket });
+
+  it('asks the database with the reviewer\'s token and streams only the key it returns, as a sandboxed download', async () => {
+    const { cookie } = await sessionCookieHeader();
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      expect(String(input)).toBe('https://db.test/rest/v1/rpc/business_talent_cv_key');
+      expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer biz-access');
+      expect(JSON.parse(String(init?.body))).toEqual({ p_org_id: ORG, p_application_id: APP });
+      return new Response(JSON.stringify(KEY), { status: 200 });
+    }));
+    const gets: string[] = [];
+    const response = await call(cvRequest({ Cookie: cookie, 'Sec-Fetch-Site': 'same-origin' }), mediaEnv(gets));
+    expect(response?.status).toBe(200);
+    expect(gets).toEqual([KEY]);
+    expect(response?.headers.get('Content-Disposition')).toBe('attachment; filename="cv.pdf"');
+    expect(response?.headers.get('Content-Security-Policy')).toContain('sandbox');
+    expect(response?.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(response?.headers.get('X-Content-Type-Options')).toBe('nosniff');
+  });
+
+  it('refuses without a session, cross-site, with bad ids, or when the database refuses', async () => {
+    const { cookie } = await sessionCookieHeader();
+    const gets: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: 'P0002', message: 'business: not found' }), { status: 400 })));
+    expect((await call(cvRequest({}), mediaEnv(gets)))?.status).toBe(401);
+    expect((await call(cvRequest({ Cookie: cookie, 'Sec-Fetch-Site': 'cross-site' }), mediaEnv(gets)))?.status).toBe(403);
+    expect((await call(cvRequest({ Cookie: cookie }, `org=x&application=${APP}`), mediaEnv(gets)))?.status).toBe(400);
+    expect((await call(cvRequest({ Cookie: cookie }), mediaEnv(gets)))?.status).toBe(404);
+    expect(gets).toEqual([]);
+  });
+
+  it('never streams a key outside the CV prefix, even if one were returned', async () => {
+    const { cookie } = await sessionCookieHeader();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify('private/journey/u/passport.pdf'), { status: 200 })));
+    const gets: string[] = [];
+    expect((await call(cvRequest({ Cookie: cookie }), mediaEnv(gets)))?.status).toBe(404);
+    expect(gets).toEqual([]);
+  });
+});

@@ -19,6 +19,10 @@ const Verification = lazy(() => import('./pages/Verification').then((m) => ({ de
 const Activity = lazy(() => import('./pages/Activity').then((m) => ({ default: m.Activity })));
 const ComingSoon = lazy(() => import('./pages/ComingSoon').then((m) => ({ default: m.ComingSoon })));
 const Admin = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Admin })));
+const TalentHome = lazy(() => import('./talent/TalentHome').then((m) => ({ default: m.TalentHome })));
+const JobEditor = lazy(() => import('./talent/JobEditor').then((m) => ({ default: m.JobEditor })));
+const JobPipeline = lazy(() => import('./talent/JobPipeline').then((m) => ({ default: m.JobPipeline })));
+const ApplicationView = lazy(() => import('./talent/ApplicationView').then((m) => ({ default: m.ApplicationView })));
 
 function Page({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Spinner />}>{children}</Suspense>;
@@ -48,6 +52,10 @@ function BusinessRoutes() {
   // Without an organization every organization route shows onboarding; staff keep administration.
   const withOrg = (element: ReactNode) => (organization ? element : <GetStarted />);
   const allowed = (ok: boolean, element: ReactNode) => (ok ? element : <Navigate to="/" replace />);
+  // HIMMIH Talent: its own flag (staff may test it while off); the database enforces both again.
+  const talentOpen = bootstrap.flags['business.talent.enabled'] === true || isStaff;
+  const talent = (element: ReactNode, ok = true) => withOrg(allowed(can('talent.read') && ok,
+    talentOpen ? <Page>{element}</Page> : <Page><ComingSoon product="talent" /></Page>));
 
   return (
     <BusinessShell>
@@ -58,7 +66,11 @@ function BusinessRoutes() {
         <Route path="/organization" element={withOrg(<Page><OrganizationSettings /></Page>)} />
         <Route path="/verification" element={withOrg(allowed(can('verification.manage'), <Page><Verification /></Page>))} />
         <Route path="/activity" element={withOrg(allowed(can('audit.read'), <Page><Activity /></Page>))} />
-        <Route path="/talent/*" element={withOrg(allowed(can('talent.read'), <Page><ComingSoon product="talent" /></Page>))} />
+        <Route path="/talent" element={talent(<TalentHome />)} />
+        <Route path="/talent/jobs/new" element={talent(<JobEditor />, can('talent.manage'))} />
+        <Route path="/talent/jobs/:id" element={talent(<JobPipeline />)} />
+        <Route path="/talent/jobs/:id/edit" element={talent(<JobEditor />, can('talent.manage'))} />
+        <Route path="/talent/applications/:id" element={talent(<ApplicationView />)} />
         <Route path="/partners/*" element={withOrg(allowed(can('partners.read'), <Page><ComingSoon product="partners" /></Page>))} />
         <Route path="/ads" element={withOrg(allowed(can('ads.link'), <Page><ComingSoon product="ads" /></Page>))} />
         <Route path="/admin" element={isStaff ? <Page><Admin /></Page> : <Navigate to="/" replace />} />

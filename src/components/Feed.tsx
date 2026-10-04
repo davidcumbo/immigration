@@ -86,32 +86,9 @@ const isFeedMode = (value: unknown): value is FeedMode => value === 'text' || va
  *
  * Hoisted to module scope from inside the old fetch effect: they are static
  * demo rows, and rebuilding them on every fetch produced a new array identity
- * each time, which defeated memoisation downstream. `created_at` on the jobs
- * is now fixed at module load rather than per fetch — it is a display date on
- * hardcoded placeholder content, and a stable value is if anything the more
- * correct behaviour.
+ * each time, which defeated memoisation downstream. (Jobs have no placeholder:
+ * the rail shows HIMMIH Talent's real open jobs or says there are none.)
  */
-const SIDEBAR_JOBS_FALLBACK = [
-  {
-    id: 'job-default-1',
-    title: 'Consultor de Imigração Júnior',
-    location: 'Lisboa, Portugal',
-    country: 'Portugal',
-    description: 'Auxílio em processos de solicitação de visto e residência para cidadãos estrangeiros.',
-    created_at: new Date().toISOString(),
-    author: { full_name: 'HIMMIH Team' },
-  },
-  {
-    id: 'job-default-2',
-    title: 'Analista de Relocação',
-    location: 'Porto, Portugal',
-    country: 'Portugal',
-    description: 'Auxílio em integração de novos residentes, busca de moradia e serviços locais.',
-    created_at: new Date().toISOString(),
-    author: { full_name: 'EDX Group' },
-  },
-];
-
 const SIDEBAR_ACCOMMODATIONS_FALLBACK = [
   {
     id: 'acc-default-1',
@@ -327,10 +304,14 @@ export function Feed() {
     sidebarArticles: (sidebarData?.blog ?? []).slice(0, 3),
   }), [sidebarData]);
 
-  const sidebarJobs = useMemo(() => {
-    const jobsData = sidebarData?.jobs ?? null;
-    return jobsData && jobsData.length > 0 ? jobsData : SIDEBAR_JOBS_FALLBACK;
-  }, [sidebarData]);
+  // HIMMIH Talent's open jobs (worker/cache/homeSidebar.ts). No placeholder jobs: an empty rail
+  // says so, rather than showing vacancies that do not exist.
+  const sidebarJobs = useMemo(
+    () => (Array.isArray(sidebarData?.jobs) ? sidebarData.jobs : []) as Array<{
+      id: string; title: string; city: string | null; country_code: string; organization: { name: string; verified: boolean };
+    }>,
+    [sidebarData],
+  );
 
   const sidebarAccommodations = useMemo(() => {
     const accData = sidebarData?.accommodations ?? null;
@@ -1573,12 +1554,12 @@ export function Feed() {
                       <div>
                         <p className="ui-row-title line-clamp-1">{job.title}</p>
                         <p className="text-xs text-muted-foreground font-bold mt-0.5 flex items-center gap-1">
-                          <MapPin size={10} /> {job.location || job.country}
+                          <MapPin size={10} /> {job.city || job.country_code}
                         </p>
                       </div>
                       <div className="mt-2.5 pt-2 border-t border-border/30 flex items-center justify-between text-xs text-muted-foreground">
                         <span className="font-bold truncate max-w-[120px]">
-                          Por {job.author?.full_name || 'Recrutador'}
+                          {job.organization.name}
                         </span>
                         <span className="ui-chip ui-chip--sm ui-chip--accent">
                           {t('applyBtn')}

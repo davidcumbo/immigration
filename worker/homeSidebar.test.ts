@@ -38,7 +38,7 @@ const encodeTestJwtPart = (value: unknown) =>
   btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const CALLER_TOKEN = `${encodeTestJwtPart({ alg: 'ES256', kid: 'legacy-test', typ: 'JWT' })}.${encodeTestJwtPart({ sub: USER_ID, exp: 4_102_444_800 })}.AA`;
 
-const JOBS = [{ id: 'j-1', title: 'Consultor', location: 'Lisboa', country: 'Portugal', author: { full_name: 'A', avatar_url: null } }];
+const JOBS = [{ id: 'j-1', title: 'Consultor', city: 'Lisboa', country_code: 'PT', workplace: 'HYBRID', organization: { name: 'A Lda', verified: true } }];
 const ACCOMMODATIONS = [{ id: 'a-1', title: 'Estúdio', price: 800, currency: 'EUR', location_city: 'Lisboa', location_country: 'Portugal', property_type: 'Estúdio', images: [] }];
 const SPECIALISTS = [{ id: 's-1', business_name: 'Dra. Ramos', categories: ['Vistos'], logo_url: null, is_verified: true }];
 const BLOG = [{ id: 'b-1', title: 'Guia de vistos', slug: 'guia-vistos', category: 'Visas', cover_image: null, read_time: 4, is_news: false }];
@@ -69,8 +69,8 @@ function stubUpstream() {
     if (url.includes('/auth/v1/user')) {
       return new Response(JSON.stringify({ id: USER_ID }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
-    if (url.includes('/rest/v1/jobs')) {
-      return new Response(JSON.stringify(JOBS), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    if (url.includes('/rest/v1/rpc/talent_list_open_jobs')) {
+      return new Response(JSON.stringify({ enabled: true, jobs: JOBS }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
     if (url.includes('/rest/v1/accommodations')) {
       return new Response(JSON.stringify(ACCOMMODATIONS), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -201,10 +201,14 @@ describe('GET /api/home/sidebar — payload and upstream calls', () => {
   it('bounds each list with a limit, so a page load can never pull an unbounded table scan', async () => {
     const calls = stubUpstream();
     await get(NO_CACHE_ENV, authed());
-    for (const table of ['jobs', 'accommodations', 'business_profiles', 'blog_posts']) {
+    for (const table of ['accommodations', 'business_profiles', 'blog_posts']) {
       const url = calls.find((c) => c.url.includes(`/rest/v1/${table}`))?.url ?? '';
       expect(url).toMatch(/limit=\d+/);
     }
+    const talent = calls.find((c) => c.url.includes('/rest/v1/rpc/talent_list_open_jobs'));
+    expect(JSON.parse(String(talent?.init.body))).toEqual({ p_limit: 3 });
+    // The retired legacy jobs board is never read.
+    expect(calls.some((c) => c.url.includes('/rest/v1/jobs'))).toBe(false);
   });
 });
 

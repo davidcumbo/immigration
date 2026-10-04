@@ -285,5 +285,11 @@ select pg_temp.check(jsonb_array_length(public.business_list_audit(pg_temp.id('O
 select pg_temp.check(jsonb_array_length(public.business_list_audit(pg_temp.id('OA'), 1, 5)) = 0, 'audit keyset pagination');
 reset role;
 
+-- Account erasure still works for someone who appears in the audit log; the rows stay, unattributed.
+delete from public.profiles where id = pg_temp.id('D');
+delete from auth.users where id = pg_temp.id('D');
+select pg_temp.check((select count(*) from public.organization_audit_logs where action = 'member.declined' and actor_id is null) = 1, 'erased actor is unlinked, the entry is kept');
+select pg_temp.expect_error($q$update public.organization_audit_logs set actor_id = null$q$, 'append-only');
+
 do $$ begin raise notice 'ALL BUSINESS AUTHORIZATION TESTS PASSED'; end $$;
 rollback;

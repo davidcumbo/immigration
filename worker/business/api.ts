@@ -39,6 +39,8 @@ export interface BusinessEnv {
   SUPABASE_ANON_KEY: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   SIGNING_SECRET: string;
+  /** The platform bucket; Business only ever reads private/talent-cv/* objects from it. */
+  MEDIA?: R2Bucket;
 }
 
 /** Existing, reviewed helpers from worker/index.ts (the same set handed to Ads). */
@@ -53,7 +55,7 @@ export interface BusinessDeps {
 const RPC_TIMEOUT_MS = 10_000;
 const MAX_RPC_BODY_BYTES = 16 * 1024;
 
-type RateClass = "read" | "write" | "create" | "sensitive" | "invite" | "admin";
+type RateClass = "read" | "write" | "create" | "sensitive" | "invite" | "admin" | "talent_write" | "cv";
 
 /** [max, windowSeconds] per user per class. */
 export const BUSINESS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchange_ip", readonly [number, number]> = {
@@ -63,6 +65,8 @@ export const BUSINESS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchang
   sensitive: [20, 3600],
   invite: [30, 3600],
   admin: [300, 60],
+  talent_write: [120, 3600],
+  cv: [120, 3600],
   sso_start: [20, 600],
   sso_exchange_ip: [30, 600],
 };
@@ -86,6 +90,17 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_set_member_role: "write",
   business_leave_organization: "write",
   business_request_verification: "write",
+  business_talent_summary: "read",
+  business_talent_list_jobs: "read",
+  business_talent_get_job: "read",
+  business_talent_list_applications: "read",
+  business_talent_get_application: "read",
+  business_talent_save_job: "talent_write",
+  business_talent_set_job_status: "talent_write",
+  business_talent_move_application: "write",
+  business_talent_add_note: "write",
+  business_talent_schedule_interview: "talent_write",
+  business_talent_cancel_interview: "write",
   business_admin_queue: "admin",
   business_admin_review_verification: "admin",
   business_admin_set_status: "admin",
@@ -342,6 +357,52 @@ async function handleRpc(name: string, request: Request, url: URL, env: Business
   return jsonResponse(deps, { data: result.data }, 200, extra);
 }
 
+// ── HIMMIH Talent: a candidate's CV, streamed to a reviewer ──────────────────────────────
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CV_KEY_RE = /^private\/talent-cv\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.pdf$/;
+
+/**
+ * GET /api/biz/talent/cv?org=…&application=… — the database decides (business_talent_cv_key,
+ * with the reviewer's own token: Talent review role in THAT organization, application in THAT
+ * organization) and records the access on the application's history; the Worker only streams
+ * the object it was told. Always a download, never rendered: a PDF is untrusted content.
+ */
+async function handleTalentCv(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  const site = request.headers.get("Sec-Fetch-Site");
+  if (site && site !== "same-origin") throw new BusinessHttpError(403, "Request origin not allowed.");
+  const resolved = await resolveBusinessSession(request, env, deps);
+  if (!resolved) throw new BusinessHttpError(401, "Your session has expired. Sign in again.", true);
+  await rateLimit(deps, resolved.session.uid, "cv");
+  const org = url.searchParams.get("org") || "";
+  const application = url.searchParams.get("application") || "";
+  if (!UUID_RE.test(org) || !UUID_RE.test(application)) throw new BusinessHttpError(400, "Invalid request.");
+  if (!env.MEDIA) throw new BusinessHttpError(503, "HIMMIH Business is not configured yet.");
+
+  const result = await userRpc(env, resolved.session.at, "business_talent_cv_key", { p_org_id: org, p_application_id: application });
+  if (!result.ok) {
+    const mapped = mapBusinessRpcError(result.status, result.data);
+    throw new BusinessHttpError(mapped.status, mapped.error);
+  }
+  const key = typeof result.data === "string" ? result.data : "";
+  if (!CV_KEY_RE.test(key)) throw new BusinessHttpError(404, "Not found.");
+  const object = await env.MEDIA.get(key);
+  if (!object) throw new BusinessHttpError(404, "Not found.");
+  logEvent("business_talent_cv_streamed", { user: resolved.session.uid, application });
+  return new Response(object.body, {
+    status: 200,
+    headers: {
+      ...deps.securityHeaders,
+      "Content-Type": "application/pdf",
+      "Content-Disposition": 'attachment; filename="cv.pdf"',
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "sandbox; default-src 'none'",
+      ...(resolved.setCookie ? { "Set-Cookie": resolved.setCookie } : {}),
+    },
+  });
+}
+
 // ── Router ───────────────────────────────────────────────────────────────────────────────
 
 /** On the Business host, which backend paths may be served at all. */
@@ -377,6 +438,7 @@ export async function handleBusinessRequest(request: Request, url: URL, env: Bus
     if (pathname === "/api/biz/session" && request.method === "GET") return await handleSessionRead(request, env, deps);
     if (pathname === "/api/biz/sso/exchange" && request.method === "POST") return await handleSsoExchange(request, url, env, deps);
     if (pathname === "/api/biz/session/logout" && request.method === "POST") return await handleLogout(request, url, env, deps);
+    if (pathname === "/api/biz/talent/cv" && request.method === "GET") return await handleTalentCv(request, url, env, deps);
     if (pathname.startsWith("/api/biz/rpc/") && request.method === "POST") {
       return await handleRpc(pathname.slice("/api/biz/rpc/".length), request, url, env, deps);
     }

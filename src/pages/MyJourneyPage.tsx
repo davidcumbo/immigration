@@ -394,7 +394,8 @@ export function MyJourneyPage() {
         supabase.from('community_groups').select('id, name, category').order('members_count', { ascending: false, nullsFirst: false }).limit(60),
         supabase.from('business_profiles').select('id, business_name, categories, address').eq('status', 'active').limit(40),
         supabase.from('scholarships').select('id, title, country').limit(20),
-        supabase.from('jobs').select('id, title, country').order('created_at', { ascending: false }).limit(20),
+        // HIMMIH Talent's open jobs (the legacy jobs board is retired). Empty while Talent is off.
+        supabase.rpc('talent_list_open_jobs', { p_limit: 20 }),
       ]);
       if (groupsRes.error) console.error('Catalog: groups query failed', groupsRes.error);
       if (specialistsRes.error) console.error('Catalog: specialists query failed', specialistsRes.error);
@@ -405,7 +406,8 @@ export function MyJourneyPage() {
           id: b.id, name: b.business_name, categories: b.categories, address: b.address,
         })),
         scholarships: (scholarshipsRes.data || []).map(s => ({ id: s.id, title: s.title, country: s.country })),
-        jobs: (jobsRes.data || []).map(j => ({ id: j.id, title: j.title, country: j.country })),
+        jobs: ((jobsRes.data as { jobs?: Array<{ id: string; title: string; country_code: string }> } | null)?.jobs || [])
+          .map(j => ({ id: j.id, title: j.title, country: j.country_code })),
       };
       platformCatalogRef.current = catalog;
       return catalog;

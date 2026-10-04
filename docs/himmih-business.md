@@ -62,10 +62,33 @@ While `business.enabled` is off, the SSO issue itself is refused for non-staff.
 | Rewrite rule | `npx vitest run scripts/business-entry-rewrite.test.mjs` |
 | Gates | `npm run security:check` (Business invariants added to the security gate and route audit) |
 
+## 4a. HIMMIH Talent (phase 2)
+
+Migration `20261004210000_himmih_business_talent.sql` (flag `business.talent.enabled`, OFF):
+`talent_jobs`, `talent_applications`, `talent_application_events` (append-only),
+`talent_notes` (team only), `talent_interviews`.
+
+- No external application path: a CHECK forbids links and e-mail addresses in job title and
+  description; the only way to apply is `talent_apply()` with the member's own session.
+- Publishing requires a VERIFIED organization. Pipeline: APPLIED → SCREENING → INTERVIEW → OFFER
+  → HIRED / REJECTED; WITHDRAWN belongs to the candidate. Candidates are notified of interviews,
+  offers and final decisions (HIMMIH notifications, link `/jobs/applications`).
+- CVs: private PDF (≤ 5 MB) through `/api/upload` bucket `talent-cv`; reviewers download through
+  `GET /api/biz/talent/cv` (database-authorized, sandboxed attachment, recorded as `CV_VIEWED`).
+- immitrip.com: `/jobs` (open jobs, signed-in), `/jobs/:id` (public detail via
+  `/api/public/job` → `talent_get_public_job`), `/jobs/applications`. The Home rail reads
+  Talent; the fake placeholder jobs were removed.
+- Legacy `public.jobs`: closed for writes by this migration (it was empty). Still pending a
+  separate, approved migration: repoint search projection, recommendations, sitemap and
+  `saved_items.job_id` to Talent, then drop the table. Until then saving jobs is unavailable.
+- Tests: `supabase/tests/business_talent_authorization.sql` (run by `run_business_db_tests.sh`),
+  `worker/talentCv.test.ts`, `worker/business/business.test.ts` (CV route).
+
 ## 5. Production steps — each needs explicit approval
 
 1. Apply `20261004200000_himmih_business_core.sql` (no existing table is altered except
-   `user_roles.business_role`, a nullable column).
+   `user_roles.business_role`, a nullable column), then `20261004210000_himmih_business_talent.sql`
+   (also removes client write policies from the empty legacy `public.jobs`).
 2. Deploy Worker and Pages.
 3. Add `business.immitrip.com` as a custom domain of the Pages project `immi7`.
 4. Create the zone rewrite: `node scripts/business-entry-rewrite.mjs --apply`

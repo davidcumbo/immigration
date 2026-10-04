@@ -6,7 +6,7 @@
 # Rebuilds a DISPOSABLE database (its name must end in _test) from the Ads shim plus
 # business_local_shim.sql, the platform text-safety and security-inheritance triggers (extracted
 # verbatim from their real migrations), every *_himmih_ads_*.sql and *_himmih_business_*.sql
-# migration in order, then runs business_authorization.sql. Any failure exits non-zero.
+# migration in order, then runs business_authorization.sql and business_talent_authorization.sql. Any failure exits non-zero.
 set -euo pipefail
 
 : "${BUSINESS_TEST_DATABASE_URL:?Set BUSINESS_TEST_DATABASE_URL to a disposable database whose name ends in _test}"
@@ -41,3 +41,7 @@ done
 echo "running business authorization suite"
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/business_authorization.sql" 2>&1 | tee "$WORK/auth.log"
 grep -q "ALL BUSINESS AUTHORIZATION TESTS PASSED" "$WORK/auth.log"
+
+echo "running talent authorization suite"
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/business_talent_authorization.sql" 2>&1 | tee "$WORK/talent.log"
+grep -q "ALL TALENT AUTHORIZATION TESTS PASSED" "$WORK/talent.log"

@@ -10,7 +10,9 @@
  * query behind it is filtered down to the subset that is visible to every authenticated caller
  * identically — verified against the live `pg_policies`, not read off a migration file:
  *
- *   jobs:               "Anyone can view jobs"            SELECT USING (true)               — no filter needed
+ *   jobs:               HIMMIH Talent's talent_list_open_jobs() RPC — open jobs of active organizations
+ *                       only, identical for every signed-in caller (no per-caller column), empty while
+ *                       business.talent.enabled is off. Replaces the retired public.jobs board.
  *   accommodations:     accommodations_select_public       SELECT USING (status = 'active')  — query filters status=eq.active
  *   blog_posts:         blog_posts_select                  SELECT USING (is_published OR is_admin()) — query filters is_published=eq.true
  *   business_profiles:  business_profiles_select_public     SELECT USING (status = 'active' OR owner_id = uid OR is_admin()) — query filters status=eq.active
@@ -41,12 +43,14 @@ import { cacheKeys } from './keys';
 import { TTL } from './ttl';
 import type { RedisEnv } from './redis';
 
+/** One open HIMMIH Talent job, as talent_list_open_jobs() returns it (the fields the rail shows). */
 export interface SidebarJob {
   id: string;
   title: string;
-  location: string | null;
-  country: string | null;
-  author: { full_name: string | null; avatar_url: string | null } | null;
+  city: string | null;
+  country_code: string;
+  workplace: string;
+  organization: { name: string; verified: boolean };
 }
 
 export interface SidebarAccommodation {
@@ -129,6 +133,8 @@ export function isHomeSidebarData(value: unknown): value is HomeSidebarData {
   const payload = value as Record<string, unknown>;
   return (
     isRecordArray(payload.jobs) &&
+    // Legacy public.jobs rows (author, location) are never served from an older cache entry.
+    payload.jobs.every((job) => typeof job.organization === 'object' && job.organization !== null) &&
     isRecordArray(payload.accommodations) &&
     isRecordArray(payload.specialists) &&
     isRecordArray(payload.blog) &&
@@ -136,6 +142,24 @@ export function isHomeSidebarData(value: unknown): value is HomeSidebarData {
     // they lack the key, fail this check, and are reloaded rather than served stale.
     isRecordArray(payload.blogNews)
   );
+}
+
+/** HIMMIH Talent's open jobs, read with the caller's own token like every other list here. */
+async function openTalentJobs(env: HomeSidebarEnv, token: string, limit: number): Promise<SidebarJob[]> {
+  const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/talent_list_open_jobs`, {
+    method: 'POST',
+    headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_limit: limit }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  // Before the Talent migration is applied the function does not exist: the rail is simply empty.
+  if (response.status === 404) return [];
+  if (!response.ok) throw new Error(`home_sidebar_talent_${response.status}`);
+  const payload = (await response.json()) as { jobs?: unknown } | null;
+  const jobs = Array.isArray(payload?.jobs) ? payload!.jobs : [];
+  return jobs.filter((row): row is SidebarJob => typeof row === 'object' && row !== null
+    && typeof (row as SidebarJob).id === 'string' && typeof (row as SidebarJob).title === 'string'
+    && typeof (row as SidebarJob).organization?.name === 'string');
 }
 
 async function selectRest<T>(
@@ -170,11 +194,7 @@ export function loadHomeSidebar(env: HomeSidebarEnv, token: string): Promise<Hom
     validate: isHomeSidebarData,
     load: async () => {
       const [jobs, accommodations, specialists, blog, blogNews] = await Promise.all([
-        selectRest<SidebarJob>(env, token, 'jobs', {
-          select: 'id,title,location,country,author:profiles(full_name,avatar_url)',
-          order: 'created_at.desc',
-          limit: '3',
-        }),
+        openTalentJobs(env, token, 3),
         selectRest<SidebarAccommodation>(env, token, 'accommodations', {
           select: 'id,title,price,currency,location_city,location_country,property_type,images',
           status: 'eq.active',

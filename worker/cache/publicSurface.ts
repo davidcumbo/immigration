@@ -158,7 +158,8 @@ export function loadPublicSitemapData(env: PublicEnv): Promise<PublicSitemapData
 const SEO_ENTITIES = {
   specialist:    { rpc: 'public_business_profile', arg: 'p_id' },
   blog:          { rpc: 'public_blog_post',        arg: 'p_slug' },
-  job:           { rpc: 'public_job',              arg: 'p_id' },
+  // HIMMIH Talent (supabase/migrations/20261004210000): open jobs of active organizations only.
+  job:           { rpc: 'talent_get_public_job',   arg: 'p_job_id' },
   accommodation: { rpc: 'public_accommodation',    arg: 'p_id' },
   event:         { rpc: 'public_event',            arg: 'p_id' },
 } as const;

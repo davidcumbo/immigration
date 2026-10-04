@@ -160,7 +160,7 @@ export function Members() {
             <ul className="divide-y divide-biz-border">
               {list.data.members.map((member) => (
                 <li key={member.user_id} className="flex items-center justify-between gap-3 px-4 py-3">
-                  <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
                     <Avatar name={member.full_name} url={member.avatar_url} size={36} />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-bold text-biz-text">
@@ -172,7 +172,7 @@ export function Members() {
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <span className="rounded-full border border-biz-border px-2 py-0.5 text-xs font-semibold text-biz-text-2">{roleLabel(member.role)}</span>
+                    <span className="max-w-[7.5rem] truncate rounded-full border border-biz-border px-2 py-0.5 text-xs font-semibold text-biz-text-2 sm:max-w-none" title={roleLabel(member.role)}>{roleLabel(member.role)}</span>
                     {manage && <MemberActions member={member} actorRole={organization.role} onChanged={list.reload} />}
                   </div>
                 </li>

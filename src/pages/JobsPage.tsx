@@ -1,562 +1,403 @@
-import React, { useState, useEffect } from 'react';
-import { Search, MapPin, Briefcase, PlusCircle, Loader2, Globe, Building2, Clock, X, CheckCircle2, ArrowRight, ExternalLink, Bookmark, Filter } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { BadgeCheck, Briefcase, Building2, CalendarClock, FileText, Globe, Loader2, MapPin, Plane, Send } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { dismissSavePrompt, promptSaveToCollection } from '../lib/savePrompt';
-import { fetchPublicJob } from '../lib/publicSeoDetail';
+import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
-import { useToast } from '../lib/ToastContext';
-import { cn } from '../lib/utils';
-import { motion, AnimatePresence } from 'motion/react';
+import { uploadToR2 } from '../lib/storage';
+import { fetchPublicJob } from '../lib/publicSeoDetail';
+import { useEntityView } from '../lib/recommendations/useEntityView';
 import { PageHeader } from '../components/ui/PageHeader';
-import { PageFilterBar, SearchField } from '../components/ui/PageFilters';
+import { PageFilterBar } from '../components/ui/PageFilters';
+import { UiEmptyState } from '../components/ui/Surface';
+import { JobCardSkeleton } from '../components/ui/Skeleton';
 
-interface Job {
+/**
+ * immitrip.com/jobs — HIMMIH Talent, the internal jobs board that replaces the legacy one.
+ *
+ *   /jobs               open jobs of organizations on HIMMIH Business (signed-in members)
+ *   /jobs/:id           one job; public, so it can be shared and indexed; apply when signed in
+ *   /jobs/applications  the member's own applications, interviews and outcomes
+ *
+ * There is no external application path anywhere: the database refuses links and e-mail
+ * addresses in jobs, and the only "apply" is talent_apply() with the member's own session.
+ * Job text is rendered as plain text (React escapes it); nothing here renders HTML.
+ */
+
+interface PublicJob {
   id: string;
-  author_id: string;
   title: string;
-  location: string;
-  country: string;
-  description: string;
-  created_at: string;
-  author?: {
-    full_name: string;
-    avatar_url: string;
-  };
+  employment_type: string;
+  workplace: string;
+  country_code: string;
+  city: string | null;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_currency: string | null;
+  salary_period: string | null;
+  visa_sponsorship: boolean;
+  relocation_support: boolean;
+  published_at: string | null;
+  closes_at: string | null;
+  organization: { id: string; name: string; org_type: string; verified: boolean };
+  description?: string;
+  my_application?: { id: string; stage: string; created_at: string } | null;
 }
 
-import { Avatar } from '../components/Avatar';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useEntityView } from '../lib/recommendations/useEntityView';
-import { JobCardSkeleton, Skeleton } from '../components/ui/Skeleton';
-import { useQueryClient } from '@tanstack/react-query';
-import { queryKeys } from '../lib/queryKeys';
-import { publicContentQueryOptions } from '../lib/queryOptions';
+interface MyApplication {
+  id: string;
+  stage: string;
+  created_at: string;
+  stage_changed_at: string;
+  job: { id: string; title: string; city: string | null; country_code: string; status: string };
+  organization: { name: string; verified: boolean };
+  interviews: Array<{ id: string; scheduled_at: string; duration_minutes: number; mode: string; details: string | null; status: string }>;
+}
 
-export function JobsPage() {
-  const { id: jobId } = useParams();
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
-  const { t } = useLanguage();
-  const { addToast } = useToast();
-  const queryClient = useQueryClient();
-  const jobsKey = queryKeys.catalog.jobs();
-  const [jobs, setJobs] = useState<Job[]>(() => queryClient.getQueryData<Job[]>(jobsKey) || []);
-  const [loading, setLoading] = useState(() => !queryClient.getQueryData(jobsKey));
-  const [searchTerm, setSearchTerm] = useState('');
-  // `?location=` seeds the existing location filter, which already matches job.location
-  // and job.country. Used by the Paths contextual action so "Explore jobs" from a
-  // "Working in Portugal" Path lands on jobs actually filtered for Portugal. Purely an
-  // initial value: the user remains free to change or clear it, and with no parameter
-  // present the page behaves exactly as before.
-  const [locationTerm, setLocationTerm] = useState(() => searchParams.get('location')?.trim() ?? '');
-  const [showPostModal, setShowPostModal] = useState(false);
-  const [selectedJob, setSelectedJob] = useState<Job | null>(null);
-  const [isPosting, setIsPosting] = useState(false);
-  const [session, setSession] = useState<any>(null);
-  const [savedJobIds, setSavedJobIds] = useState<Set<string>>(new Set());
+const PAGE = 20;
+const CV_MAX_BYTES = 5 * 1024 * 1024;
+const WORKPLACES = ['ONSITE', 'HYBRID', 'REMOTE'] as const;
 
-  // Cross-surface learning: opening a job is one of the strongest statements of
-  // intent on this platform, and until now nothing recorded it. The signal reaches
-  // the shared interest profile, so reading Portuguese job posts also improves the
-  // feed, the specialists rail and the communities rail.
-  useEntityView('job', selectedJob?.id, 'jobs');
-
-  useEffect(() => {
-    if (jobId && jobs.length > 0) {
-      const job = jobs.find(j => j.id === jobId);
-      if (job) setSelectedJob(job);
-    }
-  }, [jobId, jobs]);
-
-  // Form state
-  const [newJob, setNewJob] = useState({
-    title: '',
-    location: '',
-    country: '',
-    description: ''
-  });
-  const [showDetailModal, setShowDetailModal] = useState(false);
-
-  useEffect(() => {
-    const init = async () => {
-      try {
-        setLoading(!queryClient.getQueryData(jobId ? queryKeys.catalog.jobDetail(jobId) : jobsKey));
-        const { data: { session } } = await supabase.auth.getSession();
-        setSession(session);
-
-        // Anonymous visitors: `/jobs` (the list) is no longer public, only `/jobs/:id`
-        // is — so an anonymous caller here always has a jobId, and the list query would
-        // fail anyway (anon holds no grant on `jobs`). Go straight to the public single-job
-        // endpoint instead of attempting — and discarding the error from — the full list.
-        if (!session) {
-          if (jobId) {
-            const publicJob = await queryClient.fetchQuery({
-              ...publicContentQueryOptions(),
-              queryKey: queryKeys.catalog.jobDetail(jobId),
-              queryFn: () => fetchPublicJob(jobId),
-            });
-            if (publicJob) {
-              setJobs([publicJob as unknown as Job]);
-              setSelectedJob(publicJob as unknown as Job);
-              setShowDetailModal(true);
-            }
-          }
-          return;
-        }
-
-        const [cachedJobs, savedRes] = await Promise.all([
-          queryClient.fetchQuery({
-            ...publicContentQueryOptions(),
-            queryKey: jobsKey,
-            queryFn: async () => {
-              const { data, error } = await supabase
-                .from('jobs')
-                .select(`*, author:profiles(full_name, avatar_url)`)
-                .order('created_at', { ascending: false });
-              if (error) throw error;
-              return (data || []) as Job[];
-            },
-          }),
-          supabase
-            .from('saved_items')
-            .select('job_id')
-            .eq('user_id', session.user.id)
-            .eq('item_type', 'job')
-        ]);
-
-        setJobs(cachedJobs);
-
-        // Don't auto-set selectedJob for modal, unless from URL
-        if (jobId) {
-          const job = cachedJobs.find((j: any) => j.id === jobId);
-          if (job) {
-            setSelectedJob(job);
-            setShowDetailModal(true);
-          }
-        }
-
-        if (savedRes && !savedRes.error) {
-          setSavedJobIds(new Set(savedRes.data?.map((s: any) => s.job_id) || []));
-        }
-      } catch (err) {
-        console.error('Error initializing jobs page:', err);
-      } finally {
-        setLoading(false);
-      }
+function useFormatters() {
+  const { language } = useLanguage();
+  return useMemo(() => {
+    const regions = (() => { try { return new Intl.DisplayNames([language], { type: 'region' }); } catch { return null; } })();
+    return {
+      country: (code: string) => regions?.of(code) ?? code,
+      date: (iso: string | null | undefined) => (iso ? new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(iso)) : ''),
+      dateTime: (iso: string) => new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)),
+      money: (value: number, currency: string) => {
+        try { return new Intl.NumberFormat(language, { style: 'currency', currency, maximumFractionDigits: 0 }).format(value); } catch { return `${value} ${currency}`; }
+      },
     };
+  }, [language]);
+}
 
-    init();
-  }, [jobId, queryClient]);
+function place(job: Pick<PublicJob, 'city' | 'country_code'>, country: (code: string) => string): string {
+  return [job.city, country(job.country_code)].filter(Boolean).join(', ');
+}
 
-  const fetchSavedJobs = async (userId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from('saved_items')
-        .select('job_id')
-        .eq('user_id', userId)
-        .eq('item_type', 'job');
-      
-      if (error) throw error;
-      setSavedJobIds(new Set(data?.map(s => s.job_id) || []));
-    } catch (err) {
-      console.error('Error fetching saved jobs:', err);
-    }
-  };
+function Salary({ job }: { job: PublicJob }) {
+  const { t } = useLanguage();
+  const f = useFormatters();
+  if (!job.salary_currency || (job.salary_min == null && job.salary_max == null)) return null;
+  const range = [job.salary_min, job.salary_max].filter((v): v is number => v != null).map((v) => f.money(v, job.salary_currency!)).join(' – ');
+  return <span>{range} {t(`talentPer${job.salary_period}`)}</span>;
+}
 
-  const handleToggleSaveJob = async (jobId: string) => {
-    if (!session) {
-      addToast(t('loginRequiredToSaveJobs'), 'warning');
-      return;
-    }
-
-    try {
-      if (savedJobIds.has(jobId)) {
-        const { error } = await supabase
-          .from('saved_items')
-          .delete()
-          .eq('user_id', session.user.id)
-          .eq('job_id', jobId)
-          .eq('item_type', 'job');
-        
-        if (error) throw error;
-        setSavedJobIds(prev => {
-          const next = new Set(prev);
-          next.delete(jobId);
-          return next;
-        });
-        dismissSavePrompt({ type: 'job', targetId: jobId });
-      } else {
-        const { error } = await supabase
-          .from('saved_items')
-          .insert({
-            user_id: session.user.id,
-            job_id: jobId,
-            item_type: 'job'
-          });
-        
-        if (error) throw error;
-        setSavedJobIds(prev => new Set(prev).add(jobId));
-        promptSaveToCollection({ type: 'job', targetId: jobId });
-      }
-    } catch (err) {
-      console.error('Error toggling save job:', err);
-    }
-  };
-
-  const fetchJobs = async () => {
-    try {
-      setLoading(!queryClient.getQueryData(jobsKey));
-      const data = await queryClient.fetchQuery({
-        ...publicContentQueryOptions(),
-        queryKey: jobsKey,
-        queryFn: async () => {
-          const { data, error } = await supabase
-            .from('jobs')
-            .select(`*, author:profiles(full_name, avatar_url)`)
-            .order('created_at', { ascending: false });
-          if (error) throw error;
-          return (data || []) as Job[];
-        },
-      });
-      setJobs(data);
-      if (data && data.length > 0) {
-        setSelectedJob(data[0]);
-      }
-    } catch (err) {
-      console.error('Error fetching jobs:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handlePostJob = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!session) return;
-
-    try {
-      setIsPosting(true);
-      const { error } = await supabase
-        .from('jobs')
-        .insert({
-          ...newJob,
-          author_id: session.user.id
-        });
-
-      if (error) throw error;
-      
-      setShowPostModal(false);
-      setNewJob({ title: '', location: '', country: '', description: '' });
-      await queryClient.invalidateQueries({ queryKey: jobsKey });
-      fetchJobs();
-      addToast(t('jobPosted'), 'success');
-    } catch (err) {
-      console.error('Error posting job:', err);
-      addToast(t('errorPostingJob'), 'error');
-    } finally {
-      setIsPosting(false);
-    }
-  };
-
-  const filteredJobs = jobs.filter(job => 
-    (job.title.toLowerCase().includes(searchTerm.toLowerCase()) || 
-     job.description.toLowerCase().includes(searchTerm.toLowerCase())) &&
-    (job.location.toLowerCase().includes(locationTerm.toLowerCase()) ||
-     job.country.toLowerCase().includes(locationTerm.toLowerCase()))
-  );
-
+function JobFacts({ job }: { job: PublicJob }) {
+  const { t } = useLanguage();
+  const f = useFormatters();
   return (
-    <div className="ui-page min-h-screen bg-background text-foreground">
-      <div className="ui-shell ui-shell--wide relative z-10">
-        {/* Header */}
-        <PageHeader
-          backTo="/"
-          title={t('jobPortal')}
-          right={
-            <button
-              onClick={() => session ? setShowPostModal(true) : navigate('/auth')}
-              className="ui-pill ui-pill--primary"
-            >
-              <PlusCircle size={18} />
-              {t('postJob')}
-            </button>
-          }
-        />
-
-        <PageFilterBar
-          label={t('filters') || 'Filtrar por:'}
-          searchValue={searchTerm}
-          onSearchChange={setSearchTerm}
-          searchPlaceholder={t('searchJobs') || 'Pesquisar empregos...'}
-          className="mb-6"
-        >
-          <SearchField
-            value={locationTerm}
-            onValueChange={setLocationTerm}
-            placeholder={t('location') || 'Localização'}
-            icon={MapPin}
-            wrapperClassName="w-full sm:w-48 md:w-48"
-          />
-        </PageFilterBar>
-      </div>
-
-      <div className="ui-shell ui-shell--wide">
-        {loading ? (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <JobCardSkeleton key={i} />
-            ))}
-          </div>
-        ) : filteredJobs.length === 0 ? (
-          <div className="ui-card ui-card--flush py-32 text-center flex flex-col items-center justify-center border-dashed">
-            <div className="w-24 h-24 rounded-sm bg-surface-2 flex items-center justify-center text-muted-foreground mb-8 opacity-40 border border-border">
-              <Briefcase size={64} />
-            </div>
-            <h3 className="ui-section-label">{t('noJobsFound')}</h3>
-            <p className="text-muted-foreground text-sm font-semibold opacity-70">{t('tryDifferentSearchDesc')}</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {filteredJobs.map((job) => (
-              <motion.div
-                key={job.id}
-                layout
-                onClick={() => {
-                  setSelectedJob(job);
-                  setShowDetailModal(true);
-                }}
-                className={cn(
-                  "p-8 rounded-sm border transition-all cursor-pointer group relative overflow-hidden flex flex-col",
-                  "bg-surface border-border hover:border-accent/50 hover:bg-surface-2"
-                )}
-              >
-                <div className="flex gap-6 mb-6">
-                  <div className="w-16 h-16 rounded-sm bg-surface border border-border flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-500">
-                    <Building2 size={32} className="text-accent" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="ui-row-title">
-                      {job.title}
-                    </p>
-                    <div className="flex items-center gap-2 text-accent text-xs font-semibold tracking-[0.2em]">
-                      <MapPin size={12} />
-                      <span>{job.location}, {job.country}</span>
-                    </div>
-                  </div>
-                </div>
-                
-                <div className="mt-auto flex items-center gap-4 text-xs text-muted-foreground font-semibold opacity-90">
-                  <span className="ui-card ui-card--flush flex items-center gap-1.5 px-3 py-1.5 border-border">
-                    <Clock size={12} />
-                    {new Date(job.created_at).toLocaleDateString()}
-                  </span>
-                  <span className="ui-chip ui-chip--sm ui-chip--accent">
-                    <Globe size={12} />
-                    {t('remoteFriendly')}
-                  </span>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Job Details Modal */}
-      <AnimatePresence>
-        {showDetailModal && selectedJob && (
-          <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 md:p-6 bg-black/80 backdrop-blur-md">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="ui-card ui-card--flush ui-liquid-dialog w-full max-w-4xl max-h-[90vh] flex flex-col relative z-[1000]"
-            >
-              <div className="ui-bar" style={{ position: 'static', margin: 0 }}>
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-sm bg-surface-2 border border-border flex items-center justify-center shrink-0">
-                    <Building2 size={24} className="text-accent" />
-                  </div>
-                  <p className="ui-row-title">
-                    {selectedJob.title}
-                  </p>
-                </div>
-                <button 
-                  onClick={() => setShowDetailModal(false)}
-                  className="p-2 hover:bg-foreground/5 rounded-sm transition-all text-muted-foreground hover:text-foreground border border-transparent hover:border-border"
-                >
-                  <X size={20} />
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto bg-surface custom-scrollbar">
-                <div className="p-8 md:p-12">
-                  <div className="flex flex-col md:flex-row justify-between items-start gap-8 mb-12">
-                    <div className="flex gap-8">
-                      <div className="w-24 h-24 rounded-sm bg-surface-2 border border-border flex items-center justify-center shrink-0">
-                        <Building2 size={48} className="text-accent" />
-                      </div>
-                      <div>
-                        <p className="ui-row-title">{selectedJob.title}</p>
-                        <div className="flex flex-wrap gap-6 text-muted-foreground font-semibold text-xs">
-                          <span className="flex items-center gap-2 text-accent">
-                            <MapPin size={18} />
-                            {selectedJob.location}, {selectedJob.country}
-                          </span>
-                          <span className="flex items-center gap-2 opacity-80">
-                            <Clock size={18} />
-                            {new Date(selectedJob.created_at).toLocaleDateString()}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex gap-3 mb-10">
-                    <button className="bg-cta hover:opacity-90 text-cta-foreground font-semibold text-xs px-10 py-4 rounded-sm transition-all flex items-center justify-center gap-2 group active:scale-95 border border-accent/20">
-                      {t('applyNow') || 'CANDIDATAR AGORA'}
-                      <ArrowRight size={16} className="group-hover:translate-x-1.5 transition-transform" />
-                    </button>
-                    <button 
-                      onClick={() => handleToggleSaveJob(selectedJob.id)}
-                      className={cn(
-                        "px-4 py-4 border rounded-sm transition-all active:scale-95",
-                        savedJobIds.has(selectedJob.id) 
-                          ? "bg-accent/10 border-accent text-accent" 
-                          : "bg-surface border-border hover:bg-surface-2 text-foreground"
-                      )}
-                    >
-                      <Bookmark size={18} className={cn(savedJobIds.has(selectedJob.id) && "fill-current text-accent")} />
-                    </button>
-                  </div>
-
-                  <div className="space-y-12">
-                    <div>
-                      <div className="flex items-center gap-3 mb-6 border-b border-border pb-4">
-                         <div className="w-1.5 h-6 bg-accent rounded-sm" />
-                         <h3 className="ui-section-label">{t('jobDescription')}</h3>
-                      </div>
-                      <div className="ui-card ui-card--flush ui-card--padded text-muted-foreground leading-relaxed whitespace-pre-wrap text-sm font-semibold opacity-90">
-                        {selectedJob.description}
-                      </div>
-                    </div>
-
-                    <div className="pt-10 border-t border-border flex items-center justify-between bg-surface-2/40 -mx-12 px-12 py-8 mt-12">
-                      <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 rounded-[var(--ui-radius)] overflow-hidden border border-border p-0.5 bg-surface">
-                          <Avatar 
-                            src={selectedJob.author?.avatar_url} 
-                            className="w-full h-full rounded-sm"
-                          />
-                        </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground font-semibold mb-1">{t('postedBy')}</p>
-                          <p className="text-sm font-semibold text-foreground">{selectedJob.author?.full_name || t('recruiterEDX')}</p>
-                        </div>
-                      </div>
-                      <button className="ui-pill">
-                        {t('viewProfile')}
-                        <ExternalLink size={14} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
-      {/* Post Job Modal */}
-      <AnimatePresence>
-        {showPostModal && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowPostModal(false)}
-              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
-            />
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="ui-card ui-card--flush ui-card--padded ui-liquid-dialog relative w-full max-w-2xl"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-8">
-                  <p className="ui-row-title">
-                    <PlusCircle className="text-accent" size={24} />
-                    {t('postJob')}
-                  </p>
-                  <button onClick={() => setShowPostModal(false)} className="p-2 hover:bg-foreground/5 rounded-md transition-colors">
-                    <X size={24} />
-                  </button>
-                </div>
-
-                <form onSubmit={handlePostJob} className="space-y-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="space-y-2">
-                      <label className="ui-field-label ui-field-label--inline block">{t('jobTitle')}</label>
-                      <input 
-                        required
-                        type="text" 
-                        placeholder={t('jobTitlePlaceholder')}
-                        className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
-                        value={newJob.title}
-                        onChange={(e) => setNewJob({...newJob, title: e.target.value})}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <label className="ui-field-label ui-field-label--inline block">{t('jobLocation')}</label>
-                      <input 
-                        required
-                        type="text" 
-                        placeholder={t('jobLocationPlaceholder')}
-                        className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
-                        value={newJob.location}
-                        onChange={(e) => setNewJob({...newJob, location: e.target.value})}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <label className="ui-field-label ui-field-label--inline block">{t('country')}</label>
-                    <input 
-                      required
-                      type="text" 
-                      placeholder={t('countryPlaceholder')}
-                      className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
-                      value={newJob.country}
-                      onChange={(e) => setNewJob({...newJob, country: e.target.value})}
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <label className="ui-field-label ui-field-label--inline block">{t('jobDescription')}</label>
-                    <textarea 
-                      required
-                      rows={6}
-                      placeholder={t('jobDescPlaceholder')}
-                      className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none resize-none"
-                      value={newJob.description}
-                      onChange={(e) => setNewJob({...newJob, description: e.target.value})}
-                    />
-                  </div>
-
-                  <button 
-                    type="submit"
-                    disabled={isPosting}
-                    className="w-full bg-accent text-black font-semibold text-sm py-4 rounded-md hover:bg-accent transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-95"
-                  >
-                    {isPosting ? <Loader2 className="animate-spin" size={20} /> : <CheckCircle2 size={20} />}
-                    {isPosting ? t('publishing') : t('publish')}
-                  </button>
-                </form>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <span className="inline-flex items-center gap-1"><MapPin size={12} aria-hidden="true" />{place(job, f.country)}</span>
+      <span className="ui-chip ui-chip--sm">{t(`talentWorkplace${job.workplace}`)}</span>
+      <span className="ui-chip ui-chip--sm">{t(`talentType${job.employment_type}`)}</span>
+      {job.visa_sponsorship && <span className="ui-chip ui-chip--sm ui-chip--accent"><Globe size={12} aria-hidden="true" />{t('talentVisa')}</span>}
+      {job.relocation_support && <span className="ui-chip ui-chip--sm ui-chip--accent"><Plane size={12} aria-hidden="true" />{t('talentRelocation')}</span>}
     </div>
   );
+}
+
+function OrganizationLine({ organization }: { organization: PublicJob['organization'] }) {
+  const { t } = useLanguage();
+  return (
+    <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+      <Building2 size={14} className="text-accent" aria-hidden="true" />
+      <span className="truncate">{organization.name}</span>
+      {organization.verified && <BadgeCheck size={14} className="text-accent" aria-label={t('talentVerified')} />}
+    </p>
+  );
+}
+
+// ── List ───────────────────────────────────────────────────────────────────────────────
+
+function JobsList() {
+  const { t } = useLanguage();
+  const navigate = useNavigate();
+  const f = useFormatters();
+  const [searchParams] = useSearchParams();
+  const [query, setQuery] = useState('');
+  // `?location=` (Paths deep links) seeds a city/country filter applied to the loaded jobs.
+  const [location, setLocation] = useState(() => searchParams.get('location')?.trim() ?? '');
+  const [workplace, setWorkplace] = useState<string>('');
+  const [jobs, setJobs] = useState<PublicJob[] | null>(null);
+  const [enabled, setEnabled] = useState(true);
+  const [error, setError] = useState(false);
+  const [more, setMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const request = useRef(0);
+
+  async function load(before: string | null) {
+    const mine = ++request.current;
+    const { data, error: rpcError } = await supabase.rpc('talent_list_open_jobs', {
+      p_query: query.trim() || null, p_workplace: workplace || null, p_before: before, p_limit: PAGE,
+    });
+    if (mine !== request.current) return;
+    if (rpcError) { setError(true); setJobs((current) => current ?? []); return; }
+    const payload = (data ?? {}) as { enabled?: boolean; jobs?: PublicJob[] };
+    setEnabled(payload.enabled !== false);
+    const page = payload.jobs ?? [];
+    setJobs((current) => (before ? [...(current ?? []), ...page] : page));
+    setMore(page.length === PAGE);
+  }
+
+  useEffect(() => {
+    setError(false);
+    const timer = window.setTimeout(() => { void load(null); }, query ? 250 : 0);
+    return () => window.clearTimeout(timer);
+  }, [query, workplace]);
+
+  const term = location.toLowerCase();
+  const visible = (jobs ?? []).filter((job) => !term || place(job, f.country).toLowerCase().includes(term));
+
+  return (
+    <>
+      <div className="ui-shell ui-shell--wide">
+        <PageHeader
+          title={t('talentJobsTitle')}
+          subtitle={t('talentJobsSubtitle')}
+          right={<Link to="/jobs/applications" className="ui-pill">{t('talentMyApplications')}</Link>}
+        />
+        <PageFilterBar label={t('filters')} searchValue={query} onSearchChange={setQuery} searchPlaceholder={t('talentSearch')} className="mb-6">
+          <input className="ui-control w-full sm:w-48" value={location} onChange={(e) => setLocation(e.target.value)} placeholder={t('talentLocation')} aria-label={t('talentLocation')} />
+          <select className="ui-control w-full sm:w-44" value={workplace} onChange={(e) => setWorkplace(e.target.value)} aria-label={t('talentAnyWorkplace')}>
+            <option value="">{t('talentAnyWorkplace')}</option>
+            {WORKPLACES.map((w) => <option key={w} value={w}>{t(`talentWorkplace${w}`)}</option>)}
+          </select>
+        </PageFilterBar>
+      </div>
+      <div className="ui-shell ui-shell--wide">
+        {jobs === null ? (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <JobCardSkeleton key={i} />)}</div>
+        ) : !enabled ? (
+          <UiEmptyState icon={<Briefcase size={28} />} title={t('talentComingSoonTitle')} desc={t('talentComingSoonDesc')} />
+        ) : error ? (
+          <UiEmptyState icon={<Briefcase size={28} />} title={t('talentError')} />
+        ) : visible.length === 0 ? (
+          <UiEmptyState icon={<Briefcase size={28} />} title={t('talentNoJobs')} desc={t('talentNoJobsDesc')} />
+        ) : (
+          <>
+            <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {visible.map((job) => (
+                <li key={job.id}>
+                  <button type="button" onClick={() => navigate(`/jobs/${job.id}`)}
+                    className="ui-card ui-card--padded flex h-full w-full flex-col gap-3 text-left transition-colors hover:border-accent/50">
+                    <OrganizationLine organization={job.organization} />
+                    <p className="ui-row-title line-clamp-2">{job.title}</p>
+                    <JobFacts job={job} />
+                    <p className="mt-auto text-xs text-muted-foreground">
+                      <Salary job={job} />{job.published_at ? ` · ${t('talentPosted')} ${f.date(job.published_at)}` : ''}
+                    </p>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {more && (
+              <div className="mt-6 flex justify-center">
+                <button type="button" className="ui-pill" disabled={loadingMore}
+                  onClick={async () => { setLoadingMore(true); await load(jobs[jobs.length - 1]?.published_at ?? null); setLoadingMore(false); }}>
+                  {loadingMore ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : null}{t('talentLoadMore')}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+// ── Detail + apply ─────────────────────────────────────────────────────────────────────
+
+function ApplyForm({ job, onApplied }: { job: PublicJob; onApplied(): void }) {
+  const { t } = useLanguage();
+  const [message, setMessage] = useState('');
+  const [cv, setCv] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      let cvKey: string | null = null;
+      if (cv) {
+        if (cv.size > CV_MAX_BYTES || cv.type !== 'application/pdf') throw new Error(t('talentCvTooBig'));
+        cvKey = (await uploadToR2('talent-cv', cv, { private: true, filename: 'cv.pdf' })).key;
+      }
+      const { error: rpcError } = await supabase.rpc('talent_apply', { p_job_id: job.id, p_cover_letter: message.trim() || null, p_cv_key: cvKey });
+      if (rpcError) throw new Error(rpcError.message.replace(/^business: /, '') || t('talentError'));
+      onApplied();
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : t('talentError'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="ui-card ui-card--padded flex flex-col gap-4" aria-labelledby="talent-apply-title">
+      <h2 id="talent-apply-title" className="ui-section-label">{t('talentApplyTitle')}</h2>
+      <label className="flex flex-col gap-1.5 text-sm font-semibold">
+        {t('talentCoverLetter')}
+        <textarea className="ui-control min-h-32" value={message} onChange={(e) => setMessage(e.target.value)} maxLength={5000} />
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-semibold">
+        {t('talentCv')}
+        <input type="file" accept="application/pdf" className="text-sm"
+          onChange={(e) => { const file = e.target.files?.[0] ?? null; setCv(file); setError(file && file.size > CV_MAX_BYTES ? t('talentCvTooBig') : null); }} />
+      </label>
+      <p className="text-xs text-muted-foreground">{t('talentPrivacy')}</p>
+      {error && <p role="alert" className="rounded-lg border border-border px-3 py-2 text-sm">{error}</p>}
+      <button type="submit" disabled={busy}
+        className="inline-flex items-center justify-center gap-2 rounded-full bg-[#1d9bf0] px-5 py-3 font-bold text-black hover:bg-[#1a8cd8] disabled:opacity-60">
+        {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Send size={16} aria-hidden="true" />}
+        {busy ? t('talentSending') : t('talentSend')}
+      </button>
+    </form>
+  );
+}
+
+function JobDetail({ id }: { id: string }) {
+  const { t } = useLanguage();
+  const { session } = useAuth() as { session: unknown };
+  const f = useFormatters();
+  const [job, setJob] = useState<PublicJob | null | undefined>(undefined);
+  const [justApplied, setJustApplied] = useState(false);
+  useEntityView('job', job?.id, 'jobs');
+
+  async function load() {
+    if (session) {
+      const { data, error } = await supabase.rpc('talent_get_public_job', { p_job_id: id });
+      setJob(error ? null : (data as unknown as PublicJob | null));
+    } else {
+      setJob((await fetchPublicJob(id)) as unknown as PublicJob | null);
+    }
+  }
+
+  useEffect(() => { void load(); }, [id, session]);
+
+  if (job === undefined) return <div className="ui-shell"><JobCardSkeleton /></div>;
+  if (job === null) {
+    return (
+      <div className="ui-shell">
+        <PageHeader title={t('talentJobsTitle')} backTo="/jobs" />
+        <UiEmptyState icon={<Briefcase size={28} />} title={t('talentNotFound')} action={<Link to="/jobs" className="ui-pill">{t('talentBackToJobs')}</Link>} />
+      </div>
+    );
+  }
+
+  const applied = job.my_application;
+  return (
+    <div className="ui-shell">
+      <PageHeader title={job.organization.name} backTo="/jobs" />
+      <article className="flex flex-col gap-4">
+        <section className="ui-card ui-card--padded flex flex-col gap-3">
+          <OrganizationLine organization={job.organization} />
+          <h1 className="text-xl font-bold leading-tight">{job.title}</h1>
+          <JobFacts job={job} />
+          <p className="text-sm text-muted-foreground">
+            <Salary job={job} />
+            {job.published_at ? ` · ${t('talentPosted')} ${f.date(job.published_at)}` : ''}
+            {job.closes_at ? ` · ${t('talentCloses')} ${f.date(job.closes_at)}` : ''}
+          </p>
+        </section>
+        <section className="ui-card ui-card--padded" aria-labelledby="talent-about">
+          <h2 id="talent-about" className="ui-section-label">{t('talentAboutJob')}</h2>
+          <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed">{job.description}</p>
+        </section>
+        {!session ? (
+          <section className="ui-card ui-card--padded flex flex-col items-start gap-3">
+            <p className="text-sm text-muted-foreground">{t('talentOnlyHere')}</p>
+            <Link to="/auth" state={{ from: { pathname: `/jobs/${job.id}` } }}
+              className="rounded-full bg-[#1d9bf0] px-5 py-3 font-bold text-black hover:bg-[#1a8cd8]">{t('talentSignInToApply')}</Link>
+          </section>
+        ) : applied || justApplied ? (
+          <section className="ui-card ui-card--padded flex flex-wrap items-center justify-between gap-3" role="status">
+            <p className="text-sm font-semibold">
+              {justApplied ? t('talentApplied') : `${t('talentAlreadyApplied')} · ${t(`talentStage${applied!.stage}`)}`}
+            </p>
+            <Link to="/jobs/applications" className="ui-pill">{t('talentMyApplications')}</Link>
+          </section>
+        ) : (
+          <ApplyForm job={job} onApplied={() => { setJustApplied(true); void load(); }} />
+        )}
+      </article>
+    </div>
+  );
+}
+
+// ── My applications ────────────────────────────────────────────────────────────────────
+
+function MyApplications() {
+  const { t } = useLanguage();
+  const f = useFormatters();
+  const [items, setItems] = useState<MyApplication[] | null>(null);
+  const [error, setError] = useState(false);
+
+  async function load() {
+    const { data, error: rpcError } = await supabase.rpc('talent_my_applications');
+    setError(Boolean(rpcError));
+    setItems(rpcError ? [] : ((data ?? []) as unknown as MyApplication[]));
+  }
+  useEffect(() => { void load(); }, []);
+
+  async function withdraw(id: string) {
+    if (!window.confirm(t('talentWithdrawConfirm'))) return;
+    const { error: rpcError } = await supabase.rpc('talent_withdraw_application', { p_application_id: id });
+    if (rpcError) setError(true);
+    await load();
+  }
+
+  return (
+    <div className="ui-shell">
+      <PageHeader title={t('talentMyApplications')} backTo="/jobs" />
+      {items === null ? <JobCardSkeleton /> : error ? (
+        <UiEmptyState icon={<FileText size={28} />} title={t('talentError')} />
+      ) : items.length === 0 ? (
+        <UiEmptyState icon={<FileText size={28} />} title={t('talentNoApplications')} action={<Link to="/jobs" className="ui-pill">{t('talentBackToJobs')}</Link>} />
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {items.map((item) => {
+            const open = !['HIRED', 'REJECTED', 'WITHDRAWN'].includes(item.stage);
+            return (
+              <li key={item.id} className="ui-card ui-card--padded flex flex-col gap-2">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <Link to={`/jobs/${item.job.id}`} className="ui-row-title hover:underline">{item.job.title}</Link>
+                    <p className="text-xs text-muted-foreground">{item.organization.name} · {place(item.job, f.country)}</p>
+                  </div>
+                  <span className={`ui-chip ui-chip--sm ${['OFFER', 'HIRED'].includes(item.stage) ? 'ui-chip--accent' : ''}`}>{t(`talentStage${item.stage}`)}</span>
+                </div>
+                {item.interviews.filter((i) => i.status === 'SCHEDULED').map((interview) => (
+                  <p key={interview.id} className="flex items-start gap-2 text-sm">
+                    <CalendarClock size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
+                    <span>
+                      {t('talentInterviewOn')}: {f.dateTime(interview.scheduled_at)} · {t(`talentMode${interview.mode}`)}
+                      {interview.details ? <span className="block text-muted-foreground">{interview.details}</span> : null}
+                    </span>
+                  </p>
+                ))}
+                <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <span>{t('talentStageAPPLIED')}: {f.date(item.created_at)}</span>
+                  {open && <button type="button" className="ui-pill" onClick={() => withdraw(item.id)}>{t('talentWithdraw')}</button>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function JobsPage() {
+  const { id } = useParams();
+  const { session } = useAuth() as { session: unknown };
+  // /jobs/:id is a public route (one job can be shared); a member's applications are not.
+  if (id === 'applications') return session ? <MyApplications /> : <Navigate to="/auth" replace />;
+  if (id) return <JobDetail id={id} />;
+  return <JobsList />;
 }

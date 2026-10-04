@@ -60,6 +60,14 @@ describe('Business dictionaries', () => {
       ...['identity', 'verified', 'private'].flatMap((k) => [`landing.principle.${k}.title`, `landing.principle.${k}.body`]),
       ...['verify', 'invite', 'page'].flatMap((k) => [`overview.step.${k}.title`, `overview.step.${k}.body`]),
       ...['talent', 'partners', 'ads'].flatMap((k) => [`product.${k}.title`, `product.${k}.body`, `product.${k}.soon`]),
+      ...['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER', 'HIRED', 'REJECTED', 'WITHDRAWN'].map((s) => `talent.stage.${s}`),
+      ...['APPLIED', 'STAGE_CHANGED', 'NOTE_ADDED', 'INTERVIEW_SCHEDULED', 'INTERVIEW_CANCELLED', 'CV_VIEWED', 'WITHDRAWN'].map((k) => `talent.event.${k}`),
+      ...['DRAFT', 'OPEN', 'PAUSED', 'CLOSED'].map((s) => `talent.status.${s}`),
+      ...['publish', 'OPEN', 'PAUSED', 'CLOSED'].map((a) => `talent.action.${a}`),
+      ...['FULL_TIME', 'PART_TIME', 'CONTRACT', 'TEMPORARY', 'INTERNSHIP', 'VOLUNTEER'].map((v) => `talent.type.${v}`),
+      ...['ONSITE', 'HYBRID', 'REMOTE'].map((v) => `talent.workplace.${v}`),
+      ...['HOUR', 'MONTH', 'YEAR'].map((v) => `talent.period.${v}`),
+      ...['VIDEO', 'PHONE', 'ONSITE'].map((v) => `talent.mode.${v}`),
     ];
     expect(built.filter((key) => !(key in en))).toEqual([]);
   });
