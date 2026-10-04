@@ -3,6 +3,7 @@ import {
   AD_RELATEDNESS_WEIGHTS,
   adAdvertiserHost,
   adKeywords,
+  adMatchesViewer,
   rankRelatedAds,
   scoreAdRelatedness,
 } from './adsRelevance';
@@ -153,5 +154,30 @@ describe('rankRelatedAds', () => {
     ]);
     expect(ranked).toHaveLength(2);
     expect(ranked[0].id).toBe('dated');
+  });
+});
+
+// The legacy Shorts overlay's matcher (shortsAds.ts), kept until that system is retired. HIMMIH
+// Ads delivery v2 targets by ISO codes in src/lib/ads/targeting.ts instead.
+describe('adMatchesViewer (legacy Shorts ads)', () => {
+  it('matches everyone when the ad has no targeting at all', () => {
+    expect(adMatchesViewer(ad(), null, null)).toBe(true);
+    expect(adMatchesViewer(ad(), 'Europa', 'Portugal')).toBe(true);
+  });
+
+  it('rejects a viewer outside the targeted country', () => {
+    expect(adMatchesViewer(ad({ target_country: 'Portugal' }), 'Europa', 'Brasil')).toBe(false);
+  });
+
+  it('accepts a viewer inside the targeted country', () => {
+    expect(adMatchesViewer(ad({ target_country: 'Portugal' }), 'Europa', 'Portugal')).toBe(true);
+  });
+
+  it('rejects a viewer with no profile country when the ad targets one', () => {
+    expect(adMatchesViewer(ad({ target_country: 'Portugal' }), null, null)).toBe(false);
+  });
+
+  it('rejects a viewer outside the targeted continent even if the country is unset', () => {
+    expect(adMatchesViewer(ad({ target_continent: 'Europa' }), 'América', 'Brasil')).toBe(false);
   });
 });

@@ -59,7 +59,10 @@ function toDraft(form: Form, bookable: string[]): Record<string, unknown> {
     start_at: fromLocalInput(form.start),
     end_at: fromLocalInput(form.end),
     ad_set: {
-      placements: form.placementMode === 'auto' ? bookable : form.placements.filter((p) => bookable.includes(p)),
+      // AUTO keeps no list: the server follows every placement as it opens (Advantage+-style), so a
+      // campaign built today also reaches Stories or Search the day they launch.
+      placement_mode: form.placementMode === 'auto' ? 'AUTO' : 'MANUAL',
+      placements: form.placementMode === 'auto' ? [] : form.placements.filter((p) => bookable.includes(p)),
       billing_event: form.billingEvent,
       bid_cents: parseMoneyToCents(form.bid),
       frequency_cap_per_day: form.frequency,
@@ -72,7 +75,10 @@ function toDraft(form: Form, bookable: string[]): Record<string, unknown> {
 function fromDetail(d: CampaignDetailData, bookable: string[]): Form {
   const t = d.ad_set?.targeting ?? {};
   const placements = d.ad_set?.placements?.length ? d.ad_set.placements : bookable;
-  const auto = bookable.length > 0 && placements.length === bookable.length && bookable.every((p) => placements.includes(p));
+  // The stored mode decides; a set saved before modes existed is AUTO when it listed everything bookable.
+  const auto = d.ad_set?.placement_mode
+    ? d.ad_set.placement_mode === 'AUTO'
+    : bookable.length > 0 && placements.length === bookable.length && bookable.every((p) => placements.includes(p));
   return {
     name: d.campaign.name === 'Untitled campaign' ? '' : d.campaign.name,
     objective: d.campaign.objective ?? '',

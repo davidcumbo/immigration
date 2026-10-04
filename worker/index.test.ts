@@ -1680,27 +1680,41 @@ describe('Social toggle writes (production hardening)', () => {
     expect(response.headers.get('Allow')).toBe('POST');
   });
 
-  // --- Feed ad delivery events ---------------------------------------------------------
-  // The route pairs with the cached GET /api/public/ads. It is deliberately thin: the
-  // judgement (campaign active, budget, frequency cap) lives in `ads_ingest_events`, called
-  // with the caller's own token. What is worth testing here is that the Worker authenticates,
-  // bounds the payload, and forwards it unchanged to that RPC and no other.
-  describe('ad delivery events', () => {
-    const UNIT_ID = '33333333-3333-3333-3333-333333333333';
-    const event = { unit_id: UNIT_ID, event_type: 'VIEWABLE', idempotency_key: `${UNIT_ID}:user-1:VIEWABLE:489000` };
+  // --- HIMMIH Ads delivery (v2) ----------------------------------------------------------
+  // The judgement (campaign running, placement switched on, targeting, caps, budget) lives in
+  // `ads_ingest_events_v2`, which only the service role can execute. What the Worker must get
+  // right is everything a browser could otherwise forge: the reader is the token's user, the
+  // country is Cloudflare's, and no field of the body can change either.
+  describe('HIMMIH Ads delivery (v2)', () => {
+    const UNIT_ID = '33333333-3333-4333-8333-333333333333';
+    const event = {
+      unit_id: UNIT_ID, event_type: 'VIEWABLE', placement: 'FEED',
+      idempotency_key: `${UNIT_ID}:FEED:VIEWABLE:489000`,
+    };
+    const SERVICE_KEY = 'service-role-test-key';
+    const adsEnv = { ...socialEnv, SUPABASE_SERVICE_ROLE_KEY: SERVICE_KEY } as any;
+    const PREVIEW = {
+      version: 2, generated_at: '2026-10-03T10:00:00Z', preview: true,
+      config: { feed_spacing_min: 8 }, units: [{ id: UNIT_ID }],
+    };
 
-    function stubIngestFetch(opts: { userId?: string | null; rpcStatus?: number; rpcBody?: unknown } = {}) {
-      const calls: { url: string; method: string; body?: string }[] = [];
+    type Call = { url: string; method: string; body?: string; headers: Record<string, string> };
+
+    function stubAdsFetch(opts: { userId?: string | null; rpcStatus?: number; rpcBody?: unknown } = {}) {
+      const calls: Call[] = [];
       vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
         const method = init?.method ?? 'GET';
-        calls.push({ url, method, body: init?.body ? String(init.body) : undefined });
+        calls.push({
+          url, method, body: init?.body ? String(init.body) : undefined,
+          headers: (init?.headers ?? {}) as Record<string, string>,
+        });
         if (url.includes('/auth/v1/user')) {
           return opts.userId === null
             ? new Response(JSON.stringify({}), { status: 401 })
             : Response.json({ id: opts.userId ?? 'user-1' });
         }
-        if (url.includes('/rest/v1/rpc/ads_ingest_events')) {
+        if (url.includes('/rest/v1/rpc/ads_')) {
           return new Response(
             JSON.stringify(opts.rpcBody ?? { seen: 1, accepted: 1, rejected: 0 }),
             { status: opts.rpcStatus ?? 200 },
@@ -1711,51 +1725,258 @@ describe('Social toggle writes (production hardening)', () => {
       return calls;
     }
 
-    it('forwards the batch to ads_ingest_events and returns what the RPC reported', async () => {
-      const calls = stubIngestFetch();
-      const response = await post('/api/social/ad-events', { events: [event] });
+    function adsFetch(
+      path: string,
+      init: { method?: string; body?: unknown; token?: string | null; country?: unknown; env?: any; limiter?: any } = {},
+    ) {
+      const token = init.token === undefined ? TEST_JWT : init.token;
+      const method = init.method ?? 'POST';
+      const request = new Request(`https://example.test${path}`, {
+        method,
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: method === 'GET' ? undefined : JSON.stringify(init.body ?? {}),
+      });
+      // What Cloudflare attaches in production; absent under vitest unless set here.
+      if (init.country !== undefined) Object.defineProperty(request, 'cf', { value: { country: init.country } });
+      const env = { ...(init.env ?? adsEnv), ...(init.limiter ? { RATE_LIMITER: init.limiter } : {}) };
+      return worker.fetch(request, env, { waitUntil: vi.fn() } as any);
+    }
 
-      expect(response.status).toBe(200);
-      await expect(response.json()).resolves.toEqual({ success: true, seen: 1, accepted: 1, rejected: 0 });
-      const rpc = calls.find((c) => c.url.includes('/rest/v1/rpc/ads_ingest_events'));
-      expect(rpc).toBeDefined();
-      expect(JSON.parse(rpc!.body!)).toEqual({ p_events: [event] });
+    const rpcCall = (calls: Call[], fn: string) => calls.find((c) => c.url.endsWith(`/rest/v1/rpc/${fn}`));
+
+    describe('POST /api/social/ad-events', () => {
+      it('sends the batch with the token user and the Cloudflare country, under the service key', async () => {
+        const calls = stubAdsFetch();
+        const response = await adsFetch('/api/social/ad-events', { body: { events: [event] }, country: 'PT' });
+
+        expect(response.status).toBe(200);
+        const rpc = rpcCall(calls, 'ads_ingest_events_v2');
+        expect(rpc).toBeDefined();
+        expect(JSON.parse(rpc!.body!)).toEqual({
+          p_user_id: 'user-1', p_viewer_country: 'PT', p_events: [event], p_preview: false,
+        });
+        expect(rpc!.headers.Authorization).toBe(`Bearer ${SERVICE_KEY}`);
+        // The reader's own JWT never travels with a service-role call.
+        expect(JSON.stringify(rpc!.headers)).not.toContain(TEST_JWT);
+        expect(calls.some((c) => c.url.endsWith('/rest/v1/rpc/ads_ingest_events'))).toBe(false);
+      });
+
+      it('says nothing about billing — no counts a click-fraud script could tune against', async () => {
+        stubAdsFetch({ rpcBody: { seen: 1, accepted: 0, rejected: 1 } });
+        const response = await adsFetch('/api/social/ad-events', { body: { events: [event] }, country: 'PT' });
+        await expect(response.json()).resolves.toEqual({ success: true });
+      });
+
+      it('ignores any user or country the body claims', async () => {
+        const calls = stubAdsFetch();
+        await adsFetch('/api/social/ad-events', {
+          body: { events: [event], p_user_id: 'someone-else', user_id: 'someone-else', country: 'US', p_viewer_country: 'US' },
+          country: 'PT',
+        });
+
+        const args = JSON.parse(rpcCall(calls, 'ads_ingest_events_v2')!.body!);
+        expect(args.p_user_id).toBe('user-1');
+        expect(args.p_viewer_country).toBe('PT');
+        expect(Object.keys(args).sort()).toEqual(['p_events', 'p_preview', 'p_user_id', 'p_viewer_country']);
+      });
+
+      it('sends no country when Cloudflare does not know it (XX), it is Tor (T1), or it is absent', async () => {
+        for (const country of ['XX', 'T1', 'pt', '', 7, undefined]) {
+          const calls = stubAdsFetch();
+          await adsFetch('/api/social/ad-events', { body: { events: [event] }, country });
+          expect(JSON.parse(rpcCall(calls, 'ads_ingest_events_v2')!.body!).p_viewer_country).toBeNull();
+        }
+      });
+
+      it('passes the staff-preview flag only as a real boolean true', async () => {
+        for (const [preview, expected] of [[true, true], ['true', false], [1, false], [undefined, false]] as const) {
+          const calls = stubAdsFetch();
+          await adsFetch('/api/social/ad-events', { body: { events: [event], preview }, country: 'PT' });
+          expect(JSON.parse(rpcCall(calls, 'ads_ingest_events_v2')!.body!).p_preview).toBe(expected);
+        }
+      });
+
+      it('refuses an unauthenticated batch without reaching the database', async () => {
+        const calls = stubAdsFetch({ userId: null });
+        const response = await adsFetch('/api/social/ad-events', { body: { events: [event] }, token: null });
+
+        expect(response.status).toBe(401);
+        expect(calls.some((c) => c.url.includes('/rest/v1/rpc/'))).toBe(false);
+      });
+
+      it('rejects a missing, empty or oversized batch before spending a round trip', async () => {
+        const calls = stubAdsFetch();
+        for (const body of [{}, { events: [] }, { events: 'x' }, { events: Array.from({ length: 51 }, () => event) }]) {
+          const response = await adsFetch('/api/social/ad-events', { body });
+          expect(response.status).toBe(400);
+        }
+        expect(calls.some((c) => c.url.includes('/rest/v1/rpc/'))).toBe(false);
+      });
+
+      it('answers 429 when the reader is over the rate limit, before any database call', async () => {
+        const calls = stubAdsFetch();
+        const response = await adsFetch('/api/social/ad-events', { body: { events: [event] }, limiter: deniedRateLimiter });
+
+        expect(response.status).toBe(429);
+        expect(calls.some((c) => c.url.includes('/rest/v1/rpc/'))).toBe(false);
+      });
+
+      it('reports an RPC failure as a 502 rather than claiming the events were recorded', async () => {
+        stubAdsFetch({ rpcStatus: 500, rpcBody: { message: 'db is down' } });
+        const response = await adsFetch('/api/social/ad-events', { body: { events: [event] } });
+
+        expect(response.status).toBe(502);
+        await expect(response.json()).resolves.toMatchObject({ code: 'SERVER_ERROR' });
+      });
+
+      it('answers 503 rather than crashing when the service key is not configured', async () => {
+        stubAdsFetch();
+        const response = await adsFetch('/api/social/ad-events', { body: { events: [event] }, env: socialEnv });
+
+        expect(response.status).toBe(503);
+        await expect(response.json()).resolves.toMatchObject({ code: 'SERVER_ERROR' });
+      });
+
+      it('is a POST-only route: a GET gets 405, not 404', async () => {
+        stubAdsFetch();
+        const response = await adsFetch('/api/social/ad-events', { method: 'GET' });
+        expect(response.status).toBe(405);
+        expect(response.headers.get('Allow')).toBe('POST');
+      });
     });
 
-    it('refuses an unauthenticated report without reaching the database', async () => {
-      const calls = stubIngestFetch({ userId: null });
-      const response = await post('/api/social/ad-events', { events: [event] }, null);
+    describe('POST /api/social/ad-report', () => {
+      it('files the report as the token user, with the details cleaned', async () => {
+        const calls = stubAdsFetch({ rpcBody: { ok: true } });
+        const response = await adsFetch('/api/social/ad-report', {
+          body: { unitId: UNIT_ID, reason: 'SCAM', details: '  Pede dinheiro\u0000 adiantado ‮ ', p_user_id: 'someone-else' },
+        });
 
-      expect(response.status).toBe(401);
-      expect(calls.some((c) => c.url.includes('ads_ingest_events'))).toBe(false);
-    });
+        expect(response.status).toBe(200);
+        await expect(response.json()).resolves.toEqual({ success: true });
+        const args = JSON.parse(rpcCall(calls, 'ads_report_unit')!.body!);
+        expect(args).toEqual({
+          p_user_id: 'user-1', p_unit_id: UNIT_ID, p_reason: 'SCAM', p_details: 'Pede dinheiro adiantado',
+        });
+        expect(rpcCall(calls, 'ads_report_unit')!.headers.Authorization).toBe(`Bearer ${SERVICE_KEY}`);
+      });
 
-    it('rejects a missing, empty or oversized batch before spending a round trip', async () => {
-      const calls = stubIngestFetch();
-      for (const body of [{}, { events: [] }, { events: Array.from({ length: 51 }, () => event) }]) {
-        const response = await post('/api/social/ad-events', body);
+      it('sends no details when none (or only whitespace) were written', async () => {
+        for (const details of [undefined, null, '   ']) {
+          const calls = stubAdsFetch({ rpcBody: { ok: true } });
+          await adsFetch('/api/social/ad-report', { body: { unitId: UNIT_ID, reason: 'IRRELEVANT', details } });
+          expect(JSON.parse(rpcCall(calls, 'ads_report_unit')!.body!).p_details).toBeNull();
+        }
+      });
+
+      it('rejects a bad ad id, an unknown reason or non-text details without a database call', async () => {
+        const calls = stubAdsFetch();
+        for (const body of [
+          { unitId: 'not-a-uuid', reason: 'SCAM' },
+          { unitId: UNIT_ID, reason: 'scam' },
+          { unitId: UNIT_ID, reason: 'SPAM' },
+          { unitId: UNIT_ID },
+          { unitId: UNIT_ID, reason: 'OTHER', details: { html: '<b>x</b>' } },
+        ]) {
+          const response = await adsFetch('/api/social/ad-report', { body });
+          expect(response.status).toBe(400);
+        }
+        expect(calls.some((c) => c.url.includes('/rest/v1/rpc/'))).toBe(false);
+      });
+
+      it('refuses over-long details instead of silently cutting the statement', async () => {
+        const calls = stubAdsFetch();
+        const response = await adsFetch('/api/social/ad-report', {
+          body: { unitId: UNIT_ID, reason: 'OTHER', details: 'é'.repeat(501) },
+        });
+
         expect(response.status).toBe(400);
-      }
-      expect(calls.some((c) => c.url.includes('ads_ingest_events'))).toBe(false);
+        await expect(response.json()).resolves.toMatchObject({ code: 'DETAILS_TOO_LONG' });
+        expect(calls.some((c) => c.url.includes('/rest/v1/rpc/'))).toBe(false);
+      });
+
+      it('maps the database answers: unknown ad → 404, daily report cap → 429', async () => {
+        stubAdsFetch({ rpcStatus: 400, rpcBody: { code: 'P0002', message: 'ads: not found' } });
+        expect((await adsFetch('/api/social/ad-report', { body: { unitId: UNIT_ID, reason: 'SCAM' } })).status).toBe(404);
+
+        stubAdsFetch({ rpcStatus: 400, rpcBody: { code: '54000', message: 'ads: too many reports today; try again tomorrow' } });
+        const capped = await adsFetch('/api/social/ad-report', { body: { unitId: UNIT_ID, reason: 'SCAM' } });
+        expect(capped.status).toBe(429);
+        await expect(capped.json()).resolves.toMatchObject({ code: 'REPORT_LIMIT' });
+      });
+
+      it('requires a session', async () => {
+        const calls = stubAdsFetch({ userId: null });
+        const response = await adsFetch('/api/social/ad-report', { body: { unitId: UNIT_ID, reason: 'SCAM' }, token: null });
+        expect(response.status).toBe(401);
+        expect(calls.some((c) => c.url.includes('/rest/v1/rpc/'))).toBe(false);
+      });
+
+      it('is a POST-only route', async () => {
+        stubAdsFetch();
+        expect((await adsFetch('/api/social/ad-report', { method: 'GET' })).status).toBe(405);
+      });
     });
 
-    it('reports an RPC failure as a 502 rather than claiming the events were recorded', async () => {
-      stubIngestFetch({ rpcStatus: 500, rpcBody: { message: 'db is down' } });
-      const response = await post('/api/social/ad-events', { events: [event] });
+    describe('GET /api/social/ad-context', () => {
+      it("answers the reader's Cloudflare country, privately, without touching the database", async () => {
+        const calls = stubAdsFetch();
+        const response = await adsFetch('/api/social/ad-context', { method: 'GET', country: 'BR' });
 
-      expect(response.status).toBe(502);
-      await expect(response.json()).resolves.toMatchObject({ code: 'SERVER_ERROR' });
+        expect(response.status).toBe(200);
+        await expect(response.json()).resolves.toEqual({ country: 'BR' });
+        expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+        expect(calls.some((c) => c.url.includes('/rest/v1/'))).toBe(false);
+      });
+
+      it('answers null for an unknown country', async () => {
+        stubAdsFetch();
+        const response = await adsFetch('/api/social/ad-context', { method: 'GET', country: 'XX' });
+        await expect(response.json()).resolves.toEqual({ country: null });
+      });
+
+      it('is not an open geolocation service: a session is required', async () => {
+        stubAdsFetch({ userId: null });
+        const response = await adsFetch('/api/social/ad-context', { method: 'GET', token: null, country: 'PT' });
+        expect(response.status).toBe(401);
+      });
+
+      it('is a GET-only route', async () => {
+        stubAdsFetch();
+        expect((await adsFetch('/api/social/ad-context', { body: {} })).status).toBe(405);
+      });
     });
 
-    it('is a POST-only route: a GET gets 405, not 404', async () => {
-      stubIngestFetch();
-      const response = await worker.fetch(
-        new Request('https://example.test/api/social/ad-events', { method: 'GET' }),
-        socialEnv,
-        { waitUntil: vi.fn() } as any,
-      );
-      expect(response.status).toBe(405);
-      expect(response.headers.get('Allow')).toBe('POST');
+    describe('GET /api/social/ad-inventory-preview', () => {
+      it('returns the full preview inventory to staff, never cached, asking as the token user', async () => {
+        const calls = stubAdsFetch({ rpcBody: PREVIEW });
+        const response = await adsFetch('/api/social/ad-inventory-preview', { method: 'GET' });
+
+        expect(response.status).toBe(200);
+        await expect(response.json()).resolves.toEqual(PREVIEW);
+        expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+        expect(JSON.parse(rpcCall(calls, 'ads_inventory_preview')!.body!)).toEqual({ p_user_id: 'user-1' });
+      });
+
+      it('answers 403 when the database says the reader is not staff', async () => {
+        stubAdsFetch({ rpcStatus: 403, rpcBody: { code: '42501', message: 'ads: staff permission required' } });
+        const response = await adsFetch('/api/social/ad-inventory-preview', { method: 'GET' });
+
+        expect(response.status).toBe(403);
+        await expect(response.json()).resolves.toMatchObject({ code: 'FORBIDDEN' });
+      });
+
+      it('does not pass on a payload that is not an inventory', async () => {
+        stubAdsFetch({ rpcBody: [{ id: 'x' }] });
+        expect((await adsFetch('/api/social/ad-inventory-preview', { method: 'GET' })).status).toBe(502);
+      });
+
+      it('requires a session', async () => {
+        const calls = stubAdsFetch({ userId: null });
+        const response = await adsFetch('/api/social/ad-inventory-preview', { method: 'GET', token: null });
+        expect(response.status).toBe(401);
+        expect(calls.some((c) => c.url.includes('/rest/v1/rpc/'))).toBe(false);
+      });
     });
   });
 });

@@ -71,6 +71,9 @@ export function CampaignDetail() {
   const canWrite = can('campaigns.write');
   const editable = ['DRAFT', 'PENDING_PAYMENT', 'REJECTED'].includes(c.status);
   const live = ['APPROVED', 'ACTIVE', 'PAUSED', 'LIMITED'].includes(c.status);
+  // Actually serving right now — the states ingestion bills (an APPROVED campaign has not started).
+  const running = ['ACTIVE', 'LIMITED'].includes(c.status);
+  const bookable = (bootstrap?.config.placements ?? []).filter((p) => p.bookable).map((p) => p.code);
   const selected = (creatives.data ?? []).filter((cr) => d.creative_ids.includes(cr.id));
   const contextLabels = Object.fromEntries((bootstrap?.config.contexts ?? []).map((ctx) => [ctx.code, ctx.label]));
 
@@ -136,7 +139,12 @@ export function CampaignDetail() {
         )}
         {c.status === 'PENDING_REVIEW' && <Notice>{t('detail.inReview')}</Notice>}
         {c.review_note && <Notice>{t('detail.reviewerNote', { note: c.review_note })}</Notice>}
-        {live && !deliveryLive && <Notice>{t('detail.approvedNotDelivering')}</Notice>}
+        {running && (d.delivering
+          // Per campaign: where ITS ads are being shown, from each placement's switch and each ad's format.
+          ? (d.delivering.length > 0
+            ? <Notice tone="info">{t('detail.deliveringOn', { placements: d.delivering.map((p) => placementLabel(p)).join(', ') })}</Notice>
+            : <Notice>{t('detail.notDeliveringYet')}</Notice>)
+          : !deliveryLive && <Notice>{t('detail.approvedNotDelivering')}</Notice>)}
       </div>
 
       <section aria-label={t('detail.results')} className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -166,7 +174,9 @@ export function CampaignDetail() {
           <Card title={t('detail.adSet')}>
             {d.ad_set ? (
               <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-                <div><dt className="text-ads-muted">{t('detail.placements')}</dt><dd className="font-semibold text-ads-text">{d.ad_set.placements.map((p) => placementLabel(p)).join(', ') || '—'}</dd></div>
+                <div><dt className="text-ads-muted">{t('detail.placements')}</dt><dd className="font-semibold text-ads-text">{d.ad_set.placement_mode === 'AUTO'
+                  ? t('detail.placementsAuto', { placements: bookable.map((p) => placementLabel(p)).join(', ') || '—' })
+                  : d.ad_set.placements.map((p) => placementLabel(p)).join(', ') || '—'}</dd></div>
                 <div><dt className="text-ads-muted">{t('nav.billing')}</dt><dd className="font-semibold text-ads-text">{d.ad_set.billing_event} · {t('detail.maxBid', { amount: d.ad_set.bid_cents ? formatMoney(d.ad_set.bid_cents, c.currency) : '—' })}</dd></div>
                 {targetingParts(d.ad_set.targeting, contextLabels).map(([k, v]) => (
                   <div key={k}><dt className="text-ads-muted">{k}</dt><dd className="font-semibold text-ads-text">{v}</dd></div>

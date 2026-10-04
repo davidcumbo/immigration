@@ -937,17 +937,12 @@ export function Feed() {
     );
   }, [algorithmicFeedItems, isAnonymous]);
 
-  // Sponsored cards, edge-cached via /api/public/ads (see feedAds.ts) rather than a direct
-  // Supabase read — this is the one ad surface that must return byte-identical bytes to
-  // every visitor, which is what makes it safe to sit in Cloudflare's shared edge cache in
-  // front of Redis and Postgres. `enabled: !isAnonymous` matters here even though an
-  // anonymous Home render already fires zero feed queries: it keeps this hook's own
-  // contract explicit rather than relying on a sibling query's gating.
-  const feedAds = useFeedAds({
-    enabled: !isAnonymous,
-    continent: profile?.continent ?? null,
-    country: profile?.country ?? null,
-  });
+  // Sponsored cards (HIMMIH Ads, placement FEED — see feedAds.ts). The inventory is the one
+  // edge-cached copy every visitor shares; matching it to this reader happens on the device.
+  // The loaded items go in because a slot's context is the posts around it. `enabled:
+  // !isAnonymous` keeps the hook's own contract explicit even though an anonymous Home render
+  // already fires zero feed queries.
+  const feedAds = useFeedAds({ enabled: !isAnonymous, items: algorithmicFeedItems });
 
   // Where the Shorts strip lands among the posts. Drawn once per mount rather than per
   // render: re-rolling it on every render would move the strip to a different place in the

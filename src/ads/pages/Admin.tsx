@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  Activity, BadgeCheck, ClipboardCheck, LayoutDashboard, Receipt, ScrollText, SlidersHorizontal, Users, type LucideIcon,
+  Activity, BadgeCheck, ClipboardCheck, Flag, LayoutDashboard, Receipt, ScrollText, SlidersHorizontal, Users, type LucideIcon,
 } from 'lucide-react';
 import { useAds, useRpc } from '../AdsContext';
 import { useCrumb } from '../AdsManagerShell';
@@ -16,12 +16,13 @@ import { randomUrlToken } from '../../lib/adsHandoff';
 import { AdPreview, Card, EmptyState, ErrorNote, Field, MetricCard, Notice, PageHeader, Spinner } from '../ui';
 import type { Targeting } from '../types';
 
-type Section = 'overview' | 'reviews' | 'verification' | 'advertisers' | 'billing' | 'policy' | 'system' | 'risk';
+type Section = 'overview' | 'reviews' | 'reports' | 'verification' | 'advertisers' | 'billing' | 'policy' | 'system' | 'risk';
 
 // Labels are read through t() at render: admin.section.<id>.
 const SECTIONS: Array<{ id: Section; icon: LucideIcon; disabled?: boolean }> = [
   { id: 'overview', icon: LayoutDashboard },
   { id: 'reviews', icon: ClipboardCheck },
+  { id: 'reports', icon: Flag },
   { id: 'verification', icon: BadgeCheck },
   { id: 'advertisers', icon: Users },
   { id: 'billing', icon: Receipt },
@@ -30,8 +31,18 @@ const SECTIONS: Array<{ id: Section; icon: LucideIcon; disabled?: boolean }> = [
   { id: 'risk', icon: Activity, disabled: true },
 ];
 
-/** Delivery placements are switched on by the delivery engine's rollout, which is not built yet. */
+/** Each placement's delivery switch. */
 const DELIVERY_FLAGS = new Set(['ads.feed', 'ads.shorts', 'ads.stories', 'ads.explore', 'ads.search', 'ads.panfilo']);
+/**
+ * The switches whose placement has shipped in the HIMMIH app (src/lib/ads + its surface). The others
+ * stay locked: switching on a placement that cannot draw an ad would book and bill a slot nobody sees.
+ * Each one is added here in the release that ships its surface, after it was verified in production.
+ */
+const SHIPPED_DELIVERY_FLAGS = new Set(['ads.feed']);
+const FLAG_PLACEMENT: Record<string, string> = {
+  'ads.feed': 'FEED', 'ads.shorts': 'SHORTS', 'ads.stories': 'STORIES', 'ads.explore': 'EXPLORE', 'ads.search': 'SEARCH', 'ads.panfilo': 'PANFILO_SPONSORED',
+};
+const REPORT_REASONS = ['MISLEADING', 'SCAM', 'INAPPROPRIATE', 'ILLEGAL', 'IRRELEVANT', 'OTHER'] as const;
 
 interface Setting { key: string; value: unknown; description: string | null; updated_at: string }
 
@@ -40,12 +51,19 @@ interface Queue {
     case_id: string; requires_senior: boolean; flags: { blocked: string[]; review: string[] }; opened_at: string;
     campaign: { id: string; name: string; objective: string; budget_type: string; budget_cents: number; start_at: string; end_at: string };
     account: { id: string; name: string; advertiser_type: string; verification_level: string; tier: string; high_risk: boolean };
-    ad_set: { placements: string[]; targeting: Record<string, string[]>; billing_event: string; bid_cents: number } | null;
+    ad_set: { placements: string[]; placement_mode?: 'AUTO' | 'MANUAL'; targeting: Record<string, string[]>; billing_event: string; bid_cents: number } | null;
     creatives: Array<{ id: string; headline: string; primary_text: string | null; cta: string; destination_url: string; destination_host: string; media_key: string | null; flags: { review: string[] } }>;
   }>;
   verifications: Array<{ id: string; requested_level: string; legal_name: string; registration_number: string | null; website_url: string | null; country_code: string; created_at: string;
     account: { id: string; name: string; advertiser_type: string; verification_level: string; tier: string } }>;
   billing_cases: Array<{ id: string; note: string; created_at: string; account: { id: string; name: string } }>;
+  /** Open reports from the ad menu, grouped per ad. Reporter identities never leave the database. */
+  ad_reports?: Array<{
+    unit_id: string; reports: number; reasons: string[] | null; details: string[] | null; first_at: string;
+    campaign: { id: string; name: string; status: string };
+    account: { id: string; name: string; verification_level: string };
+    creative: { id: string; headline: string; primary_text: string | null; cta: string; destination_url: string; destination_host: string; media_key: string | null; format: string };
+  }>;
 }
 
 function useAction(onDone?: () => void) {
@@ -90,7 +108,9 @@ function ReviewItem({ item, isAdmin, onDone }: { item: Queue['campaigns'][number
         <div className="space-y-3 text-sm">
           <p><span className="text-ads-muted">{t('admin.review.advertiser')}</span> <span className="font-bold text-ads-text">{item.account.name}</span> · {ADVERTISER_TYPES[item.account.advertiser_type]} · {VERIFICATION_LABELS[item.account.verification_level]}</p>
           <p><span className="text-ads-muted">{t('admin.review.objective')}</span> {OBJECTIVES.find((o) => o.code === item.campaign.objective)?.label} · {budget} · {formatDate(item.campaign.start_at)} – {formatDate(item.campaign.end_at)}</p>
-          <p><span className="text-ads-muted">{t('admin.review.placements')}</span> {item.ad_set?.placements.map((p) => placementLabel(p)).join(', ')} · {item.ad_set?.billing_event} {t('detail.maxBid', { amount: formatMoney(item.ad_set?.bid_cents ?? 0) })}</p>
+          <p><span className="text-ads-muted">{t('admin.review.placements')}</span> {item.ad_set?.placement_mode === 'AUTO'
+            ? t('detail.placementsAuto', { placements: (bootstrap?.config.placements ?? []).filter((p) => p.bookable).map((p) => placementLabel(p.code)).join(', ') || '—' })
+            : item.ad_set?.placements.map((p) => placementLabel(p)).join(', ')} · {item.ad_set?.billing_event} {t('detail.maxBid', { amount: formatMoney(item.ad_set?.bid_cents ?? 0) })}</p>
           <p><span className="text-ads-muted">{t('admin.review.targeting')}</span> {targetingSentence(item.ad_set?.targeting as Targeting | undefined, contextLabels)}</p>
           {item.requires_senior && (
             <Notice tone="info">
@@ -118,6 +138,54 @@ function ReviewItem({ item, isAdmin, onDone }: { item: Queue['campaigns'][number
         </div>
         <div className="space-y-4">
           {item.creatives.map((c) => <AdPreview key={c.id} creative={c} advertiser={item.account.name} />)}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function AdReportItem({ item, onDone }: { item: NonNullable<Queue['ad_reports']>[number]; onDone(): void }) {
+  const { t, tn } = useAdsT();
+  const [note, setNote] = useState('');
+  const action = useAction(onDone);
+  const reasons = (item.reasons ?? []).filter((r): r is (typeof REPORT_REASONS)[number] => (REPORT_REASONS as readonly string[]).includes(r));
+  const resolve = (decision: 'DISMISS' | 'REMOVE_AD') => {
+    if (decision === 'REMOVE_AD' && !window.confirm(t('admin.reports.removeConfirm'))) return;
+    action.run(
+      () => rpc('ads_admin_resolve_report', { p_unit_id: item.unit_id, p_action: decision, p_note: note.trim() || null }),
+      t(decision === 'REMOVE_AD' ? 'admin.reports.removed' : 'admin.reports.dismissed'),
+    );
+  };
+  return (
+    <Card title={item.creative.headline} actions={<span className="text-xs text-ads-muted">{t('admin.reports.firstAt', { date: formatDate(item.first_at, true) })}</span>}>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="space-y-3 text-sm">
+          <p className="font-bold text-ads-text">{tn('admin.reports.count', item.reports)}</p>
+          <p><span className="text-ads-muted">{t('admin.review.advertiser')}</span> <span className="font-bold text-ads-text">{item.account.name}</span> · {VERIFICATION_LABELS[item.account.verification_level]}</p>
+          <p><span className="text-ads-muted">{t('admin.reports.campaign')}</span> {item.campaign.name}</p>
+          <p><span className="text-ads-muted">{t('admin.reports.reasons')}</span> {reasons.map((r) => t(`admin.reports.reason.${r}`)).join(', ') || '—'}</p>
+          {item.details && item.details.length > 0 && (
+            <div>
+              <p className="text-ads-muted">{t('admin.reports.details')}</p>
+              {/* What reporters wrote: rendered as text, never as markup. */}
+              <ul className="mt-1 space-y-1">
+                {item.details.map((detail, index) => <li key={index} className="whitespace-pre-wrap break-words text-ads-text-2">{detail}</li>)}
+              </ul>
+            </div>
+          )}
+          <p className="text-xs text-ads-muted">{t('admin.reports.privacy')}</p>
+          <Field label={t('admin.reports.note')} htmlFor={`rnote-${item.unit_id}`} hint={t('admin.reports.noteHint')}>
+            <textarea id={`rnote-${item.unit_id}`} className="ads-textarea" rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="ads-btn-primary" disabled={action.busy || note.trim().length < 5} onClick={() => resolve('REMOVE_AD')}>{t('admin.reports.remove')}</button>
+            <button type="button" className="ads-btn" disabled={action.busy} onClick={() => resolve('DISMISS')}>{t('admin.reports.dismiss')}</button>
+          </div>
+          {action.message && <p className="text-sm text-ads-text">{action.message}</p>}
+          <ErrorNote message={action.error} />
+        </div>
+        <div>
+          <AdPreview creative={item.creative} advertiser={item.account.name} />
         </div>
       </div>
     </Card>
@@ -319,7 +387,8 @@ function SystemSection({ isAdmin }: { isAdmin: boolean }) {
                 <thead><tr><th>{t('admin.system.flag')}</th><th>{t('admin.system.description')}</th><th>{t('col.updated')}</th><th className="w-28">{t('admin.system.state')}</th></tr></thead>
                 <tbody>
                   {flags.map((s) => {
-                    const locked = DELIVERY_FLAGS.has(s.key) && s.value !== true;
+                    // A placement that has not shipped stays locked off; one that is on can always be switched off.
+                    const locked = DELIVERY_FLAGS.has(s.key) && !SHIPPED_DELIVERY_FLAGS.has(s.key) && s.value !== true;
                     return (
                       <tr key={s.key}>
                         <td className="whitespace-nowrap font-mono text-xs text-ads-text">{s.key}</td>
@@ -379,8 +448,11 @@ export function Admin() {
   const isAdmin = Boolean(bootstrap?.access.is_ads_admin);
   const q = queue.data;
   const go = (id: Section) => setParams(id === 'overview' ? {} : { section: id });
-  const counts: Partial<Record<Section, number>> = { reviews: q?.campaigns.length, verification: q?.verifications.length, billing: q?.billing_cases.length };
-  const needsQueue = section === 'overview' || section === 'reviews' || section === 'verification' || section === 'billing';
+  const reports = q?.ad_reports ?? [];
+  const counts: Partial<Record<Section, number>> = { reviews: q?.campaigns.length, reports: reports.length, verification: q?.verifications.length, billing: q?.billing_cases.length };
+  const needsQueue = section === 'overview' || section === 'reviews' || section === 'reports' || section === 'verification' || section === 'billing';
+  const settings = bootstrap?.config.settings ?? {};
+  const livePlacements = Object.entries(FLAG_PLACEMENT).filter(([flag]) => settings[flag] === true).map(([, code]) => placementLabel(code));
 
   return (
     <>
@@ -407,11 +479,15 @@ export function Admin() {
               <section aria-label={t('admin.overview.queues')} className="grid grid-cols-2 gap-3 xl:grid-cols-4">
                 <MetricCard label={t('admin.overview.toReview')} value={q.campaigns.length} />
                 <MetricCard label={t('admin.overview.senior')} value={q.campaigns.filter((c) => c.requires_senior).length} />
+                <MetricCard label={t('admin.overview.adReports')} value={reports.length} />
                 <MetricCard label={t('admin.overview.verifications')} value={q.verifications.length} />
                 <MetricCard label={t('admin.overview.billingCases')} value={q.billing_cases.length} />
               </section>
               <Card title={t('admin.overview.delivery')}>
-                <p className="text-sm text-ads-text-2">{t('admin.overview.deliveryBody')}</p>
+                <p className="text-sm font-semibold text-ads-text">
+                  {livePlacements.length ? t('admin.overview.deliveryLive', { placements: livePlacements.join(', ') }) : t('admin.overview.deliveryOff')}
+                </p>
+                <p className="mt-1 text-sm text-ads-text-2">{t('admin.overview.deliveryBody')}</p>
               </Card>
               <Card title={t('admin.overview.access')}>
                 <p className="text-sm text-ads-text-2">{isAdmin ? t('admin.overview.accessAdmin') : t('admin.overview.accessReviewer')}</p>
@@ -421,6 +497,9 @@ export function Admin() {
           {section === 'reviews' && q && (q.campaigns.length
             ? q.campaigns.map((item) => <ReviewItem key={item.case_id} item={item} isAdmin={isAdmin} onDone={queue.reload} />)
             : <Card><EmptyState title={t('admin.reviews.emptyTitle')} body={t('admin.reviews.emptyBody')} /></Card>)}
+          {section === 'reports' && q && (reports.length
+            ? reports.map((item) => <AdReportItem key={item.unit_id} item={item} onDone={queue.reload} />)
+            : <Card><EmptyState title={t('admin.reports.emptyTitle')} body={t('admin.reports.emptyBody')} /></Card>)}
           {section === 'verification' && q && (q.verifications.length
             ? q.verifications.map((item) => <VerificationItem key={item.id} item={item} onDone={queue.reload} />)
             : <Card><EmptyState title={t('admin.verify.empty')} /></Card>)}

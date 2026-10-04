@@ -123,10 +123,17 @@ export const ADS_RPC_ALLOWLIST: Record<string, RateClass> = {
   ads_admin_update_setting: "admin",
   ads_admin_block_domain: "admin",
   ads_admin_resolve_case: "admin",
+  ads_admin_resolve_report: "admin",
   ads_admin_money: "admin_money",
 };
 
-/** Service-role functions the Ads Worker may call — and nothing else with that key. */
+/**
+ * Service-role functions the Ads Worker may call — and nothing else with that key.
+ *
+ * The last three are called from the social surface (worker/index.ts) for the signed-in reader,
+ * with the user id taken from the verified token: delivery events, ad reports and the staff
+ * preview. Each takes `p_user_id` precisely so that no browser can name someone else.
+ */
 const ADS_SERVICE_RPCS = new Set([
   "ads_sso_redeem",
   "ads_register_media_asset",
@@ -134,6 +141,9 @@ const ADS_SERVICE_RPCS = new Set([
   "ads_complete_deposit",
   "ads_expire_deposit",
   "ads_record_payment_reversal",
+  "ads_ingest_events_v2",
+  "ads_report_unit",
+  "ads_inventory_preview",
 ]);
 
 class AdsHttpError extends Error {

@@ -1,11 +1,21 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'motion/react';
 import type { Session } from '@supabase/supabase-js';
-import { ChevronRight, Megaphone } from 'lucide-react';
+import { BadgeCheck, MoreHorizontal } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
-import { adEvents } from '../lib/adEvents';
+import { trackAdOpen, useAdExposure } from '../lib/ads/exposure';
+import {
+  isAdHidden,
+  readHiddenAds,
+  setAdUnitHidden,
+  setAdvertiserHidden,
+  useHiddenAdsVersion,
+} from '../lib/ads/readerState';
 import type { FeedAd } from '../lib/feedAds';
+import { AdMenu } from './ads/AdMenu';
+import { AD_MARK_STYLE, adCtaLabel, advertiserInitial } from './ads/adCopy';
 
 interface AdFeedCardProps {
   ad: FeedAd;
@@ -13,167 +23,145 @@ interface AdFeedCardProps {
   className?: string;
 }
 
-/** How long, and how much of the card, counts as a real look rather than a pixel scrolling
- *  past — the common "viewable impression" definition (IAB/MRC: ≥50% for ≥1s). */
-const VIEWABLE_THRESHOLD = 0.5;
-const VIEWABLE_DWELL_MS = 1000;
 
 /**
- * Reports this exposure to the server: IMPRESSION once the card is in the DOM (mount), VIEWABLE
- * once it has actually been looked at, CLICK when the reader follows it. `ad.id` is the ad
- * UNIT's id (see `public_feed_ads()`), which is what `ads_ingest_events` attributes against.
- * All three are fire-and-forget from the caller's side — see adEvents.ts for why nothing here
- * ever throws or blocks rendering.
- */
-function useAdReporting(session: Session | null, unitId: string) {
-  const rootRef = useRef<HTMLAnchorElement>(null);
-
-  useEffect(() => {
-    adEvents.impression(session, unitId);
-  }, [session, unitId]);
-
-  useEffect(() => {
-    const el = rootRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    let dwellTimer: ReturnType<typeof setTimeout> | null = null;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          if (dwellTimer) return;
-          dwellTimer = setTimeout(() => {
-            adEvents.viewable(session, unitId);
-            observer.disconnect(); // One viewable report per mount is enough.
-          }, VIEWABLE_DWELL_MS);
-        } else if (dwellTimer) {
-          clearTimeout(dwellTimer); // Scrolled past before the dwell threshold — not a view.
-          dwellTimer = null;
-        }
-      },
-      { threshold: VIEWABLE_THRESHOLD },
-    );
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      if (dwellTimer) clearTimeout(dwellTimer);
-    };
-  }, [session, unitId]);
-
-  return { rootRef, onClick: () => adEvents.click(session, unitId) };
-}
-
-/**
- * The sponsored card interleaved between posts in the home feed.
+ * The sponsored card between posts on Home (HIMMIH Ads delivery v2, placement FEED).
  *
- * Two shapes, chosen by whether the campaign has an image:
+ * Built on PostCard's own anatomy so it reads as one more post while scrolling — the identity row
+ * centred above a 4:5 card, the media filling it — while saying plainly what it is: the
+ * advertiser's name (with HIMMIH's verification mark when they have it), "Sponsored" beside it, and
+ * the "…" menu every ad carries (why am I seeing this, hide, report).
  *
- *   - WITH a photo: matches a media post's own card — same height, border and rounding as
- *     PostCard's single-image "Reels" layout, full-bleed image with the identity/CTA
- *     overlaid on it, so it reads as one more post while scrolling rather than as a
- *     visually foreign block.
- *   - WITHOUT one: matches EventFeedCard's compact, centered layout, recolored red via the
- *     `--color-ad` token so it is still unmistakably marked as sponsored content rather than
- *     a real platform event.
+ * The whole card opens the ad's HIMMIH page (`/publicidade/:id?p=FEED`), never the advertiser's site
+ * directly: on an immigration platform the reader sees who is behind the offer and where the link
+ * goes before leaving. That tap is reported as CLICK (never billed); the CTA on that page is the
+ * LINK_CLICK a CPC campaign pays for.
  *
- * Always links to the ad's own detail page (`/publicidade/:id`), never straight to the
- * advertiser's site — the click is a page navigation the viewer can back out of, and the
- * detail page is where the actual external link, promo code and related ads live.
+ * Every text is rendered as text, never as HTML — ad copy is third-party input.
  */
 export function AdFeedCard({ ad, session, className }: AdFeedCardProps) {
   const { t } = useLanguage();
-  const title = ad.title?.trim() || t('sponsored');
-  const subtitle = ad.content?.trim() || null;
-  const cta = ad.cta_label?.trim() || t('visitAdvertiser');
-  const hasImage = ad.type === 'image' && !!ad.image_url;
-  const { rootRef, onClick } = useAdReporting(session, ad.id);
+  const viewerId = session?.user?.id ?? null;
+  const [menuOpen, setMenuOpen] = useState(false);
+  useHiddenAdsVersion();
+  const hidden = isAdHidden(readHiddenAds(viewerId), ad.unit);
+  const exposureRef = useAdExposure<HTMLAnchorElement>(hidden ? null : ad, viewerId);
+  const { unit } = ad;
 
-  if (hasImage) {
+  if (hidden) {
+    const undo = () => {
+      if (!viewerId) return;
+      const state = readHiddenAds(viewerId);
+      if (state.units.includes(unit.id)) setAdUnitHidden(viewerId, unit.id, false);
+      if (unit.advertiser.id && state.advertisers.includes(unit.advertiser.id)) {
+        setAdvertiserHidden(viewerId, unit.advertiser.id, false);
+      }
+    };
     return (
-      <Link
-        ref={rootRef}
-        onClick={onClick}
-        to={`/publicidade/${ad.id}`}
-        className={cn(
-          'group relative mb-4 block h-[560px] overflow-hidden rounded-sm border border-border bg-surface transition-colors hover:border-muted-foreground md:h-[600px]',
-          className
-        )}
-      >
-        <img
-          src={ad.image_url as string}
-          alt=""
-          aria-hidden="true"
-          className="absolute inset-0 h-full w-full object-cover"
-          referrerPolicy="no-referrer"
-        />
-
-        {/* Same top/bottom scrim PostCard uses over its own media, so the overlaid text
-            gets a guaranteed contrast ratio over any image. */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-10"
-          style={{
-            boxShadow: [
-              'inset 0 92px 58px -46px rgba(0, 0, 0, 0.92)',
-              'inset 0 -160px 90px -50px rgba(0, 0, 0, 0.94)',
-            ].join(', '),
-          }}
-        />
-
-        <div className="absolute inset-x-0 top-0 z-10 flex items-center gap-2 p-3">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/50 bg-black/40">
-            <Megaphone size={14} className="text-white" />
-          </span>
-          <span className="text-sm font-bold text-white drop-shadow-sm">{t('sponsored')}</span>
+      <div className={cn('w-full min-w-0 lg:mx-auto lg:max-w-[480px]', className)}>
+        {/* The design system's text-and-control line (`ui-row`), so the words and the pill share
+            one centre line and the card's own padding. */}
+        <div className="ui-card ui-card--flush">
+          <div className="ui-row">
+            {/* A span, not a <p>: the base stylesheet gives every paragraph a 12px bottom margin,
+                which would lift the words off the pill's centre line. */}
+            <span className="ui-row-title min-w-0">{t('adsHiddenNotice')}</span>
+            <button type="button" onClick={undo} className="ui-pill ui-pill--keep-label">
+              {t('adsUndo')}
+            </button>
+          </div>
         </div>
-
-        <div className="absolute inset-x-0 bottom-0 z-10 p-4">
-          {/* Rendered as text, never as HTML — same rule every other feed card follows. */}
-          <p className="ui-row-title mb-1 line-clamp-2 font-semibold text-white drop-shadow-sm">
-            {title}
-          </p>
-          {subtitle && (
-            <p className="mb-3 line-clamp-2 text-sm font-semibold text-white/80 drop-shadow-sm">
-              {subtitle}
-            </p>
-          )}
-          <span className="inline-flex items-center gap-1.5 rounded-sm bg-accent px-3 py-1.5 text-xs font-semibold text-accent-foreground">
-            {cta}
-            <ChevronRight size={14} />
-          </span>
-        </div>
-      </Link>
+      </div>
     );
   }
 
   return (
-    <Link
-      ref={rootRef}
-      onClick={onClick}
-      to={`/publicidade/${ad.id}`}
-      className={cn(
-        'relative mb-4 flex flex-col items-center justify-center gap-1.5 overflow-hidden rounded-sm border border-ad/30 bg-surface p-4 text-center transition-colors hover:border-ad/60',
-        className
-      )}
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      className={cn('w-full min-w-0 lg:mx-auto lg:max-w-[480px]', className)}
+      data-ad-unit={unit.id}
     >
-      <span className="ui-chip ui-chip--sm absolute top-3 right-3 border-ad/30 bg-ad/10 font-bold uppercase tracking-wide text-ad">
-        {t('sponsored')}
-      </span>
-
-      <div className="flex max-w-full items-center gap-1.5 px-8">
-        <Megaphone size={14} className="shrink-0 text-ad" />
-        <p className="ui-row-title min-w-0 truncate">{title}</p>
+      {/* Identity row — PostCard's, with the advertiser where the author would be. */}
+      <div className="mx-auto mb-0.5 flex w-fit max-w-full items-center justify-center gap-2 px-2">
+        <div className="flex h-6 min-w-0 items-center gap-2 overflow-hidden">
+          <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center text-[11px] font-bold leading-none text-foreground" style={AD_MARK_STYLE}>
+            {advertiserInitial(unit.advertiser.name)}
+          </span>
+          <div className="flex h-6 min-w-0 items-center gap-1.5 leading-none">
+            <span className="inline-flex h-6 min-w-0 items-center truncate text-[15px] font-semibold leading-none text-foreground">
+              {unit.advertiser.name}
+            </span>
+            {unit.advertiser.verified && (
+              <BadgeCheck size={15} className="shrink-0 text-accent" aria-label={t('adsVerifiedAdvertiser')} />
+            )}
+            <span className="shrink-0 text-xs text-muted-foreground" aria-hidden="true">•</span>
+            <span className="shrink-0 text-xs font-medium text-muted-foreground">{t('sponsored')}</span>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setMenuOpen(true)}
+          className="inline-flex h-6 w-[38px] shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+          aria-label={t('adsMenuTitle')}
+          title={t('adsMenuTitle')}
+          aria-haspopup="dialog"
+          aria-expanded={menuOpen}
+        >
+          <MoreHorizontal size={18} />
+        </button>
       </div>
 
-      {subtitle && (
-        <p className="max-w-full px-8 text-xs font-semibold text-muted-foreground line-clamp-2">
-          {subtitle}
-        </p>
-      )}
+      <Link
+        ref={exposureRef}
+        to={`/publicidade/${unit.id}?p=${ad.placement}`}
+        // The page explains "why this ad" with the reasons this slot was chosen for, when it has them.
+        state={{ adReasons: ad.reasons }}
+        onClick={() => trackAdOpen(ad, viewerId)}
+        aria-label={`${t('sponsored')} · ${unit.advertiser.name} · ${unit.headline}`}
+        className="ui-card ui-card--flush flex aspect-[4/5] flex-col overflow-hidden"
+      >
+        {unit.body && (
+          <div className="px-[14px] pb-2 pt-[14px]">
+            <p className="ui-row-desc line-clamp-3 whitespace-pre-line">{unit.body}</p>
+          </div>
+        )}
 
-      <span className="flex items-center gap-1 text-xs font-bold text-ad">
-        {cta}
-        <ChevronRight size={12} />
-      </span>
-    </Link>
+        <div className="relative min-h-0 flex-1 overflow-hidden bg-surface-2">
+          {unit.image && (
+            <img
+              src={unit.image.url}
+              alt={unit.headline}
+              width={unit.image.width ?? undefined}
+              height={unit.image.height ?? undefined}
+              className="h-full w-full object-cover"
+              loading="lazy"
+              decoding="async"
+              draggable={false}
+            />
+          )}
+          {ad.preview && (
+            <span className="absolute left-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-bold text-white">
+              {t('adsPreviewBadge')}
+            </span>
+          )}
+        </div>
+
+        {/* Headline (up to two lines, as the Manager previews it), where the link goes, and the
+            advertiser's call to action. Spans, so no paragraph margin skews the centre line. */}
+        <div className="flex items-center gap-3 border-t border-border px-[14px] py-3">
+          <div className="min-w-0 flex-1">
+            <span className="ui-row-title line-clamp-2 block">{unit.headline}</span>
+            <span className="ui-row-desc block truncate">{unit.destinationHost}</span>
+          </div>
+          <span className="ui-pill ui-pill--primary ui-pill--keep-label shrink-0 !font-bold !text-black">
+            {adCtaLabel(t, unit.cta)}
+          </span>
+        </div>
+      </Link>
+
+      <AdMenu choice={ad} viewerId={viewerId} open={menuOpen} onClose={() => setMenuOpen(false)} />
+    </motion.div>
   );
 }
 

@@ -49,11 +49,13 @@ export const TTL = {
   HOME_SIDEBAR: 2 * 60,
 
   /**
-   * Feed ads. Short: an administrator publishing or deleting a campaign expects to see the
-   * change on the feed within minutes, and the row count is tiny. Still long enough that
-   * the entire visitor population is served from one read per five minutes.
+   * The ad inventory. Short: a paused, exhausted or removed ad should leave every screen within
+   * about five minutes, and this sits UNDER the edge tier (s-maxage 120) and the browser
+   * (max-age 30) — the three add up, so each stays small. Still one read every two minutes for
+   * the whole visitor population. Billing never waits for any of this: ingestion re-checks the
+   * campaign, budget and placement switch on every event.
    */
-  PUBLIC_FEED_ADS: 5 * 60,
+  PUBLIC_AD_INVENTORY: 2 * 60,
 
   /**
    * One page of the main Feed's shared content. Short: a newly-approved post should reach the

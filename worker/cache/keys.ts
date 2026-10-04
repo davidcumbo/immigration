@@ -78,12 +78,12 @@ export const cacheKeys = {
   publicSeoDetail: (entity: string, id: string): string => key('public', entity, id),
 
   /**
-   * Every running feed ad. One global key with no user component: the RPC behind it applies
-   * no targeting at all, so the payload is byte-identical for every visitor — which is what
-   * lets it sit in Redis and at the shared edge. Continent/country filtering happens on the
-   * client, after the cache.
+   * The ad inventory for every placement (HIMMIH Ads delivery v2). One global key with no user
+   * component: the RPC behind it applies no targeting at all, so the payload is byte-identical
+   * for every visitor — which is what lets it sit in Redis and at the shared edge. Targeting is
+   * matched on the client, and re-checked at ingestion where the server can know the answer.
    */
-  publicFeedAds: (): string => key('public', 'feed-ads'),
+  publicAdInventory: (): string => key('public', 'ad-inventory'),
 
   /**
    * One page of the main Feed's shared content (posts + turismo + journeys + events), for an

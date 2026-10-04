@@ -109,12 +109,17 @@ describe('host policy', () => {
     for (const [method, path] of [
       ['POST', '/api/chat'], ['POST', '/api/social/message'], ['POST', '/api/upload'], ['GET', '/api/feed/page'],
       ['GET', '/private/avatars/x.png'], ['GET', '/shorts-media/x'], ['POST', '/api/credits/webhook'], ['POST', '/api/public/ads'],
+      // Delivery is a social-surface concern: an Ads Manager page must not be able to report
+      // events, file reports or read the staff preview with the reader's session.
+      ['POST', '/api/social/ad-events'], ['POST', '/api/social/ad-report'],
+      ['GET', '/api/social/ad-context'], ['GET', '/api/social/ad-inventory-preview'],
+      ['POST', '/api/public/ad-inventory'],
     ] as const) {
       const request = new Request(`${ADS}${path}`, { method });
       const response = await handleAdsRequest(request, new URL(request.url), env, deps);
       expect(response?.status, `${method} ${path}`).toBe(404);
     }
-    for (const path of ['/api/public/ads', '/media/ads/x.png', '/', '/campaigns']) {
+    for (const path of ['/api/public/ads', '/api/public/ad-inventory', '/media/ads/x.png', '/', '/campaigns']) {
       const request = new Request(`${ADS}${path}`);
       expect(await handleAdsRequest(request, new URL(request.url), env, deps), path).toBeNull();
     }

@@ -42,9 +42,10 @@
  *   (Cloudflare Secrets Store) — the raw key is only needed as a fallback if the gateway
  *   is ever unconfigured (see callGemini()).
  *   SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET are for the credits
- *   system. SUPABASE_SERVICE_ROLE_KEY is used in exactly ONE code path — the webhook handler's
- *   calls to complete_credit_purchase()/expire_credit_purchase() — and nowhere else in this
- *   Worker, ever. Use `.dev.vars` (gitignored) with Stripe TEST keys for local `wrangler dev`
+ *   system. In this file's own code SUPABASE_SERVICE_ROLE_KEY is used in exactly ONE code path —
+ *   the webhook handler's calls to complete_credit_purchase()/expire_credit_purchase(); every
+ *   other use goes through HIMMIH Ads' allowlisted `adsServiceRpc` (see callServiceRoleRpc
+ *   below for that list). Use `.dev.vars` (gitignored) with Stripe TEST keys for local `wrangler dev`
  *   (verify with `stripe listen --forward-to .../api/credits/webhook`); only `wrangler secret
  *   put` the live keys once ready to ship.
  * Vars: SUPABASE_URL, CLOUDFLARE_ACCOUNT_ID, AI_GATEWAY_ID (optional — enables caching/spend
@@ -75,7 +76,7 @@ import { beginTurn as beginAiTurn, releaseTurn as releaseAiTurn, settleTurn as s
 import { isPanfiloLanguage } from '../src/lib/panfiloDiscovery';
 import { callUserRpc } from './supabaseRpc';
 import { botDefenseResponse } from './botDefense';
-import { handleAdsRequest, handleAdsStripeEvent, type AdsDeps } from './ads/api';
+import { adsServiceRpc, handleAdsRequest, handleAdsStripeEvent, type AdsDeps } from './ads/api';
 import { loadReferenceGeo } from './cache/referenceGeo';
 import { loadHomeSidebar } from './cache/homeSidebar';
 import { loadFeedPage, type FeedPagePayload } from './cache/feed';
@@ -83,8 +84,9 @@ import { loadProfileView } from './cache/profileView';
 import { loadBusinessSuggestions } from './cache/businessSuggestions';
 import { loadStoryComments, invalidateStoryComments } from './cache/storyComments';
 import {
+  isAdInventory,
   isSeoEntity,
-  loadPublicFeedAds,
+  loadPublicAdInventory,
   loadPublicReferenceGeo,
   loadPublicSeoDetail,
   loadPublicSitemapData,
@@ -264,6 +266,7 @@ const POST_API_PATHS = new Set([
   "/api/social/admin-message",
   "/api/social/group-message",
   "/api/social/ad-events",
+  "/api/social/ad-report",
   "/api/ai/conversation/delete",
   "/api/ai/data/delete",
   "/api/ai/turn",
@@ -290,6 +293,9 @@ const GET_API_PATHS = new Set([
   "/api/public/accommodation",
   "/api/public/event",
   "/api/public/ads",
+  "/api/public/ad-inventory",
+  "/api/social/ad-context",
+  "/api/social/ad-inventory-preview",
 ]);
 
 /**
@@ -313,6 +319,7 @@ const PUBLIC_API_PATHS = new Set([
   "/api/public/accommodation",
   "/api/public/event",
   "/api/public/ads",
+  "/api/public/ad-inventory",
 ]);
 
 // Shorts rate limits, layered on top of the per-page quotas the database enforces.
@@ -872,10 +879,15 @@ async function allowRateLimit(
 const allowRequest = (userId: string, env: Env) => allowRateLimit(userId, "ai", 60, RATE_LIMIT_MAX, env);
 const allowChatRequest = (userId: string, env: Env) => allowRateLimit(userId, "chat", 3600, CHAT_RATE_LIMIT_MAX, env);
 const allowCheckoutRequest = (userId: string, env: Env) => allowRateLimit(userId, "checkout", 3600, CHECKOUT_RATE_LIMIT_MAX, env);
-// A feed session reports a handful of small batches as the reader scrolls (each batch capped
-// at 50 events by `ads_ingest_events` itself) — 30/hour is generous for real use and bounds a
-// scripted caller to roughly one batch every two minutes.
-const allowAdsEventsRequest = (userId: string, env: Env) => allowRateLimit(userId, "ads-events", 3600, 30, env);
+// The client batches ad events (one flush per few seconds of activity, ≤50 events each, and the
+// delivery settings cap a reader at 12 ads per session and 40 per day), so a real reader sends a
+// few dozen batches an hour at most. 60/hour leaves room for Shorts sessions and bounds a scripted
+// caller to one batch a minute — and none of it is billable beyond what ingestion itself allows.
+const allowAdsEventsRequest = (userId: string, env: Env) => allowRateLimit(userId, "ads-events", 3600, 60, env);
+// Reporting an ad is a deliberate act; the database also caps it at 20 a day per person.
+const allowAdReportRequest = (userId: string, env: Env) => allowRateLimit(userId, "ads-report", 3600, 20, env);
+// Staff preview of the full inventory (`?adsPreview=1`) — uncached, so bounded per staff member.
+const allowAdPreviewRequest = (userId: string, env: Env) => allowRateLimit(userId, "ads-preview", 3600, 120, env);
 
 // =====================================================================================
 // Production hardening — social toggle writes (stamp/repost/save/business-follow).
@@ -1050,14 +1062,38 @@ async function handleSocialToggle(request: Request, env: Env, kind: SocialToggle
 const handleSocialStamp = (request: Request, env: Env) => handleSocialToggle(request, env, "stamp", "postId");
 
 /**
- * Feed ad impressions/clicks, reported by the client. Never cached (contrast `/api/public/ads`,
- * which is the same-shaped GET this pairs with) — every call here is per-viewer and mutates.
+ * The reader's country as Cloudflare resolved it from the connecting address — the one targeting
+ * signal a browser cannot be trusted to report about itself. `XX` (unknown) and `T1` (Tor) are not
+ * countries; both come back as null, which means "unknown": a country-targeted ad is then neither
+ * shown by the client nor billed by ingestion.
+ */
+function cloudflareCountry(request: Request): string | null {
+  const country = (request as { cf?: { country?: unknown } }).cf?.country;
+  return typeof country === "string" && /^[A-Z]{2}$/.test(country) && country !== "XX" ? country : null;
+}
+
+function adsBodyError(error: unknown): Response {
+  return json(
+    { error: error instanceof RangeError ? "Request body too large." : "Invalid request body.", code: "INVALID_INPUT" },
+    error instanceof RangeError ? 413 : 400,
+  );
+}
+
+/**
+ * HIMMIH Ads delivery events (impression, viewable, click, link click, video complete), reported by
+ * the client for whichever placement showed the ad. Never cached — every call is per-viewer and
+ * mutates.
  *
- * This route is deliberately thin. The real judgement — is the campaign active, is the
- * placement enabled, is there budget left, has this viewer hit the frequency cap — happens in
- * `ads_ingest_events` (supabase/migrations/20260927090000_himmih_ads_delivery_feed.sql), called
- * with the caller's OWN token so `auth.uid()` and RLS apply exactly as they would to a direct
- * call. The Worker only authenticates, rate-limits, and bounds the payload.
+ * The route stays thin; the judgement — is the campaign running, is the placement switched on, is
+ * the reader inside the targeting, under the caps, past the new-user grace, is there budget left
+ * today — is `ads_ingest_events_v2` (supabase/migrations/20261003120000). What the Worker adds is
+ * the two inputs the browser cannot be allowed to state: WHO is watching (from the verified token,
+ * not a body field) and WHERE they are (Cloudflare's country). That is why the function is called
+ * with the service key and is executable by nobody else: a direct call from a browser could
+ * otherwise claim any user and any country.
+ *
+ * The answer says nothing about billing. Telling a client which of its events were counted would
+ * hand a click-fraud script exactly the feedback it needs.
  *
  * Named under /api/social/, not /api/ads/: the latter prefix is host-isolated to the Ads
  * Manager backend (worker/ads/api.ts) and returns 404 for everything but the SSO handoff on
@@ -1072,29 +1108,136 @@ async function handleAdsEvents(request: Request, env: Env): Promise<Response> {
     return json({ error: "Too many requests. Please slow down.", code: "RATE_LIMITED" }, 429);
   }
 
-  let body: { events?: unknown };
+  let body: { events?: unknown; preview?: unknown };
   try {
-    body = await readBoundedJson<{ events?: unknown }>(request, 16 * 1024);
+    body = await readBoundedJson<{ events?: unknown; preview?: unknown }>(request, 16 * 1024);
   } catch (error) {
-    return json(
-      { error: error instanceof RangeError ? "Request body too large." : "Invalid request body.", code: "INVALID_INPUT" },
-      error instanceof RangeError ? 413 : 400,
-    );
+    return adsBodyError(error);
   }
 
-  // Real validation (shape, unit ownership, campaign/budget/cap state) is the RPC's job under
-  // the caller's own privileges — this is only enough to reject an obviously wrong payload
-  // without spending a round trip to Postgres on it.
+  // Event-level validation (shape, type, placement, unit) is the RPC's job — malformed events are
+  // dropped there one by one. This only rejects a payload that is wrong as a whole without
+  // spending a round trip to Postgres on it.
   if (!Array.isArray(body.events) || body.events.length === 0 || body.events.length > 50) {
     return json({ error: "Invalid request.", code: "INVALID_INPUT" }, 400);
   }
 
-  const { ok, status, data } = await callUserRpc("ads_ingest_events", { p_events: body.events }, token, env);
-  if (!ok) {
-    console.error("ads_ingest_events failed:", status, data);
-    return json({ error: "Could not record events.", code: "SERVER_ERROR" }, 502);
+  try {
+    const { ok, status, data } = await adsServiceRpc(env, "ads_ingest_events_v2", {
+      p_user_id: userId,
+      p_viewer_country: cloudflareCountry(request),
+      p_events: body.events,
+      // Staff preview events are recorded but never billed; the RPC verifies the staff role itself.
+      p_preview: body.preview === true,
+    });
+    if (!ok) {
+      console.error("ads_ingest_events_v2 failed:", status, data?.code);
+      return json({ error: "Could not record events.", code: "SERVER_ERROR" }, 502);
+    }
+    return json({ success: true });
+  } catch (error) {
+    console.error("ads_ingest_events_v2 unavailable:", error instanceof Error ? error.message : "unknown");
+    return json({ error: "Could not record events.", code: "SERVER_ERROR" }, 503);
   }
-  return json({ success: true, ...data });
+}
+
+/** Kept in step with the `reason` check on `public.ad_unit_reports`. */
+const AD_REPORT_REASONS = new Set(["MISLEADING", "SCAM", "INAPPROPRIATE", "ILLEGAL", "IRRELEVANT", "OTHER"]);
+const AD_REPORT_DETAILS_MAX = 500;
+
+/**
+ * "Report this ad" (the DSA's notice-and-action, art. 16) from any placement. The report lands in
+ * `ad_unit_reports`, which only staff can read — the advertiser never learns who reported them.
+ * Called with the service key for the same reason as ingestion: the reporter is the verified
+ * token's user, never a body field.
+ */
+async function handleAdReport(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
+
+  if (!(await allowAdReportRequest(userId, env))) {
+    return json({ error: "Too many requests. Please slow down.", code: "RATE_LIMITED" }, 429);
+  }
+
+  let body: { unitId?: unknown; reason?: unknown; details?: unknown };
+  try {
+    body = await readBoundedJson<{ unitId?: unknown; reason?: unknown; details?: unknown }>(request, 4 * 1024);
+  } catch (error) {
+    return adsBodyError(error);
+  }
+
+  const unitId = typeof body.unitId === "string" && UUID_RE.test(body.unitId) ? body.unitId : null;
+  const reason = typeof body.reason === "string" && AD_REPORT_REASONS.has(body.reason) ? body.reason : null;
+  const rawDetails = body.details === undefined || body.details === null ? "" : body.details;
+  if (!unitId || !reason || typeof rawDetails !== "string") {
+    return json({ error: "Invalid request.", code: "INVALID_INPUT" }, 400);
+  }
+  // Refused rather than cut: the details are the reporter's own statement, and silently dropping
+  // the end of it would change what they said.
+  if (Array.from(rawDetails).length > AD_REPORT_DETAILS_MAX) {
+    return json({ error: "The report details are too long.", code: "DETAILS_TOO_LONG" }, 400);
+  }
+  const details = normalizeUserText(rawDetails, AD_REPORT_DETAILS_MAX).trim();
+
+  try {
+    const { ok, status, data } = await adsServiceRpc(env, "ads_report_unit", {
+      p_user_id: userId,
+      p_unit_id: unitId,
+      p_reason: reason,
+      p_details: details || null,
+    });
+    if (ok) return json({ success: true });
+    const code = typeof data?.code === "string" ? data.code : "";
+    if (code === "P0002") return json({ error: "This ad is no longer available.", code: "NOT_FOUND" }, 404);
+    if (code === "54000") return json({ error: "Too many reports today. Try again tomorrow.", code: "REPORT_LIMIT" }, 429);
+    if (code === "22023" || code === "22001") return json({ error: "Invalid request.", code: "INVALID_INPUT" }, 400);
+    console.error("ads_report_unit failed:", status, code);
+    return json({ error: "Could not send the report.", code: "SERVER_ERROR" }, 502);
+  } catch (error) {
+    console.error("ads_report_unit unavailable:", error instanceof Error ? error.message : "unknown");
+    return json({ error: "Could not send the report.", code: "SERVER_ERROR" }, 503);
+  }
+}
+
+/**
+ * The reader's delivery context: today, only the country Cloudflare resolved for this connection.
+ * The ad inventory is one shared, edge-cached copy for every visitor, so nothing per-reader can
+ * ride along with it; this is the small private answer the client matches it against. Signed-in
+ * only, so it is not an open geolocation service.
+ */
+async function handleAdContext(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
+  return json({ country: cloudflareCountry(request) }, 200, { "Cache-Control": "private, no-store" });
+}
+
+/**
+ * Staff preview (`?adsPreview=1`): the inventory with every placement — switched on or not — and
+ * the ads still in review, so a surface can be seen working in production before it opens. Never
+ * cached anywhere. The staff check is the database's (`ads_inventory_preview` raises 42501 for
+ * anyone else), with the user id taken from the verified token.
+ */
+async function handleAdInventoryPreview(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
+
+  if (!(await allowAdPreviewRequest(userId, env))) {
+    return json({ error: "Too many requests. Please slow down.", code: "RATE_LIMITED" }, 429);
+  }
+
+  try {
+    const { ok, status, data } = await adsServiceRpc(env, "ads_inventory_preview", { p_user_id: userId });
+    if (ok && isAdInventory(data)) return json(data, 200, { "Cache-Control": "private, no-store" });
+    if (data?.code === "42501") return json({ error: "Not allowed.", code: "FORBIDDEN" }, 403);
+    console.error("ads_inventory_preview failed:", status, data?.code);
+    return json({ error: "Could not load the preview.", code: "SERVER_ERROR" }, 502);
+  } catch (error) {
+    console.error("ads_inventory_preview unavailable:", error instanceof Error ? error.message : "unknown");
+    return json({ error: "Could not load the preview.", code: "SERVER_ERROR" }, 503);
+  }
 }
 const handleSocialRepost = (request: Request, env: Env) => handleSocialToggle(request, env, "repost", "postId");
 const handleSocialSave = (request: Request, env: Env) => handleSocialToggle(request, env, "save", "postId");
@@ -2833,8 +2976,10 @@ async function verifyStripeSignature(rawBody: string, header: string | null, sec
 // --- Service-role RPC call — ONLY used by the Stripe webhook handler below. Never call this
 // with anything other than SUPABASE_SERVICE_ROLE_KEY, and never from any user-facing path. ---
 // (HIMMIH Ads has its own, separately allowlisted service-role helper — adsServiceRpc in
-// worker/ads/api.ts — limited to six named functions: the SSO redeem that by definition runs
-// before a session exists, media registration after byte validation, and deposit webhooks.)
+// worker/ads/api.ts — limited to nine named functions: the SSO redeem that by definition runs
+// before a session exists, media registration after byte validation, deposit webhooks, and the
+// three delivery calls made for a verified reader — ad events, ad reports and the staff preview
+// — each of which takes that reader's id from the token, never from the request body.)
 async function callServiceRoleRpc(
   fn: string,
   args: Record<string, unknown>,
@@ -3549,20 +3694,37 @@ async function handlePublicSitemapData(env: Env): Promise<Response> {
 }
 
 /**
- * Feed ads — the sponsored cards interleaved between posts.
- *
- * On the /api/public/ namespace and edge-cached like the others, but in practice reached
- * only from an authenticated session: Feed.tsx renders a static landing view with zero
- * queries for a logged-out visitor (see its own `isAnonymous` gate), so this path is never
- * actually called without one. The route itself stays public-shaped rather than gated,
- * because the payload IS safe for anon — it carries no per-caller data — and because that
- * is what makes it eligible for this cache tier in the first place.
+ * Delivery v1's feed-ad list, retired. It answers an empty list on purpose rather than 404: a
+ * browser still running a cached v1 bundle then simply shows no ads, instead of showing them with
+ * v1's broken targeting (a multi-country ad set served worldwide) or logging errors. Nothing is
+ * read to produce it.
  */
-async function handlePublicFeedAds(env: Env): Promise<Response> {
-  const ads = await loadPublicFeedAds(env);
-  return json(ads, 200, {
-    "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600",
-  });
+function handlePublicFeedAds(): Response {
+  return json([], 200, { "Cache-Control": "public, max-age=300, s-maxage=3600" });
+}
+
+/**
+ * HIMMIH Ads delivery v2 inventory: every ad that may be shown right now, on every placement that
+ * is switched on, with its targeting — and no reader in it. One copy for everyone, so it can sit in
+ * Redis and at the edge; the client matches it against its own reader (see src/lib/ads/), and
+ * ingestion re-checks what the server can know for itself.
+ *
+ * Public-shaped for the same reason as the routes above, and safe to be: approved ads, their
+ * advertiser's name and their main targeting parameters are exactly what the DSA requires to be
+ * disclosed to the people who see them.
+ *
+ * Kept short at every tier (Redis 2 min + edge 2 min + browser 30 s) so a paused, exhausted or
+ * removed ad leaves the screen within about five minutes. Billing never waits for that: ingestion
+ * re-checks the campaign, the budget and the placement switch on every event.
+ */
+async function handlePublicAdInventory(env: Env): Promise<Response> {
+  const inventory = await loadPublicAdInventory(env);
+  // A payload the validator refuses is never written to Redis; it must not reach the edge either.
+  if (!isAdInventory(inventory)) {
+    console.error("public_ad_inventory returned an unexpected shape");
+    return json({ error: "Ads are unavailable right now.", code: "SERVER_ERROR" }, 502);
+  }
+  return json(inventory, 200, { "Cache-Control": "public, max-age=30, s-maxage=120" });
 }
 
 /**
@@ -5182,6 +5344,15 @@ export default {
       if (pathname === "/api/social/ad-events" && request.method === "POST") {
         return await handleAdsEvents(request, env);
       }
+      if (pathname === "/api/social/ad-report" && request.method === "POST") {
+        return await handleAdReport(request, env);
+      }
+      if (pathname === "/api/social/ad-context" && request.method === "GET") {
+        return await handleAdContext(request, env);
+      }
+      if (pathname === "/api/social/ad-inventory-preview" && request.method === "GET") {
+        return await handleAdInventoryPreview(request, env);
+      }
       if (pathname === "/api/social/stamp" && request.method === "POST") {
         return await handleSocialStamp(request, env);
       }
@@ -5261,7 +5432,10 @@ export default {
         return await withEdgeCache(request, ctx, () => handlePublicSitemapData(env));
       }
       if (pathname === "/api/public/ads" && request.method === "GET") {
-        return await withEdgeCache(request, ctx, () => handlePublicFeedAds(env));
+        return handlePublicFeedAds();
+      }
+      if (pathname === "/api/public/ad-inventory" && request.method === "GET") {
+        return await withEdgeCache(request, ctx, () => handlePublicAdInventory(env));
       }
       if (pathname.startsWith("/api/public/") && request.method === "GET") {
         const entity = pathname.slice("/api/public/".length);

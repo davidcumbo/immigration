@@ -37,15 +37,22 @@ export interface CampaignDetailData {
     currency: string; start_at: string | null; end_at: string | null; review_note: string | null; policy_review: string[] | null;
     version: number; submitted_at: string | null; approved_at: string | null;
   };
-  ad_set: { placements: string[]; billing_event: 'CPM' | 'CPC'; bid_cents: number | null; frequency_cap_per_day: number; targeting: Targeting } | null;
+  ad_set: {
+    placements: string[];
+    /** AUTO follows every placement as it opens (its `placements` list is then empty). */
+    placement_mode?: 'AUTO' | 'MANUAL';
+    billing_event: 'CPM' | 'CPC'; bid_cents: number | null; frequency_cap_per_day: number; targeting: Targeting;
+  } | null;
   creative_ids: string[];
   budget: { total_cents: number; reserved_cents: number; spent_cents: number } | null;
   metrics: { impressions: number; clicks: number; conversions: number; spend_cents: number };
+  /** Placements this campaign's ads can be shown on right now (each placement's switch, each ad's format). */
+  delivering?: string[];
 }
 
 export interface AdSetRow {
-  id: string; name: string; placements: string[]; billing_event: string; bid_cents: number | null; frequency_cap_per_day: number;
-  targeting: Targeting; updated_at: string; ad_count: number;
+  id: string; name: string; placements: string[]; placement_mode?: 'AUTO' | 'MANUAL'; billing_event: string; bid_cents: number | null;
+  frequency_cap_per_day: number; targeting: Targeting; updated_at: string; ad_count: number;
   campaign: { id: string; name: string; status: string; objective: string | null; start_at: string | null; end_at: string | null; currency: string };
 }
 

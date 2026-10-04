@@ -254,55 +254,126 @@ describe('public sitemap data route', () => {
   });
 });
 
-// ── feed ads ──────────────────────────────────────────────────────────────────────────────
+// ── ad inventory (HIMMIH Ads delivery v2) ─────────────────────────────────────────────────
 
-const FEED_AD = {
-  id: 'ad-1', type: 'image', title: 'Oferta', content: 'Descrição',
-  image_url: 'https://example.test/ad.jpg', link_url: 'https://example.test',
-  code_ref: 'PROMO', cta_label: 'Reservar', target_continent: null, target_country: null,
-  created_at: '2026-08-20T10:00:00Z',
+const AD_UNIT = {
+  id: '11111111-1111-4111-8111-111111111111',
+  ad_set_id: '22222222-2222-4222-8222-222222222222',
+  advertiser: { name: 'Escola Lisboa', verified: true },
+  format: 'IMAGE', headline: 'Estude em Lisboa', body: 'Cursos de português', cta: 'LEARN_MORE',
+  destination_url: 'https://escola.example/cursos', destination_host: 'escola.example',
+  image: { url: '/media/ads/a.webp', width: 1080, height: 1080 }, video: null,
+  placements: ['FEED'], billing_event: 'CPM', bid_cents: 500, frequency_cap_per_day: 3,
+  targeting: { destinations: ['PT'], viewer_countries: [], languages: ['pt'], contexts: [] },
+  high_risk: false, preview: false, created_at: '2026-10-03T10:00:00Z',
 };
 
-describe('public feed ads route', () => {
+const INVENTORY = {
+  version: 2,
+  generated_at: '2026-10-03T10:00:00Z',
+  preview: false,
+  config: { feed_spacing_min: 8, feed_spacing_max: 12 },
+  units: [AD_UNIT],
+};
+
+describe('public ad inventory route', () => {
   it('serves anonymous callers from the audited public RPC', async () => {
-    const calls = stubRpc([FEED_AD]);
-    const response = await get('/api/public/ads');
+    const calls = stubRpc(INVENTORY);
+    const response = await get('/api/public/ad-inventory');
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual([FEED_AD]);
-    expect(calls[0].url).toBe('https://db.test/rest/v1/rpc/public_feed_ads');
+    expect(await response.json()).toEqual(INVENTORY);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe('https://db.test/rest/v1/rpc/public_ad_inventory');
   });
 
-  it('never sends a service-role or user credential upstream', async () => {
-    const calls = stubRpc([FEED_AD]);
-    await get('/api/public/ads');
+  it('never forwards the caller token nor uses a service-role credential', async () => {
+    // One copy is served to every visitor, so nothing about the caller may shape it.
+    const calls = stubRpc(INVENTORY);
+    await get('/api/public/ad-inventory', NO_CACHE_ENV, {
+      headers: { Authorization: 'Bearer some-user-jwt' },
+    });
 
     const headers = calls[0].init.headers as Record<string, string>;
     expect(headers.apikey).toBe('anon-key-not-a-real-secret');
     expect(headers.Authorization).toBe('Bearer anon-key-not-a-real-secret');
+    expect(JSON.stringify(headers)).not.toContain('some-user-jwt');
     expect(JSON.stringify(headers)).not.toContain('service_role');
   });
 
-  it('caches an empty result rather than treating it as a failed read', async () => {
-    // Unlike geography/sitemap, "no campaign is running" is the ordinary state for ads —
-    // the validator must accept [] as a genuine answer, not reject it as an upstream error.
-    const calls = stubRpc([]);
-    const response = await get('/api/public/ads', CACHED_ENV);
+  it('caches an inventory with no units — "nothing running" is the ordinary state', async () => {
+    redis.get.mockResolvedValue(null);
+    stubRpc({ ...INVENTORY, units: [] });
+
+    const response = await get('/api/public/ad-inventory', CACHED_ENV);
+
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as typeof INVENTORY).units).toEqual([]);
+    expect(redis.set.mock.calls.map((call) => call[0])).toContain(cacheKeys.publicAdInventory());
+    expect(cacheKeys.publicAdInventory()).toBe(`${CACHE_NAMESPACE_PREFIX}public:ad-inventory`);
+  });
+
+  it('serves a cache hit without querying Postgres', async () => {
+    redis.get.mockResolvedValue(INVENTORY);
+    const calls = stubRpc(INVENTORY);
+
+    const response = await get('/api/public/ad-inventory', CACHED_ENV);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(INVENTORY);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('refuses a payload that is not the v2 shape — neither cached nor served publicly', async () => {
+    redis.get.mockResolvedValue(null);
+    stubRpc([{ id: 'legacy-v1-row' }]);
+
+    const response = await get('/api/public/ad-inventory', CACHED_ENV);
+
+    expect(response.status).toBe(502);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(redis.set.mock.calls.filter((call) => call[0] === cacheKeys.publicAdInventory())).toHaveLength(0);
+  });
+
+  it('does not answer 200 when the upstream read fails', async () => {
+    stubRpc({ message: 'permission denied' }, 401);
+    const response = await get('/api/public/ad-inventory');
+    expect(response.status).toBeGreaterThanOrEqual(500);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('is publicly cacheable, but only briefly, so a stopped ad leaves screens within minutes', async () => {
+    stubRpc(INVENTORY);
+    const cacheControl = (await get('/api/public/ad-inventory')).headers.get('Cache-Control') ?? '';
+
+    expect(cacheControl).toContain('public');
+    const edge = Number(/s-maxage=(\d+)/.exec(cacheControl)?.[1]);
+    const browser = Number(/(?:^|[ ,])max-age=(\d+)/.exec(cacheControl)?.[1]);
+    expect(edge).toBeGreaterThan(0);
+    expect(edge).toBeLessThanOrEqual(120);
+    expect(browser).toBeLessThanOrEqual(60);
+    expect(cacheControl).not.toContain('stale-while-revalidate');
+  });
+
+  it('answers 405 to a non-GET request', async () => {
+    stubRpc(INVENTORY);
+    const response = await get('/api/public/ad-inventory', NO_CACHE_ENV, { method: 'POST' });
+    expect(response.status).toBe(405);
+  });
+});
+
+describe('retired v1 feed ads route', () => {
+  it('answers an empty list without reading anything, so a stale v1 bundle shows no ads', async () => {
+    // v1 ignored multi-country targeting; an old cached client must not keep serving with it.
+    const calls = stubRpc([{ id: 'ad-1' }]);
+    const response = await get('/api/public/ads');
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([]);
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(0);
   });
 
-  it('marks the response publicly cacheable at the edge', async () => {
-    stubRpc([FEED_AD]);
-    const cacheControl = (await get('/api/public/ads')).headers.get('Cache-Control') ?? '';
-    expect(cacheControl).toContain('public');
-    expect(cacheControl).toContain('s-maxage=');
-  });
-
-  it('rejects a non-GET request', async () => {
-    stubRpc([FEED_AD]);
+  it('still answers 405 to a non-GET request', async () => {
     const response = await get('/api/public/ads', NO_CACHE_ENV, { method: 'POST' });
     expect(response.status).toBe(405);
   });

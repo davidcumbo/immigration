@@ -1,115 +1,177 @@
-import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import type { AdPlacement } from './ads/types';
 
 /**
- * Reports feed-ad impressions and clicks to the server — the other half of `feedAds.ts`. See
- * worker/index.ts `handleAdsEvents` and `ads_ingest_events`
- * (supabase/migrations/20260927090000_himmih_ads_delivery_feed.sql) for what happens with
- * these: every judgement (is the campaign still active, is there budget, has this viewer hit
- * the frequency cap) is made server-side, from data re-read at ingestion time — this module's
- * job is only to notice an exposure, key it so a retry or a re-render can't double-count it,
- * and get it there.
+ * Reports ad delivery events to the server (HIMMIH Ads delivery v2): IMPRESSION when an ad reaches
+ * the screen, VIEWABLE when it has really been seen, CLICK when it is opened, LINK_CLICK when the
+ * reader leaves for the advertiser's site, VIDEO_COMPLETE when a video ad plays to the end.
+ *
+ * Every judgement — is the campaign running, is the placement switched on, is the reader inside
+ * the targeting and under the caps, is there budget — is made by ingestion (`ads_ingest_events_v2`,
+ * via worker/index.ts handleAdsEvents), from data it re-reads itself, with the reader taken from
+ * the verified token and the country from Cloudflare. This module only notices an event, keys it so
+ * a retry or a re-render cannot count it twice, and gets it there.
  */
 
 const ENDPOINT = '/api/social/ad-events';
-/** Matches the RPC's own cap (`ads_ingest_events` rejects a batch bigger than this). */
-const MAX_BATCH = 50;
-/** How long a queued batch waits for more events before it sends, so several ads becoming
- *  viewable in the same scroll gesture go in one request rather than one each. */
-const FLUSH_DEBOUNCE_MS = 1500;
+/** Under the RPC's own 50, and small enough to stay well inside the route's 16 KB body limit. */
+const MAX_BATCH = 30;
+/** Events of one gesture (an ad appearing, then becoming viewable) travel in one request. */
+const FLUSH_DEBOUNCE_MS = 3000;
+/** After a refused or failed send (rate limit, network), wait before trying again. */
+const RETRY_DELAY_MS = 30_000;
+const MAX_ATTEMPTS = 3;
+/** A reader offline for a long time must not grow this without bound. */
+const MAX_QUEUE = 200;
 
-export type AdEventType = 'IMPRESSION' | 'VIEWABLE' | 'CLICK';
+export type AdEventType = 'IMPRESSION' | 'VIEWABLE' | 'CLICK' | 'LINK_CLICK' | 'VIDEO_COMPLETE';
+
+export interface AdEventInput {
+  /** The signed-in reader the event belongs to. */
+  viewerId: string;
+  unitId: string;
+  type: AdEventType;
+  placement: AdPlacement;
+  /** From the staff preview inventory: recorded, never billed. */
+  preview: boolean;
+  /** What the client matched on (targeting.ts matchSignals) — evidence, never trusted for billing. */
+  signals?: Record<string, unknown>;
+}
 
 interface QueuedEvent {
-  unit_id: string;
-  event_type: AdEventType;
-  idempotency_key: string;
+  viewerId: string;
+  preview: boolean;
+  attempts: number;
+  body: {
+    unit_id: string;
+    event_type: AdEventType;
+    placement: AdPlacement;
+    idempotency_key: string;
+    signals?: Record<string, unknown>;
+  };
 }
 
 let queue: QueuedEvent[] = [];
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
+let flushing = false;
 
 /**
- * One key per (viewer, ad, event type, hour): the IntersectionObserver in AdFeedCard can fire
- * VIEWABLE again if the reader scrolls the same card out of view and back within one session,
- * and StrictMode/a re-render can repeat a call outright. Both collapse into the row already
- * written for that hour instead of a second (billable) row — enforced server-side by the
- * table's own unique constraint, this just makes the common case not bother trying.
- *
- * Deliberately keys by VIEWER, not just by ad+hour: two different viewers on the same ad in
- * the same hour must NOT collide (the table's uniqueness is global, not per-user), and a
- * signed-out impression is not reported at all — feedAds.ts already restricts this whole
- * module to a signed-in Feed render (see its own top-of-file comment).
+ * One key per (ad, placement, event type, hour, reader). A card scrolled out of view and back, a
+ * StrictMode double effect or a retried request all collapse into the row already written for that
+ * hour — enforced by the table's unique key; this just keeps the common case from trying. The reader
+ * is part of the key because the uniqueness is global: two people must never collide.
  */
-function idempotencyKey(viewerId: string, unitId: string, type: AdEventType): string {
-  const hourBucket = Math.floor(Date.now() / (60 * 60 * 1000));
-  // 200-char ceiling matches the RPC's own `left(..., 200)` — this key is always far shorter,
-  // but the ids feeding it are not bounded by this module, so truncate defensively rather
-  // than trust that assumption forever.
-  return `${unitId}:${viewerId}:${type}:${hourBucket}`.slice(0, 200);
+export function adEventKey(input: Pick<AdEventInput, 'viewerId' | 'unitId' | 'type' | 'placement'>, now: number): string {
+  const hourBucket = Math.floor(now / (60 * 60 * 1000));
+  // The RPC keeps 200 characters; this is ~115, but its parts are not bounded here, so cut anyway.
+  return `${input.unitId}:${input.placement}:${input.type}:${hourBucket}:${input.viewerId}`.slice(0, 200);
 }
 
-function scheduleFlush(): void {
+function scheduleFlush(delay = FLUSH_DEBOUNCE_MS): void {
   if (flushTimer) return;
   flushTimer = setTimeout(() => {
     flushTimer = null;
     void flush();
-  }, FLUSH_DEBOUNCE_MS);
+  }, delay);
 }
 
-/** Sends whatever is queued right now. Never throws — a lost impression is not worth
- *  surfacing to the reader, and every judgement that matters is re-checked server-side
- *  on the next successful batch regardless of what this one did. */
-async function flush(): Promise<void> {
-  if (queue.length === 0) return;
-  const batch = queue.splice(0, MAX_BATCH);
-  // More than one batch queued: let the rest go on the next tick rather than drop it.
-  if (queue.length > 0) scheduleFlush();
+function requeue(events: QueuedEvent[]): void {
+  const retry = events
+    .map((event) => ({ ...event, attempts: event.attempts + 1 }))
+    .filter((event) => event.attempts < MAX_ATTEMPTS);
+  queue = [...retry, ...queue].slice(0, MAX_QUEUE);
+  if (queue.length > 0) scheduleFlush(RETRY_DELAY_MS);
+}
 
+/** Sends what is queued. Never throws: a lost impression is not worth surfacing to the reader. */
+async function flush(): Promise<void> {
+  if (flushing || queue.length === 0) return;
+  flushing = true;
+  let retryLater = false;
   try {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
-    if (!token) return; // Session ended between queueing and sending — nothing to attribute it to.
+    const currentUser = data.session?.user?.id ?? null;
 
-    // `keepalive` is the reason this is `fetch` and not `navigator.sendBeacon`: a beacon
-    // cannot carry a custom header, and this app authenticates with a bearer token, not a
-    // cookie. `keepalive` gives the same "survives page unload" guarantee beacon is known for,
-    // while still letting the Authorization header go along with it.
-    await fetch(ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ events: batch }),
-      keepalive: true,
-    });
+    // Events belong to the reader who saw them. If the account changed (or ended) since, they
+    // are dropped — sending them now would attribute one person's views to someone else.
+    queue = queue.filter((event) => event.viewerId === currentUser);
+    if (!token || queue.length === 0) {
+      queue = [];
+      return;
+    }
+
+    // One request per kind (preview or not), never mixed: the flag applies to the whole batch.
+    const preview = queue[0].preview;
+    const batch: QueuedEvent[] = [];
+    const rest: QueuedEvent[] = [];
+    for (const event of queue) {
+      if (event.preview === preview && batch.length < MAX_BATCH) batch.push(event);
+      else rest.push(event);
+    }
+    queue = rest;
+
+    let response: Response | null = null;
+    try {
+      // `keepalive`, not sendBeacon: a beacon cannot carry the Authorization header this API needs,
+      // and keepalive gives the same "survives the page closing" guarantee.
+      response = await fetch(ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ events: batch.map((event) => event.body), preview }),
+        keepalive: true,
+      });
+    } catch {
+      response = null;
+    }
+
+    if (!response || response.status === 429 || response.status >= 500) {
+      requeue(batch);
+    }
+    // Any other refusal (400, 401, 413) would be refused again: dropped, not retried.
   } catch {
-    // Network failure, tab closing mid-request, etc. — the exposure is simply not counted.
+    // getSession failing is treated like being offline: keep the queue for a later attempt.
+    retryLater = true;
+  } finally {
+    flushing = false;
+    if (queue.length > 0) scheduleFlush(retryLater ? RETRY_DELAY_MS : FLUSH_DEBOUNCE_MS);
   }
 }
 
-function enqueue(viewerId: string, unitId: string, type: AdEventType): void {
-  queue.push({ unit_id: unitId, event_type: type, idempotency_key: idempotencyKey(viewerId, unitId, type) });
-  scheduleFlush();
-}
-
-/** The three moments AdFeedCard (and, later, any other ad-bearing surface) reports. */
 export const adEvents = {
-  impression: (session: Session | null, unitId: string) => {
-    if (session) enqueue(session.user.id, unitId, 'IMPRESSION');
+  track(input: AdEventInput): void {
+    if (!input.viewerId || !input.unitId) return;
+    queue.push({
+      viewerId: input.viewerId,
+      preview: input.preview,
+      attempts: 0,
+      body: {
+        unit_id: input.unitId,
+        event_type: input.type,
+        placement: input.placement,
+        idempotency_key: adEventKey(input, Date.now()),
+        ...(input.signals ? { signals: input.signals } : {}),
+      },
+    });
+    if (queue.length > MAX_QUEUE) queue = queue.slice(-MAX_QUEUE);
+    scheduleFlush();
   },
-  viewable: (session: Session | null, unitId: string) => {
-    if (session) enqueue(session.user.id, unitId, 'VIEWABLE');
+  /** Sends now rather than after the debounce — for page-hide and for a click that leaves the app. */
+  flushNow(): void {
+    if (flushTimer) {
+      clearTimeout(flushTimer);
+      flushTimer = null;
+    }
+    void flush();
   },
-  click: (session: Session | null, unitId: string) => {
-    if (session) enqueue(session.user.id, unitId, 'CLICK');
-  },
-  /** Flushes immediately rather than waiting out the debounce — call this on the
-   *  page-hide/visibility-change path, where there will be no "later" to flush on. */
-  flushNow: () => { if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; } void flush(); },
 };
 
-// A tab switch or a real navigation away is exactly when a debounced timer would otherwise
-// lose whatever is still queued. `keepalive` fetch (not sendBeacon, see above) is what makes
-// firing this from 'hidden' actually deliver the request instead of being cancelled with it.
+/** Tests only. */
+export function __adEventsQueueForTests(): QueuedEvent[] {
+  return queue;
+}
+
+// A tab switch or a navigation away is exactly when a debounced timer would lose what is queued.
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') adEvents.flushNow();
