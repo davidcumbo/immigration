@@ -62,7 +62,17 @@ import {
 import { ATTACHMENT_REJECTED_MESSAGE, withServerSafetyRules } from './ai/safety';
 import { ASSISTANT_PROMPTS } from './ai/prompts';
 import { AI_USER_HEADER } from './ai/assistant';
-import { isUuid } from './ai/validation';
+import { AI_LIMITS, isUuid } from './ai/validation';
+import { ensureLegacyImported, isTurnAssistant, runAssistantTurn, type AssistantObjectCall, type ChatTier, type TurnModelCall } from './ai/turn';
+import {
+  eraseLegacyConversations,
+  loadDiscoveryCatalog,
+  loadDiscoveryState,
+  loadLegacyDiscoveryMessages,
+  logBrainUsage,
+} from './ai/journeyContext';
+import { beginTurn as beginAiTurn, releaseTurn as releaseAiTurn, settleTurn as settleAiTurn } from './ai/usage';
+import { isPanfiloLanguage } from '../src/lib/panfiloDiscovery';
 import { callUserRpc } from './supabaseRpc';
 import { botDefenseResponse } from './botDefense';
 import { handleAdsRequest, handleAdsStripeEvent, type AdsDeps } from './ads/api';
@@ -256,6 +266,7 @@ const POST_API_PATHS = new Set([
   "/api/social/ad-events",
   "/api/ai/conversation/delete",
   "/api/ai/data/delete",
+  "/api/ai/turn",
 ]);
 
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
@@ -1833,6 +1844,10 @@ interface ChatCallOptions {
    *  budget so a chain of providers can't compound into a worse worst-case latency
    *  than a single attempt would have been. */
   timeoutMs?: number;
+  /** Ask for the token usage in the final stream chunk (stream_options.include_usage).
+   *  Only sent to GLM-4.7-Flash, whose documented schema accepts it; the v2 turn settles
+   *  money from it. */
+  includeUsage?: boolean;
 }
 
 /**
@@ -1930,6 +1945,7 @@ async function callWorkersAIModel(
         ? {
             max_completion_tokens: maxTokens,
             reasoning_effort: opts.reasoningEffort ?? "low",
+            ...(opts.includeUsage ? { stream_options: { include_usage: true } } : {}),
           }
         : { max_tokens: maxTokens }),
     }),
@@ -2107,6 +2123,42 @@ async function chatSessionAffinity(userId: string, env: Env): Promise<string> {
   return `himmih-${pseudonym.slice(0, 32)}`;
 }
 
+// The provider chain shared by /api/chat and the v2 turn: the tier's Workers AI model, then
+// the Gemini and ChatGPT fallbacks when configured. Later hops use a shorter first-byte
+// budget so a full 3-provider chain can't compound into a worse worst case than the old
+// 2-stage chain's ~24s. `modelId` names the model that actually answered.
+async function runChatModelChain(
+  tier: ChatTier,
+  conversation: Array<{ role: string; content: string }>,
+  env: Env,
+  primaryOptions: ChatCallOptions,
+): Promise<TurnModelCall> {
+  const fallbackOptions: ChatCallOptions = { ...primaryOptions, timeoutMs: 8_000, includeUsage: false };
+  const { upstream, stage } = await runChatAttempts([
+    {
+      stage: tier === "fast" ? "primary:fast" : "primary:reasoning",
+      configured: true,
+      call: () => tier === "fast"
+        ? callWorkersAIFast(conversation, env, primaryOptions)
+        : callWorkersAI(conversation, env, primaryOptions),
+    },
+    {
+      stage: "fallback:gemini",
+      configured: !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN),
+      call: () => callWorkersAIFallback(conversation, env, fallbackOptions),
+    },
+    {
+      stage: "fallback:chatgpt",
+      configured: !!(env.OPENAI_API_KEY && env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN),
+      call: () => callOpenAIFallback(conversation, env, fallbackOptions),
+    },
+  ]);
+  const modelId = stage === "fallback:gemini" ? CHAT_FALLBACK_MODEL
+    : stage === "fallback:chatgpt" ? CHATGPT_FALLBACK_MODEL
+    : tier === "fast" ? LLAMA_FAST_MODEL : GLM_MODEL;
+  return { upstream, stage, modelId };
+}
+
 // Chat history capture is a best-effort side channel: it must never affect what the user
 // receives. Bounded independently of CHAT_MAX_CHARS so a future change to the request-side
 // limit can't silently change how much of the answer gets persisted.
@@ -2250,33 +2302,10 @@ async function handleChat(request: Request, env: Env, ctx: ExecutionContext): Pr
 
   try {
     const sessionAffinity = await chatSessionAffinity(userId, env);
-    const primaryOptions: ChatCallOptions = {
+    const { upstream, stage: finalStage } = await runChatModelChain(tier, conversation, env, {
       temperature, maxTokens, reasoningEffort, sessionAffinity,
       timeoutMs: FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS,
-    };
-    // Later hops use a shorter first-byte budget so a full 3-provider chain can't
-    // compound into a worse worst case than the old 2-stage chain's ~24s.
-    const fallbackOptions: ChatCallOptions = { ...primaryOptions, timeoutMs: 8_000 };
-
-    const { upstream, stage: finalStage } = await runChatAttempts([
-      {
-        stage: tier === "fast" ? "primary:fast" : "primary:reasoning",
-        configured: true,
-        call: () => tier === "fast"
-          ? callWorkersAIFast(conversation, env, primaryOptions)
-          : callWorkersAI(conversation, env, primaryOptions),
-      },
-      {
-        stage: "fallback:gemini",
-        configured: !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN),
-        call: () => callWorkersAIFallback(conversation, env, fallbackOptions),
-      },
-      {
-        stage: "fallback:chatgpt",
-        configured: !!(env.OPENAI_API_KEY && env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN),
-        call: () => callOpenAIFallback(conversation, env, fallbackOptions),
-      },
-    ]);
+    });
 
     if (!upstream || !upstream.ok) {
       const status = upstream?.status ?? 0;
@@ -2373,21 +2402,30 @@ function aiTooManyRequests(retryAfterSeconds: number): Response {
   );
 }
 
-/** Calls the caller's own Durable Object. `userId` is always the id verified from the JWT. */
+/**
+ * Calls the caller's own Durable Object. `userId` is always the id verified from the JWT, and
+ * `body` is always built here — a client body is never passed through.
+ */
 async function callAssistant(
   env: Env,
   userId: string,
   op: string,
   params: Record<string, string> = {},
   method: "GET" | "POST" = "GET",
+  body?: unknown,
 ): Promise<Response> {
   const namespace = env.AI_ASSISTANT!.jurisdiction("eu");
   const stub = namespace.get(namespace.idFromName(userId));
   const query = new URLSearchParams(params).toString();
   return stub.fetch(`https://ai-assistant${op}${query ? `?${query}` : ""}`, {
     method,
-    headers: { [AI_USER_HEADER]: userId },
+    headers: { [AI_USER_HEADER]: userId, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
+}
+
+function assistantObjectCall(env: Env, userId: string): AssistantObjectCall {
+  return (op, init = {}) => callAssistant(env, userId, op, init.params ?? {}, init.method ?? "GET", init.body);
 }
 
 async function relayAssistant(response: Response, extra: Record<string, string> = {}): Promise<Response> {
@@ -2413,11 +2451,32 @@ async function handleAiConversation(request: Request, url: URL, env: Env): Promi
   if (access instanceof Response) return access;
   if (!(await allowRateLimit(access.userId, "ai-read", 60, 120, env))) return aiTooManyRequests(60);
 
-  const id = url.searchParams.get("id");
-  if (!isUuid(id)) return json({ error: "Invalid conversation id." }, 400);
-  const params: Record<string, string> = { id };
+  const params: Record<string, string> = {};
   const limit = url.searchParams.get("limit");
   if (limit) params.limit = limit.slice(0, 4);
+
+  // ?kind=discovery — the journey chat's single conversation, with its pre-v2 history
+  // copied in from Postgres on the first read (once; see AiAssistant.importLegacy).
+  const kind = url.searchParams.get("kind");
+  if (kind !== null) {
+    if (!isTurnAssistant(kind)) return json({ error: "Invalid conversation kind." }, 400);
+    const byKind = { ...params, kind, legacy: "1" };
+    let response = await callAssistant(env, access.userId, "/conversation/by-kind", byKind);
+    const first = response.ok ? await response.clone().json().catch(() => null) as { status?: string } | null : null;
+    if (first?.status === "needs_import") {
+      const imported = await ensureLegacyImported({
+        assistant: assistantObjectCall(env, access.userId),
+        loadLegacy: () => loadLegacyDiscoveryMessages(access.token, access.userId, env),
+      });
+      if (!imported) return json({ error: "O assistente de IA está temporariamente indisponível." }, 503);
+      response = await callAssistant(env, access.userId, "/conversation/by-kind", byKind);
+    }
+    return relayAssistant(response);
+  }
+
+  const id = url.searchParams.get("id");
+  if (!isUuid(id)) return json({ error: "Invalid conversation id." }, 400);
+  params.id = id;
   return relayAssistant(await callAssistant(env, access.userId, "/conversation", params));
 }
 
@@ -2466,7 +2525,93 @@ async function handleAiDataDelete(request: Request, env: Env): Promise<Response>
   if (body?.confirm !== AI_DATA_DELETE_CONFIRMATION) {
     return json({ error: "Missing deletion confirmation." }, 400);
   }
-  return relayAssistant(await callAssistant(env, access.userId, "/erase", {}, "POST"));
+  // The object first: it keeps the journey kinds marked as imported, so the old Postgres
+  // copies can never be copied back in. Then those copies themselves; if that part fails the
+  // user is told and can simply repeat the (idempotent) request.
+  const erased = await callAssistant(env, access.userId, "/erase", { legacy: "discovery" }, "POST");
+  if (!erased.ok) return relayAssistant(erased);
+  if (!(await eraseLegacyConversations(access.token, access.userId, env))) {
+    console.error("ai_legacy_erase_failed");
+    return json({ error: "Não foi possível apagar todo o histórico antigo do assistente. Tenta novamente." }, 503);
+  }
+  return relayAssistant(erased);
+}
+
+/**
+ * POST /api/ai/turn { assistant: "discovery", message, language, clientDateTime, clientTimeZone }
+ * One v2 turn of the journey's Panfilo.ai chat — see worker/ai/turn.ts. The browser sends the
+ * new message only: the server owns the prompt, the history and the money.
+ */
+async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const access = await aiAssistantAccess(request, env);
+  if (access instanceof Response) return access;
+  if (!chatProviderConfigured(env)) {
+    console.error("chat_provider_configuration_missing");
+    return json({ error: "O assistente de IA está temporariamente indisponível." }, 503);
+  }
+  const { userId, token } = access;
+  if (!(await allowRateLimit(userId, "ai-turn-burst", 60, 30, env))) return aiTooManyRequests(60);
+  // The same hourly budget as /api/chat: one user, one allowance, whichever path they use.
+  if (!(await allowChatRequest(userId, env))) {
+    return json(
+      { error: "Chegaste ao limite de mensagens de IA por hora. Tenta novamente daqui a pouco.", retry_after: 3600 },
+      429,
+      { "Retry-After": "3600" }
+    );
+  }
+
+  let body: { assistant?: unknown; message?: unknown; language?: unknown; clientDateTime?: unknown; clientTimeZone?: unknown };
+  try {
+    body = await readBoundedJson<typeof body>(request, 256 * 1024);
+  } catch (error) {
+    if (error instanceof RangeError) return json({ error: "Request body too large." }, 413);
+    return json({ error: "Invalid request body." }, 400);
+  }
+  if (!isTurnAssistant(body?.assistant)) return json({ error: "Unknown assistant." }, 400);
+  const message = normalizeUserText(typeof body.message === "string" ? body.message : "", AI_LIMITS.messageMaxChars);
+  if (!message.trim()) return json({ error: "No message provided." }, 400);
+  const language = isPanfiloLanguage(body.language) ? body.language : "pt";
+  // Same "now" context as /api/chat, appended to the user turn the model sees (never stored).
+  const clientDateTime = typeof body.clientDateTime === "string" ? normalizeUserText(body.clientDateTime, 100) : null;
+  const clientTimeZone = typeof body.clientTimeZone === "string" ? normalizeUserText(body.clientTimeZone, 100) : null;
+  const dateContext = `\n\n[Current date and time (user's local time): ${clientDateTime ?? new Date().toISOString()}${
+    clientTimeZone ? ` (timezone: ${clientTimeZone})` : ""
+  }. Treat this as "now" and calculate relative dates from it.]`;
+
+  const sessionAffinity = await chatSessionAffinity(userId, env);
+  return runAssistantTurn({ assistant: body.assistant, message, language, dateContext }, {
+    assistant: assistantObjectCall(env, userId),
+    loadState: () => loadDiscoveryState(token, userId, env),
+    loadCatalog: () => loadDiscoveryCatalog(token, env),
+    loadLegacy: () => loadLegacyDiscoveryMessages(token, userId, env),
+    logBrainUsage: (brain) => logBrainUsage(token, brain, "discovery_chat", env),
+    usage: {
+      begin: (input) => beginAiTurn(token, input, env),
+      settle: (input) => settleAiTurn(token, input, env),
+      release: (reservationId, reason) => releaseAiTurn(token, reservationId, reason, env),
+    },
+    models: { fast: LLAMA_FAST_MODEL, reasoning: GLM_MODEL },
+    callModel: ({ tier, conversation, maxTokens }) => runChatModelChain(tier, conversation, env, {
+      maxTokens,
+      reasoningEffort: "low",
+      sessionAffinity,
+      timeoutMs: FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS,
+      includeUsage: true,
+    }),
+    classifyTier: (messages, system) => classifyChatTier(messages, system),
+    boundHistory: (messages) => sanitizeChatMessages(messages),
+    limitResponse: (limit) => usageErrorResponse({
+      ok: false,
+      status: 429,
+      error: `${LIMIT_MESSAGES[limit.type] ?? LIMIT_MESSAGES.credits} Compra créditos extra ou faz upgrade do teu plano em "Créditos de IA" para continuares.`,
+      limit,
+    }),
+    error: (status, message, headers = {}) => json({ error: message }, status, headers),
+    sseHeaders: { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive", ...SECURITY_HEADERS },
+    encodeUsage: encodeUsageStatusHeader,
+    complianceMessage: COMPLIANCE_LOCK_MESSAGE,
+    waitUntil: (promise) => ctx.waitUntil(promise),
+  });
 }
 
 // --- Gemini payload translation (SDK-shaped request → REST v1beta) ---
@@ -5015,6 +5160,9 @@ export default {
       }
       if (pathname === "/api/ai/data/delete" && request.method === "POST") {
         return await handleAiDataDelete(request, env);
+      }
+      if (pathname === "/api/ai/turn" && request.method === "POST") {
+        return await handleAiTurn(request, env, ctx);
       }
       if (pathname === "/api/credits/checkout" && request.method === "POST") {
         return await handleCreditsCheckout(request, env, origin);

@@ -40,3 +40,41 @@ export async function callUserRpc(
   const data = await r.json().catch(() => ({}));
   return { ok: r.ok, status: r.status, data };
 }
+
+/** A PostgREST table read as the user (RLS applies). `query` is everything after /rest/v1/. */
+export async function callUserSelect(query: string, token: string, env: SupabaseRpcEnv): Promise<RpcResult> {
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${query}`, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${token}`,
+      apikey: env.SUPABASE_ANON_KEY,
+    },
+    signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
+  });
+  const data = await r.json().catch(() => null);
+  return { ok: r.ok, status: r.status, data };
+}
+
+/** A PostgREST write as the user (RLS applies); asks for no representation back. */
+export async function callUserWrite(
+  method: "POST" | "PATCH" | "DELETE",
+  query: string,
+  body: unknown,
+  token: string,
+  env: SupabaseRpcEnv,
+): Promise<RpcResult> {
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${query}`, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      Prefer: "return=minimal",
+      Authorization: `Bearer ${token}`,
+      apikey: env.SUPABASE_ANON_KEY,
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
+  });
+  await r.body?.cancel().catch(() => {});
+  return { ok: r.ok, status: r.status, data: null };
+}

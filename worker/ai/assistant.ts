@@ -1,5 +1,5 @@
 import { normalizeUserText } from "../../src/lib/textSecurity";
-import { AI_LIMITS, clampPageSize, isUuid, normalizeTitle, parseCursor } from "./validation";
+import { AI_LIMITS, clampPageSize, isConversationKind, isUuid, normalizeTitle, parseCursor } from "./validation";
 
 /**
  * AiAssistant — one Durable Object per user, holding that user's AI conversations.
@@ -22,11 +22,17 @@ import { AI_LIMITS, clampPageSize, isUuid, normalizeTitle, parseCursor } from ".
  * Durable Objects are not publicly addressable; only this Worker calls them, after verifying
  * the session. It passes the verified user id in AI_USER_HEADER; the object pins the first id
  * it sees as its owner and refuses any other — defence in depth against a routing bug.
- * Parameters arrive as URL search params built by the Worker, so no request body is parsed.
+ * Parameters are URL search params or JSON bodies the Worker builds itself (a client body is
+ * never passed through), and bodies are bounded all the same.
+ *
+ * Every operation below is synchronous SQL, so no two requests can interleave inside one.
  */
 
 export const AI_USER_HEADER = "x-ai-user";
 export const ASSISTANT_SCHEMA_VERSION = 1;
+
+/** meta key marking that a kind's pre-v2 history (Postgres) was already copied in. */
+const LEGACY_IMPORT_PREFIX = "legacy_import:";
 
 const SCHEMA: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS meta (
@@ -65,6 +71,15 @@ const SCHEMA: readonly string[] = [
    )`,
 ];
 
+const MUTATING_PATHS = new Set([
+  "/conversation/delete",
+  "/conversation/import",
+  "/erase",
+  "/turn/begin",
+  "/turn/finish",
+  "/turn/abort",
+]);
+
 export interface ConversationSummary {
   id: string;
   kind: string;
@@ -86,6 +101,8 @@ export interface StoredMessage {
 }
 
 export interface NewMessage {
+  /** Supplied by the Worker for turn messages, so the client learns the ids as it streams. */
+  id?: string | null;
   role: "user" | "assistant";
   content: string;
   attachments?: unknown[];
@@ -97,7 +114,48 @@ export interface NewMessage {
   reservationId?: string | null;
 }
 
+export interface TurnHistoryMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export type TurnStartResult =
+  | { status: "needs_import" }
+  | { status: "busy"; retryAfterMs: number }
+  | { status: "ok"; conversationId: string; created: boolean; history: TurnHistoryMessage[] };
+
+export interface TurnStartInput {
+  kind: string;
+  turnId: string;
+  ttlMs?: number;
+  historyLimit?: unknown;
+  /** Stored as the assistant's first message when the conversation has to be created. */
+  opening?: string | null;
+  /** The kind has pre-v2 history in Postgres that must be copied in before the first turn. */
+  legacy?: boolean;
+}
+
+export interface FinishTurnInput {
+  turnId: string;
+  conversationId: string;
+  user: { id: string; content: string };
+  assistant: Omit<NewMessage, "role" | "attachments">;
+}
+
 type Row = Record<string, unknown>;
+
+interface PreparedMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  attachments: string | null;
+  model: string | null;
+  promptVersion: string | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  credits: number | null;
+  reservationId: string | null;
+}
 
 function reply(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
@@ -107,6 +165,14 @@ function toNumberOrNull(value: unknown): number | null {
   return value === null || value === undefined ? null : Number(value);
 }
 
+function optionalText(value: unknown, max: number): string | null {
+  return typeof value === "string" && value !== "" ? value.slice(0, max) : null;
+}
+
+function optionalCount(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.trunc(value) : null;
+}
+
 function parseAttachments(raw: unknown): unknown[] {
   if (typeof raw !== "string" || raw === "") return [];
   try {
@@ -114,6 +180,23 @@ function parseAttachments(raw: unknown): unknown[] {
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
+  }
+}
+
+/** A legacy row's timestamp (ms or ISO), never in the future; anything else is `now`. */
+function importedTimestamp(raw: unknown, now: number): number {
+  const value = typeof raw === "number" ? raw : typeof raw === "string" ? Date.parse(raw) : NaN;
+  return Number.isFinite(value) && value > 0 && value <= now ? Math.trunc(value) : now;
+}
+
+async function readObjectBody(request: Request): Promise<Record<string, any> | null> {
+  const text = await request.text();
+  if (text.length > AI_LIMITS.objectBodyMaxChars) return null;
+  try {
+    const parsed = JSON.parse(text);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
   }
 }
 
@@ -139,8 +222,7 @@ export class AiAssistant implements DurableObject {
 
     const url = new URL(request.url);
     const params = url.searchParams;
-    const mutating = url.pathname === "/conversation/delete" || url.pathname === "/erase";
-    if (mutating && request.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
+    if (MUTATING_PATHS.has(url.pathname) && request.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
 
     switch (url.pathname) {
       case "/conversations":
@@ -151,23 +233,58 @@ export class AiAssistant implements DurableObject {
         const conversation = this.getConversation(id, params.get("limit"));
         return conversation ? reply(conversation) : reply({ error: "not_found" }, 404);
       }
+      case "/conversation/by-kind": {
+        const kind = params.get("kind");
+        if (!isConversationKind(kind)) return reply({ error: "invalid_kind" }, 400);
+        return reply(this.getConversationByKind(kind, params.get("limit"), params.get("legacy") === "1"));
+      }
       case "/conversation/delete": {
         const id = params.get("id");
         if (!isUuid(id)) return reply({ error: "invalid_id" }, 400);
         return reply({ deleted: this.deleteConversation(id) });
       }
+      case "/conversation/import": {
+        const body = await readObjectBody(request);
+        if (!body || !isConversationKind(body.kind) || !Array.isArray(body.messages)) return reply({ error: "invalid_body" }, 400);
+        return reply(this.importLegacy(body.kind, body.messages));
+      }
+      case "/turn/begin": {
+        const body = await readObjectBody(request);
+        if (!body || !isConversationKind(body.kind) || !isUuid(body.turnId)) return reply({ error: "invalid_body" }, 400);
+        const result = this.beginTurn({
+          kind: body.kind,
+          turnId: body.turnId,
+          ttlMs: typeof body.ttlMs === "number" ? body.ttlMs : undefined,
+          historyLimit: body.historyLimit,
+          opening: typeof body.opening === "string" ? body.opening : null,
+          legacy: body.legacy === true,
+        });
+        return reply(result, result.status === "busy" ? 409 : 200);
+      }
+      case "/turn/finish": {
+        const body = await readObjectBody(request);
+        if (!body || !isUuid(body.turnId) || !body.user || !body.assistant) return reply({ error: "invalid_body" }, 400);
+        return reply(this.finishTurn(body as FinishTurnInput));
+      }
+      case "/turn/abort": {
+        const body = await readObjectBody(request);
+        if (!body || !isUuid(body.turnId)) return reply({ error: "invalid_body" }, 400);
+        return reply({ released: this.releaseTurn(body.turnId) });
+      }
       case "/export":
         return reply(this.exportAll());
-      case "/erase":
-        await this.eraseAll();
+      case "/erase": {
+        const legacyKinds = (params.get("legacy") ?? "").split(",").filter(isConversationKind);
+        await this.eraseAll(legacyKinds);
         return reply({ erased: true });
+      }
       default:
         return reply({ error: "not_found" }, 404);
     }
   }
 
   // --------------------------------------------------------------------------------------
-  // Storage — public so the turn orchestration (phase 3) and the tests use the same paths.
+  // Storage — public so the turn routes and the tests use the same paths.
   // --------------------------------------------------------------------------------------
 
   createConversation(kind = "general", title = ""): ConversationSummary {
@@ -187,46 +304,19 @@ export class AiAssistant implements DurableObject {
   appendMessage(conversationId: string, message: NewMessage): StoredMessage | null {
     this.ensureSchema();
     if (!isUuid(conversationId)) return null;
-    if (message.role !== "user" && message.role !== "assistant") return null;
-    const content = normalizeUserText(message.content, AI_LIMITS.messageMaxChars);
-    if (!content.trim()) return null;
-
-    const id = crypto.randomUUID();
+    const prepared = this.prepareMessage(message);
+    if (!prepared) return null;
     const ts = this.now();
-    const attachments = Array.isArray(message.attachments) && message.attachments.length > 0
-      ? JSON.stringify(message.attachments).slice(0, 8_000)
-      : null;
-
-    const stored = this.state.storage.transactionSync(() => {
-      const exists = this.sql(`SELECT title FROM conversations WHERE id = ?`, conversationId)[0];
-      if (!exists) return false;
-      this.sql(
-        `INSERT INTO messages (id, conversation_id, role, content, attachments_json, model, prompt_version,
-                               input_tokens, output_tokens, credits, reservation_id, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        id, conversationId, message.role, content, attachments,
-        message.model ?? null, message.promptVersion ?? null,
-        message.inputTokens ?? null, message.outputTokens ?? null, message.credits ?? null,
-        message.reservationId ?? null, ts,
-      );
-      const needsTitle = message.role === "user" && String(exists.title ?? "") === "";
-      if (needsTitle) {
-        this.sql(`UPDATE conversations SET updated_at = ?, title = ? WHERE id = ?`, ts, normalizeTitle(content.slice(0, 80)), conversationId);
-      } else {
-        this.sql(`UPDATE conversations SET updated_at = ? WHERE id = ?`, ts, conversationId);
-      }
-      return true;
-    });
+    const stored = this.state.storage.transactionSync(() => this.insertMessageRow(conversationId, prepared, ts));
     if (!stored) return null;
-
     return {
-      id,
-      role: message.role,
-      content,
-      attachments: attachments ? parseAttachments(attachments) : [],
-      model: message.model ?? null,
-      promptVersion: message.promptVersion ?? null,
-      credits: message.credits ?? null,
+      id: prepared.id,
+      role: prepared.role,
+      content: prepared.content,
+      attachments: prepared.attachments ? parseAttachments(prepared.attachments) : [],
+      model: prepared.model,
+      promptVersion: prepared.promptVersion,
+      credits: prepared.credits,
       createdAt: ts,
     };
   }
@@ -290,6 +380,57 @@ export class AiAssistant implements DurableObject {
     };
   }
 
+  /**
+   * The user's current conversation of one kind (the journey chats keep one each). With
+   * `legacy`, answers "needs_import" until that kind's pre-v2 history was copied in, so the
+   * caller can never show — or start a turn on — an empty chat that hides the real one.
+   */
+  getConversationByKind(
+    kind: string,
+    limitRaw?: unknown,
+    legacy = false,
+  ): { status: "needs_import" } | { status: "ok"; conversation: (ConversationSummary & { messages: StoredMessage[]; truncated: boolean }) | null } {
+    this.ensureSchema();
+    if (legacy && this.legacyImportPending(kind)) return { status: "needs_import" };
+    const id = this.latestConversationId(kind);
+    return { status: "ok", conversation: id ? this.getConversation(id, limitRaw) : null };
+  }
+
+  /**
+   * Copies a kind's pre-v2 messages in, exactly once. The flag is set even when there was
+   * nothing to copy, so a later reset never brings old messages back. The caller must only
+   * call this with a COMPLETE read of the old history — a failed read must not set the flag.
+   */
+  importLegacy(kind: string, messages: unknown[]): { imported: boolean; conversationId: string | null; count: number } {
+    this.ensureSchema();
+    if (!isConversationKind(kind) || this.metaGet(LEGACY_IMPORT_PREFIX + kind) !== null) {
+      return { imported: false, conversationId: null, count: 0 };
+    }
+    const ts = this.now();
+    const prepared = messages
+      .slice(-AI_LIMITS.importMessagesMax)
+      .map((raw) => {
+        const item = (raw ?? {}) as Record<string, unknown>;
+        const message = this.prepareMessage({ role: item.role as NewMessage["role"], content: item.content as string });
+        return message ? { message, at: importedTimestamp(item.createdAt, ts) } : null;
+      })
+      .filter((entry): entry is { message: PreparedMessage; at: number } => entry !== null);
+
+    return this.state.storage.transactionSync(() => {
+      let conversationId: string | null = null;
+      if (prepared.length > 0 && !this.latestConversationId(kind)) {
+        conversationId = crypto.randomUUID();
+        this.sql(
+          `INSERT INTO conversations (id, kind, title, created_at, updated_at) VALUES (?, ?, '', ?, ?)`,
+          conversationId, kind, prepared[0].at, prepared[0].at,
+        );
+        for (const { message, at } of prepared) this.insertMessageRow(conversationId, message, at);
+      }
+      this.metaSet(LEGACY_IMPORT_PREFIX + kind, String(ts));
+      return { imported: true, conversationId, count: conversationId ? prepared.length : 0 };
+    });
+  }
+
   deleteConversation(id: string): boolean {
     this.ensureSchema();
     if (!isUuid(id)) return false;
@@ -328,8 +469,12 @@ export class AiAssistant implements DurableObject {
     return { exportedAt: new Date(this.now()).toISOString(), schemaVersion: ASSISTANT_SCHEMA_VERSION, conversations };
   }
 
-  /** Deletes everything this object stores (GDPR art. 17). The next request starts empty. */
-  async eraseAll(): Promise<void> {
+  /**
+   * Deletes everything this object stores (GDPR art. 17). The next request starts empty.
+   * `legacyKinds` stay marked as imported, so an erase can never be undone by copying the
+   * old Postgres history back in on the next read.
+   */
+  async eraseAll(legacyKinds: readonly string[] = []): Promise<void> {
     this.ensureSchema();
     this.state.storage.transactionSync(() => {
       this.sql(`DELETE FROM messages`);
@@ -339,6 +484,11 @@ export class AiAssistant implements DurableObject {
     });
     await this.state.storage.deleteAll();
     this.schemaReady = false;
+    const kinds = legacyKinds.filter(isConversationKind);
+    if (kinds.length > 0) {
+      this.ensureSchema();
+      for (const kind of kinds) this.metaSet(LEGACY_IMPORT_PREFIX + kind, String(this.now()));
+    }
   }
 
   /**
@@ -374,6 +524,64 @@ export class AiAssistant implements DurableObject {
     });
   }
 
+  /**
+   * Starts a turn: takes the lock, finds (or creates, with `opening` as its first message) the
+   * conversation of `kind`, and returns its newest messages as context. Nothing of the turn
+   * itself is written here — finishTurn stores the question and the answer together, so a
+   * failed turn leaves no trace and a retry never duplicates the question.
+   */
+  beginTurn(input: TurnStartInput): TurnStartResult {
+    this.ensureSchema();
+    if (input.legacy && this.legacyImportPending(input.kind)) return { status: "needs_import" };
+
+    const lock = this.acquireTurn(input.turnId, input.ttlMs);
+    if (!lock.acquired) return { status: "busy", retryAfterMs: lock.retryAfterMs };
+
+    let created = false;
+    let conversationId = this.latestConversationId(input.kind);
+    if (!conversationId) {
+      conversationId = this.createConversation(input.kind).id;
+      created = true;
+      if (input.opening) this.appendMessage(conversationId, { role: "assistant", content: input.opening });
+    }
+
+    const limit = clampPageSize(input.historyLimit, AI_LIMITS.turnHistoryMax, 20);
+    const history = this.sql(
+      `SELECT role, content FROM messages WHERE conversation_id = ?
+        ORDER BY created_at DESC, rowid DESC
+        LIMIT ?`,
+      conversationId, limit,
+    ).reverse().map((row): TurnHistoryMessage => ({
+      role: row.role === "assistant" ? "assistant" : "user",
+      content: String(row.content ?? ""),
+    }));
+    return { status: "ok", conversationId, created, history };
+  }
+
+  /**
+   * Ends a turn: stores the question and the answer in one transaction, then releases the
+   * lock. Idempotent — a retried call finds the question already stored. If the conversation
+   * was deleted meanwhile (the user reset the chat), nothing is written.
+   */
+  finishTurn(input: FinishTurnInput): { stored: boolean; duplicate?: boolean } {
+    this.ensureSchema();
+    const user = this.prepareMessage({ id: input.user?.id, role: "user", content: input.user?.content });
+    const assistant = this.prepareMessage({ ...input.assistant, role: "assistant" });
+    let outcome: "stored" | "duplicate" | "missing" = "missing";
+    if (isUuid(input.conversationId) && user && assistant) {
+      const ts = this.now();
+      outcome = this.state.storage.transactionSync(() => {
+        if (this.sql(`SELECT 1 AS found FROM messages WHERE id = ?`, user.id)[0]) return "duplicate" as const;
+        if (!this.insertMessageRow(input.conversationId, user, ts)) return "missing" as const;
+        this.insertMessageRow(input.conversationId, assistant, ts);
+        return "stored" as const;
+      });
+    }
+    this.releaseTurn(input.turnId);
+    if (outcome === "duplicate") return { stored: true, duplicate: true };
+    return { stored: outcome === "stored" };
+  }
+
   // --------------------------------------------------------------------------------------
 
   private sql(query: string, ...bindings: unknown[]): Row[] {
@@ -398,6 +606,69 @@ export class AiAssistant implements DurableObject {
       return true;
     }
     return String(owner.value) === userId;
+  }
+
+  private metaGet(key: string): string | null {
+    const row = this.sql(`SELECT value FROM meta WHERE key = ?`, key)[0];
+    return row ? String(row.value) : null;
+  }
+
+  private metaSet(key: string, value: string): void {
+    this.sql(`INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value);
+  }
+
+  private latestConversationId(kind: string): string | null {
+    const row = this.sql(
+      `SELECT id FROM conversations WHERE kind = ? AND archived = 0 ORDER BY updated_at DESC, id DESC LIMIT 1`,
+      kind,
+    )[0];
+    return row ? String(row.id) : null;
+  }
+
+  private legacyImportPending(kind: string): boolean {
+    return this.metaGet(LEGACY_IMPORT_PREFIX + kind) === null && this.latestConversationId(kind) === null;
+  }
+
+  /** Validates and bounds a message; null when it must not be stored. */
+  private prepareMessage(message: Partial<NewMessage>): PreparedMessage | null {
+    if (message.role !== "user" && message.role !== "assistant") return null;
+    const content = normalizeUserText(message.content, AI_LIMITS.messageMaxChars);
+    if (!content.trim()) return null;
+    return {
+      id: isUuid(message.id) ? message.id.toLowerCase() : crypto.randomUUID(),
+      role: message.role,
+      content,
+      attachments: Array.isArray(message.attachments) && message.attachments.length > 0
+        ? JSON.stringify(message.attachments).slice(0, 8_000)
+        : null,
+      model: optionalText(message.model, 120),
+      promptVersion: optionalText(message.promptVersion, 64),
+      inputTokens: optionalCount(message.inputTokens),
+      outputTokens: optionalCount(message.outputTokens),
+      credits: optionalCount(message.credits),
+      reservationId: isUuid(message.reservationId) ? message.reservationId : null,
+    };
+  }
+
+  /** Inserts one prepared message and touches its conversation. Call inside a transaction. */
+  private insertMessageRow(conversationId: string, message: PreparedMessage, ts: number): boolean {
+    const exists = this.sql(`SELECT title FROM conversations WHERE id = ?`, conversationId)[0];
+    if (!exists) return false;
+    this.sql(
+      `INSERT INTO messages (id, conversation_id, role, content, attachments_json, model, prompt_version,
+                             input_tokens, output_tokens, credits, reservation_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      message.id, conversationId, message.role, message.content, message.attachments,
+      message.model, message.promptVersion, message.inputTokens, message.outputTokens, message.credits,
+      message.reservationId, ts,
+    );
+    const needsTitle = message.role === "user" && String(exists.title ?? "") === "";
+    if (needsTitle) {
+      this.sql(`UPDATE conversations SET updated_at = ?, title = ? WHERE id = ?`, ts, normalizeTitle(message.content.slice(0, 80)), conversationId);
+    } else {
+      this.sql(`UPDATE conversations SET updated_at = ? WHERE id = ?`, ts, conversationId);
+    }
+    return true;
   }
 
   private toMessage(row: Row): StoredMessage {

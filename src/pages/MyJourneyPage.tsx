@@ -65,6 +65,19 @@ import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { generateAI, streamChat, ChatMessage, AiLimitError, getAiLanguageName } from '../lib/aiClient';
 import {
+  DISCOVERY_UPDATABLE_FIELDS,
+  buildDiscoveryFastSystemPrompt,
+  formatBrainInstructions,
+  getDiscoveryOpening as discoveryOpeningFor,
+  isDiscoveryUnderstandingConfirmed,
+} from '../lib/panfiloDiscovery';
+import {
+  AssistantUnavailableError,
+  deleteAssistantConversation,
+  getJourneyConversation,
+  streamAssistantTurn,
+} from '../lib/aiAssistantClient';
+import {
   cancelAiRequest,
   getActiveAiRequest,
   hasActiveAiRequest,
@@ -198,11 +211,6 @@ const discoveryMarkdownComponents = {
     );
   },
 };
-
-// Every supported language's word for "yes", as sent by the yes/no buttons. Used to
-// detect that the one-time understanding check has been answered affirmatively, in any
-// language the conversation might have been held in.
-const DISCOVERY_YES_ANSWERS = new Set(['sim', 'yes', 'oui', 'sí', 'si']);
 
 // Translation keys the discovery chat's loading indicator cycles through while waiting
 // for the first token — mirrors Claude Code's own rotating-verb spinner.
@@ -432,6 +440,30 @@ export function MyJourneyPage() {
   const discoveryMessagesRef = useRef<HTMLDivElement>(null);
   const discoveryRequestKey = 'journey-discovery:' + (user?.id ?? 'current-user');
   const discoverySendLockRef = useRef(false);
+  // Which backend this account's discovery chat uses — decided by the server (flag
+  // AI_ASSISTANT_V2): 'v2' keeps the prompt, the history (EU Durable Object) and the token
+  // metering on the server; 'legacy' is the /api/chat path with history in Postgres.
+  // 'unknown' until the server answers either way.
+  const discoveryEngineRef = useRef<'unknown' | 'v2' | 'legacy'>('unknown');
+  const discoveryConversationIdRef = useRef<string | null>(null);
+
+  // The v2 conversation when v2 is on for this account (its first read imports the
+  // Postgres copy), or null to keep showing that copy.
+  const loadDiscoveryFromAssistant = async (): Promise<ChatMessage[] | null> => {
+    try {
+      const result = await getJourneyConversation('discovery');
+      if (!result.available) {
+        discoveryEngineRef.current = 'legacy';
+        return null;
+      }
+      discoveryEngineRef.current = 'v2';
+      discoveryConversationIdRef.current = result.conversation?.id ?? null;
+      return (result.conversation?.messages ?? []).map((m) => ({ id: m.id, role: m.role, content: m.content }));
+    } catch (error) {
+      console.warn('Panfilo.ai v2 unavailable, showing the stored chat:', error);
+      return null;
+    }
+  };
 
   // Scrolls only the message list itself (never scrollIntoView, which walks up through
   // every scrollable ancestor including the page and jumps the whole viewport to the chat).
@@ -674,51 +706,9 @@ export function MyJourneyPage() {
     setIsProfileWizardOpen(true);
   };
 
-  // Localized opening question for the Panfilo.ai discovery chat.
-  const getDiscoveryOpening = () => {
-    if (language === 'en') {
-      return `Hello! I'm Panfilo.ai, your assistant.
-I'll help you organise your emigration idea from scratch. We can take it slowly.
-
-To start, tell me: **what makes you want to leave your country right now?**
-(Feel free to be open — work, quality of life, family, studies, safety, climate… whatever comes to mind)`;
-    }
-    if (language === 'fr') {
-      return `Bonjour ! Je suis Panfilo.ai, votre assistant.
-Je vais vous aider à organiser votre idée d'émigration à partir de zéro. Nous pouvons y aller tout doucement.
-
-Pour commencer, dites-moi : **qu'est-ce qui vous donne envie de quitter votre pays en ce moment ?**
-(Vous pouvez répondre librement… travail, qualité de vie, famille, études, sécurité, climat… ce qui vous vient à l'esprit)`;
-    }
-    if (language === 'es') {
-      return `¡Hola! Soy Panfilo.ai, tu asistente.
-Voy a ayudarte a organizar tu idea de emigración desde cero. Podemos ir con mucha calma.
-
-Para empezar, cuéntame: **¿qué te hace querer salir de tu país en este momento?**
-(Puedes responder libremente… trabajo, calidad de vida, familia, estudios, seguridad, clima… lo que se te venga a la mente)`;
-    }
-    return `Olá! Eu sou o Panfilo.ai, o teu assistente.
-Vou ajudar-te a organizar a tua ideia de emigração do zero. Podemos ir bem devagar.
-
-Para começar, conta-me: **o que te faz querer sair do país neste momento?**
-(Podes responder à vontade… trabalho, qualidade de vida, família, estudos, segurança, clima… o que te vier à cabeça)`;
-  };
-
-  // Guides a one-question-at-a-time discovery interview and builds the user's plan
-  // progressively instead of dumping a form on them.
-  // Whitelist of JourneyProfile fields the discovery chat is allowed to write —
-  // exactly the fields covered by the classic wizard, so the two paths converge
-  // on the same profile.
-  const DISCOVERY_UPDATABLE_FIELDS = [
-    'full_name', 'date_of_birth', 'nationality', 'marital_status', 'number_of_dependents',
-    'goal_type', 'timeline', 'purpose',
-    'origin_country', 'destination_country', 'visa_type', 'current_status',
-    'current_country', 'current_city', 'legal_status', 'has_been_in_destination_country',
-    'education_level', 'field_of_study', 'institution_name',
-    'current_job_title', 'years_of_experience', 'professional_field', 'has_job_offer_in_destination',
-    'monthly_income_range', 'savings_range', 'has_sponsor',
-    'previous_visa_refusal', 'previous_deportation', 'previous_illegal_entry', 'has_valid_visa',
-  ] as const;
+  // Localized opening question for the Panfilo.ai discovery chat (shared with the Worker,
+  // which stores the same text as a v2 conversation's first message).
+  const getDiscoveryOpening = () => discoveryOpeningFor(language);
 
   // How each profile field is rendered when Panfilo.ai asks for it inside the chat.
   type DiscoveryFieldKind = 'text' | 'textarea' | 'number' | 'date' | 'select' | 'boolean';
@@ -868,15 +858,10 @@ Para começar, conta-me: **o que te faz querer sair do país neste momento?**
   // Derived from the conversation itself (not component state) so it survives reloads
   // and cache restores: once the user has answered "yes" to a marker-bearing message,
   // the check is permanently done and every later marker is ignored.
-  const discoveryUnderstandingConfirmed = React.useMemo(() => {
-    const firstCheckIndex = discoveryMessages.findIndex(
-      m => m.role === 'assistant' && /\[YESNO_CHECK\]/i.test(m.content)
-    );
-    if (firstCheckIndex === -1) return false;
-    return discoveryMessages
-      .slice(firstCheckIndex + 1)
-      .some(m => m.role === 'user' && DISCOVERY_YES_ANSWERS.has(m.content.trim().toLowerCase()));
-  }, [discoveryMessages]);
+  const discoveryUnderstandingConfirmed = React.useMemo(
+    () => isDiscoveryUnderstandingConfirmed(discoveryMessages),
+    [discoveryMessages],
+  );
 
   const discoverySystemPrompt = (catalog: PlatformCatalog | null) => {
     const langName = getAiLanguageName(language);
@@ -1031,98 +1016,23 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
 LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): ${langInstruction}`;
   };
 
-  // Latency-optimized prompt for the live chat. The previous discovery rulebook was much
-  // larger than the backend's 8k system-prompt limit, so the model paid a large prefill cost
-  // while the most important marker/profile rules at the end were silently truncated.
-  const discoveryFastSystemPrompt = (catalog: PlatformCatalog | null, conversation: ChatMessage[]) => {
-    const langName = getAiLanguageName(language);
-    const initialCheckIndex = conversation.findIndex(
-      message => message.role === 'assistant' && /\[YESNO_CHECK\]/i.test(message.content)
-    );
-    const understandingConfirmed = initialCheckIndex >= 0 && conversation
-      .slice(initialCheckIndex + 1)
-      .some(message => message.role === 'user' && DISCOVERY_YES_ANSWERS.has(message.content.trim().toLowerCase()));
-    // The assistant-turn count used to be sent explicitly, but the model already receives
-    // the full conversation as `messages` in the same request and can count its own prior
-    // turns from that — resending the number added tokens without adding information.
-    const currentProfileSnapshot = Object.fromEntries(
-      DISCOVERY_UPDATABLE_FIELDS
-        .map(field => [field, (profile as any)?.[field]])
-        .filter(([, value]) => value !== undefined && value !== null && value !== '')
-    );
-    // Feedback text (analysis/corrections) is only useful while a document still needs
-    // work — once it's completed, Panfilo only needs to know it exists (so it never
-    // re-requests something already satisfied), not what the feedback used to say.
-    const currentDocumentsSnapshot = documents.map(document => ({
-      title: document.title,
-      level: document.level,
-      status: document.status,
-      uploaded: !!document.image_url,
-      completed: document.is_completed,
-      ...(document.is_completed ? {} : {
-        analysis: document.ai_feedback?.slice(0, 180) || document.analysis_result?.slice(0, 180) || undefined,
-        corrections: document.ai_suggestions?.slice(0, 3),
-      }),
-    }));
-    // The internal catalog (groups/specialists/scholarships/jobs) is only relevant once
-    // Panfilo actually has enough to recommend from — destination and purpose known, past
-    // the initial understanding check. Earlier turns (nationality, motivation) never
-    // reference it, so there's no reason to spend tokens sending it every message.
-    const catalogRelevant = understandingConfirmed
-      && !!(profile as any)?.destination_country
-      && !!(profile as any)?.purpose;
-    const compactCatalog = catalogRelevant && catalog ? {
-      groups: catalog.groups.slice(0, 8).map(item => ({ id: item.id, name: item.name, category: item.category })),
-      specialists: catalog.specialists.slice(0, 6).map(item => ({ id: item.id, name: item.name, categories: item.categories })),
-      scholarships: catalog.scholarships.slice(0, 4),
-      jobs: catalog.jobs.slice(0, 6),
-    } : null;
-    const brainInstructions = getBrainInstructions('discovery_chat').replace(/\s+/g, ' ').trim().slice(0, 1200);
-
-    return `És Panfilo.ai, assistente oficial da HIMMIH para organizar uma jornada de emigração.
-
-REGRAS PRIORITÁRIAS
-- Responde em ${langName}; se o utilizador mudar de idioma, acompanha-o imediatamente.
-- Sê humano, claro e direto. Em conversa normal usa 2 a 5 frases e faz apenas a próxima pergunta útil. Só escreve uma resposta longa quando o utilizador pedir uma explicação ou quando entregares documentos/plano final.
-- Usa o histórico e o perfil; nunca repitas uma pergunta já respondida. Não inventes leis, prazos, IDs, nomes ou links.
-- Não menciones redes sociais. Prioriza recursos reais da HIMMIH; na falta deles, recomenda apenas fontes oficiais.
-- Para objetivos de trabalho, estudo, família ou negócio, apresenta primeiro as principais vias legais com prós e contras e deixa o utilizador escolher antes de aprofundar.
-
-VERIFICAÇÃO INICIAL
-- Se ainda não existe uma mensagem com [YESNO_CHECK], reconhece brevemente a motivação e pergunta apenas se ele compreende, mesmo em teoria, como funciona emigrar. Termina com [YESNO_CHECK][/YESNO_CHECK]. Não faças outra pergunta nem uses outro marcador nessa mensagem.
-- Se respondeu não, explica o processo de forma clara e suficiente e volta a confirmar com [YESNO_CHECK][/YESNO_CHECK].
-- Depois de confirmar sim, nunca mais uses [YESNO_CHECK]. Pergunta naturalmente nacionalidade, motivação, preferências, finanças, idiomas, profissão, destino e prazo, sem transformar tudo num questionário.
-
-CAMPOS REAIS DO PERFIL
-- Só podes criar um input usando [FIELD_REQUEST]{"field":"nome_exato"}[/FIELD_REQUEST]. Nomes permitidos: ${DISCOVERY_UPDATABLE_FIELDS.join(', ')}.
-- O texto antes do marcador deve pedir explicitamente para preencher o campo abaixo. Normalmente pede um campo por vez; não inventes campos.
-- Entre a 3.ª e a 5.ª resposta, podes apresentar de uma vez os campos ainda vazios, exceto purpose, explicando que o preenchimento é opcional. Pede purpose apenas quando o plano já estiver compreendido.
-- Países devem ser países soberanos reais; corrige cidades/províncias ou erros antes de aceitar.
-- Se o utilizador já der o valor de um campo em texto livre (não pelo campo do formulário), confirma-o na resposta e regista-o de imediato com [FIELD_SET]{"field":"nome_exato","value":"valor"}[/FIELD_SET] — um marcador por campo — em vez de pedires [FIELD_REQUEST] para esse campo. Usa [FIELD_SET] só quando tiveres a certeza do valor; nomes de país exigem a mesma validação acima. date_of_birth tem de ir em formato AAAA-MM-DD; números (ex. number_of_dependents) em algarismos; campos de sim/não usam exatamente "true" ou "false".
-
-DOCUMENTOS E PLANO
-- Sempre que mencionares, recomendares ou listares um documento que o utilizador precisa de obter, adiciona obrigatoriamente todos os documentos ausentes com [DOCUMENT_REQUEST][{"title":"Nome","description":"Para que serve, onde obter e validações necessárias","level":1}][/DOCUMENT_REQUEST]. Level 1 é origem/antes da viagem e level 2 é destino/após a chegada.
-- Na mesma resposta, informa claramente que os documentos já foram adicionados à aba Documentos, pede ao utilizador para fazer lá o upload e explica que a plataforma analisará cada ficheiro e indicará aprovação ou correções. Nunca mostres nem expliques o marcador interno.
-- Consulta o estado documental abaixo antes de responder: referencia documentos já enviados, aprovados ou a corrigir quando for útil e nunca peças novamente um documento que já exista.
-- Depois de o utilizador escolher país e via/visto, apresenta todos os documentos necessários por origem/destino e cria todos os ausentes com o marcador.
-- Quando houver informação suficiente, entrega perfil, 2-3 opções justificadas, campos preenchidos/em falta e próximos passos. Envolve todo esse plano em [FINAL_PLAN]...[/FINAL_PLAN].
-
-LINKS HIMMIH
-Grupo: [Nome](/chat-group/ID). Especialista: [Nome](/specialists/ID). Emprego: [Título](/jobs/ID).
-Secções: [Especialistas](/specialists), [Comunidade](/community-groups), [Empregos](/jobs), [Educação](/education), [Alojamento](/accommodations), [Reservas](/reservations), [Destinos](/countries).
-
-ESTADO ATUAL (usa como contexto, não o repitas mecanicamente; conta as tuas respostas anteriores pelo histórico da conversa)
-Verificação inicial concluída: ${understandingConfirmed ? 'sim' : 'não'}.
-Perfil preenchido: ${JSON.stringify(currentProfileSnapshot)}.
-Documentos existentes: ${currentDocumentsSnapshot.length > 0 ? JSON.stringify(currentDocumentsSnapshot) : 'nenhum ainda'}.
-Catálogo interno disponível: ${compactCatalog ? JSON.stringify(compactCatalog) : 'ainda não é necessário nesta fase; usa apenas links gerais e não inventes itens'}.
-Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
-  };
+  // The prompt itself lives in src/lib/panfiloDiscovery.ts, shared with the Worker's v2 path.
+  const discoveryFastSystemPrompt = (catalog: PlatformCatalog | null, conversation: ChatMessage[]) =>
+    buildDiscoveryFastSystemPrompt({
+      language,
+      conversation,
+      profile,
+      documents,
+      catalog,
+      brainInstructions: getBrainInstructions('discovery_chat'),
+    });
 
   // Appends one message row to journey_discovery_messages — a durable, queryable record
-  // of the conversation, one row per finished message (never per streamed token).
+  // of the conversation, one row per finished message (never per streamed token). Only on
+  // the legacy path: under v2 the server stores the exchange itself, and until the server
+  // has said which path applies nothing is written (see streamDiscoveryReply).
   const persistDiscoveryMessage = async (role: 'user' | 'assistant', content: string) => {
-    if (!user?.id) return;
+    if (!user?.id || discoveryEngineRef.current !== 'legacy') return;
     const { error } = await supabase.from('journey_discovery_messages').insert({ user_id: user.id, role, content });
     if (error) console.error('Error saving discovery message:', error);
   };
@@ -1158,9 +1068,24 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
     setDiscoveryNeedsRetry(false);
     setDiscoveryLimitError(null);
 
-    const catalog = platformCatalogRef.current;
-    if (!catalog) void loadPlatformCatalog();
-    const fastSystemPrompt = discoveryFastSystemPrompt(catalog, conversation);
+    // Only the legacy path builds the prompt in the browser; under v2 the server does.
+    let legacyPrompt: string | null = null;
+    const legacySystemPrompt = () => {
+      if (legacyPrompt === null) {
+        const catalog = platformCatalogRef.current;
+        if (!catalog) void loadPlatformCatalog();
+        legacyPrompt = discoveryFastSystemPrompt(catalog, conversation);
+      }
+      return legacyPrompt;
+    };
+    // v2 needs only the new question; the server reads the rest of the conversation itself.
+    let lastUserIndex = -1;
+    for (let index = conversation.length - 1; index >= 0; index -= 1) {
+      if (conversation[index].role === 'user') { lastUserIndex = index; break; }
+    }
+    // Legacy sends store the question before streaming; while the path is undecided it is
+    // stored only if the server turns out not to have v2 for this account.
+    let questionStored = discoveryEngineRef.current === 'legacy';
 
     // GLM-4.7-Flash (forced to reasoning_effort "low" server-side) can occasionally spend
     // its whole token budget on hidden reasoning and complete the stream with zero visible
@@ -1175,7 +1100,10 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
       for (let attempt = 1; ; attempt++) {
         let assistantContent = '';
         let started = false;
-        const assistantMessageId = crypto.randomUUID();
+        // Replaced by the server's id under v2 (before the first token is painted), so a
+        // starred answer keeps its star after a reload.
+        let assistantMessageId: string = crypto.randomUUID();
+        let storedUserMessageId: string | null = null;
         let renderFrame: number | null = null;
 
         const paintAssistantMessage = () => {
@@ -1194,27 +1122,55 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
           });
         };
 
+        const onToken = (token: string) => {
+          assistantContent += token;
+          if (!started) {
+            started = true;
+            setDiscoveryAwaitingFirstToken(false);
+            paintAssistantMessage();
+          } else if (renderFrame === null) {
+            renderFrame = window.requestAnimationFrame(paintAssistantMessage);
+          }
+        };
+
         try {
-          await streamChat(
-            conversation,
-            (token) => {
-              assistantContent += token;
-              if (!started) {
-                started = true;
-                setDiscoveryAwaitingFirstToken(false);
-                paintAssistantMessage();
-              } else if (renderFrame === null) {
-                renderFrame = window.requestAnimationFrame(paintAssistantMessage);
+          let answeredByAssistant = false;
+          if (discoveryEngineRef.current !== 'legacy' && lastUserIndex !== -1) {
+            try {
+              const turn = await streamAssistantTurn({
+                assistant: 'discovery',
+                message: conversation[lastUserIndex].content,
+                language,
+                signal,
+                onToken,
+                onStart: (ids) => {
+                  assistantMessageId = ids.assistantMessageId;
+                  discoveryConversationIdRef.current = ids.conversationId;
+                },
+                onUsage: setDiscoveryAiUsage,
+              });
+              discoveryEngineRef.current = 'v2';
+              storedUserMessageId = turn.userMessageId;
+              answeredByAssistant = true;
+            } catch (error) {
+              if (!(error instanceof AssistantUnavailableError)) throw error;
+              // v2 is off for this account: this chat stays on the legacy path from now on.
+              discoveryEngineRef.current = 'legacy';
+              if (!questionStored) {
+                questionStored = true;
+                await persistDiscoveryMessage('user', conversation[lastUserIndex].content);
               }
-            },
-            {
+            }
+          }
+          if (!answeredByAssistant) {
+            await streamChat(conversation, onToken, {
               signal,
-              system: fastSystemPrompt,
+              system: legacySystemPrompt(),
               maxTokens: 1536,
               reasoningEffort: 'low',
               onUsage: setDiscoveryAiUsage,
-            },
-          );
+            });
+          }
 
           if (!started) {
             if (attempt < MAX_EMPTY_STREAM_ATTEMPTS) continue;
@@ -1285,7 +1241,9 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
         }
 
         return [
-          ...conversation,
+          ...conversation.map((message, index) =>
+            index === lastUserIndex && storedUserMessageId ? { ...message, id: storedUserMessageId } : message,
+          ),
           { id: assistantMessageId, role: 'assistant' as const, content: assistantContent },
         ];
       }
@@ -1350,6 +1308,12 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
     const clearedMessageIds = discoveryMessages.map((m) => m.id).filter((id): id is string => !!id);
     const opening = getDiscoveryOpening();
     setDiscoveryMessages([{ id: crypto.randomUUID(), role: 'assistant', content: opening }]);
+    // Under v2 the next turn starts a new conversation (with this same opening) on the server.
+    const v2ConversationId = discoveryConversationIdRef.current;
+    discoveryConversationIdRef.current = null;
+    if (v2ConversationId) {
+      deleteAssistantConversation(v2ConversationId).catch((error) => console.error('Error clearing discovery chat (v2):', error));
+    }
     if (user?.id) {
       const { error } = await supabase.from('journey_discovery_messages').delete().eq('user_id', user.id);
       if (error) console.error('Error clearing discovery chat:', error);
@@ -1490,6 +1454,9 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
       ]);
       const failed = results.find(r => r.error);
       if (failed?.error) throw failed.error;
+      const v2ConversationId = discoveryConversationIdRef.current;
+      discoveryConversationIdRef.current = null;
+      if (v2ConversationId) await deleteAssistantConversation(v2ConversationId);
 
       // Mirror the wipe locally so the UI doesn't show stale data until the next fetch.
       setProfile(prev => (prev ? { ...prev, ...blankProfile } as JourneyProfile : prev));
@@ -1715,8 +1682,8 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
         setArrivalChecklist(cached.arrivalChecklist);
         setIncome(cached.income);
         // Private AI content is never trusted from persistent browser storage.
-        // Refresh only these two small sources while the rest of the cached page paints.
-        const [cachedAiOutputs, cachedDiscoveryMessages] = await Promise.all([
+        // Refresh only these small sources while the rest of the cached page paints.
+        const [cachedAiOutputs, cachedDiscoveryMessages, assistantMessages] = await Promise.all([
           supabase
             .from('journey_ai_outputs')
             .select('situation_analysis, interview_prep_content, discovery_plan')
@@ -1727,6 +1694,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
             .select('role, content')
             .eq('user_id', targetUid)
             .order('created_at', { ascending: true }),
+          loadDiscoveryFromAssistant(),
         ]);
         if (cachedAiOutputs.error) console.error('Error refreshing cached AI outputs:', cachedAiOutputs.error);
         if (cachedDiscoveryMessages.error) console.error('Error refreshing cached AI chat:', cachedDiscoveryMessages.error);
@@ -1734,7 +1702,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
         setInterviewContent(cachedAiOutputs.data?.interview_prep_content || null);
         setDiscoveryPlan(cachedAiOutputs.data?.discovery_plan || null);
         setDiscoveryMessages(
-          (cachedDiscoveryMessages.data || []).map((message) => ({
+          assistantMessages ?? (cachedDiscoveryMessages.data || []).map((message) => ({
             ...message,
             id: crypto.randomUUID(),
           })) as ChatMessage[],
@@ -1765,7 +1733,8 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
         arrivalRes,
         aiOutputsRes,
         aiInstructionsRes,
-        discoveryMessagesRes
+        discoveryMessagesRes,
+        assistantMessages
       ] = await Promise.all([
         supabase.from('journey_profiles').select('*').eq('id', targetUid).single(),
         supabase.from('journey_documents').select('*').eq('user_id', targetUid).order('created_at', { ascending: true }),
@@ -1778,7 +1747,8 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
         supabase.from('journey_arrival_checklist').select('*').eq('user_id', targetUid),
         supabase.from('journey_ai_outputs').select('situation_analysis, interview_prep_content, discovery_plan').eq('user_id', targetUid).maybeSingle(),
         supabase.from('journey_ai_instructions').select('*').eq('is_active', true),
-        supabase.from('journey_discovery_messages').select('role, content').eq('user_id', targetUid).order('created_at', { ascending: true })
+        supabase.from('journey_discovery_messages').select('role, content').eq('user_id', targetUid).order('created_at', { ascending: true }),
+        loadDiscoveryFromAssistant()
       ]);
 
       setAiInstructions(aiInstructionsRes.data || []);
@@ -1788,7 +1758,9 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
       if (aiOutputsRes.data?.situation_analysis) setSituationAnalysis(aiOutputsRes.data.situation_analysis);
       if (aiOutputsRes.data?.interview_prep_content) setInterviewContent(aiOutputsRes.data.interview_prep_content);
       if (aiOutputsRes.data?.discovery_plan) setDiscoveryPlan(aiOutputsRes.data.discovery_plan);
-      if (discoveryMessagesRes.data && discoveryMessagesRes.data.length > 0) {
+      if (assistantMessages) {
+        setDiscoveryMessages(assistantMessages);
+      } else if (discoveryMessagesRes.data && discoveryMessagesRes.data.length > 0) {
         // journey_discovery_messages rows predate starring and never had an id
         // field at all — every row backfills one on load.
         setDiscoveryMessages((discoveryMessagesRes.data as ChatMessage[]).map((m) => ({ ...m, id: m.id || crypto.randomUUID() })));
@@ -2017,14 +1989,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
       if (error) console.error('Error logging instruction usage:', error);
     });
 
-    return `
-    --- INSTRUÇÕES ADICIONAIS DO CÉREBRO (PANFILO.AI BRAIN) ---
-    Você deve obrigatoriamente respeitar as diretrizes e atualizações abaixo definidas pelo administrador:
-
-    ${aiInstructions.map(inst => `[${inst.category.toUpperCase()}: ${inst.title}]
-    ${inst.content}`).join('\n\n')}
-    ---------------------------------------------------------
-    `;
+    return formatBrainInstructions(aiInstructions);
   };
 
   const analyzeDocument = async (docId: string, imageUrl: string) => {

@@ -1,0 +1,204 @@
+import { supabase } from './supabase';
+import { AiLimitError, INSUFFICIENT_CREDITS_MESSAGE, decodeUsageHeader, parseLimitFromBody } from './aiClient';
+import type { AiUsageStatus } from './aiUsageClient';
+
+/**
+ * Browser client for the v2 assistant (/api/ai/*): the journey's Panfilo.ai chat with the
+ * prompt, the history and the money owned by the server. The page sends only the new message.
+ *
+ * Whether v2 is on for this account is the server's call (flag AI_ASSISTANT_V2): every route
+ * answers 404 when it is not, surfaced here as `available: false` or AssistantUnavailableError
+ * so the page can keep using /api/chat.
+ */
+
+export type JourneyAssistant = 'discovery';
+
+export interface AssistantMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: number;
+}
+
+export interface AssistantConversation {
+  id: string;
+  title: string;
+  messages: AssistantMessage[];
+  truncated: boolean;
+}
+
+export interface AssistantTurnIds {
+  conversationId: string;
+  userMessageId: string;
+  assistantMessageId: string;
+}
+
+export interface AssistantTurnResult extends AssistantTurnIds {
+  /** '' when the model completed with nothing visible — the caller may retry the turn. */
+  text: string;
+}
+
+export class AssistantUnavailableError extends Error {
+  constructor() {
+    super('O assistente v2 não está ativo para esta conta.');
+    this.name = 'AssistantUnavailableError';
+  }
+}
+
+const UNAVAILABLE_MESSAGE = 'O assistente de IA está temporariamente indisponível. Tenta novamente em instantes.';
+
+async function authHeaders(withJson: boolean): Promise<Record<string, string>> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error('Precisas de iniciar sessão para usar o assistente de IA.');
+  return { Authorization: `Bearer ${token}`, ...(withJson ? { 'Content-Type': 'application/json' } : {}) };
+}
+
+function toConversation(raw: any): AssistantConversation {
+  const messages = Array.isArray(raw?.messages) ? raw.messages : [];
+  return {
+    id: String(raw.id),
+    title: typeof raw.title === 'string' ? raw.title : '',
+    truncated: raw.truncated === true,
+    messages: messages
+      .filter((m: any) => (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string')
+      .map((m: any) => ({ id: String(m.id), role: m.role, content: m.content, createdAt: Number(m.createdAt) || 0 })),
+  };
+}
+
+async function errorFromResponse(response: Response): Promise<Error> {
+  const body = await response.json().catch(() => ({}));
+  if (response.status === 404) return new AssistantUnavailableError();
+  if (response.status === 429) {
+    const limit = parseLimitFromBody(body);
+    if (limit) return new AiLimitError(body.error || INSUFFICIENT_CREDITS_MESSAGE, limit);
+    return new Error(body.error || 'Limite de mensagens de IA atingido. Tenta novamente em instantes.');
+  }
+  if (response.status === 401) return new Error('Sessão inválida ou expirada. Inicia sessão novamente.');
+  return new Error(typeof body.error === 'string' && body.error ? body.error : UNAVAILABLE_MESSAGE);
+}
+
+/**
+ * The account's journey conversation of one kind. The first read on the server copies the
+ * conversation stored before v2 into it, so the page always shows the real history.
+ */
+export async function getJourneyConversation(
+  kind: JourneyAssistant,
+): Promise<{ available: false } | { available: true; conversation: AssistantConversation | null }> {
+  const response = await fetch(`/api/ai/conversation?kind=${encodeURIComponent(kind)}`, {
+    headers: await authHeaders(false),
+  });
+  if (response.status === 404) return { available: false };
+  if (!response.ok) throw await errorFromResponse(response);
+  const data = await response.json();
+  if (data?.status !== 'ok') throw new Error(UNAVAILABLE_MESSAGE);
+  return { available: true, conversation: data.conversation ? toConversation(data.conversation) : null };
+}
+
+export async function deleteAssistantConversation(id: string): Promise<void> {
+  const response = await fetch('/api/ai/conversation/delete', {
+    method: 'POST',
+    headers: await authHeaders(true),
+    body: JSON.stringify({ id }),
+  });
+  if (!response.ok && response.status !== 404) throw await errorFromResponse(response);
+}
+
+// Same stall rule as streamChat(): no byte for this long (the response itself included) means
+// the connection died. The server sends a keep-alive comment while the model is still working.
+let streamIdleTimeoutMs = 20_000;
+export function __setAssistantIdleTimeoutMsForTests(ms: number): void {
+  streamIdleTimeoutMs = ms;
+}
+
+export interface AssistantTurnOptions {
+  assistant: JourneyAssistant;
+  message: string;
+  language: string;
+  signal?: AbortSignal;
+  onToken: (token: string) => void;
+  /** The ids the server gives this exchange, before the first token. */
+  onStart?: (ids: AssistantTurnIds) => void;
+  /** The usage snapshot: once after the reservation, once more after settling. */
+  onUsage?: (usage: AiUsageStatus) => void;
+}
+
+export async function streamAssistantTurn(options: AssistantTurnOptions): Promise<AssistantTurnResult> {
+  const controller = new AbortController();
+  let stalledByUs = false;
+  if (options.signal) {
+    if (options.signal.aborted) controller.abort();
+    else options.signal.addEventListener('abort', () => controller.abort(), { once: true });
+  }
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  const armIdleTimer = () => {
+    if (idleTimer !== undefined) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => { stalledByUs = true; controller.abort(); }, streamIdleTimeoutMs);
+  };
+  armIdleTimer();
+
+  try {
+    const response = await fetch('/api/ai/turn', {
+      method: 'POST',
+      headers: await authHeaders(true),
+      signal: controller.signal,
+      body: JSON.stringify({
+        assistant: options.assistant,
+        message: options.message,
+        language: options.language,
+        // The model has no notion of "today"; the server appends this to the message it sees.
+        clientDateTime: new Date().toISOString(),
+        clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }),
+    });
+    if (!response.ok || !response.body) throw await errorFromResponse(response);
+
+    const reservedUsage = decodeUsageHeader(response);
+    if (reservedUsage) options.onUsage?.(reservedUsage);
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let ids: AssistantTurnIds | null = null;
+    let text = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      armIdleTimer();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const events = buffer.split('\n\n');
+      buffer = events.pop() ?? '';
+      for (const raw of events) {
+        const line = raw.trim();
+        if (!line.startsWith('data:')) continue;
+        let event: any;
+        try {
+          event = JSON.parse(line.slice(5).trim());
+        } catch {
+          continue;
+        }
+        if (event.type === 'start') {
+          ids = { conversationId: String(event.conversationId), userMessageId: String(event.userMessageId), assistantMessageId: String(event.assistantMessageId) };
+          options.onStart?.(ids);
+        } else if (event.type === 'delta' && typeof event.text === 'string') {
+          text += event.text;
+          options.onToken(event.text);
+        } else if (event.type === 'done') {
+          if (event.usage) options.onUsage?.(event.usage as AiUsageStatus);
+          if (!ids) throw new Error(UNAVAILABLE_MESSAGE);
+          return { ...ids, text };
+        } else if (event.type === 'error') {
+          if (event.code === 'empty' && ids) return { ...ids, text: '' };
+          throw new Error(typeof event.message === 'string' && event.message ? event.message : UNAVAILABLE_MESSAGE);
+        }
+      }
+    }
+    throw new Error('A resposta foi interrompida. Tenta novamente.');
+  } catch (error) {
+    if (stalledByUs) throw new Error('O assistente demorou demasiado tempo a responder.');
+    throw error;
+  } finally {
+    if (idleTimer !== undefined) clearTimeout(idleTimer);
+  }
+}

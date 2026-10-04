@@ -1,44 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { DatabaseSync } from 'node:sqlite';
 import { AiAssistant, AI_USER_HEADER } from './assistant';
+import { sqliteState } from './testSupport';
 
 const OWNER = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
-
-/**
- * A DurableObjectState backed by a real SQLite database (node:sqlite), so the SQL under test
- * is the SQL that runs in production — only the binding API is emulated.
- */
-function sqliteState() {
-  let db = new DatabaseSync(':memory:');
-  const storage = {
-    sql: {
-      exec(query: string, ...bindings: unknown[]) {
-        const statement = db.prepare(query);
-        const rows = statement.columns().length > 0
-          ? statement.all(...(bindings as never[]))
-          : (statement.run(...(bindings as never[])), []);
-        return { toArray: () => rows };
-      },
-    },
-    transactionSync<T>(closure: () => T): T {
-      db.exec('BEGIN');
-      try {
-        const result = closure();
-        db.exec('COMMIT');
-        return result;
-      } catch (error) {
-        db.exec('ROLLBACK');
-        throw error;
-      }
-    },
-    async deleteAll() {
-      db.close();
-      db = new DatabaseSync(':memory:');
-    },
-  };
-  return { storage } as unknown as DurableObjectState;
-}
 
 function setup() {
   let clock = 1_700_000_000_000;
@@ -209,4 +174,157 @@ describe('AiAssistant — one turn at a time per user', () => {
 it('answers 404 for an unknown internal operation', async () => {
   const { call } = setup();
   expect((await call('/drop-table')).status).toBe(404);
+});
+
+const TURN_A = '33333333-3333-4333-8333-333333333333';
+const TURN_B = '44444444-4444-4444-8444-444444444444';
+const MSG_USER = '55555555-5555-4555-8555-555555555555';
+const MSG_ASSISTANT = '66666666-6666-4666-8666-666666666666';
+
+function setupWithPost() {
+  const base = setup();
+  const post = (path: string, body: unknown) =>
+    base.assistant.fetch(new Request(`https://ai-assistant${path}`, {
+      method: 'POST',
+      headers: { [AI_USER_HEADER]: OWNER, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }));
+  return { ...base, post };
+}
+
+describe('AiAssistant — journey conversations and the one-time legacy import', () => {
+  it('asks for the import before showing a kind that has pre-v2 history, and not otherwise', async () => {
+    const { call } = setupWithPost();
+    expect(await (await call('/conversation/by-kind?kind=discovery&legacy=1')).json()).toEqual({ status: 'needs_import' });
+    expect(await (await call('/conversation/by-kind?kind=discovery')).json()).toEqual({ status: 'ok', conversation: null });
+    expect((await call('/conversation/by-kind?kind=../x')).status).toBe(400);
+  });
+
+  it('imports once, in order, keeping the original timestamps, and titles from the first user message', async () => {
+    const { post, call } = setupWithPost();
+    // Before the test clock (2023-11-14): a timestamp from the future is clamped to "now".
+    const messages = [
+      { role: 'assistant', content: 'Olá! Eu sou o Panfilo.ai', createdAt: '2023-11-01T10:00:00.000Z' },
+      { role: 'user', content: 'Quero trabalhar fora', createdAt: '2023-11-01T10:01:00.000Z' },
+      { role: 'system', content: 'ignored: not a chat role', createdAt: '2023-11-01T10:01:30.000Z' },
+      { role: 'assistant', content: 'Percebes como funciona? [YESNO_CHECK][/YESNO_CHECK]', createdAt: '2023-11-01T10:02:00.000Z' },
+    ];
+    const imported = await (await post('/conversation/import', { kind: 'discovery', messages })).json() as any;
+    expect(imported).toMatchObject({ imported: true, count: 3 });
+
+    const shown = await (await call('/conversation/by-kind?kind=discovery&legacy=1')).json() as any;
+    expect(shown.status).toBe('ok');
+    expect(shown.conversation.title).toBe('Quero trabalhar fora');
+    expect(shown.conversation.messages.map((m: any) => m.content)).toEqual([
+      'Olá! Eu sou o Panfilo.ai',
+      'Quero trabalhar fora',
+      'Percebes como funciona? [YESNO_CHECK][/YESNO_CHECK]',
+    ]);
+    expect(shown.conversation.messages[0].createdAt).toBe(Date.parse('2023-11-01T10:00:00.000Z'));
+
+    const again = await (await post('/conversation/import', { kind: 'discovery', messages })).json() as any;
+    expect(again).toEqual({ imported: false, conversationId: null, count: 0 });
+  });
+
+  it('marks an empty history as imported, and a reset never brings old messages back', async () => {
+    const { post, call } = setupWithPost();
+    await post('/conversation/import', { kind: 'discovery', messages: [] });
+    expect(await (await call('/conversation/by-kind?kind=discovery&legacy=1')).json()).toEqual({ status: 'ok', conversation: null });
+
+    const { post: post2, call: call2 } = setupWithPost();
+    const res = await (await post2('/conversation/import', { kind: 'discovery', messages: [{ role: 'user', content: 'old' }] })).json() as any;
+    await call2(`/conversation/delete?id=${res.conversationId}`, { method: 'POST' });
+    expect(await (await call2('/conversation/by-kind?kind=discovery&legacy=1')).json()).toEqual({ status: 'ok', conversation: null });
+    await post2('/conversation/import', { kind: 'discovery', messages: [{ role: 'user', content: 'old' }] });
+    expect(await (await call2('/conversation/by-kind?kind=discovery&legacy=1')).json()).toEqual({ status: 'ok', conversation: null });
+  });
+
+  it('never imports again after an erase that names the kind', async () => {
+    const { post, call } = setupWithPost();
+    await post('/conversation/import', { kind: 'discovery', messages: [{ role: 'user', content: 'antes' }] });
+    expect(await (await call('/erase?legacy=discovery', { method: 'POST' })).json()).toEqual({ erased: true });
+    expect(await (await call('/conversation/by-kind?kind=discovery&legacy=1')).json()).toEqual({ status: 'ok', conversation: null });
+    expect(await (await call('/export')).text()).not.toContain('antes');
+  });
+});
+
+describe('AiAssistant — turns (begin → finish | abort)', () => {
+  const begin = (post: (p: string, b: unknown) => Promise<Response>, turnId = TURN_A, extra: Record<string, unknown> = {}) =>
+    post('/turn/begin', { kind: 'discovery', turnId, opening: 'Olá! Conta-me tudo.', historyLimit: 200, ...extra });
+
+  it('waits for the legacy import before starting a turn', async () => {
+    const { post } = setupWithPost();
+    expect(await (await begin(post, TURN_A, { legacy: true })).json()).toEqual({ status: 'needs_import' });
+    // No lock was taken: another turn can start once the import is done.
+    await post('/conversation/import', { kind: 'discovery', messages: [] });
+    expect((await (await begin(post, TURN_B, { legacy: true })).json() as any).status).toBe('ok');
+  });
+
+  it('creates the conversation with the opening, and refuses a second turn while one runs', async () => {
+    const { post } = setupWithPost();
+    const first = await (await begin(post)).json() as any;
+    expect(first).toMatchObject({ status: 'ok', created: true });
+    expect(first.history).toEqual([{ role: 'assistant', content: 'Olá! Conta-me tudo.' }]);
+
+    const blocked = await begin(post, TURN_B);
+    expect(blocked.status).toBe(409);
+    expect((await blocked.json() as any).status).toBe('busy');
+  });
+
+  it('stores the question and the answer together, then frees the lock; a retried finish is harmless', async () => {
+    const { post, call } = setupWithPost();
+    const started = await (await begin(post)).json() as any;
+    const finish = {
+      turnId: TURN_A,
+      conversationId: started.conversationId,
+      user: { id: MSG_USER, content: 'Quero estudar em Portugal' },
+      assistant: { id: MSG_ASSISTANT, content: 'Ótimo! Que curso?', model: '@cf/zai-org/glm-4.7-flash', promptVersion: 'discovery@1', inputTokens: 900, outputTokens: 40, credits: 99 },
+    };
+    expect(await (await post('/turn/finish', finish)).json()).toEqual({ stored: true });
+    expect(await (await post('/turn/finish', finish)).json()).toEqual({ stored: true, duplicate: true });
+
+    const shown = await (await call('/conversation/by-kind?kind=discovery')).json() as any;
+    expect(shown.conversation.messages.map((m: any) => [m.id, m.role, m.content])).toEqual([
+      [expect.any(String), 'assistant', 'Olá! Conta-me tudo.'],
+      [MSG_USER, 'user', 'Quero estudar em Portugal'],
+      [MSG_ASSISTANT, 'assistant', 'Ótimo! Que curso?'],
+    ]);
+    expect(shown.conversation.title).toBe('Quero estudar em Portugal');
+
+    // The lock is free, and the next turn reads the whole exchange back.
+    const next = await (await begin(post, TURN_B)).json() as any;
+    expect(next.created).toBe(false);
+    expect(next.history.map((m: any) => m.content)).toEqual(['Olá! Conta-me tudo.', 'Quero estudar em Portugal', 'Ótimo! Que curso?']);
+  });
+
+  it('stores nothing when the chat was reset during the answer, and still frees the lock', async () => {
+    const { post, call } = setupWithPost();
+    const started = await (await begin(post)).json() as any;
+    await call(`/conversation/delete?id=${started.conversationId}`, { method: 'POST' });
+    const finished = await (await post('/turn/finish', {
+      turnId: TURN_A,
+      conversationId: started.conversationId,
+      user: { id: MSG_USER, content: 'pergunta' },
+      assistant: { id: MSG_ASSISTANT, content: 'resposta' },
+    })).json();
+    expect(finished).toEqual({ stored: false });
+    expect((await (await begin(post, TURN_B)).json() as any)).toMatchObject({ status: 'ok', created: true });
+  });
+
+  it('abort frees the lock without writing anything', async () => {
+    const { post, call } = setupWithPost();
+    await begin(post);
+    expect(await (await post('/turn/abort', { turnId: TURN_A })).json()).toEqual({ released: true });
+    const shown = await (await call('/conversation/by-kind?kind=discovery')).json() as any;
+    expect(shown.conversation.messages).toHaveLength(1);
+    expect((await (await begin(post, TURN_B)).json() as any).status).toBe('ok');
+  });
+
+  it('only accepts its turn operations as POST with a valid body', async () => {
+    const { call, post } = setupWithPost();
+    expect((await call('/turn/begin')).status).toBe(405);
+    expect((await post('/turn/begin', { kind: 'discovery', turnId: 'not-a-uuid' })).status).toBe(400);
+    expect((await post('/turn/finish', { turnId: TURN_A })).status).toBe(400);
+    expect((await post('/conversation/import', { kind: 'discovery', messages: 'nope' })).status).toBe(400);
+  });
 });

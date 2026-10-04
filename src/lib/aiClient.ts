@@ -1,22 +1,9 @@
 import { supabase } from './supabase';
 import { TEXT_LIMITS } from './textSecurity';
 import type { AiLimitType, AiUsageStatus } from './aiUsageClient';
-import type { Language } from './LanguageContext';
 
-const AI_LANGUAGE_NAMES: Record<Language, string> = {
-  en: 'English',
-  pt: 'Português',
-  fr: 'French',
-  es: 'Spanish',
-};
-
-// Human-readable language name for embedding in a Panfilo system prompt, from the
-// account's current app language. Centralized so every prompt stays in sync —
-// duplicated inline ternaries had drifted and silently dropped the 'es' branch,
-// falling Spanish-language accounts back to Português.
-export function getAiLanguageName(language: Language): string {
-  return AI_LANGUAGE_NAMES[language] || AI_LANGUAGE_NAMES.en;
-}
+// The map lives beside the Panfilo prompts, which the Worker shares.
+export { getAiLanguageName } from './panfiloDiscovery';
 
 export interface GenerateParams {
   model?: string;
@@ -65,7 +52,7 @@ export class AiLimitError extends Error {
   }
 }
 
-function parseLimitFromBody(body: any): AiLimitInfo | null {
+export function parseLimitFromBody(body: any): AiLimitInfo | null {
   const l = body?.limit;
   if (!l || typeof l !== 'object') return null;
   return {
@@ -84,7 +71,7 @@ function parseLimitFromBody(body: any): AiLimitInfo | null {
 // The streaming /api/chat route can't carry a JSON body, so the usage snapshot rides along as a
 // base64(encodeURIComponent(JSON)) response header instead (mirrors worker/index.ts's
 // encodeUsageStatusHeader). Malformed/missing header just means no banner update this turn.
-function decodeUsageHeader(response: Response): AiUsageStatus | null {
+export function decodeUsageHeader(response: Response): AiUsageStatus | null {
   const raw = response.headers.get('X-AI-Usage-Status');
   if (!raw) return null;
   try {

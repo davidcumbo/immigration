@@ -13,12 +13,24 @@ export const AI_LIMITS = Object.freeze({
   messageMaxChars: 32_000,
   /** How long a turn may hold the per-user lock before it is considered abandoned. */
   turnLockMaxMs: 5 * 60_000,
+  /** Messages a turn reads back as context; the Worker trims further to the model budget. */
+  turnHistoryMax: 50,
+  /** Legacy messages copied into a conversation the first time v2 opens it. */
+  importMessagesMax: 300,
+  /** A request body the Worker builds for the object (never a client body passed through). */
+  objectBodyMaxChars: 2_000_000,
 });
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const KIND_RE = /^[a-z0-9_]{1,32}$/;
 
 export function isUuid(value: unknown): value is string {
   return typeof value === "string" && UUID_RE.test(value);
+}
+
+/** A conversation kind as stored ("general", "discovery", …): lowercase, digits, underscore. */
+export function isConversationKind(value: unknown): value is string {
+  return typeof value === "string" && KIND_RE.test(value);
 }
 
 /** A display title: control/bidi characters removed, single-line, bounded. */

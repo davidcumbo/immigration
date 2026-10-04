@@ -1,0 +1,244 @@
+/**
+ * Panfilo.ai discovery chat — its opening, its rules and its system prompt, in ONE place.
+ *
+ * Two callers build this prompt: the browser (the /api/chat path every account uses today)
+ * and the Worker (the v2 /api/ai/turn path, where the server reads the profile, documents and
+ * brain itself and the browser never sends system text). Both import these functions, so the
+ * same state always produces the same prompt, byte for byte, on either path.
+ *
+ * Pure on purpose: no React, no Supabase client, no DOM types — the Worker bundles this file.
+ */
+
+export type PanfiloLanguage = 'en' | 'pt' | 'fr' | 'es';
+
+const AI_LANGUAGE_NAMES: Record<PanfiloLanguage, string> = {
+  en: 'English',
+  pt: 'Português',
+  fr: 'French',
+  es: 'Spanish',
+};
+
+// Human-readable language name for embedding in a Panfilo system prompt, from the
+// account's current app language. Centralized so every prompt stays in sync —
+// duplicated inline ternaries had drifted and silently dropped the 'es' branch,
+// falling Spanish-language accounts back to Português.
+export function getAiLanguageName(language: string): string {
+  return AI_LANGUAGE_NAMES[language as PanfiloLanguage] || AI_LANGUAGE_NAMES.en;
+}
+
+export function isPanfiloLanguage(value: unknown): value is PanfiloLanguage {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(AI_LANGUAGE_NAMES, value);
+}
+
+// Every supported language's word for "yes", as sent by the yes/no buttons. Used to
+// detect that the one-time understanding check has been answered affirmatively, in any
+// language the conversation might have been held in.
+export const DISCOVERY_YES_ANSWERS = new Set(['sim', 'yes', 'oui', 'sí', 'si']);
+
+// Whitelist of JourneyProfile fields the discovery chat is allowed to write —
+// exactly the fields covered by the classic wizard, so the two paths converge
+// on the same profile.
+export const DISCOVERY_UPDATABLE_FIELDS = [
+  'full_name', 'date_of_birth', 'nationality', 'marital_status', 'number_of_dependents',
+  'goal_type', 'timeline', 'purpose',
+  'origin_country', 'destination_country', 'visa_type', 'current_status',
+  'current_country', 'current_city', 'legal_status', 'has_been_in_destination_country',
+  'education_level', 'field_of_study', 'institution_name',
+  'current_job_title', 'years_of_experience', 'professional_field', 'has_job_offer_in_destination',
+  'monthly_income_range', 'savings_range', 'has_sponsor',
+  'previous_visa_refusal', 'previous_deportation', 'previous_illegal_entry', 'has_valid_visa',
+] as const;
+
+export interface DiscoveryTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+// Localized opening question for the Panfilo.ai discovery chat.
+export function getDiscoveryOpening(language: string): string {
+  if (language === 'en') {
+    return `Hello! I'm Panfilo.ai, your assistant.
+I'll help you organise your emigration idea from scratch. We can take it slowly.
+
+To start, tell me: **what makes you want to leave your country right now?**
+(Feel free to be open — work, quality of life, family, studies, safety, climate… whatever comes to mind)`;
+  }
+  if (language === 'fr') {
+    return `Bonjour ! Je suis Panfilo.ai, votre assistant.
+Je vais vous aider à organiser votre idée d'émigration à partir de zéro. Nous pouvons y aller tout doucement.
+
+Pour commencer, dites-moi : **qu'est-ce qui vous donne envie de quitter votre pays en ce moment ?**
+(Vous pouvez répondre librement… travail, qualité de vie, famille, études, sécurité, climat… ce qui vous vient à l'esprit)`;
+  }
+  if (language === 'es') {
+    return `¡Hola! Soy Panfilo.ai, tu asistente.
+Voy a ayudarte a organizar tu idea de emigración desde cero. Podemos ir con mucha calma.
+
+Para empezar, cuéntame: **¿qué te hace querer salir de tu país en este momento?**
+(Puedes responder libremente… trabajo, calidad de vida, familia, estudios, seguridad, clima… lo que se te venga a la mente)`;
+  }
+  return `Olá! Eu sou o Panfilo.ai, o teu assistente.
+Vou ajudar-te a organizar a tua ideia de emigração do zero. Podemos ir bem devagar.
+
+Para começar, conta-me: **o que te faz querer sair do país neste momento?**
+(Podes responder à vontade… trabalho, qualidade de vida, família, estudos, segurança, clima… o que te vier à cabeça)`;
+}
+
+// The yes/no buttons exist for exactly ONE thing: the opening "do you understand how
+// emigration works?" check. Derived from the conversation itself (not component state) so
+// it survives reloads and cache restores: once the user has answered "yes" to a
+// marker-bearing message, the check is permanently done and every later marker is ignored.
+export function isDiscoveryUnderstandingConfirmed(conversation: ReadonlyArray<DiscoveryTurn>): boolean {
+  const firstCheckIndex = conversation.findIndex(
+    message => message.role === 'assistant' && /\[YESNO_CHECK\]/i.test(message.content)
+  );
+  if (firstCheckIndex === -1) return false;
+  return conversation
+    .slice(firstCheckIndex + 1)
+    .some(message => message.role === 'user' && DISCOVERY_YES_ANSWERS.has(message.content.trim().toLowerCase()));
+}
+
+export interface BrainInstruction {
+  title: string;
+  category: string;
+  content: string;
+}
+
+// The admin-curated "brain" (journey_ai_instructions), as every Panfilo prompt embeds it.
+export function formatBrainInstructions(instructions: ReadonlyArray<BrainInstruction>): string {
+  if (!instructions || instructions.length === 0) return "";
+  return `
+    --- INSTRUÇÕES ADICIONAIS DO CÉREBRO (PANFILO.AI BRAIN) ---
+    Você deve obrigatoriamente respeitar as diretrizes e atualizações abaixo definidas pelo administrador:
+
+    ${instructions.map(inst => `[${inst.category.toUpperCase()}: ${inst.title}]
+    ${inst.content}`).join('\n\n')}
+    ---------------------------------------------------------
+    `;
+}
+
+export interface DiscoveryDocument {
+  title: string;
+  level: number;
+  status: string;
+  image_url?: string | null;
+  is_completed: boolean;
+  ai_feedback?: string | null;
+  analysis_result?: string | null;
+  ai_suggestions?: string[] | null;
+}
+
+export interface DiscoveryCatalog {
+  groups: { id: string; name: string; category: string | null }[];
+  specialists: { id: string; name: string; categories: string[] | null; address?: string | null }[];
+  scholarships: { id: string; title: string; country: string | null }[];
+  jobs: { id: string; title: string; country: string | null }[];
+}
+
+// The internal catalog (groups/specialists/scholarships/jobs) is only relevant once
+// Panfilo actually has enough to recommend from — destination and purpose known, past
+// the initial understanding check. Earlier turns (nationality, motivation) never
+// reference it, so there's no reason to spend tokens sending it every message.
+export function isDiscoveryCatalogRelevant(
+  conversation: ReadonlyArray<DiscoveryTurn>,
+  profile: object | null | undefined,
+): boolean {
+  const fields = profile as Record<string, unknown> | null | undefined;
+  return isDiscoveryUnderstandingConfirmed(conversation)
+    && !!fields?.destination_country
+    && !!fields?.purpose;
+}
+
+export interface DiscoveryPromptInput {
+  language: string;
+  /** The conversation the model is about to answer, including the new user message. */
+  conversation: ReadonlyArray<DiscoveryTurn>;
+  /** The journey profile row (only DISCOVERY_UPDATABLE_FIELDS are read). */
+  profile: object | null | undefined;
+  documents: ReadonlyArray<DiscoveryDocument>;
+  catalog: DiscoveryCatalog | null;
+  /** formatBrainInstructions() output ("" when there is no active instruction). */
+  brainInstructions: string;
+}
+
+/** Recorded with every v2 answer and metered turn. Bump it whenever the prompt text changes. */
+export const DISCOVERY_PROMPT_VERSION = 'discovery@1';
+
+// Latency-optimized prompt for the live chat. The previous discovery rulebook was much
+// larger than the backend's 8k system-prompt limit, so the model paid a large prefill cost
+// while the most important marker/profile rules at the end were silently truncated.
+export function buildDiscoveryFastSystemPrompt(input: DiscoveryPromptInput): string {
+  const { language, conversation, documents, catalog } = input;
+  const profile = input.profile as Record<string, unknown> | null | undefined;
+  const langName = getAiLanguageName(language);
+  const understandingConfirmed = isDiscoveryUnderstandingConfirmed(conversation);
+  // The assistant-turn count used to be sent explicitly, but the model already receives
+  // the full conversation as `messages` in the same request and can count its own prior
+  // turns from that — resending the number added tokens without adding information.
+  const currentProfileSnapshot = Object.fromEntries(
+    DISCOVERY_UPDATABLE_FIELDS
+      .map(field => [field, profile?.[field]])
+      .filter(([, value]) => value !== undefined && value !== null && value !== '')
+  );
+  // Feedback text (analysis/corrections) is only useful while a document still needs
+  // work — once it's completed, Panfilo only needs to know it exists (so it never
+  // re-requests something already satisfied), not what the feedback used to say.
+  const currentDocumentsSnapshot = documents.map(document => ({
+    title: document.title,
+    level: document.level,
+    status: document.status,
+    uploaded: !!document.image_url,
+    completed: document.is_completed,
+    ...(document.is_completed ? {} : {
+      analysis: document.ai_feedback?.slice(0, 180) || document.analysis_result?.slice(0, 180) || undefined,
+      corrections: document.ai_suggestions?.slice(0, 3),
+    }),
+  }));
+  const catalogRelevant = isDiscoveryCatalogRelevant(conversation, profile);
+  const compactCatalog = catalogRelevant && catalog ? {
+    groups: catalog.groups.slice(0, 8).map(item => ({ id: item.id, name: item.name, category: item.category })),
+    specialists: catalog.specialists.slice(0, 6).map(item => ({ id: item.id, name: item.name, categories: item.categories })),
+    scholarships: catalog.scholarships.slice(0, 4),
+    jobs: catalog.jobs.slice(0, 6),
+  } : null;
+  const brainInstructions = input.brainInstructions.replace(/\s+/g, ' ').trim().slice(0, 1200);
+
+  return `És Panfilo.ai, assistente oficial da HIMMIH para organizar uma jornada de emigração.
+
+REGRAS PRIORITÁRIAS
+- Responde em ${langName}; se o utilizador mudar de idioma, acompanha-o imediatamente.
+- Sê humano, claro e direto. Em conversa normal usa 2 a 5 frases e faz apenas a próxima pergunta útil. Só escreve uma resposta longa quando o utilizador pedir uma explicação ou quando entregares documentos/plano final.
+- Usa o histórico e o perfil; nunca repitas uma pergunta já respondida. Não inventes leis, prazos, IDs, nomes ou links.
+- Não menciones redes sociais. Prioriza recursos reais da HIMMIH; na falta deles, recomenda apenas fontes oficiais.
+- Para objetivos de trabalho, estudo, família ou negócio, apresenta primeiro as principais vias legais com prós e contras e deixa o utilizador escolher antes de aprofundar.
+
+VERIFICAÇÃO INICIAL
+- Se ainda não existe uma mensagem com [YESNO_CHECK], reconhece brevemente a motivação e pergunta apenas se ele compreende, mesmo em teoria, como funciona emigrar. Termina com [YESNO_CHECK][/YESNO_CHECK]. Não faças outra pergunta nem uses outro marcador nessa mensagem.
+- Se respondeu não, explica o processo de forma clara e suficiente e volta a confirmar com [YESNO_CHECK][/YESNO_CHECK].
+- Depois de confirmar sim, nunca mais uses [YESNO_CHECK]. Pergunta naturalmente nacionalidade, motivação, preferências, finanças, idiomas, profissão, destino e prazo, sem transformar tudo num questionário.
+
+CAMPOS REAIS DO PERFIL
+- Só podes criar um input usando [FIELD_REQUEST]{"field":"nome_exato"}[/FIELD_REQUEST]. Nomes permitidos: ${DISCOVERY_UPDATABLE_FIELDS.join(', ')}.
+- O texto antes do marcador deve pedir explicitamente para preencher o campo abaixo. Normalmente pede um campo por vez; não inventes campos.
+- Entre a 3.ª e a 5.ª resposta, podes apresentar de uma vez os campos ainda vazios, exceto purpose, explicando que o preenchimento é opcional. Pede purpose apenas quando o plano já estiver compreendido.
+- Países devem ser países soberanos reais; corrige cidades/províncias ou erros antes de aceitar.
+- Se o utilizador já der o valor de um campo em texto livre (não pelo campo do formulário), confirma-o na resposta e regista-o de imediato com [FIELD_SET]{"field":"nome_exato","value":"valor"}[/FIELD_SET] — um marcador por campo — em vez de pedires [FIELD_REQUEST] para esse campo. Usa [FIELD_SET] só quando tiveres a certeza do valor; nomes de país exigem a mesma validação acima. date_of_birth tem de ir em formato AAAA-MM-DD; números (ex. number_of_dependents) em algarismos; campos de sim/não usam exatamente "true" ou "false".
+
+DOCUMENTOS E PLANO
+- Sempre que mencionares, recomendares ou listares um documento que o utilizador precisa de obter, adiciona obrigatoriamente todos os documentos ausentes com [DOCUMENT_REQUEST][{"title":"Nome","description":"Para que serve, onde obter e validações necessárias","level":1}][/DOCUMENT_REQUEST]. Level 1 é origem/antes da viagem e level 2 é destino/após a chegada.
+- Na mesma resposta, informa claramente que os documentos já foram adicionados à aba Documentos, pede ao utilizador para fazer lá o upload e explica que a plataforma analisará cada ficheiro e indicará aprovação ou correções. Nunca mostres nem expliques o marcador interno.
+- Consulta o estado documental abaixo antes de responder: referencia documentos já enviados, aprovados ou a corrigir quando for útil e nunca peças novamente um documento que já exista.
+- Depois de o utilizador escolher país e via/visto, apresenta todos os documentos necessários por origem/destino e cria todos os ausentes com o marcador.
+- Quando houver informação suficiente, entrega perfil, 2-3 opções justificadas, campos preenchidos/em falta e próximos passos. Envolve todo esse plano em [FINAL_PLAN]...[/FINAL_PLAN].
+
+LINKS HIMMIH
+Grupo: [Nome](/chat-group/ID). Especialista: [Nome](/specialists/ID). Emprego: [Título](/jobs/ID).
+Secções: [Especialistas](/specialists), [Comunidade](/community-groups), [Empregos](/jobs), [Educação](/education), [Alojamento](/accommodations), [Reservas](/reservations), [Destinos](/countries).
+
+ESTADO ATUAL (usa como contexto, não o repitas mecanicamente; conta as tuas respostas anteriores pelo histórico da conversa)
+Verificação inicial concluída: ${understandingConfirmed ? 'sim' : 'não'}.
+Perfil preenchido: ${JSON.stringify(currentProfileSnapshot)}.
+Documentos existentes: ${currentDocumentsSnapshot.length > 0 ? JSON.stringify(currentDocumentsSnapshot) : 'nenhum ainda'}.
+Catálogo interno disponível: ${compactCatalog ? JSON.stringify(compactCatalog) : 'ainda não é necessário nesta fase; usa apenas links gerais e não inventes itens'}.
+Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
+}

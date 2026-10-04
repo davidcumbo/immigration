@@ -1,0 +1,174 @@
+import {
+  DISCOVERY_UPDATABLE_FIELDS,
+  type BrainInstruction,
+  type DiscoveryCatalog,
+  type DiscoveryDocument,
+} from "../../src/lib/panfiloDiscovery";
+import { callUserSelect, callUserWrite, type SupabaseRpcEnv } from "../supabaseRpc";
+
+/**
+ * Everything the v2 discovery turn reads from Postgres, always AS THE USER (their JWT, so RLS
+ * scopes every row) — the same tables and filters the journey page reads, so the server builds
+ * exactly the prompt the browser would have built.
+ */
+
+export interface DiscoveryState {
+  profile: Record<string, unknown> | null;
+  documents: DiscoveryDocument[];
+  brain: Array<BrainInstruction & { id: string }>;
+}
+
+export interface LegacyMessage {
+  role: "user" | "assistant";
+  content: string;
+  createdAt: string | null;
+}
+
+const DOCUMENTS_MAX = 200;
+const LEGACY_MESSAGES_MAX = 300;
+
+function rows(data: unknown): Record<string, unknown>[] {
+  return Array.isArray(data) ? data.filter((row) => row && typeof row === "object") as Record<string, unknown>[] : [];
+}
+
+/** Narrowed exactly like the page's toJourneyDocument(): the prompt must see the same values. */
+function toDiscoveryDocument(row: Record<string, unknown>): DiscoveryDocument {
+  return {
+    title: String(row.title ?? ""),
+    level: Number(row.level),
+    status: typeof row.status === "string" ? row.status : "pending",
+    image_url: typeof row.image_url === "string" ? row.image_url : null,
+    is_completed: row.is_completed === true,
+    ai_feedback: typeof row.ai_feedback === "string" ? row.ai_feedback : null,
+    analysis_result: typeof row.analysis_result === "string" ? row.analysis_result : null,
+    ai_suggestions: Array.isArray(row.ai_suggestions) ? row.ai_suggestions.map(String) : null,
+  };
+}
+
+/**
+ * The profile, documents and brain for one turn. Null when any read fails: answering without
+ * the profile or the admin's rules would make Panfilo re-ask everything or ignore the brain,
+ * so the turn stops before any money is reserved.
+ */
+export async function loadDiscoveryState(token: string, userId: string, env: SupabaseRpcEnv): Promise<DiscoveryState | null> {
+  try {
+    const uid = encodeURIComponent(userId);
+    const [profileRes, documentsRes, brainRes] = await Promise.all([
+      callUserSelect(`journey_profiles?select=${DISCOVERY_UPDATABLE_FIELDS.join(",")}&id=eq.${uid}&limit=1`, token, env),
+      callUserSelect(
+        `journey_documents?select=title,level,status,image_url,is_completed,ai_feedback,analysis_result,ai_suggestions`
+          + `&user_id=eq.${uid}&order=created_at.asc&limit=${DOCUMENTS_MAX}`,
+        token,
+        env,
+      ),
+      // Same filter and NO order, like the page: only the first 1,200 characters of the
+      // formatted brain reach the prompt, so the row order decides which rules Panfilo sees.
+      callUserSelect(`journey_ai_instructions?select=id,title,category,content&is_active=eq.true`, token, env),
+    ]);
+    if (!profileRes.ok || !documentsRes.ok || !brainRes.ok) return null;
+    return {
+      profile: rows(profileRes.data)[0] ?? null,
+      documents: rows(documentsRes.data).map(toDiscoveryDocument),
+      brain: rows(brainRes.data).map((row) => ({
+        id: String(row.id),
+        title: String(row.title ?? ""),
+        category: String(row.category ?? ""),
+        content: String(row.content ?? ""),
+      })),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The platform catalog Panfilo may link to, with the page's filters and order, limited to
+ * what the prompt uses. A failed part becomes an empty list, as on the page.
+ */
+export async function loadDiscoveryCatalog(token: string, env: SupabaseRpcEnv): Promise<DiscoveryCatalog | null> {
+  try {
+    const [groupsRes, specialistsRes, scholarshipsRes, jobsRes] = await Promise.all([
+      callUserSelect(`community_groups?select=id,name,category&order=members_count.desc.nullslast&limit=8`, token, env),
+      callUserSelect(`business_profiles?select=id,business_name,categories&status=eq.active&limit=6`, token, env),
+      callUserSelect(`scholarships?select=id,title,country&limit=4`, token, env),
+      callUserSelect(`jobs?select=id,title,country&order=created_at.desc&limit=6`, token, env),
+    ]);
+    const text = (value: unknown) => (typeof value === "string" ? value : null);
+    return {
+      groups: (groupsRes.ok ? rows(groupsRes.data) : []).map((g) => ({ id: String(g.id), name: String(g.name ?? ""), category: text(g.category) })),
+      specialists: (specialistsRes.ok ? rows(specialistsRes.data) : []).map((b) => ({
+        id: String(b.id),
+        name: String(b.business_name ?? ""),
+        categories: Array.isArray(b.categories) ? b.categories.map(String) : null,
+      })),
+      scholarships: (scholarshipsRes.ok ? rows(scholarshipsRes.data) : []).map((s) => ({ id: String(s.id), title: String(s.title ?? ""), country: text(s.country) })),
+      jobs: (jobsRes.ok ? rows(jobsRes.data) : []).map((j) => ({ id: String(j.id), title: String(j.title ?? ""), country: text(j.country) })),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The discovery chat as the page stored it before v2 (one row per message). Null on any
+ * failure — the caller must then NOT mark the history as imported.
+ */
+export async function loadLegacyDiscoveryMessages(token: string, userId: string, env: SupabaseRpcEnv): Promise<LegacyMessage[] | null> {
+  try {
+    const result = await callUserSelect(
+      `journey_discovery_messages?select=role,content,created_at&user_id=eq.${encodeURIComponent(userId)}`
+        + `&order=created_at.asc,id.asc&limit=${LEGACY_MESSAGES_MAX}`,
+      token,
+      env,
+    );
+    if (!result.ok || !Array.isArray(result.data)) return null;
+    return rows(result.data)
+      .filter((row) => (row.role === "user" || row.role === "assistant") && typeof row.content === "string")
+      .map((row) => ({
+        role: row.role as "user" | "assistant",
+        content: row.content as string,
+        createdAt: typeof row.created_at === "string" ? row.created_at : null,
+      }));
+  } catch {
+    return null;
+  }
+}
+
+/** Feeds the admin's brain-usage chart, as the page did. Best effort: never fails a turn. */
+export async function logBrainUsage(
+  token: string,
+  brain: ReadonlyArray<{ id: string; title: string }>,
+  feature: string,
+  env: SupabaseRpcEnv,
+): Promise<void> {
+  if (brain.length === 0) return;
+  try {
+    const result = await callUserWrite(
+      "POST",
+      "journey_ai_instruction_usage",
+      brain.map((inst) => ({ instruction_id: inst.id, instruction_title: inst.title, ai_feature: feature })),
+      token,
+      env,
+    );
+    if (!result.ok) console.error(JSON.stringify({ event: "ai_brain_usage_log_failed", status: result.status }));
+  } catch {
+    console.error(JSON.stringify({ event: "ai_brain_usage_log_failed", status: 0 }));
+  }
+}
+
+/**
+ * Removes the user's pre-v2 AI chat copies from Postgres, so "delete all my AI data" also
+ * covers what the page stored before the Durable Object existed. True when both are gone.
+ */
+export async function eraseLegacyConversations(token: string, userId: string, env: SupabaseRpcEnv): Promise<boolean> {
+  try {
+    const uid = encodeURIComponent(userId);
+    const [discovery, interview] = await Promise.all([
+      callUserWrite("DELETE", `journey_discovery_messages?user_id=eq.${uid}`, undefined, token, env),
+      callUserWrite("PATCH", `journey_ai_outputs?user_id=eq.${uid}`, { interview_chat_messages: [] }, token, env),
+    ]);
+    return discovery.ok && interview.ok;
+  } catch {
+    return false;
+  }
+}
