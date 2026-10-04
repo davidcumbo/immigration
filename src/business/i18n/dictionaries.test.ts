@@ -1,0 +1,80 @@
+/**
+ * The four Business dictionaries must stay interchangeable, and every key the code asks for must
+ * exist — `t()` returns the raw key for anything missing, which would ship "members.title" on screen.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import en from './en';
+import es from './es';
+import fr from './fr';
+import pt from './pt';
+import { BUSINESS_NAV } from '../nav';
+import { INVITABLE_ROLES, ORG_ROLES, ORG_TYPES } from '../types';
+
+const DICTIONARIES = { en, pt, es, fr } as const;
+const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+const ROOT = path.join(process.cwd(), 'src/business');
+
+function sources(dir: string): string[] {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return entry.name === 'i18n' ? [] : sources(full);
+    return /\.tsx?$/.test(entry.name) && !entry.name.endsWith('.test.ts') ? [full] : [];
+  });
+}
+
+describe('Business dictionaries', () => {
+  const reference = Object.keys(en).sort();
+
+  it.each(Object.entries(DICTIONARIES))('%s holds exactly the English keys', (_, dictionary) => {
+    expect(Object.keys(dictionary).sort()).toEqual(reference);
+  });
+
+  it.each(Object.entries(DICTIONARIES))('%s has no empty strings', (_, dictionary) => {
+    expect(Object.entries(dictionary).filter(([, value]) => !value.trim()).map(([key]) => key)).toEqual([]);
+  });
+
+  it.each(Object.entries(DICTIONARIES))('%s keeps every {placeholder} of the English string', (_, dictionary) => {
+    expect(reference.filter((key) => placeholders(dictionary[key]).join() !== placeholders(en[key]).join())).toEqual([]);
+  });
+
+  it('defines every literal key used in the code', () => {
+    const used = new Set<string>();
+    for (const file of sources(ROOT)) {
+      const code = fs.readFileSync(file, 'utf8');
+      for (const match of code.matchAll(/\bt\(\s*'([^']+)'/g)) used.add(match[1]);
+      for (const match of code.matchAll(/'(form\.error\.[A-Za-z]+)'/g)) used.add(match[1]);
+    }
+    for (const item of BUSINESS_NAV) used.add(item.label);
+    expect([...used].filter((key) => !(key in en)).sort()).toEqual([]);
+  });
+
+  it('defines every key built from a value', () => {
+    const built = [
+      ...ORG_ROLES.map((r) => `role.${r}`), ...ORG_ROLES.map((r) => `roleHint.${r}`), ...INVITABLE_ROLES.map((r) => `roleHint.${r}`),
+      ...ORG_TYPES.map((type) => `orgType.${type}`),
+      ...['UNVERIFIED', 'PENDING', 'VERIFIED', 'REJECTED'].map((s) => `verification.${s}`),
+      'orgStatus.suspended', 'orgStatus.closed',
+      ...['organizations', 'team', 'talent', 'partners'].flatMap((k) => [`landing.feature.${k}.title`, `landing.feature.${k}.body`]),
+      ...['identity', 'verified', 'private'].flatMap((k) => [`landing.principle.${k}.title`, `landing.principle.${k}.body`]),
+      ...['verify', 'invite', 'page'].flatMap((k) => [`overview.step.${k}.title`, `overview.step.${k}.body`]),
+      ...['talent', 'partners', 'ads'].flatMap((k) => [`product.${k}.title`, `product.${k}.body`, `product.${k}.soon`]),
+    ];
+    expect(built.filter((key) => !(key in en))).toEqual([]);
+  });
+
+  it('labels every audit action the database writes', () => {
+    const sql = fs.readdirSync(path.join(process.cwd(), 'supabase/migrations'))
+      .filter((name) => name.includes('_himmih_business_'))
+      .map((name) => fs.readFileSync(path.join(process.cwd(), 'supabase/migrations', name), 'utf8')).join('\n');
+    // The action argument of every business_audit(...) call: the text up to its organization id.
+    const actions = new Set<string>();
+    for (const call of sql.matchAll(/business_audit\(([\s\S]*?),\s*(?:p_|v_|null)/g)) {
+      for (const code of call[1].matchAll(/'([a-z_]+\.[a-z_.]+)'/g)) actions.add(code[1]);
+    }
+    expect(actions.size).toBeGreaterThan(10);
+    for (const staffOnly of ['staff.queue_viewed', 'setting.updated']) actions.delete(staffOnly);
+    expect([...actions].filter((code) => !(`audit.action.${code}` in en)).sort()).toEqual([]);
+  });
+});

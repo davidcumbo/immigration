@@ -90,6 +90,7 @@ const WalletPage = lazy(() => import('./pages/WalletPage').then(m => ({ default:
 // HIMMIH Ads sign-in handoff: the signed-in user confirms, then a one-time code (never the
 // HIMMIH session) is sent to ads.immitrip.com. Renders its own signed-out state.
 const AdsHandoffPage = lazy(() => import('./pages/AdsHandoffPage').then(m => ({ default: m.AdsHandoffPage })));
+const BusinessHandoffPage = lazy(() => import('./pages/BusinessHandoffPage').then(m => ({ default: m.BusinessHandoffPage })));
 const RelationshipsPage = lazy(() => import('./pages/RelationshipsPage').then(m => ({ default: m.RelationshipsPage })));
 const PinsPage = lazy(() => import('./pages/PinsPage').then(m => ({ default: m.PinsPage })));
 const PinCameraView = lazy(() => import('./components/spatial/PinCameraView').then(m => ({ default: m.PinCameraView })));
@@ -697,6 +698,7 @@ function AppContent() {
               <Route path="/employee" element={session ? <EmployeeDashboardPage /> : <Navigate to="/auth" replace />} />
               <Route path="/credits" element={session ? <CreditsPage /> : <Navigate to="/auth" replace />} />
               <Route path="/ads-sso" element={<AdsHandoffPage />} />
+              <Route path="/business-sso" element={<BusinessHandoffPage />} />
               <Route path="/terms" element={<TermsPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/cookies" element={<CookiePage />} />

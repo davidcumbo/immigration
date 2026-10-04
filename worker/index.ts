@@ -77,6 +77,7 @@ import { isPanfiloLanguage } from '../src/lib/panfiloDiscovery';
 import { callUserRpc } from './supabaseRpc';
 import { botDefenseResponse } from './botDefense';
 import { adsServiceRpc, handleAdsRequest, handleAdsStripeEvent, type AdsDeps } from './ads/api';
+import { handleBusinessRequest } from './business/api';
 import { loadReferenceGeo } from './cache/referenceGeo';
 import { loadHomeSidebar } from './cache/homeSidebar';
 import { loadFeedPage, type FeedPagePayload } from './cache/feed';
@@ -5249,6 +5250,14 @@ export default {
       // handoff start. See worker/ads/hosts.ts for why the host comes only from request.url.
       const adsResponse = await handleAdsRequest(request, url, env, adsDeps(env));
       if (adsResponse) return adsResponse;
+
+      // --- HIMMIH Business (business.immitrip.com) ------------------------------
+      // Same host isolation, right after Ads: on the Business host only /api/biz/*, public GET
+      // data and /media reach the backend; elsewhere /api/biz/* is limited to the SSO handoff
+      // start. (/api/business/suggestions is an unrelated, older HIMMIH route and stays social.)
+      // Same reviewed helpers as Ads (see worker/business/api.ts).
+      const businessResponse = await handleBusinessRequest(request, url, env, adsDeps(env));
+      if (businessResponse) return businessResponse;
 
       // --- Shorts ---------------------------------------------------------------
       if (pathname === "/api/shorts/upload/init" && request.method === "POST") {

@@ -1,0 +1,347 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import worker from '../index';
+import { BUSINESS_RPC_ALLOWLIST, handleBusinessRequest, mapBusinessRpcError, type BusinessDeps, type BusinessEnv } from './api';
+import { handleAdsRequest, type AdsDeps, type AdsEnv } from '../ads/api';
+import { businessCallbackUrl, surfaceForUrl } from '../ads/hosts';
+import { BUSINESS_SESSION_COOKIE, businessSessionCodec as codec } from './session';
+import { adsSessionCodec } from '../ads/session';
+import { pkceChallenge } from '../sso/core';
+
+const SECRET = 'business-test-signing-secret-0123456789';
+const USER = '11111111-1111-4111-8111-111111111111';
+const ORG = '33333333-3333-4333-8333-333333333333';
+const BUSINESS = 'https://business.immitrip.com';
+const ADS = 'https://ads.immitrip.com';
+const SOCIAL = 'https://immitrip.com';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+function makeEnv(overrides: Partial<BusinessEnv> = {}): BusinessEnv {
+  return {
+    SUPABASE_URL: 'https://db.test',
+    SUPABASE_ANON_KEY: 'anon-key',
+    SUPABASE_SERVICE_ROLE_KEY: 'service-key',
+    SIGNING_SECRET: SECRET,
+    ...overrides,
+  };
+}
+
+function makeDeps(overrides: Partial<BusinessDeps> = {}): BusinessDeps & { limits: string[] } {
+  const limits: string[] = [];
+  return {
+    securityHeaders: { 'X-Content-Type-Options': 'nosniff' },
+    getUserId: async (token) => (token === 'biz-access' || token === 'biz-access-2' || token === 'social-token' ? USER : null),
+    getBearerToken: (request) => {
+      const auth = request.headers.get('Authorization') || '';
+      return auth.startsWith('Bearer ') ? auth.slice(7) : null;
+    },
+    allowRateLimit: async (key, kind) => { limits.push(`${kind}:${key}`); return true; },
+    readBoundedJson: async (request) => JSON.parse(await request.text()),
+    limits,
+    ...overrides,
+  };
+}
+
+async function sessionCookieHeader(exp = Math.floor(Date.now() / 1000) + 3600) {
+  const session = codec.create(USER, 'biz-access', 'biz-refresh', exp);
+  return { session, cookie: `${BUSINESS_SESSION_COOKIE}=${await codec.seal(session, SECRET)}`, csrf: await codec.csrfTokenFor(session, SECRET) };
+}
+
+function rpcRequest(name: string, body: unknown, headers: Record<string, string>, origin = BUSINESS) {
+  return new Request(`${origin}/api/biz/rpc/${name}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: origin, 'Sec-Fetch-Site': 'same-origin', ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+const call = (request: Request, env = makeEnv(), deps = makeDeps()) => handleBusinessRequest(request, new URL(request.url), env, deps);
+
+describe('host policy', () => {
+  it('derives the Business surface only from the exact routed host', () => {
+    expect(surfaceForUrl(new URL('https://business.immitrip.com/x'))).toBe('business');
+    expect(surfaceForUrl(new URL('https://business.localhost/x'))).toBe('business');
+    expect(surfaceForUrl(new URL('https://business.immitrip.com.evil.org/x'))).toBe('social');
+    expect(surfaceForUrl(new URL('https://evil-business.immitrip.com/x'))).toBe('social');
+    expect(surfaceForUrl(new URL('https://ads.immitrip.com/x'))).toBe('ads');
+  });
+
+  it('builds the SSO callback from a constant, not from the request host', () => {
+    expect(businessCallbackUrl(new URL('https://immitrip.com/api/biz/sso/start'))).toBe('https://business.immitrip.com/auth/callback');
+    expect(businessCallbackUrl(new URL('https://evil.example/api/biz/sso/start'))).toBe('https://business.immitrip.com/auth/callback');
+  });
+
+  it('serves only Business, public GET data and media on the Business host', async () => {
+    for (const [method, path] of [
+      ['POST', '/api/chat'], ['POST', '/api/social/message'], ['POST', '/api/upload'], ['GET', '/api/feed/page'],
+      ['GET', '/private/avatars/x.png'], ['GET', '/shorts-media/x'], ['POST', '/api/credits/webhook'], ['POST', '/api/public/ads'],
+      ['POST', '/api/social/ad-events'], ['GET', '/api/sign'],
+    ] as const) {
+      const response = await call(new Request(`${BUSINESS}${path}`, { method }));
+      expect(response?.status, `${method} ${path}`).toBe(404);
+    }
+    for (const path of ['/api/public/ads', '/media/x.png', '/', '/members']) {
+      expect(await call(new Request(`${BUSINESS}${path}`)), path).toBeNull();
+    }
+  });
+
+  it('closes every Ads route on the Business host, including the Ads SSO start', async () => {
+    const adsEnv = { ...makeEnv(), MEDIA: {} as R2Bucket } as AdsEnv;
+    const adsDeps = { ...makeDeps(), readBoundedBody: async () => new Uint8Array() } as AdsDeps;
+    for (const path of ['/api/ads/session', '/api/ads/sso/start', '/api/ads/sso/exchange', '/api/ads/rpc/ads_bootstrap']) {
+      const request = new Request(`${BUSINESS}${path}`, { method: 'POST', headers: { Origin: SOCIAL, 'Content-Type': 'application/json' }, body: '{}' });
+      expect((await handleAdsRequest(request, new URL(request.url), adsEnv, adsDeps))?.status, path).toBe(404);
+    }
+  });
+
+  it('answers Business routes only on the Business host (Ads host and social host get 404)', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('must not reach Supabase'); }));
+    expect((await call(rpcRequest('business_bootstrap', {}, { Cookie: cookie, 'X-CSRF-Token': csrf }, SOCIAL)))?.status).toBe(404);
+    expect((await call(new Request(`${SOCIAL}/api/biz/session`)))?.status).toBe(404);
+    expect((await call(new Request(`${SOCIAL}/api/biz/sso/exchange`, { method: 'POST' })))?.status).toBe(404);
+  });
+
+  it('is wired into the Worker before every other route', async () => {
+    const env: any = { SIGNING_SECRET: SECRET, SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon' };
+    for (const [host, path] of [[BUSINESS, '/api/chat'], [ADS, '/api/biz/session'], [BUSINESS, '/api/ads/session']]) {
+      const response = await worker.fetch(new Request(`${host}${path}`, { method: 'POST', body: '{}' }), env, {} as ExecutionContext);
+      expect(response.status, `${host}${path}`).toBe(404);
+      expect(response.headers.get('Access-Control-Allow-Origin')).toBeNull();
+    }
+  });
+});
+
+describe('session separation', () => {
+  it('does not accept an Ads cookie, even renamed to the Business cookie', async () => {
+    const adsSession = adsSessionCodec.create(USER, 'biz-access', 'r', Math.floor(Date.now() / 1000) + 3600);
+    const sealed = await adsSessionCodec.seal(adsSession, SECRET);
+    const request = new Request(`${BUSINESS}/api/biz/session`, { headers: { Cookie: `${BUSINESS_SESSION_COOKIE}=${sealed}` } });
+    const response = await call(request);
+    expect(await response?.json()).toEqual({ authenticated: false });
+    expect(response?.headers.get('Set-Cookie')).toContain('Max-Age=0');
+  });
+
+  it('reports the session with a CSRF token and never the access token', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    const response = await call(new Request(`${BUSINESS}/api/biz/session`, { headers: { Cookie: cookie } }));
+    const body = await response?.json();
+    expect(body).toEqual({ authenticated: true, user_id: USER, csrf_token: csrf });
+    expect(JSON.stringify(body)).not.toContain('biz-access');
+  });
+
+  it('refreshes an expiring access token and rewrites the cookie', async () => {
+    const { cookie } = await sessionCookieHeader(Math.floor(Date.now() / 1000) + 10);
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      expect(String(input)).toContain('/auth/v1/token?grant_type=refresh_token');
+      return new Response(JSON.stringify({ access_token: 'biz-access-2', refresh_token: 'biz-refresh-2', expires_in: 3600 }), { status: 200 });
+    }));
+    const response = await call(new Request(`${BUSINESS}/api/biz/session`, { headers: { Cookie: cookie } }));
+    const value = (response?.headers.get('Set-Cookie') || '').split(';')[0].split('=')[1];
+    expect((await codec.open(value, SECRET))?.at).toBe('biz-access-2');
+  });
+});
+
+describe('CSRF and origin enforcement', () => {
+  it('refuses writes without the exact Business origin, from cross-site contexts, or without the token', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('must not reach Supabase'); }));
+    for (const headers of [
+      { Cookie: cookie, 'X-CSRF-Token': csrf, Origin: 'https://evil.example' },
+      { Cookie: cookie, 'X-CSRF-Token': csrf, Origin: ADS },
+      { Cookie: cookie, 'X-CSRF-Token': csrf, Origin: SOCIAL },
+      { Cookie: cookie, 'X-CSRF-Token': csrf, Origin: 'https://business.immitrip.com.evil.org' },
+      { Cookie: cookie, 'X-CSRF-Token': csrf, 'Sec-Fetch-Site': 'same-site' },
+      { Cookie: cookie },
+      { Cookie: cookie, 'X-CSRF-Token': 'forged' },
+    ] as Array<Record<string, string>>) {
+      expect([401, 403]).toContain((await call(rpcRequest('business_bootstrap', {}, headers)))?.status);
+    }
+    // An Ads CSRF token for the same session id is not a Business CSRF token.
+    const { session } = await sessionCookieHeader();
+    const adsToken = await adsSessionCodec.csrfTokenFor(session, SECRET);
+    expect((await call(rpcRequest('business_bootstrap', {}, { Cookie: cookie, 'X-CSRF-Token': adsToken })))?.status).toBe(403);
+  });
+
+  it('refuses a simple (non-JSON) form post even with a valid session', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    const request = new Request(`${BUSINESS}/api/biz/rpc/business_bootstrap`, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain', Origin: BUSINESS, Cookie: cookie, 'X-CSRF-Token': csrf }, body: '{}',
+    });
+    expect((await call(request))?.status).toBe(415);
+  });
+
+  it('proxies an allowed RPC with the Business session token, rate-limited per category, with no CORS', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      expect(String(input)).toBe('https://db.test/rest/v1/rpc/business_get_organization');
+      expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer biz-access');
+      expect(JSON.parse(String(init?.body))).toEqual({ p_org_id: ORG });
+      return new Response(JSON.stringify({ id: ORG }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const deps = makeDeps();
+    const response = await call(rpcRequest('business_get_organization', { p_org_id: ORG }, { Cookie: cookie, 'X-CSRF-Token': csrf }), makeEnv(), deps);
+    expect(response?.status).toBe(200);
+    expect(await response?.json()).toEqual({ data: { id: ORG } });
+    expect(response?.headers.get('Access-Control-Allow-Origin')).toBeNull();
+    expect(response?.headers.get('Cache-Control')).toBe('no-store');
+    expect(deps.limits).toContain(`business-read:${USER}`);
+  });
+
+  it('puts tax-ID reveals and organization creation on their own tight budgets', async () => {
+    expect(BUSINESS_RPC_ALLOWLIST.business_reveal_tax_id).toBe('sensitive');
+    expect(BUSINESS_RPC_ALLOWLIST.business_update_tax_id).toBe('sensitive');
+    expect(BUSINESS_RPC_ALLOWLIST.business_create_organization).toBe('create');
+  });
+
+  it('never exposes internal, service-role or Ads functions through the gateway', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('must not reach Supabase'); }));
+    for (const name of ['platform_sso_redeem', 'platform_sso_issue', 'business_require', 'business_audit', 'business_flag',
+                        'business_is_open', 'ads_bootstrap', 'ads_sso_redeem', 'is_admin', 'toString', '__proto__', 'constructor']) {
+      expect((await call(rpcRequest(name, {}, { Cookie: cookie, 'X-CSRF-Token': csrf })))?.status, name).toBe(404);
+    }
+    expect(Object.keys(BUSINESS_RPC_ALLOWLIST).every((name) => name.startsWith('business_'))).toBe(true);
+  });
+
+  it('rejects argument names that are not plain p_ parameters', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('must not reach Supabase'); }));
+    expect((await call(rpcRequest('business_list_members', { p_org_id: ORG, select: '*' }, { Cookie: cookie, 'X-CSRF-Token': csrf })))?.status).toBe(400);
+  });
+
+  it('returns 429 when the category limiter refuses', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    const response = await call(rpcRequest('business_bootstrap', {}, { Cookie: cookie, 'X-CSRF-Token': csrf }), makeEnv(), makeDeps({ allowRateLimit: async () => false }));
+    expect(response?.status).toBe(429);
+  });
+});
+
+describe('error redaction', () => {
+  it('shows only messages the Business migrations authored', () => {
+    expect(mapBusinessRpcError(400, { code: '22023', message: 'business: enter a valid tax ID for the selected country' }))
+      .toEqual({ status: 400, error: 'Enter a valid tax ID for the selected country' });
+    expect(mapBusinessRpcError(400, { code: 'P0002', message: 'business: not found' }).status).toBe(404);
+    expect(mapBusinessRpcError(409, { code: '23505', message: 'business: an organization with this tax ID is already on HIMMIH Business' }).status).toBe(409);
+    const leaked = mapBusinessRpcError(409, { code: '23505', message: 'duplicate key value violates unique constraint "organization_tax_ids_unique"', details: 'Key (country_code, tax_id)=(PT, 123456789) already exists.' });
+    expect(leaked.error).not.toMatch(/constraint|tax_id|123456789/);
+    // An Ads message is not a Business message.
+    expect(mapBusinessRpcError(400, { code: '22023', message: 'ads: insufficient balance' }).error).toBe('Some of the information is not valid.');
+  });
+});
+
+describe('SSO handoff', () => {
+  it('start: requires a HIMMIH origin and session, asks for the business audience, returns a constant callback', async () => {
+    const challenge = await pkceChallenge('v'.repeat(64));
+    const start = (headers: Record<string, string>) => new Request(`${SOCIAL}/api/biz/sso/start`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ challenge }),
+    });
+    expect((await call(start({ Origin: 'https://evil.example', Authorization: 'Bearer social-token' })))?.status).toBe(403);
+    expect((await call(start({ Origin: BUSINESS, Authorization: 'Bearer social-token' })))?.status).toBe(403);
+    expect((await call(start({ Origin: SOCIAL })))?.status).toBe(401);
+
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      expect(String(input)).toBe('https://db.test/rest/v1/rpc/platform_sso_issue');
+      expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer social-token');
+      const args = JSON.parse(String(init?.body));
+      expect(args).toMatchObject({ p_audience: 'business', p_challenge: challenge });
+      expect(args.p_code_hash).toMatch(/^[0-9a-f]{64}$/);
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }));
+    const response = await call(start({ Origin: SOCIAL, Authorization: 'Bearer social-token' }));
+    const body = await response?.json() as { callback_url: string; code: string };
+    expect(body.callback_url).toBe('https://business.immitrip.com/auth/callback');
+    expect(body.code).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  });
+
+  it('start: surfaces the database refusal while Business is closed', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: '42501', message: 'business: HIMMIH Business is not open yet' }), { status: 403 })));
+    const request = new Request(`${SOCIAL}/api/biz/sso/start`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: SOCIAL, Authorization: 'Bearer social-token' },
+      body: JSON.stringify({ challenge: await pkceChallenge('v'.repeat(64)) }),
+    });
+    const response = await call(request);
+    expect(response?.status).toBe(403);
+    expect(await response?.json()).toEqual({ error: 'HIMMIH Business is not open yet' });
+  });
+
+  it('exchange: redeems for the business audience and mints a separate session into the host-only cookie', async () => {
+    const verifier = 'v'.repeat(64);
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.endsWith('/rpc/platform_sso_redeem')) {
+        const args = JSON.parse(String(init?.body));
+        expect(args.p_audience).toBe('business');
+        expect(args.p_verifier_challenge).toBe(await pkceChallenge(verifier));
+        expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer service-key');
+        return new Response(JSON.stringify({ user_id: USER, email: 'a@b.org' }), { status: 200 });
+      }
+      if (url.endsWith('/auth/v1/admin/generate_link')) return new Response(JSON.stringify({ id: USER, hashed_token: 'hash', verification_type: 'magiclink' }), { status: 200 });
+      if (url.endsWith('/auth/v1/verify')) {
+        return new Response(JSON.stringify({ access_token: 'biz-access', refresh_token: 'biz-refresh', expires_in: 3600, user: { id: USER } }), { status: 200 });
+      }
+      throw new Error(`unexpected ${url}`);
+    }));
+    const deps = makeDeps();
+    const request = new Request(`${BUSINESS}/api/biz/sso/exchange`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: BUSINESS, 'CF-Connecting-IP': '203.0.113.9' },
+      body: JSON.stringify({ code: 'c'.repeat(43), verifier }),
+    });
+    const response = await call(request, makeEnv(), deps);
+    expect(response?.status).toBe(200);
+    const setCookie = response?.headers.get('Set-Cookie') || '';
+    expect(setCookie).toMatch(/^__Host-himmih_business=[A-Za-z0-9_-]+; Path=\/; Max-Age=43200; HttpOnly; Secure; SameSite=Strict$/);
+    expect(JSON.stringify(await response?.json())).not.toContain('biz-access');
+    expect(deps.limits).toContain('business-sso_exchange_ip:ip:203.0.113.9');
+    expect(calls).toHaveLength(3);
+    // The cookie is a Business session, not an Ads one.
+    const value = setCookie.split(';')[0].split('=')[1];
+    expect(await adsSessionCodec.open(value, SECRET)).toBeNull();
+    expect((await codec.open(value, SECRET))?.uid).toBe(USER);
+  });
+
+  it('exchange: refuses a mismatched minted user, a redeemed code and a cross-origin exchange', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/rpc/platform_sso_redeem')) return new Response(JSON.stringify({ user_id: USER, email: 'a@b.org' }), { status: 200 });
+      return new Response(JSON.stringify({ id: '99999999-9999-4999-8999-999999999999', hashed_token: 'h' }), { status: 200 });
+    }));
+    const exchange = (origin: string) => new Request(`${BUSINESS}/api/biz/sso/exchange`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify({ code: 'c'.repeat(43), verifier: 'v'.repeat(64) }),
+    });
+    let response = await call(exchange(BUSINESS));
+    expect(response?.status).toBe(400);
+    expect(response?.headers.get('Set-Cookie')).toBeNull();
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('null', { status: 200 })));
+    response = await call(exchange(BUSINESS));
+    expect(response?.status).toBe(400);
+    response = await call(exchange(ADS));
+    expect(response?.status).toBe(403);
+    response = await call(exchange('https://evil.example'));
+    expect(response?.status).toBe(403);
+  });
+
+  it('logout revokes only the Business session and clears the cookie', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push(String(input));
+      expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer biz-access');
+      return new Response('{}', { status: 204 });
+    }));
+    const request = new Request(`${BUSINESS}/api/biz/session/logout`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: BUSINESS, Cookie: cookie, 'X-CSRF-Token': csrf }, body: '{}',
+    });
+    const response = await call(request);
+    expect(response?.status).toBe(200);
+    expect(calls).toEqual(['https://db.test/auth/v1/logout?scope=local']);
+    expect(response?.headers.get('Set-Cookie')).toContain('Max-Age=0');
+  });
+});

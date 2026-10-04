@@ -1,0 +1,391 @@
+/**
+ * HIMMIH Business API — served by the existing `immigration` Worker on business.immitrip.com.
+ *
+ *   business.immitrip.com/api/biz/*   Business backend (cookie session, CSRF-protected)
+ *   immitrip.com/api/biz/sso/start    the one Business route on the social host
+ *
+ * The prefix is /api/biz/, not /api/business/: HIMMIH (social) already serves
+ * /api/business/suggestions for public business pages, and that route must keep working.
+ *
+ * The same strict-gateway design as HIMMIH Ads (worker/ads/api.ts): every rule about
+ * membership, roles, tax IDs and verification lives in the SECURITY DEFINER RPCs
+ * (supabase/migrations/*_himmih_business_*.sql), called WITH THE USER'S OWN Business access
+ * token so Postgres enforces them exactly as for a direct call. The Worker adds host isolation,
+ * the session cookie, CSRF, per-category rate limits and controlled error messages.
+ *
+ * Separation from Ads is structural: a different cookie (sealed with a different key), a
+ * different grants table with an audience check, a different RPC allowlist. Nothing here can
+ * read or act on an Ads session, and the Ads gateway answers 404 to everything on this host.
+ *
+ * CORS: none. The Business frontend calls these routes same-origin.
+ */
+import { businessCallbackUrl, expectedBusinessOrigin, isSocialOrigin, surfaceForUrl } from "../ads/hosts";
+import {
+  HANDOFF_CODE_RE,
+  PKCE_CHALLENGE_RE,
+  PKCE_VERIFIER_RE,
+  mintSeparateSession,
+  pkceChallenge,
+  randomToken,
+  readCookie,
+  refreshTokens,
+  revokeSession,
+  sha256Hex,
+} from "../sso/core";
+import { BUSINESS_SESSION_COOKIE, businessSessionCodec as codec, type BusinessSession } from "./session";
+
+export interface BusinessEnv {
+  SUPABASE_URL: string;
+  SUPABASE_ANON_KEY: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+  SIGNING_SECRET: string;
+}
+
+/** Existing, reviewed helpers from worker/index.ts (the same set handed to Ads). */
+export interface BusinessDeps {
+  securityHeaders: Record<string, string>;
+  getUserId(token: string | null): Promise<string | null>;
+  getBearerToken(request: Request): string | null;
+  allowRateLimit(key: string, kind: string, windowSeconds: number, max: number, cost?: number): Promise<boolean>;
+  readBoundedJson<T>(request: Request, maxBytes: number): Promise<T>;
+}
+
+const RPC_TIMEOUT_MS = 10_000;
+const MAX_RPC_BODY_BYTES = 16 * 1024;
+
+type RateClass = "read" | "write" | "create" | "sensitive" | "invite" | "admin";
+
+/** [max, windowSeconds] per user per class. */
+export const BUSINESS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchange_ip", readonly [number, number]> = {
+  read: [300, 60],
+  write: [60, 60],
+  create: [5, 3600],
+  sensitive: [20, 3600],
+  invite: [30, 3600],
+  admin: [300, 60],
+  sso_start: [20, 600],
+  sso_exchange_ip: [30, 600],
+};
+
+/** The complete list of database functions reachable through the Business gateway. */
+export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
+  business_bootstrap: "read",
+  business_get_organization: "read",
+  business_list_members: "read",
+  business_list_audit: "read",
+  business_my_pages: "read",
+  business_create_organization: "create",
+  business_update_organization: "write",
+  business_link_page: "write",
+  business_update_tax_id: "sensitive",
+  business_reveal_tax_id: "sensitive",
+  business_close_organization: "sensitive",
+  business_invite_member: "invite",
+  business_respond_invitation: "write",
+  business_revoke_invitation: "write",
+  business_set_member_role: "write",
+  business_leave_organization: "write",
+  business_request_verification: "write",
+  business_admin_queue: "admin",
+  business_admin_review_verification: "admin",
+  business_admin_set_status: "admin",
+  business_admin_update_setting: "admin",
+};
+
+/** Service-role functions the Business Worker may call — and nothing else with that key. */
+const BUSINESS_SERVICE_RPCS = new Set(["platform_sso_redeem"]);
+
+class BusinessHttpError extends Error {
+  constructor(readonly status: number, message: string, readonly clearCookie = false) {
+    super(message);
+  }
+}
+
+function logEvent(msg: string, fields: Record<string, unknown> = {}): void {
+  // Structured, payload-free: ids and outcomes only, never tokens, tax IDs, e-mails or bodies.
+  console.log(JSON.stringify({ msg, ...fields }));
+}
+
+function jsonResponse(deps: BusinessDeps, data: unknown, status = 200, extra: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...deps.securityHeaders, ...extra },
+  });
+}
+
+async function userRpc(env: BusinessEnv, token: string, fn: string, args: Record<string, unknown>): Promise<{ ok: boolean; status: number; data: any }> {
+  const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY },
+    body: JSON.stringify(args),
+    signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
+  });
+  const data = await response.json().catch(() => null);
+  return { ok: response.ok, status: response.status, data };
+}
+
+async function businessServiceRpc(env: BusinessEnv, fn: string, args: Record<string, unknown>): Promise<{ ok: boolean; status: number; data: any }> {
+  if (!BUSINESS_SERVICE_RPCS.has(fn)) throw new Error(`business service rpc not allowed: ${fn}`);
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) throw new BusinessHttpError(503, "HIMMIH Business is not configured yet.");
+  const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+    },
+    body: JSON.stringify(args),
+    signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
+  });
+  const data: any = await response.json().catch(() => null);
+  if (!response.ok) logEvent("business_service_rpc_failed", { fn, status: response.status, code: data?.code });
+  return { ok: response.ok, status: response.status, data };
+}
+
+/**
+ * Only messages the Business migrations authored ("business: …") reach the browser; anything
+ * else becomes a generic message, so no constraint name, SQL or internal detail leaks.
+ */
+export function mapBusinessRpcError(status: number, data: any): { status: number; error: string } {
+  const code: string = typeof data?.code === "string" ? data.code : "";
+  const message: string = typeof data?.message === "string" ? data.message : "";
+  const own = message.startsWith("business: ") ? message.slice(10).slice(0, 300) : null;
+  const byCode: Record<string, number> = {
+    "42501": 403, P0002: 404, "22023": 400, "22001": 400, "23514": 400, "22P02": 400, "23505": 409, "40001": 409, "54000": 429,
+  };
+  if (own) return { status: byCode[code] ?? 400, error: own.charAt(0).toUpperCase() + own.slice(1) };
+  if (status === 401 || code === "PGRST301") return { status: 401, error: "Your session has expired. Sign in again." };
+  if (code === "PGRST202") return { status: 404, error: "Not found." };
+  if (code === "42501") return { status: 403, error: "You do not have access to this." };
+  if (code === "23505") return { status: 409, error: "This was already done." };
+  if (["22001", "22023", "23514", "22P02", "23502"].includes(code)) return { status: 400, error: "Some of the information is not valid." };
+  return { status: status >= 500 || !status ? 502 : 400, error: "The request could not be completed. Try again." };
+}
+
+// ── Session ──────────────────────────────────────────────────────────────────────────────
+
+interface ResolvedSession {
+  session: BusinessSession;
+  setCookie?: string;
+}
+
+export async function resolveBusinessSession(request: Request, env: BusinessEnv, deps: BusinessDeps): Promise<ResolvedSession | null> {
+  const raw = readCookie(request.headers.get("Cookie"), BUSINESS_SESSION_COOKIE);
+  const session = await codec.open(raw, env.SIGNING_SECRET);
+  if (!session) return null;
+  const now = Math.floor(Date.now() / 1000);
+  let setCookie: string | undefined;
+  if (session.exp - 60 <= now) {
+    const refreshed = await refreshTokens(env, session.rt);
+    if (!refreshed) return null;
+    session.at = refreshed.at;
+    session.rt = refreshed.rt;
+    session.exp = refreshed.exp;
+    setCookie = codec.cookie(await codec.seal(session, env.SIGNING_SECRET), session.abs - now);
+  }
+  // Same revocation/ban check every authenticated route uses.
+  const uid = await deps.getUserId(session.at);
+  if (!uid || uid !== session.uid) return null;
+  return { session, setCookie };
+}
+
+function requireSameOriginWrite(request: Request, url: URL): void {
+  const origin = request.headers.get("Origin");
+  if (origin !== expectedBusinessOrigin(url)) throw new BusinessHttpError(403, "Request origin not allowed.");
+  const site = request.headers.get("Sec-Fetch-Site");
+  if (site && site !== "same-origin") throw new BusinessHttpError(403, "Request origin not allowed.");
+}
+
+function requireJson(request: Request): void {
+  const type = (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+  if (type !== "application/json") throw new BusinessHttpError(415, "Expected JSON.");
+}
+
+async function requireSessionWrite(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<ResolvedSession> {
+  requireSameOriginWrite(request, url);
+  const resolved = await resolveBusinessSession(request, env, deps);
+  if (!resolved) throw new BusinessHttpError(401, "Your session has expired. Sign in again.", true);
+  if (!(await codec.csrfTokenValid(resolved.session, request.headers.get("X-CSRF-Token"), env.SIGNING_SECRET))) {
+    throw new BusinessHttpError(403, "Security check failed. Reload the page and try again.");
+  }
+  return resolved;
+}
+
+async function rateLimit(deps: BusinessDeps, userKey: string, cls: keyof typeof BUSINESS_RATE_LIMITS): Promise<void> {
+  const [max, windowSeconds] = BUSINESS_RATE_LIMITS[cls];
+  if (!(await deps.allowRateLimit(userKey, `business-${cls}`, windowSeconds, max))) {
+    throw new BusinessHttpError(429, "Too many requests. Please wait a moment and try again.");
+  }
+}
+
+async function readSmallJson<T>(request: Request, deps: BusinessDeps, maxBytes: number): Promise<T> {
+  try {
+    return await deps.readBoundedJson<T>(request, maxBytes);
+  } catch (error) {
+    throw new BusinessHttpError(error instanceof RangeError ? 413 : 400, error instanceof RangeError ? "Request too large." : "Invalid request.");
+  }
+}
+
+// ── SSO handoff ──────────────────────────────────────────────────────────────────────────
+
+/** immitrip.com: the signed-in HIMMIH tab asks for a one-time Business handoff code. */
+async function handleSsoStart(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  if (!isSocialOrigin(request.headers.get("Origin"), url)) throw new BusinessHttpError(403, "Request origin not allowed.");
+  requireJson(request);
+  const token = deps.getBearerToken(request);
+  const userId = await deps.getUserId(token);
+  if (!userId || !token) throw new BusinessHttpError(401, "Sign in to HIMMIH first.");
+  await rateLimit(deps, userId, "sso_start");
+
+  const body = await readSmallJson<{ challenge?: unknown }>(request, deps, 1024);
+  if (typeof body?.challenge !== "string" || !PKCE_CHALLENGE_RE.test(body.challenge)) {
+    throw new BusinessHttpError(400, "Invalid request.");
+  }
+  const code = randomToken(32);
+  const result = await userRpc(env, token, "platform_sso_issue", {
+    p_audience: "business",
+    p_code_hash: await sha256Hex(code),
+    p_challenge: body.challenge,
+  });
+  if (!result.ok) {
+    const mapped = mapBusinessRpcError(result.status, result.data);
+    throw new BusinessHttpError(mapped.status, mapped.error);
+  }
+  logEvent("business_sso_issued", { user: userId });
+  // A constant destination; only the code travels, in the URL fragment.
+  return jsonResponse(deps, { callback_url: businessCallbackUrl(url), code, expires_in: 60 });
+}
+
+/** business.immitrip.com: the Business tab redeems the code with its PKCE verifier. */
+async function handleSsoExchange(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  requireSameOriginWrite(request, url);
+  requireJson(request);
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  await rateLimit(deps, `ip:${ip}`, "sso_exchange_ip");
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) throw new BusinessHttpError(503, "HIMMIH Business is not configured yet.");
+
+  const body = await readSmallJson<{ code?: unknown; verifier?: unknown }>(request, deps, 1024);
+  if (typeof body?.code !== "string" || !HANDOFF_CODE_RE.test(body.code)
+      || typeof body?.verifier !== "string" || !PKCE_VERIFIER_RE.test(body.verifier)) {
+    throw new BusinessHttpError(400, "Invalid request.");
+  }
+
+  const expired = new BusinessHttpError(400, "This sign-in link has expired. Start again from HIMMIH.");
+  const redeemed = await businessServiceRpc(env, "platform_sso_redeem", {
+    p_audience: "business",
+    p_code_hash: await sha256Hex(body.code),
+    p_verifier_challenge: await pkceChallenge(body.verifier),
+  });
+  const userId: string | undefined = redeemed.data?.user_id;
+  const email: string | undefined = redeemed.data?.email;
+  if (!redeemed.ok || !userId || !email) {
+    logEvent("business_sso_exchange_refused");
+    throw expired;
+  }
+  const minted = await mintSeparateSession(env, userId, email, (stage, status) => logEvent("business_sso_mint_failed", { stage, status }));
+  if (!minted) throw expired;
+  const session = codec.create(userId, minted.at, minted.rt, minted.exp);
+  logEvent("business_sso_exchanged", { user: userId });
+  return jsonResponse(deps, { ok: true }, 200, {
+    "Set-Cookie": codec.cookie(await codec.seal(session, env.SIGNING_SECRET), codec.maxAgeSeconds),
+  });
+}
+
+async function handleSessionRead(request: Request, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  const resolved = await resolveBusinessSession(request, env, deps);
+  if (!resolved) {
+    const hadCookie = readCookie(request.headers.get("Cookie"), BUSINESS_SESSION_COOKIE) !== null;
+    return jsonResponse(deps, { authenticated: false }, 200, hadCookie ? { "Set-Cookie": codec.clearCookie() } : {});
+  }
+  return jsonResponse(
+    deps,
+    { authenticated: true, user_id: resolved.session.uid, csrf_token: await codec.csrfTokenFor(resolved.session, env.SIGNING_SECRET) },
+    200,
+    resolved.setCookie ? { "Set-Cookie": resolved.setCookie } : {},
+  );
+}
+
+async function handleLogout(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  requireSameOriginWrite(request, url);
+  const resolved = await resolveBusinessSession(request, env, deps);
+  if (resolved) {
+    if (!(await codec.csrfTokenValid(resolved.session, request.headers.get("X-CSRF-Token"), env.SIGNING_SECRET))) {
+      throw new BusinessHttpError(403, "Security check failed. Reload the page and try again.");
+    }
+    await revokeSession(env, resolved.session.at);
+  }
+  return jsonResponse(deps, { ok: true }, 200, { "Set-Cookie": codec.clearCookie() });
+}
+
+// ── RPC gateway ──────────────────────────────────────────────────────────────────────────
+
+async function handleRpc(name: string, request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  const cls = Object.prototype.hasOwnProperty.call(BUSINESS_RPC_ALLOWLIST, name) ? BUSINESS_RPC_ALLOWLIST[name] : undefined;
+  if (!cls) throw new BusinessHttpError(404, "Not found.");
+  requireJson(request);
+  const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
+  await rateLimit(deps, session.uid, cls);
+
+  const args = await readSmallJson<unknown>(request, deps, MAX_RPC_BODY_BYTES);
+  if (!args || typeof args !== "object" || Array.isArray(args)) throw new BusinessHttpError(400, "Invalid request.");
+  for (const key of Object.keys(args)) {
+    if (!/^p_[a-z_]{1,40}$/.test(key)) throw new BusinessHttpError(400, "Invalid request.");
+  }
+
+  const result = await userRpc(env, session.at, name, args as Record<string, unknown>);
+  const extra: Record<string, string> = setCookie ? { "Set-Cookie": setCookie } : {};
+  if (!result.ok) {
+    const mapped = mapBusinessRpcError(result.status, result.data);
+    if (mapped.status >= 500) logEvent("business_rpc_failed", { fn: name, status: result.status, code: result.data?.code });
+    return jsonResponse(deps, { error: mapped.error }, mapped.status, extra);
+  }
+  return jsonResponse(deps, { data: result.data }, 200, extra);
+}
+
+// ── Router ───────────────────────────────────────────────────────────────────────────────
+
+/** On the Business host, which backend paths may be served at all. */
+export function businessHostAllowsPath(pathname: string, method: string): boolean {
+  if (pathname.startsWith("/api/biz/")) return true;
+  if (method === "GET" && (pathname.startsWith("/api/public/") || pathname.startsWith("/media/"))) return true;
+  return false;
+}
+
+/**
+ * Entry point from worker/index.ts. Returns a Response for every request it owns and null for
+ * requests the existing router should handle. Host isolation first:
+ *   - on business.immitrip.com only /api/biz/*, public GET data and /media/* reach the backend;
+ *   - on the social hosts /api/biz/* is limited to the SSO start route;
+ *   - on the Ads host the Ads gateway (which runs before this) already refuses /api/biz/*.
+ */
+export async function handleBusinessRequest(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response | null> {
+  const { pathname } = url;
+  const surface = surfaceForUrl(url);
+  const isBackendPath = pathname.startsWith("/api/") || pathname.startsWith("/private/")
+    || pathname.startsWith("/media/") || pathname.startsWith("/shorts-media/") || pathname.startsWith("/story-media/");
+
+  if (surface === "business" && isBackendPath && !businessHostAllowsPath(pathname, request.method)) {
+    return jsonResponse(deps, { error: "Not found." }, 404);
+  }
+  if (!pathname.startsWith("/api/biz/")) return null;
+
+  try {
+    if (surface !== "business") {
+      if (surface === "social" && pathname === "/api/biz/sso/start" && request.method === "POST") return await handleSsoStart(request, url, env, deps);
+      return jsonResponse(deps, { error: "Not found." }, 404);
+    }
+    if (pathname === "/api/biz/session" && request.method === "GET") return await handleSessionRead(request, env, deps);
+    if (pathname === "/api/biz/sso/exchange" && request.method === "POST") return await handleSsoExchange(request, url, env, deps);
+    if (pathname === "/api/biz/session/logout" && request.method === "POST") return await handleLogout(request, url, env, deps);
+    if (pathname.startsWith("/api/biz/rpc/") && request.method === "POST") {
+      return await handleRpc(pathname.slice("/api/biz/rpc/".length), request, url, env, deps);
+    }
+    return jsonResponse(deps, { error: "Not found." }, 404);
+  } catch (error) {
+    if (error instanceof BusinessHttpError) {
+      return jsonResponse(deps, { error: error.message }, error.status, error.clearCookie ? { "Set-Cookie": codec.clearCookie() } : {});
+    }
+    logEvent("business_unhandled_error", { path: pathname, error: (error as Error)?.name });
+    return jsonResponse(deps, { error: "Server error." }, 500);
+  }
+}

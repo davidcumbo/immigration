@@ -1,0 +1,75 @@
+/**
+ * HIMMIH Business client. Same-origin only: every call goes to business.immitrip.com/api/biz/*,
+ * the session lives in an HttpOnly cookie this code cannot read, and the only secret-ish value
+ * held in memory is the per-session CSRF token (useless without the cookie, and never stored).
+ * No Supabase client, key or token exists in this bundle.
+ */
+import { t } from './i18n/runtime';
+import { translateServerError } from './i18n/serverErrors';
+
+export class BusinessApiError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+export const SIGNED_OUT_EVENT = 'himmih-business:signed-out';
+
+let csrfToken: string | null = null;
+
+export interface BusinessSessionInfo {
+  authenticated: boolean;
+  user_id?: string;
+}
+
+export async function loadSession(): Promise<BusinessSessionInfo> {
+  const response = await fetch('/api/biz/session', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(15000) });
+  const body = await response.json().catch(() => ({ authenticated: false })) as BusinessSessionInfo & { csrf_token?: string };
+  csrfToken = body.authenticated ? body.csrf_token ?? null : null;
+  return { authenticated: Boolean(body.authenticated), user_id: body.user_id };
+}
+
+async function send<T>(path: string, body: string, timeoutMs = 20000): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
+  let response: Response;
+  try {
+    response = await fetch(path, { method: 'POST', credentials: 'same-origin', headers, body, signal: AbortSignal.timeout(timeoutMs) });
+  } catch {
+    throw new BusinessApiError(0, t('error.network'));
+  }
+  const payload = await response.json().catch(() => ({})) as { data?: T; error?: string };
+  if (response.status === 401) {
+    csrfToken = null;
+    window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+  }
+  if (!response.ok) throw new BusinessApiError(response.status, payload.error ? translateServerError(payload.error) : t('error.generic'));
+  return payload.data as T;
+}
+
+/** Calls one allowlisted Business database function. Arguments are named p_* parameters. */
+export function rpc<T = unknown>(name: string, args: Record<string, unknown> = {}): Promise<T> {
+  return send<T>(`/api/biz/rpc/${encodeURIComponent(name)}`, JSON.stringify(args));
+}
+
+export async function exchangeHandoff(code: string, verifier: string): Promise<void> {
+  const response = await fetch('/api/biz/sso/exchange', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, verifier }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({})) as { error?: string };
+    throw new BusinessApiError(response.status, payload.error ? translateServerError(payload.error) : t('error.signInFailed'));
+  }
+}
+
+export async function logout(): Promise<void> {
+  try {
+    await send('/api/biz/session/logout', '{}');
+  } finally {
+    csrfToken = null;
+  }
+}

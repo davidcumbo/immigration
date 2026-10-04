@@ -1,0 +1,77 @@
+import { lazy, Suspense, type ReactNode } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BusinessProvider, useBusiness } from './BusinessContext';
+import { BusinessShell } from './BusinessShell';
+import { BusinessLogo, OpeningBusiness } from './Brand';
+import { ErrorNote, Spinner } from './ui';
+import { useBusinessT } from './i18n';
+import { Landing } from './pages/Landing';
+import { Callback } from './pages/Callback';
+import { NotOpen } from './pages/NotOpen';
+import { GetStarted } from './pages/GetStarted';
+import { Overview } from './pages/Overview';
+
+// The first screens ship in the Business chunk; everything else loads on first visit.
+const CreateOrganization = lazy(() => import('./pages/CreateOrganization').then((m) => ({ default: m.CreateOrganization })));
+const Members = lazy(() => import('./pages/Members').then((m) => ({ default: m.Members })));
+const OrganizationSettings = lazy(() => import('./pages/OrganizationSettings').then((m) => ({ default: m.OrganizationSettings })));
+const Verification = lazy(() => import('./pages/Verification').then((m) => ({ default: m.Verification })));
+const Activity = lazy(() => import('./pages/Activity').then((m) => ({ default: m.Activity })));
+const ComingSoon = lazy(() => import('./pages/ComingSoon').then((m) => ({ default: m.ComingSoon })));
+const Admin = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Admin })));
+
+function Page({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<Spinner />}>{children}</Suspense>;
+}
+
+function BusinessRoutes() {
+  const { phase, error, bootstrap, organization, refresh, can } = useBusiness();
+  const { t } = useBusinessT();
+  const location = useLocation();
+
+  // The handoff landing works in every phase: it is how a signed-out tab becomes signed in.
+  if (location.pathname === '/auth/callback') return <Callback />;
+  if (phase === 'loading') return <OpeningBusiness />;
+  if (phase === 'signed-out') return <Landing />;
+  if (phase === 'error' || !bootstrap) {
+    return (
+      <div className="biz-root flex flex-col items-center justify-center gap-6 px-4">
+        <BusinessLogo />
+        <div className="w-full max-w-md"><ErrorNote message={error ?? t('error.title')} onRetry={() => { void refresh(); }} /></div>
+      </div>
+    );
+  }
+  // Rollout flag off (staff excepted) or an account that may not use Business.
+  if (!bootstrap.access.is_open || bootstrap.access.blocked) return <NotOpen />;
+
+  const isStaff = bootstrap.access.is_staff;
+  // Without an organization every organization route shows onboarding; staff keep administration.
+  const withOrg = (element: ReactNode) => (organization ? element : <GetStarted />);
+  const allowed = (ok: boolean, element: ReactNode) => (ok ? element : <Navigate to="/" replace />);
+
+  return (
+    <BusinessShell>
+      <Routes>
+        <Route path="/" element={withOrg(<Overview />)} />
+        <Route path="/new" element={<Page><CreateOrganization /></Page>} />
+        <Route path="/members" element={withOrg(<Page><Members /></Page>)} />
+        <Route path="/organization" element={withOrg(<Page><OrganizationSettings /></Page>)} />
+        <Route path="/verification" element={withOrg(allowed(can('verification.manage'), <Page><Verification /></Page>))} />
+        <Route path="/activity" element={withOrg(allowed(can('audit.read'), <Page><Activity /></Page>))} />
+        <Route path="/talent/*" element={withOrg(allowed(can('talent.read'), <Page><ComingSoon product="talent" /></Page>))} />
+        <Route path="/partners/*" element={withOrg(allowed(can('partners.read'), <Page><ComingSoon product="partners" /></Page>))} />
+        <Route path="/ads" element={withOrg(allowed(can('ads.link'), <Page><ComingSoon product="ads" /></Page>))} />
+        <Route path="/admin" element={isStaff ? <Page><Admin /></Page> : <Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BusinessShell>
+  );
+}
+
+export function BusinessApp() {
+  return (
+    <BusinessProvider>
+      <BusinessRoutes />
+    </BusinessProvider>
+  );
+}
