@@ -64,19 +64,33 @@ import { ATTACHMENT_REJECTED_MESSAGE, withServerSafetyRules } from './ai/safety'
 import { ASSISTANT_PROMPTS } from './ai/prompts';
 import { AI_USER_HEADER } from './ai/assistant';
 import { AI_LIMITS, isUuid } from './ai/validation';
-import { ensureLegacyImported, isTurnAssistant, runAssistantTurn, type AssistantObjectCall, type ChatTier, type TurnModelCall } from './ai/turn';
+import {
+  discoveryPlan,
+  ensureLegacyImported,
+  interviewPlan,
+  isTurnAssistant,
+  runAssistantTurn,
+  type AssistantObjectCall,
+  type ChatTier,
+  type TextModelDeps,
+  type TurnModelCall,
+  type TurnPlan,
+} from './ai/turn';
 import {
   eraseLegacyConversations,
   loadDiscoveryCatalog,
   loadDiscoveryState,
+  loadInterviewProfile,
   loadLegacyDiscoveryMessages,
+  loadLegacyInterviewMessages,
   loadReviewContext,
   loadReviewDocument,
   logBrainUsage,
 } from './ai/journeyContext';
-import { REVIEW_MAX_FILE_BYTES, runDocumentReview } from './ai/documentReview';
-import { beginTurn as beginAiTurn, releaseTurn as releaseAiTurn, settleTurn as settleAiTurn } from './ai/usage';
+import { REVIEW_MAX_FILE_BYTES, runDocumentReview, type VisionCall } from './ai/documentReview';
+import { beginTurn as beginAiTurn, releaseTurn as releaseAiTurn, settleTurn as settleAiTurn, type TurnLimit } from './ai/usage';
 import { isPanfiloLanguage } from '../src/lib/panfiloDiscovery';
+import { isInterviewMode, isInterviewRole } from '../src/lib/panfiloInterview';
 import { callUserRpc } from './supabaseRpc';
 import { botDefenseResponse } from './botDefense';
 import { adsServiceRpc, handleAdsRequest, handleAdsStripeEvent, type AdsDeps } from './ads/api';
@@ -2604,7 +2618,7 @@ async function handleAiConversation(request: Request, url: URL, env: Env): Promi
   const limit = url.searchParams.get("limit");
   if (limit) params.limit = limit.slice(0, 4);
 
-  // ?kind=discovery — the journey chat's single conversation, with its pre-v2 history
+  // ?kind=discovery|interview — a journey chat's single conversation, with its pre-v2 history
   // copied in from Postgres on the first read (once; see AiAssistant.importLegacy).
   const kind = url.searchParams.get("kind");
   if (kind !== null) {
@@ -2613,10 +2627,11 @@ async function handleAiConversation(request: Request, url: URL, env: Env): Promi
     let response = await callAssistant(env, access.userId, "/conversation/by-kind", byKind);
     const first = response.ok ? await response.clone().json().catch(() => null) as { status?: string } | null : null;
     if (first?.status === "needs_import") {
-      const imported = await ensureLegacyImported({
-        assistant: assistantObjectCall(env, access.userId),
-        loadLegacy: () => loadLegacyDiscoveryMessages(access.token, access.userId, env),
-      });
+      const imported = await ensureLegacyImported(
+        kind,
+        legacyLoaderFor(kind, access.token, access.userId, env),
+        assistantObjectCall(env, access.userId),
+      );
       if (!imported) return json({ error: "O assistente de IA está temporariamente indisponível." }, 503);
       response = await callAssistant(env, access.userId, "/conversation/by-kind", byKind);
     }
@@ -2677,7 +2692,7 @@ async function handleAiDataDelete(request: Request, env: Env): Promise<Response>
   // The object first: it keeps the journey kinds marked as imported, so the old Postgres
   // copies can never be copied back in. Then those copies themselves; if that part fails the
   // user is told and can simply repeat the (idempotent) request.
-  const erased = await callAssistant(env, access.userId, "/erase", { legacy: "discovery" }, "POST");
+  const erased = await callAssistant(env, access.userId, "/erase", { legacy: "discovery,interview" }, "POST");
   if (!erased.ok) return relayAssistant(erased);
   if (!(await eraseLegacyConversations(access.token, access.userId, env))) {
     console.error("ai_legacy_erase_failed");
@@ -2686,10 +2701,60 @@ async function handleAiDataDelete(request: Request, env: Env): Promise<Response>
   return relayAssistant(erased);
 }
 
+// The vision model the journey has always used (document review, the interview officer looking
+// at a document). Swapping it (e.g. Gemma 4 on Workers AI) is these two lines plus a price row —
+// after the owner-approved evaluation, not before.
+const REVIEW_GEMINI_MODEL = "gemini-3.5-flash";
+const REVIEW_MODEL_ID = "google-ai-studio/gemini-3.5-flash";
+const USER_SINGULAR: Record<string, string> = { pt: "Utilizador", en: "User", es: "Usuario", fr: "Utilisateur" };
+
+function legacyLoaderFor(kind: "discovery" | "interview", token: string, userId: string, env: Env) {
+  return kind === "interview"
+    ? () => loadLegacyInterviewMessages(token, userId, env)
+    : () => loadLegacyDiscoveryMessages(token, userId, env);
+}
+
+/** A journey file from private storage, refused (unread) above the review size limit. */
+async function readJourneyFile(key: string, env: Env): Promise<Uint8Array | null | "too_large"> {
+  const object = await env.MEDIA.get(key);
+  if (!object) return null;
+  if (object.size > REVIEW_MAX_FILE_BYTES) {
+    await object.body.cancel();
+    return "too_large";
+  }
+  return new Uint8Array(await object.arrayBuffer());
+}
+
+/** One Gemini vision call: the answer text (thoughts dropped) and the provider's token counts. */
+async function callJourneyVision(body: unknown, env: Env): Promise<VisionCall> {
+  try {
+    const data = await callGeminiRaw(REVIEW_GEMINI_MODEL, body, env);
+    const parts = data?.candidates?.[0]?.content?.parts ?? [];
+    const text = parts.filter((p: any) => !p?.thought).map((p: any) => p?.text ?? "").join("");
+    const meta = data?.usageMetadata;
+    const input = Number(meta?.promptTokenCount);
+    const output = Number(meta?.candidatesTokenCount ?? 0) + Number(meta?.thoughtsTokenCount ?? 0);
+    const usage = Number.isFinite(input) && Number.isFinite(output) ? { inputTokens: input, outputTokens: output } : null;
+    return { ok: true, status: 200, text, usage };
+  } catch (error) {
+    return { ok: false, status: Number((error as any)?.status) || 0, text: "", usage: null };
+  }
+}
+
+function aiLimitResponse(limit: TurnLimit): Response {
+  return usageErrorResponse({
+    ok: false,
+    status: 429,
+    error: `${LIMIT_MESSAGES[limit.type] ?? LIMIT_MESSAGES.credits} Compra créditos extra ou faz upgrade do teu plano em "Créditos de IA" para continuares.`,
+    limit,
+  });
+}
+
 /**
- * POST /api/ai/turn { assistant: "discovery", message, language, clientDateTime, clientTimeZone }
- * One v2 turn of the journey's Panfilo.ai chat — see worker/ai/turn.ts. The browser sends the
- * new message only: the server owns the prompt, the history and the money.
+ * POST /api/ai/turn — one v2 turn of a journey Panfilo.ai chat (worker/ai/turn.ts):
+ *   { assistant: "discovery", message, language, clientDateTime, clientTimeZone }
+ *   { assistant: "interview", role, mode, message, documentId?, language, … }
+ * The browser sends the new message only: the server owns the prompt, the history and the money.
  */
 async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const access = await aiAssistantAccess(request, env);
@@ -2709,7 +2774,10 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
     );
   }
 
-  let body: { assistant?: unknown; message?: unknown; language?: unknown; clientDateTime?: unknown; clientTimeZone?: unknown };
+  let body: {
+    assistant?: unknown; message?: unknown; language?: unknown; clientDateTime?: unknown; clientTimeZone?: unknown;
+    role?: unknown; mode?: unknown; documentId?: unknown;
+  };
   try {
     body = await readBoundedJson<typeof body>(request, 256 * 1024);
   } catch (error) {
@@ -2728,20 +2796,12 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
   }. Treat this as "now" and calculate relative dates from it.]`;
 
   const sessionAffinity = await chatSessionAffinity(userId, env);
-  return runAssistantTurn({ assistant: body.assistant, message, language, dateContext }, {
-    assistant: assistantObjectCall(env, userId),
-    loadState: () => loadDiscoveryState(token, userId, env),
-    loadCatalog: () => loadDiscoveryCatalog(token, env),
-    loadLegacy: () => loadLegacyDiscoveryMessages(token, userId, env),
-    logBrainUsage: (brain) => logBrainUsage(token, brain, "discovery_chat", env),
-    usage: {
-      begin: (input) => beginAiTurn(token, input, env),
-      settle: (input) => settleAiTurn(token, input, env),
-      release: (reservationId, reason) => releaseAiTurn(token, reservationId, reason, env),
-    },
+  const error = (status: number, text: string, headers: Record<string, string> = {}) => json({ error: text }, status, headers);
+  const text: TextModelDeps = {
     models: { fast: LLAMA_FAST_MODEL, reasoning: GLM_MODEL },
-    callModel: ({ tier, conversation, maxTokens }) => runChatModelChain(tier, conversation, env, {
+    callModel: ({ tier, conversation, maxTokens, temperature }) => runChatModelChain(tier, conversation, env, {
       maxTokens,
+      temperature,
       reasoningEffort: "low",
       sessionAffinity,
       timeoutMs: FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS,
@@ -2749,25 +2809,55 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
     }),
     classifyTier: (messages, system) => classifyChatTier(messages, system),
     boundHistory: (messages) => sanitizeChatMessages(messages),
-    limitResponse: (limit) => usageErrorResponse({
-      ok: false,
-      status: 429,
-      error: `${LIMIT_MESSAGES[limit.type] ?? LIMIT_MESSAGES.credits} Compra créditos extra ou faz upgrade do teu plano em "Créditos de IA" para continuares.`,
-      limit,
-    }),
-    error: (status, message, headers = {}) => json({ error: message }, status, headers),
+    error,
+  };
+
+  let plan: TurnPlan;
+  if (body.assistant === "interview") {
+    if (!isInterviewRole(body.role) || !isInterviewMode(body.mode)) return json({ error: "Invalid interview role or mode." }, 400);
+    if (body.documentId !== undefined && body.documentId !== null && !isUuid(body.documentId)) {
+      return json({ error: "Invalid document id." }, 400);
+    }
+    const documentId = isUuid(body.documentId) ? body.documentId.toLowerCase() : null;
+    if (documentId && (!env.AI_GATEWAY_ID || !env.CF_AI_GATEWAY_TOKEN)) {
+      return json({ error: "A análise de documentos está temporariamente indisponível." }, 503);
+    }
+    plan = interviewPlan({ language, dateContext, role: body.role, mode: body.mode, documentId }, {
+      ...text,
+      userId,
+      loadProfile: () => loadInterviewProfile(token, userId, env),
+      loadLegacy: legacyLoaderFor("interview", token, userId, env),
+      loadDocument: (id) => loadReviewDocument(token, id, env),
+      readFile: (key) => readJourneyFile(key, env),
+      visionModelId: REVIEW_MODEL_ID,
+      callVision: (geminiBody) => callJourneyVision(geminiBody, env),
+    });
+  } else {
+    plan = discoveryPlan({ language, dateContext }, {
+      ...text,
+      loadState: () => loadDiscoveryState(token, userId, env),
+      loadCatalog: () => loadDiscoveryCatalog(token, env),
+      loadLegacy: legacyLoaderFor("discovery", token, userId, env),
+      logBrainUsage: (brain) => logBrainUsage(token, brain, "discovery_chat", env),
+      waitUntil: (promise) => ctx.waitUntil(promise),
+    });
+  }
+
+  return runAssistantTurn(message, plan, {
+    assistant: assistantObjectCall(env, userId),
+    usage: {
+      begin: (input) => beginAiTurn(token, input, env),
+      settle: (input) => settleAiTurn(token, input, env),
+      release: (reservationId, reason) => releaseAiTurn(token, reservationId, reason, env),
+    },
+    limitResponse: aiLimitResponse,
+    error,
     sseHeaders: { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive", ...SECURITY_HEADERS },
     encodeUsage: encodeUsageStatusHeader,
     complianceMessage: COMPLIANCE_LOCK_MESSAGE,
     waitUntil: (promise) => ctx.waitUntil(promise),
   });
 }
-
-// The vision model the Documents tab has always used. Swapping it (e.g. Gemma 4 on Workers AI)
-// is these two lines plus a price row — after the owner-approved evaluation, not before.
-const REVIEW_GEMINI_MODEL = "gemini-3.5-flash";
-const REVIEW_MODEL_ID = "google-ai-studio/gemini-3.5-flash";
-const USER_SINGULAR: Record<string, string> = { pt: "Utilizador", en: "User", es: "Usuario", fr: "Utilisateur" };
 
 /**
  * POST /api/ai/document-review { documentId, language } — the Documents tab's AI analysis, run
@@ -2798,15 +2888,7 @@ async function handleAiDocumentReview(request: Request, env: Env): Promise<Respo
     userId,
     loadDocument: (documentId) => loadReviewDocument(token, documentId, env),
     loadContext: () => loadReviewContext(token, userId, env),
-    readFile: async (key) => {
-      const object = await env.MEDIA.get(key);
-      if (!object) return null;
-      if (object.size > REVIEW_MAX_FILE_BYTES) {
-        await object.body.cancel();
-        return "too_large";
-      }
-      return new Uint8Array(await object.arrayBuffer());
-    },
+    readFile: (key) => readJourneyFile(key, env),
     logBrainUsage: (brain) => logBrainUsage(token, brain, "document_analysis", env),
     usage: {
       begin: (input) => beginAiTurn(token, input, env),
@@ -2814,20 +2896,7 @@ async function handleAiDocumentReview(request: Request, env: Env): Promise<Respo
       release: (reservationId, reason) => releaseAiTurn(token, reservationId, reason, env),
     },
     modelId: REVIEW_MODEL_ID,
-    callVision: async (geminiBody) => {
-      try {
-        const data = await callGeminiRaw(REVIEW_GEMINI_MODEL, geminiBody, env);
-        const parts = data?.candidates?.[0]?.content?.parts ?? [];
-        const text = parts.filter((p: any) => !p?.thought).map((p: any) => p?.text ?? "").join("");
-        const meta = data?.usageMetadata;
-        const input = Number(meta?.promptTokenCount);
-        const output = Number(meta?.candidatesTokenCount ?? 0) + Number(meta?.thoughtsTokenCount ?? 0);
-        const usage = Number.isFinite(input) && Number.isFinite(output) ? { inputTokens: input, outputTokens: output } : null;
-        return { ok: true, status: 200, text, usage };
-      } catch (error) {
-        return { ok: false, status: Number((error as any)?.status) || 0, text: "", usage: null };
-      }
-    },
+    callVision: (geminiBody) => callJourneyVision(geminiBody, env),
     signingKey: env.AI_REVIEW_SIGNING_KEY,
     record: async ({ documentId, storageKey, issuedAtMs, review, signature }) => {
       const { ok, status, data } = await callUserRpc("journey_record_ai_review", {
@@ -2839,12 +2908,7 @@ async function handleAiDocumentReview(request: Request, env: Env): Promise<Respo
       }, token, env);
       return { ok: ok && data?.success === true, status, code: typeof data?.code === "string" ? data.code : null };
     },
-    limitResponse: (limit) => usageErrorResponse({
-      ok: false,
-      status: 429,
-      error: `${LIMIT_MESSAGES[limit.type] ?? LIMIT_MESSAGES.credits} Compra créditos extra ou faz upgrade do teu plano em "Créditos de IA" para continuares.`,
-      limit,
-    }),
+    limitResponse: aiLimitResponse,
     error: (status, message) => json({ error: message }, status),
     json: (data) => json(data),
     complianceMessage: COMPLIANCE_LOCK_MESSAGE,

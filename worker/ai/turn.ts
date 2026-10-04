@@ -6,9 +6,19 @@ import {
   isDiscoveryCatalogRelevant,
   type DiscoveryCatalog,
 } from "../../src/lib/panfiloDiscovery";
+import {
+  INTERVIEW_PROMPT_VERSION,
+  buildInterviewDocumentPrompt,
+  buildInterviewSystemPrompt,
+  getInterviewOpening,
+  interviewTranscript,
+  type InterviewMode,
+  type InterviewRole,
+} from "../../src/lib/panfiloInterview";
 import type { TurnHistoryMessage, TurnStartResult } from "./assistant";
+import { sniffReviewMimeType, toBase64, type ReviewDocumentRow, type VisionCall } from "./documentReview";
 import type { DiscoveryState, LegacyMessage } from "./journeyContext";
-import { withServerSafetyRules } from "./safety";
+import { AI_SERVER_SAFETY_RULES, withServerSafetyRules } from "./safety";
 import type {
   BeginTurnInput,
   BeginTurnResult,
@@ -22,14 +32,14 @@ import type {
  * One v2 turn of a journey Panfilo.ai chat, end to end (POST /api/ai/turn).
  *
  * The browser sends only the new message. Everything else is the server's: the history comes
- * from the user's Durable Object, the system prompt is built here from the profile, documents
- * and brain read as the user, and the money is reserved before the model runs and settled
- * from the provider's own token counts when it ends.
+ * from the user's Durable Object, the prompt is built here from data read as the user, and the
+ * money is reserved before the model runs and settled from the provider's own token counts.
  *
+ * runAssistantTurn() is the part every assistant shares:
  *   1. object: take the per-user lock, read the conversation (importing the pre-v2 history
- *      first, once) — in parallel with the journey reads
- *   2. Postgres: reserve the most this turn can cost (plan first, then credits)
- *   3. model: GLM-4.7-Flash or Llama 3.2 by the same tiering as /api/chat, with its fallbacks
+ *      first, once)
+ *   2. plan.prepare(): the assistant's own prompt, reservation and model call
+ *   3. Postgres: reserve the most this turn can cost (plan first, then credits)
  *   4. stream our own small SSE protocol to the browser:
  *        {"type":"start",conversationId,userMessageId,assistantMessageId}
  *        {"type":"delta","text":…}            (one per content chunk)
@@ -39,17 +49,24 @@ import type {
  *      answer, release the lock and store nothing, so a retry never duplicates the question.
  *
  * If the browser goes away mid-answer, the model call is cancelled (nothing more is
- * generated or billed), what was produced is settled, and nothing is stored — the same
- * outcome the page had before v2, minus the tokens it kept spending.
+ * generated or billed), what was produced is settled, and nothing is stored.
+ *
+ * The plans: discoveryPlan() (the journey's "organise my idea" chat) and interviewPlan() (the
+ * interview simulation, including the turn where the candidate hands the officer a document,
+ * which the server reads from private storage itself).
  */
 
 export const TURN_LOCK_TTL_MS = 120_000;
 export const TURN_MAX_OUTPUT_TOKENS = 1536;
+const VISION_MAX_OUTPUT_TOKENS = 4096;
 /** Enough to see the whole conversation: the one-time understanding check may be early on. */
 const DISCOVERY_HISTORY_LIMIT = 200;
+const INTERVIEW_HISTORY_LIMIT = 20;
 /** The reservation over-estimates the prompt; the settlement estimate (when the provider sent no usage) does not. */
 const RESERVE_CHARS_PER_TOKEN = 3;
 const SETTLE_CHARS_PER_TOKEN = 4;
+/** What an image or a short PDF adds to the prompt, for the reservation only. */
+const FILE_TOKEN_ALLOWANCE = 4000;
 /**
  * Only visible text is forwarded, so while GLM reasons silently the browser would see no
  * bytes and its stall timer (20 s) could fire. A comment line at most this often, sent only
@@ -65,12 +82,16 @@ const MESSAGES = Object.freeze({
   session: "Sessão inválida ou expirada.",
   interrupted: "A resposta foi interrompida. Tenta novamente.",
   empty: "Sem resposta válida do assistente.",
+  documentNotFound: "Documento não encontrado.",
+  documentNoFile: "Este documento ainda não tem ficheiro. Faz o upload na aba Documentos.",
+  documentTooLarge: "O ficheiro é demasiado grande para o oficial analisar (máximo 8 MB).",
+  documentUnsupported: "Este tipo de ficheiro não pode ser analisado. Usa uma foto (JPG, PNG, WEBP, HEIC) ou um PDF.",
 });
 
-export type TurnAssistantId = "discovery";
+export type TurnAssistantId = "discovery" | "interview";
 
 export function isTurnAssistant(value: unknown): value is TurnAssistantId {
-  return value === "discovery";
+  return value === "discovery" || value === "interview";
 }
 
 export type ChatTier = "fast" | "reasoning";
@@ -92,37 +113,51 @@ export type AssistantObjectCall = (
   init?: { method?: "GET" | "POST"; params?: Record<string, string>; body?: unknown },
 ) => Promise<Response>;
 
-export interface TurnInput {
+export interface PreparedTurn {
+  promptVersion: string;
+  reservation: BeginTurnInput;
+  /** Characters the model reads — the settlement estimate when the provider reports no usage. */
+  promptChars: number;
+  call: () => Promise<TurnModelCall>;
+  /** Stored with the user's message (e.g. the document a candidate handed over). */
+  attachments?: unknown[];
+}
+
+export interface TurnPlan {
   assistant: TurnAssistantId;
-  /** The user's message, already normalised and bounded for storage. */
-  message: string;
-  language: string;
-  /** Appended to the last user message for the model only; never stored. */
-  dateContext: string;
+  /** Conversation kind in the object; every journey chat keeps one conversation of its kind. */
+  kind: string;
+  /** The assistant's first message when the conversation has to be created. */
+  opening: string;
+  historyLimit: number;
+  /** The pre-v2 history for the one-time import; null when it could not be read completely. */
+  loadLegacy: () => Promise<LegacyMessage[] | null>;
+  prepare: (history: TurnHistoryMessage[], message: string) => Promise<PreparedTurn | Response>;
 }
 
 export interface TurnDeps {
   assistant: AssistantObjectCall;
-  loadState: () => Promise<DiscoveryState | null>;
-  loadCatalog: () => Promise<DiscoveryCatalog | null>;
-  loadLegacy: () => Promise<LegacyMessage[] | null>;
-  logBrainUsage: (brain: DiscoveryState["brain"]) => Promise<void>;
   usage: {
     begin: (input: BeginTurnInput) => Promise<BeginTurnResult>;
     settle: (input: SettleTurnInput) => Promise<SettleTurnResult>;
     release: (reservationId: string, reason: string) => Promise<ReleaseTurnResult>;
   };
-  models: Record<ChatTier, string>;
-  callModel: (input: { tier: ChatTier; conversation: ModelMessage[]; maxTokens: number }) => Promise<TurnModelCall>;
-  classifyTier: (messages: TurnHistoryMessage[], system: string) => ChatTier;
-  /** The chat route's own history budget (message count, per-message and total characters). */
-  boundHistory: (messages: TurnHistoryMessage[]) => TurnHistoryMessage[];
   limitResponse: (limit: TurnLimit) => Response;
   error: (status: number, message: string, headers?: Record<string, string>) => Response;
   sseHeaders: Record<string, string>;
   encodeUsage: (usage: unknown) => string;
   complianceMessage: string;
   waitUntil: (promise: Promise<unknown>) => void;
+}
+
+/** The text-model side every plan shares (the provider chain lives in worker/index.ts). */
+export interface TextModelDeps {
+  models: Record<ChatTier, string>;
+  callModel: (input: { tier: ChatTier; conversation: ModelMessage[]; maxTokens: number; temperature?: number }) => Promise<TurnModelCall>;
+  classifyTier: (messages: TurnHistoryMessage[], system: string) => ChatTier;
+  /** The chat route's own history budget (message count, per-message and total characters). */
+  boundHistory: (messages: TurnHistoryMessage[]) => TurnHistoryMessage[];
+  error: (status: number, message: string) => Response;
 }
 
 interface ProviderUsage {
@@ -199,31 +234,45 @@ export async function readUpstream(
   }
 }
 
+/** A one-shot answer (the vision model) in the same SSE shape a streaming provider sends. */
+export function syntheticUpstream(text: string, usage: ProviderUsage | null): Response {
+  const events = [`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`];
+  if (usage) {
+    events.push(`data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: usage.inputTokens, completion_tokens: usage.outputTokens } })}\n\n`);
+  }
+  events.push("data: [DONE]\n\n");
+  return new Response(events.join(""), { status: 200, headers: { "Content-Type": "text/event-stream" } });
+}
+
 /**
  * Copies the conversation the page stored before v2 into the user's object, once. False when
  * the old history could not be read completely — then nothing is marked as imported.
  */
-export async function ensureLegacyImported(deps: Pick<TurnDeps, "assistant" | "loadLegacy">): Promise<boolean> {
-  const messages = await deps.loadLegacy();
+export async function ensureLegacyImported(
+  kind: string,
+  loadLegacy: () => Promise<LegacyMessage[] | null>,
+  assistant: AssistantObjectCall,
+): Promise<boolean> {
+  const messages = await loadLegacy();
   if (!messages) return false;
   try {
-    const response = await deps.assistant("/conversation/import", { method: "POST", body: { kind: "discovery", messages } });
+    const response = await assistant("/conversation/import", { method: "POST", body: { kind, messages } });
     return response.ok;
   } catch {
     return false;
   }
 }
 
-async function startInObject(deps: TurnDeps, turnId: string, opening: string): Promise<TurnStartResult | null> {
+async function startInObject(deps: TurnDeps, plan: TurnPlan, turnId: string): Promise<TurnStartResult | null> {
   try {
     const response = await deps.assistant("/turn/begin", {
       method: "POST",
       body: {
-        kind: "discovery",
+        kind: plan.kind,
         turnId,
         ttlMs: TURN_LOCK_TTL_MS,
-        historyLimit: DISCOVERY_HISTORY_LIMIT,
-        opening,
+        historyLimit: plan.historyLimit,
+        opening: plan.opening,
         legacy: true,
       },
     });
@@ -265,22 +314,16 @@ function reservationError(result: Exclude<BeginTurnResult, { ok: true }>, deps: 
   }
 }
 
-export async function runAssistantTurn(input: TurnInput, deps: TurnDeps): Promise<Response> {
+export async function runAssistantTurn(message: string, plan: TurnPlan, deps: TurnDeps): Promise<Response> {
   const turnId = crypto.randomUUID();
-  const opening = getDiscoveryOpening(input.language);
-  const statePromise = deps.loadState();
 
   // 1. The lock and the history (after a one-time import of the pre-v2 conversation).
-  let start = await startInObject(deps, turnId, opening);
+  let start = await startInObject(deps, plan, turnId);
   if (start?.status === "needs_import") {
-    start = (await ensureLegacyImported(deps)) ? await startInObject(deps, turnId, opening) : null;
+    start = (await ensureLegacyImported(plan.kind, plan.loadLegacy, deps.assistant)) ? await startInObject(deps, plan, turnId) : null;
   }
-  if (!start || start.status === "needs_import") {
-    void statePromise.catch(() => {});
-    return deps.error(503, MESSAGES.unavailable);
-  }
+  if (!start || start.status === "needs_import") return deps.error(503, MESSAGES.unavailable);
   if (start.status === "busy") {
-    void statePromise.catch(() => {});
     return deps.error(409, MESSAGES.busy, { "Retry-After": String(Math.max(1, Math.ceil(start.retryAfterMs / 1000))) });
   }
 
@@ -288,73 +331,48 @@ export async function runAssistantTurn(input: TurnInput, deps: TurnDeps): Promis
   const releaseLock = () => deps.waitUntil(abortInObject(deps, turnId));
   const conversationId = start.conversationId;
 
-  const state = await statePromise;
-  if (!state) {
+  // 2. The assistant's own prompt, reservation and model call.
+  let prepared: PreparedTurn | Response;
+  try {
+    prepared = await plan.prepare(start.history, message);
+  } catch {
+    prepared = deps.error(503, MESSAGES.unavailable);
+  }
+  if (prepared instanceof Response) {
     releaseLock();
-    return deps.error(503, MESSAGES.unavailable);
+    return prepared;
   }
 
-  const conversation: TurnHistoryMessage[] = [...start.history, { role: "user", content: input.message }];
-  const catalog = isDiscoveryCatalogRelevant(conversation, state.profile) ? await deps.loadCatalog() : null;
-  const system = buildDiscoveryFastSystemPrompt({
-    language: input.language,
-    conversation,
-    profile: state.profile,
-    documents: state.documents,
-    catalog,
-    brainInstructions: formatBrainInstructions(state.brain),
-  });
-  deps.waitUntil(deps.logBrainUsage(state.brain));
-
-  const bounded = deps.boundHistory(conversation);
-  if (bounded.length === 0 || bounded[bounded.length - 1].role !== "user") {
-    releaseLock();
-    return deps.error(400, MESSAGES.invalid);
-  }
-  const lastIndex = bounded.length - 1;
-  const modelConversation: ModelMessage[] = [
-    { role: "system", content: withServerSafetyRules(system) },
-    ...bounded.map((message, index) =>
-      index === lastIndex ? { role: message.role, content: message.content + input.dateContext } : message,
-    ),
-  ];
-  const promptChars = modelConversation.reduce((sum, message) => sum + message.content.length, 0);
-  const tier = deps.classifyTier(bounded, system);
-
-  // 2. Reserve the most this turn can cost.
-  const reservation = await deps.usage.begin({
-    feature: "glm_chat",
-    modelId: deps.models[tier],
-    estimatedInputTokens: Math.ceil(promptChars / RESERVE_CHARS_PER_TOKEN),
-    maxOutputTokens: TURN_MAX_OUTPUT_TOKENS,
-  });
+  // 3. Reserve the most this turn can cost.
+  const reservation = await deps.usage.begin(prepared.reservation);
   if (!reservation.ok) {
     releaseLock();
     return reservationError(reservation, deps);
   }
   const reservationId = reservation.reservationId;
 
-  // 3. The model.
+  // The model.
   let call: TurnModelCall;
   try {
-    call = await deps.callModel({ tier, conversation: modelConversation, maxTokens: TURN_MAX_OUTPUT_TOKENS });
+    call = await prepared.call();
   } catch {
-    call = { upstream: null, stage: "exception", modelId: deps.models[tier] };
+    call = { upstream: null, stage: "exception", modelId: prepared.reservation.modelId };
   }
   if (!call.upstream || !call.upstream.ok || !call.upstream.body) {
     if (call.upstream) await discard(call.upstream);
-    console.error(JSON.stringify({ event: "ai_turn_upstream_unavailable", stage: call.stage, status: call.upstream?.status ?? 0 }));
+    console.error(JSON.stringify({ event: "ai_turn_upstream_unavailable", assistant: plan.assistant, stage: call.stage, status: call.upstream?.status ?? 0 }));
     deps.waitUntil(deps.usage.release(reservationId, "O modelo não respondeu"));
     releaseLock();
     return deps.error(502, MESSAGES.upstream);
   }
-  console.log(JSON.stringify({ event: "ai_turn_served", assistant: input.assistant, stage: call.stage, tier }));
+  console.log(JSON.stringify({ event: "ai_turn_served", assistant: plan.assistant, stage: call.stage }));
 
   // 4–5. Stream, then settle and store (or release).
   const ids = { conversationId, userMessageId: crypto.randomUUID(), assistantMessageId: crypto.randomUUID() };
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
   const upstreamReader = call.upstream.body.getReader();
   const modelId = call.modelId;
+  const { promptChars, promptVersion, attachments } = prepared;
 
   const pipeline = (async () => {
     const writer = writable.getWriter();
@@ -404,7 +422,7 @@ export async function runAssistantTurn(input: TurnInput, deps: TurnDeps): Promis
       outputTokens: tokens.outputTokens,
       modelId,
       tokensEstimated: !result.usage,
-      promptVersion: DISCOVERY_PROMPT_VERSION,
+      promptVersion,
     });
     const storing = answered
       ? deps.assistant("/turn/finish", {
@@ -412,12 +430,12 @@ export async function runAssistantTurn(input: TurnInput, deps: TurnDeps): Promis
           body: {
             turnId,
             conversationId,
-            user: { id: ids.userMessageId, content: input.message },
+            user: { id: ids.userMessageId, content: message, ...(attachments?.length ? { attachments } : {}) },
             assistant: {
               id: ids.assistantMessageId,
               content: result.text,
               model: modelId,
-              promptVersion: DISCOVERY_PROMPT_VERSION,
+              promptVersion,
               inputTokens: tokens.inputTokens,
               outputTokens: tokens.outputTokens,
               reservationId,
@@ -433,7 +451,7 @@ export async function runAssistantTurn(input: TurnInput, deps: TurnDeps): Promis
       await send({ type: "done", ...ids, usage: settled.ok ? settled.usage : null });
     } else {
       const code = result.ended ? "empty" : "interrupted";
-      console.warn(JSON.stringify({ event: "ai_turn_unanswered", code, clientGone }));
+      console.warn(JSON.stringify({ event: "ai_turn_unanswered", assistant: plan.assistant, code, clientGone }));
       await send({ type: "error", code, message: code === "empty" ? MESSAGES.empty : MESSAGES.interrupted });
     }
     try {
@@ -447,4 +465,153 @@ export async function runAssistantTurn(input: TurnInput, deps: TurnDeps): Promis
   return new Response(readable, {
     headers: { ...deps.sseHeaders, "X-AI-Usage-Status": deps.encodeUsage(reservation.usage) },
   });
+}
+
+// ---------------------------------------------------------------------------------------
+// Text turns: the history trimmed to the chat budget, the date context on the last message.
+// ---------------------------------------------------------------------------------------
+
+function textTurn(
+  d: TextModelDeps,
+  input: { system: string; history: TurnHistoryMessage[]; message: string; dateContext: string; promptVersion: string; temperature?: number },
+): PreparedTurn | Response {
+  const bounded = d.boundHistory([...input.history, { role: "user", content: input.message }]);
+  if (bounded.length === 0 || bounded[bounded.length - 1].role !== "user") return d.error(400, MESSAGES.invalid);
+  const lastIndex = bounded.length - 1;
+  const conversation: ModelMessage[] = [
+    { role: "system", content: withServerSafetyRules(input.system) },
+    ...bounded.map((m, index) => (index === lastIndex ? { role: m.role, content: m.content + input.dateContext } : m)),
+  ];
+  const promptChars = conversation.reduce((sum, m) => sum + m.content.length, 0);
+  const tier = d.classifyTier(bounded, input.system);
+  return {
+    promptVersion: input.promptVersion,
+    reservation: {
+      feature: "glm_chat",
+      modelId: d.models[tier],
+      estimatedInputTokens: Math.ceil(promptChars / RESERVE_CHARS_PER_TOKEN),
+      maxOutputTokens: TURN_MAX_OUTPUT_TOKENS,
+    },
+    promptChars,
+    call: () => d.callModel({ tier, conversation, maxTokens: TURN_MAX_OUTPUT_TOKENS, temperature: input.temperature }),
+  };
+}
+
+// ---------------------------------------------------------------------------------------
+// Discovery: "Organizar a minha ideia com o Panfilo.ai".
+// ---------------------------------------------------------------------------------------
+
+export interface DiscoveryPlanDeps extends TextModelDeps {
+  loadState: () => Promise<DiscoveryState | null>;
+  loadCatalog: () => Promise<DiscoveryCatalog | null>;
+  loadLegacy: () => Promise<LegacyMessage[] | null>;
+  logBrainUsage: (brain: DiscoveryState["brain"]) => Promise<void>;
+  waitUntil: (promise: Promise<unknown>) => void;
+}
+
+export function discoveryPlan(input: { language: string; dateContext: string }, d: DiscoveryPlanDeps): TurnPlan {
+  // Started now, in parallel with the object's lock and history.
+  const statePromise = d.loadState().catch(() => null);
+  return {
+    assistant: "discovery",
+    kind: "discovery",
+    opening: getDiscoveryOpening(input.language),
+    historyLimit: DISCOVERY_HISTORY_LIMIT,
+    loadLegacy: d.loadLegacy,
+    prepare: async (history, message) => {
+      const state = await statePromise;
+      if (!state) return d.error(503, MESSAGES.unavailable);
+      const conversation: TurnHistoryMessage[] = [...history, { role: "user", content: message }];
+      const catalog = isDiscoveryCatalogRelevant(conversation, state.profile) ? await d.loadCatalog() : null;
+      const system = buildDiscoveryFastSystemPrompt({
+        language: input.language,
+        conversation,
+        profile: state.profile,
+        documents: state.documents,
+        catalog,
+        brainInstructions: formatBrainInstructions(state.brain),
+      });
+      d.waitUntil(d.logBrainUsage(state.brain));
+      return textTurn(d, { system, history, message, dateContext: input.dateContext, promptVersion: DISCOVERY_PROMPT_VERSION });
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------
+// Interview simulation: officer / specialist personas, and the document hand-over turn.
+// ---------------------------------------------------------------------------------------
+
+export interface InterviewPlanDeps extends TextModelDeps {
+  userId: string;
+  loadProfile: () => Promise<Record<string, unknown> | null>;
+  loadLegacy: () => Promise<LegacyMessage[] | null>;
+  loadDocument: (documentId: string) => Promise<ReviewDocumentRow | null | "error">;
+  readFile: (key: string) => Promise<Uint8Array | null | "too_large">;
+  visionModelId: string;
+  callVision: (body: unknown) => Promise<VisionCall>;
+}
+
+export function interviewPlan(
+  input: { language: string; dateContext: string; role: InterviewRole; mode: InterviewMode; documentId: string | null },
+  d: InterviewPlanDeps,
+): TurnPlan {
+  const profilePromise = d.loadProfile().catch(() => null);
+  return {
+    assistant: "interview",
+    kind: "interview",
+    opening: getInterviewOpening(input.role, input.mode, input.language),
+    historyLimit: INTERVIEW_HISTORY_LIMIT,
+    loadLegacy: d.loadLegacy,
+    prepare: async (history, message) => {
+      const profile = await profilePromise;
+      if (!profile) return d.error(503, MESSAGES.unavailable);
+      const system = buildInterviewSystemPrompt(input.mode, input.role, input.language, profile);
+      if (!input.documentId) {
+        return textTurn(d, { system, history, message, dateContext: input.dateContext, promptVersion: INTERVIEW_PROMPT_VERSION, temperature: 0.5 });
+      }
+
+      // The candidate hands over a document: the server reads the file itself.
+      const document = await d.loadDocument(input.documentId);
+      if (document === "error") return d.error(503, MESSAGES.unavailable);
+      if (!document) return d.error(404, MESSAGES.documentNotFound);
+      if (!document.storage_key) return d.error(409, MESSAGES.documentNoFile);
+      if (!document.storage_key.startsWith(`private/journey/${d.userId}/`)) {
+        console.error(JSON.stringify({ event: "ai_turn_foreign_document_key" }));
+        return d.error(404, MESSAGES.documentNotFound);
+      }
+      const file = await d.readFile(document.storage_key);
+      if (file === "too_large") return d.error(413, MESSAGES.documentTooLarge);
+      if (!file) return d.error(409, MESSAGES.documentNoFile);
+      const mimeType = sniffReviewMimeType(file);
+      if (!mimeType) return d.error(415, MESSAGES.documentUnsupported);
+
+      const prompt = buildInterviewDocumentPrompt({
+        system,
+        transcript: interviewTranscript([...history, { role: "user", content: message }]),
+        documentTitle: document.title,
+      });
+      const promptChars = prompt.length + AI_SERVER_SAFETY_RULES.length;
+      const data = toBase64(file);
+      return {
+        promptVersion: INTERVIEW_PROMPT_VERSION,
+        reservation: {
+          feature: "gemini_vision",
+          modelId: d.visionModelId,
+          estimatedInputTokens: Math.ceil(promptChars / RESERVE_CHARS_PER_TOKEN) + FILE_TOKEN_ALLOWANCE,
+          maxOutputTokens: VISION_MAX_OUTPUT_TOKENS,
+        },
+        promptChars,
+        attachments: [{ documentId: document.id, title: document.title }],
+        call: async () => {
+          const vision = await d.callVision({
+            systemInstruction: { parts: [{ text: AI_SERVER_SAFETY_RULES }] },
+            contents: [{ role: "user", parts: [{ text: prompt }, { inlineData: { mimeType, data } }] }],
+            generationConfig: { maxOutputTokens: VISION_MAX_OUTPUT_TOKENS },
+          });
+          if (!vision.ok) return { upstream: null, stage: "vision", modelId: d.visionModelId };
+          return { upstream: syntheticUpstream(vision.text, vision.usage), stage: "vision", modelId: d.visionModelId };
+        },
+      };
+    },
+  };
 }

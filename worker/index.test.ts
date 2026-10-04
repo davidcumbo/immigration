@@ -1004,8 +1004,8 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
 
     const response = await worker.fetch(post('/api/ai/data/delete', { confirm: 'delete-all-ai-data' }), env, ctx);
     expect(response.status).toBe(200);
-    // The object keeps the journey kind marked as imported, so nothing is ever copied back in.
-    expect(calls).toEqual([expect.objectContaining({ path: '/erase', search: '?legacy=discovery', method: 'POST', user: USER, jurisdiction: 'eu' })]);
+    // The object keeps both journey kinds marked as imported, so nothing is ever copied back in.
+    expect(calls).toEqual([expect.objectContaining({ path: '/erase', search: '?legacy=discovery%2Cinterview', method: 'POST', user: USER, jurisdiction: 'eu' })]);
     expect(legacyCalls.map((c) => [c.method, new URL(c.url).pathname]).sort()).toEqual([
       ['DELETE', '/rest/v1/journey_discovery_messages'],
       ['PATCH', '/rest/v1/journey_ai_outputs'],

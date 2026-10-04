@@ -135,6 +135,42 @@ export async function loadLegacyDiscoveryMessages(token: string, userId: string,
   }
 }
 
+/** The profile fields the interview prompts use. {} when the user has no profile row; null on failure. */
+export async function loadInterviewProfile(token: string, userId: string, env: SupabaseRpcEnv): Promise<Record<string, unknown> | null> {
+  try {
+    const result = await callUserSelect(
+      `journey_profiles?select=origin_country,destination_country,visa_type,goal_type,purpose,initial_budget,budget_currency`
+        + `&id=eq.${encodeURIComponent(userId)}&limit=1`,
+      token,
+      env,
+    );
+    if (!result.ok) return null;
+    return rows(result.data)[0] ?? {};
+  } catch {
+    return null;
+  }
+}
+
+/** The interview chat as the page stored it before v2 (a JSON array). Null on any failure. */
+export async function loadLegacyInterviewMessages(token: string, userId: string, env: SupabaseRpcEnv): Promise<LegacyMessage[] | null> {
+  try {
+    const result = await callUserSelect(
+      `journey_ai_outputs?select=interview_chat_messages&user_id=eq.${encodeURIComponent(userId)}&limit=1`,
+      token,
+      env,
+    );
+    if (!result.ok || !Array.isArray(result.data)) return null;
+    const stored = rows(result.data)[0]?.interview_chat_messages;
+    if (!Array.isArray(stored)) return [];
+    return stored
+      .filter((m: any) => (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string')
+      .slice(-LEGACY_MESSAGES_MAX)
+      .map((m: any) => ({ role: m.role, content: m.content, createdAt: null }));
+  } catch {
+    return null;
+  }
+}
+
 /** One journey document, read as the user (RLS: only their own). Null when it does not exist. */
 export async function loadReviewDocument(
   token: string,

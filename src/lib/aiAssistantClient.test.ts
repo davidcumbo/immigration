@@ -83,6 +83,16 @@ describe('streamAssistantTurn', () => {
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer test-token');
   });
 
+  it('sends the interview persona, mode and handed-over document, and nothing else of the conversation', async () => {
+    const fetchMock = vi.fn(async () => new Response(sse([{ type: 'start', ...IDS }, { type: 'delta', text: 'Ok.' }, { type: 'done', ...IDS }]), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await turn({ assistant: 'interview', interview: { role: 'embassy_agent', mode: 'interview' }, documentId: IDS.conversationId, message: '📎 Passaporte' });
+    const body = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body));
+    expect(body).toMatchObject({ assistant: 'interview', role: 'embassy_agent', mode: 'interview', documentId: IDS.conversationId, message: '📎 Passaporte' });
+    expect(body).not.toHaveProperty('system');
+    expect(body).not.toHaveProperty('messages');
+  });
+
   it('returns an empty answer (so the page can retry) when the model completed with nothing visible', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(sse([
       { type: 'start', ...IDS },

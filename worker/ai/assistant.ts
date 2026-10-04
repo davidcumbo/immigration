@@ -138,7 +138,7 @@ export interface TurnStartInput {
 export interface FinishTurnInput {
   turnId: string;
   conversationId: string;
-  user: { id: string; content: string };
+  user: { id: string; content: string; attachments?: unknown[] };
   assistant: Omit<NewMessage, "role" | "attachments">;
 }
 
@@ -565,7 +565,7 @@ export class AiAssistant implements DurableObject {
    */
   finishTurn(input: FinishTurnInput): { stored: boolean; duplicate?: boolean } {
     this.ensureSchema();
-    const user = this.prepareMessage({ id: input.user?.id, role: "user", content: input.user?.content });
+    const user = this.prepareMessage({ id: input.user?.id, role: "user", content: input.user?.content, attachments: input.user?.attachments });
     const assistant = this.prepareMessage({ ...input.assistant, role: "assistant" });
     let outcome: "stored" | "duplicate" | "missing" = "missing";
     if (isUuid(input.conversationId) && user && assistant) {

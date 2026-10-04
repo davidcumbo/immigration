@@ -11,7 +11,7 @@ import type { AiUsageStatus } from './aiUsageClient';
  * so the page can keep using /api/chat.
  */
 
-export type JourneyAssistant = 'discovery';
+export type JourneyAssistant = 'discovery' | 'interview';
 
 export interface AssistantMessage {
   id: string;
@@ -151,6 +151,10 @@ export interface AssistantTurnOptions {
   onStart?: (ids: AssistantTurnIds) => void;
   /** The usage snapshot: once after the reservation, once more after settling. */
   onUsage?: (usage: AiUsageStatus) => void;
+  /** Interview simulation only: the persona and the mode the user picked. */
+  interview?: { role: 'emigration_agent' | 'embassy_agent' | 'asylum_agent'; mode: 'interview' | 'doubts' };
+  /** Interview simulation only: a journey document the candidate hands to the officer. */
+  documentId?: string;
 }
 
 export async function streamAssistantTurn(options: AssistantTurnOptions): Promise<AssistantTurnResult> {
@@ -176,6 +180,8 @@ export async function streamAssistantTurn(options: AssistantTurnOptions): Promis
         assistant: options.assistant,
         message: options.message,
         language: options.language,
+        ...(options.interview ? { role: options.interview.role, mode: options.interview.mode } : {}),
+        ...(options.documentId ? { documentId: options.documentId } : {}),
         // The model has no notion of "today"; the server appends this to the message it sees.
         clientDateTime: new Date().toISOString(),
         clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
