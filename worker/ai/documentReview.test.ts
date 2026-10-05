@@ -76,11 +76,13 @@ describe('runDocumentReview', () => {
     expect(body.systemInstruction.parts[0].text).toBe(AI_SERVER_SAFETY_RULES);
     expect(body.contents[0].parts[0].text).toContain('Documento Esperado para este campo: "Passaporte"');
     expect(body.contents[0].parts[0].text).toContain('Nome: Ana Silva');
+    // Today's date, so validity is judged against now and not the model's training cutoff.
+    expect(body.contents[0].parts[0].text).toContain('Data de hoje: 14 de novembro de 2023.');
     expect(body.contents[0].parts[1].inlineData.mimeType).toBe('image/jpeg');
     expect(deps.readFile).toHaveBeenCalledWith(KEY);
 
     expect(deps.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'gemini_vision', modelId: 'google-ai-studio/gemini-3.5-flash', maxOutputTokens: 4096 }));
-    expect(deps.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ reservationId: RESERVATION, inputTokens: 3000, outputTokens: 400, tokensEstimated: false, promptVersion: 'document_review@1' }));
+    expect(deps.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ reservationId: RESERVATION, inputTokens: 3000, outputTokens: 400, tokensEstimated: false, promptVersion: 'document_review@2' }));
 
     // The recorded verdict is clean text, bound to this file, and its signature checks out.
     const [record] = records;

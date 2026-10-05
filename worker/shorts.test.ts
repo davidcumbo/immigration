@@ -623,3 +623,26 @@ describe('delivery profile — measured, never declared', () => {
     expect(checkDeliveryProfile(media({ durationSeconds: 2 }), 900 * 1024)).toBeNull();
   });
 });
+
+describe('probeMp4 — long videos', () => {
+  it('reads an index larger than the head window instead of parsing it truncated', async () => {
+    // A fast-start file whose moov is ~700 KB: the video track sits BEHIND 600 KB of other
+    // index data, past the 512 KB head window. Parsing only the window used to miss it.
+    const padding = box('free', new Uint8Array(600 * 1024));
+    const bytes = buildMp4([mvhd(600, 600 * 1500), padding, videoTrack(720, 1280)]);
+    const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength, 1800);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.media.durationSeconds).toBe(1500);
+    expect(result.media.width).toBe(720);
+    expect(result.media.fastStart).toBe(true);
+  });
+
+  it('applies the caller\'s duration ceiling, not only the Shorts one', async () => {
+    const bytes = buildMp4([mvhd(600, 600 * 1500), videoTrack(720, 1280)]);
+    // 25 minutes: over the 15-minute default, inside a 30-minute caller's limit.
+    expect((await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength)).ok).toBe(false);
+    expect((await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength, 1800)).ok).toBe(true);
+    expect((await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength, 1200)).ok).toBe(false);
+  });
+});

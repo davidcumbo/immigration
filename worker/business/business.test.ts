@@ -390,3 +390,49 @@ describe('Talent CV download', () => {
     expect(gets).toEqual([]);
   });
 });
+
+describe('HIMMIH Partners offer images', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+  function imageRequest(headers: Record<string, string>, bytes: Uint8Array = PNG, type = 'image/png', query = `org=${ORG}`) {
+    const form = new FormData();
+    form.set('file', new File([bytes], 'offer.png', { type }));
+    const request = new Request(`${BUSINESS}/api/biz/partners/image?${query}`, { method: 'POST', body: form, headers: { Origin: BUSINESS, 'Sec-Fetch-Site': 'same-origin', ...headers } });
+    return request;
+  }
+  const withLength = async (request: Request) => {
+    const body = await request.arrayBuffer();
+    const headers = new Headers(request.headers);
+    headers.set('Content-Length', String(body.byteLength));
+    return new Request(request.url, { method: 'POST', headers, body });
+  };
+  const mediaEnv = (puts: string[]) => makeEnv({ MEDIA: { put: async (key: string) => { puts.push(key); return null; } } as unknown as R2Bucket });
+
+  it('asks the database first, then stores a verified image under the organization prefix', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      expect(String(input)).toBe('https://db.test/rest/v1/rpc/business_partner_can_upload');
+      expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer biz-access');
+      return new Response('true', { status: 200 });
+    }));
+    const puts: string[] = [];
+    const response = await call(await withLength(imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf })), mediaEnv(puts));
+    expect(response?.status).toBe(200);
+    const body = await response!.json() as { data: { url: string } };
+    expect(body.data.url).toMatch(new RegExp(`^/media/partner-offers/${ORG}/[0-9a-f-]{36}\\.png$`));
+    expect(puts).toEqual([body.data.url.slice('/media/'.length)]);
+  });
+
+  it('refuses without CSRF, cross-site, a disguised file, or when the database refuses', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    const puts: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('true', { status: 200 })));
+    expect((await call(await withLength(imageRequest({ Cookie: cookie })), mediaEnv(puts)))?.status).toBe(403);
+    expect((await call(await withLength(imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf, Origin: 'https://evil.example' })), mediaEnv(puts)))?.status).toBe(403);
+    expect((await call(await withLength(imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }, new TextEncoder().encode('<svg onload=alert(1)>'), 'image/png')), mediaEnv(puts)))?.status).toBe(415);
+    expect((await call(await withLength(imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }, PNG, 'image/svg+xml')), mediaEnv(puts)))?.status).toBe(415);
+    expect((await call(await withLength(imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }, PNG, 'image/png', 'org=x')), mediaEnv(puts)))?.status).toBe(400);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: '42501', message: 'business: offers open once HIMMIH approves your partnership' }), { status: 403 })));
+    expect((await call(await withLength(imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf })), mediaEnv(puts)))?.status).toBe(403);
+    expect(puts).toEqual([]);
+  });
+});

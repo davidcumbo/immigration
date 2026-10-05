@@ -92,6 +92,7 @@ import { REVIEW_MAX_FILE_BYTES, runDocumentReview, type VisionCall } from './ai/
 import { beginTurn as beginAiTurn, releaseTurn as releaseAiTurn, settleTurn as settleAiTurn, type TurnLimit } from './ai/usage';
 import { isPanfiloLanguage } from '../src/lib/panfiloDiscovery';
 import { isInterviewMode, isInterviewRole } from '../src/lib/panfiloInterview';
+import { formatPromptNow } from '../src/lib/panfiloText';
 import { callUserRpc } from './supabaseRpc';
 import { botDefenseResponse } from './botDefense';
 import { adsServiceRpc, handleAdsRequest, handleAdsStripeEvent, type AdsDeps } from './ads/api';
@@ -102,6 +103,8 @@ import { loadFeedPage, type FeedPagePayload } from './cache/feed';
 import { loadProfileView } from './cache/profileView';
 import { loadBusinessSuggestions } from './cache/businessSuggestions';
 import { loadStoryComments, invalidateStoryComments } from './cache/storyComments';
+import { loadPlaybackFacts, type PlaybackFact } from './cache/playback';
+import { cacheKeys } from './cache/keys';
 import {
   isAdInventory,
   isSeoEntity,
@@ -251,6 +254,12 @@ const CHAT_MAX_TOTAL_CHARS = 18_000; // total conversation budget, applied newes
 const CHECKOUT_RATE_LIMIT_MAX = 10; // credit-purchase checkout attempts per user per hour
 const GLM_MODEL = "@cf/zai-org/glm-4.7-flash"; // reasoning tier
 const LLAMA_FAST_MODEL = "@cf/meta/llama-3.2-3b-instruct"; // fast tier — no hidden reasoning tokens
+// The journey chats' model (discovery and interview, /api/ai/turn). Chosen 2026-10-05 against the
+// live prompt and brain: GLM-4.7-Flash ignored reasoning_effort "low" and spent 1,000–1,536 hidden
+// tokens (25 s) before answering, so half the answers were cut at the 1,536 cap; GLM-5.3-Flash
+// honours "low" (a few dozen reasoning tokens, ~3 s), follows the [FIELD_SET] rules the others
+// skipped, and costs about the same per turn. GLM-4.7 with thinking disabled is its fallback.
+const JOURNEY_CHAT_MODEL = "@cf/zai-org/glm-5.3-flash";
 const CHAT_FALLBACK_MODEL = "google-ai-studio/gemini-2.5-flash"; // 2nd-tier fallback
 const CHATGPT_FALLBACK_MODEL = "gpt-4.1-mini"; // 3rd-tier fallback, only when OPENAI_API_KEY is set
 const MAX_JSON_BYTES = 512 * 1024;
@@ -377,7 +386,7 @@ const SHORTS_MAX_TOKEN_IDS = 30;         // ids accepted per playback-token requ
 // clip posted from a phone, not a publishing workflow, so a person legitimately hitting
 // these numbers is not posting stories.
 const STORY_INIT_RATE_LIMIT_MAX = 10;    // upload sessions per user per hour
-const STORY_PART_RATE_LIMIT_MAX = 80;    // part uploads per user per hour
+const STORY_PART_RATE_LIMIT_MAX = 120;   // part uploads per user per hour
 const STORY_TOKEN_RATE_LIMIT_MAX = 300;  // playback-token mints per user per hour
 const STORY_MAX_TOKEN_IDS = 30;          // ids accepted per playback-token request
 // The default chat prompt now lives in the versioned registry (worker/ai/prompts.ts).
@@ -2034,9 +2043,12 @@ interface ChatCallOptions {
    *  than a single attempt would have been. */
   timeoutMs?: number;
   /** Ask for the token usage in the final stream chunk (stream_options.include_usage).
-   *  Only sent to GLM-4.7-Flash, whose documented schema accepts it; the v2 turn settles
+   *  Only sent to the GLM models, whose documented schemas accept it; the v2 turn settles
    *  money from it. */
   includeUsage?: boolean;
+  /** GLM-4.7-Flash only: no hidden reasoning at all (chat_template_kwargs.enable_thinking).
+   *  Its reasoning_effort is ignored — measured: "low" still reasoned ~1,000 tokens. */
+  disableThinking?: boolean;
 }
 
 /**
@@ -2133,10 +2145,19 @@ async function callWorkersAIModel(
       ...(modelId === GLM_MODEL
         ? {
             max_completion_tokens: maxTokens,
-            reasoning_effort: opts.reasoningEffort ?? "low",
+            ...(opts.disableThinking
+              ? { chat_template_kwargs: { enable_thinking: false } }
+              : { reasoning_effort: opts.reasoningEffort ?? "low" }),
             ...(opts.includeUsage ? { stream_options: { include_usage: true } } : {}),
           }
-        : { max_tokens: maxTokens }),
+        : modelId === JOURNEY_CHAT_MODEL
+          ? {
+              max_completion_tokens: maxTokens,
+              // GLM-5.3 cannot switch reasoning off; "low" keeps it to a few dozen tokens.
+              reasoning_effort: "low",
+              ...(opts.includeUsage ? { stream_options: { include_usage: true } } : {}),
+            }
+          : { max_tokens: maxTokens }),
     }),
   }, opts.timeoutMs);
 }
@@ -2345,6 +2366,44 @@ async function runChatModelChain(
   const modelId = stage === "fallback:gemini" ? CHAT_FALLBACK_MODEL
     : stage === "fallback:chatgpt" ? CHATGPT_FALLBACK_MODEL
     : tier === "fast" ? LLAMA_FAST_MODEL : GLM_MODEL;
+  return { upstream, stage, modelId };
+}
+
+// The journey chats' chain (v2 /api/ai/turn): GLM-5.3-Flash, then GLM-4.7-Flash with its
+// thinking switched off (fast, and no hidden tokens to eat the answer), then the shared external
+// fallbacks. No 3B "fast" tier: it answered short turns and broke the conversation.
+async function runJourneyModelChain(
+  conversation: Array<{ role: string; content: string }>,
+  env: Env,
+  primaryOptions: ChatCallOptions,
+): Promise<TurnModelCall> {
+  const fallbackOptions: ChatCallOptions = { ...primaryOptions, timeoutMs: 8_000, includeUsage: false };
+  const { upstream, stage } = await runChatAttempts([
+    {
+      stage: "primary:journey",
+      configured: true,
+      call: () => callWorkersAIModel(JOURNEY_CHAT_MODEL, conversation, env, primaryOptions),
+    },
+    {
+      stage: "fallback:glm-4.7",
+      configured: true,
+      call: () => callWorkersAIModel(GLM_MODEL, conversation, env, { ...primaryOptions, disableThinking: true, timeoutMs: 10_000 }),
+    },
+    {
+      stage: "fallback:gemini",
+      configured: !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN),
+      call: () => callWorkersAIFallback(conversation, env, fallbackOptions),
+    },
+    {
+      stage: "fallback:chatgpt",
+      configured: !!(env.OPENAI_API_KEY && env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN),
+      call: () => callOpenAIFallback(conversation, env, fallbackOptions),
+    },
+  ]);
+  const modelId = stage === "fallback:glm-4.7" ? GLM_MODEL
+    : stage === "fallback:gemini" ? CHAT_FALLBACK_MODEL
+    : stage === "fallback:chatgpt" ? CHATGPT_FALLBACK_MODEL
+    : JOURNEY_CHAT_MODEL;
   return { upstream, stage, modelId };
 }
 
@@ -2727,11 +2786,15 @@ async function handleAiDataDelete(request: Request, env: Env): Promise<Response>
   return relayAssistant(erased);
 }
 
-// The vision model the journey has always used (document review, the interview officer looking
-// at a document). Swapping it (e.g. Gemma 4 on Workers AI) is these two lines plus a price row —
-// after the owner-approved evaluation, not before.
-const REVIEW_GEMINI_MODEL = "gemini-3.5-flash";
-const REVIEW_MODEL_ID = "google-ai-studio/gemini-3.5-flash";
+// The journey's vision model (document review, the interview officer looking at a document).
+// Chosen 2026-10-05 in the owner-requested evaluation (production review prompt, three specimen
+// documents with a defect each): Gemini 3.5 Flash took 25–93 s through the gateway — past the
+// 25 s timeout, so every review failed — and once returned invalid JSON; Gemma 4 (Workers AI)
+// caught the expired passport but took 30–45 s and returned invalid JSON on the bank statement;
+// Llama 4 Scout approved both defective documents. Gemini 3.1 Flash-Lite answered in 3–6 s with
+// the right verdict every time. Swapping it is these two lines plus a price row.
+const REVIEW_GEMINI_MODEL = "gemini-3.1-flash-lite";
+const REVIEW_MODEL_ID = "google-ai-studio/gemini-3.1-flash-lite";
 const USER_SINGULAR: Record<string, string> = { pt: "Utilizador", en: "User", es: "Usuario", fr: "Utilisateur" };
 
 function legacyLoaderFor(kind: "discovery" | "interview", token: string, userId: string, env: Env) {
@@ -2751,20 +2814,30 @@ async function readJourneyFile(key: string, env: Env): Promise<Uint8Array | null
   return new Uint8Array(await object.arrayBuffer());
 }
 
-/** One Gemini vision call: the answer text (thoughts dropped) and the provider's token counts. */
+/**
+ * One Gemini vision call: the answer text (thoughts dropped) and the provider's token counts.
+ * A transient failure (timeout, network, 429, 5xx) is retried once — the model answers in a few
+ * seconds, so one retry still fits comfortably in the time a user waits.
+ */
 async function callJourneyVision(body: unknown, env: Env): Promise<VisionCall> {
-  try {
-    const data = await callGeminiRaw(REVIEW_GEMINI_MODEL, body, env);
-    const parts = data?.candidates?.[0]?.content?.parts ?? [];
-    const text = parts.filter((p: any) => !p?.thought).map((p: any) => p?.text ?? "").join("");
-    const meta = data?.usageMetadata;
-    const input = Number(meta?.promptTokenCount);
-    const output = Number(meta?.candidatesTokenCount ?? 0) + Number(meta?.thoughtsTokenCount ?? 0);
-    const usage = Number.isFinite(input) && Number.isFinite(output) ? { inputTokens: input, outputTokens: output } : null;
-    return { ok: true, status: 200, text, usage };
-  } catch (error) {
-    return { ok: false, status: Number((error as any)?.status) || 0, text: "", usage: null };
+  let lastStatus = 0;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const data = await callGeminiRaw(REVIEW_GEMINI_MODEL, body, env);
+      const parts = data?.candidates?.[0]?.content?.parts ?? [];
+      const text = parts.filter((p: any) => !p?.thought).map((p: any) => p?.text ?? "").join("");
+      const meta = data?.usageMetadata;
+      const input = Number(meta?.promptTokenCount);
+      const output = Number(meta?.candidatesTokenCount ?? 0) + Number(meta?.thoughtsTokenCount ?? 0);
+      const usage = Number.isFinite(input) && Number.isFinite(output) ? { inputTokens: input, outputTokens: output } : null;
+      return { ok: true, status: 200, text, usage };
+    } catch (error) {
+      lastStatus = Number((error as any)?.status) || 0;
+      if (!isTransientGeminiFailure(lastStatus)) break;
+      if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 800));
+    }
   }
+  return { ok: false, status: lastStatus, text: "", usage: null };
 }
 
 function aiLimitResponse(limit: TurnLimit): Response {
@@ -2814,26 +2887,23 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
   const message = normalizeUserText(typeof body.message === "string" ? body.message : "", AI_LIMITS.messageMaxChars);
   if (!message.trim()) return json({ error: "No message provided." }, 400);
   const language = isPanfiloLanguage(body.language) ? body.language : "pt";
-  // Same "now" context as /api/chat, appended to the user turn the model sees (never stored).
+  // The user's "now", in their time zone and language, for the system prompt's state section.
+  // (It used to be appended to the user's message, and models echoed it back as a visible line.)
   const clientDateTime = typeof body.clientDateTime === "string" ? normalizeUserText(body.clientDateTime, 100) : null;
   const clientTimeZone = typeof body.clientTimeZone === "string" ? normalizeUserText(body.clientTimeZone, 100) : null;
-  const dateContext = `\n\n[Current date and time (user's local time): ${clientDateTime ?? new Date().toISOString()}${
-    clientTimeZone ? ` (timezone: ${clientTimeZone})` : ""
-  }. Treat this as "now" and calculate relative dates from it.]`;
+  const now = formatPromptNow(clientDateTime, clientTimeZone, language);
 
   const sessionAffinity = await chatSessionAffinity(userId, env);
   const error = (status: number, text: string, headers: Record<string, string> = {}) => json({ error: text }, status, headers);
   const text: TextModelDeps = {
-    models: { fast: LLAMA_FAST_MODEL, reasoning: GLM_MODEL },
-    callModel: ({ tier, conversation, maxTokens, temperature }) => runChatModelChain(tier, conversation, env, {
+    modelId: JOURNEY_CHAT_MODEL,
+    callModel: ({ conversation, maxTokens, temperature }) => runJourneyModelChain(conversation, env, {
       maxTokens,
       temperature,
-      reasoningEffort: "low",
       sessionAffinity,
       timeoutMs: FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS,
       includeUsage: true,
     }),
-    classifyTier: (messages, system) => classifyChatTier(messages, system),
     boundHistory: (messages) => sanitizeChatMessages(messages),
     error,
   };
@@ -2848,7 +2918,7 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
     if (documentId && (!env.AI_GATEWAY_ID || !env.CF_AI_GATEWAY_TOKEN)) {
       return json({ error: "A análise de documentos está temporariamente indisponível." }, 503);
     }
-    plan = interviewPlan({ language, dateContext, role: body.role, mode: body.mode, documentId }, {
+    plan = interviewPlan({ language, now, role: body.role, mode: body.mode, documentId }, {
       ...text,
       userId,
       loadProfile: () => loadInterviewProfile(token, userId, env),
@@ -2862,7 +2932,7 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
       callVision: (geminiBody) => callJourneyVision(geminiBody, env),
     });
   } else {
-    plan = discoveryPlan({ language, dateContext }, {
+    plan = discoveryPlan({ language, now }, {
       ...text,
       loadState: () => loadDiscoveryState(token, userId, env),
       loadCatalog: () => loadDiscoveryCatalog(token, env),
@@ -2971,6 +3041,11 @@ async function callGemini(model: string, body: any, env: Env): Promise<string> {
   return parts.map((p: any) => p?.text ?? "").filter(Boolean).join("");
 }
 
+/** A failed Gemini call worth trying again: a timeout or network error (no status), 429 or 5xx. */
+export function isTransientGeminiFailure(status: number): boolean {
+  return status === 0 || status === 408 || status === 429 || status >= 500;
+}
+
 /** The whole generateContent response (text AND usageMetadata, which the v2 review settles from). */
 async function callGeminiRaw(model: string, body: any, env: Env): Promise<any> {
   // Prefer routing through the AI Gateway, which holds the Gemini key as a managed Provider
@@ -3063,16 +3138,11 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
   const usage = await consumeUsage(token, feature, env);
   if (!usage.ok) return usageErrorResponse(usage);
 
-  // Model cascade to survive 429/503/quota errors.
-  const cascade = Array.from(
-    new Set([
-      model || "gemini-3.5-flash",
-      "gemini-3.1-flash-lite",
-      "gemini-2.5-flash",
-      "gemini-1.5-flash",
-      "gemini-1.5-pro",
-    ])
-  ).slice(0, MAX_GEMINI_CASCADE_ATTEMPTS);
+  // Model cascade to survive timeouts and 429/5xx. Flash-Lite goes first: measured 2026-10-05,
+  // Gemini 3.5 Flash took 25–93 s through the gateway (past the 25 s timeout, so every
+  // generation failed) while 3.1 Flash-Lite answered in 3–6 s. The requested model stays as the
+  // fallback. (2.5 and 1.5 are retired — Google answers 404 for them.)
+  const cascade = Array.from(new Set(["gemini-3.1-flash-lite", model || "gemini-3.5-flash"])).slice(0, MAX_GEMINI_CASCADE_ATTEMPTS);
 
   let lastError: any = null;
   for (let attempt = 0; attempt < cascade.length; attempt++) {
@@ -3084,9 +3154,8 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
       return json({ text, usage: usage.status });
     } catch (error: any) {
       lastError = error;
-      const s = error?.status;
-      const transient = s === 429 || s === 503 || s === 500;
-      if (!transient) break; // bad request etc. — stop wasting the cascade
+      // A timeout or network failure is as transient as a 503: the next model may answer.
+      if (!isTransientGeminiFailure(Number(error?.status) || 0)) break; // bad request etc.
       await new Promise((res) => setTimeout(res, Math.min(2 ** attempt * 500, 4000)));
     }
   }
@@ -3351,6 +3420,11 @@ async function handleDelete(request: Request, env: Env): Promise<Response> {
   // Only allow deleting objects the user owns (key contains /<userId>/).
   if (!key.includes(`/${userId}/`)) return json({ error: "Forbidden." }, 403);
   await env.MEDIA.delete(key);
+  // Also drop the edge copy serveMedia keeps, so a deleted image stops being served from this
+  // edge location at once instead of at the end of its day. (Other locations age it out.)
+  if (typeof caches !== "undefined" && !key.startsWith(PRIVATE_PREFIX)) {
+    await caches.default.delete(new Request(`${new URL(request.url).origin}/media/${encodeKeyPath(key)}`)).catch(() => false);
+  }
   return json({ ok: true });
 }
 
@@ -4758,10 +4832,61 @@ async function handleShortsPlaybackToken(request: Request, env: Env): Promise<Re
     : [];
   if (ids.length === 0) return json({ tokens: {} });
 
-  // `shorts_get_one` is the database-owned visibility boundary used by deep links. A
-  // direct table read is not suitable here because the public RLS predicate reaches into
-  // the deliberately private `business_followers` table and is rejected by Postgres.
-  const checks = await Promise.all(ids.map(async (id) => {
+  // FAST PATH — the shared, cached half. Whether a Short is published and public is the
+  // same answer for every viewer, so it is read once and remembered for a minute
+  // (worker/cache/playback.ts) instead of being queried per Short, per viewer. The part
+  // that IS about this viewer — blocking — is then checked in one call for the whole batch.
+  //
+  // Anything this path cannot say yes to is left "undecided" and goes to the per-viewer
+  // check below, which is the authority it always was: a followers-only Short, a draft the
+  // author is previewing, a moderator's view, a blocked author, or any failure here at all.
+  // The cache can only ever shorten the route to a yes the slow path would also have given.
+  const allowed = new Set<string>();
+  let undecided = ids;
+  try {
+    const facts = await loadPlaybackFacts(env, ids, {
+      resource: 'short_playback',
+      keyFor: cacheKeys.shortPlayback,
+      loadMissing: async (missing) => {
+        const result = await callUserRpc('shorts_playback_facts', { p_ids: missing }, token, env);
+        if (!result.ok || !Array.isArray(result.data)) throw new Error('shorts_playback_facts');
+        const loaded = new Map<string, PlaybackFact>();
+        for (const row of result.data as Array<{ id?: unknown; author_user_id?: unknown }>) {
+          if (typeof row.id === 'string' && typeof row.author_user_id === 'string') {
+            loaded.set(row.id, { playable: true, author: row.author_user_id });
+          }
+        }
+        return loaded;
+      },
+    });
+    const authors = Array.from(new Set(
+      Array.from(facts.values()).filter((fact) => fact.playable && fact.author).map((fact) => fact.author as string),
+    ));
+    // No authors means nothing is playable on the fast path, and nothing to block-check.
+    let blocked: Set<string> | null = new Set();
+    if (authors.length > 0) {
+      const check = await callUserRpc('rec_blocked_among', { p_ids: authors }, token, env);
+      // A block check that did not answer decides nothing: every id goes to the slow path.
+      blocked = check.ok && Array.isArray(check.data) ? new Set(check.data as string[]) : null;
+    }
+    if (blocked) {
+      undecided = [];
+      for (const id of ids) {
+        const fact = facts.get(id);
+        if (fact?.playable && fact.author && !blocked.has(fact.author)) allowed.add(id);
+        else undecided.push(id);
+      }
+    }
+  } catch {
+    // The cache, the facts RPC or the block check failed. Nothing was decided.
+    undecided = ids;
+  }
+
+  // SLOW PATH — `shorts_get_one`, the database-owned visibility boundary used by deep links,
+  // for whatever the fast path left undecided. A direct table read is not suitable here
+  // because the public RLS predicate reaches into the deliberately private
+  // `business_followers` table and is rejected by Postgres.
+  const checks = await Promise.all(undecided.map(async (id) => {
     try {
       const result = await callUserRpc('shorts_get_one', { p_short_id: id }, token, env);
       return result.ok
@@ -4773,7 +4898,7 @@ async function handleShortsPlaybackToken(request: Request, env: Env): Promise<Re
       return null;
     }
   }));
-  const allowed = new Set(checks.filter((id): id is string => id !== null));
+  for (const id of checks) if (id !== null) allowed.add(id);
 
   const tokens: Record<string, { exp: number; sig: string }> = {};
   for (const id of ids) {
@@ -4929,7 +5054,7 @@ function storyRpcError(result: { ok: boolean; status: number; data: any }): Resp
   const code: string | undefined = result.data?.error;
   const map: Record<string, [number, string]> = {
     S0001: [401, "Inicia sessão para publicar um story."],
-    S0002: [413, "O vídeo excede o tamanho máximo permitido (30 MB)."],
+    S0002: [413, `O vídeo excede o tamanho máximo permitido (${Math.round(STORY_VIDEO_LIMITS.MAX_SOURCE_BYTES / 1024 / 1024)} MB).`],
     S0006: [404, "Story não encontrado."],
     S0007: [429, "Já tens envios em curso. Espera que terminem."],
     S0008: [429, "Limite diário de stories em vídeo atingido."],
@@ -4940,7 +5065,7 @@ function storyRpcError(result: { ok: boolean; status: number; data: any }): Resp
     S0017: [400, "Pedido inválido."],
     duration_out_of_range: [415, "O vídeo é demasiado longo. Um story pode ter até 30 segundos."],
     dimensions_out_of_range: [415, "A resolução do vídeo excede o máximo permitido."],
-    size_out_of_range: [413, "O vídeo excede o tamanho máximo permitido (30 MB)."],
+    size_out_of_range: [413, `O vídeo excede o tamanho máximo permitido (${Math.round(STORY_VIDEO_LIMITS.MAX_SOURCE_BYTES / 1024 / 1024)} MB).`],
   };
   const hit = code && map[code];
   if (hit) return json({ error: hit[1], code }, hit[0]);
@@ -4972,7 +5097,7 @@ async function handleStoryUploadInit(request: Request, env: Env): Promise<Respon
 
   const size = Number(body.size_bytes);
   if (!Number.isSafeInteger(size) || size <= 0 || size > STORY_VIDEO_LIMITS.MAX_SOURCE_BYTES) {
-    return json({ error: "O vídeo excede o tamanho máximo permitido (30 MB)." }, 413);
+    return json({ error: `O vídeo excede o tamanho máximo permitido (${Math.round(STORY_VIDEO_LIMITS.MAX_SOURCE_BYTES / 1024 / 1024)} MB).` }, 413);
   }
   const idempotencyKey = typeof body.idempotency_key === "string"
     ? body.idempotency_key.slice(0, 100).replace(/[^\w.:-]/g, "") : null;
@@ -5118,12 +5243,12 @@ async function handleStoryUploadComplete(request: Request, env: Env, ctx: Execut
   if (assembledSize <= 0 || assembledSize > STORY_VIDEO_LIMITS.MAX_SOURCE_BYTES) {
     ctx.waitUntil(env.MEDIA.delete(session.r2_temp_key).catch(() => {}));
     await callUserRpc("story_video_abort_upload", { p_upload_id: uploadId, p_reason: "size_out_of_range" }, token, env);
-    return json({ error: "O vídeo excede o tamanho máximo permitido (30 MB)." }, 413);
+    return json({ error: `O vídeo excede o tamanho máximo permitido (${Math.round(STORY_VIDEO_LIMITS.MAX_SOURCE_BYTES / 1024 / 1024)} MB).` }, 413);
   }
 
   // ZERO TRUST, exactly as Shorts do it: the file's declared type, name and the duration the
   // browser read off a <video> element are all ignored in favour of the real bytes.
-  const probe = await probeMp4(env, session.r2_temp_key, assembledSize);
+  const probe = await probeMp4(env, session.r2_temp_key, assembledSize, STORY_VIDEO_LIMITS.MAX_DURATION_SECONDS);
   if (!probe.ok) {
     ctx.waitUntil(env.MEDIA.delete(session.r2_temp_key).catch(() => {}));
     await callUserRpc("story_video_abort_upload", { p_upload_id: uploadId, p_reason: probe.reason }, token, env);
@@ -5146,7 +5271,7 @@ async function handleStoryUploadComplete(request: Request, env: Env, ctx: Execut
     ctx.waitUntil(env.MEDIA.delete(session.r2_temp_key).catch(() => {}));
     await callUserRpc("story_video_abort_upload", { p_upload_id: uploadId, p_reason: "duration_out_of_range" }, token, env);
     return json({
-      error: "O vídeo é demasiado longo. Um story pode ter até 30 segundos.",
+      error: `O vídeo é demasiado longo. Um story pode ter até ${Math.round(STORY_VIDEO_LIMITS.MAX_DURATION_SECONDS / 60)} minutos.`,
       code: "duration_out_of_range",
     }, 415);
   }
@@ -5366,11 +5491,41 @@ async function handleStoryPlaybackToken(request: Request, env: Env): Promise<Res
   // One request for the whole batch. The `status`/`expires_at` predicates are repeated here
   // even though RLS already applies its own, because RLS only checks expiry — it does not
   // know about drafts.
-  const rows = await callUserRest<Array<{ id: string; user_id: string }>>(
-    `turismo_posts?id=in.(${ids.join(",")})&status=eq.ready&media_type=eq.video` +
-      `&expires_at=gt.${new Date().toISOString()}&select=id,user_id`,
-    token, env
-  );
+  //
+  // The answer is the same for every viewer (the table's RLS checks expiry and nothing
+  // about who is asking), so it is cached for a minute per story — a strip of stories
+  // everybody opens is read from the database once a minute, not once per viewer. Blocking,
+  // the per-viewer part, is applied below and never stored.
+  let rows: Array<{ id: string; user_id: string }> | null = null;
+  try {
+    const facts = await loadPlaybackFacts(env, ids, {
+      resource: 'story_playback',
+      keyFor: cacheKeys.storyPlayback,
+      loadMissing: async (missing) => {
+        const found = await callUserRest<Array<{ id: string; user_id: string }>>(
+          `turismo_posts?id=in.(${missing.join(",")})&status=eq.ready&media_type=eq.video` +
+            `&expires_at=gt.${new Date().toISOString()}&select=id,user_id`,
+          token, env
+        );
+        if (!Array.isArray(found)) throw new Error('story_playback_facts');
+        const loaded = new Map<string, PlaybackFact>();
+        for (const row of found) {
+          if (typeof row.id === 'string' && typeof row.user_id === 'string') {
+            loaded.set(row.id, { playable: true, author: row.user_id });
+          }
+        }
+        return loaded;
+      },
+    });
+    rows = [];
+    for (const id of ids) {
+      const fact = facts.get(id);
+      if (fact?.playable && fact.author) rows.push({ id, user_id: fact.author });
+    }
+  } catch {
+    // Undecided means not allowed: there is no slower authority to fall back to here.
+    rows = null;
+  }
   const allowed = new Set(Array.isArray(rows) ? rows.map((r) => r.id) : []);
 
   // A blocked author's video story must not be mintable either — turismo_posts' own RLS
@@ -5479,9 +5634,37 @@ async function serveStoryMedia(
   return response;
 }
 
-async function serveMedia(key: string, env: Env, request?: Request): Promise<Response> {
+/** How long the edge keeps a public media object. See serveMedia. */
+const MEDIA_EDGE_CACHE_SECONDS = 86400;
+/** Objects above this are served straight from R2: they are rare here, and video ranges are not worth a full-object warm. */
+const MEDIA_EDGE_CACHE_MAX_BYTES = 8 * 1024 * 1024;
+
+async function serveMedia(key: string, env: Env, request?: Request, ctx?: ExecutionContext): Promise<Response> {
   // Public route must never serve private objects.
   if (!key || key.startsWith(PRIVATE_PREFIX)) return new Response("Not found", { status: 404 });
+
+  // EDGE CACHE. Every avatar, post image, story photo and poster used to be read out of R2
+  // on every request — the response said "immutable for a year", but that only helps the
+  // one browser that already has it. Keeping the object at the edge means the second viewer
+  // of a picture is served without touching R2 at all, which is what lets the same images
+  // be shown to a very large audience without the storage read rate growing with it.
+  //
+  // Keyed on origin + path, never on the query string. Held for a day rather than the
+  // year the browser is told: an object its owner deletes must stop being served from the
+  // edge within a bounded time, and a day is that bound (the delete route also evicts it
+  // from the local edge at once). A ranged request is answered by slicing the cached copy.
+  const edge = typeof caches !== "undefined" && request && ctx ? caches.default : null;
+  const cacheUrl = request ? (() => { const u = new URL(request.url); return `${u.origin}${u.pathname}`; })() : "";
+  const rangeHeader = request?.headers.get("Range") ?? null;
+  if (edge) {
+    const hit = await edge.match(new Request(cacheUrl, rangeHeader ? { headers: { Range: rangeHeader } } : undefined));
+    if (hit) {
+      const headers = new Headers(hit.headers);
+      // The browser still gets the long, immutable lifetime; only the edge copy is short.
+      headers.set("Cache-Control", "public, max-age=31536000, immutable");
+      return new Response(hit.body, { status: hit.status, headers });
+    }
+  }
   // Byte ranges. Safari will not play a video from a server that ignores Range — it asks
   // for the first two bytes and gives up when the whole file comes back — so every video
   // served from this route was unplayable on an iPhone.
@@ -5509,7 +5692,15 @@ async function serveMedia(key: string, env: Env, request?: Request): Promise<Res
   // loading them cross-domain. This is the one route that genuinely needs it —
   // /private, API JSON, and the SPA shell all keep the same-site default.
   headers.set("Cross-Origin-Resource-Policy", "cross-origin");
-  return new Response(obj.body, { headers });
+  headers.set("Content-Length", String(obj.size));
+  const response = new Response(obj.body, { headers });
+  if (edge && ctx && obj.size <= MEDIA_EDGE_CACHE_MAX_BYTES) {
+    const stored = new Headers(headers);
+    stored.set("Cache-Control", `public, max-age=${MEDIA_EDGE_CACHE_SECONDS}`);
+    const copy = response.clone();
+    ctx.waitUntil(edge.put(new Request(cacheUrl), new Response(copy.body, { headers: stored })).catch(() => {}));
+  }
+  return response;
 }
 
 async function servePrivate(key: string, url: URL, env: Env): Promise<Response> {
@@ -5762,7 +5953,7 @@ export default {
         }
       }
       if (pathname.startsWith("/media/") && request.method === "GET") {
-        return await serveMedia(decodeURIComponent(pathname.slice("/media/".length)), env, request);
+        return await serveMedia(decodeURIComponent(pathname.slice("/media/".length)), env, request, ctx);
       }
       if (pathname.startsWith("/private/") && request.method === "GET") {
         return await servePrivate(decodeURIComponent(pathname.slice("/private/".length)), url, env);

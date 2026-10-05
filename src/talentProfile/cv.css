@@ -36,7 +36,7 @@
   line-height: var(--tp-lh, 1.4);
   font-weight: var(--tp-fw, 700);
   letter-spacing: var(--tp-ls, normal);
-  font-family: inherit !important;
+  font-family: var(--tp-hfont, inherit) !important;
   text-wrap: wrap;
 }
 

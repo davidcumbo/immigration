@@ -387,6 +387,10 @@ const en: Record<string, string> = {
   'builder.openCampaign': 'Open campaign',
   'builder.bestOnLarge': 'The campaign builder works best on a tablet or computer.',
   'builder.restored': 'Unsaved changes from your last visit were restored.',
+  'builder.jobName': 'Recruitment: {title}',
+  'builder.jobBanner': 'This campaign promotes the job "{title}" at {organization} on HIMMIH Talent. Point your ad to this link:',
+  'builder.jobLink': 'Job link',
+  'builder.jobCopy': 'Copy',
   'builder.conflict': 'Another window saved a newer version of this campaign.',
   'builder.advanced': 'Advanced options',
   'builder.campaignName': 'Campaign name',
@@ -803,6 +807,8 @@ const en: Record<string, string> = {
 
   // ── Activity log (Settings) — ad_audit_logs.action codes (format.ts `auditActionLabel`) ───
   'audit.account.created': 'Advertiser account created',
+  'audit.account.organization_linked': 'Linked to an organization in HIMMIH Business',
+  'audit.account.organization_unlinked': 'Unlinked from its HIMMIH Business organization',
   'audit.account.updated': 'Account details updated',
   'audit.account.tier_changed': 'Account plan changed',
   'audit.account.level_changed': 'Verification level changed',

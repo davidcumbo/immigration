@@ -249,6 +249,15 @@ requireCount('src/lib/storage.ts', 'await prepareUpload(', 2,
 requireText('src/components/shorts/ShortComposer.tsx', ['prepareShortForUpload(']);
 requireText('src/lib/storyVideoUpload.ts', ['prepareVideoForDelivery(']);
 
+// Watching a video must not cost a database query per video. Token minting reads the
+// shared, cached playback facts (worker/cache/playback.ts) for both Shorts and stories, and
+// public media is served through the edge cache. Removing either puts the per-viewer load
+// straight back on Postgres and R2.
+requireCount('worker/index.ts', 'await loadPlaybackFacts(env, ids, {', 2,
+  'Shorts and story token minting must both go through the cached playback facts');
+requireText('worker/index.ts', ['MEDIA_EDGE_CACHE_SECONDS', 'edge.match(']);
+requireText('worker/cache/playback.ts', ['export function isPlaybackFact', 'TTL.PLAYBACK_FACT_NEGATIVE']);
+
 // Nothing else may talk to the upload routes directly: a second caller would be a second
 // place that has to remember to compress, and would not.
 for (const relative of sourceFiles) {

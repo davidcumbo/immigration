@@ -80,3 +80,58 @@ describe('planCompression', () => {
     expect(SHORTS_DELIVERY.passthroughMaxBitrate + 192_000).toBeLessThan(3_500_000);
   });
 });
+
+describe('planCompression with a byte budget — the size is what decides', () => {
+  const MB = 1024 * 1024;
+  const camera = { width: 1080, height: 1920, codec: 'avc', averageBitrate: 15_000_000, frameRate: 30, hasAudio: true };
+  const bytesFor = (plan: { videoBitrate: number }, seconds: number) => ((plan.videoBitrate + 128_000) / 8) * seconds;
+
+  it('leaves a short clip at full 720p quality: the budget is not the constraint', () => {
+    const plan = planCompression({ ...camera, durationSeconds: 30 }, { maxBytes: 50 * MB });
+    expect(plan).toMatchObject({ mode: 'transcode', width: 720, height: 1280, fits: true });
+    expect(plan.videoBitrate).toBe(SHORTS_DELIVERY.videoBitrate);
+  });
+
+  it('steps the picture down as the video gets longer, so it still fits', () => {
+    const threeMin = planCompression({ ...camera, durationSeconds: 180 }, { maxBytes: 50 * MB });
+    const tenMin = planCompression({ ...camera, durationSeconds: 600 }, { maxBytes: 50 * MB });
+    const thirtyMin = planCompression({ ...camera, durationSeconds: 1800 }, { maxBytes: 50 * MB });
+    expect(threeMin.height).toBe(1280);
+    expect(tenMin.height).toBeLessThan(threeMin.height);
+    expect(thirtyMin.height).toBeLessThanOrEqual(tenMin.height);
+    // And every one of them lands inside the budget it was given.
+    expect(bytesFor(threeMin, 180)).toBeLessThanOrEqual(50 * MB);
+    expect(bytesFor(tenMin, 600)).toBeLessThanOrEqual(50 * MB);
+    for (const plan of [threeMin, tenMin]) expect(plan.fits).toBe(true);
+  });
+
+  it('says so when a video is too long to fit at any acceptable quality', () => {
+    const plan = planCompression({ ...camera, durationSeconds: 1800 }, { maxBytes: 20 * MB });
+    expect(plan.fits).toBe(false);
+  });
+
+  it('re-encodes an already-light clip when the budget needs it lighter still', () => {
+    // 1.5 Mbps is fine on its own, but ten minutes of it is 112 MB.
+    const plan = planCompression(
+      { width: 720, height: 1280, codec: 'avc', averageBitrate: 1_500_000, frameRate: 30, durationSeconds: 600, hasAudio: true },
+      { maxBytes: 50 * MB },
+    );
+    expect(plan.mode).toBe('transcode');
+  });
+
+  it('only repackages a clip that already fits its budget', () => {
+    const plan = planCompression(
+      { width: 720, height: 1280, codec: 'avc', averageBitrate: 1_500_000, frameRate: 30, durationSeconds: 60, hasAudio: true },
+      { maxBytes: 50 * MB },
+    );
+    expect(plan).toMatchObject({ mode: 'repackage', fits: true });
+  });
+
+  it('never upscales, whatever the budget allows', () => {
+    const plan = planCompression(
+      { width: 360, height: 640, codec: 'hevc', averageBitrate: 900_000, frameRate: 30, durationSeconds: 20, hasAudio: true },
+      { maxBytes: 50 * MB },
+    );
+    expect(plan).toMatchObject({ width: 360, height: 640 });
+  });
+});

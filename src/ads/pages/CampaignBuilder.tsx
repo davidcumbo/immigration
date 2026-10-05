@@ -189,9 +189,13 @@ export function CampaignBuilder() {
   const languageOptions = useMemo(() => LANGUAGE_CODES.map((c) => ({ value: c, label: languageName(c) })).sort((a, b) => a.label.localeCompare(b.label, locale)), [language, locale]);
   useCrumb(form.name.trim() || (id ? t('builder.editTitle') : t('builder.newCrumb')));
 
+  // Opened from HIMMIH Business (`?account=…`): wait until that account is the selected one.
+  const wantedAccount = search.get('account');
+  const waitingForAccount = Boolean(wantedAccount && bootstrap?.accounts.some((a) => a.id === wantedAccount) && account?.id !== wantedAccount);
+
   // Initial load: server draft, or a newer local backup of unsaved edits on top of it.
   useEffect(() => {
-    if (initialized.current || !account || !bootstrap) return;
+    if (initialized.current || !account || !bootstrap || waitingForAccount) return;
     if (id) {
       if (!detail.data) return;
       version.current = detail.data.campaign.version;
@@ -214,7 +218,31 @@ export function CampaignBuilder() {
     }
     initialized.current = true;
     setReady(true);
-  }, [account, bootstrap, id, detail.data, bookable]);
+  }, [account, bootstrap, id, detail.data, bookable, waitingForAccount]);
+
+  // "Promote with HIMMIH Ads" from a HIMMIH Talent job (`?job=…`): the database checks that this
+  // account belongs to the job's organization and that the person may write campaigns here, and
+  // returns public job facts only. A new, empty campaign is prefilled once (then saved like any edit).
+  const [jobRef, setJobRef] = useState<{ id: string; title: string; organization: string; country_code: string; path: string } | null>(null);
+  const jobParam = search.get('job');
+  useEffect(() => {
+    if (id || !ready || !account || !jobParam || !/^[0-9a-f-]{36}$/i.test(jobParam) || jobRef) return;
+    let alive = true;
+    rpc<{ id: string; title: string; organization: string; country_code: string; path: string }>('ads_talent_job_reference', { p_account_id: account.id, p_job_id: jobParam })
+      .then((ref) => {
+        if (!alive || !ref) return;
+        setJobRef(ref);
+        setForm((current) => (current.name || current.objective ? current : {
+          ...current,
+          name: t('builder.jobName', { title: ref.title }).slice(0, 120),
+          objective: 'TRAFFIC',
+          destinations: ref.country_code ? [ref.country_code] : current.destinations,
+        }));
+      })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [id, ready, account, jobParam, jobRef, t]);
+  const jobUrl = jobRef ? `${window.location.origin.replace('://ads.', '://')}${jobRef.path}` : '';
 
   const save = useCallback(async (): Promise<boolean> => {
     if (!account) return false;
@@ -380,6 +408,17 @@ export function CampaignBuilder() {
         <Notice icon={<Monitor className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />}>{t('builder.bestOnLarge')}</Notice>
       </div>
       {restored && <div className="mb-4"><Notice tone="info">{t('builder.restored')}</Notice></div>}
+      {jobRef && (
+        <div className="mb-4">
+          <Notice tone="info">
+            <span className="block">{t('builder.jobBanner', { title: jobRef.title, organization: jobRef.organization })}</span>
+            <span className="mt-2 flex flex-wrap items-center gap-2">
+              <input readOnly value={jobUrl} aria-label={t('builder.jobLink')} className="ads-input min-w-0 flex-1" onFocus={(e) => e.currentTarget.select()} />
+              <button type="button" className="ads-btn" onClick={() => { void navigator.clipboard?.writeText(jobUrl); }}>{t('builder.jobCopy')}</button>
+            </span>
+          </Notice>
+        </div>
+      )}
       {saveState === 'conflict' && <div className="mb-4"><ErrorNote message={t('builder.conflict')} onRetry={() => window.location.reload()} /></div>}
 
       <div className="grid items-start gap-4 xl:grid-cols-[1fr_18rem]">

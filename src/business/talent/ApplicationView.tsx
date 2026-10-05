@@ -104,7 +104,7 @@ export function ApplicationView() {
 
   return (
     <div className="flex flex-col gap-5" data-testid="business-talent-application">
-      <PageHeader eyebrow={<Link to={`/talent/jobs/${app.job.id}`} className="hover:underline">{app.job.title}</Link>}
+      <PageHeader eyebrow={<Link to={`/jobs/${app.job.id}`} className="hover:underline">{app.job.title}</Link>}
         title={app.candidate.full_name ?? t('members.unnamed')} actions={<StageBadge stage={app.stage} />} />
       <ErrorNote message={error} />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">

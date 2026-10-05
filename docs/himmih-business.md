@@ -111,14 +111,64 @@ account (no separate login), required to apply; a PDF stays an optional attachme
   - Autosave 1.5 s after the last edit, sending only the changed sections
     (`src/talentProfile/autosave.ts`); never one write per keystroke.
   - Printing / "Save as PDF" uses the browser; no PDF is generated or stored.
-- Shared CV module `src/talentProfile/` (framework-free, 4 original templates, plain CSS) is used
-  by both apps and is the only non-Business code the Business bundle may reach besides the listed
-  helpers (`src/business/shellIsolation.test.ts`). Photos: bucket `talent-photos` (JPEG/PNG/WebP
-  ≤ 5 MB, the database accepts only the caller's own upload path).
-- Performance: the editor (≈15 KB gzip), its CSS (≈2 KB) and the recruiter CV card are lazy
-  chunks; nothing is added to the app's critical path.
+- Shared CV module `src/talentProfile/` (framework-free, plain CSS) is used by both apps and is
+  the only non-Business code the Business bundle may reach besides the listed helpers
+  (`src/business/shellIsolation.test.ts`). Photos: bucket `talent-photos` (JPEG/PNG/WebP ≤ 5 MB,
+  the database accepts only the caller's own upload path).
+- CV styles (`src/talentProfile/styles.ts`, migrations `20261005220000` … `20261005250000`
+  `…talent_profile_styles*.sql`): 15 styles — 10 African, 2 European, 1 Canadian, 1 from the
+  Americas and the HIMMIH classic (the default) — and 7 colours. The earlier HIMMIH layouts
+  `modern`, `minimal`, `executive` are still accepted and rendered but no longer offered. A style
+  is one of four layouts plus a `.tp-style--<id>` class in `cv-styles.css`.
+  - African styles, in the product's order, original drawings after African craft: Panfilo (kente
+    weave, tribal triangles), Bekombe (tribal bands in the margins), Cumbo (mud cloth), Lenvo (sona
+    / lusona sand drawings of Angola), Dambo (spirals and rings), Empunú (sun mandala around the
+    photo, fish scales), Baoba (imbondeiros), Kitoko (patchwork border), Nzau (elephants on a
+    savanna wave), Bakama (carved masks, eyes, suns). Each drawing is a monochrome SVG mask in up
+    to three tones of the CV colour (deep, accent, pale) — no yellow, red or gradients — in frames,
+    bands and margins, never under text. No web fonts or images are downloaded.
+  - The editor's Design section shows one region at a time with real, inert thumbnails of the
+    member's own CV; picking a style also applies its colour. `src/talentProfile/styles.test.ts`
+    keeps the app's list equal to the database check constraints and rejects gradients,
+    downloads, yellow and red.
+- Performance: the editor (≈16 KB gzip), its CSS (≈2 KB), the CV styles (≈8 KB gzip) and the
+  recruiter CV card are lazy chunks; nothing is added to the app's critical path.
 - Tests: `supabase/tests/business_talent_profile_authorization.sql`, `src/talentProfile/*.test.ts`,
   `src/components/talentProfile/prefill.test.ts`.
+
+## 4c. HIMMIH Ads integration and HIMMIH Partners V1
+
+Migration `20261005200000_himmih_business_ads_partners.sql` (flags `business.adsIntegration.enabled`,
+`business.partners.enabled`).
+
+- Ads: `ad_accounts.organization_id` (nullable, additive). Link/unlink needs an owner on both sides
+  (Ads OWNER of the account + Business OWNER/ADMIN); linking grants nobody Ads access. Business shows
+  aggregates only (`business_ads_overview`: accounts, active campaigns, spend this month) and opens
+  ads.immitrip.com on the account (`?account=`, honoured only for the person's own accounts).
+- Promote a job: open jobs show "Promote with HIMMIH Ads" for accounts where the recruiter already
+  writes campaigns (`business_ads_promote_targets`); Ads prefills the campaign from
+  `ads_talent_job_reference` (account ↔ job organization ↔ membership ↔ open job, public facts only).
+- Partners: verified organizations apply once (type, offering, category, countries, website,
+  commercial model); staff review in Business → Administration; approved partners create offers
+  (each reviewed; any edit unpublishes until reviewed again; suspension pauses offers). Offer images:
+  `POST /api/biz/partners/image` (session + CSRF + database check + type/signature, ≤ 5 MB) under
+  `partner-offers/<org>/`. Member-facing listing of offers is the next step.
+- Tests: `supabase/tests/business_ads_partners_authorization.sql`, `worker/business/business.test.ts`.
+
+## 4d. Jobs and Talents
+
+The Talent product has two areas in Business: **Jobs** (`/jobs`, formerly `/talent`, which
+redirects) — openings, applicants, pipeline — and **Talents** (`/talents`) — members' Professional
+Profiles. Migration `20261005210000_himmih_business_talent_discovery.sql`:
+
+- `talent_profiles.discoverable`: consent to appear in Talents. New profiles start ON (the editor
+  says so at creation, switch in Privacy); the profiles created before it were set OFF. Never while
+  private. Changes are recorded (`DISCOVERY_CHANGED`).
+- `business_talent_search` / `business_talent_view_profile`: VERIFIED organizations with a Talent
+  read role only; the 'member' audience (public contacts only, never references); each profile
+  opened is recorded once a day per organization (`talent_profile_views`); Worker rate class
+  `talent_search`.
+- Tests: `supabase/tests/business_talents_authorization.sql`.
 
 ## 5. Production steps — each needs explicit approval
 
@@ -127,7 +177,14 @@ account (no separate login), required to apply; a PDF stays an optional attachme
    (also removes client write policies from the empty legacy `public.jobs`),
    `20261004220000_himmih_business_talent_retire_legacy_jobs.sql` (redefines search,
    recommendation and sitemap functions; drops `public.jobs` — dry-run on a Supabase preview
-   branch first), `20261004230000_himmih_business_talent_profile.sql`.
+   branch first), `20261004230000_himmih_business_talent_profile.sql`, then
+   `20261005200000_himmih_business_ads_partners.sql`, `20261005210000_himmih_business_talent_discovery.sql`
+   `20261005220000_himmih_business_talent_profile_styles.sql` (widens two check constraints) and
+   `20261005230000_himmih_business_talent_profile_styles_15.sql` (narrows the style list to the
+   15 offered plus the 3 earlier layouts) and
+   `20261005240000_himmih_business_talent_profile_styles_african_names.sql` (renames the African
+   ids) and `20261005250000_himmih_business_talent_profile_styles_ten_african.sql` (ten African
+   styles within the 15); existing rows stay valid.
 2. Deploy Worker and Pages.
 3. Add `business.immitrip.com` as a custom domain of the Pages project `immi7`.
 4. Create the zone rewrite: `node scripts/business-entry-rewrite.mjs --apply`

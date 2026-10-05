@@ -33,28 +33,36 @@ import {
 
 export const STORY_VIDEO_LIMITS = {
   /**
-   * 30 seconds. The cap is applied in three independent places, on purpose: the composer
-   * rejects an over-long file before spending the user's mobile data, THIS module bounds
-   * what the Worker will accept, and `story_video_complete_upload` re-applies it to the
-   * duration measured out of the assembled bytes. Only the last one is a security control.
+   * THE SIZE IS THE LIMIT THAT MATTERS (owner's decision, 2026-10-05). A story video may run
+   * up to thirty minutes; what bounds it is MAX_SOURCE_BYTES, which the browser meets by
+   * compressing harder — smaller on screen — the longer the clip is.
+   *
+   * Each limit is applied in three independent places, on purpose: the composer refuses a
+   * file that cannot fit before spending the user's mobile data, THIS module bounds what the
+   * Worker will accept, and `story_video_complete_upload` re-applies both to what was
+   * measured out of the assembled bytes. Only the last two are security controls.
    */
-  MAX_DURATION_SECONDS: 30,
-  /** 30 s of phone video. Matches the ceiling in story_video_begin_upload. */
-  MAX_SOURCE_BYTES: 30 * 1024 * 1024,
+  MAX_DURATION_SECONDS: 30 * 60,
+  /** Matches the ceiling in story_video_begin_upload / story_video_complete_upload. */
+  MAX_SOURCE_BYTES: 50 * 1024 * 1024,
   /** A part is buffered whole to give R2 a known length, so this is an isolate-memory bound. */
   MAX_PART_BYTES: 16 * 1024 * 1024,
   DEFAULT_PART_BYTES: 8 * 1024 * 1024,
   /** MAX_SOURCE_BYTES / DEFAULT_PART_BYTES rounded up, with headroom for a smaller part size. */
-  MAX_PARTS: 8,
+  MAX_PARTS: 12,
   MAX_POSTER_BYTES: 1024 * 1024,
   /**
-   * Deliberately shorter than the Shorts token's 30 minutes. A story is watched once, now;
-   * it does not get browsed back to the way a Short does, and a shorter window means a
-   * story deleted by its author stops playing sooner for anyone already holding a token.
+   * Long enough to watch the longest story through on one token. The media route does not
+   * re-check the database per request, so a token that expired mid-video would stop
+   * playback with a 403; ninety minutes covers a thirty-minute clip opened from a list
+   * whose tokens were minted up to three quarters of an hour earlier (the client re-mints
+   * a list older than that — see useStoryPlaybackTokens). The cost is that a story deleted
+   * by its author can keep playing that long for someone ALREADY holding a token; nobody
+   * new can get one, because minting checks the row.
    */
-  PLAYBACK_TOKEN_TTL: 10 * 60,
+  PLAYBACK_TOKEN_TTL: 90 * 60,
   /**
-   * Shorter than the Shorts cache too, and for a concrete reason: story objects are removed
+   * Shorter than the Shorts cache, and for a concrete reason: story objects are removed
    * by an R2 lifecycle rule after 4 days, and an edge entry outliving its object would serve
    * bytes for a story that no longer exists anywhere else.
    */
