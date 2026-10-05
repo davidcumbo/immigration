@@ -45,3 +45,7 @@ $$;
 create or replace function public.search_doc_remove(p_type text, p_id uuid) returns void language sql as $$
   update public.search_documents set deleted_at = now() where entity_type = p_type and entity_id = p_id and deleted_at is null;
 $$;
+-- Account preferences (profiles.theme, profiles.preferred_language) and HIMMIH page logos.
+alter table public.profiles add column if not exists theme text not null default 'dark';
+alter table public.profiles add column if not exists preferred_language varchar(2) default 'en';
+alter table public.business_profiles add column if not exists logo_url text;

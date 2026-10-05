@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker from '../index';
-import { BUSINESS_RPC_ALLOWLIST, handleBusinessRequest, mapBusinessRpcError, type BusinessDeps, type BusinessEnv } from './api';
+import { BUSINESS_RPC_ALLOWLIST, handleBusinessRequest, mapBusinessRpcError, withNetworkLocation, type BusinessDeps, type BusinessEnv } from './api';
 import { handleAdsRequest, type AdsDeps, type AdsEnv } from '../ads/api';
 import { businessCallbackUrl, surfaceForUrl } from '../ads/hosts';
 import { BUSINESS_SESSION_COOKIE, businessSessionCodec as codec } from './session';
@@ -434,5 +434,24 @@ describe('HIMMIH Partners offer images', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: '42501', message: 'business: offers open once HIMMIH approves your partnership' }), { status: 403 })));
     expect((await call(await withLength(imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf })), mediaEnv(puts)))?.status).toBe(403);
     expect(puts).toEqual([]);
+  });
+});
+
+describe('creating an organization: the network location comes from the gateway', () => {
+  const request = (cf?: Record<string, unknown>) => Object.assign(new Request('https://business.immitrip.com/api/biz/rpc/business_create_organization'), { cf });
+
+  it("replaces whatever the browser sent with Cloudflare's own country and city", () => {
+    const args = withNetworkLocation(request({ country: 'AO', city: 'Luanda' }), { p_name: 'Kubiiko', p_network_country: 'PT', p_network_city: 'Lisboa' });
+    expect(args).toMatchObject({ p_name: 'Kubiiko', p_network_country: 'AO', p_network_city: 'Luanda' });
+  });
+
+  it('sends nothing it cannot vouch for', () => {
+    expect(withNetworkLocation(request(), { p_network_country: 'PT' })).toMatchObject({ p_network_country: null, p_network_city: null });
+    expect(withNetworkLocation(request({ country: 'angola', city: 42 }), {})).toMatchObject({ p_network_country: null, p_network_city: null });
+  });
+
+  it('lets staff open a verification request and members save their preferences, nothing more', () => {
+    expect(BUSINESS_RPC_ALLOWLIST.business_admin_verification_detail).toBe('admin');
+    expect(BUSINESS_RPC_ALLOWLIST.business_set_preferences).toBe('write');
   });
 });

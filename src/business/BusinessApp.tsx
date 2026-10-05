@@ -19,6 +19,7 @@ const Verification = lazy(() => import('./pages/Verification').then((m) => ({ de
 const Activity = lazy(() => import('./pages/Activity').then((m) => ({ default: m.Activity })));
 const ComingSoon = lazy(() => import('./pages/ComingSoon').then((m) => ({ default: m.ComingSoon })));
 const Admin = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Admin })));
+const AdminVerification = lazy(() => import('./pages/AdminVerification').then((m) => ({ default: m.AdminVerification })));
 const TalentHome = lazy(() => import('./talent/TalentHome').then((m) => ({ default: m.TalentHome })));
 const JobEditor = lazy(() => import('./talent/JobEditor').then((m) => ({ default: m.JobEditor })));
 const JobPipeline = lazy(() => import('./talent/JobPipeline').then((m) => ({ default: m.JobPipeline })));
@@ -98,6 +99,7 @@ function BusinessRoutes() {
         <Route path="/partners/offers/:id" element={partners(<OfferEditor />, 'partners.manage')} />
         <Route path="/ads" element={withOrg(allowed(can('ads.link'), <Page>{adsOpen ? <AdsHome /> : <ComingSoon product="ads" />}</Page>))} />
         <Route path="/admin" element={isStaff ? <Page><Admin /></Page> : <Navigate to="/" replace />} />
+        <Route path="/admin/verifications/:id" element={isStaff ? <Page><AdminVerification /></Page> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BusinessShell>

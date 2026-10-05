@@ -3,6 +3,8 @@ import { BusinessApiError, SIGNED_OUT_EVENT, loadSession, rpc } from './api';
 import { roleAllows, type BusinessPermission } from './permissions';
 import type { BusinessBootstrap, OrganizationSummary } from './types';
 import { t } from './i18n/runtime';
+import { LANGUAGE_PICKED_EVENT, useBusinessT } from './i18n';
+import { onThemePicked, setBusinessTheme } from './theme';
 
 type Phase = 'loading' | 'signed-out' | 'ready' | 'error';
 
@@ -46,6 +48,8 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
   // database treats every id it receives as a lookup key it re-authorizes.
   const [organizationId, setOrganizationId] = useState<string | null>(readStoredOrganization);
   const loadedOnce = useRef(false);
+  const { adoptLanguage } = useBusinessT();
+  const signedIn = phase === 'ready';
 
   const refresh = useCallback(async () => {
     try {
@@ -89,6 +93,28 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     window.addEventListener(SIGNED_OUT_EVENT, onSignedOut);
     return () => window.removeEventListener(SIGNED_OUT_EVENT, onSignedOut);
   }, []);
+
+  // The HIMMIH account decides the theme and language Business opens in (same as immitrip.com).
+  const preferences = bootstrap?.preferences;
+  useEffect(() => {
+    if (!preferences) return;
+    if (preferences.theme) setBusinessTheme(preferences.theme);
+    if (preferences.language) adoptLanguage(preferences.language);
+  }, [preferences?.theme, preferences?.language, adoptLanguage]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A theme or language the reader picks in Business is saved to the account, once signed in.
+  useEffect(() => {
+    if (!signedIn) return undefined;
+    return onThemePicked((theme) => { void rpc('business_set_preferences', { p_theme: theme }).catch(() => undefined); });
+  }, [signedIn]);
+  useEffect(() => {
+    if (!signedIn) return undefined;
+    const onPicked = (event: Event) => {
+      void rpc('business_set_preferences', { p_language: (event as CustomEvent<string>).detail }).catch(() => undefined);
+    };
+    window.addEventListener(LANGUAGE_PICKED_EVENT, onPicked);
+    return () => window.removeEventListener(LANGUAGE_PICKED_EVENT, onPicked);
+  }, [signedIn]);
 
   const organization = useMemo(() => {
     const organizations = bootstrap?.organizations ?? [];

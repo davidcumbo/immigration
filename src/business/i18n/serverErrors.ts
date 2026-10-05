@@ -139,6 +139,12 @@ export const SERVER_MESSAGES: readonly string[] = [
   'Too many requests. Please wait a moment and try again.',
   'You do not have access to this.',
   'Your session has expired. Sign in again.',
+  // Verification review, creation location and policies (20261005260000).
+  'share your current location to create an organization',
+  'the location is out of date; share it again',
+  'enter the company registration number',
+  'enter the website of the organization',
+  'choose a whole number from 1 to 50',
 ];
 
 export function serverKey(source: string): string {

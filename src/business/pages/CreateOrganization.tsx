@@ -5,6 +5,7 @@ import { useBusiness } from '../BusinessContext';
 import { rpc } from '../api';
 import { EMPTY_ORGANIZATION, OrganizationForm, optional, organizationFormErrors, type OrganizationFormValue } from '../OrganizationForm';
 import { Card, ErrorNote, Notice, PageHeader } from '../ui';
+import { LocationCapture, type CapturedLocation } from '../LocationCapture';
 import { useBusinessT } from '../i18n';
 
 export function CreateOrganization() {
@@ -15,12 +16,18 @@ export function CreateOrganization() {
   const [errors, setErrors] = useState<ReturnType<typeof organizationFormErrors>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [location, setLocation] = useState<CapturedLocation | null>(null);
+  const locationRequired = bootstrap?.flags['business.organizations.requireLocation'] === true;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const found = organizationFormErrors(value, true);
     setErrors(found);
     if (Object.keys(found).length) return;
+    if (locationRequired && !location) {
+      setError(t('location.needed'));
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -35,6 +42,12 @@ export function CreateOrganization() {
         p_city: optional(value.city),
         p_website_url: optional(value.website_url),
         p_description: optional(value.description),
+        ...(location ? {
+          p_latitude: location.latitude,
+          p_longitude: location.longitude,
+          p_accuracy_m: location.accuracy,
+          p_located_at: location.at,
+        } : {}),
       });
       selectOrganization(created.id);
       await refresh();
@@ -55,6 +68,9 @@ export function CreateOrganization() {
       <PageHeader title={t('create.title')} description={t('create.description')} />
       <Card>
         <OrganizationForm value={value} onChange={setValue} withTaxId errors={errors} />
+      </Card>
+      <Card>
+        <LocationCapture required={locationRequired} onChange={setLocation} />
       </Card>
       <Notice icon={<Lock className="mt-0.5 h-4 w-4 shrink-0 text-biz-accent-text" aria-hidden="true" />}>{t('create.taxIdPrivacy')}</Notice>
       <ErrorNote message={error} />

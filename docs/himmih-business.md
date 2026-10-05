@@ -170,6 +170,29 @@ Profiles. Migration `20261005210000_himmih_business_talent_discovery.sql`:
   `talent_search`.
 - Tests: `supabase/tests/business_talents_authorization.sql`.
 
+## 4e. Verification review, creation location, policies and account preferences
+
+Migration `20261005260000_himmih_business_review_policies.sql`.
+
+- Review page `/admin/verifications/:id` (staff only, `business_admin_verification_detail`, every
+  view audited as `staff.verification_viewed`): organization (all fields, tax ID, linked HIMMIH page
+  logo or the creator's photo), the request, the creating account (name, @username, e-mail, account
+  date, profile location, organizations created, blocked state) with "Send a message"
+  (immitrip.com/messages) and "HIMMIH profile", members, earlier requests, and the decision.
+- Creation location: `organization_creation_locations` (RLS on, no client grants) stores the
+  device's GPS fix (6 decimals), its accuracy and time, and the country/city Cloudflare saw the
+  request come from (set by the Worker, `withNetworkLocation`; the browser's own values are
+  discarded). Asked for only when the person presses "Share my current location"; required once
+  the policy `business.organizations.requireLocation` is on. Members never see it.
+- Administration has sections (Verifications, Partners, Policies, Settings), like Ads. Policies:
+  location required, organizations per account (1–50), registration number / website required for
+  verification — enforced by the database, changed by Business administrators, audited.
+- Website addresses need a real host (`business_website_valid`).
+- Theme and language follow the HIMMIH account: `?theme=`/`?lang=` on the link from immitrip.com,
+  then `business_bootstrap.preferences` (profiles.theme / preferred_language); a change made in
+  Business is saved to the account (`business_set_preferences`).
+- Tests: `supabase/tests/business_review_policies_authorization.sql`, `worker/business/business.test.ts`.
+
 ## 5. Production steps — each needs explicit approval
 
 1. Apply, in order: `20261004200000_himmih_business_core.sql` (no existing table is altered
@@ -185,6 +208,8 @@ Profiles. Migration `20261005210000_himmih_business_talent_discovery.sql`:
    `20261005240000_himmih_business_talent_profile_styles_african_names.sql` (renames the African
    ids) and `20261005250000_himmih_business_talent_profile_styles_ten_african.sql` (ten African
    styles within the 15); existing rows stay valid.
+   Then `20261005260000_himmih_business_review_policies.sql` (adds tables/functions and four
+   policies, all off except organizations per account = 5; changes no row).
 2. Deploy Worker and Pages.
 3. Add `business.immitrip.com` as a custom domain of the Pages project `immi7`.
 4. Create the zone rewrite: `node scripts/business-entry-rewrite.mjs --apply`
