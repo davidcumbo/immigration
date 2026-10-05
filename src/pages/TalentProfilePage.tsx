@@ -291,7 +291,7 @@ function Editor({ initial, himmihAvatar, accountEmail, prefilled, onDismissPrefi
     interests: () => <TagsSection {...props} kind="interests" />,
     references: () => <ReferencesSection {...props} />,
     additional: () => <AdditionalSection {...props} />,
-    design: () => <DesignSection {...props} />,
+    design: () => <DesignSection {...props} preview={preview} />,
     privacy: () => <PrivacySection profile={profile} patch={patch} onDelete={() => void deleteProfile()} />,
   };
 

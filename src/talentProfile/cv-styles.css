@@ -1,0 +1,234 @@
+/*
+ * HIMMIH Talent Profile — CV STYLES (see styles.ts). Each `.tp-style--<id>` dresses one of the four
+ * layouts in cv.css. Patterns are tiny monochrome SVGs used as MASKS, so they take the CV colour
+ * (var(--tp-accent…)) and add no requests. Text is never set on a busy pattern: patterns sit in
+ * frames, bands and margins; inside the text area only as a faint watermark.
+ * African motifs are original drawings after Adinkra symbols (Ghana: Adinkrahene — leadership,
+ * Akoma — patience, Nsoromma — guardianship, Eban — safety, Nkyinkyim — initiative), kente strip
+ * weaving, Yoruba adire, Malian bogolan, Ndebele and Sahel geometry. No yellow, no red, no
+ * gradients (AGENTS.md). Edit together with styles.ts; styles.test.ts checks every regional style
+ * has its rules here.
+ */
+
+/* ── Shared ── */
+.tp-accent--indigo { --tp-accent: #33489a; --tp-accent-deep: #1c2a5e; }
+.tp-accent--forest { --tp-accent: #1f6b4a; --tp-accent-deep: #123f2c; }
+.tp-accent--earth { --tp-accent: #7a5332; --tp-accent-deep: #3e2a19; }
+.tp-page { --tp-font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --tp-font-garamond: Garamond, "Apple Garamond", Baskerville, "Times New Roman", serif;
+  --tp-font-swiss: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --tp-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  position: relative; }
+.tp-orn { display: none; }
+/* A patterned frame: the page paints the frame, the layout sits on white inside it. */
+.tp-framed { --tp-frame: 16px; padding: var(--tp-frame); background: var(--tp-accent-deep); }
+.tp-framed::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: rgba(255, 255, 255, 0.82); }
+.tp-framed > :first-child { position: relative; z-index: 1; background: var(--tp-paper); }
+.tp-framed .tp-classic { min-height: calc(1123px - 2 * var(--tp-frame)); }
+/* Light sidebar variant (dark text on a pale panel). */
+.tp-side-light .tp-side { background: var(--tp-tint); color: var(--tp-ink); }
+.tp-side-light .tp-side .tp-section-title { --tp-h: var(--tp-accent); border-bottom-color: var(--tp-rule); }
+.tp-side-light .tp-side :is(.tp-text, .tp-plain, .tp-level-text, .tp-level-caption, .tp-tag) { color: var(--tp-ink-2); }
+.tp-side-light .tp-side .tp-tag { border-color: var(--tp-rule); }
+.tp-side-light .tp-side :is(.tp-icon, .tp-link) { color: var(--tp-accent); }
+.tp-side-light .tp-side .tp-dot { border-color: var(--tp-accent); }
+.tp-side-light .tp-side :is(.tp-dot--on, .tp-bar > span) { background: var(--tp-accent); }
+.tp-side-light .tp-side .tp-bar { background: var(--tp-rule); }
+.tp-side-light .tp-side .tp-photo { border-color: var(--tp-paper); }
+
+/* ── África · Herança (Adinkra) — the house style: woven frame, Adinkra corners, faint watermark ── */
+.tp-style--af_heritage { --tp-frame: 18px; font-family: var(--tp-font-serif); }
+.tp-style--af_heritage::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M10 1l9 9-9 9-9-9z' fill='none' stroke='%23000' stroke-width='1.8'/%3E%3Ccircle cx='10' cy='10' r='2'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M10 1l9 9-9 9-9-9z' fill='none' stroke='%23000' stroke-width='1.8'/%3E%3Ccircle cx='10' cy='10' r='2'/%3E%3C/svg%3E"); -webkit-mask-size: 18px 18px; mask-size: 18px 18px; -webkit-mask-repeat: repeat; mask-repeat: repeat; -webkit-mask-position: 0 0; mask-position: 0 0; }
+.tp-style--af_heritage .tp-side { position: relative; }
+.tp-style--af_heritage .tp-side::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: rgba(255, 255, 255, 0.07); -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='40' viewBox='0 0 240 40'%3E%3Cg transform='translate(0 0)'%3E%3Cg fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='20' cy='20' r='14'/%3E%3Ccircle cx='20' cy='20' r='9'/%3E%3Ccircle cx='20' cy='20' r='4'/%3E%3C/g%3E%3C/g%3E%3Cg transform='translate(48 0)'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='M20 33C8 24 6 16 11 12c4-3 8-1 9 3 1-4 5-6 9-3 5 4 3 12-9 21z'/%3E%3C/g%3E%3Cg transform='translate(96 0)'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='M20 6l3.5 9.5H33l-7.7 5.8 3 9.7-8.3-6-8.3 6 3-9.7L7 15.5h9.5z'/%3E%3C/g%3E%3Cg transform='translate(144 0)'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='M8 8h24v24H8zM14 14h12v12H14zM8 20h6M26 20h6M20 8v6M20 26v6'/%3E%3C/g%3E%3Cg transform='translate(192 0)'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='M14 6l12 7-12 7 12 7-12 7'/%3E%3C/g%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='40' viewBox='0 0 240 40'%3E%3Cg transform='translate(0 0)'%3E%3Cg fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='20' cy='20' r='14'/%3E%3Ccircle cx='20' cy='20' r='9'/%3E%3Ccircle cx='20' cy='20' r='4'/%3E%3C/g%3E%3C/g%3E%3Cg transform='translate(48 0)'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='M20 33C8 24 6 16 11 12c4-3 8-1 9 3 1-4 5-6 9-3 5 4 3 12-9 21z'/%3E%3C/g%3E%3Cg transform='translate(96 0)'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='M20 6l3.5 9.5H33l-7.7 5.8 3 9.7-8.3-6-8.3 6 3-9.7L7 15.5h9.5z'/%3E%3C/g%3E%3Cg transform='translate(144 0)'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='M8 8h24v24H8zM14 14h12v12H14zM8 20h6M26 20h6M20 8v6M20 26v6'/%3E%3C/g%3E%3Cg transform='translate(192 0)'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='M14 6l12 7-12 7 12 7-12 7'/%3E%3C/g%3E%3C/svg%3E"); -webkit-mask-size: 240px 40px; mask-size: 240px 40px; -webkit-mask-repeat: repeat; mask-repeat: repeat; -webkit-mask-position: 0 6px; mask-position: 0 6px; }
+.tp-style--af_heritage .tp-side > * { position: relative; }
+.tp-style--af_heritage .tp-main { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Cg fill='none' stroke='%231c2a5e' stroke-opacity='.07' stroke-width='3'%3E%3Ccircle cx='100' cy='100' r='92'/%3E%3Ccircle cx='100' cy='100' r='62'/%3E%3Ccircle cx='100' cy='100' r='32'/%3E%3Ccircle cx='100' cy='100' r='6' fill='%231c2a5e' fill-opacity='.07'/%3E%3C/g%3E%3C/svg%3E") no-repeat right 28px bottom 34px / 230px 230px; }
+.tp-style--af_heritage .tp-name { --tp-fs: 32px; --tp-ls: 0.01em; }
+.tp-style--af_heritage .tp-headline { text-transform: uppercase; letter-spacing: 0.14em; font-size: 12.5px; font-family: ui-sans-serif, system-ui, sans-serif; }
+.tp-style--af_heritage .tp-main .tp-head { border-bottom: 0; padding-bottom: 18px; position: relative; }
+.tp-style--af_heritage .tp-main .tp-head::after { content: ""; display: block; height: 14px; margin-top: 14px; background: var(--tp-accent); -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M10 1l9 9-9 9-9-9z' fill='none' stroke='%23000' stroke-width='1.8'/%3E%3Ccircle cx='10' cy='10' r='2'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M10 1l9 9-9 9-9-9z' fill='none' stroke='%23000' stroke-width='1.8'/%3E%3Ccircle cx='10' cy='10' r='2'/%3E%3C/svg%3E"); -webkit-mask-size: 14px 14px; mask-size: 14px 14px; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; -webkit-mask-position: 0 0; mask-position: 0 0; }
+.tp-style--af_heritage .tp-main .tp-section-title { display: flex; align-items: center; gap: 8px; --tp-hfont: ui-sans-serif, system-ui, sans-serif; }
+.tp-style--af_heritage .tp-main .tp-section-title::before { content: ""; width: 9px; height: 9px; transform: rotate(45deg); background: var(--tp-accent); flex-shrink: 0; }
+.tp-style--af_heritage .tp-orn { display: block; position: absolute; z-index: 2; width: 46px; height: 46px; background: var(--tp-paper); border: 2px solid var(--tp-accent-deep); }
+.tp-style--af_heritage .tp-orn::after { content: ""; position: absolute; inset: 5px; background: var(--tp-accent-deep); -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='20' cy='20' r='14'/%3E%3Ccircle cx='20' cy='20' r='9'/%3E%3Ccircle cx='20' cy='20' r='4'/%3E%3C/g%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='20' cy='20' r='14'/%3E%3Ccircle cx='20' cy='20' r='9'/%3E%3Ccircle cx='20' cy='20' r='4'/%3E%3C/g%3E%3C/svg%3E"); -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; }
+.tp-style--af_heritage .tp-orn--a { top: 0; left: 0; }
+.tp-style--af_heritage .tp-orn--b { right: 0; bottom: 0; }
+.tp-style--af_heritage .tp-orn--b::after { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='M8 8h24v24H8zM14 14h12v12H14zM8 20h6M26 20h6M20 8v6M20 26v6'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='M8 8h24v24H8zM14 14h12v12H14zM8 20h6M26 20h6M20 8v6M20 26v6'/%3E%3C/svg%3E"); -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; }
+
+/* ── África · Kente — woven strip frame and a kente seam beside the sidebar ── */
+.tp-style--af_kente { --tp-frame: 22px; }
+.tp-style--af_kente::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M0 0h8v8H0zM16 0h8v8h-8zM8 8h8v8H8zM24 8h8v8h-8zM0 16h8v8H0zM16 16h8v8h-8zM8 24h8v8H8zM24 24h8v8h-8z' opacity='.5'/%3E%3Cpath d='M0 3h32v2H0zM0 19h32v2H0z'/%3E%3Cpath d='M3 0h2v32H3zM27 0h2v32h-2z' opacity='.85'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M0 0h8v8H0zM16 0h8v8h-8zM8 8h8v8H8zM24 8h8v8h-8zM0 16h8v8H0zM16 16h8v8h-8zM8 24h8v8H8zM24 24h8v8h-8z' opacity='.5'/%3E%3Cpath d='M0 3h32v2H0zM0 19h32v2H0z'/%3E%3Cpath d='M3 0h2v32H3zM27 0h2v32h-2z' opacity='.85'/%3E%3C/svg%3E"); -webkit-mask-size: 22px 22px; mask-size: 22px 22px; -webkit-mask-repeat: repeat; mask-repeat: repeat; -webkit-mask-position: 0 0; mask-position: 0 0; }
+.tp-style--af_kente .tp-side { position: relative; box-shadow: inset -16px 0 0 var(--tp-accent); }
+.tp-style--af_kente .tp-side::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 16px; background: rgba(255, 255, 255, 0.8); -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M0 0h8v8H0zM16 0h8v8h-8zM8 8h8v8H8zM24 8h8v8h-8zM0 16h8v8H0zM16 16h8v8h-8zM8 24h8v8H8zM24 24h8v8h-8z' opacity='.5'/%3E%3Cpath d='M0 3h32v2H0zM0 19h32v2H0z'/%3E%3Cpath d='M3 0h2v32H3zM27 0h2v32h-2z' opacity='.85'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M0 0h8v8H0zM16 0h8v8h-8zM8 8h8v8H8zM24 8h8v8h-8zM0 16h8v8H0zM16 16h8v8h-8zM8 24h8v8H8zM24 24h8v8h-8z' opacity='.5'/%3E%3Cpath d='M0 3h32v2H0zM0 19h32v2H0z'/%3E%3Cpath d='M3 0h2v32H3zM27 0h2v32h-2z' opacity='.85'/%3E%3C/svg%3E"); -webkit-mask-size: 16px 16px; mask-size: 16px 16px; -webkit-mask-repeat: repeat; mask-repeat: repeat; -webkit-mask-position: 0 0; mask-position: 0 0; }
+.tp-style--af_kente .tp-name { --tp-fs: 31px; --tp-fw: 900; }
+.tp-style--af_kente .tp-main .tp-head { border-bottom-width: 4px; }
+.tp-style--af_kente .tp-main .tp-section-title { border-left: 5px solid var(--tp-accent); padding-left: 9px; }
+
+/* ── África · Adinkra — symbol band under the header, watermark in the body ── */
+.tp-style--af_adinkra .tp-band { background: #f3f5fb; border-bottom: 0; position: relative; padding-bottom: 44px; }
+.tp-style--af_adinkra .tp-band::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 30px; background: var(--tp-accent); opacity: 0.5; -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='40' viewBox='0 0 240 40'%3E%3Cg transform='translate(0 0)'%3E%3Cg fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='20' cy='20' r='14'/%3E%3Ccircle cx='20' cy='20' r='9'/%3E%3Ccircle cx='20' cy='20' r='4'/%3E%3C/g%3E%3C/g%3E%3Cg transform='translate(48 0)'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='M20 33C8 24 6 16 11 12c4-3 8-1 9 3 1-4 5-6 9-3 5 4 3 12-9 21z'/%3E%3C/g%3E%3Cg transform='translate(96 0)'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='M20 6l3.5 9.5H33l-7.7 5.8 3 9.7-8.3-6-8.3 6 3-9.7L7 15.5h9.5z'/%3E%3C/g%3E%3Cg transform='translate(144 0)'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='M8 8h24v24H8zM14 14h12v12H14zM8 20h6M26 20h6M20 8v6M20 26v6'/%3E%3C/g%3E%3Cg transform='translate(192 0)'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='M14 6l12 7-12 7 12 7-12 7'/%3E%3C/g%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='40' viewBox='0 0 240 40'%3E%3Cg transform='translate(0 0)'%3E%3Cg fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='20' cy='20' r='14'/%3E%3Ccircle cx='20' cy='20' r='9'/%3E%3Ccircle cx='20' cy='20' r='4'/%3E%3C/g%3E%3C/g%3E%3Cg transform='translate(48 0)'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='M20 33C8 24 6 16 11 12c4-3 8-1 9 3 1-4 5-6 9-3 5 4 3 12-9 21z'/%3E%3C/g%3E%3Cg transform='translate(96 0)'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='M20 6l3.5 9.5H33l-7.7 5.8 3 9.7-8.3-6-8.3 6 3-9.7L7 15.5h9.5z'/%3E%3C/g%3E%3Cg transform='translate(144 0)'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='M8 8h24v24H8zM14 14h12v12H14zM8 20h6M26 20h6M20 8v6M20 26v6'/%3E%3C/g%3E%3Cg transform='translate(192 0)'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='M14 6l12 7-12 7 12 7-12 7'/%3E%3C/g%3E%3C/svg%3E"); -webkit-mask-size: 180px 30px; mask-size: 180px 30px; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; -webkit-mask-position: 0 0; mask-position: 0 0; }
+.tp-style--af_adinkra .tp-body { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Cg fill='none' stroke='%231c2a5e' stroke-opacity='.07' stroke-width='3'%3E%3Ccircle cx='100' cy='100' r='92'/%3E%3Ccircle cx='100' cy='100' r='62'/%3E%3Ccircle cx='100' cy='100' r='32'/%3E%3Ccircle cx='100' cy='100' r='6' fill='%231c2a5e' fill-opacity='.07'/%3E%3C/g%3E%3C/svg%3E") no-repeat right 40px bottom 48px / 260px 260px; padding-top: 10px; }
+.tp-style--af_adinkra .tp-name { --tp-hfont: var(--tp-font-serif); --tp-fs: 32px; }
+.tp-style--af_adinkra .tp-section-title { border-bottom-color: var(--tp-accent) !important; }
+.tp-style--af_adinkra .tp-orn--b { display: block; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: var(--tp-accent-deep); }
+
+/* ── África · Adire — indigo resist-dye bands in both margins ── */
+.tp-style--af_adire .tp-executive { padding-left: 74px; padding-right: 74px; }
+.tp-style--af_adire .tp-orn { display: block; position: absolute; top: 0; bottom: 0; width: 34px; background: var(--tp-accent-deep); }
+.tp-style--af_adire .tp-orn::after { content: ""; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.78); -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='8.5' fill='none' stroke='%23000' stroke-width='2'/%3E%3Ccircle cx='14' cy='14' r='3'/%3E%3Ccircle cx='0' cy='0' r='2.2'/%3E%3Ccircle cx='28' cy='0' r='2.2'/%3E%3Ccircle cx='0' cy='28' r='2.2'/%3E%3Ccircle cx='28' cy='28' r='2.2'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='8.5' fill='none' stroke='%23000' stroke-width='2'/%3E%3Ccircle cx='14' cy='14' r='3'/%3E%3Ccircle cx='0' cy='0' r='2.2'/%3E%3Ccircle cx='28' cy='0' r='2.2'/%3E%3Ccircle cx='0' cy='28' r='2.2'/%3E%3Ccircle cx='28' cy='28' r='2.2'/%3E%3C/svg%3E"); -webkit-mask-size: 28px 28px; mask-size: 28px 28px; -webkit-mask-repeat: repeat; mask-repeat: repeat; -webkit-mask-position: 3px 0; mask-position: 3px 0; }
+.tp-style--af_adire .tp-orn--a { left: 0; }
+.tp-style--af_adire .tp-orn--b { right: 0; }
+.tp-style--af_adire .tp-exec-head { border-bottom: 2px solid var(--tp-accent); }
+.tp-style--af_adire .tp-name { --tp-hfont: var(--tp-font-serif); }
+.tp-style--af_adire .tp-executive .tp-section-title { border-bottom: 0; display: flex; align-items: center; gap: 10px; }
+.tp-style--af_adire .tp-executive .tp-section-title::after { content: ""; flex: 1; height: 2px; background: var(--tp-rule); }
+
+/* ── África · Bogolan — mud-cloth bands under a solid header ── */
+.tp-style--af_bogolan .tp-band { background: var(--tp-accent-deep); color: #ffffff; border-bottom: 0; position: relative; margin-bottom: 36px; }
+.tp-style--af_bogolan .tp-band .tp-name { --tp-h: #ffffff; }
+.tp-style--af_bogolan .tp-band :is(.tp-headline, .tp-icon, .tp-link) { color: rgba(255, 255, 255, 0.92); }
+.tp-style--af_bogolan .tp-band .tp-photo { border: 3px solid rgba(255, 255, 255, 0.9); }
+.tp-style--af_bogolan .tp-band::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 30px; background: var(--tp-accent); }
+.tp-style--af_bogolan .tp-band::before { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 30px; z-index: 1; background: rgba(255, 255, 255, 0.88); -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'%3E%3Cpath d='M0 8l6-5 6 5 6-5 6 5 6-5 6 5' fill='none' stroke='%23000' stroke-width='2'/%3E%3Ccircle cx='6' cy='18' r='1.9'/%3E%3Ccircle cx='18' cy='18' r='1.9'/%3E%3Ccircle cx='30' cy='18' r='1.9'/%3E%3Cpath d='M12 25v8M8 29h8M30 25v8M26 29h8' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'%3E%3Cpath d='M0 8l6-5 6 5 6-5 6 5 6-5 6 5' fill='none' stroke='%23000' stroke-width='2'/%3E%3Ccircle cx='6' cy='18' r='1.9'/%3E%3Ccircle cx='18' cy='18' r='1.9'/%3E%3Ccircle cx='30' cy='18' r='1.9'/%3E%3Cpath d='M12 25v8M8 29h8M30 25v8M26 29h8' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E"); -webkit-mask-size: 30px 30px; mask-size: 30px 30px; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; -webkit-mask-position: 0 0; mask-position: 0 0; }
+.tp-style--af_bogolan .tp-orn--b { display: block; position: absolute; left: 0; right: 0; bottom: 0; height: 30px; background: var(--tp-accent-deep); }
+.tp-style--af_bogolan .tp-orn--b::after { content: ""; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.88); -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'%3E%3Cpath d='M0 8l6-5 6 5 6-5 6 5 6-5 6 5' fill='none' stroke='%23000' stroke-width='2'/%3E%3Ccircle cx='6' cy='18' r='1.9'/%3E%3Ccircle cx='18' cy='18' r='1.9'/%3E%3Ccircle cx='30' cy='18' r='1.9'/%3E%3Cpath d='M12 25v8M8 29h8M30 25v8M26 29h8' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'%3E%3Cpath d='M0 8l6-5 6 5 6-5 6 5 6-5 6 5' fill='none' stroke='%23000' stroke-width='2'/%3E%3Ccircle cx='6' cy='18' r='1.9'/%3E%3Ccircle cx='18' cy='18' r='1.9'/%3E%3Ccircle cx='30' cy='18' r='1.9'/%3E%3Cpath d='M12 25v8M8 29h8M30 25v8M26 29h8' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E"); -webkit-mask-size: 30px 30px; mask-size: 30px 30px; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; -webkit-mask-position: 0 0; mask-position: 0 0; }
+.tp-style--af_bogolan .tp-body { padding-bottom: 70px; }
+
+/* ── África · Ndebele — bold geometric borders top and bottom ── */
+.tp-style--af_ndebele .tp-executive { padding-top: 66px; padding-bottom: 66px; }
+.tp-style--af_ndebele .tp-orn { display: block; position: absolute; left: 24px; right: 24px; height: 24px; background: var(--tp-accent-deep); -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='24' viewBox='0 0 48 24'%3E%3Cpath d='M0 23L12 11 24 23 36 11 48 23' fill='none' stroke='%23000' stroke-width='3.2'/%3E%3Cpath d='M0 11L12-1 24 11 36-1 48 11' fill='none' stroke='%23000' stroke-width='3.2'/%3E%3Crect x='10' y='15' width='4' height='4'/%3E%3Crect x='34' y='15' width='4' height='4'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='24' viewBox='0 0 48 24'%3E%3Cpath d='M0 23L12 11 24 23 36 11 48 23' fill='none' stroke='%23000' stroke-width='3.2'/%3E%3Cpath d='M0 11L12-1 24 11 36-1 48 11' fill='none' stroke='%23000' stroke-width='3.2'/%3E%3Crect x='10' y='15' width='4' height='4'/%3E%3Crect x='34' y='15' width='4' height='4'/%3E%3C/svg%3E"); -webkit-mask-size: 48px 24px; mask-size: 48px 24px; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; -webkit-mask-position: 0 0; mask-position: 0 0; }
+.tp-style--af_ndebele .tp-orn--a { top: 22px; }
+.tp-style--af_ndebele .tp-orn--b { bottom: 22px; transform: scaleY(-1); }
+.tp-style--af_ndebele .tp-exec-head { border-bottom: 3px solid var(--tp-ink); }
+.tp-style--af_ndebele .tp-name { --tp-fw: 900; --tp-ls: 0.08em; }
+.tp-style--af_ndebele .tp-executive .tp-section-title { border-bottom: 0; display: inline-block; background: var(--tp-accent-deep); --tp-h: #ffffff; padding: 3px 10px; }
+
+/* ── África · Sahel — desert geometry in the sidebar ── */
+.tp-style--af_sahel .tp-side { position: relative; padding-top: 58px; padding-bottom: 58px; }
+.tp-style--af_sahel .tp-side::before, .tp-style--af_sahel .tp-side::after { content: ""; position: absolute; left: 18px; right: 18px; height: 18px; background: rgba(255, 255, 255, 0.55); -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='18' viewBox='0 0 24 18'%3E%3Cpath d='M0 16L6 5l6 11zM12 16l6-11 6 11z'/%3E%3Cpath d='M0 2h24' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='18' viewBox='0 0 24 18'%3E%3Cpath d='M0 16L6 5l6 11zM12 16l6-11 6 11z'/%3E%3Cpath d='M0 2h24' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E"); -webkit-mask-size: 24px 18px; mask-size: 24px 18px; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; -webkit-mask-position: 0 0; mask-position: 0 0; }
+.tp-style--af_sahel .tp-side::before { top: 22px; }
+.tp-style--af_sahel .tp-side::after { bottom: 22px; transform: scaleY(-1); }
+.tp-style--af_sahel .tp-name { --tp-hfont: var(--tp-font-serif); --tp-fs: 33px; --tp-fw: 700; }
+.tp-style--af_sahel .tp-main .tp-section-title { display: flex; align-items: center; gap: 8px; }
+.tp-style--af_sahel .tp-main .tp-section-title::before { content: ""; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 10px solid var(--tp-accent); }
+
+/* ── África · Ubuntu — a patterned edge, calm text ── */
+.tp-style--af_ubuntu .tp-minimal { padding-left: 82px; }
+.tp-style--af_ubuntu .tp-orn--a { display: block; position: absolute; top: 0; bottom: 0; left: 0; width: 40px; background: var(--tp-accent-deep); }
+.tp-style--af_ubuntu .tp-orn--a::after { content: ""; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.75); -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M10 1l9 9-9 9-9-9z' fill='none' stroke='%23000' stroke-width='1.8'/%3E%3Ccircle cx='10' cy='10' r='2'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M10 1l9 9-9 9-9-9z' fill='none' stroke='%23000' stroke-width='1.8'/%3E%3Ccircle cx='10' cy='10' r='2'/%3E%3C/svg%3E"); -webkit-mask-size: 20px 20px; mask-size: 20px 20px; -webkit-mask-repeat: repeat; mask-repeat: repeat; -webkit-mask-position: 10px 0; mask-position: 10px 0; }
+.tp-style--af_ubuntu .tp-name { --tp-fs: 34px; --tp-fw: 800; --tp-h: var(--tp-accent-deep); }
+.tp-style--af_ubuntu .tp-minimal .tp-section { border-top: 0; padding-top: 0; }
+.tp-style--af_ubuntu .tp-minimal .tp-section-title { display: flex; align-items: center; gap: 8px; --tp-h: var(--tp-accent); }
+.tp-style--af_ubuntu .tp-minimal .tp-section-title::before { content: ""; width: 8px; height: 8px; transform: rotate(45deg); border: 2px solid var(--tp-accent); }
+
+/* ── Europa · Europeu — titles in a label column, content beside (European CV convention) ── */
+.tp-style--eu_classic .tp-minimal { padding: 46px 48px; }
+.tp-style--eu_classic .tp-head { border-bottom: 2px solid var(--tp-accent); padding-bottom: 14px; }
+.tp-style--eu_classic .tp-name { --tp-h: var(--tp-accent-deep); }
+.tp-style--eu_classic .tp-minimal .tp-section { display: grid; grid-template-columns: 150px minmax(0, 1fr); column-gap: 22px; border-top: 0; padding-top: 0; }
+.tp-style--eu_classic .tp-minimal .tp-section > .tp-section-title { grid-column: 1; grid-row: 1 / span 30; text-align: right; text-transform: none; --tp-ls: 0; --tp-fs: 13px; --tp-fw: 700; --tp-h: var(--tp-accent); border-right: 2px solid var(--tp-accent); padding-right: 12px; margin-bottom: 0; }
+.tp-style--eu_classic .tp-minimal .tp-section > :not(.tp-section-title) { grid-column: 2; }
+
+/* ── Europa · Suíço — dates in their own column, photo top right ── */
+.tp-style--eu_swiss { font-family: var(--tp-font-swiss); }
+.tp-style--eu_swiss .tp-exec-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; text-align: left; border-bottom: 1px solid var(--tp-ink); }
+.tp-style--eu_swiss .tp-exec-head .tp-photo { grid-column: 2; grid-row: 1 / span 3; border-radius: 0; width: 110px; height: 136px; margin: 0; }
+.tp-style--eu_swiss .tp-exec-head .tp-name { --tp-fs: 34px; --tp-ls: -0.02em; text-transform: none; --tp-fw: 700; }
+.tp-style--eu_swiss .tp-exec-head .tp-contact { justify-content: flex-start; }
+.tp-style--eu_swiss .tp-headline { color: var(--tp-ink-2); }
+.tp-style--eu_swiss .tp-executive .tp-section-title { border-bottom: 0; --tp-h: var(--tp-muted); --tp-fs: 11px; --tp-ls: 0.16em; }
+.tp-style--eu_swiss .tp-entry-head { display: grid; grid-template-columns: 128px minmax(0, 1fr); column-gap: 0; }
+.tp-style--eu_swiss .tp-entry-title { grid-column: 2; grid-row: 1; }
+.tp-style--eu_swiss .tp-entry-when { grid-column: 1; grid-row: 1; }
+.tp-style--eu_swiss .tp-entry > :not(.tp-entry-head) { margin-left: 128px; }
+
+/* ── Europa · Francês — classic serif, small capitals ── */
+.tp-style--eu_french { font-family: var(--tp-font-garamond); font-size: 13.5px; }
+.tp-style--eu_french .tp-exec-head .tp-name { text-transform: none; --tp-fs: 34px; --tp-ls: 0.02em; --tp-fw: 600; font-variant: small-caps; }
+.tp-style--eu_french .tp-headline { font-style: italic; font-weight: 500; }
+.tp-style--eu_french .tp-executive .tp-section-title { text-transform: none; font-variant: small-caps; --tp-fs: 16px; --tp-ls: 0.04em; --tp-fw: 600; text-align: center; border-bottom: 0; }
+.tp-style--eu_french .tp-executive .tp-section-title::after { content: ""; display: block; width: 60px; height: 1px; margin: 6px auto 0; background: var(--tp-accent); }
+
+/* ── Europa · Nórdico — light, airy, quiet ── */
+.tp-style--eu_nordic .tp-band { background: var(--tp-tint); border-bottom: 0; padding: 44px 48px 34px; }
+.tp-style--eu_nordic .tp-body { padding: 10px 48px 48px; }
+.tp-style--eu_nordic .tp-name { --tp-fw: 600; --tp-fs: 30px; }
+.tp-style--eu_nordic .tp-section-title { text-transform: none; --tp-ls: 0; --tp-fs: 15px; --tp-fw: 600; border-bottom: 0 !important; }
+.tp-style--eu_nordic .tp-section { margin-top: 28px; }
+
+/* ── Europa · Ibérico — light sidebar on the right, colour band on top ── */
+.tp-style--eu_iberian .tp-classic { grid-template-columns: 66% 34%; }
+.tp-style--eu_iberian .tp-side { order: 2; }
+.tp-style--eu_iberian .tp-orn--a { display: block; position: absolute; top: 0; left: 0; right: 0; height: 10px; background: var(--tp-accent); }
+.tp-style--eu_iberian .tp-name { --tp-h: var(--tp-accent-deep); }
+
+/* ── Europa · Britânico — serif name, ruled sections, no ornament ── */
+.tp-style--eu_british { font-family: var(--tp-font-serif); }
+.tp-style--eu_british .tp-name { --tp-fs: 31px; --tp-fw: 600; }
+.tp-style--eu_british .tp-headline { color: var(--tp-ink-2); font-weight: 500; }
+.tp-style--eu_british .tp-minimal .tp-section { border-top: 1px solid var(--tp-ink); }
+.tp-style--eu_british .tp-minimal .tp-section-title { --tp-h: var(--tp-ink); --tp-fs: 12px; --tp-ls: 0.14em; }
+
+/* ── Canadá · Clássico — strong top rule, clean sections ── */
+.tp-style--ca_classic .tp-minimal { padding-top: 58px; }
+.tp-style--ca_classic .tp-orn--a { display: block; position: absolute; top: 0; left: 0; right: 0; height: 12px; background: var(--tp-accent-deep); }
+.tp-style--ca_classic .tp-name { --tp-h: var(--tp-accent-deep); }
+.tp-style--ca_classic .tp-minimal .tp-section { border-top: 0; padding-top: 0; }
+.tp-style--ca_classic .tp-minimal .tp-section-title { --tp-h: var(--tp-accent); border-bottom: 2px solid var(--tp-accent); padding-bottom: 4px; }
+
+/* ── Canadá · Moderno — accent bar beside the header ── */
+.tp-style--ca_modern .tp-band { border-left: 8px solid var(--tp-accent); border-bottom: 0; background: var(--tp-tint); }
+.tp-style--ca_modern .tp-name { --tp-fw: 800; }
+.tp-style--ca_modern .tp-section-title { border-bottom: 2px solid var(--tp-rule) !important; }
+
+/* ── Canadá · Compacto — everything on one page ── */
+.tp-style--ca_compact { font-size: 12px; line-height: 1.42; }
+.tp-style--ca_compact .tp-minimal { padding: 34px 42px; }
+.tp-style--ca_compact .tp-name { --tp-fs: 26px; }
+.tp-style--ca_compact .tp-section { margin-top: 14px; }
+.tp-style--ca_compact .tp-minimal .tp-section { padding-top: 10px; }
+.tp-style--ca_compact .tp-entry + .tp-entry { margin-top: 9px; }
+.tp-style--ca_compact .tp-entry-title { --tp-fs: 13px; }
+
+/* ── Canadá · Profissional — left-aligned header over a single rule ── */
+.tp-style--ca_professional .tp-exec-head { align-items: flex-start; text-align: left; border-bottom: 2px solid var(--tp-accent); }
+.tp-style--ca_professional .tp-exec-head .tp-name { text-transform: none; --tp-ls: -0.01em; --tp-fs: 32px; }
+.tp-style--ca_professional .tp-exec-head .tp-contact { justify-content: flex-start; }
+.tp-style--ca_professional .tp-executive .tp-section-title { border-bottom: 0; --tp-h: var(--tp-accent); }
+
+/* ── América · Académico — the US classic: serif, centred, ruled sections ── */
+.tp-style--us_academic { font-family: var(--tp-font-serif); }
+.tp-style--us_academic .tp-exec-head { border-bottom: 0; padding-bottom: 6px; }
+.tp-style--us_academic .tp-exec-head .tp-name { --tp-fs: 28px; --tp-ls: 0.04em; }
+.tp-style--us_academic .tp-headline { color: var(--tp-ink-2); font-weight: 500; }
+.tp-style--us_academic .tp-executive .tp-section-title { --tp-h: var(--tp-ink); border-bottom: 1px solid var(--tp-ink); --tp-ls: 0.1em; }
+.tp-style--us_academic .tp-section { margin-top: 16px; }
+
+/* ── América · Moderno — coloured name, strong rule ── */
+.tp-style--us_modern .tp-band { border-bottom: 4px solid var(--tp-accent); }
+.tp-style--us_modern .tp-name { --tp-h: var(--tp-accent); --tp-fw: 900; }
+.tp-style--us_modern .tp-headline { color: var(--tp-ink-2); }
+
+/* ── América · Tecnologia — skills-forward, monospaced titles ── */
+.tp-style--us_tech .tp-name { --tp-hfont: var(--tp-font-mono); --tp-fs: 28px; --tp-ls: -0.02em; }
+.tp-style--us_tech .tp-headline { font-family: var(--tp-font-mono); font-size: 13px; }
+.tp-style--us_tech .tp-minimal .tp-section-title { --tp-hfont: var(--tp-font-mono); text-transform: none; --tp-ls: 0; --tp-h: var(--tp-accent); }
+.tp-style--us_tech .tp-minimal .tp-section-title::before { content: "// "; }
+.tp-style--us_tech .tp-tag { border-radius: 4px; font-family: var(--tp-font-mono); font-size: 11.5px; }
+
+/* ── América · Criativo — pale sidebar, colour edge ── */
+.tp-style--us_creative .tp-classic { box-shadow: inset 8px 0 0 var(--tp-accent); }
+.tp-style--us_creative .tp-name { --tp-fs: 36px; --tp-fw: 900; --tp-ls: -0.02em; }
+.tp-style--us_creative .tp-main .tp-head { border-bottom: 0; }
+
+/* ── América Latina · Clássico — portrait-led, rounded panels ── */
+.tp-style--latam_classic .tp-side { border-top-right-radius: 28px; }
+.tp-style--latam_classic .tp-side .tp-photo { width: 140px; height: 140px; border-width: 4px; }
+.tp-style--latam_classic .tp-side .tp-section-title { border-bottom: 0; background: rgba(255, 255, 255, 0.14); border-radius: 999px; padding: 4px 12px; }
+.tp-style--latam_classic .tp-main .tp-section-title { background: var(--tp-tint); border-radius: 999px; padding: 4px 12px; display: inline-block; }
+
+/* Patterns, frames and colour bands print as shown. */
+@media print {
+  .tp-page { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .tp-framed .tp-classic { min-height: 0; }
+}

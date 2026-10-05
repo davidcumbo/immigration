@@ -111,12 +111,21 @@ account (no separate login), required to apply; a PDF stays an optional attachme
   - Autosave 1.5 s after the last edit, sending only the changed sections
     (`src/talentProfile/autosave.ts`); never one write per keystroke.
   - Printing / "Save as PDF" uses the browser; no PDF is generated or stored.
-- Shared CV module `src/talentProfile/` (framework-free, 4 original templates, plain CSS) is used
-  by both apps and is the only non-Business code the Business bundle may reach besides the listed
-  helpers (`src/business/shellIsolation.test.ts`). Photos: bucket `talent-photos` (JPEG/PNG/WebP
-  ≤ 5 MB, the database accepts only the caller's own upload path).
-- Performance: the editor (≈15 KB gzip), its CSS (≈2 KB) and the recruiter CV card are lazy
-  chunks; nothing is added to the app's critical path.
+- Shared CV module `src/talentProfile/` (framework-free, plain CSS) is used by both apps and is
+  the only non-Business code the Business bundle may reach besides the listed helpers
+  (`src/business/shellIsolation.test.ts`). Photos: bucket `talent-photos` (JPEG/PNG/WebP ≤ 5 MB,
+  the database accepts only the caller's own upload path).
+- CV styles (`src/talentProfile/styles.ts`, migration
+  `20261005220000_himmih_business_talent_profile_styles.sql`): 27 styles — 8 African, 6 European,
+  4 Canadian, 5 from the Americas and the 4 HIMMIH originals — and 7 colours. A style is one of
+  four layouts plus a `.tp-style--<id>` class in `cv-styles.css`; the African patterns (Adinkra,
+  Kente, Adire, Bogolan, Ndebele, Sahel) are small monochrome SVG masks in frames, bands and
+  margins, never under text. No web fonts or images are downloaded. The editor's Design section
+  shows one region at a time with real, inert thumbnails of the member's own CV; picking a style
+  also applies its colour. `src/talentProfile/styles.test.ts` keeps the app's list equal to the
+  database check constraints and rejects gradients, downloads, yellow and red.
+- Performance: the editor (≈16 KB gzip), its CSS (≈2 KB), the CV styles (≈6 KB gzip) and the
+  recruiter CV card are lazy chunks; nothing is added to the app's critical path.
 - Tests: `supabase/tests/business_talent_profile_authorization.sql`, `src/talentProfile/*.test.ts`,
   `src/components/talentProfile/prefill.test.ts`.
 
@@ -161,7 +170,10 @@ Profiles. Migration `20261005210000_himmih_business_talent_discovery.sql`:
    (also removes client write policies from the empty legacy `public.jobs`),
    `20261004220000_himmih_business_talent_retire_legacy_jobs.sql` (redefines search,
    recommendation and sitemap functions; drops `public.jobs` — dry-run on a Supabase preview
-   branch first), `20261004230000_himmih_business_talent_profile.sql`.
+   branch first), `20261004230000_himmih_business_talent_profile.sql`, then
+   `20261005200000_himmih_business_ads_partners.sql`, `20261005210000_himmih_business_talent_discovery.sql`
+   and `20261005220000_himmih_business_talent_profile_styles.sql` (only widens two check
+   constraints; existing rows stay valid).
 2. Deploy Worker and Pages.
 3. Add `business.immitrip.com` as a custom domain of the Pages project `immi7`.
 4. Create the zone rewrite: `node scripts/business-entry-rewrite.mjs --apply`

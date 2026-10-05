@@ -50,7 +50,7 @@ export function TalentProfileView() {
           </a>
         )} />
       <Card>
-        <div className="overflow-hidden rounded-lg bg-[#e9ecef] p-2">
+        <div className="mx-auto w-full max-w-[810px] overflow-hidden rounded-lg bg-[#e9ecef] p-2">
           <CvFrame><CvDocument profile={profile} labels={labels} locale={locale} /></CvFrame>
         </div>
       </Card>

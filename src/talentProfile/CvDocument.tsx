@@ -7,7 +7,9 @@ import {
   safeImageSrc, visibleContent, type Certificate, type Education, type Experience, type Language, type Reference,
   type Skill, type Tag, type TalentProfile,
 } from './model';
+import { styleById } from './styles';
 import './cv.css';
+import './cv-styles.css';
 
 /**
  * A Professional Profile drawn as a CV. Four original HIMMIH templates read the SAME structured
@@ -343,14 +345,23 @@ function Executive({ profile, labels, locale }: Props) {
   );
 }
 
-const TEMPLATES = { classic_sidebar: ClassicSidebar, modern: Modern, minimal: Minimal, executive: Executive } as const;
+const LAYOUT_COMPONENTS = { classic_sidebar: ClassicSidebar, modern: Modern, minimal: Minimal, executive: Executive } as const;
 
-/** The CV page itself: white, A4 proportions, print-ready. */
+/**
+ * The CV page itself: white, A4 proportions, print-ready. The style (styles.ts) picks one of the
+ * four layouts and a `.tp-style--<id>` class; two empty ornament elements give the decorated
+ * styles corners to draw on without touching the text.
+ */
 export const CvDocument = memo(function CvDocument({ profile, labels, locale }: Props) {
-  const Template = TEMPLATES[profile.template_id ?? 'classic_sidebar'] ?? ClassicSidebar;
+  const style = styleById(profile.template_id);
+  const Layout = LAYOUT_COMPONENTS[style.layout];
   return (
-    <article className={`tp-page tp-accent--${profile.accent ?? 'blue'}`} lang={locale.split('-')[0]} data-template={profile.template_id ?? 'classic_sidebar'}>
-      <Template profile={profile} labels={labels} locale={locale} />
+    <article
+      className={`tp-page tp-style--${style.id} tp-layout--${style.layout}${style.framed ? ' tp-framed' : ''}${style.sideLight ? ' tp-side-light' : ''} tp-accent--${profile.accent ?? style.accent}`}
+      lang={locale.split('-')[0]} data-template={style.id}>
+      <Layout profile={profile} labels={labels} locale={locale} />
+      <span className="tp-orn tp-orn--a" aria-hidden="true" />
+      <span className="tp-orn tp-orn--b" aria-hidden="true" />
     </article>
   );
 });

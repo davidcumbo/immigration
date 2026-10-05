@@ -31,3 +31,32 @@
 }
 :is(#root, body) .tp-choice:is([aria-pressed="true"], [aria-checked="true"]):hover:not(:disabled) { background: #1a8cd8; color: #000000; }
 :is(#root, body) .tp-choice--sm { height: 32px; padding: 0 12px; gap: 6px; font-size: 12px; }
+
+/*
+ * CV style picker: each card shows the top of the member's own CV in that style (an inert,
+ * scaled copy) above the style's name. The button inside the card stretches over all of it.
+ */
+:is(#root, body) .tp-style-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 16px;
+}
+:is(#root, body) .tp-style-thumb {
+  aspect-ratio: 210 / 230;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: #ffffff;
+  pointer-events: none;
+  user-select: none;
+}
+:is(#root, body) .tp-style-thumb .tp-frame-inner { box-shadow: none; }
+:is(#root, body) .tp-style-pick { padding: 0 2px 2px; text-align: left; display: flex; flex-direction: column; gap: 2px; }
+:is(#root, body) .tp-style-pick::after { content: ""; position: absolute; inset: 0; border-radius: 16px; }
+:is(#root, body) .tp-style-pick:focus-visible { outline: none; }
+:is(#root, body) .tp-style-card:has(.tp-style-pick:focus-visible) { outline: 2px solid #1d9bf0; outline-offset: 2px; }

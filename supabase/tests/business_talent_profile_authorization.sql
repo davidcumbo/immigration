@@ -114,8 +114,19 @@ select pg_temp.expect_error(format($q$select public.talent_profile_save(%s, '{}'
   (select jsonb_agg(jsonb_build_object('name', 'S' || g)) from generate_series(1, 41) g)), 'too many entries');
 select pg_temp.expect_error(format($q$select public.talent_profile_save(%s, '{}'::jsonb, '{"experiences": [{"description": "no title or company"}]}'::jsonb)$q$, current_setting('test.V')), 'not valid');
 select pg_temp.expect_error(format($q$select public.talent_profile_save(%s, '{}'::jsonb, '{"languages": [{"language": "Pt", "level": "EXPERT"}]}'::jsonb)$q$, current_setting('test.V')), 'not valid');
+select pg_temp.expect_error(format($q$select public.talent_profile_save(%s, '{"accent": "gold"}'::jsonb)$q$, current_setting('test.V')), 'not valid');
+select pg_temp.expect_error(format($q$select public.talent_profile_save(%s, '{"template_id": "af_unknown"}'::jsonb)$q$, current_setting('test.V')), 'not valid');
 -- A failed save changes nothing.
 select pg_temp.check((public.talent_profile_get_mine() ->> 'version')::int = current_setting('test.V')::int, 'failed saves do not bump the version');
+-- The regional styles and their colours save (20261005220000).
+select set_config('test.V', (public.talent_profile_save(current_setting('test.V')::int,
+  public.talent_profile_get_mine() || '{"template_id": "af_kente", "accent": "earth"}'::jsonb) ->> 'version'), false);
+select pg_temp.check((public.talent_profile_get_mine() ->> 'template_id') = 'af_kente' and (public.talent_profile_get_mine() ->> 'accent') = 'earth', 'African style and colour saved');
+select set_config('test.V', (public.talent_profile_save(current_setting('test.V')::int,
+  public.talent_profile_get_mine() || '{"template_id": "eu_swiss", "accent": "indigo"}'::jsonb) ->> 'version'), false);
+select pg_temp.check((public.talent_profile_get_mine() ->> 'template_id') = 'eu_swiss', 'European style saved');
+select set_config('test.V', (public.talent_profile_save(current_setting('test.V')::int,
+  public.talent_profile_get_mine() || '{"template_id": "modern", "accent": "navy"}'::jsonb) ->> 'version'), false);
 -- No direct writes.
 select pg_temp.expect_error($q$update public.talent_profiles set visibility = 'public'$q$, 'permission denied');
 select pg_temp.expect_error($q$insert into public.talent_profile_skills (profile_id, name) select id, 'x' from public.talent_profiles$q$, 'permission denied');
