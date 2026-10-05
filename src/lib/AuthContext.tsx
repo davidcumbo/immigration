@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
-import { purgeAllUserData } from './userCache';
+import { forgetRetiredSecrets, purgeAllUserData } from './userCache';
 import { shouldPurgeCachedUserData } from './sessionIsolation';
 import { queryClient } from './queryClient';
 import { claimPendingAvatar } from './pendingAvatar';
@@ -117,6 +117,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Initial session check
     // We only call this once to avoid locking issues
     let isMounted = true;
+
+    // A secret an earlier version left in this browser (a pasted Gemini API key) is removed
+    // on every load, whoever is signed in — see forgetRetiredSecrets.
+    forgetRetiredSecrets();
 
     // `loading` gates the /auth redirect (which needs `worker`) behind a skeleton, so every
     // path out of the bootstrap must clear it. supabase-js puts no timeout on its fetches:

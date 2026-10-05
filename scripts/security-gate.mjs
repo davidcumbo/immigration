@@ -431,7 +431,14 @@ for (const relative of sourceFiles) {
   if (/\.from\(['"]dating_likes['"]\)[\s\S]{0,200}?\.eq\(['"]liked_id['"]/.test(text)) {
     fail(`${relative}: an interest received is not readable; connections come from dating_matches()`);
   }
+  // A provider API key is a secret of the person who pasted it. The browser's storage is
+  // shared by every account that signs in on the device, and survives sign-out.
+  if (/(?:local|session)Storage\.(?:setItem|getItem)\(\s*['"][A-Z_]*API_KEY['"]/.test(text)) {
+    fail(`${relative}: an API key must not be kept in browser storage; AI calls go through the Worker`);
+  }
 }
+requireText('src/lib/userCache.ts', ["RETIRED_SECRET_KEYS = ['GEMINI_API_KEY']", 'forgetRetiredSecrets();']);
+requireText('src/lib/AuthContext.tsx', ['forgetRetiredSecrets();']);
 
 if (failures.length) {
   console.error('Security gate failed:');

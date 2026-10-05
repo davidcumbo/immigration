@@ -65,7 +65,6 @@ export function ProfilePage() {
   const [showProfileShare, setShowProfileShare] = useState(false);
   const [showUserActions, setShowUserActions] = useState(false);
   const [companionsSheet, setCompanionsSheet] = useState<'companions' | 'accompanying' | null>(null);
-  const [geminiKey, setGeminiKey] = useState(localStorage.getItem('GEMINI_API_KEY') || '');
   const [showCreatePost, setShowCreatePost] = useState(false);
 
   const [activeTab, setActiveTab] = useRouteUiState(
@@ -714,11 +713,6 @@ export function ProfilePage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.bookings.forUser(effectiveId) });
     },
   });
-
-  const handleSaveGeminiKey = () => {
-    localStorage.setItem('GEMINI_API_KEY', geminiKey);
-    addToast(t('geminiKeySaved'), 'success');
-  };
 
   const handleDeleteBooking = (bookingId: string) => {
     if (!confirm(t('confirmDeleteBooking'))) return;
