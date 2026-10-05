@@ -357,7 +357,7 @@ export const CvDocument = memo(function CvDocument({ profile, labels, locale }: 
   const Layout = LAYOUT_COMPONENTS[style.layout];
   return (
     <article
-      className={`tp-page tp-style--${style.id} tp-layout--${style.layout}${style.framed ? ' tp-framed' : ''}${style.sideLight ? ' tp-side-light' : ''} tp-accent--${profile.accent ?? style.accent}`}
+      className={`tp-page tp-style--${style.id} tp-layout--${style.layout}${style.framed ? ' tp-framed' : ''} tp-accent--${profile.accent ?? style.accent}`}
       lang={locale.split('-')[0]} data-template={style.id}>
       <Layout profile={profile} labels={labels} locale={locale} />
       <span className="tp-orn tp-orn--a" aria-hidden="true" />

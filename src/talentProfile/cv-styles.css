@@ -25,16 +25,6 @@
 .tp-framed::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: rgba(255, 255, 255, 0.82); }
 .tp-framed > :first-child { position: relative; z-index: 1; background: var(--tp-paper); }
 .tp-framed .tp-classic { min-height: calc(1123px - 2 * var(--tp-frame)); }
-/* Light sidebar variant (dark text on a pale panel). */
-.tp-side-light .tp-side { background: var(--tp-tint); color: var(--tp-ink); }
-.tp-side-light .tp-side .tp-section-title { --tp-h: var(--tp-accent); border-bottom-color: var(--tp-rule); }
-.tp-side-light .tp-side :is(.tp-text, .tp-plain, .tp-level-text, .tp-level-caption, .tp-tag) { color: var(--tp-ink-2); }
-.tp-side-light .tp-side .tp-tag { border-color: var(--tp-rule); }
-.tp-side-light .tp-side :is(.tp-icon, .tp-link) { color: var(--tp-accent); }
-.tp-side-light .tp-side .tp-dot { border-color: var(--tp-accent); }
-.tp-side-light .tp-side :is(.tp-dot--on, .tp-bar > span) { background: var(--tp-accent); }
-.tp-side-light .tp-side .tp-bar { background: var(--tp-rule); }
-.tp-side-light .tp-side .tp-photo { border-color: var(--tp-paper); }
 
 /* ── África · Herança (Adinkra) — the house style: woven frame, Adinkra corners, faint watermark ── */
 .tp-style--af_heritage { --tp-frame: 18px; font-family: var(--tp-font-serif); }
@@ -142,33 +132,6 @@
 .tp-style--eu_swiss .tp-entry-when { grid-column: 1; grid-row: 1; }
 .tp-style--eu_swiss .tp-entry > :not(.tp-entry-head) { margin-left: 128px; }
 
-/* ── Europa · Francês — classic serif, small capitals ── */
-.tp-style--eu_french { font-family: var(--tp-font-garamond); font-size: 13.5px; }
-.tp-style--eu_french .tp-exec-head .tp-name { text-transform: none; --tp-fs: 34px; --tp-ls: 0.02em; --tp-fw: 600; font-variant: small-caps; }
-.tp-style--eu_french .tp-headline { font-style: italic; font-weight: 500; }
-.tp-style--eu_french .tp-executive .tp-section-title { text-transform: none; font-variant: small-caps; --tp-fs: 16px; --tp-ls: 0.04em; --tp-fw: 600; text-align: center; border-bottom: 0; }
-.tp-style--eu_french .tp-executive .tp-section-title::after { content: ""; display: block; width: 60px; height: 1px; margin: 6px auto 0; background: var(--tp-accent); }
-
-/* ── Europa · Nórdico — light, airy, quiet ── */
-.tp-style--eu_nordic .tp-band { background: var(--tp-tint); border-bottom: 0; padding: 44px 48px 34px; }
-.tp-style--eu_nordic .tp-body { padding: 10px 48px 48px; }
-.tp-style--eu_nordic .tp-name { --tp-fw: 600; --tp-fs: 30px; }
-.tp-style--eu_nordic .tp-section-title { text-transform: none; --tp-ls: 0; --tp-fs: 15px; --tp-fw: 600; border-bottom: 0 !important; }
-.tp-style--eu_nordic .tp-section { margin-top: 28px; }
-
-/* ── Europa · Ibérico — light sidebar on the right, colour band on top ── */
-.tp-style--eu_iberian .tp-classic { grid-template-columns: 66% 34%; }
-.tp-style--eu_iberian .tp-side { order: 2; }
-.tp-style--eu_iberian .tp-orn--a { display: block; position: absolute; top: 0; left: 0; right: 0; height: 10px; background: var(--tp-accent); }
-.tp-style--eu_iberian .tp-name { --tp-h: var(--tp-accent-deep); }
-
-/* ── Europa · Britânico — serif name, ruled sections, no ornament ── */
-.tp-style--eu_british { font-family: var(--tp-font-serif); }
-.tp-style--eu_british .tp-name { --tp-fs: 31px; --tp-fw: 600; }
-.tp-style--eu_british .tp-headline { color: var(--tp-ink-2); font-weight: 500; }
-.tp-style--eu_british .tp-minimal .tp-section { border-top: 1px solid var(--tp-ink); }
-.tp-style--eu_british .tp-minimal .tp-section-title { --tp-h: var(--tp-ink); --tp-fs: 12px; --tp-ls: 0.14em; }
-
 /* ── Canadá · Clássico — strong top rule, clean sections ── */
 .tp-style--ca_classic .tp-minimal { padding-top: 58px; }
 .tp-style--ca_classic .tp-orn--a { display: block; position: absolute; top: 0; left: 0; right: 0; height: 12px; background: var(--tp-accent-deep); }
@@ -180,21 +143,6 @@
 .tp-style--ca_modern .tp-band { border-left: 8px solid var(--tp-accent); border-bottom: 0; background: var(--tp-tint); }
 .tp-style--ca_modern .tp-name { --tp-fw: 800; }
 .tp-style--ca_modern .tp-section-title { border-bottom: 2px solid var(--tp-rule) !important; }
-
-/* ── Canadá · Compacto — everything on one page ── */
-.tp-style--ca_compact { font-size: 12px; line-height: 1.42; }
-.tp-style--ca_compact .tp-minimal { padding: 34px 42px; }
-.tp-style--ca_compact .tp-name { --tp-fs: 26px; }
-.tp-style--ca_compact .tp-section { margin-top: 14px; }
-.tp-style--ca_compact .tp-minimal .tp-section { padding-top: 10px; }
-.tp-style--ca_compact .tp-entry + .tp-entry { margin-top: 9px; }
-.tp-style--ca_compact .tp-entry-title { --tp-fs: 13px; }
-
-/* ── Canadá · Profissional — left-aligned header over a single rule ── */
-.tp-style--ca_professional .tp-exec-head { align-items: flex-start; text-align: left; border-bottom: 2px solid var(--tp-accent); }
-.tp-style--ca_professional .tp-exec-head .tp-name { text-transform: none; --tp-ls: -0.01em; --tp-fs: 32px; }
-.tp-style--ca_professional .tp-exec-head .tp-contact { justify-content: flex-start; }
-.tp-style--ca_professional .tp-executive .tp-section-title { border-bottom: 0; --tp-h: var(--tp-accent); }
 
 /* ── América · Académico — the US classic: serif, centred, ruled sections ── */
 .tp-style--us_academic { font-family: var(--tp-font-serif); }
@@ -208,24 +156,6 @@
 .tp-style--us_modern .tp-band { border-bottom: 4px solid var(--tp-accent); }
 .tp-style--us_modern .tp-name { --tp-h: var(--tp-accent); --tp-fw: 900; }
 .tp-style--us_modern .tp-headline { color: var(--tp-ink-2); }
-
-/* ── América · Tecnologia — skills-forward, monospaced titles ── */
-.tp-style--us_tech .tp-name { --tp-hfont: var(--tp-font-mono); --tp-fs: 28px; --tp-ls: -0.02em; }
-.tp-style--us_tech .tp-headline { font-family: var(--tp-font-mono); font-size: 13px; }
-.tp-style--us_tech .tp-minimal .tp-section-title { --tp-hfont: var(--tp-font-mono); text-transform: none; --tp-ls: 0; --tp-h: var(--tp-accent); }
-.tp-style--us_tech .tp-minimal .tp-section-title::before { content: "// "; }
-.tp-style--us_tech .tp-tag { border-radius: 4px; font-family: var(--tp-font-mono); font-size: 11.5px; }
-
-/* ── América · Criativo — pale sidebar, colour edge ── */
-.tp-style--us_creative .tp-classic { box-shadow: inset 8px 0 0 var(--tp-accent); }
-.tp-style--us_creative .tp-name { --tp-fs: 36px; --tp-fw: 900; --tp-ls: -0.02em; }
-.tp-style--us_creative .tp-main .tp-head { border-bottom: 0; }
-
-/* ── América Latina · Clássico — portrait-led, rounded panels ── */
-.tp-style--latam_classic .tp-side { border-top-right-radius: 28px; }
-.tp-style--latam_classic .tp-side .tp-photo { width: 140px; height: 140px; border-width: 4px; }
-.tp-style--latam_classic .tp-side .tp-section-title { border-bottom: 0; background: rgba(255, 255, 255, 0.14); border-radius: 999px; padding: 4px 12px; }
-.tp-style--latam_classic .tp-main .tp-section-title { background: var(--tp-tint); border-radius: 999px; padding: 4px 12px; display: inline-block; }
 
 /* Patterns, frames and colour bands print as shown. */
 @media print {

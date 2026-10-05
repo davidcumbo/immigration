@@ -6,7 +6,7 @@ import es from '../lib/i18n/locales/es';
 import fr from '../lib/i18n/locales/fr';
 import pt from '../lib/i18n/locales/pt';
 import { ACCENTS, TEMPLATE_IDS } from './model';
-import { CV_STYLES, REGIONS, styleById } from './styles';
+import { CV_STYLES, OFFERED_STYLES, REGIONS, styleById } from './styles';
 
 const ROOT = process.cwd();
 const read = (file: string) => fs.readFileSync(path.join(ROOT, file), 'utf8');
@@ -24,14 +24,23 @@ function checkList(constraint: string): string[] {
 }
 
 describe('CV styles', () => {
-  it('offers more than 20 regional styles, Africa first and richest', () => {
-    const regional = CV_STYLES.filter((style) => style.region !== 'himmih');
-    expect(regional.length).toBeGreaterThan(20);
-    for (const region of REGIONS) expect(CV_STYLES.some((style) => style.region === region), region).toBe(true);
-    expect(CV_STYLES[0].region).toBe('africa');
-    const count = (region: string) => CV_STYLES.filter((style) => style.region === region).length;
+  it('offers 15 styles, Africa first and richest', () => {
+    expect(OFFERED_STYLES).toHaveLength(15);
+    for (const region of REGIONS) expect(OFFERED_STYLES.some((style) => style.region === region), region).toBe(true);
+    expect(OFFERED_STYLES[0].region).toBe('africa');
+    const count = (region: string) => OFFERED_STYLES.filter((style) => style.region === region).length;
+    expect(count('africa')).toBe(8);
     for (const region of REGIONS.filter((r) => r !== 'africa')) expect(count('africa')).toBeGreaterThan(count(region));
+    expect(OFFERED_STYLES.map((style) => style.id)).toContain('classic_sidebar');
     expect(new Set(TEMPLATE_IDS).size).toBe(TEMPLATE_IDS.length);
+  });
+
+  it('keeps rendering the earlier HIMMIH layouts without offering them', () => {
+    for (const id of ['modern', 'minimal', 'executive']) {
+      expect(TEMPLATE_IDS).toContain(id);
+      expect(styleById(id).id).toBe(id);
+      expect(OFFERED_STYLES.some((style) => style.id === id)).toBe(false);
+    }
   });
 
   it('matches the values the database accepts, so every choice saves', () => {

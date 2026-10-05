@@ -116,9 +116,11 @@ select pg_temp.expect_error(format($q$select public.talent_profile_save(%s, '{}'
 select pg_temp.expect_error(format($q$select public.talent_profile_save(%s, '{}'::jsonb, '{"languages": [{"language": "Pt", "level": "EXPERT"}]}'::jsonb)$q$, current_setting('test.V')), 'not valid');
 select pg_temp.expect_error(format($q$select public.talent_profile_save(%s, '{"accent": "gold"}'::jsonb)$q$, current_setting('test.V')), 'not valid');
 select pg_temp.expect_error(format($q$select public.talent_profile_save(%s, '{"template_id": "af_unknown"}'::jsonb)$q$, current_setting('test.V')), 'not valid');
+-- A style dropped from the catalogue (20261005230000) is refused.
+select pg_temp.expect_error(format($q$select public.talent_profile_save(%s, '{"template_id": "eu_nordic"}'::jsonb)$q$, current_setting('test.V')), 'not valid');
 -- A failed save changes nothing.
 select pg_temp.check((public.talent_profile_get_mine() ->> 'version')::int = current_setting('test.V')::int, 'failed saves do not bump the version');
--- The regional styles and their colours save (20261005220000).
+-- The regional styles and their colours save (20261005220000, 20261005230000).
 select set_config('test.V', (public.talent_profile_save(current_setting('test.V')::int,
   public.talent_profile_get_mine() || '{"template_id": "af_kente", "accent": "earth"}'::jsonb) ->> 'version'), false);
 select pg_temp.check((public.talent_profile_get_mine() ->> 'template_id') = 'af_kente' and (public.talent_profile_get_mine() ->> 'accent') = 'earth', 'African style and colour saved');

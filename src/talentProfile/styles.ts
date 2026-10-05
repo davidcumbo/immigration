@@ -1,6 +1,6 @@
 /**
  * The CV styles a member can choose. A style is a LAYOUT (one of four page structures, see
- * CvDocument.tsx) dressed by plain CSS (cv.css, `.tp-style--<id>`): type, rules, frames and — for
+ * CvDocument.tsx) dressed by plain CSS (cv-styles.css, `.tp-style--<id>`): type, rules, frames and — for
  * the African styles — small monochrome SVG patterns used as masks, so they take the chosen colour
  * and cost a few hundred bytes each. No web fonts and no images are downloaded for any style.
  *
@@ -21,12 +21,19 @@ export interface CvStyle {
   layout: Layout;
   /** The colour the style is designed around; the member may still choose another. */
   accent: 'blue' | 'graphite' | 'navy' | 'teal' | 'indigo' | 'forest' | 'earth';
-  /** A patterned frame around the page (cv.css `.tp-framed`). */
+  /** A patterned frame around the page (cv-styles.css `.tp-framed`). */
   framed?: boolean;
-  /** A pale sidebar with dark text instead of the dark one (cv-styles.css `.tp-side-light`). */
-  sideLight?: boolean;
+  /**
+   * No longer offered in the editor; kept so a profile saved with it (or by an editor still open
+   * in an older tab) keeps rendering exactly as before.
+   */
+  legacy?: boolean;
 }
 
+/**
+ * The 15 styles offered, Africa first. The African ids name the craft each one is drawn after; the
+ * member sees them as Kitoko, Panfilo, Bakama, Bekombe, Cumbo, Nzau, Baoba and Dambo (locales).
+ */
 export const CV_STYLES = [
   // ── Africa ───────────────────────────────────────────────────────────────────────────
   { id: 'af_heritage', region: 'africa', layout: 'classic_sidebar', accent: 'indigo', framed: true },
@@ -40,27 +47,22 @@ export const CV_STYLES = [
   // ── Europe ───────────────────────────────────────────────────────────────────────────
   { id: 'eu_classic', region: 'europe', layout: 'minimal', accent: 'blue' },
   { id: 'eu_swiss', region: 'europe', layout: 'executive', accent: 'graphite' },
-  { id: 'eu_french', region: 'europe', layout: 'executive', accent: 'navy' },
-  { id: 'eu_nordic', region: 'europe', layout: 'modern', accent: 'teal' },
-  { id: 'eu_iberian', region: 'europe', layout: 'classic_sidebar', accent: 'blue', sideLight: true },
-  { id: 'eu_british', region: 'europe', layout: 'minimal', accent: 'navy' },
   // ── Canada ───────────────────────────────────────────────────────────────────────────
   { id: 'ca_classic', region: 'canada', layout: 'minimal', accent: 'navy' },
   { id: 'ca_modern', region: 'canada', layout: 'modern', accent: 'teal' },
-  { id: 'ca_compact', region: 'canada', layout: 'minimal', accent: 'graphite' },
-  { id: 'ca_professional', region: 'canada', layout: 'executive', accent: 'blue' },
   // ── The Americas ─────────────────────────────────────────────────────────────────────
   { id: 'us_academic', region: 'america', layout: 'executive', accent: 'graphite' },
   { id: 'us_modern', region: 'america', layout: 'modern', accent: 'blue' },
-  { id: 'us_tech', region: 'america', layout: 'minimal', accent: 'teal' },
-  { id: 'us_creative', region: 'america', layout: 'classic_sidebar', accent: 'navy', sideLight: true },
-  { id: 'latam_classic', region: 'america', layout: 'classic_sidebar', accent: 'blue' },
-  // ── HIMMIH originals ─────────────────────────────────────────────────────────────────
+  // ── HIMMIH — the default, and the style of every profile created before these ─────────
   { id: 'classic_sidebar', region: 'himmih', layout: 'classic_sidebar', accent: 'blue' },
-  { id: 'modern', region: 'himmih', layout: 'modern', accent: 'blue' },
-  { id: 'minimal', region: 'himmih', layout: 'minimal', accent: 'graphite' },
-  { id: 'executive', region: 'himmih', layout: 'executive', accent: 'navy' },
+  // ── Earlier HIMMIH layouts, still rendered, no longer offered ──────────────────────────
+  { id: 'modern', region: 'himmih', layout: 'modern', accent: 'blue', legacy: true },
+  { id: 'minimal', region: 'himmih', layout: 'minimal', accent: 'graphite', legacy: true },
+  { id: 'executive', region: 'himmih', layout: 'executive', accent: 'navy', legacy: true },
 ] as const satisfies readonly CvStyle[];
+
+/** What the editor offers. */
+export const OFFERED_STYLES: ReadonlyArray<typeof CV_STYLES[number]> = CV_STYLES.filter((style) => !('legacy' in style && style.legacy));
 
 export type StyleId = typeof CV_STYLES[number]['id'];
 

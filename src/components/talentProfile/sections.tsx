@@ -10,7 +10,7 @@ import {
 import { period } from '../../talentProfile/format';
 import { CvDocument } from '../../talentProfile/CvDocument';
 import { CvFrame } from '../../talentProfile/CvFrame';
-import { CV_STYLES, REGIONS, styleById, type Region } from '../../talentProfile/styles';
+import { OFFERED_STYLES, REGIONS, styleById, type Region } from '../../talentProfile/styles';
 import { useCvLabels } from './useCvLabels';
 import { isUnsavedDraft, type Issue } from '../../talentProfile/validate';
 import './editor.css';
@@ -550,7 +550,7 @@ export function DesignSection({ profile, patch, preview }: SectionProps & { prev
     <div className="flex flex-col gap-6">
       <fieldset>
         <legend className="mb-1 text-[13px] font-semibold text-muted-foreground">{t('tpTemplate')}</legend>
-        <p className="mb-3 text-xs text-muted-foreground">{t('tpTemplateHint').replace('{n}', String(CV_STYLES.length))}</p>
+        <p className="mb-3 text-xs text-muted-foreground">{t('tpTemplateHint').replace('{n}', String(OFFERED_STYLES.length))}</p>
         <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={t('tpRegion')}>
           {REGIONS.map((id) => (
             <button key={id} type="button" aria-pressed={region === id} onClick={() => setRegion(id)} className="tp-choice tp-choice--sm">
@@ -559,7 +559,7 @@ export function DesignSection({ profile, patch, preview }: SectionProps & { prev
           ))}
         </div>
         <div className="grid grid-cols-2 gap-3">
-          {CV_STYLES.filter((style) => style.region === region).map((style) => {
+          {OFFERED_STYLES.filter((style) => style.region === region).map((style) => {
             const selected = current.id === style.id;
             // The thumbnail is a real (inert) CV, so it sits beside the button rather than inside
             // it; the button's hit area covers the whole card.
