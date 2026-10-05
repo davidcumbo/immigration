@@ -8,10 +8,32 @@ import type { OrganizationDetail } from '../types';
 import { useBusinessT } from '../i18n';
 
 const PRODUCTS = [
-  { key: 'talent', flag: 'business.talent.enabled', icon: Briefcase, to: '/talent' },
+  { key: 'talent', flag: 'business.talent.enabled', icon: Briefcase, to: '/jobs' },
   { key: 'partners', flag: 'business.partners.enabled', icon: Handshake, to: '/partners' },
   { key: 'ads', flag: 'business.adsIntegration.enabled', icon: Megaphone, to: '/ads' },
 ] as const;
+
+/** Aggregates only (Business never loads campaigns or offers on its home page). */
+function AdsSummary() {
+  const { organization } = useBusiness();
+  const { t } = useBusinessT();
+  const data = useRpc<{ accounts: Array<{ active_campaigns: number }> }>('business_ads_overview', organization ? { p_org_id: organization.id } : null).data;
+  if (!data) return null;
+  const campaigns = data.accounts.reduce((sum, a) => sum + Number(a.active_campaigns || 0), 0);
+  return <span className="text-xs font-semibold text-biz-text-2">{t('overview.adsSummary', { accounts: data.accounts.length, campaigns })}</span>;
+}
+
+function PartnersSummary() {
+  const { organization } = useBusiness();
+  const { t } = useBusinessT();
+  const data = useRpc<{ profile: { status: string } | null; offers: { live: number } }>('business_partner_overview', organization ? { p_org_id: organization.id } : null).data;
+  if (!data) return null;
+  return (
+    <span className="text-xs font-semibold text-biz-text-2">
+      {data.profile ? `${t(`partners.status.${data.profile.status}`)}${data.profile.status === 'APPROVED' ? ` · ${t('overview.partnersLive', { count: data.offers.live })}` : ''}` : t('overview.partnersNotActive')}
+    </span>
+  );
+}
 
 export function Overview() {
   const { organization, bootstrap, can } = useBusiness();
@@ -87,6 +109,8 @@ export function Overview() {
                 </span>
                 <span className="font-bold text-biz-text">{t(`product.${key}.title`)}</span>
                 <span className="text-sm text-biz-muted">{t(`product.${key}.body`)}</span>
+                {live && key === 'ads' && can('ads.link') && <AdsSummary />}
+                {live && key === 'partners' && can('partners.read') && <PartnersSummary />}
               </Link>
             );
           })}

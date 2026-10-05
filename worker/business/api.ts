@@ -39,7 +39,7 @@ export interface BusinessEnv {
   SUPABASE_ANON_KEY: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   SIGNING_SECRET: string;
-  /** The platform bucket; Business only ever reads private/talent-cv/* objects from it. */
+  /** The platform bucket: Business reads private/talent-cv/* and writes partner-offers/* only. */
   MEDIA?: R2Bucket;
 }
 
@@ -55,7 +55,7 @@ export interface BusinessDeps {
 const RPC_TIMEOUT_MS = 10_000;
 const MAX_RPC_BODY_BYTES = 16 * 1024;
 
-type RateClass = "read" | "write" | "create" | "sensitive" | "invite" | "admin" | "talent_write" | "cv";
+type RateClass = "read" | "write" | "create" | "sensitive" | "invite" | "admin" | "talent_write" | "cv" | "partner_write" | "upload" | "talent_search";
 
 /** [max, windowSeconds] per user per class. */
 export const BUSINESS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchange_ip", readonly [number, number]> = {
@@ -67,6 +67,10 @@ export const BUSINESS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchang
   admin: [300, 60],
   talent_write: [120, 3600],
   cv: [120, 3600],
+  partner_write: [120, 3600],
+  upload: [30, 3600],
+  // Talents search and profile views: generous for real recruiting, a ceiling against harvesting.
+  talent_search: [300, 3600],
   sso_start: [20, 600],
   sso_exchange_ip: [30, 600],
 };
@@ -96,12 +100,28 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_talent_list_applications: "read",
   business_talent_get_application: "read",
   business_talent_application_profile: "read",
+  business_talent_search: "talent_search",
+  business_talent_view_profile: "talent_search",
   business_talent_save_job: "talent_write",
   business_talent_set_job_status: "talent_write",
   business_talent_move_application: "write",
   business_talent_add_note: "write",
   business_talent_schedule_interview: "talent_write",
   business_talent_cancel_interview: "write",
+  // HIMMIH Ads integration (aggregates and linking only; Ads keeps its own data and roles).
+  business_ads_overview: "read",
+  business_ads_promote_targets: "read",
+  business_ads_link_account: "write",
+  business_ads_unlink_account: "write",
+  // HIMMIH Partners V1.
+  business_partner_overview: "read",
+  business_partner_list_offers: "read",
+  business_partner_apply: "partner_write",
+  business_partner_save_offer: "partner_write",
+  business_partner_offer_action: "partner_write",
+  business_admin_partner_queue: "admin",
+  business_admin_review_partner: "admin",
+  business_admin_review_offer: "admin",
   business_admin_queue: "admin",
   business_admin_review_verification: "admin",
   business_admin_set_status: "admin",
@@ -404,6 +424,61 @@ async function handleTalentCv(request: Request, url: URL, env: BusinessEnv, deps
   });
 }
 
+// ── HIMMIH Partners: offer images ────────────────────────────────────────────────────────
+
+const PARTNER_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+const PARTNER_IMAGE_TYPES: Record<string, { ext: string; signature: (bytes: Uint8Array) => boolean }> = {
+  "image/jpeg": { ext: "jpg", signature: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  "image/png": { ext: "png", signature: (b) => [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((v, i) => b[i] === v) },
+  "image/webp": {
+    ext: "webp",
+    signature: (b) => [0x52, 0x49, 0x46, 0x46].every((v, i) => b[i] === v) && [0x57, 0x45, 0x42, 0x50].every((v, i) => b[8 + i] === v),
+  },
+};
+
+/**
+ * POST /api/biz/partners/image?org=… (multipart, field "file") — an image for an offer of an
+ * APPROVED partner. Same-origin + session + CSRF like every write; the database decides whether the
+ * caller may manage that organization's offers (business_partner_can_upload); the Worker checks
+ * size, declared type AND file signature, then stores it under partner-offers/<org>/<uuid>.<ext>
+ * — the only path business_partner_save_offer accepts for that organization.
+ */
+async function handlePartnerImage(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
+  await rateLimit(deps, session.uid, "upload");
+  const org = url.searchParams.get("org") || "";
+  if (!UUID_RE.test(org)) throw new BusinessHttpError(400, "Invalid request.");
+  const declared = Number(request.headers.get("Content-Length") || "0");
+  if (!declared || declared > PARTNER_IMAGE_MAX_BYTES + 64 * 1024) throw new BusinessHttpError(413, "Request too large.");
+  const type = (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+  if (type !== "multipart/form-data") throw new BusinessHttpError(415, "Invalid request.");
+  if (!env.MEDIA) throw new BusinessHttpError(503, "HIMMIH Business is not configured yet.");
+
+  const allowed = await userRpc(env, session.at, "business_partner_can_upload", { p_org_id: org });
+  if (!allowed.ok) {
+    const mapped = mapBusinessRpcError(allowed.status, allowed.data);
+    throw new BusinessHttpError(mapped.status, mapped.error);
+  }
+
+  let file: unknown;
+  try {
+    file = (await request.formData()).get("file");
+  } catch {
+    throw new BusinessHttpError(400, "Invalid request.");
+  }
+  if (!(file instanceof File) || file.size === 0 || file.size > PARTNER_IMAGE_MAX_BYTES) {
+    throw new BusinessHttpError(413, "Choose a JPEG, PNG or WebP image of 5 MB or less.");
+  }
+  const kind = PARTNER_IMAGE_TYPES[file.type];
+  const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  if (!kind || !kind.signature(head)) throw new BusinessHttpError(415, "Choose a JPEG, PNG or WebP image of 5 MB or less.");
+
+  const key = `partner-offers/${org.toLowerCase()}/${crypto.randomUUID()}.${kind.ext}`;
+  await env.MEDIA.put(key, file.stream(), { httpMetadata: { contentType: file.type } });
+  logEvent("business_partner_image_uploaded", { user: session.uid, org });
+  return jsonResponse(deps, { data: { url: `/media/${key}` } }, 200, setCookie ? { "Set-Cookie": setCookie } : {});
+}
+
 // ── Router ───────────────────────────────────────────────────────────────────────────────
 
 /** On the Business host, which backend paths may be served at all. */
@@ -440,6 +515,7 @@ export async function handleBusinessRequest(request: Request, url: URL, env: Bus
     if (pathname === "/api/biz/sso/exchange" && request.method === "POST") return await handleSsoExchange(request, url, env, deps);
     if (pathname === "/api/biz/session/logout" && request.method === "POST") return await handleLogout(request, url, env, deps);
     if (pathname === "/api/biz/talent/cv" && request.method === "GET") return await handleTalentCv(request, url, env, deps);
+    if (pathname === "/api/biz/partners/image" && request.method === "POST") return await handlePartnerImage(request, url, env, deps);
     if (pathname.startsWith("/api/biz/rpc/") && request.method === "POST") {
       return await handleRpc(pathname.slice("/api/biz/rpc/".length), request, url, env, deps);
     }

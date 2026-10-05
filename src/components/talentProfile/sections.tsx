@@ -1,13 +1,17 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Camera, Check, Eye, EyeOff, ImageOff, Loader2, Pencil, Plus, Trash2, UserRound } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { uploadToR2 } from '../../lib/storage';
 import { useImageCropper } from '../useImageCropper';
 import {
-  ACCENTS, LANGUAGE_LEVELS, LIMITS, PHOTO_SHAPES, REMOTE_OPTIONS, safeImageSrc, TEMPLATE_IDS,
+  ACCENTS, LANGUAGE_LEVELS, LIMITS, PHOTO_SHAPES, REMOTE_OPTIONS, safeImageSrc,
   type Certificate, type Education, type Experience, type ListSection, type Reference, type SectionKey, type TalentProfile,
 } from '../../talentProfile/model';
 import { period } from '../../talentProfile/format';
+import { CvDocument } from '../../talentProfile/CvDocument';
+import { CvFrame } from '../../talentProfile/CvFrame';
+import { OFFERED_STYLES, REGIONS, styleById, type Region } from '../../talentProfile/styles';
+import { useCvLabels } from './useCvLabels';
 import { isUnsavedDraft, type Issue } from '../../talentProfile/validate';
 import './editor.css';
 import {
@@ -515,24 +519,62 @@ export function AdditionalSection({ profile, patch, issues }: SectionProps) {
 
 // ── Design ─────────────────────────────────────────────────────────────────────────────────
 
-const ACCENT_SWATCH: Record<string, string> = { blue: '#0a6aad', graphite: '#3a4048', navy: '#1b2a4a', teal: '#0d6b6b' };
+const ACCENT_SWATCH: Record<string, string> = {
+  blue: '#0a6aad', graphite: '#3f4a55', navy: '#1f3a5f', teal: '#0f6466', indigo: '#33489a', forest: '#1f6b4a', earth: '#7a5332',
+};
 
-export function DesignSection({ profile, patch }: SectionProps) {
+/**
+ * The member's own CV, cut down to what fits the top of a thumbnail — so every style is shown
+ * with their name, photo and first entries, and drawing a whole region stays cheap.
+ */
+function thumbnailProfile(profile: TalentProfile): TalentProfile {
+  return {
+    ...profile,
+    summary: profile.summary ? profile.summary.slice(0, 240) : profile.summary,
+    experiences: list(profile.experiences).slice(0, 2),
+    education: list(profile.education).slice(0, 1),
+    certificates: [], references: [], characteristics: [], interests: [],
+    skills: list(profile.skills).slice(0, 6),
+    languages: list(profile.languages).slice(0, 3),
+  };
+}
+
+export function DesignSection({ profile, patch, preview }: SectionProps & { preview: TalentProfile }) {
   const { t } = useLanguage();
+  const { labels, locale } = useCvLabels();
+  const current = styleById(profile.template_id);
+  const [region, setRegion] = useState<Region>(current.region);
+  const sample = useMemo(() => thumbnailProfile(preview), [preview]);
   const hidden = new Set(profile.hidden_sections ?? []);
   return (
     <div className="flex flex-col gap-6">
       <fieldset>
-        <legend className="mb-2 text-[13px] font-semibold text-muted-foreground">{t('tpTemplate')}</legend>
-        <div className="grid grid-cols-2 gap-3">
-          {TEMPLATE_IDS.map((id) => (
-            <button key={id} type="button" aria-pressed={profile.template_id === id} onClick={() => patch({ template_id: id })}
-              className={`flex flex-col gap-2 rounded-2xl border p-3 text-left ${profile.template_id === id ? 'border-[#1d9bf0] ring-2 ring-[#1d9bf0]' : 'border-border hover:border-muted-foreground'}`}>
-              <TemplateThumb id={id} />
-              <span className="text-sm font-bold">{t(`tpTemplate_${id}`)}</span>
-              <span className="text-xs text-muted-foreground">{t(`tpTemplateDesc_${id}`)}</span>
+        <legend className="mb-1 text-[13px] font-semibold text-muted-foreground">{t('tpTemplate')}</legend>
+        <p className="mb-3 text-xs text-muted-foreground">{t('tpTemplateHint').replace('{n}', String(OFFERED_STYLES.length))}</p>
+        <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={t('tpRegion')}>
+          {REGIONS.map((id) => (
+            <button key={id} type="button" aria-pressed={region === id} onClick={() => setRegion(id)} className="tp-choice tp-choice--sm">
+              {t(`tpRegion_${id}`)}
             </button>
           ))}
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          {OFFERED_STYLES.filter((style) => style.region === region).map((style) => {
+            const selected = current.id === style.id;
+            // The thumbnail is a real (inert) CV, so it sits beside the button rather than inside
+            // it; the button's hit area covers the whole card.
+            return (
+              <div key={style.id} className={`tp-style-card ${selected ? 'border-[#1d9bf0] ring-2 ring-[#1d9bf0]' : 'border-border hover:border-muted-foreground'}`}>
+                <div className="tp-style-thumb" aria-hidden="true" inert>
+                  <CvFrame><CvDocument profile={{ ...sample, template_id: style.id, accent: selected ? profile.accent : style.accent }} labels={labels} locale={locale} /></CvFrame>
+                </div>
+                <button type="button" aria-pressed={selected} onClick={() => patch({ template_id: style.id, accent: style.accent })} className="tp-style-pick">
+                  <span className="block text-sm font-bold">{t(`tpTemplate_${style.id}`)}</span>
+                  <span className="block text-xs text-muted-foreground">{t(`tpTemplateDesc_${style.id}`)}</span>
+                </button>
+              </div>
+            );
+          })}
         </div>
       </fieldset>
       <fieldset>
@@ -580,37 +622,3 @@ export function DesignSection({ profile, patch }: SectionProps) {
   );
 }
 
-/** A small, schematic picture of each layout — not the real CV, so it stays light. */
-function TemplateThumb({ id }: { id: string }) {
-  const bar = (w: string, extra = '') => <span className={`block h-1 rounded bg-current opacity-30 ${extra}`} style={{ width: w }} />;
-  return (
-    <span className="flex aspect-[210/150] w-full overflow-hidden rounded-lg border border-border bg-white p-1.5 text-[#16191d]" aria-hidden="true">
-      {id === 'classic_sidebar' && (
-        <span className="flex w-full gap-1.5">
-          <span className="flex w-1/3 flex-col gap-1 rounded bg-[#0b3d63] p-1 text-white">{bar('70%')}{bar('90%')}{bar('60%')}</span>
-          <span className="flex flex-1 flex-col gap-1 pt-0.5">{bar('80%', '!opacity-60')}{bar('95%')}{bar('85%')}{bar('90%')}{bar('70%')}</span>
-        </span>
-      )}
-      {id === 'modern' && (
-        <span className="flex w-full flex-col gap-1 p-0.5">
-          <span className="flex items-center gap-1.5 border-b border-[#dde1e6] pb-1">
-            <span className="block h-4 w-4 shrink-0 rounded-full bg-[#0a6aad] opacity-70" />
-            <span className="flex flex-1 flex-col gap-1">{bar('70%', '!opacity-70')}{bar('45%')}</span>
-            <span className="flex w-1/4 flex-col gap-1">{bar('90%')}{bar('70%')}</span>
-          </span>
-          <span className="flex flex-col gap-1">{bar('95%')}{bar('85%')}</span>
-          <span className="grid flex-1 grid-cols-2 gap-1">{bar('90%')}{bar('80%')}</span>
-        </span>
-      )}
-      {id === 'minimal' && (
-        <span className="flex w-full flex-col gap-1.5 p-0.5">{bar('45%', '!opacity-70')}{bar('95%')}{bar('90%')}{bar('85%')}{bar('92%')}</span>
-      )}
-      {id === 'executive' && (
-        <span className="flex w-full flex-col items-center gap-1 p-0.5">
-          {bar('55%', '!opacity-70')}{bar('35%')}<span className="my-0.5 block h-px w-full bg-[#0b3d63]" />
-          <span className="grid w-full flex-1 grid-cols-3 gap-1">{bar('90%')}{bar('80%')}{bar('85%')}</span>
-        </span>
-      )}
-    </span>
-  );
-}

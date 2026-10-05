@@ -19,8 +19,8 @@ export function TalentHome() {
 
   return (
     <div className="flex flex-col gap-5" data-testid="business-talent">
-      <PageHeader title={t('talent.title')} description={t('talent.description')}
-        actions={manage && <Link to="/talent/jobs/new" className="biz-btn-primary"><Plus className="h-4 w-4" aria-hidden="true" />{t('talent.newJob')}</Link>} />
+      <PageHeader title={t('nav.jobs')} description={t('talent.description')}
+        actions={manage && <Link to="/jobs/new" className="biz-btn-primary"><Plus className="h-4 w-4" aria-hidden="true" />{t('talent.newJob')}</Link>} />
       {!verified && manage && <Notice tone="info">{t('talent.verifyToPublish')} <Link to="/verification" className="font-bold underline">{t('nav.verification')}</Link></Notice>}
       <ErrorNote message={summary.error ?? jobs.error} onRetry={() => { summary.reload(); jobs.reload(); }} />
       {summary.data && (
@@ -36,7 +36,7 @@ export function TalentHome() {
           <ul className="divide-y divide-biz-border">
             {summary.data.upcoming_interviews.map((interview) => (
               <li key={interview.id}>
-                <Link to={`/talent/applications/${interview.application_id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-biz-hover">
+                <Link to={`/jobs/applications/${interview.application_id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-biz-hover">
                   <CalendarClock className="h-4 w-4 shrink-0 text-biz-accent-text" aria-hidden="true" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-biz-text">{interview.candidate ?? t('members.unnamed')}</span>
@@ -53,12 +53,12 @@ export function TalentHome() {
         <Card title={t('talent.jobs')} flush>
           {jobs.data.length === 0 ? (
             <EmptyState title={t('talent.noJobs')} body={t('talent.noJobsBody')}
-              action={manage && <Link to="/talent/jobs/new" className="biz-btn-primary">{t('talent.newJob')}</Link>} />
+              action={manage && <Link to="/jobs/new" className="biz-btn-primary">{t('talent.newJob')}</Link>} />
           ) : (
             <ul className="divide-y divide-biz-border">
               {jobs.data.map((job) => (
                 <li key={job.id}>
-                  <Link to={`/talent/jobs/${job.id}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-biz-hover">
+                  <Link to={`/jobs/${job.id}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-biz-hover">
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-bold text-biz-text">{job.title}</span>
                       <span className="block truncate text-xs text-biz-muted">

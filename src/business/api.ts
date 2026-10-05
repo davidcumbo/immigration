@@ -52,6 +52,32 @@ export function rpc<T = unknown>(name: string, args: Record<string, unknown> = {
   return send<T>(`/api/biz/rpc/${encodeURIComponent(name)}`, JSON.stringify(args));
 }
 
+/**
+ * Uploads an image for a HIMMIH Partners offer (approved partners). The Worker checks the session,
+ * CSRF, the caller's role in the organization (in the database), size, type and file signature.
+ */
+export async function uploadPartnerImage(orgId: string, file: File): Promise<string> {
+  const form = new FormData();
+  form.append('file', file, file.name || 'image');
+  const headers: Record<string, string> = {};
+  if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
+  let response: Response;
+  try {
+    response = await fetch(`/api/biz/partners/image?org=${encodeURIComponent(orgId)}`, {
+      method: 'POST', credentials: 'same-origin', headers, body: form, signal: AbortSignal.timeout(60000),
+    });
+  } catch {
+    throw new BusinessApiError(0, t('error.network'));
+  }
+  const payload = await response.json().catch(() => ({})) as { data?: { url?: string }; error?: string };
+  if (response.status === 401) {
+    csrfToken = null;
+    window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+  }
+  if (!response.ok || !payload.data?.url) throw new BusinessApiError(response.status, payload.error ? translateServerError(payload.error) : t('error.generic'));
+  return payload.data.url;
+}
+
 export async function exchangeHandoff(code: string, verifier: string): Promise<void> {
   const response = await fetch('/api/biz/sso/exchange', {
     method: 'POST',

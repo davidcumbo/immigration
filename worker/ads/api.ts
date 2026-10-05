@@ -125,6 +125,8 @@ export const ADS_RPC_ALLOWLIST: Record<string, RateClass> = {
   ads_admin_resolve_case: "admin",
   ads_admin_resolve_report: "admin",
   ads_admin_money: "admin_money",
+  // "Promote with HIMMIH Ads" from a Talent job (database checks account, organization and job).
+  ads_talent_job_reference: "read",
 };
 
 /**

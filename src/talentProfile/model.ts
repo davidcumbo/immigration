@@ -8,8 +8,11 @@
  * optional; templates hide empty fields and empty sections.
  */
 
-export const TEMPLATE_IDS = ['classic_sidebar', 'modern', 'minimal', 'executive'] as const;
-export const ACCENTS = ['blue', 'graphite', 'navy', 'teal'] as const;
+import { CV_STYLES, type StyleId } from './styles';
+
+/** Every CV style (styles.ts); the database accepts exactly these. */
+export const TEMPLATE_IDS = CV_STYLES.map((style) => style.id) as readonly StyleId[];
+export const ACCENTS = ['blue', 'graphite', 'navy', 'teal', 'indigo', 'forest', 'earth'] as const;
 export const PHOTO_SHAPES = ['circle', 'rounded', 'square'] as const;
 export const LANGUAGE_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'NATIVE'] as const;
 export const REMOTE_OPTIONS = ['onsite', 'hybrid', 'remote', 'any'] as const;
@@ -22,7 +25,7 @@ export const SECTION_KEYS = [
   'characteristics', 'interests', 'references', 'additional',
 ] as const;
 
-export type TemplateId = typeof TEMPLATE_IDS[number];
+export type TemplateId = StyleId;
 export type Accent = typeof ACCENTS[number];
 export type PhotoShape = typeof PHOTO_SHAPES[number];
 export type LanguageLevel = typeof LANGUAGE_LEVELS[number];
@@ -61,6 +64,8 @@ export interface TalentProfile {
   id?: string;
   status?: 'draft' | 'active' | 'hidden';
   visibility?: 'private' | 'recruiters' | 'public';
+  /** Appears in HIMMIH Business Talents (verified companies). Never while private. */
+  discoverable?: boolean;
   version?: number;
   updated_at?: string;
   full_name?: string | null;
@@ -109,7 +114,7 @@ export type ListSection = typeof LIST_SECTIONS[number];
 
 export function emptyProfile(): TalentProfile {
   return {
-    status: 'active', visibility: 'recruiters', photo_source: 'none',
+    status: 'active', visibility: 'recruiters', discoverable: true, photo_source: 'none',
     phone_visibility: 'hidden', email_visibility: 'hidden', address_visibility: 'hidden', references_visibility: 'hidden',
     target_country_codes: [], work_authorization_country_codes: [], references_on_request: false,
     template_id: 'classic_sidebar', accent: 'blue', photo_shape: 'circle', hidden_sections: ['interests'],
