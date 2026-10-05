@@ -33,7 +33,7 @@ import { Skeleton } from '../components/ui/Skeleton';
  * billed. Ads from the legacy system keep their old page until that system is retired.
  */
 
-const REASON_KINDS = new Set(['viewerCountry', 'destination', 'language', 'context', 'broad']);
+const REASON_KINDS = new Set(['viewerCountry', 'destination', 'language', 'context', 'search', 'broad']);
 
 /** The reasons the card passed in router state — checked, since history state is the reader's. */
 function reasonsFromState(state: unknown): AdMatchReason[] {
@@ -46,6 +46,10 @@ function reasonsFromState(state: unknown): AdMatchReason[] {
     if (reason.kind === 'viewerCountry' || reason.kind === 'destination') return typeof reason.country === 'string' && /^[A-Z]{2}$/.test(reason.country);
     if (reason.kind === 'language') return typeof reason.language === 'string' && /^[a-z]{2,3}$/.test(reason.language);
     if (reason.kind === 'context') return typeof reason.context === 'string' && /^[A-Z_]{2,40}$/.test(reason.context);
+    if (reason.kind === 'search') {
+      return (reason.context === undefined || (typeof reason.context === 'string' && /^[A-Z_]{2,40}$/.test(reason.context)))
+        && (reason.country === undefined || (typeof reason.country === 'string' && /^[A-Z]{2}$/.test(reason.country)));
+    }
     return true;
   }).slice(0, 6);
 }

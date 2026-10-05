@@ -29,6 +29,8 @@ const es: Record<string, string> = {
   "adsWhyDestination": "El destino de tu viaje es {country}.",
   "adsWhyLanguage": "Hablas {language}.",
   "adsWhyContext": "Está relacionado con lo que estabas viendo: {context}.",
+  "adsWhySearch": "Coincide con lo que buscaste.",
+  "adsWhySearchTopic": "Coincide con lo que buscaste: {topic}.",
   "adsWhyBroad": "El anunciante quiere llegar a un público amplio: no se usaron tus datos para elegir este anuncio.",
   "adsWhyChangeDestination": "Cambiar el destino en Mi Viaje",
   "adsAudienceTitle": "A quién quiere llegar el anunciante",

@@ -70,3 +70,47 @@ export function countryCodeFromText(value: unknown): string | null {
   if (key.length === 2 && KNOWN_CODES.has(key.toUpperCase())) return key.toUpperCase();
   return COUNTRY_NAMES[key] ?? null;
 }
+
+/**
+ * Inside running text (a search, an ad's copy) a word is a country only when it can be nothing
+ * else. These names are also everyday words, people, cities or US states in one of the four app
+ * languages ("reunião" is a meeting, "peru" a turkey, "eau" water, "irá" a verb, "Israel" and
+ * "Salvador" names, "Georgia" and "Jersey" states, "El Salvador" and "La Réunion" lose their
+ * article to normalization) — read as countries, they would make an ad "relevant" to a search
+ * that is about something else.
+ */
+const AMBIGUOUS_IN_TEXT: ReadonlySet<string> = new Set([
+  'us', 'eau', 'ira', 'formosa', 'peru', 'gana', 'reuniao', 'reunion', 'granada', 'guadalupe', 'jersey',
+  'georgia', 'dominica', 'turkey', 'chad', 'jordan', 'guinea', 'israel', 'salvador', 'maurice',
+]);
+/** Short names that are unambiguous; every other name under four letters (and every bare ISO code) is skipped in text. */
+const SHORT_IN_TEXT: ReadonlySet<string> = new Set(['uk', 'usa', 'eua', 'uae', 'rdc', 'drc']);
+/** The longest name in the table, in words ("georgie du sud et les iles sandwich du sud"). */
+const MAX_NAME_WORDS = 9;
+const MAX_TEXT = 2000;
+
+function countryInText(phrase: string): string | null {
+  if (phrase.length < 4 && !SHORT_IN_TEXT.has(phrase)) return null;
+  if (AMBIGUOUS_IN_TEXT.has(phrase)) return null;
+  return COUNTRY_SYNONYMS[phrase] ?? COUNTRY_NAMES[phrase] ?? null;
+}
+
+/**
+ * Every country named in a piece of text, in order, each once. The longest name wins where names
+ * overlap, so "Guiné-Bissau" is GW and never also GN, "África do Sul" is ZA and not a bare "Sul".
+ */
+export function countriesInText(value: unknown): string[] {
+  if (typeof value !== 'string' || !value) return [];
+  const words = normalizePlaceName(value.slice(0, MAX_TEXT)).split(' ').filter(Boolean);
+  const found: string[] = [];
+  for (let start = 0; start < words.length; start++) {
+    for (let length = Math.min(MAX_NAME_WORDS, words.length - start); length >= 1; length--) {
+      const code = countryInText(words.slice(start, start + length).join(' '));
+      if (!code) continue;
+      if (!found.includes(code)) found.push(code);
+      start += length - 1;
+      break;
+    }
+  }
+  return found;
+}

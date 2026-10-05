@@ -21,7 +21,7 @@
 import { pickByAuction } from './auction';
 import { matchAdUnit, inNewUserGrace } from './targeting';
 import { isAdHidden, type AdDayCounts, type HiddenAds } from './readerState';
-import type { AdInventory, AdPlacement, AdSlotChoice, AdSurfaceContext, AdViewer } from './types';
+import type { AdInventory, AdMatchReason, AdPlacement, AdSlotChoice, AdSurfaceContext, AdUnit, AdViewer } from './types';
 
 interface SlotAssignment {
   unitId: string;
@@ -130,11 +130,17 @@ export interface SlotRequest {
   hidden: HiddenAds;
   counts: AdDayCounts;
   now: number;
+  /**
+   * A surface's own test on top of targeting (Search: the ad must answer the search). Given the
+   * reasons an ad matched, it returns the reasons to show — or null when the ad does not belong
+   * on this surface at all.
+   */
+  relevance?: (unit: AdUnit, reasons: AdMatchReason[]) => AdMatchReason[] | null;
 }
 
 /** The ad for one slot, or null when this slot stays empty. */
 export function chooseAdForSlot(session: DeliverySession, request: SlotRequest): AdSlotChoice | null {
-  const { inventory, viewer, placement, surfaceKey, slotIndex, surface, hidden, counts, now } = request;
+  const { inventory, viewer, placement, surfaceKey, slotIndex, surface, hidden, counts, now, relevance } = request;
   const config = inventory.config;
   const slotKey = `${surfaceKey}#${slotIndex}`;
 
@@ -143,7 +149,9 @@ export function chooseAdForSlot(session: DeliverySession, request: SlotRequest):
   const eligible = inventory.units.flatMap((unit) => {
     if (isAdHidden(hidden, unit)) return [];
     const match = matchAdUnit(unit, viewer, surface, placement);
-    return match.eligible ? [{ unit, reasons: match.reasons }] : [];
+    if (!match.eligible) return [];
+    const reasons = relevance ? relevance(unit, match.reasons) : match.reasons;
+    return reasons ? [{ unit, reasons }] : [];
   });
 
   // A slot already decided keeps its ad while that ad is still allowed here.

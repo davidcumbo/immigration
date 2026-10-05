@@ -76,4 +76,10 @@ describe('matchSignals', () => {
     expect(signals).toEqual({ matched: ['destination', 'language', 'context'], contexts: ['FLIGHTS'] });
     expect(JSON.stringify(signals)).not.toContain('PT');
   });
+
+  it('records a search answer by its context only — never the country or the words searched', () => {
+    const signals = matchSignals([{ kind: 'language', language: 'pt' }, { kind: 'search', context: 'STUDY_ABROAD', country: 'PT' }]);
+    expect(signals).toEqual({ matched: ['language', 'search'], contexts: ['STUDY_ABROAD'] });
+    expect(JSON.stringify(signals)).not.toContain('PT');
+  });
 });

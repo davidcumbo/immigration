@@ -45,6 +45,11 @@ describe('the other factors', () => {
     expect(relevanceFactor([{ kind: 'destination', country: 'PT' }, { kind: 'language', language: 'pt' }])).toBe(1.5);
   });
 
+  it('ranks a search answered by its topic and its country above one answered only by its words', () => {
+    expect(relevanceFactor([{ kind: 'search' }])).toBe(1.25);
+    expect(relevanceFactor([{ kind: 'search', context: 'STUDY_ABROAD', country: 'PT' }])).toBe(1.75);
+  });
+
   it('slows a daily budget that is ahead of the clock, and never stops it', () => {
     expect(pacingFactor(null, NOON)).toBe(1);
     expect(pacingFactor(0.4, NOON)).toBe(1); // behind schedule at midday

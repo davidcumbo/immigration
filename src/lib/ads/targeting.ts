@@ -76,6 +76,11 @@ export function inNewUserGrace(viewer: AdViewer, graceDays: number, now: number)
  */
 export function matchSignals(reasons: AdMatchReason[]): Record<string, unknown> {
   const matched = [...new Set(reasons.map((reason) => reason.kind))];
-  const contexts = reasons.flatMap((reason) => (reason.kind === 'context' ? [reason.context] : []));
+  // A search's context is evidence like any other; the search itself never leaves the browser.
+  const contexts = [...new Set(reasons.flatMap((reason) => {
+    if (reason.kind === 'context') return [reason.context];
+    if (reason.kind === 'search' && reason.context) return [reason.context];
+    return [];
+  }))];
   return contexts.length > 0 ? { matched, contexts } : { matched };
 }

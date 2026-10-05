@@ -71,6 +71,12 @@ export function ExploreAdTile({ choice, viewerId }: { choice: AdSlotChoice; view
         <span className="pointer-events-none absolute left-1.5 top-1.5 max-w-[calc(100%-2.75rem)] truncate rounded-sm bg-black/55 px-1.5 py-0.5 text-[11px] font-bold text-white">
           {t('sponsored')}
         </span>
+        {choice.preview && (
+          // Staff preview (?adsPreview=1): this tile is not live and nothing it sends is billed.
+          <span className="pointer-events-none absolute left-1.5 top-8 max-w-[calc(100%-0.75rem)] truncate rounded-sm bg-black/55 px-1.5 py-0.5 text-[11px] font-bold text-white">
+            {t('adsPreviewBadge')}
+          </span>
+        )}
         <span className="pointer-events-none absolute bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] truncate rounded-sm bg-black/55 px-1.5 py-0.5 text-[11px] font-bold text-white">
           {unit.advertiser.name}
         </span>
