@@ -1,0 +1,95 @@
+import React, { Suspense, lazy, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { MoreHorizontal } from 'lucide-react';
+import { useLanguage } from '../../lib/LanguageContext';
+import { trackAdOpen, useAdExposure } from '../../lib/ads/exposure';
+import {
+  isAdHidden,
+  readHiddenAds,
+  setAdUnitHidden,
+  setAdvertiserHidden,
+  useHiddenAdsVersion,
+} from '../../lib/ads/readerState';
+import type { AdSlotChoice } from '../../lib/ads/types';
+
+const AdMenu = lazy(() => import('./AdMenu').then((m) => ({ default: m.AdMenu })));
+
+/**
+ * A sponsored tile in the Explore grid (placement EXPLORE): the same 3:4 cell as the Shorts posters
+ * around it, the creative cropped to fill it, "Sponsored" where the view count would be and the
+ * advertiser's name at the bottom — the reader always knows which tile is paid for and by whom.
+ * The "…" is a sibling of the link, never inside it (a button inside a link is not valid HTML and
+ * steals the tap on touch screens). Tapping the tile opens the ad's page.
+ */
+export function ExploreAdTile({ choice, viewerId }: { choice: AdSlotChoice; viewerId: string | null }) {
+  const { t } = useLanguage();
+  const { unit } = choice;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuLoaded, setMenuLoaded] = useState(false);
+  useHiddenAdsVersion();
+  const hidden = isAdHidden(readHiddenAds(viewerId), unit);
+  const exposureRef = useAdExposure<HTMLDivElement>(hidden ? null : choice, viewerId);
+
+  if (hidden) {
+    const undo = () => {
+      if (!viewerId) return;
+      const state = readHiddenAds(viewerId);
+      if (state.units.includes(unit.id)) setAdUnitHidden(viewerId, unit.id, false);
+      if (unit.advertiser.id && state.advertisers.includes(unit.advertiser.id)) setAdvertiserHidden(viewerId, unit.advertiser.id, false);
+    };
+    return (
+      <div className="relative flex aspect-[3/4] flex-col items-center justify-center gap-2 bg-surface-2 px-2 text-center">
+        <span className="text-[11px] font-semibold text-muted-foreground">{t('adsHiddenNotice')}</span>
+        <button type="button" onClick={undo} className="text-[11px] font-bold text-accent hover:underline">
+          {t('adsUndo')}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div ref={exposureRef} data-ad-unit={unit.id} className="group relative block aspect-[3/4] overflow-hidden bg-surface-2">
+      <Link
+        to={`/publicidade/${unit.id}?p=${choice.placement}`}
+        state={{ adReasons: choice.reasons }}
+        onClick={() => trackAdOpen(choice, viewerId)}
+        aria-label={`${t('sponsored')} · ${unit.advertiser.name} · ${unit.headline}`}
+        className="absolute inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+      >
+        {unit.image && (
+          <img
+            src={unit.image.url}
+            alt={unit.headline}
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+          />
+        )}
+        {/* Same flat chips as the posters' view count — no gradients on this platform — sized to
+            their text like those, never wider than the tile, and the label never under the "…". */}
+        <span className="pointer-events-none absolute left-1.5 top-1.5 max-w-[calc(100%-2.75rem)] truncate rounded-sm bg-black/55 px-1.5 py-0.5 text-[11px] font-bold text-white">
+          {t('sponsored')}
+        </span>
+        <span className="pointer-events-none absolute bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] truncate rounded-sm bg-black/55 px-1.5 py-0.5 text-[11px] font-bold text-white">
+          {unit.advertiser.name}
+        </span>
+      </Link>
+      <button
+        type="button"
+        onClick={() => { setMenuLoaded(true); setMenuOpen(true); }}
+        aria-label={t('adsMenuTitle')}
+        aria-haspopup="dialog"
+        aria-expanded={menuOpen}
+        className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white transition-opacity hover:opacity-80"
+      >
+        <MoreHorizontal size={15} />
+      </button>
+      {menuLoaded && (
+        <Suspense fallback={null}>
+          <AdMenu choice={choice} viewerId={viewerId} open={menuOpen} onClose={() => setMenuOpen(false)} />
+        </Suspense>
+      )}
+    </div>
+  );
+}
