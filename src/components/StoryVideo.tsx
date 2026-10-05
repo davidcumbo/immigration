@@ -290,7 +290,7 @@ export function StoryVideo({
 
       {failed && (
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/60 px-8 text-center">
-          <p className="text-sm font-semibold text-white/85">Não foi possível reproduzir este vídeo.</p>
+          <p className="text-sm font-semibold text-error">Não foi possível reproduzir este vídeo.</p>
           <button
             type="button"
             onClick={retryNow}

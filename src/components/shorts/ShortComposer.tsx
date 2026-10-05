@@ -225,10 +225,10 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
           {error && (
             <div
               role="alert"
-              className="mb-4 flex items-start gap-2 rounded-sm border border-border bg-surface-2 p-3"
+              className="mb-4 flex items-start gap-2 rounded-sm border border-error bg-surface-2 p-3"
             >
-              <AlertCircle size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
-              <p className="text-sm font-semibold text-foreground">{error}</p>
+              <AlertCircle size={16} className="mt-0.5 shrink-0 text-error" />
+              <p className="text-sm font-semibold text-error">{error}</p>
             </div>
           )}
 
