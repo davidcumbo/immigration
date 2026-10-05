@@ -16,9 +16,24 @@ import {
 } from '../../lib/shortsVideoPool';
 import { cn } from '../../lib/utils';
 
-interface ShortPlayerProps {
-  short: ShortFeedItem;
-  token: ShortPlaybackToken | undefined;
+/**
+ * A clip that is not a Short: a sponsored Short (HIMMIH Ads, placement SHORTS). Public and
+ * same-origin, so it needs no token — and it records NO Shorts engagement: a paid clip must never
+ * teach the ranking anything, and its own events go through the ads engine (ShortAdSlide).
+ */
+export interface ShortPlayerClip {
+  url: string;
+  poster: string;
+  width: number | null;
+  height: number | null;
+  label: string;
+}
+
+type ShortPlayerMedia =
+  | { short: ShortFeedItem; token: ShortPlaybackToken | undefined; clip?: undefined }
+  | { clip: ShortPlayerClip; short?: undefined; token?: undefined };
+
+type ShortPlayerProps = ShortPlayerMedia & {
   /** The whole mint request failed — retryable, and offered with a button. */
   tokenFailed?: boolean;
   /** The server looked at this specific short and declined to mint: it will not recover. */
@@ -52,7 +67,13 @@ interface ShortPlayerProps {
    * replaying in place rather than leaving the viewer on a finished, frozen frame.
    */
   onPlaybackComplete?: () => void;
-}
+  /**
+   * The clip is (true) or stopped being (false) actually played: frames moving, not a poster, a
+   * spinner or a refusal. A sponsored Short measures itself by this — it is only "viewed" while
+   * its video really plays (ShortAdSlide).
+   */
+  onPlayingChange?: (playing: boolean) => void;
+};
 
 /**
  * One Short. Owns its playback lifecycle, its recovery from failure and its telemetry.
@@ -77,6 +98,7 @@ interface ShortPlayerProps {
 export function ShortPlayer({
   short,
   token,
+  clip,
   tokenFailed,
   tokenRefused,
   onRetryToken,
@@ -89,6 +111,7 @@ export function ShortPlayer({
   onFirstMeaningfulView,
   pauseOverride = false,
   onPlaybackComplete,
+  onPlayingChange,
 }: ShortPlayerProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -121,16 +144,20 @@ export function ShortPlayer({
   const impressionRef = useRef(false);
   const maxWatchMsRef = useRef(0);
 
+  // The Short this player reports for — none for a sponsored clip, which reports nothing here.
+  const shortId = short?.id ?? null;
+
   const flush = useCallback(() => {
-    if (bufferRef.current.length === 0) return;
+    if (bufferRef.current.length === 0 || !shortId) return;
     const events = bufferRef.current.splice(0, bufferRef.current.length);
-    void recordShortEngagement(short.id, events, surface);
-  }, [short.id, surface]);
+    void recordShortEngagement(shortId, events, surface);
+  }, [shortId, surface]);
 
   const push = useCallback((event: ShortEngagementEvent) => {
+    if (!shortId) return;
     bufferRef.current.push(event);
     if (bufferRef.current.length >= SHORTS_PLAYBACK.maxBufferedEvents) flush();
-  }, [flush]);
+  }, [flush, shortId]);
 
   useEffect(() => {
     if (!isActive) return;
@@ -151,9 +178,10 @@ export function ShortPlayer({
     push({ type: 'impression' });
   }, [isActive, push]);
 
-  const videoUrl = shortMediaUrl(short.id, short.master_manifest_path ?? short.video_path, token);
-  const posterUrl = shortMediaUrl(short.id, short.poster_path, token);
-  const fit = shortFitMode(short.width, short.height);
+  const videoUrl = clip ? clip.url : short ? shortMediaUrl(short.id, short.master_manifest_path ?? short.video_path, token) : null;
+  const posterUrl = clip ? clip.poster : short ? shortMediaUrl(short.id, short.poster_path, token) : null;
+  const fit = shortFitMode(clip ? clip.width : short?.width ?? null, clip ? clip.height : short?.height ?? null);
+  const label = clip ? clip.label : short?.caption || `Short de ${short?.page_name ?? 'uma página'}`;
   const fitClass = fit === 'cover' ? 'object-cover' : 'object-contain';
 
   // Only the playing card and the one after it hold an element. The card behind keeps its
@@ -250,7 +278,7 @@ export function ShortPlayer({
         setFailed(true);
         return;
       }
-      if (reason === 'expired') onPlaybackError?.(short.id);
+      if (reason === 'expired' && shortId) onPlaybackError?.(shortId);
       if (attempt >= SHORT_PLAYBACK_RETRY_DELAYS_MS.length) {
         recoveringRef.current = false;
         setFailed(true);
@@ -262,7 +290,7 @@ export function ShortPlayer({
         reload();
       }, SHORT_PLAYBACK_RETRY_DELAYS_MS[attempt]);
     });
-  }, [onPlaybackError, reload, short.id]);
+  }, [onPlaybackError, reload, shortId]);
 
   const retryNow = useCallback(() => {
     attemptsRef.current = 0;
@@ -292,7 +320,7 @@ export function ShortPlayer({
     if (!countedViewRef.current && watchMs >= SHORTS_PLAYBACK.meaningfulViewMs) {
       countedViewRef.current = true;
       push({ type: 'view', watch_ms: watchMs });
-      onFirstMeaningfulView?.(short.id);
+      if (shortId) onFirstMeaningfulView?.(shortId);
     }
 
     const duration = video.duration;
@@ -304,7 +332,7 @@ export function ShortPlayer({
         push({ type: 'watch', watch_ms: watchMs, percent: milestone });
       }
     }
-  }, [push, short.id, onFirstMeaningfulView]);
+  }, [push, shortId, onFirstMeaningfulView]);
 
   const handleEnded = useCallback(() => {
     const video = videoRef.current;
@@ -330,8 +358,8 @@ export function ShortPlayer({
 
   // The listeners below are bound once per element; these refs are how they reach the
   // current callbacks without being re-bound.
-  const handlers = useRef({ handleTimeUpdate, handleEnded, recover });
-  handlers.current = { handleTimeUpdate, handleEnded, recover };
+  const handlers = useRef({ handleTimeUpdate, handleEnded, recover, onPlayingChange });
+  handlers.current = { handleTimeUpdate, handleEnded, recover, onPlayingChange };
 
   // --- Element lifecycle ---------------------------------------------------------------
   useEffect(() => {
@@ -342,7 +370,7 @@ export function ShortPlayer({
     videoRef.current = video;
     video.className = cn('absolute inset-0 h-full w-full transition-opacity duration-200', fitClass);
     video.style.opacity = '0';
-    video.setAttribute('aria-label', short.caption || `Short de ${short.page_name ?? 'uma página'}`);
+    video.setAttribute('aria-label', label);
     video.muted = true;
     video.preload = 'none';
 
@@ -362,23 +390,35 @@ export function ShortPlayer({
       setBuffering(false);
       attemptsRef.current = 0;
       lastProgressRef.current = Date.now();
+      handlers.current.onPlayingChange?.(true);
     };
-    const onWaiting = () => setBuffering(true);
+    const onWaiting = () => {
+      setBuffering(true);
+      handlers.current.onPlayingChange?.(false);
+    };
+    const onPause = () => handlers.current.onPlayingChange?.(false);
     // Bytes arriving count as progress. Without this a clip that is merely SLOW to buffer
     // would be mistaken for a stalled one and reloaded — throwing away what it had fetched
     // and guaranteeing a slow connection never gets to play it.
     const onProgress = () => { lastProgressRef.current = Date.now(); };
     const onTimeUpdate = () => handlers.current.handleTimeUpdate();
-    const onEnded = () => handlers.current.handleEnded();
+    const onEnded = () => {
+      handlers.current.onPlayingChange?.(false);
+      handlers.current.handleEnded();
+    };
     // `src` is set on the element itself, never through a <source> child: a failed
     // <source> reports its error on the <source>, which does not bubble, so the player
     // used to sit on a spinner for ever on exactly the failures it most needed to see.
-    const onError = () => handlers.current.recover();
+    const onError = () => {
+      handlers.current.onPlayingChange?.(false);
+      handlers.current.recover();
+    };
 
     video.addEventListener('loadedmetadata', onLoadedMetadata);
     video.addEventListener('loadeddata', onFrame);
     video.addEventListener('playing', onPlaying);
     video.addEventListener('waiting', onWaiting);
+    video.addEventListener('pause', onPause);
     video.addEventListener('progress', onProgress);
     video.addEventListener('timeupdate', onTimeUpdate);
     video.addEventListener('ended', onEnded);
@@ -394,6 +434,7 @@ export function ShortPlayer({
       video.removeEventListener('loadeddata', onFrame);
       video.removeEventListener('playing', onPlaying);
       video.removeEventListener('waiting', onWaiting);
+      video.removeEventListener('pause', onPause);
       video.removeEventListener('progress', onProgress);
       video.removeEventListener('timeupdate', onTimeUpdate);
       video.removeEventListener('ended', onEnded);
@@ -404,6 +445,8 @@ export function ShortPlayer({
       }
       recoveringRef.current = false;
       videoRef.current = null;
+      // Its listeners are gone before the pool pauses it: say so here instead.
+      handlers.current.onPlayingChange?.(false);
       releaseShortVideo(video);
       setReady(false);
       setBuffering(false);
