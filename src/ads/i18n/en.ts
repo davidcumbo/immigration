@@ -419,7 +419,7 @@ const en: Record<string, string> = {
   'builder.choosePlacementsBody': 'Pick specific surfaces.',
   'builder.placementLater': 'Coming in a future delivery phase',
   'builder.formats': 'Formats: {formats}',
-  'builder.panfiloConditions': 'Panfilo sponsored partners: the ad only appears after a Panfilo answer about its topic, to people going to a destination this ad set targets. The ad\'s words must be about that topic (or the ad set must target at most 2 contexts); high-risk topics need a verified account. At most one card every 6 answers and 2 a day per person.',
+  'builder.panfiloConditions': 'Panfilo sponsored partners: the ad only appears after a Panfilo answer about its topic, to people going to a destination this ad set targets. The ad\'s words must be about that topic (or the ad set must target at most 2 contexts); high-risk topics need a verified account. At most one card every 6 answers and 2 a day per person — never in the first 3 answers or in conversations about sensitive matters.',
   'builder.bookableNotLaunched': 'Bookable · delivery not launched yet',
   'builder.frequencyHint': 'Maximum times one person sees these ads per day.',
   'builder.timesPerDay.one': '{count} per day',

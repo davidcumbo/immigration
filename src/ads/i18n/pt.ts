@@ -415,7 +415,7 @@ const pt: Record<string, string> = {
   'builder.choosePlacementsBody': 'Escolha superfícies específicas.',
   'builder.placementLater': 'Disponível numa fase futura de entrega',
   'builder.formats': 'Formatos: {formats}',
-  'builder.panfiloConditions': 'Parceiros patrocinados Panfilo: o anúncio só aparece depois de uma resposta do Panfilo sobre o seu tema, a pessoas que vão para um destino que este conjunto visa. O texto do anúncio deve falar desse tema (ou o conjunto visar até 2 contextos); temas de alto risco exigem uma conta verificada. No máximo um cartão a cada 6 respostas e 2 por dia por pessoa.',
+  'builder.panfiloConditions': 'Parceiros patrocinados Panfilo: o anúncio só aparece depois de uma resposta do Panfilo sobre o seu tema, a pessoas que vão para um destino que este conjunto visa. O texto do anúncio deve falar desse tema (ou o conjunto visar até 2 contextos); temas de alto risco exigem uma conta verificada. No máximo um cartão a cada 6 respostas e 2 por dia por pessoa — nunca nas 3 primeiras respostas nem em conversas sobre temas sensíveis.',
   'builder.bookableNotLaunched': 'Reservável · entrega ainda não iniciada',
   'builder.frequencyHint': 'Número máximo de vezes que uma pessoa vê estes anúncios por dia.',
   'builder.timesPerDay.one': '{count} por dia',
