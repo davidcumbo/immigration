@@ -19,6 +19,7 @@ import { openMessages } from '../lib/desktopMessages';
 import { canCreateCollection } from '../lib/savedCollections';
 import {
   SAVED_FILTERS,
+  isSavedFilter,
   presentSavedItem,
   type SavedFilter,
   type SavedItemView,
@@ -170,7 +171,11 @@ export function SavedCollectionPage() {
   const collection = isAll ? null : collections.find((c) => c.id === collectionId) ?? null;
   const missing = !isAll && collectionsQuery.isSuccess && !collection;
 
-  const [filter, setFilter] = useState<SavedFilter>('all');
+  // `?filter=jobs` opens straight on one kind (HIMMIH Talent's "Saved jobs" links here).
+  const [filter, setFilter] = useState<SavedFilter>(() => {
+    const requested = new URLSearchParams(location.search).get('filter');
+    return isSavedFilter(requested) ? requested : 'all';
+  });
   const { query, views, tokens } = useSavedGrid(missing ? '' : collectionId ?? 'all', filter);
 
   const [selecting, setSelecting] = useState(false);

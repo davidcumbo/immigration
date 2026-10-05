@@ -1,0 +1,24 @@
+import { Activity, BadgeCheck, Briefcase, Building2, Handshake, LayoutDashboard, Megaphone, ShieldCheck, Users } from 'lucide-react';
+import type { BusinessPermission } from './permissions';
+
+export interface NavItem {
+  to: string;
+  /** Dictionary key of the label. */
+  label: string;
+  icon: typeof LayoutDashboard;
+  section: 'primary' | 'products' | 'staff';
+  /** Shown only to roles that hold this permission (the database re-checks regardless). */
+  permission?: BusinessPermission;
+}
+
+export const BUSINESS_NAV: readonly NavItem[] = [
+  { to: '/', label: 'nav.overview', icon: LayoutDashboard, section: 'primary' },
+  { to: '/members', label: 'nav.members', icon: Users, section: 'primary' },
+  { to: '/organization', label: 'nav.organization', icon: Building2, section: 'primary' },
+  { to: '/verification', label: 'nav.verification', icon: BadgeCheck, section: 'primary', permission: 'verification.manage' },
+  { to: '/activity', label: 'nav.activity', icon: Activity, section: 'primary', permission: 'audit.read' },
+  { to: '/talent', label: 'nav.talent', icon: Briefcase, section: 'products', permission: 'talent.read' },
+  { to: '/partners', label: 'nav.partners', icon: Handshake, section: 'products', permission: 'partners.read' },
+  { to: '/ads', label: 'nav.ads', icon: Megaphone, section: 'products', permission: 'ads.link' },
+  { to: '/admin', label: 'nav.admin', icon: ShieldCheck, section: 'staff' },
+];

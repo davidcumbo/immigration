@@ -1,0 +1,98 @@
+export const EMPLOYMENT_TYPES = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'TEMPORARY', 'INTERNSHIP', 'VOLUNTEER'] as const;
+export const WORKPLACES = ['ONSITE', 'HYBRID', 'REMOTE'] as const;
+export const SALARY_PERIODS = ['HOUR', 'MONTH', 'YEAR'] as const;
+/** Pipeline order. WITHDRAWN is the candidate's own action and never a target for the team. */
+export const PIPELINE = ['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER', 'HIRED', 'REJECTED'] as const;
+export const ALL_STAGES = [...PIPELINE, 'WITHDRAWN'] as const;
+export const CLOSED_STAGES = ['HIRED', 'REJECTED', 'WITHDRAWN'];
+export const INTERVIEW_MODES = ['VIDEO', 'PHONE', 'ONSITE'] as const;
+
+export type JobStatus = 'DRAFT' | 'OPEN' | 'PAUSED' | 'CLOSED';
+export type Stage = typeof ALL_STAGES[number];
+
+export interface TalentJobRow {
+  id: string;
+  title: string;
+  status: JobStatus;
+  employment_type: string;
+  workplace: string;
+  country_code: string;
+  city: string | null;
+  published_at: string | null;
+  closes_at: string | null;
+  updated_at: string;
+  applications_count: number;
+  stage_counts: Partial<Record<Stage, number>>;
+}
+
+export interface TalentJob {
+  id: string;
+  organization_id: string;
+  title: string;
+  description: string;
+  employment_type: string;
+  workplace: string;
+  country_code: string;
+  city: string | null;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_currency: string | null;
+  salary_period: string | null;
+  visa_sponsorship: boolean;
+  relocation_support: boolean;
+  status: JobStatus;
+  applications_count: number;
+  published_at: string | null;
+  closes_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Candidate {
+  full_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  current_city: string | null;
+  country: string | null;
+  profession: string | null;
+  spoken_languages?: string[] | null;
+}
+
+export interface ApplicationRow {
+  id: string;
+  stage: Stage;
+  created_at: string;
+  stage_changed_at: string;
+  job: { id: string; title: string };
+  candidate: Candidate;
+  has_cv: boolean;
+}
+
+export interface Interview {
+  id: string;
+  scheduled_at: string;
+  duration_minutes: number;
+  mode: string;
+  details: string | null;
+  status: 'SCHEDULED' | 'CANCELLED' | 'DONE';
+}
+
+export interface ApplicationDetail {
+  id: string;
+  stage: Stage;
+  created_at: string;
+  stage_changed_at: string;
+  cover_letter: string | null;
+  has_cv: boolean;
+  job: { id: string; title: string; status: JobStatus };
+  candidate: Candidate;
+  events: Array<{ id: number; kind: string; from_stage: string | null; to_stage: string | null; actor_kind: string; created_at: string; actor_name: string | null }>;
+  notes: Array<{ id: string; body: string; created_at: string; author_name: string | null; is_mine: boolean }>;
+  interviews: Interview[];
+}
+
+export interface TalentSummary {
+  jobs: Partial<Record<JobStatus, number>>;
+  applications: Partial<Record<Stage, number>>;
+  upcoming_interviews: Array<{ id: string; application_id: string; scheduled_at: string; mode: string; candidate: string | null; job: string | null }>;
+}
