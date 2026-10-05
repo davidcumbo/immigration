@@ -157,6 +157,7 @@ import {
 } from './search/api';
 import { aiSearchAvailable, type AiSearchInstance } from './search/retrieval';
 import { drainSearchIndex, type SearchIndexerEnv } from './search/indexer';
+import { observeRequest } from './requestLog';
 
 export interface Env {
   ASSETS: Fetcher;
@@ -5771,7 +5772,7 @@ function adsDeps(env: Env): AdsDeps {
   };
 }
 
-export default {
+const handlers = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const { pathname, origin } = url;
@@ -6071,5 +6072,18 @@ export default {
         },
       ),
     );
+  },
+};
+
+export default {
+  ...handlers,
+  /**
+   * Every request passes through here once. It is given an id — returned in X-Request-Id on
+   * API responses, so an error report can name the request it came from — and API requests
+   * and server errors leave one payload-free log line. requestLog.ts says exactly what that
+   * line may contain, and why it is never the URL.
+   */
+  fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    return observeRequest(request, () => handlers.fetch(request, env, ctx));
   },
 };
