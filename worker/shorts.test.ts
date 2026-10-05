@@ -8,6 +8,9 @@ import {
   posterExtensionFor,
   posterKeyFor,
   probeMp4,
+  checkDeliveryProfile,
+  SHORTS_DELIVERY_PROFILE,
+  type ProbedMedia,
   resolvePlaybackKey,
   sniffPosterContentType,
   tempKeyFor,
@@ -551,5 +554,72 @@ describe('probeMp4', () => {
     const bytes = concat(ftyp, evil);
     const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength);
     expect(result.ok).toBe(false);
+  });
+});
+
+describe('delivery profile — measured, never declared', () => {
+  const media = (patch: Partial<ProbedMedia> = {}): ProbedMedia => ({
+    durationSeconds: 30, width: 720, height: 1280, frameRate: 30,
+    videoCodec: 'avc1', audioCodec: 'mp4a', hasVideo: true,
+    fragmented: false, fastStart: true, ...patch,
+  });
+  // 30 s at 2 Mbps — what the app's own compressor produces.
+  const HONEST_BYTES = (2_000_000 / 8) * 30;
+
+  it('probeMp4 reports a moov-first file as fast-start', async () => {
+    const bytes = buildMp4([mvhd(600, 18000), videoTrack(720, 1280)]);
+    const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength);
+    expect(result.ok && result.media.fastStart).toBe(true);
+    expect(result.ok && result.media.fragmented).toBe(false);
+  });
+
+  it('probeMp4 reports a moov-at-end file as NOT fast-start', async () => {
+    const bytes = buildMp4([mvhd(600, 18000), videoTrack(720, 1280)], { moovAtEnd: true });
+    const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength);
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.media.fastStart).toBe(false);
+  });
+
+  it('accepts what the compressor produces', () => {
+    expect(checkDeliveryProfile(media(), HONEST_BYTES)).toBeNull();
+    // Landscape and silent clips are legitimate too.
+    expect(checkDeliveryProfile(media({ width: 1280, height: 720, audioCodec: null }), HONEST_BYTES)).toBeNull();
+  });
+
+  it('rejects a heavy upload a modified client sent uncompressed', () => {
+    // 15 Mbps for 30 s: the 70 MB files that used to be served as-is.
+    expect(checkDeliveryProfile(media(), (15_000_000 / 8) * 30)).toBe('delivery_bitrate');
+    // Just over the ceiling is still over the ceiling.
+    const over = ((SHORTS_DELIVERY_PROFILE.MAX_AVERAGE_BITRATE + 50_000) / 8) * 30;
+    expect(checkDeliveryProfile(media(), over)).toBe('delivery_bitrate');
+  });
+
+  it('cannot be talked out of the bitrate limit by a lying duration of zero', () => {
+    expect(checkDeliveryProfile(media({ durationSeconds: 0 }), HONEST_BYTES)).toBe('delivery_bitrate');
+  });
+
+  it('rejects 1080p even at a modest bitrate', () => {
+    expect(checkDeliveryProfile(media({ width: 1080, height: 1920 }), HONEST_BYTES)).toBe('delivery_dimensions');
+    expect(checkDeliveryProfile(media({ width: 1920, height: 1080 }), HONEST_BYTES)).toBe('delivery_dimensions');
+  });
+
+  it('rejects fragmented and slow-start containers', () => {
+    expect(checkDeliveryProfile(media({ fragmented: true }), HONEST_BYTES)).toBe('delivery_fragmented');
+    expect(checkDeliveryProfile(media({ fastStart: false }), HONEST_BYTES)).toBe('delivery_not_faststart');
+  });
+
+  it('rejects any codec a phone might not decode', () => {
+    expect(checkDeliveryProfile(media({ videoCodec: 'hvc1' }), HONEST_BYTES)).toBe('delivery_codec');
+    expect(checkDeliveryProfile(media({ videoCodec: null }), HONEST_BYTES)).toBe('delivery_codec');
+    expect(checkDeliveryProfile(media({ audioCodec: 'Opus' }), HONEST_BYTES)).toBe('delivery_codec');
+  });
+
+  it('rejects 60 fps', () => {
+    expect(checkDeliveryProfile(media({ frameRate: 60 }), HONEST_BYTES)).toBe('delivery_frame_rate');
+  });
+
+  it('does not judge a tiny clip by bitrate', () => {
+    // A 2-second 900 KB clip is 3.6 Mbps on paper and costs nobody anything.
+    expect(checkDeliveryProfile(media({ durationSeconds: 2 }), 900 * 1024)).toBeNull();
   });
 });

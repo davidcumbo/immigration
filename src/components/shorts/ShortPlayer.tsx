@@ -1,9 +1,19 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Play } from 'lucide-react';
+import { Play, VolumeX } from 'lucide-react';
 import { SHORTS_PLAYBACK, shortFitMode } from '../../lib/shortsConfig';
 import type { ShortsSurface } from '../../lib/shortsConfig';
 import type { ShortFeedItem, ShortEngagementEvent, ShortPlaybackToken } from '../../lib/shortsClient';
 import { classifyShortMediaFailure, recordShortEngagement, shortMediaUrl } from '../../lib/shortsClient';
+import {
+  SHORT_PLAYBACK_RETRY_DELAYS_MS,
+  SHORT_PLAYBACK_STALL_MS,
+  acquireShortVideo,
+  nextCardPreload,
+  releaseShortVideo,
+  setActiveShortVideo,
+  startShortPlayback,
+  unlockShortVideoSound,
+} from '../../lib/shortsVideoPool';
 import { cn } from '../../lib/utils';
 
 interface ShortPlayerProps {
@@ -17,15 +27,14 @@ interface ShortPlayerProps {
   onPlaybackError?: (shortId: string) => void;
   /** Exactly one card in the feed is active; everything else is paused and silent. */
   isActive: boolean;
-  /** Near the viewport: keep the element mounted and let it fetch metadata only. */
+  /** Near the viewport: the poster is shown, and the card may be given a <video>. */
   isNear: boolean;
   /**
-   * The card the viewer is about to reach. It is the ONLY inactive card allowed to touch
-   * the network, and even then only for metadata — see the `preload` attribute below.
+   * The card the viewer is about to reach. It is the ONLY inactive card allowed to hold a
+   * <video> and touch the network — see `nextCardPreload` for how much it may fetch.
    */
   isNext?: boolean;
-  /** Only for the <video> element's own `muted` attribute — the toggle button lives in
-      ShortCard's action rail now, right above the like button. */
+  /** The feed-wide sound choice. The toggle button lives in ShortCard's action rail. */
   muted: boolean;
   surface: ShortsSurface;
   onFirstMeaningfulView?: (shortId: string) => void;
@@ -46,16 +55,21 @@ interface ShortPlayerProps {
 }
 
 /**
- * One Short. Owns its <video> element, its playback lifecycle and its telemetry.
+ * One Short. Owns its playback lifecycle, its recovery from failure and its telemetry.
  *
- * Two things here are load-bearing for mobile performance:
+ * The things here that are load-bearing:
  *
- *  1. The <video> only gets a `src` when the card is near the viewport, and the src is
- *     removed again when it leaves. Leaving twenty sources attached is what makes a
- *     vertical feed die on a mid-range Android — each one holds a decoder and a buffer.
- *  2. `preload` is never "auto" for an inactive card. Neighbours fetch metadata (a few KB
- *     and the poster), not video. Downloading the next twenty clips would be both slow and
- *     expensive on the mobile data plans this platform's users are actually on.
+ *  1. THE POSTER IS ITS OWN LAYER. It is an <img> under the video, painted the moment the
+ *     card is near, and the video fades in over it once it actually has a frame. A swipe
+ *     therefore never lands on black: the worst case is a still image for the instant it
+ *     takes the first frame to decode.
+ *  2. THE <video> IS POOLED, NOT RENDERED (src/lib/shortsVideoPool.ts). Only the active card
+ *     and the one after it hold an element; it is attached here by hand and handed back
+ *     when the card moves away, which both aborts its download and keeps the sound
+ *     permission iOS grants per element alive from one card to the next.
+ *  3. PLAYBACK NEVER DEAD-ENDS. A refusal to autoplay with sound becomes muted playback
+ *     with a hint; an error or a stall is retried on its own, from where the clip was; and
+ *     when retries run out the card offers a button rather than a sentence with no way out.
  *
  * Telemetry is buffered and flushed on an interval, so watching a video costs at most one
  * request every few seconds — never one per second, and never one per frame.
@@ -76,20 +90,29 @@ export function ShortPlayer({
   pauseOverride = false,
   onPlaybackComplete,
 }: ShortPlayerProps) {
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  // The viewer paused it, or the browser will not start it without a tap.
   const [paused, setPaused] = useState(false);
-  // `Save-Data` is a header the viewer's browser sets when they have asked for reduced data
-  // use. Read once — it does not change mid-session — and behind optional chaining, since
-  // `connection` is absent on Safari and Firefox.
-  const prefersReducedData = useRef(
-    typeof navigator !== 'undefined' &&
-    Boolean((navigator as { connection?: { saveData?: boolean } }).connection?.saveData)
-  ).current;
+  // Sound is wanted but the browser refused it; the clip is playing muted meanwhile.
+  const [soundBlocked, setSoundBlocked] = useState(false);
   const [ready, setReady] = useState(false);
+  const [buffering, setBuffering] = useState(false);
   const [failed, setFailed] = useState(false);
   // The media itself answered 404 — the only failure that genuinely means "gone", as
   // opposed to an authorization that aged out.
   const [missing, setMissing] = useState(false);
+  const [spinner, setSpinner] = useState(false);
+
+  // `Save-Data`, connection type and downlink are read once: they do not meaningfully change
+  // mid-session, and `connection` is absent on Safari and Firefox.
+  const nextPreload = useRef(
+    nextCardPreload(
+      typeof navigator !== 'undefined'
+        ? (navigator as { connection?: { saveData?: boolean; effectiveType?: string; downlink?: number } }).connection
+        : undefined
+    )
+  ).current;
 
   // --- Telemetry buffer ----------------------------------------------------------------
   const bufferRef = useRef<ShortEngagementEvent[]>([]);
@@ -118,111 +141,151 @@ export function ShortPlayer({
     };
   }, [isActive, flush]);
 
-  // A card that scrolls past without ever becoming active is still an impression — that
-  // is exactly the "shown but skipped" signal the ranking needs to demote weak content.
+  // An impression is the card actually being put in front of the viewer. It used to fire
+  // for any card merely MOUNTED next to the active one — so the neighbour of every Short
+  // watched was recorded as "shown" without ever being on screen, which the ranking then
+  // read as "shown and skipped" and demoted for that viewer before they had seen it.
   useEffect(() => {
-    if (!isNear || impressionRef.current) return;
+    if (!isActive || impressionRef.current) return;
     impressionRef.current = true;
     push({ type: 'impression' });
-  }, [isNear, push]);
+  }, [isActive, push]);
 
   const videoUrl = shortMediaUrl(short.id, short.master_manifest_path ?? short.video_path, token);
   const posterUrl = shortMediaUrl(short.id, short.poster_path, token);
-  const isHls = short.playback_type === 'hls' && !!short.master_manifest_path;
   const fit = shortFitMode(short.width, short.height);
+  const fitClass = fit === 'cover' ? 'object-cover' : 'object-contain';
 
-  // A refreshed token changes videoUrl but not the <video> element's identity, so a
-  // previous failure (typically the old token expiring) must be cleared here — otherwise
-  // the "could not play" message would survive a token that now actually works.
+  // Only the playing card and the one after it hold an element. The card behind keeps its
+  // poster and nothing else: swiping back is rare, and an element there would be a third
+  // decoder and a third download for it.
+  const wantsVideo = isNear && (isActive || Boolean(isNext)) && Boolean(videoUrl) && !failed;
+
+  // The newest URL, for the element to pick up when it (re)loads. A renewed token changes
+  // the URL every half hour; an element that is playing fine is deliberately NOT given the
+  // new one, because assigning `src` restarts the clip from zero.
+  const urlRef = useRef(videoUrl);
+  urlRef.current = videoUrl;
+
+  // A fresh URL clears a previous failure — otherwise "could not play" would survive a
+  // token that now actually works.
   useEffect(() => {
     setFailed(false);
     setMissing(false);
-    setReady(false);
   }, [videoUrl]);
 
+  // --- Recovery state ------------------------------------------------------------------
+  const attemptsRef = useRef(0);
+  const retryTimerRef = useRef<number | null>(null);
+  /** One recovery at a time: an error and the stall watchdog can both fire for one failure. */
+  const recoveringRef = useRef(false);
+  /** Where the clip was when it broke, so a reload resumes instead of starting over. */
+  const resumeAtRef = useRef(0);
+  const lastProgressRef = useRef(0);
+  /** The viewer's own pause, which no automatic path may undo. */
+  const userPausedRef = useRef(false);
+
+  // Latest values for the element's event listeners, which are attached once per element
+  // and must not be torn down every time a prop changes mid-playback.
+  const live = useRef({ isActive, muted, pauseOverride });
+  live.current = { isActive, muted, pauseOverride };
+
+  const beginPlayback = useCallback(async () => {
+    const video = videoRef.current;
+    if (!video) return;
+    const outcome = await startShortPlayback(video, !live.current.muted);
+    // The card may have been swiped away while that promise was pending.
+    if (videoRef.current !== video || !live.current.isActive) return;
+    if (outcome === 'playing') {
+      setPaused(false);
+      setSoundBlocked(false);
+    } else if (outcome === 'playing-muted') {
+      setPaused(false);
+      setSoundBlocked(true);
+    } else if (outcome === 'blocked') {
+      setPaused(true);
+    }
+    // 'interrupted' changes nothing: a newer call or the error path owns the state.
+  }, []);
+
+  const reload = useCallback(() => {
+    const video = videoRef.current;
+    const url = urlRef.current;
+    if (!video || !url) return;
+    setBuffering(true);
+    video.src = url;
+    video.load();
+    lastProgressRef.current = Date.now();
+    if (live.current.isActive && !live.current.pauseOverride && !userPausedRef.current) {
+      void beginPlayback();
+    }
+  }, [beginPlayback]);
+
   /**
-   * Classifies the failure before deciding what to tell the viewer.
+   * The clip errored or stopped making progress. Works out why, then retries on its own
+   * with a growing delay; only when that is exhausted does the card show a message — and
+   * the message comes with a button.
    *
-   * An expired token (403) is recoverable and must never be reported as a missing video —
-   * the feed is asked for a fresh one and the retried URL replaces this one. A 404 is the
-   * only case where the media genuinely is not there any more.
+   * An expired token (403) is recoverable and must never be reported as a missing video:
+   * the feed is asked for a fresh one, and the reload below picks up whichever URL is
+   * current by then. A 404 is the only case where the media genuinely is not there.
    */
-  const handleMediaError = useCallback(() => {
-    if (!videoUrl) {
+  const recover = useCallback(() => {
+    const video = videoRef.current;
+    const url = urlRef.current;
+    if (recoveringRef.current) return;
+    if (!url) {
       setFailed(true);
       return;
     }
-    void classifyShortMediaFailure(videoUrl).then((reason) => {
+    recoveringRef.current = true;
+    if (video && live.current.isActive && video.currentTime > 0) {
+      resumeAtRef.current = video.currentTime;
+    }
+    const attempt = attemptsRef.current++;
+    void classifyShortMediaFailure(url).then((reason) => {
       if (reason === 'missing') {
+        recoveringRef.current = false;
         setMissing(true);
         setFailed(true);
         return;
       }
-      setFailed(true);
-      // 'expired' and 'transient' both warrant one fresh token; the feed bounds the retry
-      // to a single attempt per short, so a genuinely broken clip settles on the message.
-      onPlaybackError?.(short.id);
+      if (reason === 'expired') onPlaybackError?.(short.id);
+      if (attempt >= SHORT_PLAYBACK_RETRY_DELAYS_MS.length) {
+        recoveringRef.current = false;
+        setFailed(true);
+        return;
+      }
+      retryTimerRef.current = window.setTimeout(() => {
+        retryTimerRef.current = null;
+        recoveringRef.current = false;
+        reload();
+      }, SHORT_PLAYBACK_RETRY_DELAYS_MS[attempt]);
     });
-  }, [videoUrl, onPlaybackError, short.id]);
+  }, [onPlaybackError, reload, short.id]);
 
-  // --- Playback lifecycle --------------------------------------------------------------
+  const retryNow = useCallback(() => {
+    attemptsRef.current = 0;
+    userPausedRef.current = false;
+    setMissing(false);
+    setFailed(false);
+    // Clears the feed's "already refreshed this one" memory too, so a token that aged out
+    // twice on the same card can still be renewed.
+    onRetryToken?.();
+  }, [onRetryToken]);
+
+  // A connection that came back is the best possible moment to try again unprompted.
   useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    if (!isActive || pauseOverride) {
-      video.pause();
-      // Rewind only on true inactivity — a pauseOverride (e.g. Path drawer open on this
-      // exact short) is TEMPORARY, and the viewer expects to resume from where the video
-      // was when they closed the overlay.
-      if (!isActive && video.currentTime > 0) video.currentTime = 0;
-      setPaused(false);
-      // Pausing stops PLAYBACK; it does not stop the browser finishing the download it
-      // already started. For a card that is no longer next in line, re-running resource
-      // selection with preload="none" is what actually aborts those bytes — without it a
-      // fast scroll leaves several full-size clips downloading for Shorts nobody will
-      // watch, which is the other half of the wasted-bandwidth problem.
-      // `readyState > 0` means the element actually holds media it fetched; reloading one
-      // that never started would be pointless churn.
-      if (!isNext && video.readyState > 0) video.load();
-      return;
-    }
-
-    let cancelled = false;
-    const play = async () => {
-      try {
-        await video.play();
-        if (!cancelled) setPaused(false);
-      } catch {
-        // Autoplay refusal is normal on iOS/Safari when the video is not muted, and on
-        // any browser before the first user gesture. Show the play affordance rather than
-        // pretending playback started.
-        if (!cancelled) setPaused(true);
-      }
-    };
-    void play();
-    return () => { cancelled = true; };
-  }, [isActive, isNext, pauseOverride, videoUrl]);
-
-  // Leaving the tab (or backgrounding the app) must stop audio and stop burning data.
-  useEffect(() => {
-    const onVisibility = () => {
-      const video = videoRef.current;
-      if (!video) return;
-      if (document.hidden) {
-        video.pause();
-        flush();
-      } else if (isActive && !paused) {
-        void video.play().catch(() => setPaused(true));
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, [isActive, paused, flush]);
+    if (!failed || missing || !isActive) return;
+    const onOnline = () => retryNow();
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [failed, missing, isActive, retryNow]);
 
   const handleTimeUpdate = useCallback(() => {
     const video = videoRef.current;
-    if (!video || !isActive) return;
+    if (!video || !live.current.isActive) return;
+    lastProgressRef.current = Date.now();
     const watchMs = Math.round(video.currentTime * 1000);
     if (watchMs > maxWatchMsRef.current) maxWatchMsRef.current = watchMs;
 
@@ -241,7 +304,7 @@ export function ShortPlayer({
         push({ type: 'watch', watch_ms: watchMs, percent: milestone });
       }
     }
-  }, [isActive, push, short.id, onFirstMeaningfulView]);
+  }, [push, short.id, onFirstMeaningfulView]);
 
   const handleEnded = useCallback(() => {
     const video = videoRef.current;
@@ -262,69 +325,224 @@ export function ShortPlayer({
     push({ type: 'replayed' });
     milestonesRef.current.clear();
     video.currentTime = 0;
-    void video.play().catch(() => setPaused(true));
-  }, [push, onPlaybackComplete]);
+    void beginPlayback();
+  }, [push, onPlaybackComplete, beginPlayback]);
+
+  // The listeners below are bound once per element; these refs are how they reach the
+  // current callbacks without being re-bound.
+  const handlers = useRef({ handleTimeUpdate, handleEnded, recover });
+  handlers.current = { handleTimeUpdate, handleEnded, recover };
+
+  // --- Element lifecycle ---------------------------------------------------------------
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!wantsVideo || !stage) return;
+
+    const video = acquireShortVideo();
+    videoRef.current = video;
+    video.className = cn('absolute inset-0 h-full w-full transition-opacity duration-200', fitClass);
+    video.style.opacity = '0';
+    video.setAttribute('aria-label', short.caption || `Short de ${short.page_name ?? 'uma página'}`);
+    video.muted = true;
+    video.preload = 'none';
+
+    const onLoadedMetadata = () => {
+      // Resuming after a recovery: go back to where the clip broke, not to the start.
+      if (resumeAtRef.current > 0 && Number.isFinite(video.duration) && resumeAtRef.current < video.duration) {
+        video.currentTime = resumeAtRef.current;
+      }
+      resumeAtRef.current = 0;
+    };
+    const onFrame = () => {
+      video.style.opacity = '1';
+      setReady(true);
+    };
+    const onPlaying = () => {
+      onFrame();
+      setBuffering(false);
+      attemptsRef.current = 0;
+      lastProgressRef.current = Date.now();
+    };
+    const onWaiting = () => setBuffering(true);
+    // Bytes arriving count as progress. Without this a clip that is merely SLOW to buffer
+    // would be mistaken for a stalled one and reloaded — throwing away what it had fetched
+    // and guaranteeing a slow connection never gets to play it.
+    const onProgress = () => { lastProgressRef.current = Date.now(); };
+    const onTimeUpdate = () => handlers.current.handleTimeUpdate();
+    const onEnded = () => handlers.current.handleEnded();
+    // `src` is set on the element itself, never through a <source> child: a failed
+    // <source> reports its error on the <source>, which does not bubble, so the player
+    // used to sit on a spinner for ever on exactly the failures it most needed to see.
+    const onError = () => handlers.current.recover();
+
+    video.addEventListener('loadedmetadata', onLoadedMetadata);
+    video.addEventListener('loadeddata', onFrame);
+    video.addEventListener('playing', onPlaying);
+    video.addEventListener('waiting', onWaiting);
+    video.addEventListener('progress', onProgress);
+    video.addEventListener('timeupdate', onTimeUpdate);
+    video.addEventListener('ended', onEnded);
+    video.addEventListener('error', onError);
+
+    stage.appendChild(video);
+    video.src = urlRef.current ?? '';
+    setReady(false);
+    setBuffering(false);
+
+    return () => {
+      video.removeEventListener('loadedmetadata', onLoadedMetadata);
+      video.removeEventListener('loadeddata', onFrame);
+      video.removeEventListener('playing', onPlaying);
+      video.removeEventListener('waiting', onWaiting);
+      video.removeEventListener('progress', onProgress);
+      video.removeEventListener('timeupdate', onTimeUpdate);
+      video.removeEventListener('ended', onEnded);
+      video.removeEventListener('error', onError);
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+      recoveringRef.current = false;
+      videoRef.current = null;
+      releaseShortVideo(video);
+      setReady(false);
+      setBuffering(false);
+    };
+    // `fitClass` and the label are fixed for a given short; the element is rebuilt only
+    // when the card starts or stops needing one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsVideo]);
+
+  // --- Playback lifecycle --------------------------------------------------------------
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    if (!isActive) {
+      // Waiting in line. It may fetch as much as the connection policy allows, and that is
+      // all: it does not play, and it makes no sound.
+      video.preload = nextPreload;
+      video.pause();
+      video.muted = true;
+      if (video.currentTime > 0) video.currentTime = 0;
+      userPausedRef.current = false;
+      setPaused(false);
+      setSoundBlocked(false);
+      return;
+    }
+
+    setActiveShortVideo(video);
+    video.preload = 'auto';
+
+    if (pauseOverride) {
+      // TEMPORARY (an overlay is open over this exact short): pause in place, keep the
+      // position, and resume from it when the overlay closes.
+      video.pause();
+      return () => setActiveShortVideo(null);
+    }
+
+    lastProgressRef.current = Date.now();
+    if (!userPausedRef.current) void beginPlayback();
+    return () => setActiveShortVideo(null);
+  }, [isActive, pauseOverride, wantsVideo, muted, nextPreload, beginPlayback]);
+
+  // A clip that should be playing and has not moved is treated like an error. This is what
+  // catches the failures that raise no event at all: a connection that went quiet mid-
+  // download, or a request the network never answered.
+  useEffect(() => {
+    if (!isActive || pauseOverride || paused || failed || !wantsVideo) return;
+    let lastTime = -1;
+    const id = window.setInterval(() => {
+      const video = videoRef.current;
+      if (!video || document.hidden) {
+        lastProgressRef.current = Date.now();
+        return;
+      }
+      if (video.currentTime !== lastTime) {
+        lastTime = video.currentTime;
+        lastProgressRef.current = Date.now();
+        return;
+      }
+      if (video.ended || (video.paused && userPausedRef.current)) return;
+      if (Date.now() - lastProgressRef.current > SHORT_PLAYBACK_STALL_MS) {
+        lastProgressRef.current = Date.now();
+        handlers.current.recover();
+      }
+    }, 2000);
+    return () => window.clearInterval(id);
+  }, [isActive, pauseOverride, paused, failed, wantsVideo]);
+
+  // Leaving the tab (or backgrounding the app) must stop audio and stop burning data.
+  useEffect(() => {
+    const onVisibility = () => {
+      const video = videoRef.current;
+      if (!video) return;
+      if (document.hidden) {
+        video.pause();
+        flush();
+      } else if (live.current.isActive && !live.current.pauseOverride && !userPausedRef.current) {
+        lastProgressRef.current = Date.now();
+        void beginPlayback();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [flush, beginPlayback]);
 
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
     if (video.paused) {
-      void video.play().then(() => setPaused(false)).catch(() => setPaused(true));
+      userPausedRef.current = false;
+      // This IS a tap, so it is also the moment sound can be granted — for this card and,
+      // through the pool, for the ones after it.
+      if (!live.current.muted) unlockShortVideoSound();
+      void beginPlayback();
     } else {
+      userPausedRef.current = true;
       video.pause();
       setPaused(true);
     }
+  }, [beginPlayback]);
+
+  const enableSound = useCallback(() => {
+    unlockShortVideoSound();
+    setSoundBlocked(false);
   }, []);
 
   // Flush whatever is buffered when this card unmounts, so a fast scroll away does not
   // silently drop the watch data it just produced.
   useEffect(() => () => flush(), [flush]);
 
+  const tokenProblem = !videoUrl && (Boolean(tokenRefused) || Boolean(tokenFailed));
+  const loading = isActive && !paused && !failed && !tokenProblem && (!ready || buffering);
+
+  // The spinner waits a beat before appearing. A swipe onto a preloaded card is ready
+  // within a frame or two, and flashing a spinner at it would make a fast feed look slow.
+  useEffect(() => {
+    if (!loading) {
+      setSpinner(false);
+      return;
+    }
+    const id = window.setTimeout(() => setSpinner(true), 350);
+    return () => window.clearTimeout(id);
+  }, [loading]);
+
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
-      {isNear && videoUrl && !failed ? (
-        <video
-          ref={videoRef}
-          className={cn('h-full w-full', fit === 'cover' ? 'object-cover' : 'object-contain')}
-          // The bandwidth control. Only the ACTIVE card may fetch video data; the single
-          // card the viewer is about to reach stops at metadata so the swipe into it is
-          // instant; every other mounted card fetches nothing at all and shows its poster.
-          //
-          // "metadata" for all neighbours (the previous behaviour) meant four extra range
-          // requests per swipe against ~17 MB objects, which is where a browsing session's
-          // hundreds of wasted megabytes came from. Save-Data drops even the next card's
-          // metadata: on a metered connection, being ready to swipe is not worth the bytes.
-          preload={isActive ? 'auto' : (isNext && !prefersReducedData ? 'metadata' : 'none')}
-          playsInline
-          muted={muted}
-          loop={false}
-          poster={posterUrl ?? undefined}
-          onTimeUpdate={handleTimeUpdate}
-          onEnded={handleEnded}
-          onCanPlay={() => setReady(true)}
-          onError={handleMediaError}
-          aria-label={short.caption || `Short de ${short.page_name ?? 'uma página'}`}
-        >
-          {/*
-            Native HLS (Safari/iOS) plays a manifest directly. Other browsers need an MSE
-            library, which this app deliberately does not ship yet — nothing produces HLS
-            until a transcoder exists, so `playback_type` is 'mp4' for every real row and
-            this source never renders. See worker/shorts.ts PROVIDER NOTE.
-          */}
-          <source src={videoUrl} type={isHls ? 'application/vnd.apple.mpegurl' : 'video/mp4'} />
-        </video>
-      ) : (
-        <div className="flex h-full w-full items-center justify-center bg-black">
-          {posterUrl ? (
-            <img
-              src={posterUrl}
-              alt=""
-              aria-hidden="true"
-              className={cn('h-full w-full', fit === 'cover' ? 'object-cover' : 'object-contain')}
-            />
-          ) : null}
-        </div>
-      )}
+      {/* The poster, always underneath. `stageRef` is where the pooled <video> is attached,
+          on top of it. */}
+      {isNear && posterUrl ? (
+        <img
+          src={posterUrl}
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+          draggable={false}
+          className={cn('absolute inset-0 h-full w-full', fitClass)}
+        />
+      ) : null}
+      <div ref={stageRef} className="absolute inset-0" />
 
       {/*
         Every non-playing state that leaves the card showing nothing but a poster gets an
@@ -332,9 +550,8 @@ export function ShortPlayer({
         behind. Gated on `!videoUrl`: `tokenFailed` in particular is a feed-wide flag (one
         failed mint request can cover several ids at once), and without this guard it would
         overlay an error message on top of a NEIGHBOURING card whose own token is perfectly
-        valid and already playing. `tokenRefused` and the media-level `failed` do not
-        recover on their own; `tokenFailed` offers a retry because the same request usually
-        succeeds a moment later (a dropped connection, a rate limit, a cold Worker).
+        valid and already playing. Only two of these are final — a short the server will
+        not authorize, and media that is gone; every other one offers a way to try again.
       */}
       {!videoUrl && tokenRefused ? (
         <div className="absolute inset-0 flex items-center justify-center bg-black/70 px-8 text-center">
@@ -364,17 +581,21 @@ export function ShortPlayer({
           </p>
         </div>
       ) : failed ? (
-        <div className="absolute inset-0 flex items-center justify-center bg-black/70 px-8 text-center">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70 px-8 text-center">
           <p className="text-sm font-semibold text-white/80">
             Não foi possível reproduzir este vídeo.
           </p>
+          <button
+            type="button"
+            onClick={retryNow}
+            className="rounded-full border border-white/40 px-4 py-1.5 text-xs font-semibold text-white hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+          >
+            Tentar novamente
+          </button>
         </div>
       ) : null}
 
-      {/* Buffering indicator, only while the active card genuinely has nothing to show and
-          is still expected to — not while a refused/failed token has already explained why
-          there is nothing to see. */}
-      {isActive && !ready && !failed && !(!videoUrl && tokenRefused) && !(!videoUrl && tokenFailed) && (videoUrl || isNear) && (
+      {spinner && loading && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <div className="h-9 w-9 animate-spin rounded-full border-2 border-white/30 border-t-white/90" />
         </div>
@@ -386,7 +607,7 @@ export function ShortPlayer({
           longer stops playback, which is the behaviour this surface is modelled on.
           Rendered whether or not it is paused, so the same target both pauses and
           resumes; only the dimming and the glyph appear once it is actually paused. */}
-      {isActive && (
+      {isActive && !failed && !tokenProblem && (
         <button
           type="button"
           onClick={togglePlay}
@@ -401,6 +622,18 @@ export function ShortPlayer({
         </button>
       )}
 
+      {/* The browser would not start this clip with sound, so it is playing muted. One tap
+          here turns the sound on for this Short and for the rest of the session. */}
+      {isActive && soundBlocked && !muted && !paused && !failed && (
+        <button
+          type="button"
+          onClick={enableSound}
+          className="ui-liquid ui-liquid--dark absolute left-1/2 top-[calc(env(safe-area-inset-top)+4rem)] z-20 flex -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2 text-[13px] font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+        >
+          <VolumeX size={16} strokeWidth={2.6} />
+          Toca para ativar o som
+        </button>
+      )}
     </div>
   );
 }

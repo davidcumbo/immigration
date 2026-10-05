@@ -9,6 +9,8 @@ import {
   ShortUploadError, abortUpload, capturePosterFrame, inspectVideoFile, startUpload, uploadPoster,
 } from '../../lib/shortsUpload';
 import type { UploadProgress } from '../../lib/shortsUpload';
+import { ShortCompressionCancelled, prepareShortForUpload } from '../../lib/shortsCompression';
+import type { PreparedShort } from '../../lib/shortsCompression';
 import { cn } from '../../lib/utils';
 
 interface ShortComposerProps {
@@ -44,6 +46,12 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
   const [category, setCategory] = useState('');
   const [visibility, setVisibility] = useState<'public' | 'followers' | 'private'>('public');
   const [progress, setProgress] = useState<UploadProgress | null>(null);
+  // 0..1 while the video is being compressed on this device, null otherwise.
+  const [compressing, setCompressing] = useState<number | null>(null);
+  // The compressed file, kept against the source it came from, so retrying a failed upload
+  // of the SAME video resumes with the same bytes instead of encoding it all over again
+  // (which would also change the bytes under a resumable session that already holds parts).
+  const preparedRef = useRef<{ source: File; prepared: PreparedShort } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ status: string } | null>(null);
 
@@ -103,8 +111,24 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
     abortRef.current = controller;
 
     try {
+      // Compressed HERE, before a single byte is sent: the upload is smaller for the
+      // creator and the result is the one format the feed plays instantly. The server
+      // re-measures whatever arrives and refuses anything outside the delivery profile, so
+      // this step is a convenience — it is never what keeps a heavy file out.
+      let prepared = preparedRef.current?.source === file ? preparedRef.current.prepared : null;
+      if (!prepared) {
+        setCompressing(0);
+        prepared = await prepareShortForUpload(file, {
+          onProgress: setCompressing,
+          signal: controller.signal,
+        });
+        preparedRef.current = { source: file, prepared };
+      }
+      setCompressing(null);
+      const upload = prepared.file;
+
       const uploaded = await startUpload({
-        file,
+        file: upload,
         businessPageId: pageId,
         idempotencyKey: idempotencyKeyRef.current,
         onProgress: setProgress,
@@ -114,7 +138,7 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
 
       // Poster is best-effort: a missing one degrades to the first video frame rather
       // than failing a publish the creator already waited through an upload for.
-      const poster = await capturePosterFrame(file);
+      const poster = await capturePosterFrame(upload);
       if (poster) await uploadPoster(uploaded.shortId, poster);
 
       const published = await publishShort({
@@ -130,6 +154,8 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
       setStage('published');
       onPublished();
     } catch (err) {
+      setCompressing(null);
+      if (err instanceof ShortCompressionCancelled) return;
       const message = err instanceof ShortUploadError ? err.message : shortsErrorMessage(err);
       setError(message);
       setStage('details');
@@ -205,7 +231,7 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
               <span className="text-sm font-semibold text-foreground">Escolher vídeo</span>
               <span className="text-xs font-bold text-muted-foreground">
                 MP4 vertical · até {formatShortDuration(limits.max_duration_seconds)} ·{' '}
-                {Math.round(limits.max_source_bytes / 1024 / 1024)} MB
+                {Math.round(limits.max_source_bytes / 1024 / 1024)} MB · comprimido automaticamente
               </span>
               <span className="text-xs font-bold text-muted-foreground">
                 Recomendado: 9:16, {SHORTS_FORMAT.recommendedMinSeconds}–{SHORTS_FORMAT.recommendedMaxSeconds}s
@@ -304,7 +330,22 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
                 </select>
               </label>
 
-              {stage === 'uploading' && progress && (
+              {stage === 'uploading' && compressing !== null && (
+                <div className="flex flex-col gap-2" aria-live="polite">
+                  <div className="flex items-center justify-between text-xs font-bold text-muted-foreground">
+                    <span>A otimizar o vídeo…</span>
+                    <span>{Math.round(compressing * 100)}%</span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-sm bg-surface-2">
+                    <div
+                      className="h-full bg-accent transition-all"
+                      style={{ width: `${Math.round(compressing * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {stage === 'uploading' && compressing === null && progress && (
                 <div className="flex flex-col gap-2" aria-live="polite">
                   <div className="flex items-center justify-between text-xs font-bold text-muted-foreground">
                     <span>
