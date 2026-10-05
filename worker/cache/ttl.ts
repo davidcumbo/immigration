@@ -95,6 +95,20 @@ export const TTL = {
   NEGATIVE: 30,
 
   /**
+   * "This video is public, and this is its author" — what token minting needs to know.
+   * One minute: a takedown stops NEW playback tokens within a minute, against tokens that
+   * themselves live thirty minutes or more, so this adds nothing meaningful to how long a
+   * removed video can still be watched.
+   */
+  PLAYBACK_FACT: 60,
+  /**
+   * "Not publicly playable" — removed, a draft, followers-only. Remembered only briefly, so
+   * a video published a moment ago does not stay unknown, while a client asking about a
+   * dead id in a loop still cannot reach Postgres every time.
+   */
+  PLAYBACK_FACT_NEGATIVE: 20,
+
+  /**
    * Anti-stampede lock. Must be short enough that an abandoned lock (a Worker isolate
    * killed mid-flight) cannot block refreshes for long, and long enough to cover a slow
    * Postgres read.

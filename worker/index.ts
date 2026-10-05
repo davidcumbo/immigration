@@ -102,6 +102,8 @@ import { loadFeedPage, type FeedPagePayload } from './cache/feed';
 import { loadProfileView } from './cache/profileView';
 import { loadBusinessSuggestions } from './cache/businessSuggestions';
 import { loadStoryComments, invalidateStoryComments } from './cache/storyComments';
+import { loadPlaybackFacts, type PlaybackFact } from './cache/playback';
+import { cacheKeys } from './cache/keys';
 import {
   isAdInventory,
   isSeoEntity,
@@ -377,7 +379,7 @@ const SHORTS_MAX_TOKEN_IDS = 30;         // ids accepted per playback-token requ
 // clip posted from a phone, not a publishing workflow, so a person legitimately hitting
 // these numbers is not posting stories.
 const STORY_INIT_RATE_LIMIT_MAX = 10;    // upload sessions per user per hour
-const STORY_PART_RATE_LIMIT_MAX = 80;    // part uploads per user per hour
+const STORY_PART_RATE_LIMIT_MAX = 120;   // part uploads per user per hour
 const STORY_TOKEN_RATE_LIMIT_MAX = 300;  // playback-token mints per user per hour
 const STORY_MAX_TOKEN_IDS = 30;          // ids accepted per playback-token request
 // The default chat prompt now lives in the versioned registry (worker/ai/prompts.ts).
@@ -3351,6 +3353,11 @@ async function handleDelete(request: Request, env: Env): Promise<Response> {
   // Only allow deleting objects the user owns (key contains /<userId>/).
   if (!key.includes(`/${userId}/`)) return json({ error: "Forbidden." }, 403);
   await env.MEDIA.delete(key);
+  // Also drop the edge copy serveMedia keeps, so a deleted image stops being served from this
+  // edge location at once instead of at the end of its day. (Other locations age it out.)
+  if (typeof caches !== "undefined" && !key.startsWith(PRIVATE_PREFIX)) {
+    await caches.default.delete(new Request(`${new URL(request.url).origin}/media/${encodeKeyPath(key)}`)).catch(() => false);
+  }
   return json({ ok: true });
 }
 
@@ -4758,10 +4765,61 @@ async function handleShortsPlaybackToken(request: Request, env: Env): Promise<Re
     : [];
   if (ids.length === 0) return json({ tokens: {} });
 
-  // `shorts_get_one` is the database-owned visibility boundary used by deep links. A
-  // direct table read is not suitable here because the public RLS predicate reaches into
-  // the deliberately private `business_followers` table and is rejected by Postgres.
-  const checks = await Promise.all(ids.map(async (id) => {
+  // FAST PATH — the shared, cached half. Whether a Short is published and public is the
+  // same answer for every viewer, so it is read once and remembered for a minute
+  // (worker/cache/playback.ts) instead of being queried per Short, per viewer. The part
+  // that IS about this viewer — blocking — is then checked in one call for the whole batch.
+  //
+  // Anything this path cannot say yes to is left "undecided" and goes to the per-viewer
+  // check below, which is the authority it always was: a followers-only Short, a draft the
+  // author is previewing, a moderator's view, a blocked author, or any failure here at all.
+  // The cache can only ever shorten the route to a yes the slow path would also have given.
+  const allowed = new Set<string>();
+  let undecided = ids;
+  try {
+    const facts = await loadPlaybackFacts(env, ids, {
+      resource: 'short_playback',
+      keyFor: cacheKeys.shortPlayback,
+      loadMissing: async (missing) => {
+        const result = await callUserRpc('shorts_playback_facts', { p_ids: missing }, token, env);
+        if (!result.ok || !Array.isArray(result.data)) throw new Error('shorts_playback_facts');
+        const loaded = new Map<string, PlaybackFact>();
+        for (const row of result.data as Array<{ id?: unknown; author_user_id?: unknown }>) {
+          if (typeof row.id === 'string' && typeof row.author_user_id === 'string') {
+            loaded.set(row.id, { playable: true, author: row.author_user_id });
+          }
+        }
+        return loaded;
+      },
+    });
+    const authors = Array.from(new Set(
+      Array.from(facts.values()).filter((fact) => fact.playable && fact.author).map((fact) => fact.author as string),
+    ));
+    // No authors means nothing is playable on the fast path, and nothing to block-check.
+    let blocked: Set<string> | null = new Set();
+    if (authors.length > 0) {
+      const check = await callUserRpc('rec_blocked_among', { p_ids: authors }, token, env);
+      // A block check that did not answer decides nothing: every id goes to the slow path.
+      blocked = check.ok && Array.isArray(check.data) ? new Set(check.data as string[]) : null;
+    }
+    if (blocked) {
+      undecided = [];
+      for (const id of ids) {
+        const fact = facts.get(id);
+        if (fact?.playable && fact.author && !blocked.has(fact.author)) allowed.add(id);
+        else undecided.push(id);
+      }
+    }
+  } catch {
+    // The cache, the facts RPC or the block check failed. Nothing was decided.
+    undecided = ids;
+  }
+
+  // SLOW PATH — `shorts_get_one`, the database-owned visibility boundary used by deep links,
+  // for whatever the fast path left undecided. A direct table read is not suitable here
+  // because the public RLS predicate reaches into the deliberately private
+  // `business_followers` table and is rejected by Postgres.
+  const checks = await Promise.all(undecided.map(async (id) => {
     try {
       const result = await callUserRpc('shorts_get_one', { p_short_id: id }, token, env);
       return result.ok
@@ -4773,7 +4831,7 @@ async function handleShortsPlaybackToken(request: Request, env: Env): Promise<Re
       return null;
     }
   }));
-  const allowed = new Set(checks.filter((id): id is string => id !== null));
+  for (const id of checks) if (id !== null) allowed.add(id);
 
   const tokens: Record<string, { exp: number; sig: string }> = {};
   for (const id of ids) {
@@ -4929,7 +4987,7 @@ function storyRpcError(result: { ok: boolean; status: number; data: any }): Resp
   const code: string | undefined = result.data?.error;
   const map: Record<string, [number, string]> = {
     S0001: [401, "Inicia sessão para publicar um story."],
-    S0002: [413, "O vídeo excede o tamanho máximo permitido (30 MB)."],
+    S0002: [413, `O vídeo excede o tamanho máximo permitido (${Math.round(STORY_VIDEO_LIMITS.MAX_SOURCE_BYTES / 1024 / 1024)} MB).`],
     S0006: [404, "Story não encontrado."],
     S0007: [429, "Já tens envios em curso. Espera que terminem."],
     S0008: [429, "Limite diário de stories em vídeo atingido."],
@@ -4940,7 +4998,7 @@ function storyRpcError(result: { ok: boolean; status: number; data: any }): Resp
     S0017: [400, "Pedido inválido."],
     duration_out_of_range: [415, "O vídeo é demasiado longo. Um story pode ter até 30 segundos."],
     dimensions_out_of_range: [415, "A resolução do vídeo excede o máximo permitido."],
-    size_out_of_range: [413, "O vídeo excede o tamanho máximo permitido (30 MB)."],
+    size_out_of_range: [413, `O vídeo excede o tamanho máximo permitido (${Math.round(STORY_VIDEO_LIMITS.MAX_SOURCE_BYTES / 1024 / 1024)} MB).`],
   };
   const hit = code && map[code];
   if (hit) return json({ error: hit[1], code }, hit[0]);
@@ -4972,7 +5030,7 @@ async function handleStoryUploadInit(request: Request, env: Env): Promise<Respon
 
   const size = Number(body.size_bytes);
   if (!Number.isSafeInteger(size) || size <= 0 || size > STORY_VIDEO_LIMITS.MAX_SOURCE_BYTES) {
-    return json({ error: "O vídeo excede o tamanho máximo permitido (30 MB)." }, 413);
+    return json({ error: `O vídeo excede o tamanho máximo permitido (${Math.round(STORY_VIDEO_LIMITS.MAX_SOURCE_BYTES / 1024 / 1024)} MB).` }, 413);
   }
   const idempotencyKey = typeof body.idempotency_key === "string"
     ? body.idempotency_key.slice(0, 100).replace(/[^\w.:-]/g, "") : null;
@@ -5118,12 +5176,12 @@ async function handleStoryUploadComplete(request: Request, env: Env, ctx: Execut
   if (assembledSize <= 0 || assembledSize > STORY_VIDEO_LIMITS.MAX_SOURCE_BYTES) {
     ctx.waitUntil(env.MEDIA.delete(session.r2_temp_key).catch(() => {}));
     await callUserRpc("story_video_abort_upload", { p_upload_id: uploadId, p_reason: "size_out_of_range" }, token, env);
-    return json({ error: "O vídeo excede o tamanho máximo permitido (30 MB)." }, 413);
+    return json({ error: `O vídeo excede o tamanho máximo permitido (${Math.round(STORY_VIDEO_LIMITS.MAX_SOURCE_BYTES / 1024 / 1024)} MB).` }, 413);
   }
 
   // ZERO TRUST, exactly as Shorts do it: the file's declared type, name and the duration the
   // browser read off a <video> element are all ignored in favour of the real bytes.
-  const probe = await probeMp4(env, session.r2_temp_key, assembledSize);
+  const probe = await probeMp4(env, session.r2_temp_key, assembledSize, STORY_VIDEO_LIMITS.MAX_DURATION_SECONDS);
   if (!probe.ok) {
     ctx.waitUntil(env.MEDIA.delete(session.r2_temp_key).catch(() => {}));
     await callUserRpc("story_video_abort_upload", { p_upload_id: uploadId, p_reason: probe.reason }, token, env);
@@ -5146,7 +5204,7 @@ async function handleStoryUploadComplete(request: Request, env: Env, ctx: Execut
     ctx.waitUntil(env.MEDIA.delete(session.r2_temp_key).catch(() => {}));
     await callUserRpc("story_video_abort_upload", { p_upload_id: uploadId, p_reason: "duration_out_of_range" }, token, env);
     return json({
-      error: "O vídeo é demasiado longo. Um story pode ter até 30 segundos.",
+      error: `O vídeo é demasiado longo. Um story pode ter até ${Math.round(STORY_VIDEO_LIMITS.MAX_DURATION_SECONDS / 60)} minutos.`,
       code: "duration_out_of_range",
     }, 415);
   }
@@ -5366,11 +5424,41 @@ async function handleStoryPlaybackToken(request: Request, env: Env): Promise<Res
   // One request for the whole batch. The `status`/`expires_at` predicates are repeated here
   // even though RLS already applies its own, because RLS only checks expiry — it does not
   // know about drafts.
-  const rows = await callUserRest<Array<{ id: string; user_id: string }>>(
-    `turismo_posts?id=in.(${ids.join(",")})&status=eq.ready&media_type=eq.video` +
-      `&expires_at=gt.${new Date().toISOString()}&select=id,user_id`,
-    token, env
-  );
+  //
+  // The answer is the same for every viewer (the table's RLS checks expiry and nothing
+  // about who is asking), so it is cached for a minute per story — a strip of stories
+  // everybody opens is read from the database once a minute, not once per viewer. Blocking,
+  // the per-viewer part, is applied below and never stored.
+  let rows: Array<{ id: string; user_id: string }> | null = null;
+  try {
+    const facts = await loadPlaybackFacts(env, ids, {
+      resource: 'story_playback',
+      keyFor: cacheKeys.storyPlayback,
+      loadMissing: async (missing) => {
+        const found = await callUserRest<Array<{ id: string; user_id: string }>>(
+          `turismo_posts?id=in.(${missing.join(",")})&status=eq.ready&media_type=eq.video` +
+            `&expires_at=gt.${new Date().toISOString()}&select=id,user_id`,
+          token, env
+        );
+        if (!Array.isArray(found)) throw new Error('story_playback_facts');
+        const loaded = new Map<string, PlaybackFact>();
+        for (const row of found) {
+          if (typeof row.id === 'string' && typeof row.user_id === 'string') {
+            loaded.set(row.id, { playable: true, author: row.user_id });
+          }
+        }
+        return loaded;
+      },
+    });
+    rows = [];
+    for (const id of ids) {
+      const fact = facts.get(id);
+      if (fact?.playable && fact.author) rows.push({ id, user_id: fact.author });
+    }
+  } catch {
+    // Undecided means not allowed: there is no slower authority to fall back to here.
+    rows = null;
+  }
   const allowed = new Set(Array.isArray(rows) ? rows.map((r) => r.id) : []);
 
   // A blocked author's video story must not be mintable either — turismo_posts' own RLS
@@ -5479,9 +5567,37 @@ async function serveStoryMedia(
   return response;
 }
 
-async function serveMedia(key: string, env: Env, request?: Request): Promise<Response> {
+/** How long the edge keeps a public media object. See serveMedia. */
+const MEDIA_EDGE_CACHE_SECONDS = 86400;
+/** Objects above this are served straight from R2: they are rare here, and video ranges are not worth a full-object warm. */
+const MEDIA_EDGE_CACHE_MAX_BYTES = 8 * 1024 * 1024;
+
+async function serveMedia(key: string, env: Env, request?: Request, ctx?: ExecutionContext): Promise<Response> {
   // Public route must never serve private objects.
   if (!key || key.startsWith(PRIVATE_PREFIX)) return new Response("Not found", { status: 404 });
+
+  // EDGE CACHE. Every avatar, post image, story photo and poster used to be read out of R2
+  // on every request — the response said "immutable for a year", but that only helps the
+  // one browser that already has it. Keeping the object at the edge means the second viewer
+  // of a picture is served without touching R2 at all, which is what lets the same images
+  // be shown to a very large audience without the storage read rate growing with it.
+  //
+  // Keyed on origin + path, never on the query string. Held for a day rather than the
+  // year the browser is told: an object its owner deletes must stop being served from the
+  // edge within a bounded time, and a day is that bound (the delete route also evicts it
+  // from the local edge at once). A ranged request is answered by slicing the cached copy.
+  const edge = typeof caches !== "undefined" && request && ctx ? caches.default : null;
+  const cacheUrl = request ? (() => { const u = new URL(request.url); return `${u.origin}${u.pathname}`; })() : "";
+  const rangeHeader = request?.headers.get("Range") ?? null;
+  if (edge) {
+    const hit = await edge.match(new Request(cacheUrl, rangeHeader ? { headers: { Range: rangeHeader } } : undefined));
+    if (hit) {
+      const headers = new Headers(hit.headers);
+      // The browser still gets the long, immutable lifetime; only the edge copy is short.
+      headers.set("Cache-Control", "public, max-age=31536000, immutable");
+      return new Response(hit.body, { status: hit.status, headers });
+    }
+  }
   // Byte ranges. Safari will not play a video from a server that ignores Range — it asks
   // for the first two bytes and gives up when the whole file comes back — so every video
   // served from this route was unplayable on an iPhone.
@@ -5509,7 +5625,15 @@ async function serveMedia(key: string, env: Env, request?: Request): Promise<Res
   // loading them cross-domain. This is the one route that genuinely needs it —
   // /private, API JSON, and the SPA shell all keep the same-site default.
   headers.set("Cross-Origin-Resource-Policy", "cross-origin");
-  return new Response(obj.body, { headers });
+  headers.set("Content-Length", String(obj.size));
+  const response = new Response(obj.body, { headers });
+  if (edge && ctx && obj.size <= MEDIA_EDGE_CACHE_MAX_BYTES) {
+    const stored = new Headers(headers);
+    stored.set("Cache-Control", `public, max-age=${MEDIA_EDGE_CACHE_SECONDS}`);
+    const copy = response.clone();
+    ctx.waitUntil(edge.put(new Request(cacheUrl), new Response(copy.body, { headers: stored })).catch(() => {}));
+  }
+  return response;
 }
 
 async function servePrivate(key: string, url: URL, env: Env): Promise<Response> {
@@ -5762,7 +5886,7 @@ export default {
         }
       }
       if (pathname.startsWith("/media/") && request.method === "GET") {
-        return await serveMedia(decodeURIComponent(pathname.slice("/media/".length)), env, request);
+        return await serveMedia(decodeURIComponent(pathname.slice("/media/".length)), env, request, ctx);
       }
       if (pathname.startsWith("/private/") && request.method === "GET") {
         return await servePrivate(decodeURIComponent(pathname.slice("/private/".length)), url, env);

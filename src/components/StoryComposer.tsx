@@ -10,7 +10,9 @@ import {
   STORY_VIDEO_FORMAT,
   StoryUploadError,
   isVideoFile,
+  prepareStoryVideo,
   publishStoryVideo,
+  type PreparedStoryVideo,
   type UploadProgress,
 } from '../lib/storyVideoUpload';
 import {
@@ -72,7 +74,7 @@ type CanvasChoice =
 
 type PublishInput =
   | { kind: 'photo'; file: File; src: string; caption: string; overlays: StoryTextOverlay[] }
-  | { kind: 'video'; file: File; caption: string }
+  | { kind: 'video'; prepared: PreparedStoryVideo; caption: string }
   | { kind: 'canvas'; canvasId: string | null; caption: string; overlays: StoryTextOverlay[] }
   | { kind: 'poll'; draft: PollDraft };
 
@@ -125,6 +127,19 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   const [captionFocused, setCaptionFocused] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [progress, setProgress] = useState<UploadProgress | null>(null);
+  /**
+   * A picked video is prepared (checked, compressed, poster captured) the moment it lands
+   * in the editor, not when "publish" is pressed. The creator sees it happen, a video that
+   * cannot be posted says so at once, and by the time they have written a caption the
+   * upload can start immediately.
+   */
+  const [prep, setPrep] = useState<
+    | { status: 'working'; progress: number }
+    | { status: 'ready'; prepared: PreparedStoryVideo }
+    | null
+  >(null);
+  const [prepNote, setPrepNote] = useState<string | null>(null);
+  const prepRun = useRef<AbortController | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadedFullId, setLoadedFullId] = useState<string | null>(null);
 
@@ -171,6 +186,51 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
     onError?.(message);
   };
 
+  const stopPreparing = () => {
+    prepRun.current?.abort();
+    prepRun.current = null;
+    setPrep(null);
+    setPrepNote(null);
+  };
+
+  const startPreparing = (picked: File) => {
+    prepRun.current?.abort();
+    const run = new AbortController();
+    prepRun.current = run;
+    setPrepNote(null);
+    setPrep({ status: 'working', progress: 0 });
+    prepareStoryVideo(picked, {
+      signal: run.signal,
+      onProgress: (fraction) => {
+        if (prepRun.current === run) setPrep({ status: 'working', progress: fraction });
+      },
+    }).then((prepared) => {
+      // A newer pick, or a closed composer, owns the state now.
+      if (prepRun.current !== run) return;
+      setPrep({ status: 'ready', prepared });
+      const mb = (bytes: number) => (bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0);
+      setPrepNote(
+        prepared.outputBytes < prepared.sourceBytes * 0.9
+          ? `${t('storyVideoReady')} · ${mb(prepared.sourceBytes)} MB → ${mb(prepared.outputBytes)} MB`
+          : `${t('storyVideoReady')} · ${mb(prepared.outputBytes)} MB`
+      );
+    }).catch((err) => {
+      if (prepRun.current !== run || run.signal.aborted) return;
+      setPrep(null);
+      reportError(err instanceof StoryUploadError ? err.message : t('errorPostingTourismPhoto'));
+    });
+  };
+
+  // The "ready" line is a confirmation, not a fixture: it steps aside after a few seconds.
+  useEffect(() => {
+    if (!prepNote) return;
+    const id = window.setTimeout(() => setPrepNote(null), 5000);
+    return () => window.clearTimeout(id);
+  }, [prepNote]);
+
+  // Leaving the composer must not leave an encoder running behind it.
+  useEffect(() => () => prepRun.current?.abort(), []);
+
   const reset = () => {
     releaseObjectUrl();
     setMode('start');
@@ -188,6 +248,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
     setConfirmDiscard(false);
     setProgress(null);
     setError(null);
+    stopPreparing();
     idempotencyKey.current = crypto.randomUUID();
   };
 
@@ -241,7 +302,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
 
       if (input.kind === 'video') {
         await publishStoryVideo({
-          file: input.file,
+          prepared: input.prepared,
           description,
           ...coordinates,
           idempotencyKey: idempotencyKey.current,
@@ -306,8 +367,8 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
         reportError(t('storyVideoFormatUnsupported'));
         return;
       }
-      // The camera original, which is compressed before upload — the 30 MB limit is applied
-      // to that result (in publishStoryVideo), not to what was picked.
+      // The camera original, which is compressed before upload — the size limit is applied
+      // to that result (in prepareStoryVideo), not to what was picked.
       if (picked.size > STORY_VIDEO_FORMAT.maxPickBytes) {
         reportError(t('storyVideoTooLarge'));
         return;
@@ -322,7 +383,10 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
       // Words cannot be painted into a video, so a video story carries none.
       setOverlays([]);
       setMode('video');
+      // Straight into the editor, and to work: the video is prepared right here, in view.
+      startPreparing(picked);
     } else {
+      stopPreparing();
       // Text written on a Canvas background moves onto the photo with it.
       setMode('photo');
     }
@@ -418,7 +482,10 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   /* ── publishing ────────────────────────────────────────────────────────────────────────── */
 
   const canPublish = !busy && (
-    mode === 'photo' || mode === 'video'
+    mode === 'video'
+      // A video can be published once it has been prepared — the button says why it waits.
+      ? Boolean(file) && prep?.status === 'ready'
+      : mode === 'photo'
       ? Boolean(file)
       : mode === 'canvas'
         ? hasStoryText(overlays)
@@ -432,7 +499,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
     setError(null);
     if (mode === 'poll') uploadMutation.mutate({ kind: 'poll', draft: pollDraft });
     else if (mode === 'canvas') uploadMutation.mutate({ kind: 'canvas', canvasId, caption, overlays });
-    else if (mode === 'video' && file) uploadMutation.mutate({ kind: 'video', file, caption });
+    else if (mode === 'video' && prep?.status === 'ready') uploadMutation.mutate({ kind: 'video', prepared: prep.prepared, caption });
     else if (mode === 'photo' && file && mediaUrl) uploadMutation.mutate({ kind: 'photo', file, src: mediaUrl, caption, overlays });
   };
 
@@ -461,7 +528,10 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
         width: layout.rootW,
         height: Math.max(0, Math.min(layout.visibleTop + layout.visibleHeight, frameTop + frameH + STORY_BAR_GAP + STORY_BAR_HEIGHT) - editorTop),
       };
-  const percent = progress ? Math.round(progress.progress * 100) : 0;
+  const preparing = mode === 'video' && prep?.status === 'working';
+  const percent = preparing
+    ? Math.round((prep?.status === 'working' ? prep.progress : 0) * 100)
+    : progress ? Math.round(progress.progress * 100) : 0;
   const pollPalette = getSlidePalette(DEFAULT_SLIDE_COLOR);
 
   const pillLabel = busy
@@ -471,7 +541,9 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
         : progress?.phase === 'preparing' ? `${t('storyVideoProcessing')} ${percent}%`
         : `${t('storyVideoUploading')} ${percent}%`
       : t('posting')
-    : t('storyYourStory') || 'A sua história';
+    : preparing
+      ? `${t('storyVideoPreparing')} ${percent}%`
+      : t('storyYourStory') || 'A sua história';
 
   const replaceMediaTool = (
     <label
@@ -719,6 +791,24 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                   </div>
                 )}
 
+                {/* Preparation, in the middle of the frame where it cannot be missed: what is
+                    happening to the video and how far along it is. */}
+                {(preparing || (mode === 'video' && prepNote)) && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    style={{ position: 'absolute', left: 0, right: 0, top: '42%', display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: 5 }}
+                  >
+                    <div
+                      className="ui-liquid ui-liquid--dark"
+                      style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderRadius: 999, color: '#fff', fontSize: 14, fontWeight: 700, maxWidth: '86%' }}
+                    >
+                      {preparing && <Loader2 size={18} className="animate-spin" style={{ flexShrink: 0 }} />}
+                      <span>{preparing ? `${t('storyVideoPreparing')} ${percent}%` : prepNote}</span>
+                    </div>
+                  </div>
+                )}
+
                 {error && (
                   <div className="story-ed-banner ui-liquid ui-liquid--dark" role="alert" aria-live="assertive">
                     <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
@@ -731,7 +821,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
 
                 {/* Video uploads are slow enough on mobile data that a spinner alone reads as a
                     hang; parts land one at a time, so real progress is shown. */}
-                {busy && mode === 'video' && (
+                {(preparing || (busy && mode === 'video')) && (
                   <div className="story-ed-progress" aria-hidden>
                     <span style={{ width: `${Math.max(4, percent)}%` }} />
                   </div>

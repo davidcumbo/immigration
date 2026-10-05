@@ -63,6 +63,12 @@ The compression is a courtesy; the server is the control. Never trust the client
   and enforce in the Worker with a route-level test (see `worker/uploadProfile.test.ts`) —
   before it ships. Raising a ceiling is a product decision: change the client target and
   the server ceiling together, and keep the server's the higher of the two.
+- **Watching must not query the database per video.** Serving bytes verifies an HMAC and
+  reads R2 behind the edge cache; minting playback tokens reads the shared, cached playback
+  facts (`worker/cache/playback.ts`) and applies the per-viewer block check once per batch.
+  A cache entry holds only what is identical for every viewer — never whether THIS viewer
+  may watch — and any failure falls back to the per-viewer database check, never to
+  "allowed". Do not add a per-video query to a feed, token or media path.
 - Supabase Storage buckets carry their own `file_size_limit` and `allowed_mime_types`; a
   new bucket must set both.
 - `npm run security:check` enforces all of the above and runs before every deploy. If it

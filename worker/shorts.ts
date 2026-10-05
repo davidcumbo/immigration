@@ -504,11 +504,21 @@ async function probeFragmentedDuration(
 }
 
 /**
+ * Largest index (`moov`) the probe will read. A 30-minute 30 fps clip with audio needs a
+ * few megabytes; anything claiming far more than this is not a video worth parsing.
+ */
+const MAX_MOOV_BYTES = 24 * 1024 * 1024;
+
+/**
  * Reads the assembled object back out of R2 and parses it. The `moov` box can legally sit
  * at either end of the file (phones and browsers do both), so this probes the head first
  * and then the tail, rather than assuming a faststart layout.
  */
-export async function probeMp4(env: Env, key: string, size: number): Promise<
+export async function probeMp4(
+  env: Env, key: string, size: number,
+  /** Longest video this caller accepts. Defaults to the Shorts hard ceiling. */
+  maxDurationSeconds: number = SHORTS_HARD_LIMITS.MAX_DURATION_SECONDS,
+): Promise<
   { ok: true; media: ProbedMedia } | { ok: false; reason: string }
 > {
   const HEAD = Math.min(size, 512 * 1024);
@@ -525,10 +535,13 @@ export async function probeMp4(env: Env, key: string, size: number): Promise<
   let moovOffset = -1;
   let moovSize = 0;
   let mdatOffset = -1;
-  walkBoxes(headView, 0, headBytes.byteLength, (box, cs, ce) => {
+  walkBoxes(headView, 0, headBytes.byteLength, (box, cs) => {
     if (box.type === 'moov' && moovOffset === -1) {
       moovOffset = cs;
-      moovSize = ce - cs;
+      // The box's OWN size, from its header — not the part of it the head window happens to
+      // hold. The index of a long video runs to megabytes (one entry per frame and per audio
+      // packet), and measuring it by the window is what made such a file parse as truncated.
+      moovSize = box.size - box.headerSize;
     } else if (box.type === 'mdat' && mdatOffset === -1) {
       mdatOffset = cs;
     }
@@ -539,6 +552,15 @@ export async function probeMp4(env: Env, key: string, size: number): Promise<
 
   if (moovOffset >= 0 && moovOffset + moovSize <= headBytes.byteLength) {
     parsed = parseMoov(headView, moovOffset, moovOffset + moovSize);
+  } else if (moovOffset >= 0 && moovSize > 0 && moovSize <= MAX_MOOV_BYTES && moovOffset + moovSize <= size) {
+    // Fast-start, but the index is larger than the head window: read exactly the index.
+    // Bounded, so a header claiming a gigabyte of index cannot make the Worker allocate it.
+    const whole = await env.MEDIA.get(key, { range: { offset: moovOffset, length: moovSize } });
+    if (whole) {
+      const moovBytes = new Uint8Array(await whole.arrayBuffer());
+      const moovView = new DataView(moovBytes.buffer, moovBytes.byteOffset, moovBytes.byteLength);
+      parsed = parseMoov(moovView, 0, moovBytes.byteLength);
+    }
   }
 
   if (!parsed) {
@@ -583,7 +605,7 @@ export async function probeMp4(env: Env, key: string, size: number): Promise<
     if (media.frameRate === null) media.frameRate = fragments.frameRate;
   }
 
-  if (!(media.durationSeconds > 0) || media.durationSeconds > SHORTS_HARD_LIMITS.MAX_DURATION_SECONDS) {
+  if (!(media.durationSeconds > 0) || media.durationSeconds > maxDurationSeconds) {
     return { ok: false, reason: 'duration_out_of_range' };
   }
   return { ok: true, media };
