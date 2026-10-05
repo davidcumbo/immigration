@@ -17,6 +17,7 @@
  */
 
 import { supabase } from './supabase';
+import { ShortCompressionCancelled, prepareVideoForDelivery } from './shortsCompression';
 import {
   MediaUploadError,
   abortResumableUpload,
@@ -36,6 +37,13 @@ export const STORY_VIDEO_FORMAT = Object.freeze({
   preferredAspectRatio: 9 / 16,
   maxDurationSeconds: 30,
   maxSourceBytes: 30 * 1024 * 1024,
+  /**
+   * What may be PICKED, as opposed to uploaded. The clip is compressed on the device before
+   * it is sent, so the 30 MB ceiling applies to the result — applying it to the camera
+   * original is what used to turn away an ordinary 30-second phone video (≈55 MB at 1080p)
+   * before it had the chance to become the ≈8 MB it uploads as.
+   */
+  maxPickBytes: 300 * 1024 * 1024,
   /**
    * Only containers the Worker can actually parse. WebM is excluded on purpose — the server
    * would have to accept a file whose duration it cannot verify, which is the one thing
@@ -102,15 +110,37 @@ export async function publishStoryVideo(options: {
   onProgress?: (progress: UploadProgress) => void;
   signal?: AbortSignal;
 }): Promise<{ storyId: string }> {
-  const { file, description, latitude, longitude, idempotencyKey, onProgress, signal } = options;
+  const { description, latitude, longitude, idempotencyKey, onProgress, signal } = options;
 
   // Local pre-flight, so an over-long clip costs nothing. The Worker re-measures the real
   // bytes and the database checks again — this is only here to save the user's data.
-  const inspected = await inspectStoryVideo(file);
+  const inspected = await inspectStoryVideo(options.file);
   if (inspected.durationSeconds > STORY_VIDEO_FORMAT.maxDurationSeconds + 0.5) {
     throw new MediaUploadError(
       `O vídeo é demasiado longo. Um story pode ter até ${STORY_VIDEO_FORMAT.maxDurationSeconds} segundos.`
     );
+  }
+
+  // Compressed on the device before a byte is sent: 720p, a bitrate mobile data can pull in
+  // real time, index first. It is what makes the upload small and the story start instantly
+  // for whoever opens it. The Worker measures what arrives and refuses anything outside the
+  // delivery profile, so this is never what keeps a heavy file out.
+  onProgress?.({ phase: 'preparing', progress: 0, partsCompleted: 0, partsTotal: 0 });
+  let file: File;
+  try {
+    const prepared = await prepareVideoForDelivery(options.file, {
+      signal,
+      onProgress: (fraction) => onProgress?.({
+        phase: 'preparing', progress: fraction, partsCompleted: 0, partsTotal: 0,
+      }),
+    });
+    file = prepared.file;
+  } catch (error) {
+    if (error instanceof ShortCompressionCancelled) throw new MediaUploadError(STORY_PIPELINE.messages.cancelled);
+    throw error;
+  }
+  if (file.size > STORY_VIDEO_FORMAT.maxSourceBytes) {
+    throw new MediaUploadError(STORY_PIPELINE.messages.tooLarge);
   }
 
   // Captured BEFORE the upload: if this device cannot produce a poster there is no point

@@ -15,6 +15,13 @@ export const SHORTS_FORMAT = Object.freeze({
   recommendedMinSeconds: 15,
   recommendedMaxSeconds: 60,
   maxSourceBytes: 100 * 1024 * 1024,
+  /**
+   * What may be PICKED, as opposed to uploaded. The video is compressed on the device first,
+   * so `maxSourceBytes` (and the server's own limit) apply to the result. A three-minute
+   * 1080p camera clip is ~340 MB as shot and ~45 MB once compressed; refusing it at the
+   * picker would turn away exactly the video this pipeline exists to make uploadable.
+   */
+  maxPickBytes: 400 * 1024 * 1024,
   maxWidth: 1080,
   maxHeight: 1920,
   maxFrameRate: 60,

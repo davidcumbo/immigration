@@ -306,7 +306,9 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
         reportError(t('storyVideoFormatUnsupported'));
         return;
       }
-      if (picked.size > STORY_VIDEO_FORMAT.maxSourceBytes) {
+      // The camera original, which is compressed before upload — the 30 MB limit is applied
+      // to that result (in publishStoryVideo), not to what was picked.
+      if (picked.size > STORY_VIDEO_FORMAT.maxPickBytes) {
         reportError(t('storyVideoTooLarge'));
         return;
       }
@@ -464,7 +466,10 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
 
   const pillLabel = busy
     ? mode === 'video'
-      ? progress?.phase === 'finalizing' ? t('storyVideoProcessing') : `${t('storyVideoUploading')} ${percent}%`
+      ? progress?.phase === 'finalizing' ? t('storyVideoProcessing')
+        // 'preparing' is the on-device compression pass, which has real progress of its own.
+        : progress?.phase === 'preparing' ? `${t('storyVideoProcessing')} ${percent}%`
+        : `${t('storyVideoUploading')} ${percent}%`
       : t('posting')
     : t('storyYourStory') || 'A sua história';
 

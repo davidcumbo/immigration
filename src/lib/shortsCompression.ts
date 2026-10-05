@@ -96,6 +96,18 @@ export function planCompression(source: SourceVideoFacts): CompressionPlan {
   };
 }
 
+/**
+ * The same preparation under the name every OTHER video upload uses — video stories and the
+ * generic upload route. One pipeline, one profile: a clip is the same thing to a phone
+ * whether it was posted as a Short, a story or an attachment.
+ */
+export function prepareVideoForDelivery(
+  file: File,
+  options: { onProgress?: (fraction: number) => void; signal?: AbortSignal } = {},
+): Promise<PreparedShort> {
+  return prepareShortForUpload(file, options);
+}
+
 export class ShortCompressionCancelled extends Error {
   constructor() {
     super('compression cancelled');
