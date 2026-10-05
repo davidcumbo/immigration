@@ -117,3 +117,61 @@ describe('/media edge cache', () => {
     expect(edge.size).toBe(0);
   });
 });
+
+describe('/media and Cloudflare\'s own CDN — a deleted image must stop being served', () => {
+  it('lets the browser keep an image for a year but the CDN for only a day', async () => {
+    const { fetchMedia } = setup();
+    const first = await fetchMedia();
+    expect(first.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
+    expect(first.headers.get('Cloudflare-CDN-Cache-Control')).toBe('public, max-age=86400');
+    // And the same on a response served from the Worker's own edge copy.
+    const hit = await fetchMedia();
+    expect(hit.headers.get('Cloudflare-CDN-Cache-Control')).toBe('public, max-age=86400');
+  });
+
+  const deleteRequest = () => new Request('https://immitrip.com/api/delete', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ key: KEY }),
+  });
+  const stubNetwork = (purge: (url: string, init?: RequestInit) => Promise<Response>) => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/auth/v1/user')) return Response.json({ id: USER_ID });
+      if (url.includes('api.cloudflare.com')) { calls.push({ url, init }); return purge(url, init); }
+      throw new Error(`unexpected ${url}`);
+    }));
+    return calls;
+  };
+
+  it('purges the deleted image from the CDN on every hostname, when a purge token is configured', async () => {
+    const { env, ctx } = setup();
+    const calls = stubNetwork(async () => Response.json({ success: true }));
+    const response = await worker.fetch(deleteRequest(), { ...env, CF_PURGE_TOKEN: 'purge-token', CF_ZONE_ID: 'zone123' }, ctx);
+    expect(response.status).toBe(200);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe('https://api.cloudflare.com/client/v4/zones/zone123/purge_cache');
+    const files = JSON.parse(String(calls[0].init?.body)).files as string[];
+    expect(files).toContain(`https://immitrip.com/media/${KEY}`);
+    expect(files).toContain(`https://www.immitrip.com/media/${KEY}`);
+    expect(files.every((url) => url.endsWith(`/media/${KEY}`))).toBe(true);
+  });
+
+  it('still deletes when no purge token is configured — the CDN copy ages out in a day', async () => {
+    const { env, ctx, remove } = setup();
+    const calls = stubNetwork(async () => Response.json({ success: true }));
+    const response = await worker.fetch(deleteRequest(), env, ctx);
+    expect(response.status).toBe(200);
+    expect(remove).toHaveBeenCalledWith(KEY);
+    expect(calls).toEqual([]);
+  });
+
+  it('never fails the delete because the purge failed', async () => {
+    const { env, ctx, remove } = setup();
+    stubNetwork(async () => { throw new TypeError('cloudflare unreachable'); });
+    const response = await worker.fetch(deleteRequest(), { ...env, CF_PURGE_TOKEN: 'purge-token', CF_ZONE_ID: 'zone123' }, ctx);
+    expect(response.status).toBe(200);
+    expect(remove).toHaveBeenCalledWith(KEY);
+  });
+});
