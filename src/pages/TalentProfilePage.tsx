@@ -167,6 +167,7 @@ export function TalentProfilePage() {
                 {t('tpCreate')}
               </button>
               <p className="max-w-sm text-center text-xs text-muted-foreground">{t('tpCreatePrefillNote')}</p>
+              <p className="max-w-sm text-center text-xs text-muted-foreground">{t('tpCreateDiscoverableNote')}</p>
               {createError && <p role="alert" className="text-sm font-semibold">{createError}</p>}
             </div>
           )}
@@ -435,7 +436,7 @@ function sectionSummary(section: EditorSection, profile: TalentProfile, t: (key:
     case 'mobility': return (profile.target_country_codes ?? []).length ? count(profile.target_country_codes!.length) : t('tpOptional');
     case 'additional': return t('tpOptional');
     case 'design': return t(`tpTemplate_${profile.template_id ?? 'classic_sidebar'}`);
-    case 'privacy': return t(`tpVisibility_${profile.visibility ?? 'recruiters'}`);
+    case 'privacy': return `${t(`tpVisibility_${profile.visibility ?? 'recruiters'}`)}${profile.discoverable && profile.visibility !== 'private' ? ` · ${t('tpDiscoverableShort')}` : ''}`;
   }
 }
 
@@ -522,6 +523,19 @@ function PrivacySection({ profile, patch, onDelete }: { profile: TalentProfile; 
           );
         })}
       </fieldset>
+      <div className="flex items-start justify-between gap-3 rounded-2xl border border-border p-3">
+        <span className="min-w-0">
+          <span className="block text-sm font-bold">{t('tpDiscoverable')}</span>
+          <span className="block text-xs text-muted-foreground">
+            {profile.visibility === 'private' ? t('tpDiscoverablePrivate') : t('tpDiscoverableDesc')}
+          </span>
+        </span>
+        <button type="button" role="switch" aria-checked={Boolean(profile.discoverable) && profile.visibility !== 'private'} aria-label={t('tpDiscoverable')}
+          disabled={profile.visibility === 'private'} onClick={() => patch({ discoverable: !profile.discoverable })}
+          className="tp-choice tp-choice--sm shrink-0">
+          {profile.discoverable && profile.visibility !== 'private' ? t('tpOn') : t('tpOff')}
+        </button>
+      </div>
       {profile.visibility === 'public' && link && (
         <div className="flex flex-col gap-2 rounded-2xl border border-border p-3">
           <p className="text-sm font-semibold">{t('tpPublicLink')}</p>

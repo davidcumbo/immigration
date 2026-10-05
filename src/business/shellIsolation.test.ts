@@ -139,7 +139,11 @@ const RESPONSES: Record<string, unknown> = {
   business_my_pages: [],
 };
 
-const HEADINGS: Record<string, string> = { '/': 'Escola Lisboa', '/members': 'Team', '/organization': 'Organization', '/talent': 'HIMMIH Talent' };
+// Talent's flag is off here, so Jobs and Talents (and the old /talent address, which now lands on
+// Jobs) all show the product's "coming soon" page.
+const HEADINGS: Record<string, string> = {
+  '/': 'Escola Lisboa', '/members': 'Team', '/organization': 'Organization', '/jobs': 'HIMMIH Talent', '/talents': 'HIMMIH Talent', '/talent': 'HIMMIH Talent',
+};
 let root: Root | null = null;
 let container: HTMLDivElement | null = null;
 const requested: string[] = [];
@@ -180,7 +184,8 @@ describe.each(Object.keys(HEADINGS))('direct load of business.immitrip.com%s', (
     // Same-origin Business API only: never Supabase, never the Ads or social API.
     expect(requested.every((url) => url.startsWith('/api/biz/'))).toBe(true);
     const hrefs = [...container!.querySelectorAll('a[href]')].map((a) => a.getAttribute('href') ?? '');
-    for (const social of ['/feed', '/stories', '/jobs', '/messages', '/profile', '/campaigns']) {
+    // (/jobs is Business's own Jobs area on this host, so it is not in this list.)
+    for (const social of ['/feed', '/stories', '/saved', '/messages', '/profile', '/campaigns']) {
       expect(hrefs.some((href) => href === social || href.startsWith(`${social}/`)), social).toBe(false);
     }
     // Staff administration is not offered to a member.

@@ -8,7 +8,7 @@ import type { OrganizationDetail } from '../types';
 import { useBusinessT } from '../i18n';
 
 const PRODUCTS = [
-  { key: 'talent', flag: 'business.talent.enabled', icon: Briefcase, to: '/talent' },
+  { key: 'talent', flag: 'business.talent.enabled', icon: Briefcase, to: '/jobs' },
   { key: 'partners', flag: 'business.partners.enabled', icon: Handshake, to: '/partners' },
   { key: 'ads', flag: 'business.adsIntegration.enabled', icon: Megaphone, to: '/ads' },
 ] as const;

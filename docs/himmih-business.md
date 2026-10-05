@@ -139,6 +139,21 @@ Migration `20261005200000_himmih_business_ads_partners.sql` (flags `business.ads
   `partner-offers/<org>/`. Member-facing listing of offers is the next step.
 - Tests: `supabase/tests/business_ads_partners_authorization.sql`, `worker/business/business.test.ts`.
 
+## 4d. Jobs and Talents
+
+The Talent product has two areas in Business: **Jobs** (`/jobs`, formerly `/talent`, which
+redirects) — openings, applicants, pipeline — and **Talents** (`/talents`) — members' Professional
+Profiles. Migration `20261005210000_himmih_business_talent_discovery.sql`:
+
+- `talent_profiles.discoverable`: consent to appear in Talents. New profiles start ON (the editor
+  says so at creation, switch in Privacy); the profiles created before it were set OFF. Never while
+  private. Changes are recorded (`DISCOVERY_CHANGED`).
+- `business_talent_search` / `business_talent_view_profile`: VERIFIED organizations with a Talent
+  read role only; the 'member' audience (public contacts only, never references); each profile
+  opened is recorded once a day per organization (`talent_profile_views`); Worker rate class
+  `talent_search`.
+- Tests: `supabase/tests/business_talents_authorization.sql`.
+
 ## 5. Production steps — each needs explicit approval
 
 1. Apply, in order: `20261004200000_himmih_business_core.sql` (no existing table is altered

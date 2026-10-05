@@ -120,6 +120,8 @@ export const SERVER_MESSAGES: readonly string[] = [
   'this partnership is already reviewed; contact HIMMIH to change it',
   'upload the image again',
   'verify your organization before applying to HIMMIH Partners',
+  // ── Talents (20261005210000_himmih_business_talent_discovery.sql) ──
+  'verify your organization to search for talent',
   // ── Worker (worker/business/api.ts) ──
   'Choose a JPEG, PNG or WebP image of 5 MB or less.',
   'Expected JSON.',

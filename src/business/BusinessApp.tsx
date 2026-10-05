@@ -23,12 +23,21 @@ const TalentHome = lazy(() => import('./talent/TalentHome').then((m) => ({ defau
 const JobEditor = lazy(() => import('./talent/JobEditor').then((m) => ({ default: m.JobEditor })));
 const JobPipeline = lazy(() => import('./talent/JobPipeline').then((m) => ({ default: m.JobPipeline })));
 const ApplicationView = lazy(() => import('./talent/ApplicationView').then((m) => ({ default: m.ApplicationView })));
+const TalentsSearch = lazy(() => import('./talents/TalentsSearch').then((m) => ({ default: m.TalentsSearch })));
+const TalentProfileView = lazy(() => import('./talents/TalentProfileView').then((m) => ({ default: m.TalentProfileView })));
 const PartnersHome = lazy(() => import('./partners/PartnersHome').then((m) => ({ default: m.PartnersHome })));
 const OfferEditor = lazy(() => import('./partners/OfferEditor').then((m) => ({ default: m.OfferEditor })));
 const AdsHome = lazy(() => import('./adsProduct/AdsHome').then((m) => ({ default: m.AdsHome })));
 
 function Page({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Spinner />}>{children}</Suspense>;
+}
+
+function LegacyTalentRedirect() {
+  const { pathname } = useLocation();
+  const rest = pathname.replace(/^\/talent\/?/, '');
+  const target = rest.startsWith('jobs/') ? `/${rest}` : rest.startsWith('applications/') ? `/jobs/${rest}` : '/jobs';
+  return <Navigate to={target} replace />;
 }
 
 function BusinessRoutes() {
@@ -75,11 +84,15 @@ function BusinessRoutes() {
         <Route path="/organization" element={withOrg(<Page><OrganizationSettings /></Page>)} />
         <Route path="/verification" element={withOrg(allowed(can('verification.manage'), <Page><Verification /></Page>))} />
         <Route path="/activity" element={withOrg(allowed(can('audit.read'), <Page><Activity /></Page>))} />
-        <Route path="/talent" element={talent(<TalentHome />)} />
-        <Route path="/talent/jobs/new" element={talent(<JobEditor />, can('talent.manage'))} />
-        <Route path="/talent/jobs/:id" element={talent(<JobPipeline />)} />
-        <Route path="/talent/jobs/:id/edit" element={talent(<JobEditor />, can('talent.manage'))} />
-        <Route path="/talent/applications/:id" element={talent(<ApplicationView />)} />
+        <Route path="/jobs" element={talent(<TalentHome />)} />
+        <Route path="/jobs/new" element={talent(<JobEditor />, can('talent.manage'))} />
+        <Route path="/jobs/:id" element={talent(<JobPipeline />)} />
+        <Route path="/jobs/:id/edit" element={talent(<JobEditor />, can('talent.manage'))} />
+        <Route path="/jobs/applications/:id" element={talent(<ApplicationView />)} />
+        <Route path="/talents" element={talent(<TalentsSearch />)} />
+        <Route path="/talents/:id" element={talent(<TalentProfileView />)} />
+        {/* The jobs area was "Talent" (/talent/…) before Talents existed: old links still land. */}
+        <Route path="/talent/*" element={<LegacyTalentRedirect />} />
         <Route path="/partners" element={partners(<PartnersHome />)} />
         <Route path="/partners/offers/new" element={partners(<OfferEditor />, 'partners.manage')} />
         <Route path="/partners/offers/:id" element={partners(<OfferEditor />, 'partners.manage')} />

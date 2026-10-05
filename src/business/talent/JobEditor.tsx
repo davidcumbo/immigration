@@ -71,7 +71,7 @@ export function JobEditor() {
         p_visa_sponsorship: form.visa_sponsorship, p_relocation_support: form.relocation_support,
         p_closes_at: form.closes_at ? new Date(`${form.closes_at}T23:59:59`).toISOString() : null,
       });
-      navigate(`/talent/jobs/${saved.id}`, { replace: true });
+      navigate(`/jobs/${saved.id}`, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.generic'));
     } finally {

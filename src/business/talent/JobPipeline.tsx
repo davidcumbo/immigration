@@ -47,7 +47,7 @@ export function JobPipeline() {
 
   return (
     <div className="flex flex-col gap-5" data-testid="business-talent-job">
-      <PageHeader eyebrow={<Link to="/talent" className="hover:underline">{t('talent.title')}</Link>} title={job.data.title}
+      <PageHeader eyebrow={<Link to="/jobs" className="hover:underline">{t('nav.jobs')}</Link>} title={job.data.title}
         description={<span className="flex flex-wrap items-center gap-2">
           <span>{[job.data.city, countryName(job.data.country_code)].filter(Boolean).join(', ')} · {t(`talent.workplace.${job.data.workplace}`)}</span>
           <JobStatusBadge status={job.data.status} />
@@ -55,7 +55,7 @@ export function JobPipeline() {
         actions={manage && (
           <>
             {job.data.status === 'OPEN' && <PromoteWithAds jobId={job.data.id} />}
-            {job.data.status !== 'CLOSED' && <Link to={`/talent/jobs/${job.data.id}/edit`} className="biz-btn"><Pencil className="h-4 w-4" aria-hidden="true" />{t('talent.edit')}</Link>}
+            {job.data.status !== 'CLOSED' && <Link to={`/jobs/${job.data.id}/edit`} className="biz-btn"><Pencil className="h-4 w-4" aria-hidden="true" />{t('talent.edit')}</Link>}
             {NEXT_STATUS[job.data.status].map((next) => (
               <button key={next} type="button" className={next === 'OPEN' ? 'biz-btn-primary' : 'biz-btn'} disabled={busy}
                 onClick={() => { if (next !== 'CLOSED' || window.confirm(t('talent.closeConfirm'))) void setStatus(next); }}>
@@ -78,7 +78,7 @@ export function JobPipeline() {
           <ul className="divide-y divide-biz-border">
             {shown.map((row) => (
               <li key={row.id}>
-                <Link to={`/talent/applications/${row.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-biz-hover">
+                <Link to={`/jobs/applications/${row.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-biz-hover">
                   <span className="flex min-w-0 items-center gap-3">
                     <Avatar name={row.candidate.full_name} url={row.candidate.avatar_url} size={36} />
                     <span className="min-w-0">

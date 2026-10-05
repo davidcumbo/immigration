@@ -55,7 +55,7 @@ export interface BusinessDeps {
 const RPC_TIMEOUT_MS = 10_000;
 const MAX_RPC_BODY_BYTES = 16 * 1024;
 
-type RateClass = "read" | "write" | "create" | "sensitive" | "invite" | "admin" | "talent_write" | "cv" | "partner_write" | "upload";
+type RateClass = "read" | "write" | "create" | "sensitive" | "invite" | "admin" | "talent_write" | "cv" | "partner_write" | "upload" | "talent_search";
 
 /** [max, windowSeconds] per user per class. */
 export const BUSINESS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchange_ip", readonly [number, number]> = {
@@ -69,6 +69,8 @@ export const BUSINESS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchang
   cv: [120, 3600],
   partner_write: [120, 3600],
   upload: [30, 3600],
+  // Talents search and profile views: generous for real recruiting, a ceiling against harvesting.
+  talent_search: [300, 3600],
   sso_start: [20, 600],
   sso_exchange_ip: [30, 600],
 };
@@ -98,6 +100,8 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_talent_list_applications: "read",
   business_talent_get_application: "read",
   business_talent_application_profile: "read",
+  business_talent_search: "talent_search",
+  business_talent_view_profile: "talent_search",
   business_talent_save_job: "talent_write",
   business_talent_set_job_status: "talent_write",
   business_talent_move_application: "write",

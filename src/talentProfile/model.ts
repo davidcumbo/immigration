@@ -61,6 +61,8 @@ export interface TalentProfile {
   id?: string;
   status?: 'draft' | 'active' | 'hidden';
   visibility?: 'private' | 'recruiters' | 'public';
+  /** Appears in HIMMIH Business Talents (verified companies). Never while private. */
+  discoverable?: boolean;
   version?: number;
   updated_at?: string;
   full_name?: string | null;
@@ -109,7 +111,7 @@ export type ListSection = typeof LIST_SECTIONS[number];
 
 export function emptyProfile(): TalentProfile {
   return {
-    status: 'active', visibility: 'recruiters', photo_source: 'none',
+    status: 'active', visibility: 'recruiters', discoverable: true, photo_source: 'none',
     phone_visibility: 'hidden', email_visibility: 'hidden', address_visibility: 'hidden', references_visibility: 'hidden',
     target_country_codes: [], work_authorization_country_codes: [], references_on_request: false,
     template_id: 'classic_sidebar', accent: 'blue', photo_shape: 'circle', hidden_sections: ['interests'],
