@@ -145,7 +145,7 @@ export const SERVER_MESSAGES: readonly string[] = [
   'enter the company registration number',
   'enter the website of the organization',
   'choose a whole number from 1 to 50',
-  // Job: international mobility and requirements (20261005280000).
+  // Job: international mobility and requirements (20261005300000).
   'check the international mobility and requirements',
   'choose at most 60 countries of origin',
   'the minimum experience must be 0 to 40 years',

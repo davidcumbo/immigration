@@ -172,7 +172,7 @@ Profiles. Migration `20261005210000_himmih_business_talent_discovery.sql`:
 
 ## 4f. Job: international mobility and requirements
 
-Migration `20261005280000_himmih_business_talent_job_requirements.sql`. Optional job fields:
+Migration `20261005300000_himmih_business_talent_job_requirements.sql`. Optional job fields:
 foreign candidates accepted (yes/no), accepted countries of origin (empty = any), minimum
 experience (0–40 years), minimum education, up to 5 languages with level, up to 8 main skills.
 Salary (min, max, currency, period), visa support and relocation already existed; benefits such

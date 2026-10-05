@@ -84,7 +84,7 @@ select set_config('test.J1', (public.business_talent_save_job(pg_temp.id('OA'), 
   'FULL_TIME', 'HYBRID', 'PT', 'Lisboa', 2500, 3500, 'EUR', 'MONTH', true, true) ->> 'id'), false);
 select set_config('test.J2', (public.business_talent_save_job(pg_temp.id('OA'), null, 'Designer', repeat('Design calm interfaces with us. ', 3),
   'PART_TIME', 'REMOTE', 'PT') ->> 'id'), false);
--- International mobility and requirements (20261005280000).
+-- International mobility and requirements (20261005300000).
 select public.business_talent_save_job(pg_temp.id('OA'), pg_temp.id('J1'), 'Software Engineer', repeat('Build reliable software with us. ', 3),
   'FULL_TIME', 'HYBRID', 'PT', 'Lisboa', 2500, 3500, 'EUR', 'MONTH', true, true, null,
   '{"accepts_foreign_candidates": true, "origin_country_codes": ["AO", "BR", "AO"], "min_experience_years": 3, "min_education": "BACHELOR",
