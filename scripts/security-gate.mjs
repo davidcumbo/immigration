@@ -440,6 +440,28 @@ for (const relative of sourceFiles) {
 requireText('src/lib/userCache.ts', ["RETIRED_SECRET_KEYS = ['GEMINI_API_KEY']", 'forgetRetiredSecrets();']);
 requireText('src/lib/AuthContext.tsx', ['forgetRetiredSecrets();']);
 
+// ---------------------------------------------------------------------------
+// The request log: one payload-free line per API request.
+//
+// Cloudflare's automatic invocation logs stay OFF because a URL on this platform can carry a
+// signed token (playback, private media) or a search term. The explicit line that replaces
+// them must therefore never see the query string, a header other than Cloudflare's ray id, a
+// body, or the raw path — only the bounded route label.
+// ---------------------------------------------------------------------------
+requireText('wrangler.worker.jsonc', ['"invocation_logs": false']);
+requireText('worker/index.ts', ['observeRequest(request, () => handlers.fetch(request, env, ctx))']);
+requireText('worker/requestLog.ts', ['route: routeLabel(input.pathname)', 'KNOWN_METHODS.has(input.method)']);
+{
+  const text = fs.readFileSync(path.join(ROOT, 'worker/requestLog.ts'), 'utf8');
+  if (/\.search\b|searchParams|\.href\b|\.text\(\)|\.json\(\)|\.formData\(\)|Authorization|CF-Connecting-IP/i.test(text)) {
+    fail('worker/requestLog.ts: the request log must not read a query string, a body, credentials or an IP address');
+  }
+  const headerReads = text.match(/headers\.get\([^)]*\)/g) ?? [];
+  if (headerReads.length !== 1 || headerReads[0] !== 'headers.get("cf-ray")') {
+    fail('worker/requestLog.ts: the only request header the log may read is cf-ray');
+  }
+}
+
 if (failures.length) {
   console.error('Security gate failed:');
   for (const failure of failures) console.error(`  - ${failure}`);
