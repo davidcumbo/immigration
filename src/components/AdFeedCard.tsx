@@ -156,7 +156,8 @@ export function AdFeedCard({ ad, session, className }: AdFeedCardProps) {
             advertiser's call to action. Spans, so no paragraph margin skews the centre line. */}
         <div className="flex items-center gap-3 border-t border-border px-[14px] py-3">
           <div className="min-w-0 flex-1">
-            <span className="ui-row-title line-clamp-2 block">{unit.headline}</span>
+            {/* No `block` beside line-clamp: its display wins and the clamp is lost. */}
+            <span className="ui-row-title line-clamp-2">{unit.headline}</span>
             <span className="ui-row-desc block truncate">{unit.destinationHost}</span>
           </div>
           <span className="ui-pill ui-pill--primary ui-pill--keep-label shrink-0 !font-bold !text-black">

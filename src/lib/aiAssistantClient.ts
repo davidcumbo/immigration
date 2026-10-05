@@ -34,7 +34,11 @@ export interface AssistantTurnIds {
 }
 
 export interface AssistantTurnResult extends AssistantTurnIds {
-  /** '' when the model completed with nothing visible — the caller may retry the turn. */
+  /**
+   * The answer as the server stored it — the caller shows this, not its own concatenation of
+   * the deltas, which can differ (see the 'done' event). '' when the model completed with
+   * nothing visible — the caller may retry the turn.
+   */
   text: string;
 }
 
@@ -182,7 +186,7 @@ export async function streamAssistantTurn(options: AssistantTurnOptions): Promis
         language: options.language,
         ...(options.interview ? { role: options.interview.role, mode: options.interview.mode } : {}),
         ...(options.documentId ? { documentId: options.documentId } : {}),
-        // The model has no notion of "today"; the server appends this to the message it sees.
+        // The model has no notion of "today"; the server writes it into the prompt's state section.
         clientDateTime: new Date().toISOString(),
         clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       }),
@@ -223,7 +227,9 @@ export async function streamAssistantTurn(options: AssistantTurnOptions): Promis
         } else if (event.type === 'done') {
           if (event.usage) options.onUsage?.(event.usage as AiUsageStatus);
           if (!ids) throw new Error(UNAVAILABLE_MESSAGE);
-          return { ...ids, text };
+          // The server's final text wins when it sends one: it cut an answer that ran out of
+          // room back to its last complete sentence, or removed context the model echoed.
+          return { ...ids, text: typeof event.text === 'string' ? event.text : text };
         } else if (event.type === 'error') {
           if (event.code === 'empty' && ids) return { ...ids, text: '' };
           throw new Error(typeof event.message === 'string' && event.message ? event.message : UNAVAILABLE_MESSAGE);

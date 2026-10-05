@@ -57,6 +57,13 @@
     { "binding": "SEARCH_INDEX", "bucket_name": "immigration-search-index" }
   ],
 
+  // Cloudflare Images. Used for exactly one thing: re-encoding an uploaded image that
+  // arrived outside the upload profile (worker/imageProfile.ts) — a stale client's raw
+  // camera photo, a HEIC, or anything sent to get around the browser's own compression.
+  // An image the browser already compressed never touches it. If this binding is ever
+  // removed, out-of-profile images are REFUSED rather than stored: it fails closed.
+  "images": { "binding": "IMAGES" },
+
   // Cloudflare AI Search instance binding — the semantic/hybrid retrieval tier.
   //
   // Instance `immigration-search-final` (created 2026-09-12 via `wrangler ai-search create`,

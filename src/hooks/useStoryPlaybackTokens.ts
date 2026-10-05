@@ -36,10 +36,11 @@ export function useStoryPlaybackTokens(stories: StoryMediaFields[]) {
     queryKey: ['turismo-story-playback-tokens', videoIds.join(',')],
     queryFn: () => fetchStoryPlaybackTokens(videoIds),
     enabled: videoIds.length > 0,
-    // Tokens live 10 minutes server-side. Going stale at 7 leaves margin for clock skew and
-    // for the seconds between a mint and the <video> actually asking for bytes.
-    staleTime: 7 * 60 * 1000,
-    gcTime: 10 * 60 * 1000,
+    // Tokens live 90 minutes server-side. Going stale at 45 means a token in use always has
+    // at least 45 minutes left — more than the longest story (30 minutes) — so a video never
+    // runs out of authorization part-way through.
+    staleTime: 45 * 60 * 1000,
+    gcTime: 60 * 60 * 1000,
   });
 
   const retried = useRef<Set<string>>(new Set());

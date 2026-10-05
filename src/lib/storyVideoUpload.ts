@@ -5,7 +5,7 @@
  * `/api/stories/*` with a story's own limits and wording. What differs from Shorts is not
  * the mechanics but the shape of the thing being published:
  *
- *  - 30 seconds and 30 MB, not 15 minutes and 100 MB.
+ *  - Its own limits (STORY_VIDEO_FORMAT): megabytes are what count, minutes follow.
  *  - No business page. Any signed-in user can post one.
  *  - The poster is REQUIRED, not best-effort. `turismo_posts.media_url` is NOT NULL and the
  *    poster is what fills it, which is exactly what lets the coverflow strip, the feed card
@@ -17,6 +17,7 @@
  */
 
 import { supabase } from './supabase';
+import { ShortCompressionCancelled, prepareVideoForDelivery } from './shortsCompression';
 import {
   MediaUploadError,
   abortResumableUpload,
@@ -34,8 +35,20 @@ export { MediaUploadError as StoryUploadError };
 export const STORY_VIDEO_FORMAT = Object.freeze({
   /** Stories are read on a phone-shaped screen, so they are framed 9:16 like the photos. */
   preferredAspectRatio: 9 / 16,
-  maxDurationSeconds: 30,
-  maxSourceBytes: 30 * 1024 * 1024,
+  /**
+   * THE SIZE IS THE LIMIT THAT MATTERS. A story may run up to thirty minutes, but what the
+   * platform stores and what a viewer on mobile data has to pull is megabytes — so the clip
+   * is compressed on the device to fit `maxSourceBytes`, giving up resolution as it gets
+   * longer (720p for a few minutes, 360p near the half-hour). Only a video too long to fit
+   * at any acceptable quality is turned away.
+   */
+  maxDurationSeconds: 30 * 60,
+  maxSourceBytes: 50 * 1024 * 1024,
+  /**
+   * What may be PICKED, as opposed to uploaded: the camera original, before compression.
+   * Half an hour of 1080p phone video is a couple of gigabytes as shot.
+   */
+  maxPickBytes: 3 * 1024 * 1024 * 1024,
   /**
    * Only containers the Worker can actually parse. WebM is excluded on purpose — the server
    * would have to accept a file whose duration it cannot verify, which is the one thing
@@ -67,7 +80,7 @@ const STORY_PIPELINE: ResumableUploadPipeline = {
   messages: {
     needSession: 'Precisas de iniciar sessão para publicar um story.',
     badFormat: 'Formato não suportado. Envia um vídeo MP4.',
-    tooLarge: 'O vídeo excede o tamanho máximo permitido (30 MB).',
+    tooLarge: `O vídeo excede o tamanho máximo permitido (${Math.round(STORY_VIDEO_FORMAT.maxSourceBytes / 1024 / 1024)} MB).`,
     initFailed: 'Não foi possível iniciar o envio.',
     partFailed: 'Falha ao enviar parte do vídeo.',
     networkFailed: 'Falha de rede ao enviar o vídeo.',
@@ -86,15 +99,104 @@ export function inspectStoryVideo(file: File) {
   return inspectVideoFileShared(file, STORY_PIPELINE.messages.unreadableVideo);
 }
 
+/** A video story ready to upload: compressed, measured, and with its poster frame. */
+export interface PreparedStoryVideo {
+  file: File;
+  poster: Blob;
+  sourceBytes: number;
+  outputBytes: number;
+  /** Why the device could not re-encode it, when it could not (technical, for diagnosis). */
+  notCompressed?: string;
+}
+
+const megabytes = (bytes: number) => Math.max(1, Math.round(bytes / 1024 / 1024));
+
 /**
- * Publishes a video story end to end: upload -> poster -> publish.
+ * Everything that happens to a picked video BEFORE it is uploaded, in one step the composer
+ * runs the moment a file is chosen — so the creator watches it happen in the editor instead
+ * of pressing "publish" and wondering whether anything is going on.
+ *
+ * In order: the duration check (cheap, and fails in a second); compression to the size
+ * budget (the slow part, with real progress); the size check on the RESULT; the poster.
+ * Every refusal here is a specific sentence, because each one is something the creator can
+ * act on — shorten it, or try another device.
+ *
+ * None of this is a security control. The Worker measures the uploaded bytes again.
+ */
+export async function prepareStoryVideo(
+  source: File,
+  options: { onProgress?: (fraction: number) => void; signal?: AbortSignal } = {},
+): Promise<PreparedStoryVideo> {
+  const { onProgress, signal } = options;
+  const limitMb = megabytes(STORY_VIDEO_FORMAT.maxSourceBytes);
+
+  const inspected = await inspectStoryVideo(source);
+  if (inspected.durationSeconds > STORY_VIDEO_FORMAT.maxDurationSeconds + 0.5) {
+    throw new MediaUploadError(
+      `O vídeo é demasiado longo. Um story pode ter até ${Math.round(STORY_VIDEO_FORMAT.maxDurationSeconds / 60)} minutos.`
+    );
+  }
+
+  let prepared;
+  try {
+    prepared = await prepareVideoForDelivery(source, {
+      signal, onProgress, maxBytes: STORY_VIDEO_FORMAT.maxSourceBytes,
+    });
+  } catch (error) {
+    if (error instanceof ShortCompressionCancelled) throw new MediaUploadError(STORY_PIPELINE.messages.cancelled);
+    throw error;
+  }
+
+  if (prepared.exceedsBudget) {
+    throw new MediaUploadError(
+      `Este vídeo é demasiado longo para caber em ${limitMb} MB com qualidade aceitável. Envia um vídeo mais curto.`
+    );
+  }
+  if (prepared.file.size > STORY_VIDEO_FORMAT.maxSourceBytes) {
+    // Say WHY it is still too big. "Exceeds 30 MB" about a 20-second clip told the creator
+    // nothing, when the real story was that this device had not been able to compress it.
+    throw new MediaUploadError(
+      prepared.notCompressed
+        ? `Este dispositivo não conseguiu comprimir o vídeo (${megabytes(prepared.file.size)} MB; o máximo é ${limitMb} MB). Atualiza o navegador ou envia um vídeo mais curto. [${prepared.notCompressed}]`
+        : STORY_PIPELINE.messages.tooLarge
+    );
+  }
+
+  // From the compressed file first (it is what will be played); the original is the
+  // fallback, since some decoders paint a frame from one and not the other.
+  const posterOptions = {
+    captureAtSeconds: STORY_UPLOAD_TUNING.posterCaptureAtSeconds,
+    quality: STORY_UPLOAD_TUNING.posterQuality,
+    maxBytes: STORY_UPLOAD_TUNING.maxPosterBytes,
+  };
+  const poster = (await capturePosterFrame(prepared.file, posterOptions))
+    ?? (await capturePosterFrame(source, posterOptions));
+  if (!poster) {
+    throw new MediaUploadError('Não foi possível preparar a pré-visualização deste vídeo.');
+  }
+
+  return {
+    file: prepared.file,
+    poster,
+    sourceBytes: prepared.sourceBytes,
+    outputBytes: prepared.outputBytes,
+    notCompressed: prepared.notCompressed,
+  };
+}
+
+/**
+ * Publishes a video story end to end: (prepare ->) upload -> poster -> publish.
  *
  * Ordered so the story only ever becomes visible once everything it needs exists. A failure
  * anywhere before `publish` leaves a draft row nobody can see, which ages out on its own
  * 48h expiry and whose R2 objects are collected by the `stories/` lifecycle rule.
+ *
+ * The composer hands over a video it has ALREADY prepared, so pressing publish goes straight
+ * to uploading. Passing a raw `file` instead still works and prepares it first.
  */
 export async function publishStoryVideo(options: {
-  file: File;
+  file?: File;
+  prepared?: PreparedStoryVideo;
   description: string;
   latitude?: number | null;
   longitude?: number | null;
@@ -102,37 +204,29 @@ export async function publishStoryVideo(options: {
   onProgress?: (progress: UploadProgress) => void;
   signal?: AbortSignal;
 }): Promise<{ storyId: string }> {
-  const { file, description, latitude, longitude, idempotencyKey, onProgress, signal } = options;
+  const { description, latitude, longitude, idempotencyKey, onProgress, signal } = options;
 
-  // Local pre-flight, so an over-long clip costs nothing. The Worker re-measures the real
-  // bytes and the database checks again — this is only here to save the user's data.
-  const inspected = await inspectStoryVideo(file);
-  if (inspected.durationSeconds > STORY_VIDEO_FORMAT.maxDurationSeconds + 0.5) {
-    throw new MediaUploadError(
-      `O vídeo é demasiado longo. Um story pode ter até ${STORY_VIDEO_FORMAT.maxDurationSeconds} segundos.`
-    );
-  }
-
-  // Captured BEFORE the upload: if this device cannot produce a poster there is no point
-  // spending the user's data on an upload that could not be published anyway.
-  const poster = await capturePosterFrame(file, {
-    captureAtSeconds: STORY_UPLOAD_TUNING.posterCaptureAtSeconds,
-    quality: STORY_UPLOAD_TUNING.posterQuality,
-    maxBytes: STORY_UPLOAD_TUNING.maxPosterBytes,
-  });
-  if (!poster) {
-    throw new MediaUploadError('Não foi possível preparar a pré-visualização deste vídeo.');
+  let prepared = options.prepared;
+  if (!prepared) {
+    if (!options.file) throw new MediaUploadError(STORY_PIPELINE.messages.unreadableVideo);
+    onProgress?.({ phase: 'preparing', progress: 0, partsCompleted: 0, partsTotal: 0 });
+    prepared = await prepareStoryVideo(options.file, {
+      signal,
+      onProgress: (fraction) => onProgress?.({
+        phase: 'preparing', progress: fraction, partsCompleted: 0, partsTotal: 0,
+      }),
+    });
   }
 
   const uploaded = await runResumableUpload({
     pipeline: STORY_PIPELINE,
-    file,
+    file: prepared.file,
     idempotencyKey,
     onProgress,
     signal,
   });
 
-  const posterUpload = await uploadPosterFrame(STORY_PIPELINE, 'story_id', uploaded.resourceId, poster);
+  const posterUpload = await uploadPosterFrame(STORY_PIPELINE, 'story_id', uploaded.resourceId, prepared.poster);
   if (!posterUpload.ok) {
     // The server's own reason, when it gave one. This step is where publishing actually
     // failed in production and the generic message told nobody anything.

@@ -38,7 +38,7 @@ const DELIVERY_FLAGS = new Set(['ads.feed', 'ads.shorts', 'ads.stories', 'ads.ex
  * stay locked: switching on a placement that cannot draw an ad would book and bill a slot nobody sees.
  * Each one is added here in the release that ships its surface, after it was verified in production.
  */
-const SHIPPED_DELIVERY_FLAGS = new Set(['ads.feed', 'ads.stories']);
+const SHIPPED_DELIVERY_FLAGS = new Set(['ads.feed', 'ads.stories', 'ads.explore', 'ads.search', 'ads.panfilo']);
 const FLAG_PLACEMENT: Record<string, string> = {
   'ads.feed': 'FEED', 'ads.shorts': 'SHORTS', 'ads.stories': 'STORIES', 'ads.explore': 'EXPLORE', 'ads.search': 'SEARCH', 'ads.panfilo': 'PANFILO_SPONSORED',
 };

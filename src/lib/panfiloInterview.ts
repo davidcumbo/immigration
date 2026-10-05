@@ -8,8 +8,12 @@ import { formatBrainSection, selectBrainInstructions, type BrainInstruction } fr
  * the text byte-stable and bump INTERVIEW_PROMPT_VERSION whenever it changes.
  */
 
-/** @2: the v2 simulation carries the admin brain (it never did). */
-export const INTERVIEW_PROMPT_VERSION = 'interview@2';
+/**
+ * @2: the v2 simulation carries the admin brain (it never did).
+ * @3: the candidate's date and time live at the end of the system prompt (they used to be
+ * appended to the candidate's message, where models echoed them back).
+ */
+export const INTERVIEW_PROMPT_VERSION = 'interview@3';
 
 export type InterviewRole = 'emigration_agent' | 'embassy_agent' | 'asylum_agent';
 export type InterviewMode = 'interview' | 'doubts';
@@ -91,8 +95,8 @@ export interface InterviewProfile {
 }
 
 /**
- * The persona's system prompt, plus the admin brain when it is passed. Without a brain the text
- * is exactly the one the simulation always had.
+ * The persona's system prompt, plus the admin brain and the candidate's "now" when they are
+ * passed. Without them the text is exactly the one the simulation always had.
  */
 export function buildInterviewSystemPrompt(
   mode: InterviewMode,
@@ -100,6 +104,7 @@ export function buildInterviewSystemPrompt(
   language: string,
   profile: InterviewProfile | null | undefined,
   brain: ReadonlyArray<BrainInstruction> = [],
+  now?: string,
 ): string {
   const persona = interviewPersonaPrompt(mode, role, language, profile);
   const section = formatBrainSection(
@@ -108,7 +113,8 @@ export function buildInterviewSystemPrompt(
       ? 'Usa-as como conhecimento e regras de fundo desta simulação, sem nunca saíres da tua personagem de oficial.'
       : 'Usa-as como conhecimento e regras de fundo nas tuas respostas.',
   );
-  return section ? `${persona}\n\n${section}` : persona;
+  const nowLine = now ? `Data e hora atuais do candidato: ${now}. Usa-as para datas e prazos; nunca as escrevas entre parênteses retos.` : '';
+  return [persona, section, nowLine].filter(Boolean).join('\n\n');
 }
 
 function interviewPersonaPrompt(

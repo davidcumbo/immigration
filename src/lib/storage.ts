@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { prepareImageForUpload } from './imageCompression';
 
 export interface UploadResult {
   url: string;
@@ -91,17 +92,51 @@ async function validateMagicBytesClient(file: File, expectedType: string): Promi
   return false;
 }
 
+/**
+ * Compresses whatever is about to be uploaded — the ONE place every upload passes through,
+ * so a new screen that uploads a photo or a clip gets this without having to remember it.
+ *
+ * Images are resized and re-encoded (src/lib/imageCompression.ts); MP4/MOV video is brought
+ * to the delivery profile (src/lib/shortsCompression.ts, loaded on demand). Anything else —
+ * PDFs, audio, GIFs — is passed through untouched. This is a courtesy to the uploader's
+ * data plan and to whoever views the result; the Worker measures the bytes that arrive and
+ * enforces its own limits regardless.
+ */
+export async function prepareUpload(
+  file: File | Blob, name: string, isPrivate: boolean,
+): Promise<{ file: File | Blob; name: string }> {
+  if (file.type.startsWith('image/')) {
+    return prepareImageForUpload(file, name, isPrivate ? 'document' : 'standard');
+  }
+  if (file.type === 'video/mp4' || file.type === 'video/quicktime') {
+    const { prepareVideoForDelivery } = await import('./shortsCompression');
+    const source = file instanceof File ? file : new File([file], name, { type: file.type });
+    const prepared = await prepareVideoForDelivery(source);
+    if (prepared.mode === 'original') return { file, name };
+    const dot = name.lastIndexOf('.');
+    return { file: prepared.file, name: `${dot > 0 ? name.slice(0, dot) : name}.mp4` };
+  }
+  return { file, name };
+}
+
 // Uploads a file to Cloudflare R2 via the Worker's authenticated /api/upload endpoint.
 // Public uploads return a stable /media URL; private uploads return a signed URL + key.
 // Replaces supabase.storage.from(bucket).upload()+getPublicUrl().
 export async function uploadToR2(
   bucket: string,
-  file: File | Blob,
+  source: File | Blob,
   options: UploadOptions = {}
 ): Promise<UploadResult> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new Error('You must be signed in to upload files.');
+
+  // Compressed before anything else looks at it: the checks below, and the bytes sent,
+  // are of the file that will actually be uploaded.
+  const prepared = await prepareUpload(
+    source, options.filename || (source as File).name || 'upload', Boolean(options.private),
+  );
+  const file = prepared.file;
 
   // HIGH #5: Client-side pre-check (Worker will re-validate)
   if (file instanceof File) {
@@ -112,8 +147,7 @@ export async function uploadToR2(
   }
 
   const form = new FormData();
-  const name = options.filename || (file as File).name || 'upload';
-  form.append('file', file, name);
+  form.append('file', file, prepared.name);
   form.append('bucket', bucket);
   if (options.private) form.append('visibility', 'private');
 
@@ -142,12 +176,19 @@ export async function uploadToR2(
 // into this bucket; this function has no elevated privilege of its own.
 export async function uploadToSupabaseStorage(
   bucket: string,
-  file: File | Blob,
+  source: File | Blob,
   options: UploadOptions = {}
 ): Promise<UploadResult> {
   const { data: sessionData } = await supabase.auth.getSession();
   const userId = sessionData.session?.user?.id;
   if (!userId) throw new Error('You must be signed in to upload files.');
+
+  // Same compression as uploadToR2 — this bucket's size limit is enforced by Supabase
+  // Storage itself, and a compressed image is what keeps an honest upload under it.
+  const prepared = await prepareUpload(
+    source, options.filename || (source instanceof File ? source.name : 'upload'), false,
+  );
+  const file = prepared.file;
 
   const contentType = (file instanceof File ? file.type : (file as Blob).type) || 'application/octet-stream';
   if (file instanceof File) {
@@ -158,7 +199,7 @@ export async function uploadToSupabaseStorage(
 
   // Namespaced by uploader id, same convention as the R2 keys above — it's what the
   // matching storage.objects RLS policy checks ownership against.
-  const rawName = options.filename || (file instanceof File ? file.name : 'upload');
+  const rawName = prepared.name;
   const ext = rawName.includes('.') ? rawName.split('.').pop() : 'jpg';
   const path = `${userId}/${crypto.randomUUID()}.${ext}`;
 

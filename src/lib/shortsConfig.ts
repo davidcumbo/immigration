@@ -15,6 +15,13 @@ export const SHORTS_FORMAT = Object.freeze({
   recommendedMinSeconds: 15,
   recommendedMaxSeconds: 60,
   maxSourceBytes: 100 * 1024 * 1024,
+  /**
+   * What may be PICKED, as opposed to uploaded. The video is compressed on the device first,
+   * so `maxSourceBytes` (and the server's own limit) apply to the result. A three-minute
+   * 1080p camera clip is ~340 MB as shot and ~45 MB once compressed; refusing it at the
+   * picker would turn away exactly the video this pipeline exists to make uploadable.
+   */
+  maxPickBytes: 400 * 1024 * 1024,
   maxWidth: 1080,
   maxHeight: 1920,
   maxFrameRate: 60,
@@ -37,6 +44,34 @@ export const SHORTS_UPLOAD = Object.freeze({
   posterQuality: 0.72,
   /** Poster is captured slightly in, since frame zero is often black. */
   posterCaptureAtSeconds: 0.6,
+});
+
+/**
+ * The DELIVERY PROFILE — what every Short is turned into before it leaves the creator's
+ * device, so the feed only ever plays one predictable kind of file: a fast-start,
+ * non-fragmented H.264/AAC MP4 that fits 720p at a bitrate a phone on mobile data can pull
+ * in real time.
+ *
+ * These are the encoder's TARGETS. The Worker enforces slightly higher ceilings on the bytes
+ * that actually arrive (SHORTS_DELIVERY_PROFILE in worker/shorts.ts) and is the authority:
+ * compressing here is a courtesy to the viewer and the uploader's data plan, never a control.
+ */
+export const SHORTS_DELIVERY = Object.freeze({
+  /** The frame is fitted inside this box in whichever orientation it was shot. */
+  maxShortSide: 720,
+  maxLongSide: 1280,
+  maxFrameRate: 30,
+  /** Video bitrate for a full 720x1280 frame; smaller frames scale down from it. */
+  videoBitrate: 2_000_000,
+  minVideoBitrate: 450_000,
+  /**
+   * A source already at or under this is repackaged without re-encoding: it is small enough,
+   * and a second lossy pass would only cost quality. Sits between the encoder target and the
+   * Worker's ceiling so a file this code leaves alone is always one the server accepts.
+   */
+  passthroughMaxBitrate: 2_600_000,
+  /** Seconds between key frames. Short, so a swipe into a clip can start decoding at once. */
+  keyFrameIntervalSeconds: 2,
 });
 
 export const SHORTS_PLAYBACK = Object.freeze({

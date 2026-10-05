@@ -80,7 +80,9 @@ describe('Talent CV uploads', () => {
 });
 
 describe('Professional Profile photos', () => {
-  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
+  // A real PNG header (signature + IHDR with 400x400): the upload route now reads the dimensions
+  // out of the bytes, so a bare signature is no longer an image as far as it is concerned.
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 1, 0x90, 0, 0, 1, 0x90, 8, 2, 0, 0, 0]);
   function photo(bytes: Uint8Array, type: string, fields: Record<string, string>) {
     const form = new FormData();
     form.set('file', new File([bytes], 'photo.png', { type }));

@@ -60,7 +60,7 @@ export function CreateOrganization() {
   }
 
   if (!bootstrap?.access.can_create_organization) {
-    return <Notice>{t('create.notAllowed')}</Notice>;
+    return <Notice tone="warning">{t('create.notAllowed')}</Notice>;
   }
 
   return (

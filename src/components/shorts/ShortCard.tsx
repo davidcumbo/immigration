@@ -28,6 +28,7 @@ import { CommentSection } from '../CommentSection';
 import { ShortAdOverlay } from './ShortAdOverlay';
 import { ShortPlayer } from './ShortPlayer';
 import { ShortPathDrawer, shortPathPanelWidth } from './ShortPathDrawer';
+import { unlockShortVideoSound } from '../../lib/shortsVideoPool';
 import { useContextualPathForShort, useMyPaths } from '../../hooks/usePaths';
 import { recordPathSignal } from '../../lib/paths/signals';
 import { cn } from '../../lib/utils';
@@ -623,7 +624,13 @@ export function ShortCard({
           <RailButton
             label={muted ? 'Ativar som' : 'Desativar som'}
             active={!muted}
-            onClick={onToggleMuted}
+            // Turning sound ON has to unlock the video elements inside this very tap: the
+            // browser grants audible playback per element and only during a user gesture,
+            // so doing it here is what lets the NEXT Shorts start with sound on their own.
+            onClick={() => {
+              if (muted) unlockShortVideoSound();
+              onToggleMuted();
+            }}
           >
             {muted ? <VolumeX size={26} strokeWidth={2.2} /> : <Volume2 size={26} strokeWidth={2.2} />}
           </RailButton>

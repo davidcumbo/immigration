@@ -19,12 +19,12 @@ import type { DiscoveryState, LegacyMessage } from './journeyContext';
 
 const OWNER = '11111111-1111-4111-8111-111111111111';
 const DOC = '44444444-4444-4444-8444-444444444444';
-const GLM = '@cf/zai-org/glm-4.7-flash';
-const LLAMA = '@cf/meta/llama-3.2-3b-instruct';
+const GLM = '@cf/zai-org/glm-5.3-flash';
 const VISION = 'google-ai-studio/gemini-3.5-flash';
 const RESERVATION = '77777777-7777-4777-8777-777777777777';
 const USAGE_AFTER = { session: { used: 2 } };
-const NOW = '\n\n[now: 2026-10-04]';
+const NOW = 'domingo, 4 de outubro de 2026, 10:00 (Europe/Lisbon)';
+const ECHO = "[Current date and time (user's local time): 2026-10-03T17:35:02.896Z (timezone: Europe/Lisbon)]";
 
 const STATE: DiscoveryState = {
   profile: { full_name: 'Ana', destination_country: 'Portugal', purpose: 'Estudar' },
@@ -83,12 +83,11 @@ function harness(opts: { legacy?: LegacyMessage[] | null; text?: Partial<TextMod
   };
   const error = (status: number, message: string, headers: Record<string, string> = {}) => new Response(JSON.stringify({ error: message }), { status, headers });
   const text: TextModelDeps = {
-    models: { fast: LLAMA, reasoning: GLM },
+    modelId: GLM,
     callModel: vi.fn(async ({ conversation, temperature, maxTokens }) => {
       modelCalls.push({ conversation, temperature, maxTokens });
-      return { upstream: okAnswer(), stage: 'primary:reasoning', modelId: GLM };
+      return { upstream: okAnswer(), stage: 'primary:journey', modelId: GLM };
     }),
-    classifyTier: () => 'reasoning',
     boundHistory: (messages) => messages,
     error,
     ...opts.text,
@@ -125,7 +124,7 @@ function harness(opts: { legacy?: LegacyMessage[] | null; text?: Partial<TextMod
     return (await res.json() as any).conversation;
   };
   const runDiscovery = (message = 'Quero estudar em Lisboa', deps: DiscoveryPlanDeps = discovery) =>
-    runAssistantTurn(message, discoveryPlan({ language: 'pt', dateContext: NOW }, deps), turn);
+    runAssistantTurn(message, discoveryPlan({ language: 'pt', now: NOW }, deps), turn);
   return { discovery, turn, text, settle, modelCalls, conversation, assistant, runDiscovery, waitUntil };
 }
 
@@ -149,12 +148,12 @@ describe('runAssistantTurn + discoveryPlan — a full turn', () => {
     const [start] = events;
     expect(events[4]).toMatchObject({ conversationId: start.conversationId, usage: USAGE_AFTER });
 
-    // Money: reserved for the model the tier picked, settled with the provider's counts
-    // (the 260 hidden reasoning tokens in total_tokens are billed as output).
-    expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 1536 }));
+    // Money: reserved for the journey model with room for a long answer, settled with the
+    // provider's counts (the 260 hidden reasoning tokens in total_tokens are billed as output).
+    expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 4096 }));
     expect((turn.usage.begin as any).mock.calls[0][0].estimatedInputTokens).toBeGreaterThan(100);
     expect(turn.usage.settle).toHaveBeenCalledWith({
-      reservationId: RESERVATION, inputTokens: 1200, outputTokens: 300, modelId: GLM, tokensEstimated: false, promptVersion: 'discovery@2',
+      reservationId: RESERVATION, inputTokens: 1200, outputTokens: 300, modelId: GLM, tokensEstimated: false, promptVersion: 'discovery@3',
     });
     expect(turn.usage.release).not.toHaveBeenCalled();
 
@@ -166,12 +165,15 @@ describe('runAssistantTurn + discoveryPlan — a full turn', () => {
     expect(system.content).toContain('Perfil preenchido: {"full_name":"Ana","purpose":"Estudar","destination_country":"Portugal"}');
     expect(system.content).toContain('INSTRUÇÕES DO ADMINISTRADOR (Panfilo.ai Brain)');
     expect(system.content).toContain('[REGRA: Tom]\nSê caloroso.');
+    // The user's date and time live in the state section; the message is exactly what they wrote.
+    expect(system.content).toContain(`Data e hora atuais do utilizador: ${NOW}.`);
     expect(messages[0]).toEqual({ role: 'assistant', content: getDiscoveryOpening('pt') });
-    expect(messages.at(-1)).toEqual({ role: 'user', content: `Quero estudar em Lisboa${NOW}` });
+    expect(messages.at(-1)).toEqual({ role: 'user', content: 'Quero estudar em Lisboa' });
     expect(modelCalls[0].temperature).toBeUndefined();
+    expect(modelCalls[0].maxTokens).toBe(4096);
     expect(discovery.logBrainUsage).toHaveBeenCalledWith(STATE.brain);
 
-    // Storage: the opening, then the question (without the date context) and the answer.
+    // Storage: the opening, then the question and the answer.
     const stored = await conversation();
     expect(stored.messages.map((m: any) => [m.role, m.content])).toEqual([
       ['assistant', getDiscoveryOpening('pt')],
@@ -180,7 +182,9 @@ describe('runAssistantTurn + discoveryPlan — a full turn', () => {
     ]);
     expect(stored.messages[1].id).toBe(start.userMessageId);
     expect(stored.messages[2].id).toBe(start.assistantMessageId);
-    expect(stored.messages[2]).toMatchObject({ model: GLM, promptVersion: 'discovery@2' });
+    expect(stored.messages[2]).toMatchObject({ model: GLM, promptVersion: 'discovery@3' });
+    // The answer arrived complete and clean, so the page keeps what it painted.
+    expect(events[4].text).toBeUndefined();
   });
 
   it('remembers the understanding check of a conversation longer than the history window', async () => {
@@ -208,7 +212,7 @@ describe('runAssistantTurn + discoveryPlan — a full turn', () => {
     await readEvents(await runDiscovery('Segunda'));
     await settle();
     expect(modelCalls[1].conversation.slice(1).map((m) => m.content)).toEqual([
-      getDiscoveryOpening('pt'), 'Primeira', 'Olá, Ana!', `Segunda${NOW}`,
+      getDiscoveryOpening('pt'), 'Primeira', 'Olá, Ana!', 'Segunda',
     ]);
   });
 
@@ -238,7 +242,7 @@ describe('runAssistantTurn — the pre-v2 history', () => {
     await readEvents(await runDiscovery('E agora?'));
     await settle();
     expect(discovery.loadLegacy).toHaveBeenCalledTimes(1);
-    expect(modelCalls[0].conversation.slice(1).map((m) => m.content)).toEqual(['Olá! (antigo)', 'Sou de Angola', `E agora?${NOW}`]);
+    expect(modelCalls[0].conversation.slice(1).map((m) => m.content)).toEqual(['Olá! (antigo)', 'Sou de Angola', 'E agora?']);
     const stored = await conversation();
     expect(stored.messages.map((m: any) => m.content)).toEqual(['Olá! (antigo)', 'Sou de Angola', 'E agora?', 'Olá, Ana!']);
   });
@@ -250,6 +254,59 @@ describe('runAssistantTurn — the pre-v2 history', () => {
     expect(turn.usage.begin).not.toHaveBeenCalled();
     const byKind = await (await assistant('/conversation/by-kind', { params: { kind: 'discovery', legacy: '1' } })).json();
     expect(byKind).toEqual({ status: 'needs_import' });
+  });
+});
+
+describe('runAssistantTurn — what the user sees', () => {
+  const answering = (events: unknown[]) => ({ callModel: vi.fn(async () => ({ upstream: sseUpstream(events), stage: 'primary:journey', modelId: GLM })) });
+
+  it('cuts an answer that ran out of room back to its last complete sentence, stores that, and tells the page', async () => {
+    const { settle, conversation, runDiscovery } = harness({
+      text: answering([
+        delta('Sem oferta, há boas vias. '),
+        delta('A mais comum é procurar um'),
+        { choices: [{ delta: {}, finish_reason: 'length' }], usage: { prompt_tokens: 900, completion_tokens: 4096 } },
+      ]),
+    });
+    const events = await readEvents(await runDiscovery('Não tenho oferta'));
+    await settle();
+    expect(events.map((e) => e.type)).toEqual(['start', 'delta', 'delta', 'done']);
+    expect(events[3].text).toBe('Sem oferta, há boas vias.');
+    expect((await conversation()).messages.at(-1).content).toBe('Sem oferta, há boas vias.');
+  });
+
+  it('never stores or shows a date line the model echoed', async () => {
+    const { settle, conversation, runDiscovery } = harness({
+      legacy: [{ role: 'assistant', content: `Olá! Qual é o teu país?\n${ECHO}`, createdAt: null }],
+      text: answering([delta(`Ótimo, Angola. ${ECHO}`), delta(' Para onde queres ir?')]),
+    });
+    const events = await readEvents(await runDiscovery('Angola'));
+    await settle();
+    const stored = await conversation();
+    expect(stored.messages.at(-1).content).toBe('Ótimo, Angola. Para onde queres ir?');
+    expect(events.at(-1)).toMatchObject({ type: 'done', text: 'Ótimo, Angola. Para onde queres ir?' });
+  });
+
+  it('cleans echoed context out of the history the model reads back', async () => {
+    const { settle, modelCalls, runDiscovery } = harness({
+      legacy: [
+        { role: 'assistant', content: `Olá! Qual é o teu país?\n${ECHO}`, createdAt: null },
+        { role: 'user', content: 'Angola', createdAt: null },
+        { role: 'assistant', content: ECHO, createdAt: null },
+      ],
+    });
+    await readEvents(await runDiscovery('E agora?'));
+    await settle();
+    expect(modelCalls[0].conversation.slice(1).map((m) => m.content)).toEqual(['Olá! Qual é o teu país?', 'Angola', 'E agora?']);
+  });
+
+  it('treats an answer that is nothing but internal context as empty, and stores nothing', async () => {
+    const { settle, conversation, runDiscovery } = harness({ text: answering([delta(ECHO)]) });
+    const events = await readEvents(await runDiscovery('Olá'));
+    await settle();
+    expect(events.map((e) => e.type)).toEqual(['start', 'delta', 'error']);
+    expect(events[2].code).toBe('empty');
+    expect((await conversation()).messages).toHaveLength(1);
   });
 });
 
@@ -412,7 +469,7 @@ describe('interviewPlan — the interview simulation', () => {
       ...input.deps,
     };
     const run = (message: string, role = 'embassy_agent' as const, mode = 'interview' as const) =>
-      runAssistantTurn(message, interviewPlan({ language: 'pt', dateContext: NOW, role, mode, documentId: input.documentId ?? null }, deps), h.turn);
+      runAssistantTurn(message, interviewPlan({ language: 'pt', now: NOW, role, mode, documentId: input.documentId ?? null }, deps), h.turn);
     return { ...h, deps, run, visionBodies };
   }
 
@@ -422,14 +479,14 @@ describe('interviewPlan — the interview simulation', () => {
     await settle();
     expect(events.at(-1).type).toBe('done');
     const [system] = modelCalls[0].conversation;
-    expect(system.content).toBe(`${AI_SERVER_SAFETY_RULES}\n\n${buildInterviewSystemPrompt('interview', 'embassy_agent', 'pt', PROFILE, BRAIN)}`);
+    expect(system.content).toBe(`${AI_SERVER_SAFETY_RULES}\n\n${buildInterviewSystemPrompt('interview', 'embassy_agent', 'pt', PROFILE, BRAIN, NOW)}`);
     // The officer knows what the admin taught Panfilo, without stepping out of the role.
     expect(system.content).toContain('[UPDATE: Vistos de estudo]\nDesde 2026 o Canadá exige prova de 20 635 CAD.');
     expect(system.content).toContain('sem nunca saíres da tua personagem de oficial');
     expect(deps.logBrainUsage).toHaveBeenCalledWith(BRAIN);
     expect(modelCalls[0].temperature).toBe(0.5);
     expect(modelCalls[0].conversation[1]).toEqual({ role: 'assistant', content: getInterviewOpening('embassy_agent', 'interview', 'pt') });
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ promptVersion: 'interview@2' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ promptVersion: 'interview@3' }));
     const stored = await conversation('interview');
     expect(stored.messages.map((m: any) => m.role)).toEqual(['assistant', 'user', 'assistant']);
   });
@@ -492,7 +549,7 @@ describe('interviewPlan — the interview simulation', () => {
     });
     await readEvents(await run('Venho estudar.'));
     await settle();
-    expect(modelCalls[0].conversation.slice(1).map((m) => m.content)).toEqual(['Bom dia. (antigo)', 'Bom dia.', `Venho estudar.${NOW}`]);
+    expect(modelCalls[0].conversation.slice(1).map((m) => m.content)).toEqual(['Bom dia. (antigo)', 'Bom dia.', 'Venho estudar.']);
   });
 });
 

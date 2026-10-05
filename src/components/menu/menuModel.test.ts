@@ -29,7 +29,8 @@ const LEGACY_ROUTES = [
   '/turismo', '/videos', '/my-groups', '/eventos', '/specialists', '/services', '/accommodations',
   '/education', '/jobs', '/market', '/pins',
   '/relationships', '/messages', '/notifications',
-  '/', '/community', '/popular', '/shorts', '/countries', '/blog', '/statistics', '/reservations',
+  // "Explorar" lives at /search (its Explore grid); the old '/popular' was never a route.
+  '/', '/community', '/search', '/shorts', '/countries', '/blog', '/statistics', '/reservations',
   '/profile', '/credits', '/settings', '/admin',
   ...['infantil', 'primaria', 'secundaria', 'tecnico', 'superior', 'linguas', 'especializada', 'especial', 'adultos']
     .map((c) => `/education?category=${c}`),

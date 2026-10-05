@@ -405,7 +405,7 @@ function ApplyForm({ job, onApplied }: { job: PublicJob; onApplied(): void }) {
           onChange={(e) => { const file = e.target.files?.[0] ?? null; setCv(file); setError(file && file.size > CV_MAX_BYTES ? t('talentCvTooBig') : null); }} />
       </label>
       <p className="text-xs text-muted-foreground">{t('tpApplyPrivacy')}</p>
-      {error && <p role="alert" className="rounded-lg border border-border px-3 py-2 text-sm">{error}</p>}
+      {error && <p role="alert" className="rounded-lg border border-error px-3 py-2 text-sm font-semibold text-error">{error}</p>}
       <button type="submit" disabled={busy}
         className="inline-flex items-center justify-center gap-2 rounded-full bg-[#1d9bf0] px-5 py-3 font-black text-black hover:bg-[#1a8cd8] disabled:opacity-60">
         {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Send size={16} aria-hidden="true" />}

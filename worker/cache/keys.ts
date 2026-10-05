@@ -128,6 +128,15 @@ export const cacheKeys = {
    */
   storyComments: (storyId: string): string => key('story', 'comments', storyId),
 
+  /**
+   * Whether a Short / a video story is publicly playable, and its author
+   * (worker/cache/playback.ts). Keyed by the video only: the entry holds nothing about the
+   * viewer — blocking is applied after the cache answers — and is only ever written for a
+   * video every signed-in user may watch, so one shared entry is safe.
+   */
+  shortPlayback: (shortId: string): string => key('short', 'playback', shortId),
+  storyPlayback: (storyId: string): string => key('story', 'playback', storyId),
+
   /** Anti-stampede lock companion for any key. Never holds a value, only presence. */
   lock: (forKey: string): string => `${forKey}:lock`,
 } as const;

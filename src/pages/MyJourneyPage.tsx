@@ -71,6 +71,9 @@ import {
   isDiscoveryUnderstandingConfirmed,
 } from '../lib/panfiloDiscovery';
 import { formatBrainInstructions, selectBrainInstructions, type BrainFeature, type BrainInstruction } from '../lib/panfiloBrain';
+import { displayAssistantText, formatPromptToday } from '../lib/panfiloText';
+import { panfiloAnswersFrom, usePanfiloAds, type PanfiloAnswer } from '../lib/panfiloAds';
+import { CompactAdCard } from '../components/ads/CompactAdCard';
 import { buildDocumentReviewPrompt } from '../lib/panfiloDocumentReview';
 import {
   AssistantUnavailableError,
@@ -871,6 +874,29 @@ export function MyJourneyPage() {
     [discoveryMessages],
   );
 
+  // Sponsored partner (HIMMIH Ads, PANFILO_SPONSORED — lib/ads/panfiloPlan.ts): only after a
+  // plain, completed answer — never the opening, never one carrying a marker (a field to fill, a
+  // value recorded about the reader, documents, the yes/no check, the final plan), never while
+  // Panfilo is writing. Read from what is on screen; nothing reaches the AI's prompt or context.
+  const discoveryAdAnswers = React.useMemo<PanfiloAnswer[]>(
+    () => (isDiscoverySending ? [] : panfiloAnswersFrom(
+      discoveryMessages,
+      /\[(?:FIELD_REQUEST|FIELD_SET|DOCUMENT_REQUEST|YESNO_CHECK|FINAL_PLAN)\]/i,
+      (content) => displayAssistantText(content),
+    )),
+    [discoveryMessages, isDiscoverySending],
+  );
+  const discoveryAds = usePanfiloAds({
+    enabled: isDiscoveryChatOpen && !showDiscoveryStarredOnly,
+    surfaceKey: 'PANFILO:discovery',
+    answers: discoveryAdAnswers,
+  });
+  const lastDiscoveryMessage = discoveryMessages[discoveryMessages.length - 1];
+  const discoveryAd = !isDiscoverySending && !discoveryAwaitingFirstToken && !discoveryNeedsRetry
+    && lastDiscoveryMessage?.role === 'assistant' && lastDiscoveryMessage.id
+    ? discoveryAds.adAfter(lastDiscoveryMessage.id)
+    : undefined;
+
   const discoverySystemPrompt = (catalog: PlatformCatalog | null) => {
     const langName = getAiLanguageName(language);
     const langInstruction = `Começa sempre a responder em ${langName}, que é o idioma da conta do utilizador. Se, a qualquer momento da conversa, o utilizador escrever numa língua diferente, muda a partir daí a responder nessa língua que ele está a usar.`;
@@ -1160,6 +1186,15 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
               discoveryEngineRef.current = 'v2';
               storedUserMessageId = turn.userMessageId;
               answeredByAssistant = true;
+              // Show (and act on) exactly what the server stored — it may have cut an answer that
+              // ran out of room back to its last complete sentence, or cleaned internal context.
+              if (turn.text && turn.text !== assistantContent) {
+                assistantContent = turn.text;
+                if (!started) {
+                  started = true;
+                  setDiscoveryAwaitingFirstToken(false);
+                }
+              }
             } catch (error) {
               if (!(error instanceof AssistantUnavailableError)) throw error;
               // v2 is off for this account: this chat stays on the legacy path from now on.
@@ -2083,6 +2118,7 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
                 destinationCountry: profile.destination_country,
                 visaType: profile.visa_type,
                 documentTitle: targetDoc.title,
+                today: formatPromptToday(language),
               }) },
               {
                 inlineData: {
@@ -3190,8 +3226,9 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
                       const yesNoParsed = isUser ? null : extractYesNoCheck(docsParsed!.cleanContent);
                       const planParsed = isUser ? null : extractFinalPlan(yesNoParsed!.cleanContent);
                       // All hidden markers are stripped before display (FINAL_PLAN keeps its
-                      // wrapped text, only the tags themselves disappear).
-                      const displayContent = isUser ? msg.content : planParsed!.cleanContent;
+                      // wrapped text, only the tags themselves disappear) — including one still
+                      // arriving in the stream, and any internal context a model echoed.
+                      const displayContent = isUser ? msg.content : displayAssistantText(planParsed!.cleanContent);
                       // Only the newest assistant message keeps active inputs; older
                       // requests were already answered further down the conversation.
                       const isLastMessage = index === discoveryMessages.length - 1;
@@ -3433,6 +3470,12 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
                         </div>
                       );
                     })}
+
+                    {discoveryAd && (
+                      <div className="mx-auto w-full max-w-3xl">
+                        <CompactAdCard key={discoveryAd.slotKey} choice={discoveryAd} viewerId={session?.user?.id ?? null} label={t('adsSponsoredPartner')} />
+                      </div>
+                    )}
 
                     {discoveryAwaitingFirstToken && (
                       <div className="mx-auto flex w-full max-w-3xl items-center gap-3 py-2 text-xs text-muted-foreground">
@@ -4508,7 +4551,7 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
                                   <input 
                                     type="file" 
                                     className="hidden" 
-                                    accept="image/*"
+                                    accept="image/*,application/pdf"
                                     onChange={async (e) => {
                                       const picked = e.target.files?.[0];
                                       e.target.value = '';
@@ -4537,7 +4580,7 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
                                 <input 
                                   type="file" 
                                   className="hidden" 
-                                  accept="image/*"
+                                  accept="image/*,application/pdf"
                                   onChange={async (e) => {
                                       const picked = e.target.files?.[0];
                                       e.target.value = '';
@@ -4749,7 +4792,7 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
                                   <input 
                                     type="file" 
                                     className="hidden" 
-                                    accept="image/*"
+                                    accept="image/*,application/pdf"
                                     onChange={async (e) => {
                                       const picked = e.target.files?.[0];
                                       e.target.value = '';
@@ -4778,7 +4821,7 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
                                 <input 
                                   type="file" 
                                   className="hidden" 
-                                  accept="image/*"
+                                  accept="image/*,application/pdf"
                                   onChange={async (e) => {
                                       const picked = e.target.files?.[0];
                                       e.target.value = '';
@@ -5035,7 +5078,7 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
                       type="file" 
                       className="hidden" 
                       id="doc-file-upload"
-                      accept="image/*"
+                      accept="image/*,application/pdf"
                       onChange={async (e) => {
                         const picked = e.target.files?.[0];
                         e.target.value = '';
@@ -5110,12 +5153,18 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
               </div>
               
               <div className="flex-1 overflow-auto p-6 flex items-center justify-center bg-background min-h-[350px]">
-                {viewingDocument.image_url?.toLowerCase().endsWith('.pdf') ? (
-                  <iframe 
-                    src={viewingDocument.image_url} 
-                    className="w-full h-[55vh] rounded-sm border border-border"
-                    title={viewingDocument.title}
-                  />
+                {/* The signed link ends in "?exp=…&sig=…", so the stored key says what the file is.
+                    A PDF opens in its own tab: the private file is never framed inside the page. */}
+                {/\.pdf$/i.test(viewingDocument.storage_key || viewingDocument.storage_path || '') ? (
+                  <a
+                    href={safeExternalHref(viewingDocument.image_url)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ui-pill ui-pill--primary"
+                  >
+                    <FileText size={14} />
+                    {t('openPdfDocument')}
+                  </a>
                 ) : (
                   <div className="relative group">
                     <img 

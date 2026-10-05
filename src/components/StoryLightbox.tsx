@@ -21,6 +21,7 @@ import { recordRecEvent } from '../lib/recommendations/signals';
 import { useAdInventory } from '../lib/ads/inventory';
 import { useAdViewer } from '../lib/ads/viewer';
 import { buildStorySlides, type StorySlide } from '../lib/ads/storiesPlan';
+import { releaseUnseenSlots } from '../lib/ads/delivery';
 import { trackAdOpen } from '../lib/ads/exposure';
 import type { AdSlotChoice } from '../lib/ads/types';
 import { StoryAdSlide } from './ads/StoryAdSlide';
@@ -327,6 +328,10 @@ export function StoryLightbox({
     return map;
   }, [slides]);
   const [adMenuOpen, setAdMenuOpen] = useState(false);
+  // Closing the viewer lets go of the sponsored slides the reader never reached (delivery.ts):
+  // left counted, they would keep the Feed underneath from showing those ads.
+  const viewerOpen = activeId !== null;
+  useEffect(() => (viewerOpen ? () => releaseUnseenSlots('STORIES') : undefined), [viewerOpen]);
 
   const goToProfile = (userId: string) => {
     onClose();

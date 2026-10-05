@@ -199,6 +199,86 @@ requireText('src/lib/sanitize.ts', ['DOMPurify.sanitize', 'ALLOWED_TAGS', 'ALLOW
 requireText('src/lib/safeUrl.ts', ['safeExternalHref', 'noopener,noreferrer']);
 requireText('worker/index.ts', ['readBoundedJson', 'sanitizeAiContents', 'hasExpectedFileSignature']);
 requireText('server.ts', ['express.json({ limit: MAX_JSON_BYTES })', 'sanitizeAiContents']);
+
+// --- Media uploads: compression on the device, and the server-side profile that enforces it.
+//
+// These exist because the catalogue once held 70 MB videos and 12-megapixel avatars served
+// exactly as uploaded. Two halves, and the gate insists on both:
+//
+//   1. the BROWSER compresses every image and video before sending it, and
+//   2. the WORKER measures the bytes that arrive and stores only what fits the profile —
+//      re-encoding or refusing the rest, whatever the client did.
+//
+// Half 1 is a courtesy and half 2 is the control, so removing either is caught here rather
+// than discovered in production. A new upload path must go through the same modules; see
+// "Media Uploads" in AGENTS.md.
+function requireCount(relative, needle, minimum, why) {
+  const text = fs.readFileSync(path.join(ROOT, relative), 'utf8');
+  const count = text.split(needle).length - 1;
+  if (count < minimum) {
+    fail(`${relative}: expected at least ${minimum} use(s) of \`${needle}\`, found ${count} — ${why}`);
+  }
+}
+
+// The server-side profiles themselves.
+requireText('worker/shorts.ts', [
+  'export function checkDeliveryProfile', 'MAX_AVERAGE_BITRATE', "'delivery_fragmented'", "'delivery_not_faststart'",
+]);
+requireText('worker/imageProfile.ts', [
+  'export function measureImage', 'export function judgeImage', 'export async function normalizeImage',
+  'MAX_INPUT_BYTES', 'MAX_PIXELS',
+]);
+// Every route that accepts video applies the delivery profile to the measured object:
+// Shorts, video stories, and the generic upload route (import + three call sites).
+requireCount('worker/index.ts', 'checkDeliveryProfile(', 3,
+  'every video upload route (Shorts, stories, /api/upload) must apply the delivery profile');
+// The generic upload route measures every image and never stores an unmeasured one.
+requireText('worker/index.ts', [
+  'measureImage(bytes)', 'judgeImage(measured, bytes.byteLength, profile)', 'normalizeImage(env.IMAGES, bytes, profile)',
+  'IMAGE_HARD_LIMITS.MAX_INPUT_BYTES',
+]);
+// The binding the server-side re-encode depends on. Without it out-of-profile images are
+// refused (fail closed), which is safe but breaks uploads from stale clients — so losing it
+// should be a decision, not an accident.
+requireText('wrangler.worker.jsonc', ['"images": { "binding": "IMAGES" }']);
+
+// The browser side: one choke point for /api/upload, and compression inside it.
+requireText('src/lib/storage.ts', ['export async function prepareUpload', 'prepareImageForUpload(', 'prepareVideoForDelivery']);
+requireCount('src/lib/storage.ts', 'await prepareUpload(', 2,
+  'both uploadToR2 and uploadToSupabaseStorage must compress before uploading');
+requireText('src/components/shorts/ShortComposer.tsx', ['prepareShortForUpload(']);
+requireText('src/lib/storyVideoUpload.ts', ['prepareVideoForDelivery(']);
+
+// Watching a video must not cost a database query per video. Token minting reads the
+// shared, cached playback facts (worker/cache/playback.ts) for both Shorts and stories, and
+// public media is served through the edge cache. Removing either puts the per-viewer load
+// straight back on Postgres and R2.
+requireCount('worker/index.ts', 'await loadPlaybackFacts(env, ids, {', 2,
+  'Shorts and story token minting must both go through the cached playback facts');
+requireText('worker/index.ts', ['MEDIA_EDGE_CACHE_SECONDS', 'edge.match(']);
+// A deleted image must stop being served. The CDN keeps public media for a day, not for the
+// year the browser is granted — without this header a removed object lingers at the edge.
+requireCount('worker/index.ts', 'headers.set("Cloudflare-CDN-Cache-Control", MEDIA_CDN_CACHE_CONTROL)', 2,
+  'serveMedia must bound the CDN lifetime of public media on both a fresh response and a cache hit');
+requireText('worker/index.ts', ['await purgeMediaFromCdn(key, env)']);
+requireText('worker/cache/playback.ts', ['export function isPlaybackFact', 'TTL.PLAYBACK_FACT_NEGATIVE']);
+
+// Nothing else may talk to the upload routes directly: a second caller would be a second
+// place that has to remember to compress, and would not.
+for (const relative of sourceFiles) {
+  if (!relative.startsWith('src/')) continue;
+  const text = fs.readFileSync(path.join(ROOT, relative), 'utf8');
+  if (relative !== 'src/lib/storage.ts' && /['"`]\/api\/upload['"`]/.test(text)) {
+    fail(`${relative}: /api/upload may only be called from src/lib/storage.ts (uploadToR2), which compresses first`);
+  }
+  if (relative !== 'src/lib/storage.ts' && /\.storage\s*\.from\([^)]*\)\s*\.upload\(/.test(text)
+      && !relative.endsWith('ComplianceGate.tsx')) {
+    fail(`${relative}: direct Supabase Storage uploads must go through uploadToSupabaseStorage, which compresses first`);
+  }
+  if (relative !== 'src/lib/resumableUpload.ts' && /\/upload\/(?:init|part|complete)/.test(text)) {
+    fail(`${relative}: the resumable video upload routes may only be driven by src/lib/resumableUpload.ts`);
+  }
+}
 requireText('public/_headers', [
   "script-src 'self'",
   "object-src 'none'",

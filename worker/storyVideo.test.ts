@@ -183,8 +183,17 @@ describe('storyPosterCandidateKeys', () => {
 });
 
 describe('limits', () => {
-  it('caps a story video at 30 seconds', () => {
-    expect(STORY_VIDEO_LIMITS.MAX_DURATION_SECONDS).toBe(30);
+  it('lets a story video run thirty minutes, bounded by size rather than by time', () => {
+    expect(STORY_VIDEO_LIMITS.MAX_DURATION_SECONDS).toBe(30 * 60);
+    expect(STORY_VIDEO_LIMITS.MAX_SOURCE_BYTES).toBe(50 * 1024 * 1024);
+    // Every part of the largest accepted file must be addressable.
+    expect(STORY_VIDEO_LIMITS.MAX_PARTS * STORY_VIDEO_LIMITS.DEFAULT_PART_BYTES)
+      .toBeGreaterThanOrEqual(STORY_VIDEO_LIMITS.MAX_SOURCE_BYTES);
+  });
+
+  it('issues playback tokens that outlast the longest story', () => {
+    // A token that expired mid-video would stop playback with a 403.
+    expect(STORY_VIDEO_LIMITS.PLAYBACK_TOKEN_TTL).toBeGreaterThan(STORY_VIDEO_LIMITS.MAX_DURATION_SECONDS + 45 * 60 - 1);
   });
 
   it('keeps the edge cache no longer than the R2 lifecycle rule', () => {

@@ -78,7 +78,7 @@ export function LocationCapture({ required, onChange }: { required: boolean; onC
               ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{t('location.locating')}</>
               : <><MapPin className="h-4 w-4" aria-hidden="true" />{t('location.share')}</>}
           </button>
-          {state.kind === 'failed' && <p className="text-xs font-semibold text-biz-text" role="alert">{t(`location.failed.${state.reason}`)}</p>}
+          {state.kind === 'failed' && <p className="text-xs font-semibold text-biz-danger" role="alert">{t(`location.failed.${state.reason}`)}</p>}
         </div>
       )}
     </div>

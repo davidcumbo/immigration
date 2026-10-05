@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { BadgeCheck, Ban, CircleDashed, Clock, Loader2, X, XCircle } from 'lucide-react';
+import { BadgeCheck, Ban, CircleAlert, CircleDashed, Clock, Loader2, TriangleAlert, X, XCircle } from 'lucide-react';
 import { useBusinessT } from './i18n';
 import { verificationLabel } from './format';
 
@@ -96,23 +96,43 @@ export function Spinner({ label }: { label?: string }) {
   );
 }
 
-export function Notice({ children, tone = 'neutral', icon }: { children: ReactNode; tone?: 'neutral' | 'info'; icon?: ReactNode }) {
+const NOTICE_TONES = {
+  neutral: 'border-biz-border bg-biz-surface text-biz-text-2',
+  info: 'border-biz-accent bg-biz-accent-soft text-biz-text',
+  // Warnings are red, like errors (owner's rule): border, icon and text.
+  warning: 'border-biz-danger bg-biz-surface font-semibold text-biz-danger',
+} as const;
+
+export function Notice({ children, tone = 'neutral', icon }: { children: ReactNode; tone?: keyof typeof NOTICE_TONES; icon?: ReactNode }) {
+  const shownIcon = icon ?? (tone === 'warning' ? <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> : null);
   return (
-    <div role={tone === 'info' ? 'status' : undefined}
-      className={`flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm ${tone === 'info' ? 'border-biz-accent bg-biz-accent-soft text-biz-text' : 'border-biz-border bg-biz-surface text-biz-text-2'}`}>
-      {icon}<div className="min-w-0">{children}</div>
+    <div role={tone === 'info' ? 'status' : tone === 'warning' ? 'alert' : undefined}
+      className={`flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm ${NOTICE_TONES[tone]}`}>
+      {shownIcon}<div className="min-w-0">{children}</div>
     </div>
   );
 }
 
+/** Every error message in red: border, icon and text (owner's rule, 2026-10-05). */
 export function ErrorNote({ message, onRetry }: { message: string | null | undefined; onRetry?: () => void }) {
   const { t } = useBusinessT();
   if (!message) return null;
   return (
-    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-biz-text-2 bg-biz-surface px-3 py-2.5 text-sm text-biz-text">
-      <span>{message}</span>
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-biz-danger bg-biz-surface px-3 py-2.5 text-sm">
+      <span className="flex min-w-0 items-start gap-2 font-semibold text-biz-danger">
+        <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{message}
+      </span>
       {onRetry && <button type="button" className="biz-btn" onClick={onRetry}>{t('common.tryAgain')}</button>}
     </div>
+  );
+}
+
+/** A field's validation message, in red, announced to screen readers. */
+export function FieldError({ children, id }: { children: ReactNode; id?: string }) {
+  return (
+    <span id={id} role="alert" className="mt-1 flex items-start gap-1 text-xs font-semibold text-biz-danger">
+      <CircleAlert className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />{children}
+    </span>
   );
 }
 

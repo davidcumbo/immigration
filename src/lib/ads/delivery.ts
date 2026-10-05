@@ -21,7 +21,7 @@
 import { pickByAuction } from './auction';
 import { matchAdUnit, inNewUserGrace } from './targeting';
 import { isAdHidden, type AdDayCounts, type HiddenAds } from './readerState';
-import type { AdInventory, AdPlacement, AdSlotChoice, AdSurfaceContext, AdViewer } from './types';
+import type { AdInventory, AdMatchReason, AdPlacement, AdSlotChoice, AdSurfaceContext, AdUnit, AdViewer } from './types';
 
 interface SlotAssignment {
   unitId: string;
@@ -64,6 +64,20 @@ export function resetDeliverySession(): void {
 export function markSlotViewed(slotKey: string): void {
   const slot = current?.slots.get(slotKey);
   if (slot) slot.viewed = true;
+}
+
+/**
+ * The reader left a surface: its slots whose ad was never seen stop counting against the caps.
+ * While the surface is on screen they are "on their way to the screen"; once it is gone they would
+ * only keep the next surface from showing an ad, for impressions nobody is going to see. Seen slots
+ * stay — they are today's counts, and the session cap counts them.
+ */
+export function releaseUnseenSlots(surfaceKey: string): void {
+  if (!current) return;
+  const prefix = `${surfaceKey}#`;
+  for (const [key, slot] of current.slots) {
+    if (!slot.viewed && key.startsWith(prefix)) current.slots.delete(key);
+  }
 }
 
 /** mulberry32 — tiny, fast, and good enough to spread ads; never used for anything secret. */
@@ -116,11 +130,17 @@ export interface SlotRequest {
   hidden: HiddenAds;
   counts: AdDayCounts;
   now: number;
+  /**
+   * A surface's own test on top of targeting (Search: the ad must answer the search). Given the
+   * reasons an ad matched, it returns the reasons to show — or null when the ad does not belong
+   * on this surface at all.
+   */
+  relevance?: (unit: AdUnit, reasons: AdMatchReason[]) => AdMatchReason[] | null;
 }
 
 /** The ad for one slot, or null when this slot stays empty. */
 export function chooseAdForSlot(session: DeliverySession, request: SlotRequest): AdSlotChoice | null {
-  const { inventory, viewer, placement, surfaceKey, slotIndex, surface, hidden, counts, now } = request;
+  const { inventory, viewer, placement, surfaceKey, slotIndex, surface, hidden, counts, now, relevance } = request;
   const config = inventory.config;
   const slotKey = `${surfaceKey}#${slotIndex}`;
 
@@ -129,7 +149,9 @@ export function chooseAdForSlot(session: DeliverySession, request: SlotRequest):
   const eligible = inventory.units.flatMap((unit) => {
     if (isAdHidden(hidden, unit)) return [];
     const match = matchAdUnit(unit, viewer, surface, placement);
-    return match.eligible ? [{ unit, reasons: match.reasons }] : [];
+    if (!match.eligible) return [];
+    const reasons = relevance ? relevance(unit, match.reasons) : match.reasons;
+    return reasons ? [{ unit, reasons }] : [];
   });
 
   // A slot already decided keeps its ad while that ad is still allowed here.

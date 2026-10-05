@@ -1,7 +1,7 @@
 import { useId, useMemo } from 'react';
 import { ORG_TYPES, SIZE_BANDS } from './types';
 import { countryOptions, orgTypeLabel } from './format';
-import { Field } from './ui';
+import { Field, FieldError } from './ui';
 import { useBusinessT } from './i18n';
 
 export interface OrganizationFormValue {
@@ -51,8 +51,9 @@ export function OrganizationForm({ value, onChange, withTaxId, legalNameLocked =
   const id = useId();
   const countries = useMemo(() => countryOptions(), [language]);
   const set = (key: keyof OrganizationFormValue) => (event: { target: { value: string } }) => onChange({ ...value, [key]: event.target.value });
-  const err = (key: keyof OrganizationFormValue) => (errors[key] ? <span className="mt-1 block text-xs font-semibold text-biz-text" role="alert">{t(errors[key]!)}</span> : null);
-  const invalid = (key: keyof OrganizationFormValue) => (errors[key] ? { 'aria-invalid': true } : {});
+  const errorId = (key: keyof OrganizationFormValue) => `${id}-${key}-error`;
+  const err = (key: keyof OrganizationFormValue) => (errors[key] ? <FieldError id={errorId(key)}>{t(errors[key]!)}</FieldError> : null);
+  const invalid = (key: keyof OrganizationFormValue) => (errors[key] ? { 'aria-invalid': true, 'aria-describedby': errorId(key) } : {});
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">

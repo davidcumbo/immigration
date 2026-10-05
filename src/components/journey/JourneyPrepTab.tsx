@@ -35,6 +35,9 @@ import { getMyUsageStatus, type AiUsageStatus } from '../../lib/aiUsageClient';
 import { getSignedUrl } from '../../lib/storage';
 import { buildInterviewDocumentPrompt, buildInterviewSystemPrompt, getInterviewOpening, interviewTranscript } from '../../lib/panfiloInterview';
 import type { BrainFeature, BrainInstruction } from '../../lib/panfiloBrain';
+import { INTERVIEW_BLOCK_MARKERS, displayAssistantText } from '../../lib/panfiloText';
+import { panfiloAnswersFrom, usePanfiloAds, type PanfiloAnswer } from '../../lib/panfiloAds';
+import { CompactAdCard } from '../ads/CompactAdCard';
 import {
   AssistantUnavailableError,
   deleteAssistantConversation,
@@ -71,7 +74,10 @@ function withMessageIds(arr: Array<Partial<ChatMessage> & { role: 'user' | 'assi
 }
 
 // Helper function to parse model response and extract correctness feedback if present
-const parseMessageContent = (content: string) => {
+const parseMessageContent = (raw: string) => {
+  // Internal context a model echoed, and a coaching block or tag still arriving in the
+  // stream, are never painted (src/lib/panfiloText.ts).
+  const content = displayAssistantText(raw, INTERVIEW_BLOCK_MARKERS);
   const correctRegex = /\[CORRECT_ANSWER\]([\s\S]*?)\[\/CORRECT_ANSWER\]/i;
   const match = content.match(correctRegex);
   let cleanContent = content;
@@ -220,6 +226,29 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   // button that opens them in a modal instead.
   const [showConversationSettings, setShowConversationSettings] = useState(false);
   const chatRequestKey = 'journey-prep:' + (user?.id ?? 'current-user');
+
+  // Sponsored partner (HIMMIH Ads, PANFILO_SPONSORED — lib/ads/panfiloPlan.ts): only in the
+  // questions mode, never during an interview simulation; only after a plain, completed answer
+  // (never the opening, never one asking for a document or grading an answer), never while
+  // Panfilo is writing. Read from what is on screen; nothing reaches the AI's prompt or context.
+  const prepAdAnswers = React.useMemo<PanfiloAnswer[]>(
+    () => (chatMode === 'interview' || isSendingMessage ? [] : panfiloAnswersFrom(
+      messages,
+      /\[(?:REQUEST_DOCUMENT|CORRECT_ANSWER)\]/i,
+      (content) => parseMessageContent(content).cleanContent,
+    )),
+    [chatMode, isSendingMessage, messages],
+  );
+  const prepAds = usePanfiloAds({
+    enabled: chatMode !== 'interview' && !showStarredOnly,
+    surfaceKey: 'PANFILO:prep',
+    answers: prepAdAnswers,
+  });
+  const lastPrepMessage = messages[messages.length - 1];
+  const prepAd = chatMode !== 'interview' && !isSendingMessage && !awaitingFirstToken && !isSendingDocument
+    && lastPrepMessage?.role === 'assistant' && lastPrepMessage.id
+    ? prepAds.adAfter(lastPrepMessage.id)
+    : undefined;
   const sendLockRef = useRef(false);
   const documentLockRef = useRef(false);
   // Claude-Code-style usage banner: the latest session/week/advanced/credit snapshot (refreshed
@@ -646,6 +675,15 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
             interviewEngineRef.current = 'v2';
             storedQuestionId = turn.userMessageId;
             answeredByAssistant = true;
+            // Show exactly what the server stored (it may have cut an answer that ran out of
+            // room back to its last complete sentence, or cleaned internal context).
+            if (turn.text && turn.text !== assistantContent) {
+              assistantContent = turn.text;
+              if (!started) {
+                started = true;
+                setAwaitingFirstToken(false);
+              }
+            }
           } catch (error) {
             if (!(error instanceof AssistantUnavailableError)) throw error;
             // v2 is off for this account: this simulation stays on the legacy path.
@@ -746,7 +784,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
           setMessages([
             ...messages,
             { ...attachmentNote, id: turn.userMessageId },
-            { id: turn.assistantMessageId, role: 'assistant', content: reaction || turn.text },
+            { id: turn.assistantMessageId, role: 'assistant', content: turn.text || reaction },
           ]);
           return;
         } catch (error) {
@@ -1270,6 +1308,12 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                   </div>
                 );
               })}
+
+              {prepAd && (
+                <div className="mx-auto w-full max-w-3xl">
+                  <CompactAdCard key={prepAd.slotKey} choice={prepAd} viewerId={user?.id ?? null} label={t('adsSponsoredPartner')} />
+                </div>
+              )}
 
               {isSendingDocument && (
                 <div className="mx-auto flex w-full max-w-3xl animate-pulse items-center gap-3 py-2 text-xs text-muted-foreground">

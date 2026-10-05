@@ -94,7 +94,9 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   const community = go('community', Users, L('community', 'Comunidades'), '/community');
   const myGroups = go('my-groups', Users, L('myGroups', 'Meus Grupos'), '/my-groups');
   const events = go('events', Calendar, L('events', 'Eventos'), '/eventos');
-  const explore = go('popular', Search, L('popular', 'Explorar'), '/popular');
+  // "Explorar" is Search's browse state (the Explore grid). '/popular' was never a route — it fell
+  // through to Home.
+  const explore = go('popular', Search, L('popular', 'Explorar'), '/search');
   const shorts = go('shorts', Clapperboard, L('shorts', 'Shorts'), '/shorts');
   const videos = go('videos', Clapperboard, L('videos', 'Vídeos'), '/videos');
   const turismo = go('turismo', MapPin, L('turismo', 'Turismo'), '/turismo');

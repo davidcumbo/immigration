@@ -53,6 +53,70 @@ export const SHORTS_HARD_LIMITS = {
   MEDIA_CACHE_SECONDS: 86400,
 } as const;
 
+/**
+ * The DELIVERY PROFILE — what a Short's bytes must look like before they may be served.
+ *
+ * The source used to be served exactly as uploaded, which is how the catalogue came to hold
+ * 15 Mbps 1080p files of 70 MB and fragmented DASH downloads: both valid MP4s, both a bad
+ * experience on a phone on mobile data. The browser now compresses before it uploads
+ * (src/lib/shortsCompression.ts), but that is a convenience and proves nothing — a modified
+ * client can send whatever it likes. THIS is the control: the limits are applied to what
+ * probeMp4() measured in the object that actually landed in R2, and anything outside them is
+ * deleted before a row can ever point at it.
+ *
+ * Kept in step with SHORTS_DELIVERY in src/lib/shortsConfig.ts. The ceilings here sit a
+ * little above the encoder's targets there, so an honest client's output always passes.
+ */
+export const SHORTS_DELIVERY_PROFILE = {
+  /** Whole-file average, audio included: size * 8 / duration. */
+  MAX_AVERAGE_BITRATE: 3_500_000,
+  /** The frame must fit a 720p box in either orientation; a few pixels of encoder padding are tolerated. */
+  MAX_SHORT_SIDE: 736,
+  MAX_LONG_SIDE: 1296,
+  MAX_FRAME_RATE: 31,
+  /** Bitrate is not a meaningful measure of a clip this small; a flat size ceiling applies instead. */
+  SMALL_FILE_BYTES: 1024 * 1024,
+} as const;
+
+export type DeliveryRejection =
+  | 'delivery_fragmented'
+  | 'delivery_not_faststart'
+  | 'delivery_codec'
+  | 'delivery_dimensions'
+  | 'delivery_frame_rate'
+  | 'delivery_bitrate';
+
+/**
+ * Applies the delivery profile to MEASURED facts. Pure, so every boundary is unit-tested
+ * without an R2 object. Returns the first reason the file may not be served, or null.
+ */
+export function checkDeliveryProfile(media: ProbedMedia, sizeBytes: number): DeliveryRejection | null {
+  // A fragmented file plays through MSE and little else reliably; as a plain progressive
+  // source it is the least portable thing an MP4 can be.
+  if (media.fragmented) return 'delivery_fragmented';
+  // The index must come first, or a player has to fetch the END of the file before it can
+  // show a single frame.
+  if (!media.fastStart) return 'delivery_not_faststart';
+  // H.264 is the one video codec every phone this platform serves can decode.
+  if (media.videoCodec !== 'avc1' && media.videoCodec !== 'avc3') return 'delivery_codec';
+  // Only AAC is accepted when there is sound at all; a silent clip is fine.
+  if (media.audioCodec && media.audioCodec !== 'mp4a') return 'delivery_codec';
+
+  const shortSide = Math.min(media.width, media.height);
+  const longSide = Math.max(media.width, media.height);
+  if (shortSide > SHORTS_DELIVERY_PROFILE.MAX_SHORT_SIDE || longSide > SHORTS_DELIVERY_PROFILE.MAX_LONG_SIDE) {
+    return 'delivery_dimensions';
+  }
+  if (media.frameRate !== null && media.frameRate > SHORTS_DELIVERY_PROFILE.MAX_FRAME_RATE) {
+    return 'delivery_frame_rate';
+  }
+  if (sizeBytes > SHORTS_DELIVERY_PROFILE.SMALL_FILE_BYTES) {
+    const averageBitrate = (sizeBytes * 8) / media.durationSeconds;
+    if (!(averageBitrate <= SHORTS_DELIVERY_PROFILE.MAX_AVERAGE_BITRATE)) return 'delivery_bitrate';
+  }
+  return null;
+}
+
 // Only container formats we can actually parse are accepted. WebM/Matroska is rejected on
 // purpose: without an EBML parser we could not verify its duration or dimensions, and
 // accepting a file we cannot inspect would defeat the whole validation step.
@@ -68,6 +132,10 @@ export interface ProbedMedia {
   videoCodec: string | null;
   audioCodec: string | null;
   hasVideo: boolean;
+  /** Carries an `mvex` box: the samples live in `moof` fragments, not in one index. */
+  fragmented: boolean;
+  /** The `moov` index precedes the media data, so playback can begin on the first bytes. */
+  fastStart: boolean;
 }
 
 /**
@@ -290,6 +358,10 @@ function parseMoov(
       videoCodec,
       audioCodec,
       hasVideo,
+      // Both are container-level facts the caller fills in once it knows where the boxes
+      // sit; the pessimistic defaults mean a path that forgets to cannot pass the profile.
+      fragmented: isFragmented,
+      fastStart: false,
     },
     fragmentPlan: needsFragmentScan
       ? {
@@ -432,11 +504,21 @@ async function probeFragmentedDuration(
 }
 
 /**
+ * Largest index (`moov`) the probe will read. A 30-minute 30 fps clip with audio needs a
+ * few megabytes; anything claiming far more than this is not a video worth parsing.
+ */
+const MAX_MOOV_BYTES = 24 * 1024 * 1024;
+
+/**
  * Reads the assembled object back out of R2 and parses it. The `moov` box can legally sit
  * at either end of the file (phones and browsers do both), so this probes the head first
  * and then the tail, rather than assuming a faststart layout.
  */
-export async function probeMp4(env: Env, key: string, size: number): Promise<
+export async function probeMp4(
+  env: Env, key: string, size: number,
+  /** Longest video this caller accepts. Defaults to the Shorts hard ceiling. */
+  maxDurationSeconds: number = SHORTS_HARD_LIMITS.MAX_DURATION_SECONDS,
+): Promise<
   { ok: true; media: ProbedMedia } | { ok: false; reason: string }
 > {
   const HEAD = Math.min(size, 512 * 1024);
@@ -452,15 +534,33 @@ export async function probeMp4(env: Env, key: string, size: number): Promise<
   let parsed: { media: ProbedMedia; fragmentPlan: FragmentPlan | null } | null = null;
   let moovOffset = -1;
   let moovSize = 0;
-  walkBoxes(headView, 0, headBytes.byteLength, (box, cs, ce) => {
+  let mdatOffset = -1;
+  walkBoxes(headView, 0, headBytes.byteLength, (box, cs) => {
     if (box.type === 'moov' && moovOffset === -1) {
       moovOffset = cs;
-      moovSize = ce - cs;
+      // The box's OWN size, from its header — not the part of it the head window happens to
+      // hold. The index of a long video runs to megabytes (one entry per frame and per audio
+      // packet), and measuring it by the window is what made such a file parse as truncated.
+      moovSize = box.size - box.headerSize;
+    } else if (box.type === 'mdat' && mdatOffset === -1) {
+      mdatOffset = cs;
     }
   });
+  // Decided from where the boxes sit in the real bytes, never from anything declared: the
+  // index is "first" only if it was found in the head window ahead of any media data.
+  const fastStart = moovOffset >= 0 && (mdatOffset === -1 || moovOffset < mdatOffset);
 
   if (moovOffset >= 0 && moovOffset + moovSize <= headBytes.byteLength) {
     parsed = parseMoov(headView, moovOffset, moovOffset + moovSize);
+  } else if (moovOffset >= 0 && moovSize > 0 && moovSize <= MAX_MOOV_BYTES && moovOffset + moovSize <= size) {
+    // Fast-start, but the index is larger than the head window: read exactly the index.
+    // Bounded, so a header claiming a gigabyte of index cannot make the Worker allocate it.
+    const whole = await env.MEDIA.get(key, { range: { offset: moovOffset, length: moovSize } });
+    if (whole) {
+      const moovBytes = new Uint8Array(await whole.arrayBuffer());
+      const moovView = new DataView(moovBytes.buffer, moovBytes.byteOffset, moovBytes.byteLength);
+      parsed = parseMoov(moovView, 0, moovBytes.byteLength);
+    }
   }
 
   if (!parsed) {
@@ -490,6 +590,8 @@ export async function probeMp4(env: Env, key: string, size: number): Promise<
 
   if (!parsed) return { ok: false, reason: 'unreadable_metadata' };
   const { media, fragmentPlan } = parsed;
+  media.fragmented = media.fragmented || fragmentPlan !== null;
+  media.fastStart = fastStart;
 
   if (!media.hasVideo) return { ok: false, reason: 'no_video_track' };
   if (!media.width || !media.height) return { ok: false, reason: 'dimensions_unreadable' };
@@ -503,7 +605,7 @@ export async function probeMp4(env: Env, key: string, size: number): Promise<
     if (media.frameRate === null) media.frameRate = fragments.frameRate;
   }
 
-  if (!(media.durationSeconds > 0) || media.durationSeconds > SHORTS_HARD_LIMITS.MAX_DURATION_SECONDS) {
+  if (!(media.durationSeconds > 0) || media.durationSeconds > maxDurationSeconds) {
     return { ok: false, reason: 'duration_out_of_range' };
   }
   return { ok: true, media };

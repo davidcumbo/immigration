@@ -75,7 +75,7 @@ export function Landing() {
           <div className="mt-10 flex flex-wrap gap-3">
             <button type="button" className="biz-btn-primary h-11 px-6 text-base" onClick={signIn} disabled={busy}>{t('landing.start')}</button>
           </div>
-          {error && <p role="alert" className="mt-4 text-sm text-biz-text">{error}</p>}
+          {error && <p role="alert" className="mt-4 text-sm font-semibold text-biz-danger">{error}</p>}
           <p className="mt-4 text-sm text-biz-muted">{t('landing.signInNote')}</p>
         </section>
 
