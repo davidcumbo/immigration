@@ -808,6 +808,7 @@ const en: Record<string, string> = {
   'audit.account.level_changed': 'Verification level changed',
   'audit.campaign.created': 'Campaign created',
   'audit.campaign.budget_changed': 'Campaign budget changed',
+  'audit.campaign.placements_changed': 'Campaign placements changed',
   'audit.campaign.blocked': 'Campaign blocked by policy',
   'audit.campaign.submitted': 'Campaign submitted for review',
   'audit.campaign.pending_payment': 'Campaign waiting for funds',

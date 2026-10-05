@@ -800,6 +800,7 @@ const pt: Record<string, string> = {
   'audit.account.level_changed': 'Nível de verificação alterado',
   'audit.campaign.created': 'Campanha criada',
   'audit.campaign.budget_changed': 'Orçamento da campanha alterado',
+  'audit.campaign.placements_changed': 'Posicionamentos da campanha alterados',
   'audit.campaign.blocked': 'Campanha bloqueada pela política',
   'audit.campaign.submitted': 'Campanha submetida para revisão',
   'audit.campaign.pending_payment': 'Campanha à espera de fundos',
