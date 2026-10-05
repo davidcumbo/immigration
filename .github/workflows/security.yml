@@ -15,6 +15,13 @@ jobs:
     name: Static checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # CI has no .env. The tests never reach the network, but fifteen of them import the real
+    # Supabase client, which refuses to be constructed without a URL — and the build needs the
+    # same two names to exist. `.invalid` can never resolve, so nothing here can touch a real
+    # project even by accident. (Hidden until 2026-10-05: the audit step failed first.)
+    env:
+      VITE_SUPABASE_URL: https://ci.supabase.invalid
+      VITE_SUPABASE_ANON_KEY: ci-placeholder-anon-key
     steps:
       - name: Checkout
         uses: actions/checkout@v4
