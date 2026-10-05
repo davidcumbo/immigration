@@ -38,3 +38,32 @@ Always respect the following design instructions to maintain a cohesive, profess
 - Run `npm run security:check`, lint, tests, and the production build before deploy.
 - Do not weaken global CSP, validation limits, authentication, rate limits, upload
   signature checks, or the security gate to make a feature pass.
+
+# Media Uploads
+
+Every image and video is compressed on the uploader's device AND validated on the server.
+The compression is a courtesy; the server is the control. Never trust the client.
+
+- **One client path.** Images, audio and documents go through `uploadToR2` /
+  `uploadToSupabaseStorage` in `src/lib/storage.ts`, which call `prepareUpload` first
+  (`src/lib/imageCompression.ts`, `src/lib/shortsCompression.ts`). Long video goes through
+  `src/lib/resumableUpload.ts`. Do not call `/api/upload`, the `/upload/*` routes or
+  `supabase.storage…upload` from anywhere else, and do not add a second upload helper.
+- **The Worker measures the bytes.** Format, pixel dimensions, codec, bitrate and container
+  layout are read out of the file itself — never from the declared MIME type, the file
+  name or a request field.
+  - Images: `worker/imageProfile.ts` (`measureImage` → `judgeImage`). In profile → stored
+    as sent. Out of profile → re-encoded server-side through the `IMAGES` binding. Unreadable,
+    a decompression bomb, or not re-encodable → refused. The oversized original is never a
+    fallback.
+  - Video: `checkDeliveryProfile` in `worker/shorts.ts`, applied in the Shorts, story and
+    generic upload routes: H.264/AAC, non-fragmented, fast-start, ≤ 720p, ≤ 30 fps,
+    ≤ 3.5 Mbps. Anything else is deleted before a row can point at it.
+- **A new upload route or media type must do both** — compress in the browser, and measure
+  and enforce in the Worker with a route-level test (see `worker/uploadProfile.test.ts`) —
+  before it ships. Raising a ceiling is a product decision: change the client target and
+  the server ceiling together, and keep the server's the higher of the two.
+- Supabase Storage buckets carry their own `file_size_limit` and `allowed_mime_types`; a
+  new bucket must set both.
+- `npm run security:check` enforces all of the above and runs before every deploy. If it
+  fails on a media invariant, fix the code — do not edit the gate to make it pass.

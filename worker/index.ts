@@ -124,6 +124,15 @@ import {
   verifyPlaybackToken,
 } from './shorts';
 import {
+  IMAGE_HARD_LIMITS,
+  IMAGE_PROFILES,
+  judgeImage,
+  measureImage,
+  normalizeImage,
+  storedImageType,
+  type ImagesBinding,
+} from './imageProfile';
+import {
   STORY_VIDEO_LIMITS,
   isStoryId,
   mintStoryPlaybackToken,
@@ -149,6 +158,12 @@ import { drainSearchIndex, type SearchIndexerEnv } from './search/indexer';
 export interface Env {
   ASSETS: Fetcher;
   MEDIA: R2Bucket;
+  /**
+   * Cloudflare Images, used ONLY to re-encode an uploaded image that arrived outside the
+   * upload profile (worker/imageProfile.ts). Optional on purpose: without it such an image
+   * is refused rather than stored, so a missing binding fails closed.
+   */
+  IMAGES?: ImagesBinding;
   CACHE_KV: KVNamespace;
   RATE_LIMITER: DurableObjectNamespace;
   SUPABASE_URL: string;
@@ -3232,16 +3247,78 @@ async function handleUpload(request: Request, env: Env, origin: string): Promise
     return json({ error: "Daily upload quota exceeded. Please try again tomorrow.", retry_after: 86400 }, 429, { "Retry-After": "86400" });
   }
 
+  // IMAGES. What is stored is decided by what the file MEASURES, never by what the request
+  // says about it: the format and pixel dimensions are read out of the bytes, an image
+  // inside the profile is kept as sent, one outside it is re-encoded here on the server,
+  // and one that cannot be read or re-encoded is refused. See worker/imageProfile.ts.
+  let body: ReadableStream | Uint8Array = file.stream();
+  let storedType = contentType;
+  let extension = bucket === TALENT_CV_BUCKET ? "pdf" : extFromName(file.name);
+  if (contentType.startsWith("image/")) {
+    if (file.size > IMAGE_HARD_LIMITS.MAX_INPUT_BYTES) {
+      return json({ error: "Imagem demasiado grande (máx. 15 MB).", code: "image_too_large" }, 413);
+    }
+    const profile = isPrivate ? IMAGE_PROFILES.document : IMAGE_PROFILES.standard;
+    let bytes = new Uint8Array(await file.arrayBuffer());
+    let measured = measureImage(bytes);
+    const verdict = judgeImage(measured, bytes.byteLength, profile);
+    if (verdict.action === "reject") {
+      return json({ error: imageUploadMessage(verdict.reason), code: verdict.reason }, 415);
+    }
+    if (verdict.action === "normalize") {
+      const normalized = await normalizeImage(env.IMAGES, bytes, profile);
+      if (!normalized) {
+        return json({ error: imageUploadMessage("image_not_optimized"), code: "image_not_optimized" }, 415);
+      }
+      bytes = normalized;
+      measured = measureImage(bytes);
+    }
+    const stored = measured ? storedImageType(measured.format) : null;
+    if (!stored) return json({ error: imageUploadMessage("image_unreadable"), code: "image_unreadable" }, 415);
+    body = bytes;
+    storedType = stored.contentType;
+    extension = stored.extension;
+  } else if (contentType === "video/webm") {
+    // A container this Worker cannot parse is a video it cannot measure, and an unmeasured
+    // video is exactly what the delivery profile exists to keep out.
+    return json({ error: shortsProbeMessage("delivery_codec"), code: "delivery_codec" }, 415);
+  }
+
   // Keys are namespaced by user so deletes/ownership are enforceable.
-  const name = `${crypto.randomUUID()}.${bucket === TALENT_CV_BUCKET ? "pdf" : bucket === TALENT_PHOTO_BUCKET ? TALENT_PHOTO_TYPES[contentType] : extFromName(file.name)}`;
+  const name = `${crypto.randomUUID()}.${extension}`;
   const key = isPrivate ? `${PRIVATE_PREFIX}${bucket}/${userId}/${name}` : `${bucket}/${userId}/${name}`;
 
-  await env.MEDIA.put(key, file.stream(), { httpMetadata: { contentType } });
+  await env.MEDIA.put(key, body, { httpMetadata: { contentType: storedType } });
+
+  // VIDEO through this route gets the same delivery profile as a Short or a story — it used
+  // to be a way around it. Measured on the object that actually landed, and removed again
+  // if it does not pass, so nothing unverified is ever left addressable.
+  if (contentType === "video/mp4" || contentType === "video/quicktime") {
+    const probe = await probeMp4(env, key, file.size);
+    const rejection = probe.ok ? checkDeliveryProfile(probe.media, file.size) : probe.reason;
+    if (rejection) {
+      await env.MEDIA.delete(key).catch(() => {});
+      return json({ error: shortsProbeMessage(rejection), code: rejection }, 415);
+    }
+  }
 
   if (isPrivate) {
     return json({ key, url: await makeSignedUrl(origin, key, env) });
   }
   return json({ key, url: `/media/${encodeKeyPath(key)}` });
+}
+
+function imageUploadMessage(reason: string): string {
+  switch (reason) {
+    case "image_too_large":
+      return "Imagem demasiado grande (máx. 15 MB).";
+    case "image_dimensions":
+      return "As dimensões desta imagem excedem o máximo permitido.";
+    case "image_not_optimized":
+      return "Não foi possível otimizar esta imagem. Atualiza a página e envia de novo, ou usa uma imagem JPEG ou PNG mais pequena.";
+    default:
+      return "Não foi possível ler esta imagem. Usa um ficheiro JPEG, PNG ou WebP válido.";
+  }
 }
 
 // --- Mint a fresh signed URL for an own private object ---
@@ -5053,6 +5130,15 @@ async function handleStoryUploadComplete(request: Request, env: Env, ctx: Execut
     return json({ error: shortsProbeMessage(probe.reason), code: probe.reason }, 415);
   }
 
+  // The delivery profile, on the measured object — the same control a Short gets, and for
+  // the same reason: the browser compresses first, and nothing here assumes that it did.
+  const storyRejection = checkDeliveryProfile(probe.media, assembledSize);
+  if (storyRejection) {
+    ctx.waitUntil(env.MEDIA.delete(session.r2_temp_key).catch(() => {}));
+    await callUserRpc("story_video_abort_upload", { p_upload_id: uploadId, p_reason: storyRejection }, token, env);
+    return json({ error: shortsProbeMessage(storyRejection), code: storyRejection }, 415);
+  }
+
   // probeMp4 enforces the SHORTS ceiling (15 minutes) because that is the pipeline it was
   // written for. A story's own limit is applied here so an over-long clip is rejected and
   // its bytes purged immediately, rather than travelling on to the database to be refused.
@@ -5393,15 +5479,30 @@ async function serveStoryMedia(
   return response;
 }
 
-async function serveMedia(key: string, env: Env): Promise<Response> {
+async function serveMedia(key: string, env: Env, request?: Request): Promise<Response> {
   // Public route must never serve private objects.
   if (!key || key.startsWith(PRIVATE_PREFIX)) return new Response("Not found", { status: 404 });
-  const obj = await env.MEDIA.get(key);
+  // Byte ranges. Safari will not play a video from a server that ignores Range — it asks
+  // for the first two bytes and gives up when the whole file comes back — so every video
+  // served from this route was unplayable on an iPhone.
+  const wantsRange = Boolean(request?.headers.get("Range"));
+  const obj = wantsRange
+    ? await env.MEDIA.get(key, { range: request!.headers })
+    : await env.MEDIA.get(key);
   if (!obj) return new Response("Not found", { status: 404 });
   const headers = new Headers(SECURITY_HEADERS);
   obj.writeHttpMetadata(headers);
   headers.set("etag", obj.httpEtag);
+  headers.set("Accept-Ranges", "bytes");
   headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  if (wantsRange && obj.range && "offset" in obj.range) {
+    const start = obj.range.offset ?? 0;
+    const length = obj.range.length ?? obj.size - start;
+    headers.set("Content-Range", `bytes ${start}-${start + length - 1}/${obj.size}`);
+    headers.set("Content-Length", String(length));
+    headers.set("Cross-Origin-Resource-Policy", "cross-origin");
+    return new Response(obj.body, { status: 206, headers });
+  }
   // Override the default same-site CORP: historical uploads have their public URL
   // permanently baked in as an absolute https://immi7.pages.dev/media/... link (a
   // different registrable domain from immitrip.com), so same-site would block
@@ -5661,7 +5762,7 @@ export default {
         }
       }
       if (pathname.startsWith("/media/") && request.method === "GET") {
-        return await serveMedia(decodeURIComponent(pathname.slice("/media/".length)), env);
+        return await serveMedia(decodeURIComponent(pathname.slice("/media/".length)), env, request);
       }
       if (pathname.startsWith("/private/") && request.method === "GET") {
         return await servePrivate(decodeURIComponent(pathname.slice("/private/".length)), url, env);

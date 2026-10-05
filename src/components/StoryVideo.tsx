@@ -2,6 +2,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 import { storyVideoUrl, type StoryPlaybackToken } from '../lib/storyVideoUpload';
 
+/** Waits before each automatic reload of a story video that errored; then it asks. */
+const RETRY_DELAYS_MS = [400, 1500, 4000];
+
 interface StoryVideoProps {
   storyId: string;
   /**
@@ -81,6 +84,70 @@ export function StoryVideo({
   const src = storyVideoUrl(storyId, token);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [paused, setPaused] = useState(true);
+  // Asked to play and has nothing to show yet. Without this the tap on "play" looked like
+  // it had done nothing while a slow connection fetched the first frames.
+  const [buffering, setBuffering] = useState(false);
+  // Retries ran out. The poster stays, with a way to try again — never a silent dead frame.
+  const [failed, setFailed] = useState(false);
+  const attempts = useRef(0);
+  const retryTimer = useRef<number | null>(null);
+  /** The viewer had pressed play, so a recovered video should carry on by itself. */
+  const wantsPlay = useRef(false);
+
+  useEffect(() => () => {
+    if (retryTimer.current !== null) window.clearTimeout(retryTimer.current);
+  }, []);
+
+  // A new story, or a renewed token, starts clean.
+  useEffect(() => {
+    attempts.current = 0;
+    setFailed(false);
+    setBuffering(false);
+  }, [storyId, src]);
+
+  /**
+   * The media request or the decode failed. The first failure is most often a token that
+   * aged out while the viewer sat on the page, so the caller is asked for a fresh one (it
+   * re-mints once per story). Either way the element is reloaded on its own, from where it
+   * was, with a growing delay — and only after that is exhausted does the viewer see a
+   * message, with a button.
+   */
+  const recover = useCallback(() => {
+    const video = videoRef.current;
+    if (!video || retryTimer.current !== null) return;
+    const attempt = attempts.current++;
+    if (attempt === 0) onError(storyId);
+    if (attempt >= RETRY_DELAYS_MS.length) {
+      wantsPlay.current = false;
+      setBuffering(false);
+      setFailed(true);
+      return;
+    }
+    const resumeAt = video.currentTime;
+    retryTimer.current = window.setTimeout(() => {
+      retryTimer.current = null;
+      const current = videoRef.current;
+      if (!current) return;
+      current.load();
+      if (resumeAt > 0) {
+        current.addEventListener('loadedmetadata', () => {
+          if (Number.isFinite(current.duration) && resumeAt < current.duration) current.currentTime = resumeAt;
+        }, { once: true });
+      }
+      if (wantsPlay.current) void current.play().catch(() => {});
+    }, RETRY_DELAYS_MS[attempt]);
+  }, [onError, storyId]);
+
+  const retryNow = useCallback(() => {
+    attempts.current = 0;
+    setFailed(false);
+    wantsPlay.current = true;
+    setBuffering(true);
+    const video = videoRef.current;
+    if (!video) return;
+    video.load();
+    void video.play().catch(() => setBuffering(false));
+  }, []);
 
   // Leaving the slide stops it and rewinds, so coming back offers the story from the start
   // rather than resuming something the viewer never chose to begin.
@@ -89,6 +156,8 @@ export function StoryVideo({
     if (!video || active) return;
     video.pause();
     video.currentTime = 0;
+    wantsPlay.current = false;
+    setBuffering(false);
     setPaused(true);
   }, [active]);
 
@@ -114,8 +183,15 @@ export function StoryVideo({
     const video = videoRef.current;
     if (!video) return;
     if (video.paused) {
-      void video.play().then(() => setPaused(false)).catch(() => setPaused(true));
+      wantsPlay.current = true;
+      setBuffering(true);
+      void video.play().then(() => setPaused(false)).catch(() => {
+        setBuffering(false);
+        setPaused(true);
+      });
     } else {
+      wantsPlay.current = false;
+      setBuffering(false);
       video.pause();
       setPaused(true);
     }
@@ -194,17 +270,38 @@ export function StoryVideo({
         preload="metadata"
         onPlay={() => setPaused(false)}
         onPause={() => setPaused(true)}
+        onPlaying={() => { setBuffering(false); attempts.current = 0; }}
+        onWaiting={() => { if (wantsPlay.current) setBuffering(true); }}
         onTimeUpdate={handleTimeUpdate}
         onEnded={handleEnded}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onClick={activate}
-        onError={() => onError(storyId)}
+        onError={recover}
         aria-label={alt}
         className={className}
       />
 
-      {paused && (
+      {buffering && !failed && (
+        <div aria-hidden className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+          <div className="h-9 w-9 animate-spin rounded-full border-2 border-white/30 border-t-white/90" />
+        </div>
+      )}
+
+      {failed && (
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/60 px-8 text-center">
+          <p className="text-sm font-semibold text-error">Não foi possível reproduzir este vídeo.</p>
+          <button
+            type="button"
+            onClick={retryNow}
+            className="rounded-full border border-white/40 px-4 py-1.5 text-xs font-semibold text-white hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      )}
+
+      {paused && !buffering && !failed && (
         <>
           {/* Dimming only. `pointer-events-none` is what keeps a swipe that starts anywhere
               on the frame reaching the viewer's page-turn handlers. */}

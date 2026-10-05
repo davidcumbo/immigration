@@ -75,8 +75,10 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
       setError('Formato não suportado. Envia um vídeo MP4 (H.264).');
       return;
     }
-    if (picked.size > limits.max_source_bytes) {
-      setError(`O vídeo excede o tamanho máximo (${Math.round(limits.max_source_bytes / 1024 / 1024)} MB).`);
+    // The camera original — it is compressed before upload, and the configured limit is
+    // applied to that result in handlePublish, not to what was picked.
+    if (picked.size > SHORTS_FORMAT.maxPickBytes) {
+      setError(`O vídeo excede o tamanho máximo (${Math.round(SHORTS_FORMAT.maxPickBytes / 1024 / 1024)} MB).`);
       return;
     }
 
@@ -126,6 +128,11 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
       }
       setCompressing(null);
       const upload = prepared.file;
+      if (upload.size > limits.max_source_bytes) {
+        throw new ShortUploadError(
+          `Mesmo comprimido, o vídeo excede o tamanho máximo (${Math.round(limits.max_source_bytes / 1024 / 1024)} MB). Envia um vídeo mais curto.`
+        );
+      }
 
       const uploaded = await startUpload({
         file: upload,
@@ -218,10 +225,10 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
           {error && (
             <div
               role="alert"
-              className="mb-4 flex items-start gap-2 rounded-sm border border-border bg-surface-2 p-3"
+              className="mb-4 flex items-start gap-2 rounded-sm border border-error bg-surface-2 p-3"
             >
-              <AlertCircle size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
-              <p className="text-sm font-semibold text-foreground">{error}</p>
+              <AlertCircle size={16} className="mt-0.5 shrink-0 text-error" />
+              <p className="text-sm font-semibold text-error">{error}</p>
             </div>
           )}
 
@@ -230,8 +237,7 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
               <Upload size={28} className="text-accent" />
               <span className="text-sm font-semibold text-foreground">Escolher vídeo</span>
               <span className="text-xs font-bold text-muted-foreground">
-                MP4 vertical · até {formatShortDuration(limits.max_duration_seconds)} ·{' '}
-                {Math.round(limits.max_source_bytes / 1024 / 1024)} MB · comprimido automaticamente
+                MP4 vertical · até {formatShortDuration(limits.max_duration_seconds)} · comprimido automaticamente
               </span>
               <span className="text-xs font-bold text-muted-foreground">
                 Recomendado: 9:16, {SHORTS_FORMAT.recommendedMinSeconds}–{SHORTS_FORMAT.recommendedMaxSeconds}s

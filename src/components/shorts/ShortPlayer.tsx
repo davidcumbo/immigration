@@ -555,13 +555,13 @@ export function ShortPlayer({
       */}
       {!videoUrl && tokenRefused ? (
         <div className="absolute inset-0 flex items-center justify-center bg-black/70 px-8 text-center">
-          <p className="text-sm font-semibold text-white/80">
+          <p className="text-sm font-semibold text-error">
             Este Short já não está disponível.
           </p>
         </div>
       ) : !videoUrl && tokenFailed ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70 px-8 text-center">
-          <p className="text-sm font-semibold text-white/80">
+          <p className="text-sm font-semibold text-error">
             Não foi possível carregar este vídeo.
           </p>
           {onRetryToken && (
@@ -576,13 +576,13 @@ export function ShortPlayer({
         </div>
       ) : missing ? (
         <div className="absolute inset-0 flex items-center justify-center bg-black/70 px-8 text-center">
-          <p className="text-sm font-semibold text-white/80">
+          <p className="text-sm font-semibold text-error">
             Este vídeo já não está disponível.
           </p>
         </div>
       ) : failed ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70 px-8 text-center">
-          <p className="text-sm font-semibold text-white/80">
+          <p className="text-sm font-semibold text-error">
             Não foi possível reproduzir este vídeo.
           </p>
           <button
