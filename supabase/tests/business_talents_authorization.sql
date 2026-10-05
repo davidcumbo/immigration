@@ -116,19 +116,24 @@ select public.talent_profile_save((public.talent_profile_get_mine() ->> 'version
 select pg_temp.check(not (public.talent_profile_get_mine() ->> 'discoverable')::boolean, 'choice kept when not sent');
 reset role;
 
--- ── "My CV" on a HIMMIH profile (20261005270000): only for a PUBLIC profile ───────────────
+-- ── "My CV" on a HIMMIH profile (20261005270000, 20261005280000): only for a PUBLIC profile,
+--    and only for signed-in members ───────────────────────────────────────────────────────
 update public.talent_profiles set visibility = 'recruiters' where user_id = pg_temp.id('C');
-set local role anon;
+select pg_temp.act('E'); set local role authenticated;
 select pg_temp.check(public.talent_profile_public_cv(pg_temp.id('C')) is null, 'no CV button for a recruiters-only profile');
 reset role;
 update public.talent_profiles set visibility = 'public', status = 'active' where user_id = pg_temp.id('C');
-set local role anon;
+select pg_temp.act('E'); set local role authenticated;
 select pg_temp.check(public.talent_profile_public_cv(pg_temp.id('C')) = pg_temp.id('PC'), 'CV button for a public profile');
 select pg_temp.check(public.talent_profile_public_cv(pg_temp.id('A')) is null, 'no CV button without a profile');
 reset role;
 update public.talent_profiles set visibility = 'private' where user_id = pg_temp.id('C');
-set local role anon;
+select pg_temp.act('E'); set local role authenticated;
 select pg_temp.check(public.talent_profile_public_cv(pg_temp.id('C')) is null, 'no CV button for a private profile');
+reset role;
+
+set local role anon;
+select pg_temp.expect_error(format($q$select public.talent_profile_public_cv(%L)$q$, pg_temp.id('C')), 'permission denied');
 reset role;
 
 do $$ begin raise notice 'ALL TALENTS TESTS PASSED'; end $$;
