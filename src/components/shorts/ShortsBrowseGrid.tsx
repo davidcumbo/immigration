@@ -8,6 +8,9 @@ import { SHORTS_PLAYBACK } from '../../lib/shortsConfig';
 import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
 import { fetchBrowseFeed, fetchPlaybackTokens, isPlaybackTokenUsable } from '../../lib/shortsClient';
 import { ShortsGrid } from './ShortsGrid';
+import { useAuth } from '../../lib/AuthContext';
+import { useExploreAds } from '../../lib/exploreAds';
+import { ExploreAdTile } from '../ads/ExploreAdTile';
 // Lazy on purpose, exactly as on Home: pulling the player (ShortsFeed -> ShortCard ->
 // playback) in eagerly puts ~25KB of video code into the route chunk for something only a
 // tile tap needs.
@@ -27,6 +30,11 @@ interface ShortsBrowseGridProps {
   /** Shown once the stream is exhausted, matching the feed's own end-of-list note. */
   endMessage?: string;
   className?: string;
+  /**
+   * Interleave sponsored tiles (HIMMIH Ads, placement EXPLORE) — Search's Explore state only;
+   * /videos mounts this grid without them.
+   */
+  sponsored?: boolean;
 }
 
 /**
@@ -45,7 +53,7 @@ interface ShortsBrowseGridProps {
  * tab does.
  */
 export function ShortsBrowseGrid({
-  enabled = true, emptyMessage, endMessage, className,
+  enabled = true, emptyMessage, endMessage, className, sponsored = false,
 }: ShortsBrowseGridProps) {
   const loaderRef = useRef<HTMLDivElement>(null);
 
@@ -72,6 +80,9 @@ export function ShortsBrowseGrid({
   });
 
   const items = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data]);
+  const { session } = useAuth();
+  const viewerId = session?.user?.id ?? null;
+  const exploreAds = useExploreAds({ enabled: sponsored && enabled, items });
 
   const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>({});
 
@@ -146,6 +157,10 @@ export function ShortsBrowseGrid({
           setSelectedToken(tokens[short.id]);
           setSelectedShort(short);
         }}
+        renderAfter={sponsored ? (index) => {
+          const ad = exploreAds.adAt(index + 1);
+          return ad ? <ExploreAdTile key={ad.slotKey} choice={ad} viewerId={viewerId} /> : null;
+        } : undefined}
       />
 
       <div ref={loaderRef} className="flex w-full justify-center py-8">

@@ -12,6 +12,11 @@ interface ShortsGridProps {
   emptyMessage: string;
   /** Opens the Short directly over this grid, without an intermediate route. */
   onSelect: (short: ShortFeedItem) => void;
+  /**
+   * An extra cell after the tile at `index` (0-based) — the Explore grid's sponsored tile. Opt-in:
+   * without it the grid renders exactly as before.
+   */
+  renderAfter?: (index: number) => React.ReactNode;
 }
 
 /**
@@ -28,7 +33,7 @@ interface ShortsGridProps {
  * images served from the same tokenized media route, so a screenful of tiles costs a
  * screenful of thumbnails.
  */
-export function ShortsGrid({ items, tokens, loading, emptyMessage, onSelect }: ShortsGridProps) {
+export function ShortsGrid({ items, tokens, loading, emptyMessage, onSelect, renderAfter }: ShortsGridProps) {
   if (items.length === 0) {
     return (
       <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-sm border border-border bg-surface px-6 text-center">
@@ -49,36 +54,38 @@ export function ShortsGrid({ items, tokens, loading, emptyMessage, onSelect }: S
       {items.map((short, index) => {
         const posterUrl = shortMediaUrl(short.id, short.poster_path, tokens[short.id]);
         return (
-          <button
-            type="button"
-            key={short.id}
-            onClick={() => onSelect(short)}
-            aria-label={short.caption || `Short de ${short.page_name ?? 'uma página'}`}
-            className="group relative block aspect-[3/4] overflow-hidden bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
-          >
-            {posterUrl ? (
-              <img
-                src={posterUrl}
-                alt={short.caption ?? ''}
-                loading={index < 6 ? 'eager' : 'lazy'}
-                fetchPriority={index < 3 ? 'high' : 'auto'}
-                decoding="async"
-                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center">
-                <Clapperboard size={20} className="text-muted-foreground" />
-              </div>
-            )}
+          <React.Fragment key={short.id}>
+            <button
+              type="button"
+              onClick={() => onSelect(short)}
+              aria-label={short.caption || `Short de ${short.page_name ?? 'uma página'}`}
+              className="group relative block aspect-[3/4] overflow-hidden bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+            >
+              {posterUrl ? (
+                <img
+                  src={posterUrl}
+                  alt={short.caption ?? ''}
+                  loading={index < 6 ? 'eager' : 'lazy'}
+                  fetchPriority={index < 3 ? 'high' : 'auto'}
+                  decoding="async"
+                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center">
+                  <Clapperboard size={20} className="text-muted-foreground" />
+                </div>
+              )}
 
-            {/* View count, the one stat this layout has room for — same placement every
-                short-video grid uses, over a flat scrim rather than a gradient (the
-                platform's design system is flat surfaces only). */}
-            <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-sm bg-black/55 px-1.5 py-0.5 text-[11px] font-bold text-white">
-              <Eye size={11} />
-              {formatShortCount(short.views_count)}
-            </span>
-          </button>
+              {/* View count, the one stat this layout has room for — same placement every
+                  short-video grid uses, over a flat scrim rather than a gradient (the
+                  platform's design system is flat surfaces only). */}
+              <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-sm bg-black/55 px-1.5 py-0.5 text-[11px] font-bold text-white">
+                <Eye size={11} />
+                {formatShortCount(short.views_count)}
+              </span>
+            </button>
+            {renderAfter?.(index)}
+          </React.Fragment>
         );
       })}
     </div>

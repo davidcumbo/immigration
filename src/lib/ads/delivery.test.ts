@@ -4,6 +4,7 @@ import {
   createRng,
   deliverySession,
   markSlotViewed,
+  releaseUnseenSlots,
   resetDeliverySession,
   slotPositions,
   type SlotRequest,
@@ -149,6 +150,26 @@ describe('chooseAdForSlot', () => {
     // Seen once (now in today's counts) — the cap of 1 is reached either way.
     const counts = { day: '2026-10-04', total: 1, bySet: { [unit.adSetId]: 1 } };
     expect(chooseAdForSlot(session, request(inventory, 1, { counts }))).toBeNull();
+  });
+
+  it('lets go of the slots a surface handed out but nobody saw, once the reader leaves it', () => {
+    const unit = testUnit({ frequencyCapPerDay: 2, placements: ['FEED', 'EXPLORE'] });
+    const inventory = testInventory([unit], { maxAdsPerSession: 100 });
+    const session = deliverySession('viewer-1', NOW, 6);
+    const seen = chooseAdForSlot(session, request(inventory, 0))!;
+    markSlotViewed(seen.slotKey);
+    expect(chooseAdForSlot(session, request(inventory, 1))).not.toBeNull();
+    const counts = { day: '2026-10-04', total: 1, bySet: { [unit.adSetId]: 1 } };
+    const explore = (slotIndex: number) => request(inventory, slotIndex, { placement: 'EXPLORE', surfaceKey: 'EXPLORE', counts });
+    // The Feed's unseen second slot still holds the cap's last place…
+    expect(chooseAdForSlot(session, explore(0))).toBeNull();
+
+    // …until the reader leaves the Feed. Another surface's slots and the seen one are untouched.
+    releaseUnseenSlots('EXPLORE');
+    expect(session.slots.has('FEED#1')).toBe(true);
+    releaseUnseenSlots('FEED');
+    expect([...session.slots.keys()]).toEqual(['FEED#0']);
+    expect(chooseAdForSlot(session, explore(0))?.unit.id).toBe(unit.id);
   });
 
   it('skips hidden ads and hidden advertisers', () => {

@@ -9,8 +9,9 @@
  * gets a static landing view with no queries at all, and never an ad.
  */
 
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useAuth } from './AuthContext';
+import { releaseUnseenSlots } from './ads/delivery';
 import { useAdInventory } from './ads/inventory';
 import { useAdViewer } from './ads/viewer';
 import { buildFeedAdPlan, EMPTY_FEED_AD_PLAN, type FeedAdPlan } from './ads/feedPlan';
@@ -30,6 +31,9 @@ export function useFeedAds(options: { enabled?: boolean; items: readonly unknown
   const active = enabled && !!session;
   const { inventory } = useAdInventory(active);
   const viewer = useAdViewer(active);
+  // Leaving the Feed lets go of the slots the reader never scrolled to (delivery.ts): left
+  // counted, they would keep the next surface from showing those ads.
+  useEffect(() => (active ? () => releaseUnseenSlots('FEED') : undefined), [active]);
 
   return useMemo(
     () => (active ? buildFeedAdPlan(inventory, viewer, items, Date.now()) : EMPTY_FEED_AD_PLAN),

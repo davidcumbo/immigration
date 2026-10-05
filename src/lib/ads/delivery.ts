@@ -66,6 +66,20 @@ export function markSlotViewed(slotKey: string): void {
   if (slot) slot.viewed = true;
 }
 
+/**
+ * The reader left a surface: its slots whose ad was never seen stop counting against the caps.
+ * While the surface is on screen they are "on their way to the screen"; once it is gone they would
+ * only keep the next surface from showing an ad, for impressions nobody is going to see. Seen slots
+ * stay — they are today's counts, and the session cap counts them.
+ */
+export function releaseUnseenSlots(surfaceKey: string): void {
+  if (!current) return;
+  const prefix = `${surfaceKey}#`;
+  for (const [key, slot] of current.slots) {
+    if (!slot.viewed && key.startsWith(prefix)) current.slots.delete(key);
+  }
+}
+
 /** mulberry32 — tiny, fast, and good enough to spread ads; never used for anything secret. */
 export function createRng(seed: number): () => number {
   let state = seed >>> 0;

@@ -493,6 +493,8 @@ export function SearchPage() {
           <div className="-mx-4">
             <ShortsBrowseGrid
               enabled={Boolean(session)}
+              // The Explore grid carries sponsored tiles (HIMMIH Ads, placement EXPLORE).
+              sponsored
               emptyMessage={t('noShortsYet') || 'Ainda não há Shorts para mostrar.'}
               endMessage={t('noMoreShorts') || 'Viste todos os Shorts por agora.'}
             />
