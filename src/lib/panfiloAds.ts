@@ -14,6 +14,7 @@ import { useAdViewer } from './ads/viewer';
 import { buildPanfiloAdPlan, EMPTY_PANFILO_AD_PLAN, type PanfiloAdPlan, type PanfiloAnswer } from './ads/panfiloPlan';
 
 export type { PanfiloAnswer };
+export { panfiloAnswersFrom } from './ads/panfiloPlan';
 
 export function usePanfiloAds(options: {
   enabled: boolean;

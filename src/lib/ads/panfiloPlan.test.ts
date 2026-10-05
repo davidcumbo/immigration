@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { deliverySession, resetDeliverySession } from './delivery';
-import { buildPanfiloAdPlan, PANFILO_ANSWERS_PER_AD, type PanfiloAnswer } from './panfiloPlan';
+import { buildPanfiloAdPlan, PANFILO_ANSWERS_PER_AD, panfiloAnswersFrom, type PanfiloAnswer } from './panfiloPlan';
 import { testInventory, testUnit, testViewer } from './testFixtures';
 import type { AdTargeting, AdUnit } from './types';
 
@@ -71,5 +71,24 @@ describe('buildPanfiloAdPlan', () => {
     expect(cardsAfter(plan([testUnit({ placements: ['FEED'], targeting: { ...NO_TARGETING, contexts: ['FLIGHTS'] } })], list), list)).toEqual([]);
     const highRisk = partner({ highRisk: true, targeting: { ...NO_TARGETING, contexts: ['FLIGHTS'] } });
     expect(cardsAfter(plan([highRisk], list, testViewer({ minor: true })), list)).toEqual([]);
+  });
+});
+
+describe('panfiloAnswersFrom', () => {
+  const MARKERS = /\[(?:FIELD_REQUEST|FIELD_SET|DOCUMENT_REQUEST|YESNO_CHECK|FINAL_PLAN)\]/i;
+  const chat = [
+    { id: 'a0', role: 'assistant', content: 'Olá! Sou o Panfilo.' },
+    { id: 'u1', role: 'user', content: 'Quanto custa um voo para Maputo?' },
+    { id: 'a1', role: 'assistant', content: 'Os voos para Maputo custam entre 600 e 900 euros.' },
+    { id: 'u2', role: 'user', content: 'Chamo-me Ana.' },
+    { id: 'a2', role: 'assistant', content: 'Obrigado, Ana. [FIELD_SET]{"field":"full_name","value":"Ana"}[/FIELD_SET]' },
+    { id: 'u3', role: 'user', content: 'E alojamento?' },
+    { id: 'a3', role: 'assistant', content: 'Qual é a sua data de nascimento? [FIELD_REQUEST]{"field":"birth_date"}[/FIELD_REQUEST]' },
+    { role: 'assistant', content: 'Sem id ainda.' },
+  ];
+
+  it('keeps only plain answers after the opening, each with the question before it, as shown', () => {
+    const answers = panfiloAnswersFrom(chat, MARKERS, (content) => content.toUpperCase());
+    expect(answers).toEqual([{ id: 'a1', text: 'Quanto custa um voo para Maputo?\nOS VOOS PARA MAPUTO CUSTAM ENTRE 600 E 900 EUROS.' }]);
   });
 });

@@ -37,6 +37,27 @@ export const EMPTY_PANFILO_AD_PLAN: PanfiloAdPlan = Object.freeze({ adAfter: () 
 /** Answers between two cards, and before the first. */
 export const PANFILO_ANSWERS_PER_AD = 4;
 
+/**
+ * A chat's completed answers, in order: assistant messages after the opening that carry none of
+ * the markers `nonAnswer` recognises (each chat knows its own — a field to fill, a document to
+ * show…), each with the reader's question before it, as the reader sees them (`shown`).
+ */
+export function panfiloAnswersFrom(
+  messages: ReadonlyArray<{ id?: string; role: string; content: string }>,
+  nonAnswer: RegExp,
+  shown: (content: string) => string,
+): PanfiloAnswer[] {
+  const answers: PanfiloAnswer[] = [];
+  messages.forEach((message, index) => {
+    if (index === 0 || message.role !== 'assistant' || !message.id) return;
+    if (nonAnswer.test(message.content)) return;
+    const previous = messages[index - 1];
+    const question = previous?.role === 'user' ? previous.content : '';
+    answers.push({ id: message.id, text: `${question}\n${shown(message.content)}` });
+  });
+  return answers;
+}
+
 /** The contexts an exchange may be matched on — only the ones the platform marks Panfilo-eligible. */
 export function panfiloContexts(inventory: AdInventory): ReadonlySet<string> {
   return new Set(inventory.config.contexts.filter((context) => context.panfilo).map((context) => context.code));

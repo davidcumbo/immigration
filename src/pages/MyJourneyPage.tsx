@@ -72,6 +72,8 @@ import {
 } from '../lib/panfiloDiscovery';
 import { formatBrainInstructions, selectBrainInstructions, type BrainFeature, type BrainInstruction } from '../lib/panfiloBrain';
 import { displayAssistantText, formatPromptToday } from '../lib/panfiloText';
+import { panfiloAnswersFrom, usePanfiloAds, type PanfiloAnswer } from '../lib/panfiloAds';
+import { CompactAdCard } from '../components/ads/CompactAdCard';
 import { buildDocumentReviewPrompt } from '../lib/panfiloDocumentReview';
 import {
   AssistantUnavailableError,
@@ -871,6 +873,29 @@ export function MyJourneyPage() {
     () => isDiscoveryUnderstandingConfirmed(discoveryMessages),
     [discoveryMessages],
   );
+
+  // Sponsored partner (HIMMIH Ads, PANFILO_SPONSORED — lib/ads/panfiloPlan.ts): only after a
+  // plain, completed answer — never the opening, never one carrying a marker (a field to fill, a
+  // value recorded about the reader, documents, the yes/no check, the final plan), never while
+  // Panfilo is writing. Read from what is on screen; nothing reaches the AI's prompt or context.
+  const discoveryAdAnswers = React.useMemo<PanfiloAnswer[]>(
+    () => (isDiscoverySending ? [] : panfiloAnswersFrom(
+      discoveryMessages,
+      /\[(?:FIELD_REQUEST|FIELD_SET|DOCUMENT_REQUEST|YESNO_CHECK|FINAL_PLAN)\]/i,
+      (content) => displayAssistantText(content),
+    )),
+    [discoveryMessages, isDiscoverySending],
+  );
+  const discoveryAds = usePanfiloAds({
+    enabled: isDiscoveryChatOpen && !showDiscoveryStarredOnly,
+    surfaceKey: 'PANFILO:discovery',
+    answers: discoveryAdAnswers,
+  });
+  const lastDiscoveryMessage = discoveryMessages[discoveryMessages.length - 1];
+  const discoveryAd = !isDiscoverySending && !discoveryAwaitingFirstToken && !discoveryNeedsRetry
+    && lastDiscoveryMessage?.role === 'assistant' && lastDiscoveryMessage.id
+    ? discoveryAds.adAfter(lastDiscoveryMessage.id)
+    : undefined;
 
   const discoverySystemPrompt = (catalog: PlatformCatalog | null) => {
     const langName = getAiLanguageName(language);
@@ -3445,6 +3470,12 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
                         </div>
                       );
                     })}
+
+                    {discoveryAd && (
+                      <div className="mx-auto w-full max-w-3xl">
+                        <CompactAdCard key={discoveryAd.slotKey} choice={discoveryAd} viewerId={session?.user?.id ?? null} label={t('adsSponsoredPartner')} />
+                      </div>
+                    )}
 
                     {discoveryAwaitingFirstToken && (
                       <div className="mx-auto flex w-full max-w-3xl items-center gap-3 py-2 text-xs text-muted-foreground">
