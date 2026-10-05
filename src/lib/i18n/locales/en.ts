@@ -4151,6 +4151,8 @@ const en: Record<string, string> = {
   "tpPhotoChange": "Uploaded photo",
   "tpPhotoReplace": "Replace the uploaded photo",
   "tpPhotoNone": "No photo",
+  "tpPhotoOnCv": "This photo appears on your CV.",
+  "tpPhotoNotOnCv": "Your CV has no photo.",
   "tpPhotoHint": "A photo is optional. In some countries CVs are usually sent without one.",
   "tpPhotoType": "Choose a JPEG, PNG or WebP image of 5 MB or less.",
   "tpPhotoFailed": "The photo couldn't be uploaded. Try again.",

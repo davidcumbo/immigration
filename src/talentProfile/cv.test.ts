@@ -87,6 +87,14 @@ describe('CV templates', () => {
     expect(html).not.toMatch(/<img[^>]+src="javascript/);
   });
 
+  it('includes the HIMMIH or uploaded photo, loaded eagerly so the printed copy has it too', () => {
+    const html = render({ ...FULL, photo_source: 'himmih', photo: '/media/avatars/u/a.webp', photo_shape: 'rounded' });
+    expect(html).toMatch(/<img[^>]+src="\/media\/avatars\/u\/a\.webp"/);
+    expect(html).toContain('tp-photo--rounded');
+    expect(html).not.toContain('loading="lazy"');
+    expect(render({ ...FULL, photo_source: 'none', photo: '/media/avatars/u/a.webp' })).not.toContain('<img');
+  });
+
   it('opens safe links in a new tab without referrer', () => {
     const html = render(FULL);
     expect(html).toContain('href="https://www.linkedin.com/in/fatima"');

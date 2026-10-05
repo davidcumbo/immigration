@@ -4151,6 +4151,8 @@ const fr: Record<string, string> = {
   "tpPhotoChange": "Photo téléversée",
   "tpPhotoReplace": "Remplacer la photo téléversée",
   "tpPhotoNone": "Sans photo",
+  "tpPhotoOnCv": "Cette photo apparaît sur votre CV.",
+  "tpPhotoNotOnCv": "Votre CV n'a pas de photo.",
   "tpPhotoHint": "La photo est facultative. Dans certains pays, les CV s'envoient généralement sans photo.",
   "tpPhotoType": "Choisissez une image JPEG, PNG ou WebP de 5 Mo maximum.",
   "tpPhotoFailed": "La photo n'a pas pu être téléversée. Réessayez.",

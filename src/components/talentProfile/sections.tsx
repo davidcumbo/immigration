@@ -4,7 +4,7 @@ import { useLanguage } from '../../lib/LanguageContext';
 import { uploadToR2 } from '../../lib/storage';
 import { useImageCropper } from '../useImageCropper';
 import {
-  ACCENTS, LANGUAGE_LEVELS, LIMITS, PHOTO_SHAPES, REMOTE_OPTIONS, TEMPLATE_IDS,
+  ACCENTS, LANGUAGE_LEVELS, LIMITS, PHOTO_SHAPES, REMOTE_OPTIONS, safeImageSrc, TEMPLATE_IDS,
   type Certificate, type Education, type Experience, type ListSection, type Reference, type SectionKey, type TalentProfile,
 } from '../../talentProfile/model';
 import { period } from '../../talentProfile/format';
@@ -169,9 +169,17 @@ function PhotoPicker({ profile, patch, himmihAvatar }: SectionProps & { himmihAv
       {icon}{text}
     </button>
   );
+  const shown = choice === 'himmih' ? safeImageSrc(himmihAvatar) : choice === 'upload' ? safeImageSrc(profile.photo_url) : undefined;
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-1.5 text-[13px] font-semibold text-muted-foreground">{t('tpPhoto')}</legend>
+      <div className="flex items-center gap-3">
+        <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-[rgba(127,127,127,0.12)] text-muted-foreground">
+          {shown ? <img src={shown} alt={t('tpCvPhotoAlt')} className="h-full w-full object-cover" decoding="async" referrerPolicy="no-referrer" />
+            : <ImageOff size={20} aria-hidden="true" />}
+        </span>
+        <p className="text-xs text-muted-foreground">{shown ? t('tpPhotoOnCv') : t('tpPhotoNotOnCv')}</p>
+      </div>
       <div className="flex flex-wrap gap-2">
         {option('himmih', <UserRound size={15} aria-hidden="true" />, t('tpPhotoHimmih'), () => patch({ photo_source: 'himmih' }), !himmihAvatar)}
         {option('upload', busy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Camera size={15} aria-hidden="true" />,

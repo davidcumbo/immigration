@@ -41,7 +41,7 @@ export default function CandidateProfile({ organizationId, applicationId }: { or
 
   const tab = (value: boolean, text: string) => (
     <button type="button" role="tab" aria-selected={current === value} onClick={() => setCurrent(value)}
-      className={`h-8 rounded-full px-3 text-xs ${current === value ? 'bg-[#1d9bf0] font-black text-black' : 'font-semibold text-biz-muted hover:text-biz-text'}`}>
+      className={`h-8 whitespace-nowrap rounded-full px-3 text-xs ${current === value ? 'bg-[#1d9bf0] font-black text-black' : 'font-semibold text-biz-muted hover:text-biz-text'}`}>
       {text}
     </button>
   );
@@ -49,7 +49,7 @@ export default function CandidateProfile({ organizationId, applicationId }: { or
   return (
     <Card title={t('talent.profile.title')} description={current ? t('talent.profile.latestHint') : t('talent.profile.asSentHint')}
       actions={(
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div role="tablist" aria-label={t('talent.profile.title')} className="flex gap-1 rounded-full border border-biz-border p-0.5">
             {tab(false, t('talent.profile.asSent'))}
             {tab(true, t('talent.profile.latest'))}

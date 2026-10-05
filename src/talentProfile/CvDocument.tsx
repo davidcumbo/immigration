@@ -1,4 +1,4 @@
-import { memo, type ReactNode } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import { Briefcase, Car, GraduationCap, Globe2, Link2, Mail, MapPin, Phone, Award } from 'lucide-react';
 import { safeExternalHref, safeHttpsHref } from '../lib/safeUrl';
 import type { CvLabels } from './labels';
@@ -202,10 +202,19 @@ function AdditionalList({ profile, labels, locale }: { profile: TalentProfile; l
   );
 }
 
+/**
+ * The member's photo. A photo that no longer loads (e.g. a HIMMIH avatar replaced after the
+ * application was sent) is left out rather than drawn as a broken image. Loaded eagerly: the
+ * printed copy sits in a hidden container, where a lazy image would never load.
+ */
 function Photo({ profile, labels }: { profile: TalentProfile; labels: CvLabels }) {
   const src = safeImageSrc(profile.photo);
-  if (!src || profile.photo_source === 'none') return null;
-  return <img src={src} alt={labels.photoAlt} className={`tp-photo tp-photo--${profile.photo_shape ?? 'circle'}`} loading="lazy" decoding="async" referrerPolicy="no-referrer" />;
+  const [failed, setFailed] = useState<string | null>(null);
+  if (!src || profile.photo_source === 'none' || failed === src) return null;
+  return (
+    <img src={src} alt={labels.photoAlt} className={`tp-photo tp-photo--${profile.photo_shape ?? 'circle'}`}
+      decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(src)} />
+  );
 }
 
 function Name({ profile }: { profile: TalentProfile }) {

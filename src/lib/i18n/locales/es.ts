@@ -4151,6 +4151,8 @@ const es: Record<string, string> = {
   "tpPhotoChange": "Foto subida",
   "tpPhotoReplace": "Reemplazar la foto subida",
   "tpPhotoNone": "Sin foto",
+  "tpPhotoOnCv": "Esta foto aparece en tu CV.",
+  "tpPhotoNotOnCv": "Tu CV no tiene foto.",
   "tpPhotoHint": "La foto es opcional. En algunos países los CV suelen enviarse sin foto.",
   "tpPhotoType": "Elige una imagen JPEG, PNG o WebP de 5 MB o menos.",
   "tpPhotoFailed": "No se pudo subir la foto. Inténtalo de nuevo.",
