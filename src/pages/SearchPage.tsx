@@ -16,7 +16,7 @@ import { SearchResultSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, SearchField, filterSelectClassName } from '../components/ui/PageFilters';
 import { ShortsBrowseGrid } from '../components/shorts/ShortsBrowseGrid';
-import { SearchAdResult } from '../components/ads/SearchAdResult';
+import { CompactAdCard } from '../components/ads/CompactAdCard';
 import { useSearchAd } from '../lib/searchAds';
 import { recordRecEvent, recordSearch } from '../lib/recommendations/signals';
 import type { RecEntityKind } from '../lib/recommendations/types';
@@ -523,7 +523,7 @@ export function SearchPage() {
         ) : (
           <div className="space-y-10">
             {searchAd && (
-              <SearchAdResult key={searchAd.slotKey} choice={searchAd} viewerId={session?.user?.id ?? null} />
+              <CompactAdCard key={searchAd.slotKey} choice={searchAd} viewerId={session?.user?.id ?? null} />
             )}
 
             {topGridResults.length > 0 && (

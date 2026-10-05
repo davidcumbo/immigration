@@ -16,15 +16,17 @@ import { adCtaLabel } from './adCopy';
 const AdMenu = lazy(() => import('./AdMenu').then((m) => ({ default: m.AdMenu })));
 
 /**
- * The sponsored result at the top of Search's results (placement SEARCH). It is built on the
- * results' own card (SearchPage's ResultCard: border, padding, thumbnail, the type chip — which
- * here says "Sponsored"), so it sits in the list as one more answer while never passing for an
- * organic one: the chip, the advertiser's name and the call to action say what it is.
+ * The compact sponsored card, for surfaces where a full-bleed creative does not belong: the
+ * sponsored result at the top of Search's results (placement SEARCH) and the sponsored partner
+ * after a completed Panfilo answer (PANFILO_SPONSORED). It is built on Search's own result card
+ * (ResultCard: border, padding, thumbnail, the type chip — which here says "Sponsored", or
+ * `label`), so it sits among the answers while never passing for one: the chip, the advertiser's
+ * name and the call to action say what it is.
  *
- * Tapping it opens the ad's HIMMIH page (`/publicidade/:id?p=SEARCH`), as on every surface. The "…"
- * is a sibling of the link, never inside it. Ad copy is third-party input: text only, never HTML.
+ * Tapping it opens the ad's HIMMIH page (`/publicidade/:id?p=…`), as on every surface. The "…" is a
+ * sibling of the link, never inside it. Ad copy is third-party input: text only, never HTML.
  */
-export function SearchAdResult({ choice, viewerId }: { choice: AdSlotChoice; viewerId: string | null }) {
+export function CompactAdCard({ choice, viewerId, label }: { choice: AdSlotChoice; viewerId: string | null; label?: string }) {
   const { t } = useLanguage();
   const { unit } = choice;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -59,7 +61,7 @@ export function SearchAdResult({ choice, viewerId }: { choice: AdSlotChoice; vie
         to={`/publicidade/${unit.id}?p=${choice.placement}`}
         state={{ adReasons: choice.reasons }}
         onClick={() => trackAdOpen(choice, viewerId)}
-        aria-label={`${t('sponsored')} · ${unit.advertiser.name} · ${unit.headline}`}
+        aria-label={`${label ?? t('sponsored')} · ${unit.advertiser.name} · ${unit.headline}`}
         className="group block rounded-sm border border-border bg-surface p-4 transition-colors hover:border-accent/40 sm:p-5"
       >
         <div className="flex items-start gap-4">
@@ -79,7 +81,7 @@ export function SearchAdResult({ choice, viewerId }: { choice: AdSlotChoice; vie
             {/* Room on the right for the "…", which sits over this line. */}
             <div className="mb-1 flex min-w-0 items-center gap-2 pr-9">
               <span className="shrink-0 rounded-sm border border-accent/20 bg-accent/10 px-1.5 py-0.5 text-xs font-bold text-accent">
-                {t('sponsored')}
+                {label ?? t('sponsored')}
               </span>
               <span className="flex min-w-0 items-center gap-1 text-xs font-bold text-muted-foreground">
                 <span className="truncate">{unit.advertiser.name}</span>
