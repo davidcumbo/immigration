@@ -1,5 +1,6 @@
 import { normalizeUserText } from "../../src/lib/textSecurity";
 import { formatBrainInstructions, selectBrainInstructions } from "../../src/lib/panfiloBrain";
+import { formatPromptToday } from "../../src/lib/panfiloText";
 import {
   DOCUMENT_REVIEW_PROMPT_VERSION,
   buildDocumentReviewPrompt,
@@ -168,6 +169,7 @@ export async function runDocumentReview(input: ReviewInput, deps: ReviewDeps): P
     destinationCountry: context.profile?.destination_country ?? undefined,
     visaType: context.profile?.visa_type ?? undefined,
     documentTitle: document.title,
+    today: formatPromptToday(input.language, new Date(deps.now())),
   });
 
   const reservation = await deps.usage.begin({

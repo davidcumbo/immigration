@@ -111,9 +111,11 @@ export async function loadDiscoveryCatalog(token: string, env: SupabaseRpcEnv): 
       callUserSelect(`community_groups?select=id,name,category&order=members_count.desc.nullslast&limit=8`, token, env),
       callUserSelect(`business_profiles?select=id,business_name,categories&status=eq.active&limit=6`, token, env),
       callUserSelect(`scholarships?select=id,title,country&limit=4`, token, env),
-      callUserSelect(`jobs?select=id,title,country&order=created_at.desc&limit=6`, token, env),
+      // HIMMIH Talent's open jobs (the legacy jobs table is retired): { enabled, jobs: [...] }.
+      callUserRpc("talent_list_open_jobs", { p_limit: 6 }, token, env),
     ]);
     const text = (value: unknown) => (typeof value === "string" ? value : null);
+    const talentJobs = jobsRes.ok && jobsRes.data && typeof jobsRes.data === "object" ? (jobsRes.data as { jobs?: unknown }).jobs : null;
     return {
       groups: (groupsRes.ok ? rows(groupsRes.data) : []).map((g) => ({ id: String(g.id), name: String(g.name ?? ""), category: text(g.category) })),
       specialists: (specialistsRes.ok ? rows(specialistsRes.data) : []).map((b) => ({
@@ -122,7 +124,7 @@ export async function loadDiscoveryCatalog(token: string, env: SupabaseRpcEnv): 
         categories: Array.isArray(b.categories) ? b.categories.map(String) : null,
       })),
       scholarships: (scholarshipsRes.ok ? rows(scholarshipsRes.data) : []).map((s) => ({ id: String(s.id), title: String(s.title ?? ""), country: text(s.country) })),
-      jobs: (jobsRes.ok ? rows(jobsRes.data) : []).map((j) => ({ id: String(j.id), title: String(j.title ?? ""), country: text(j.country) })),
+      jobs: rows(talentJobs).map((j) => ({ id: String(j.id), title: String(j.title ?? ""), country: text(j.country_code) })),
     };
   } catch {
     return null;

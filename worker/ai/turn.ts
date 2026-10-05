@@ -6,6 +6,7 @@ import {
   type DiscoveryCatalog,
 } from "../../src/lib/panfiloDiscovery";
 import { selectBrainInstructions, type BrainInstruction } from "../../src/lib/panfiloBrain";
+import { finalizeAssistantText, stripInternalContext } from "../../src/lib/panfiloText";
 import {
   INTERVIEW_PROMPT_VERSION,
   buildInterviewDocumentPrompt,
@@ -57,7 +58,12 @@ import type {
  */
 
 export const TURN_LOCK_TTL_MS = 120_000;
-export const TURN_MAX_OUTPUT_TOKENS = 1536;
+/**
+ * The most one answer may produce, hidden reasoning included. At 1536 the reasoning model spent
+ * the whole budget thinking on half the turns and the visible answer was cut mid-sentence (or
+ * never started); the journey model reasons briefly, and this leaves room for a long answer.
+ */
+export const TURN_MAX_OUTPUT_TOKENS = 4096;
 const VISION_MAX_OUTPUT_TOKENS = 4096;
 /** The newest messages a discovery turn reads; the model itself sees fewer (boundHistory). */
 const DISCOVERY_HISTORY_LIMIT = 200;
@@ -163,11 +169,15 @@ export interface TurnDeps {
   waitUntil: (promise: Promise<unknown>) => void;
 }
 
-/** The text-model side every plan shares (the provider chain lives in worker/index.ts). */
+/**
+ * The text-model side every plan shares (the provider chain lives in worker/index.ts). Journey
+ * chats always use the journey model: the old "fast" tier (a 3B model) answered short turns
+ * and broke the conversation, so there is no tier choice here any more.
+ */
 export interface TextModelDeps {
-  models: Record<ChatTier, string>;
-  callModel: (input: { tier: ChatTier; conversation: ModelMessage[]; maxTokens: number; temperature?: number }) => Promise<TurnModelCall>;
-  classifyTier: (messages: TurnHistoryMessage[], system: string) => ChatTier;
+  /** The model the reservation is priced for (the chain's first choice). */
+  modelId: string;
+  callModel: (input: { conversation: ModelMessage[]; maxTokens: number; temperature?: number }) => Promise<TurnModelCall>;
   /** The chat route's own history budget (message count, per-message and total characters). */
   boundHistory: (messages: TurnHistoryMessage[]) => TurnHistoryMessage[];
   error: (status: number, message: string) => Response;
@@ -196,19 +206,21 @@ export function readProviderUsage(raw: unknown): ProviderUsage | null {
 
 /**
  * Reads the provider's OpenAI-compatible SSE: hands every content delta to `onDelta`, keeps
- * the last usage object seen, and calls `onActivity` for every chunk the provider sends.
- * `ended` is false when the stream broke or was cancelled.
+ * the last usage object and finish reason seen, and calls `onActivity` for every chunk the
+ * provider sends. `ended` is false when the stream broke or was cancelled; `finishReason`
+ * "length" means the provider stopped because the answer ran out of room.
  */
 export async function readUpstream(
   reader: ReadableStreamDefaultReader<Uint8Array>,
   onDelta: (text: string) => Promise<void>,
   cancelled: () => boolean,
   onActivity: () => Promise<void> = async () => {},
-): Promise<{ text: string; usage: ProviderUsage | null; ended: boolean }> {
+): Promise<{ text: string; usage: ProviderUsage | null; ended: boolean; finishReason: string | null }> {
   const decoder = new TextDecoder();
   let buffer = "";
   let text = "";
   let usage: ProviderUsage | null = null;
+  let finishReason: string | null = null;
 
   const consume = async (line: string) => {
     const trimmed = line.trim();
@@ -226,6 +238,8 @@ export async function readUpstream(
       text += delta;
       await onDelta(delta);
     }
+    const reason = parsed?.choices?.[0]?.finish_reason;
+    if (typeof reason === "string" && reason) finishReason = reason;
     usage = readProviderUsage(parsed?.usage) ?? usage;
   };
 
@@ -241,9 +255,9 @@ export async function readUpstream(
     }
     buffer += decoder.decode();
     if (buffer) await consume(buffer);
-    return { text, usage, ended: !cancelled() };
+    return { text, usage, ended: !cancelled(), finishReason };
   } catch {
-    return { text, usage, ended: false };
+    return { text, usage, ended: false, finishReason };
   }
 }
 
@@ -429,7 +443,13 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
 
     await send({ type: "start", ...ids });
     const result = await readUpstream(upstreamReader, sendDelta, () => clientGone, keepAlive);
-    const answered = result.ended && result.text.trim().length > 0;
+    // What is stored and shown: no internal context the model echoed, and an answer that ran out
+    // of room cut back to its last complete sentence instead of ending in the middle of a word.
+    const finalText = result.ended ? finalizeAssistantText(result.text, result.finishReason) : "";
+    const answered = result.ended && finalText.length > 0;
+    if (result.finishReason === "length") {
+      console.warn(JSON.stringify({ event: "ai_turn_truncated", assistant: plan.assistant, model: modelId, kept: answered }));
+    }
     const tokens = result.usage ?? {
       inputTokens: Math.ceil(promptChars / SETTLE_CHARS_PER_TOKEN),
       outputTokens: Math.ceil(result.text.length / SETTLE_CHARS_PER_TOKEN),
@@ -452,7 +472,7 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
             user: { id: ids.userMessageId, content: message, ...(attachments?.length ? { attachments } : {}) },
             assistant: {
               id: ids.assistantMessageId,
-              content: result.text,
+              content: finalText,
               model: modelId,
               promptVersion,
               inputTokens: tokens.inputTokens,
@@ -467,7 +487,8 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
     const [settled] = await Promise.all([settling, storing]);
 
     if (answered) {
-      await send({ type: "done", ...ids, usage: settled.ok ? settled.usage : null });
+      // The page replaces what it painted from the deltas with this text when they differ.
+      await send({ type: "done", ...ids, usage: settled.ok ? settled.usage : null, ...(finalText !== result.text ? { text: finalText } : {}) });
     } else {
       const code = result.ended ? "empty" : "interrupted";
       console.warn(JSON.stringify({ event: "ai_turn_unanswered", assistant: plan.assistant, code, clientGone }));
@@ -505,32 +526,37 @@ function brainForPrompt<T extends BrainInstruction>(brain: ReadonlyArray<T>, ass
 }
 
 // ---------------------------------------------------------------------------------------
-// Text turns: the history trimmed to the chat budget, the date context on the last message.
+// Text turns: the history cleaned and trimmed to the chat budget, then the new message.
 // ---------------------------------------------------------------------------------------
+
+/** History as the model reads it back: without internal context an older answer echoed. */
+function cleanHistory(history: TurnHistoryMessage[]): TurnHistoryMessage[] {
+  return history
+    .map((m) => ({ role: m.role, content: stripInternalContext(m.content) }))
+    .filter((m) => m.content.length > 0);
+}
 
 function textTurn(
   d: TextModelDeps,
-  input: { system: string; history: TurnHistoryMessage[]; message: string; dateContext: string; promptVersion: string; temperature?: number },
+  input: { system: string; history: TurnHistoryMessage[]; message: string; promptVersion: string; temperature?: number },
 ): PreparedTurn | Response {
-  const bounded = d.boundHistory([...input.history, { role: "user", content: input.message }]);
+  const bounded = d.boundHistory([...cleanHistory(input.history), { role: "user", content: input.message }]);
   if (bounded.length === 0 || bounded[bounded.length - 1].role !== "user") return d.error(400, MESSAGES.invalid);
-  const lastIndex = bounded.length - 1;
   const conversation: ModelMessage[] = [
     { role: "system", content: withServerSafetyRules(input.system) },
-    ...bounded.map((m, index) => (index === lastIndex ? { role: m.role, content: m.content + input.dateContext } : m)),
+    ...bounded,
   ];
   const promptChars = conversation.reduce((sum, m) => sum + m.content.length, 0);
-  const tier = d.classifyTier(bounded, input.system);
   return {
     promptVersion: input.promptVersion,
     reservation: {
       feature: "glm_chat",
-      modelId: d.models[tier],
+      modelId: d.modelId,
       estimatedInputTokens: Math.ceil(promptChars / RESERVE_CHARS_PER_TOKEN),
       maxOutputTokens: TURN_MAX_OUTPUT_TOKENS,
     },
     promptChars,
-    call: () => d.callModel({ tier, conversation, maxTokens: TURN_MAX_OUTPUT_TOKENS, temperature: input.temperature }),
+    call: () => d.callModel({ conversation, maxTokens: TURN_MAX_OUTPUT_TOKENS, temperature: input.temperature }),
   };
 }
 
@@ -547,7 +573,8 @@ export interface DiscoveryPlanDeps extends TextModelDeps {
   waitUntil: (promise: Promise<unknown>) => void;
 }
 
-export function discoveryPlan(input: { language: string; dateContext: string }, d: DiscoveryPlanDeps): TurnPlan {
+/** `now`: the user's date and time as the prompt shows it (formatPromptNow in panfiloText.ts). */
+export function discoveryPlan(input: { language: string; now: string }, d: DiscoveryPlanDeps): TurnPlan {
   // Started now, in parallel with the object's lock and history.
   const statePromise = d.loadState().catch(() => null);
   return {
@@ -571,8 +598,9 @@ export function discoveryPlan(input: { language: string; dateContext: string }, 
         documents: state.documents,
         catalog,
         brain,
+        now: input.now,
       });
-      const turn = textTurn(d, { system, history, message, dateContext: input.dateContext, promptVersion: DISCOVERY_PROMPT_VERSION });
+      const turn = textTurn(d, { system, history, message, promptVersion: DISCOVERY_PROMPT_VERSION });
       if (turn instanceof Response) return turn;
       return { ...turn, onReserved: () => d.waitUntil(d.logBrainUsage(brain)) };
     },
@@ -598,7 +626,7 @@ export interface InterviewPlanDeps extends TextModelDeps {
 }
 
 export function interviewPlan(
-  input: { language: string; dateContext: string; role: InterviewRole; mode: InterviewMode; documentId: string | null },
+  input: { language: string; now: string; role: InterviewRole; mode: InterviewMode; documentId: string | null },
   d: InterviewPlanDeps,
 ): TurnPlan {
   const profilePromise = d.loadProfile().catch(() => null);
@@ -613,10 +641,10 @@ export function interviewPlan(
       const [profile, allBrain] = await Promise.all([profilePromise, brainPromise]);
       if (!profile || !allBrain) return d.error(503, MESSAGES.unavailable);
       const brain = brainForPrompt(allBrain, "interview");
-      const system = buildInterviewSystemPrompt(input.mode, input.role, input.language, profile, brain);
+      const system = buildInterviewSystemPrompt(input.mode, input.role, input.language, profile, brain, input.now);
       const onReserved = () => d.waitUntil(d.logBrainUsage(brain));
       if (!input.documentId) {
-        const turn = textTurn(d, { system, history, message, dateContext: input.dateContext, promptVersion: INTERVIEW_PROMPT_VERSION, temperature: 0.5 });
+        const turn = textTurn(d, { system, history, message, promptVersion: INTERVIEW_PROMPT_VERSION, temperature: 0.5 });
         return turn instanceof Response ? turn : { ...turn, onReserved };
       }
 
@@ -637,7 +665,7 @@ export function interviewPlan(
 
       const prompt = buildInterviewDocumentPrompt({
         system,
-        transcript: interviewTranscript([...history, { role: "user", content: message }]),
+        transcript: interviewTranscript([...cleanHistory(history), { role: "user", content: message }]),
         documentTitle: document.title,
       });
       const promptChars = prompt.length + AI_SERVER_SAFETY_RULES.length;
