@@ -99,7 +99,7 @@ function toCandidate(p: ProfileRow, dating: DatingRow | undefined, language: str
 
 // What dating_discover() and dating_matches() return for each person. Discovery never
 // carries contacts; a connection does, and only while the other person is still taking part
-// (supabase/migrations/20261005310000_dating_privacy_a_server_side_discovery.sql).
+// (supabase/migrations/20261005311000_dating_privacy_a_server_side_discovery.sql).
 interface DatingAnswerRow extends DatingRow {
   user_id: string;
   profile: ProfileRow | null;

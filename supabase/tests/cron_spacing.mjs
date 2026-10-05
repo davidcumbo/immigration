@@ -6,7 +6,7 @@
  *
  * Every pg_cron job runs on its own connection. On 2026-08-07 scheduled jobs piling onto a
  * 60-connection instance took the site down, and the architecture audit of 2026-10-05 found
- * two jobs sharing every fifth minute again. Migration 20261005312000 spread them out; this
+ * two jobs sharing every fifth minute again. Migration 20261005313000 spread them out; this
  * is what keeps the next job someone adds from quietly landing on an occupied minute.
  *
  * Read-only: one SELECT of the schedules against the live database. No job is run or changed.

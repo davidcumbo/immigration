@@ -1,7 +1,7 @@
 /**
  * Bookings — what the browser asks for, and how it reads the database's answer.
  *
- * The rules are enforced in the database (supabase/migrations/20261005300000_bookings_integrity.sql):
+ * The rules are enforced in the database (supabase/migrations/20261005310000_bookings_integrity.sql):
  * a request is born pending, only the business decides, one confirmed booking per service,
  * day and hour. Nothing here is a control. This file keeps the booking screen in step with
  * those rules, so that it offers what will be accepted and explains what was refused.

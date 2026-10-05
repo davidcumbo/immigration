@@ -1,7 +1,7 @@
 -- Relationships ("Namoro & Amizade"), step B of two: the direct reads close.
 --
 -- !! ORDER MATTERS. Apply this ONLY after the frontend that reads through dating_discover()
--- !! and dating_matches() (step A, 20261005310000) is live. The page before it reads
+-- !! and dating_matches() (step A, 20261005311000) is live. The page before it reads
 -- !! `dating_profiles` and `dating_likes` directly; with this applied first, its Discover
 -- !! tab and its connections would simply be empty.
 --

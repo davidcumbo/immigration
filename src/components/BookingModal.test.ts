@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * The booking screen against the rules the database now enforces
- * (supabase/migrations/20261005300000_bookings_integrity.sql).
+ * (supabase/migrations/20261005310000_bookings_integrity.sql).
  *
  * Three things were wrong before and are pinned here:
  *   - a service created in the Professional Hub stores its days as 'mon', 'tue'… and the

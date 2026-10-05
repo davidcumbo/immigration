@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { firingMinutes, spacingProblems } from '../supabase/tests/cron_spacing.mjs';
 
 /**
- * The rule the live check (supabase/tests/cron_spacing.mjs) and migration 20261005312000
+ * The rule the live check (supabase/tests/cron_spacing.mjs) and migration 20261005313000
  * enforce: no two scheduled jobs in the same minute. These pin the rule itself, against the
  * schedules production had before that migration and the ones it has after.
  */
