@@ -43,8 +43,9 @@ export function PlacementPreview({ creative, advertiser, placements = PREVIEW_PL
   const runnable = previewPlacementsFor(creative.format);
   const shown = placements.filter((code) => runnable.includes(code));
   const [picked, setPicked] = useState<PreviewPlacement | undefined>(shown[0]);
-  // The campaign's placements and this ad do not meet (the database refuses to submit that).
-  if (shown.length === 0) return <p className="text-sm text-ads-muted">{t('preview.noPlacementForFormat')}</p>;
+  // The campaign's placements and this ad do not meet (the database refuses to submit that) — a
+  // warning, so red like every warning (AGENTS.md: errors and warnings are always red).
+  if (shown.length === 0) return <p role="alert" className="text-sm font-semibold text-ads-danger">{t('preview.noPlacementForFormat')}</p>;
   const active = picked && shown.includes(picked) ? picked : shown[0];
   const video = creative.format === 'VIDEO';
   const view: View = {

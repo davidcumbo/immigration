@@ -147,6 +147,7 @@ export const ADS_RPC_ALLOWLIST: Record<string, RateClass> = {
 const ADS_SERVICE_RPCS = new Set([
   "ads_sso_redeem",
   "ads_register_media_asset",
+  "ads_register_video_asset",
   "ads_attach_payment_session",
   "ads_complete_deposit",
   "ads_expire_deposit",
