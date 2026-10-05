@@ -376,6 +376,10 @@ const pt: Record<string, string> = {
   'builder.openCampaign': 'Abrir campanha',
   'builder.bestOnLarge': 'O criador de campanhas funciona melhor num tablet ou computador.',
   'builder.restored': 'As alterações não guardadas da sua última visita foram recuperadas.',
+  'builder.jobName': 'Recrutamento: {title}',
+  'builder.jobBanner': 'Esta campanha promove a vaga "{title}" de {organization} no HIMMIH Talent. Use esta ligação no anúncio:',
+  'builder.jobLink': 'Ligação da vaga',
+  'builder.jobCopy': 'Copiar',
   'builder.conflict': 'Outra janela guardou uma versão mais recente desta campanha.',
   'builder.advanced': 'Opções avançadas',
   'builder.campaignName': 'Nome da campanha',
@@ -788,6 +792,8 @@ const pt: Record<string, string> = {
 
   // ── Activity log, wrong-address notice, policy codes, server messages (see en.ts) ──
   'audit.account.created': 'Conta de anunciante criada',
+  'audit.account.organization_linked': 'Ligada a uma organização no HIMMIH Business',
+  'audit.account.organization_unlinked': 'Desligada da organização no HIMMIH Business',
   'audit.account.updated': 'Dados da conta atualizados',
   'audit.account.tier_changed': 'Plano da conta alterado',
   'audit.account.level_changed': 'Nível de verificação alterado',

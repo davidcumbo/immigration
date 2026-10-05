@@ -123,6 +123,19 @@ export function AdsProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(SIGNED_OUT_EVENT, onSignedOut);
   }, []);
 
+  // `?account=<id>` (from HIMMIH Business "Open Ads") selects that advertiser account — only if the
+  // server listed it in this person's own accounts; anything else is ignored.
+  const accountFromUrl = useRef(false);
+  useEffect(() => {
+    if (!bootstrap || accountFromUrl.current) return;
+    accountFromUrl.current = true;
+    const wanted = new URLSearchParams(window.location.search).get('account');
+    if (wanted && bootstrap.accounts.some((a) => a.id === wanted)) {
+      setAccountId(wanted);
+      storeAccount(wanted);
+    }
+  }, [bootstrap]);
+
   const account = useMemo(() => {
     const accounts = bootstrap?.accounts ?? [];
     return accounts.find((a) => a.id === accountId) ?? accounts[0] ?? null;

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useBusiness, useRpc } from '../BusinessContext';
+import { PartnerReview } from '../partners/PartnerReview';
 import { rpc } from '../api';
 import { Card, Dialog, EmptyState, ErrorNote, Field, Notice, PageHeader, Spinner } from '../ui';
 import { countryName, formatDateTime, orgTypeLabel } from '../format';
@@ -102,6 +103,7 @@ export function Admin() {
               </ul>
             )}
           </Card>
+          <PartnerReview />
           <Card title={t('admin.flags')} description={t('admin.flagsDescription')}>
             <ul className="flex flex-col gap-2">
               {queue.data.settings.map((setting) => (

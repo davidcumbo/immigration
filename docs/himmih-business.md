@@ -120,6 +120,25 @@ account (no separate login), required to apply; a PDF stays an optional attachme
 - Tests: `supabase/tests/business_talent_profile_authorization.sql`, `src/talentProfile/*.test.ts`,
   `src/components/talentProfile/prefill.test.ts`.
 
+## 4c. HIMMIH Ads integration and HIMMIH Partners V1
+
+Migration `20261005200000_himmih_business_ads_partners.sql` (flags `business.adsIntegration.enabled`,
+`business.partners.enabled`).
+
+- Ads: `ad_accounts.organization_id` (nullable, additive). Link/unlink needs an owner on both sides
+  (Ads OWNER of the account + Business OWNER/ADMIN); linking grants nobody Ads access. Business shows
+  aggregates only (`business_ads_overview`: accounts, active campaigns, spend this month) and opens
+  ads.immitrip.com on the account (`?account=`, honoured only for the person's own accounts).
+- Promote a job: open jobs show "Promote with HIMMIH Ads" for accounts where the recruiter already
+  writes campaigns (`business_ads_promote_targets`); Ads prefills the campaign from
+  `ads_talent_job_reference` (account ↔ job organization ↔ membership ↔ open job, public facts only).
+- Partners: verified organizations apply once (type, offering, category, countries, website,
+  commercial model); staff review in Business → Administration; approved partners create offers
+  (each reviewed; any edit unpublishes until reviewed again; suspension pauses offers). Offer images:
+  `POST /api/biz/partners/image` (session + CSRF + database check + type/signature, ≤ 5 MB) under
+  `partner-offers/<org>/`. Member-facing listing of offers is the next step.
+- Tests: `supabase/tests/business_ads_partners_authorization.sql`, `worker/business/business.test.ts`.
+
 ## 5. Production steps — each needs explicit approval
 
 1. Apply, in order: `20261004200000_himmih_business_core.sql` (no existing table is altered

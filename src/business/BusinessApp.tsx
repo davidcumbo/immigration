@@ -23,6 +23,9 @@ const TalentHome = lazy(() => import('./talent/TalentHome').then((m) => ({ defau
 const JobEditor = lazy(() => import('./talent/JobEditor').then((m) => ({ default: m.JobEditor })));
 const JobPipeline = lazy(() => import('./talent/JobPipeline').then((m) => ({ default: m.JobPipeline })));
 const ApplicationView = lazy(() => import('./talent/ApplicationView').then((m) => ({ default: m.ApplicationView })));
+const PartnersHome = lazy(() => import('./partners/PartnersHome').then((m) => ({ default: m.PartnersHome })));
+const OfferEditor = lazy(() => import('./partners/OfferEditor').then((m) => ({ default: m.OfferEditor })));
+const AdsHome = lazy(() => import('./adsProduct/AdsHome').then((m) => ({ default: m.AdsHome })));
 
 function Page({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Spinner />}>{children}</Suspense>;
@@ -57,6 +60,12 @@ function BusinessRoutes() {
   const talent = (element: ReactNode, ok = true) => withOrg(allowed(can('talent.read') && ok,
     talentOpen ? <Page>{element}</Page> : <Page><ComingSoon product="talent" /></Page>));
 
+  // HIMMIH Partners and the HIMMIH Ads integration follow the same rule as Talent.
+  const partnersOpen = bootstrap.flags['business.partners.enabled'] === true || isStaff;
+  const partners = (element: ReactNode, permission: 'partners.read' | 'partners.manage' = 'partners.read') => withOrg(allowed(can(permission),
+    partnersOpen ? <Page>{element}</Page> : <Page><ComingSoon product="partners" /></Page>));
+  const adsOpen = bootstrap.flags['business.adsIntegration.enabled'] === true || isStaff;
+
   return (
     <BusinessShell>
       <Routes>
@@ -71,8 +80,10 @@ function BusinessRoutes() {
         <Route path="/talent/jobs/:id" element={talent(<JobPipeline />)} />
         <Route path="/talent/jobs/:id/edit" element={talent(<JobEditor />, can('talent.manage'))} />
         <Route path="/talent/applications/:id" element={talent(<ApplicationView />)} />
-        <Route path="/partners/*" element={withOrg(allowed(can('partners.read'), <Page><ComingSoon product="partners" /></Page>))} />
-        <Route path="/ads" element={withOrg(allowed(can('ads.link'), <Page><ComingSoon product="ads" /></Page>))} />
+        <Route path="/partners" element={partners(<PartnersHome />)} />
+        <Route path="/partners/offers/new" element={partners(<OfferEditor />, 'partners.manage')} />
+        <Route path="/partners/offers/:id" element={partners(<OfferEditor />, 'partners.manage')} />
+        <Route path="/ads" element={withOrg(allowed(can('ads.link'), <Page>{adsOpen ? <AdsHome /> : <ComingSoon product="ads" />}</Page>))} />
         <Route path="/admin" element={isStaff ? <Page><Admin /></Page> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

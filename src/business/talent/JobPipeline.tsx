@@ -8,6 +8,7 @@ import { countryName, formatDate } from '../format';
 import { useBusinessT } from '../i18n';
 import { ALL_STAGES, type ApplicationRow, type JobStatus, type Stage, type TalentJob } from './types';
 import { JobStatusBadge, StageBadge } from './shared';
+import { PromoteWithAds } from './PromoteWithAds';
 
 const NEXT_STATUS: Record<JobStatus, JobStatus[]> = { DRAFT: ['OPEN', 'CLOSED'], OPEN: ['PAUSED', 'CLOSED'], PAUSED: ['OPEN', 'CLOSED'], CLOSED: [] };
 
@@ -53,6 +54,7 @@ export function JobPipeline() {
         </span>}
         actions={manage && (
           <>
+            {job.data.status === 'OPEN' && <PromoteWithAds jobId={job.data.id} />}
             {job.data.status !== 'CLOSED' && <Link to={`/talent/jobs/${job.data.id}/edit`} className="biz-btn"><Pencil className="h-4 w-4" aria-hidden="true" />{t('talent.edit')}</Link>}
             {NEXT_STATUS[job.data.status].map((next) => (
               <button key={next} type="button" className={next === 'OPEN' ? 'biz-btn-primary' : 'biz-btn'} disabled={busy}
