@@ -31,29 +31,31 @@ export interface CvStyle {
 }
 
 /**
- * The 15 styles offered, Africa first. The African styles are original drawings after African
- * craft (cv-styles.css): Kitoko — patchwork border; Panfilo — kente weave and tribal triangles;
- * Bakama — carved masks, eyes and suns; Bekombe — tribal bands in the margins; Cumbo — mud cloth;
- * Nzau — elephants on a savanna wave; Baoba — imbondeiros (baobabs); Dambo — spirals and rings.
+ * The 15 styles offered: 10 African first, then Europe, Canada, the Americas and the HIMMIH
+ * default. The African styles are original drawings after African craft (cv-styles.css): Panfilo —
+ * kente weave and tribal triangles; Bekombe — tribal bands in the margins; Cumbo — mud cloth;
+ * Lenvo — sona (lusona) sand drawings of Angola; Dambo — spirals and rings; Empunú — a sun
+ * mandala and fish scales; Baoba — imbondeiros (baobabs); Kitoko — patchwork border; Nzau —
+ * elephants on a savanna wave; Bakama — carved masks, eyes and suns.
  */
 export const CV_STYLES = [
-  // ── Africa ───────────────────────────────────────────────────────────────────────────
-  { id: 'af_kitoko', region: 'africa', layout: 'classic_sidebar', accent: 'indigo', framed: true },
+  // ── Africa (in the order the product chose) ──────────────────────────────────────────
   { id: 'af_panfilo', region: 'africa', layout: 'classic_sidebar', accent: 'forest', framed: true },
-  { id: 'af_bakama', region: 'africa', layout: 'modern', accent: 'earth' },
   { id: 'af_bekombe', region: 'africa', layout: 'executive', accent: 'indigo' },
   { id: 'af_cumbo', region: 'africa', layout: 'modern', accent: 'graphite' },
-  { id: 'af_nzau', region: 'africa', layout: 'executive', accent: 'teal' },
-  { id: 'af_baoba', region: 'africa', layout: 'classic_sidebar', accent: 'earth' },
+  { id: 'af_lenvo', region: 'africa', layout: 'minimal', accent: 'navy' },
   { id: 'af_dambo', region: 'africa', layout: 'minimal', accent: 'forest' },
+  { id: 'af_empunu', region: 'africa', layout: 'executive', accent: 'blue' },
+  { id: 'af_baoba', region: 'africa', layout: 'classic_sidebar', accent: 'earth' },
+  { id: 'af_kitoko', region: 'africa', layout: 'classic_sidebar', accent: 'indigo', framed: true },
+  { id: 'af_nzau', region: 'africa', layout: 'executive', accent: 'teal' },
+  { id: 'af_bakama', region: 'africa', layout: 'modern', accent: 'earth' },
   // ── Europe ───────────────────────────────────────────────────────────────────────────
   { id: 'eu_classic', region: 'europe', layout: 'minimal', accent: 'blue' },
   { id: 'eu_swiss', region: 'europe', layout: 'executive', accent: 'graphite' },
   // ── Canada ───────────────────────────────────────────────────────────────────────────
   { id: 'ca_classic', region: 'canada', layout: 'minimal', accent: 'navy' },
-  { id: 'ca_modern', region: 'canada', layout: 'modern', accent: 'teal' },
   // ── The Americas ─────────────────────────────────────────────────────────────────────
-  { id: 'us_academic', region: 'america', layout: 'executive', accent: 'graphite' },
   { id: 'us_modern', region: 'america', layout: 'modern', accent: 'blue' },
   // ── HIMMIH — the default, and the style of every profile created before these ─────────
   { id: 'classic_sidebar', region: 'himmih', layout: 'classic_sidebar', accent: 'blue' },

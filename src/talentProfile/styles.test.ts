@@ -24,12 +24,12 @@ function checkList(constraint: string): string[] {
 }
 
 describe('CV styles', () => {
-  it('offers 15 styles, Africa first and richest', () => {
+  it('offers 15 styles, ten of them African, Africa first', () => {
     expect(OFFERED_STYLES).toHaveLength(15);
     for (const region of REGIONS) expect(OFFERED_STYLES.some((style) => style.region === region), region).toBe(true);
     expect(OFFERED_STYLES[0].region).toBe('africa');
     const count = (region: string) => OFFERED_STYLES.filter((style) => style.region === region).length;
-    expect(count('africa')).toBe(8);
+    expect(count('africa')).toBe(10);
     for (const region of REGIONS.filter((r) => r !== 'africa')) expect(count('africa')).toBeGreaterThan(count(region));
     expect(OFFERED_STYLES.map((style) => style.id)).toContain('classic_sidebar');
     expect(new Set(TEMPLATE_IDS).size).toBe(TEMPLATE_IDS.length);
