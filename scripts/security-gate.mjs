@@ -405,6 +405,34 @@ for (const relative of sourceFiles) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Rules the database enforces, and the two ways the browser used to step around them
+// (architecture audit, 2026-10-05).
+//
+// Bookings: the hours already taken must come from booking_taken_slots(). Read from the
+// table, RLS shows a customer only their own rows, so a taken hour looks free.
+// Relationships: another person's contacts come only from dating_matches(), after mutual
+// interest. Reading participants or received interests from the tables is what put every
+// participant's WhatsApp and Instagram in every browser.
+// The database refuses both on its own; this keeps the screens from drifting back.
+// ---------------------------------------------------------------------------
+requireText('src/lib/bookings.ts', ["rpc('booking_taken_slots'"]);
+requireText('src/components/BookingModal.tsx', ['fetchTakenSlots(', 'bookingErrorMessageKey(']);
+requireText('src/pages/RelationshipsPage.tsx', ["rpc('dating_discover')", "rpc('dating_matches')"]);
+for (const relative of sourceFiles) {
+  if (!relative.startsWith('src/')) continue;
+  const text = fs.readFileSync(path.join(ROOT, relative), 'utf8');
+  if (/\.from\(['"]bookings['"]\)\s*\.select\(['"]booking_time['"]\)/.test(text)) {
+    fail(`${relative}: taken booking hours must come from fetchTakenSlots (src/lib/bookings.ts), not from the bookings table`);
+  }
+  if (/\.eq\(['"]participating['"],\s*true\)/.test(text)) {
+    fail(`${relative}: discovery must come from dating_discover(), not from a select over dating_profiles`);
+  }
+  if (/\.from\(['"]dating_likes['"]\)[\s\S]{0,200}?\.eq\(['"]liked_id['"]/.test(text)) {
+    fail(`${relative}: an interest received is not readable; connections come from dating_matches()`);
+  }
+}
+
 if (failures.length) {
   console.error('Security gate failed:');
   for (const failure of failures) console.error(`  - ${failure}`);

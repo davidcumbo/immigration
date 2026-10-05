@@ -149,12 +149,13 @@ jobs:
           PGPASSWORD: postgres
         run: bash supabase/tests/run_ads_db_tests.sh
 
-  # Bookings integrity — who may confirm a booking, and one confirmed booking per service, day
-  # and hour — against a disposable Postgres holding `bookings` exactly as production had it,
-  # with the real migration applied on top. Needs no production credentials, so it runs on
-  # every push and PR, forks included.
-  bookings-database:
-    name: Bookings database suite
+  # Integrity and privacy rules that live in the database — who may confirm a booking and one
+  # confirmed booking per service, day and hour; contacts in the relationships area only after
+  # mutual interest, with blocks applied — against a disposable Postgres holding those tables
+  # exactly as production had them, with the real migrations applied on top. Needs no
+  # production credentials, so it runs on every push and PR, forks included.
+  platform-database:
+    name: Platform integrity database suites
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -173,11 +174,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Bookings integrity
+      - name: Bookings integrity and relationships privacy
         env:
-          BOOKINGS_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/bookings_test
+          PLATFORM_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/platform_test
           PGPASSWORD: postgres
-        run: bash supabase/tests/run_bookings_db_tests.sh
+        run: bash supabase/tests/run_platform_db_tests.sh
 
   # A skipped database job is fine on a fork PR and is NOT fine on main. Without this, a
   # missing or expired secret would turn every authorization suite into a silent no-op and
