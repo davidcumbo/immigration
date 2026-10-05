@@ -4,7 +4,8 @@ import type { AdPlacement } from './ads/types';
 /**
  * Reports ad delivery events to the server (HIMMIH Ads delivery v2): IMPRESSION when an ad reaches
  * the screen, VIEWABLE when it has really been seen, CLICK when it is opened, LINK_CLICK when the
- * reader leaves for the advertiser's site, VIDEO_COMPLETE when a video ad plays to the end.
+ * reader leaves for the advertiser's site, VIDEO_COMPLETE when a video ad plays to the end,
+ * NOT_RELEVANT when the reader says a Panfilo partner did not belong there (never billed).
  *
  * Every judgement — is the campaign running, is the placement switched on, is the reader inside
  * the targeting and under the caps, is there budget — is made by ingestion (`ads_ingest_events_v2`,
@@ -24,7 +25,7 @@ const MAX_ATTEMPTS = 3;
 /** A reader offline for a long time must not grow this without bound. */
 const MAX_QUEUE = 200;
 
-export type AdEventType = 'IMPRESSION' | 'VIEWABLE' | 'CLICK' | 'LINK_CLICK' | 'VIDEO_COMPLETE';
+export type AdEventType = 'IMPRESSION' | 'VIEWABLE' | 'CLICK' | 'LINK_CLICK' | 'VIDEO_COMPLETE' | 'NOT_RELEVANT';
 
 export interface AdEventInput {
   /** The signed-in reader the event belongs to. */

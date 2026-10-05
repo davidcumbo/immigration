@@ -59,7 +59,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { JourneySkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
-import { UiSectionLabel, UiCard, UiField, UiRow, UiSegmented } from '../components/ui/Surface';
+import { UiSectionLabel, UiCard, UiField, UiRow, UiSegmented, UiTabStrip } from '../components/ui/Surface';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
@@ -72,7 +72,7 @@ import {
 } from '../lib/panfiloDiscovery';
 import { formatBrainInstructions, selectBrainInstructions, type BrainFeature, type BrainInstruction } from '../lib/panfiloBrain';
 import { displayAssistantText, formatPromptToday } from '../lib/panfiloText';
-import { panfiloAnswersFrom, usePanfiloAds, type PanfiloAnswer } from '../lib/panfiloAds';
+import { EMPTY_PANFILO_CONVERSATION, isPanfiloClosedFor, readPanfiloConversation, usePanfiloAds } from '../lib/panfiloAds';
 import { CompactAdCard } from '../components/ads/CompactAdCard';
 import { buildDocumentReviewPrompt } from '../lib/panfiloDocumentReview';
 import {
@@ -874,27 +874,27 @@ export function MyJourneyPage() {
     [discoveryMessages],
   );
 
-  // Sponsored partner (HIMMIH Ads, PANFILO_SPONSORED — lib/ads/panfiloPlan.ts): only after a
-  // plain, completed answer — never the opening, never one carrying a marker (a field to fill, a
-  // value recorded about the reader, documents, the yes/no check, the final plan), never while
-  // Panfilo is writing. Read from what is on screen; nothing reaches the AI's prompt or context.
-  const discoveryAdAnswers = React.useMemo<PanfiloAnswer[]>(
-    () => (isDiscoverySending ? [] : panfiloAnswersFrom(
-      discoveryMessages,
-      /\[(?:FIELD_REQUEST|FIELD_SET|DOCUMENT_REQUEST|YESNO_CHECK|FINAL_PLAN)\]/i,
-      (content) => displayAssistantText(content),
-    )),
+  // Sponsored partner (HIMMIH Ads, PANFILO_SPONSORED — lib/ads/panfiloPlan.ts): only after an
+  // answer that is a moment for it (documents added, the routes or the final plan, a question about
+  // something a partner does), never while Panfilo asks for data, never after personal data or in a
+  // sensitive conversation, never while Panfilo is writing. Read from what is on screen; nothing
+  // reaches the AI's prompt or context.
+  const discoveryAdConversation = React.useMemo(
+    () => (isDiscoverySending ? EMPTY_PANFILO_CONVERSATION : readPanfiloConversation(discoveryMessages, {
+      chat: 'discovery',
+      shown: (content) => displayAssistantText(content),
+    })),
     [discoveryMessages, isDiscoverySending],
   );
   const discoveryAds = usePanfiloAds({
     enabled: isDiscoveryChatOpen && !showDiscoveryStarredOnly,
     surfaceKey: 'PANFILO:discovery',
-    answers: discoveryAdAnswers,
+    conversation: discoveryAdConversation,
+    closed: isPanfiloClosedFor(profile),
+    destination: profile?.destination_country ?? null,
   });
-  const lastDiscoveryMessage = discoveryMessages[discoveryMessages.length - 1];
   const discoveryAd = !isDiscoverySending && !discoveryAwaitingFirstToken && !discoveryNeedsRetry
-    && lastDiscoveryMessage?.role === 'assistant' && lastDiscoveryMessage.id
-    ? discoveryAds.adAfter(lastDiscoveryMessage.id)
+    ? discoveryAds.card
     : undefined;
 
   const discoverySystemPrompt = (catalog: PlatformCatalog | null) => {
@@ -3027,9 +3027,14 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
 
         </section>
 
-        {/* Clear, labelled navigation on every screen size. */}
-        <div className="ui-segmented mb-8 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8">
-          {[
+        {/* Clear, labelled navigation on every screen size. Eight views do not fit a phone:
+            the row slides inside the page margin (UiTabStrip) instead of running past it. */}
+        <UiTabStrip
+          className="mb-8"
+          label={t('myJourney')}
+          value={activeTab}
+          onChange={(tab) => setActiveTab(tab)}
+          tabs={[
             { id: 'overview', label: t('home'), icon: Globe },
             { id: 'planning', label: t('stagePlanning'), icon: Compass },
             { id: 'documents', label: t('documents'), icon: FileText },
@@ -3038,22 +3043,8 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
             { id: 'logistics', label: t('logistics'), icon: Briefcase },
             { id: 'programs', label: t('programs') || 'Programas', icon: Award },
             { id: 'extra', label: t('more'), icon: Plus },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
-              className={cn(
-                "flex min-w-0 items-center justify-center gap-2 rounded-lg px-3 py-3 text-xs font-semibold transition-colors sm:text-sm",
-                activeTab === tab.id 
-                  ? "bg-background text-accent"
-                  : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
-              )}
-            >
-              <tab.icon size={13} />
-              <span className="truncate">{tab.label}</span>
-            </button>
-          ))}
-        </div>
+          ]}
+        />
 
         <AnimatePresence mode="wait">
           {activeTab === 'overview' && (
@@ -3473,7 +3464,7 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
 
                     {discoveryAd && (
                       <div className="mx-auto w-full max-w-3xl">
-                        <CompactAdCard key={discoveryAd.slotKey} choice={discoveryAd} viewerId={session?.user?.id ?? null} label={t('adsSponsoredPartner')} />
+                        <CompactAdCard key={discoveryAd.slotKey} choice={discoveryAd} viewerId={session?.user?.id ?? null} label={t('adsSponsoredPartner')} onNotRelevant={discoveryAds.notRelevant} />
                       </div>
                     )}
 
@@ -4270,36 +4261,19 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
                 </div>
               </section>
 
-              {/* Document Tabs - Elegant Dark style */}
-              <div className="ui-segmented grid grid-cols-3">
-                <button 
-                  onClick={() => { setDocLevel(1); setIsDocGeneratorActive(false); }}
-                  className={cn(
-                    "min-w-0 rounded-lg px-2 py-3 text-xs font-semibold transition-colors sm:px-6 sm:text-sm",
-                    (docLevel === 1 && !isDocGeneratorActive) ? "bg-background text-accent" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
-                  )}
-                >
-                  {t('levelOne')}: {t('origin')}
-                </button>
-                <button
-                  onClick={() => { setDocLevel(2); setIsDocGeneratorActive(false); }}
-                  className={cn(
-                    "min-w-0 rounded-lg px-2 py-3 text-xs font-semibold transition-colors sm:px-6 sm:text-sm",
-                    (docLevel === 2 && !isDocGeneratorActive) ? "bg-background text-accent" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
-                  )}
-                >
-                  {t('levelTwo')}: {t('destination')}
-                </button>
-                <button 
-                  onClick={() => setIsDocGeneratorActive(true)}
-                  className={cn(
-                    "flex min-w-0 items-center justify-center gap-2 rounded-lg px-2 py-3 text-xs font-semibold transition-colors sm:px-6 sm:text-sm",
-                    isDocGeneratorActive ? "bg-background text-accent" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
-                  )}
-                >
-                  <FilePlus size={12} /> {t('generate')}
-                </button>
-              </div>
+              {/* Document levels and the generator: the same sliding row as the page's tabs. */}
+              <UiTabStrip
+                value={isDocGeneratorActive ? 'generate' : docLevel === 2 ? 'destination' : 'origin'}
+                onChange={(view) => {
+                  if (view !== 'generate') setDocLevel(view === 'destination' ? 2 : 1);
+                  setIsDocGeneratorActive(view === 'generate');
+                }}
+                tabs={[
+                  { id: 'origin', label: `${t('levelOne')}: ${t('origin')}` },
+                  { id: 'destination', label: `${t('levelTwo')}: ${t('destination')}` },
+                  { id: 'generate', label: t('generate'), icon: FilePlus },
+                ]}
+              />
 
               {isDocGeneratorActive ? (
                 <section className="ui-card ui-card--flush ui-card--padded space-y-8">

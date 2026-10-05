@@ -25,8 +25,14 @@ const AdMenu = lazy(() => import('./AdMenu').then((m) => ({ default: m.AdMenu })
  *
  * Tapping it opens the ad's HIMMIH page (`/publicidade/:id?p=…`), as on every surface. The "…" is a
  * sibling of the link, never inside it. Ad copy is third-party input: text only, never HTML.
+ * `onNotRelevant` adds "not relevant" to the "…" (Panfilo only; AdMenu.tsx).
  */
-export function CompactAdCard({ choice, viewerId, label }: { choice: AdSlotChoice; viewerId: string | null; label?: string }) {
+export function CompactAdCard({ choice, viewerId, label, onNotRelevant }: {
+  choice: AdSlotChoice;
+  viewerId: string | null;
+  label?: string;
+  onNotRelevant?: (choice: AdSlotChoice) => void;
+}) {
   const { t } = useLanguage();
   const { unit } = choice;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -123,7 +129,7 @@ export function CompactAdCard({ choice, viewerId, label }: { choice: AdSlotChoic
       </button>
       {menuLoaded && (
         <Suspense fallback={null}>
-          <AdMenu choice={choice} viewerId={viewerId} open={menuOpen} onClose={() => setMenuOpen(false)} />
+          <AdMenu choice={choice} viewerId={viewerId} open={menuOpen} onClose={() => setMenuOpen(false)} onNotRelevant={onNotRelevant} />
         </Suspense>
       )}
     </div>

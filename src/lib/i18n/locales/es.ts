@@ -22,6 +22,8 @@ const es: Record<string, string> = {
   "adsVerifiedAdvertiser": "Anunciante verificado",
   "adsPreviewBadge": "Vista previa",
   "adsSponsoredPartner": "Socio patrocinado",
+  "adsNotRelevant": "No es relevante para esta conversación",
+  "adsNotRelevantToast": "Gracias. Este anuncio queda oculto y Panfilo no te mostrará socios de este tema durante 30 días.",
   "adsWhyDone": "Entendido",
   "adsWhyVerified": "Anunciante verificado por HIMMIH.",
   "adsWhyAdvertiser": "Este anuncio lo paga este anunciante.",
