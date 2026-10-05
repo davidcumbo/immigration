@@ -281,20 +281,40 @@ requireText('SECURITY.md', ['Security inheritance contract', 'npm run security:c
 // CSRF-checked. The gateway exposes only allowlisted database functions, and the service-role
 // helper only its own short list. None of this may quietly regress.
 // ---------------------------------------------------------------------------
-requireText('worker/ads/session.ts', ['__Host-himmih_ads', 'HttpOnly; Secure; SameSite=Strict', 'AES-GCM']);
+requireText('worker/ads/session.ts', ['__Host-himmih_ads', 'salt: "himmih-ads"', 'aad: "himmih-ads-session-v1"']);
+// The shared session mechanics (worker/sso/core.ts) carry the cookie attributes and the cipher.
+requireText('worker/sso/core.ts', ['HttpOnly; Secure; SameSite=Strict', 'AES-GCM', '__Host-']);
 requireText('worker/ads/api.ts', ['requireSameOriginWrite', 'csrfTokenValid', 'ADS_RPC_ALLOWLIST', 'ADS_SERVICE_RPCS']);
 requireText('worker/ads/hosts.ts', ['surfaceForUrl', 'ADS_HOST = "ads.immitrip.com"']);
 requireText('worker/index.ts', ['handleAdsRequest(request, url, env, adsDeps(env))']);
-{
-  const sessionSource = fs.readFileSync(path.join(ROOT, 'worker/ads/session.ts'), 'utf8');
+for (const relative of ['worker/ads/session.ts', 'worker/business/session.ts', 'worker/sso/core.ts']) {
+  const sessionSource = fs.readFileSync(path.join(ROOT, relative), 'utf8');
   if (/Domain=/i.test(sessionSource.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, ''))) {
-    fail('worker/ads/session.ts: the Ads session cookie must stay host-only (no Domain attribute)');
+    fail(`${relative}: product session cookies must stay host-only (no Domain attribute)`);
   }
 }
 for (const relative of sourceFiles) {
   if (!/^(worker|functions)\//.test(relative) && relative !== 'server.ts') continue;
   if (fs.readFileSync(path.join(ROOT, relative), 'utf8').includes('Access-Control-Allow-Origin')) {
     fail(`${relative}: CORS is not granted on this platform; the Ads and HIMMIH frontends call their APIs same-origin`);
+  }
+}
+// ---------------------------------------------------------------------------
+// HIMMIH Business (business.immitrip.com) — the same invariants as Ads, with its own cookie,
+// its own grants audience and its own RPC allowlist. It must never load social or Ads code.
+// ---------------------------------------------------------------------------
+requireText('worker/business/session.ts', ['__Host-himmih_business', 'salt: "himmih-business"', 'aad: "himmih-business-session-v1"']);
+requireText('worker/business/api.ts', ['requireSameOriginWrite', 'csrfTokenValid', 'BUSINESS_RPC_ALLOWLIST', 'BUSINESS_SERVICE_RPCS', 'p_audience: "business"']);
+requireText('worker/ads/hosts.ts', ['BUSINESS_HOST = "business.immitrip.com"']);
+requireText('worker/index.ts', ['handleBusinessRequest(request, url, env, adsDeps(env))']);
+for (const relative of sourceFiles) {
+  if (!relative.startsWith('src/business/')) continue;
+  const text = fs.readFileSync(path.join(ROOT, relative), 'utf8');
+  if (/from ['"][./]*(?:lib\/)?supabase['"]|@supabase\/supabase-js/.test(text)) {
+    fail(`${relative}: HIMMIH Business must not hold Supabase tokens in the browser; call /api/biz through src/business/api.ts`);
+  }
+  if (/from ['"](?:\.\.\/)+(?:ads\/|App['"]|socialMain|components\/)/.test(text)) {
+    fail(`${relative}: HIMMIH Business must not import HIMMIH social or Ads Manager code`);
   }
 }
 for (const relative of sourceFiles) {

@@ -145,20 +145,21 @@ describe('blog article detail — GET /api/public/blog', () => {
   });
 });
 
-describe('job detail — GET /api/public/job', () => {
-  it('returns the job with only a display-name/avatar author, never author_id', async () => {
-    stubRpc({ public_job: {
-      id: '22222222-2222-4222-8222-222222222222', title: 'Consultant', location: 'Lisboa', country: 'Portugal',
-      description: 'desc', created_at: '2026-01-01T00:00:00Z',
-      author: { full_name: 'Maria', avatar_url: null },
+describe('job detail — GET /api/public/job (HIMMIH Talent)', () => {
+  it('returns the open Talent job with organization name and verification only', async () => {
+    stubRpc({ talent_get_public_job: {
+      id: '22222222-2222-4222-8222-222222222222', title: 'Consultant', city: 'Lisboa', country_code: 'PT',
+      description: 'desc', published_at: '2026-01-01T00:00:00Z', my_application: null,
+      organization: { id: 'o-1', name: 'A Lda', org_type: 'COMPANY', verified: true },
     } });
     const body = await (await get('/api/public/job?id=22222222-2222-4222-8222-222222222222')).json() as any;
-    expect(body.author).toEqual({ full_name: 'Maria', avatar_url: null });
+    expect(body.organization).toEqual({ id: 'o-1', name: 'A Lda', org_type: 'COMPANY', verified: true });
     expect(body).not.toHaveProperty('author_id');
+    expect(body).not.toHaveProperty('created_by');
   });
 
-  it('404s a job id that does not exist', async () => {
-    stubRpc({ public_job: null });
+  it('404s a job id that is not open', async () => {
+    stubRpc({ talent_get_public_job: null });
     expect((await get('/api/public/job?id=99999999-9999-4999-8999-999999999999')).status).toBe(404);
   });
 });
@@ -206,7 +207,7 @@ describe('event detail — GET /api/public/event', () => {
 
 describe('negative caching for SEO detail routes', () => {
   it('caches a miss far more briefly than a hit', async () => {
-    stubRpc({ public_job: null });
+    stubRpc({ talent_get_public_job: null });
     const response = await get('/api/public/job?id=99999999-9999-4999-8999-999999999999');
     const cacheControl = response.headers.get('Cache-Control') ?? '';
     const maxAge = Number(/max-age=(\d+)/.exec(cacheControl)?.[1] ?? 'NaN');
@@ -217,7 +218,7 @@ describe('negative caching for SEO detail routes', () => {
   it('does not let a hidden id be told apart from an absent one', async () => {
     // Both a row that exists-but-is-not-public and a row that never existed produce NULL from
     // the RPC (the predicate excludes both), so the Worker cannot and does not distinguish them.
-    stubRpc({ public_job: null });
+    stubRpc({ talent_get_public_job: null });
     const [hiddenResponse, absentResponse] = await Promise.all([
       get('/api/public/job?id=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
       get('/api/public/job?id=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
@@ -230,7 +231,7 @@ describe('negative caching for SEO detail routes', () => {
 describe('SEO detail caching, keys and Redis behaviour', () => {
   it('uses one namespaced key per entity type and id', async () => {
     redis.get.mockResolvedValue(null);
-    stubRpc({ public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
+    stubRpc({ talent_get_public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', city: null, country_code: 'PT', description: 'd', organization: { id: 'o', name: 'O', org_type: 'OTHER', verified: false } } });
 
     const cachedEnv = { ...NO_CACHE_ENV, UPSTASH_REDIS_REST_URL: 'https://x.upstash.io', UPSTASH_REDIS_REST_TOKEN: 'tok' };
     await get('/api/public/job?id=22222222-2222-4222-8222-222222222222', cachedEnv);
@@ -244,7 +245,7 @@ describe('SEO detail caching, keys and Redis behaviour', () => {
     const cachedEnv = { ...NO_CACHE_ENV, UPSTASH_REDIS_REST_URL: 'https://x.upstash.io', UPSTASH_REDIS_REST_TOKEN: 'tok' };
     redis.get.mockRejectedValue(new Error('down'));
     redis.set.mockRejectedValue(new Error('down'));
-    stubRpc({ public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
+    stubRpc({ talent_get_public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', city: null, country_code: 'PT', description: 'd', organization: { id: 'o', name: 'O', org_type: 'OTHER', verified: false } } });
 
     const response = await get('/api/public/job?id=22222222-2222-4222-8222-222222222222', cachedEnv);
     expect(response.status).toBe(200);
@@ -253,7 +254,7 @@ describe('SEO detail caching, keys and Redis behaviour', () => {
   it('rejects a malformed cache envelope and re-derives from Postgres', async () => {
     const cachedEnv = { ...NO_CACHE_ENV, UPSTASH_REDIS_REST_URL: 'https://x.upstash.io', UPSTASH_REDIS_REST_TOKEN: 'tok' };
     redis.get.mockResolvedValue({ found: 'not-a-boolean' });
-    const calls = stubRpc({ public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
+    const calls = stubRpc({ talent_get_public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', city: null, country_code: 'PT', description: 'd', organization: { id: 'o', name: 'O', org_type: 'OTHER', verified: false } } });
 
     const response = await get('/api/public/job?id=22222222-2222-4222-8222-222222222222', cachedEnv);
     expect(response.status).toBe(200);
@@ -306,9 +307,9 @@ describe('security validation — allowlisted fields across all five entities', 
   const CASES: Array<{ path: string; rpc: string; row: Record<string, unknown> }> = [
     { path: '/api/public/specialist?id=11111111-1111-4111-8111-111111111111', rpc: 'public_business_profile', row: SPECIALIST },
     { path: '/api/public/blog?slug=moving-to-portugal', rpc: 'public_blog_post', row: BLOG_POST },
-    { path: '/api/public/job?id=22222222-2222-4222-8222-222222222222', rpc: 'public_job', row: {
-      id: '22222222-2222-4222-8222-222222222222', title: 'X', location: null, country: null, description: null,
-      created_at: null, author: { full_name: 'A', avatar_url: null },
+    { path: '/api/public/job?id=22222222-2222-4222-8222-222222222222', rpc: 'talent_get_public_job', row: {
+      id: '22222222-2222-4222-8222-222222222222', title: 'X', city: null, country_code: 'PT', description: 'd',
+      published_at: null, my_application: null, organization: { id: 'o', name: 'O', org_type: 'OTHER', verified: false },
     } },
     { path: '/api/public/accommodation?id=33333333-3333-4333-8333-333333333333', rpc: 'public_accommodation', row: {
       id: 'a-1', title: 'X', description: null, price: null, security_deposit: null,
@@ -337,7 +338,7 @@ describe('security validation — allowlisted fields across all five entities', 
 
 describe('edge cache tier (Cloudflare Cache API)', () => {
   it('without a caches binding (this test environment), calls straight through with no crash', async () => {
-    stubRpc({ public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
+    stubRpc({ talent_get_public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', city: null, country_code: 'PT', description: 'd', organization: { id: 'o', name: 'O', org_type: 'OTHER', verified: false } } });
     const response = await get('/api/public/job?id=22222222-2222-4222-8222-222222222222');
     expect(response.status).toBe(200);
     expect(response.headers.has('X-Edge-Cache')).toBe(false);
@@ -345,7 +346,7 @@ describe('edge cache tier (Cloudflare Cache API)', () => {
 
   it('MISSes then HITs the edge on a repeat request, without a second Postgres/Redis round trip', async () => {
     installFakeEdgeCache();
-    const calls = stubRpc({ public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
+    const calls = stubRpc({ talent_get_public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', city: null, country_code: 'PT', description: 'd', organization: { id: 'o', name: 'O', org_type: 'OTHER', verified: false } } });
 
     const first = await get('/api/public/job?id=22222222-2222-4222-8222-222222222222');
     expect(first.headers.get('X-Edge-Cache')).toBe('MISS');
@@ -361,7 +362,7 @@ describe('edge cache tier (Cloudflare Cache API)', () => {
 
   it('is applied to public routes and not to the authenticated one', async () => {
     installFakeEdgeCache();
-    stubRpc({ public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
+    stubRpc({ talent_get_public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', city: null, country_code: 'PT', description: 'd', organization: { id: 'o', name: 'O', org_type: 'OTHER', verified: false } } });
     const publicResponse = await get('/api/public/job?id=22222222-2222-4222-8222-222222222222');
     expect(publicResponse.headers.has('X-Edge-Cache')).toBe(true);
 
@@ -373,7 +374,7 @@ describe('edge cache tier (Cloudflare Cache API)', () => {
 
   it('never varies by an Authorization header, since the public payload never does', async () => {
     installFakeEdgeCache();
-    stubRpc({ public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
+    stubRpc({ talent_get_public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', city: null, country_code: 'PT', description: 'd', organization: { id: 'o', name: 'O', org_type: 'OTHER', verified: false } } });
     const anon = await worker.fetch(new Request('https://immitrip.com/api/public/job?id=22222222-2222-4222-8222-222222222222'), NO_CACHE_ENV, ctx);
     const withToken = await worker.fetch(
       new Request('https://immitrip.com/api/public/job?id=22222222-2222-4222-8222-222222222222', { headers: { Authorization: 'Bearer some-jwt' } }),
@@ -387,7 +388,7 @@ describe('edge cache tier (Cloudflare Cache API)', () => {
       match: async () => { throw new Error('cache read failed'); },
       put: async () => { throw new Error('cache write failed'); },
     } });
-    stubRpc({ public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
+    stubRpc({ talent_get_public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', city: null, country_code: 'PT', description: 'd', organization: { id: 'o', name: 'O', org_type: 'OTHER', verified: false } } });
 
     const response = await get('/api/public/job?id=22222222-2222-4222-8222-222222222222');
     expect(response.status).toBe(200);

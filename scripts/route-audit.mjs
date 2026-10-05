@@ -113,11 +113,14 @@ function matchesDefinedRoute(target, definedRoute) {
 
 walk('src');
 
-// Two browser applications share this bundle: HIMMIH (src/App.tsx) and HIMMIH Ads
-// (src/ads/AdsApp.tsx, served only on ads.immitrip.com). Each has its own router, so each is
-// audited against its own route table: a link inside src/ads/ must resolve to an Ads route,
-// and any other link to a HIMMIH route.
+// Three browser applications share this bundle: HIMMIH (src/App.tsx), HIMMIH Ads
+// (src/ads/AdsApp.tsx, served only on ads.immitrip.com) and HIMMIH Business
+// (src/business/BusinessApp.tsx, served only on business.immitrip.com). Each has its own router,
+// so each is audited against its own route table: a link inside src/ads/ must resolve to an Ads
+// route, one inside src/business/ to a Business route, and any other link to a HIMMIH route.
 const ADS_APP_DIR = 'src/ads/';
+const BUSINESS_APP_DIR = 'src/business/';
+const appFor = (relative) => (relative.startsWith(ADS_APP_DIR) ? 'ads' : relative.startsWith(BUSINESS_APP_DIR) ? 'business' : 'social');
 function loadRoutes(relative) {
   const text = fs.readFileSync(path.join(ROOT, relative), 'utf8');
   const paths = Array.from(text.matchAll(/<Route\s+path="([^"]+)"/g), (match) => match[1]).filter((route) => route !== '*');
@@ -130,6 +133,7 @@ function loadRoutes(relative) {
 }
 const concreteRoutes = loadRoutes('src/App.tsx');
 const adsRoutes = loadRoutes('src/ads/AdsApp.tsx');
+const businessRoutes = loadRoutes('src/business/BusinessApp.tsx');
 
 const navigationTargets = [];
 const routeContainers = [];
@@ -152,7 +156,7 @@ for (const relative of sourceFiles) {
           navigationTargets.push({
             target,
             location: sourceLocation(node, sourceFile, relative),
-            ads: relative.startsWith(ADS_APP_DIR),
+            app: appFor(relative),
           });
         }
       }
@@ -228,8 +232,9 @@ for (const relative of sourceFiles) {
   inspect(sourceFile);
 }
 
-const socialContainers = routeContainers.filter((location) => !location.startsWith(ADS_APP_DIR));
+const socialContainers = routeContainers.filter((location) => appFor(location) === 'social');
 const adsContainers = routeContainers.filter((location) => location.startsWith(ADS_APP_DIR));
+const businessContainers = routeContainers.filter((location) => location.startsWith(BUSINESS_APP_DIR));
 if (socialContainers.length !== 1) {
   failures.push('Expected exactly one mounted <Routes> tree, found ' + socialContainers.length);
 } else if (!socialContainers[0].startsWith('src/components/RedditNavigation.tsx:')) {
@@ -238,9 +243,12 @@ if (socialContainers.length !== 1) {
 if (adsContainers.length !== 1 || !adsContainers[0].startsWith('src/ads/AdsApp.tsx:')) {
   failures.push('HIMMIH Ads must have exactly one <Routes> tree, in src/ads/AdsApp.tsx (found ' + adsContainers.length + ')');
 }
+if (businessContainers.length !== 1 || !businessContainers[0].startsWith('src/business/BusinessApp.tsx:')) {
+  failures.push('HIMMIH Business must have exactly one <Routes> tree, in src/business/BusinessApp.tsx (found ' + businessContainers.length + ')');
+}
 
 for (const navigation of navigationTargets) {
-  const routes = navigation.ads ? adsRoutes : concreteRoutes;
+  const routes = navigation.app === 'ads' ? adsRoutes : navigation.app === 'business' ? businessRoutes : concreteRoutes;
   if (!routes.some((route) => matchesDefinedRoute(navigation.target, route))) {
     failures.push(navigation.location + ': no route matches internal destination ' + navigation.target);
   }
@@ -267,7 +275,9 @@ console.log(
   + concreteRoutes.length
   + ' unique routes (+ '
   + adsRoutes.length
-  + ' Ads), '
+  + ' Ads, + '
+  + businessRoutes.length
+  + ' Business), '
   + navigationTargets.length
   + ' static internal destinations, one mounted route tree.',
 );

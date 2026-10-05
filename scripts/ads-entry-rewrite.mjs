@@ -83,13 +83,17 @@ async function cf(method, path, body) {
   return { status: response.status, json };
 }
 
-async function main() {
+/**
+ * Dry run / --apply / --remove for one transform rule, identified by its ref. Shared with
+ * scripts/business-entry-rewrite.mjs; it only ever touches the rule with this ref.
+ */
+export async function runRewriteCli({ rule: buildRule, ref, name }) {
   const mode = process.argv.includes('--apply') ? 'apply' : process.argv.includes('--remove') ? 'remove' : 'dry-run';
   const zone = process.env.CLOUDFLARE_ZONE_ID;
   const entrypoint = `/zones/${zone ?? '<ZONE_ID>'}/rulesets/phases/http_request_transform/entrypoint`;
   if (mode === 'dry-run') {
-    console.log(JSON.stringify(rule(), null, 2));
-    console.log(`\nGET  ${entrypoint}\n  → rule with ref "${RULE_REF}" exists: PATCH /zones/<ZONE_ID>/rulesets/<RULESET_ID>/rules/<RULE_ID>`);
+    console.log(JSON.stringify(buildRule(), null, 2));
+    console.log(`\nGET  ${entrypoint}\n  → rule with ref "${ref}" exists: PATCH /zones/<ZONE_ID>/rulesets/<RULESET_ID>/rules/<RULE_ID>`);
     console.log('  → phase exists, rule missing: POST /zones/<ZONE_ID>/rulesets/<RULESET_ID>/rules');
     console.log(`  → phase missing (404): PUT ${entrypoint} with { "rules": [rule] }`);
     return;
@@ -100,18 +104,18 @@ async function main() {
   }
   const current = await cf('GET', entrypoint);
   const ruleset = current.status === 404 ? null : current.json.result;
-  const existing = ruleset?.rules?.find((r) => r.ref === RULE_REF);
+  const existing = ruleset?.rules?.find((r) => r.ref === ref);
   if (mode === 'remove') {
     if (!existing) return console.log('Rule not present; nothing to remove.');
     await cf('DELETE', `/zones/${zone}/rulesets/${ruleset.id}/rules/${existing.id}`);
-    return console.log(`Removed "${RULE_NAME}". Other transform rules untouched.`);
+    return console.log(`Removed "${name}". Other transform rules untouched.`);
   }
-  if (!ruleset) await cf('PUT', entrypoint, { rules: [rule()] });
-  else if (existing) await cf('PATCH', `/zones/${zone}/rulesets/${ruleset.id}/rules/${existing.id}`, rule());
-  else await cf('POST', `/zones/${zone}/rulesets/${ruleset.id}/rules`, rule());
-  console.log(`Applied "${RULE_NAME}" to zone ${zone}.`);
+  if (!ruleset) await cf('PUT', entrypoint, { rules: [buildRule()] });
+  else if (existing) await cf('PATCH', `/zones/${zone}/rulesets/${ruleset.id}/rules/${existing.id}`, buildRule());
+  else await cf('POST', `/zones/${zone}/rulesets/${ruleset.id}/rules`, buildRule());
+  console.log(`Applied "${name}" to zone ${zone}.`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  main().catch((error) => { console.error(error.message); process.exit(1); });
+  runRewriteCli({ rule, ref: RULE_REF, name: RULE_NAME }).catch((error) => { console.error(error.message); process.exit(1); });
 }

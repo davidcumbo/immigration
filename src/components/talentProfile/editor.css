@@ -1,0 +1,33 @@
+/*
+ * Professional Profile editor — the choice buttons (photo source, yes/no, colour, photo shape,
+ * shown/hidden). Their own class rather than Tailwind surface utilities: surface.css flattens any
+ * bordered surface-coloured element inside a card (the "no card in a card" rule), which is right
+ * for nested cards and wrong for these controls. Selected = the HIMMIH blue with black, heavy
+ * lettering (AGENTS.md); no glow, no gradient.
+ */
+:is(#root, body) .tp-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.12);
+  color: var(--color-muted-foreground);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition: color 150ms, border-color 150ms;
+}
+:is(#root, body) .tp-choice:hover:not(:disabled) { color: var(--color-foreground); border-color: var(--color-muted-foreground); }
+:is(#root, body) .tp-choice:disabled { opacity: 0.45; }
+:is(#root, body) .tp-choice:is([aria-pressed="true"], [aria-checked="true"]) {
+  border-color: transparent;
+  background: #1d9bf0;
+  color: #000000;
+  font-weight: 900;
+}
+:is(#root, body) .tp-choice:is([aria-pressed="true"], [aria-checked="true"]):hover:not(:disabled) { background: #1a8cd8; color: #000000; }
+:is(#root, body) .tp-choice--sm { height: 32px; padding: 0 12px; gap: 6px; font-size: 12px; }

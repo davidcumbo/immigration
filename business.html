@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- lang="en" is only the pre-boot default (crawlers, no-JS). src/business/i18n sets the reader's
+     language (pt/en/es/fr) on <html lang> before the first render and on every switch. -->
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>HIMMIH Business</title>
+    <meta name="description" content="HIMMIH Business — one place for your organization's team, hiring and partnerships on HIMMIH." />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="canonical" href="https://business.immitrip.com/" />
+    <meta name="theme-color" content="#1a1a1b" />
+    <!-- Same stale-deploy recovery as index.html: a fixed-name classic script (CSP: no inline). -->
+    <script src="/boot-recovery.js"></script>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="HIMMIH Business" />
+    <meta property="og:title" content="HIMMIH Business" />
+    <meta property="og:description" content="One place for your organization's team, hiring and partnerships on HIMMIH." />
+    <meta property="og:url" content="https://business.immitrip.com/" />
+  </head>
+  <body>
+    <!-- HIMMIH Business only. No HIMMIH social or Ads code, CSS, fonts, manifest or Service Worker. -->
+    <div id="root"></div>
+    <script type="module" src="/src/business/entry.tsx"></script>
+  </body>
+</html>

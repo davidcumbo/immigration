@@ -52,11 +52,13 @@ export default defineConfig(({mode}) => {
     build: {
       chunkSizeWarningLimit: 1200,
       rollupOptions: {
-        // Two documents, one bundle graph: index.html (HIMMIH, with a host router that also
-        // covers the Ads host) and ads.html (HIMMIH Ads only). See docs/himmih-ads.md §2.
+        // Three documents, one bundle graph: index.html (HIMMIH, with a host router that also
+        // covers the Ads and Business hosts), ads.html (HIMMIH Ads only) and business.html
+        // (HIMMIH Business only). See docs/himmih-ads.md §2 and docs/himmih-business.md.
         input: {
           main: path.resolve(__dirname, 'index.html'),
           ads: path.resolve(__dirname, 'ads.html'),
+          business: path.resolve(__dirname, 'business.html'),
         },
         output: {
           // Keep only libraries that are part of the shell in explicit chunks.

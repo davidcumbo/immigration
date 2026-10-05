@@ -1,8 +1,9 @@
 /**
- * Host policy for the two product surfaces served by this one Worker.
+ * Host policy for the product surfaces served by this one Worker.
  *
  *   immitrip.com, www.immitrip.com  -> HIMMIH (social)
  *   ads.immitrip.com                -> HIMMIH Ads
+ *   business.immitrip.com           -> HIMMIH Business (worker/business/)
  *
  * Both hostnames live in the SAME Cloudflare zone and reach this Worker through the SAME Pages
  * project (custom domains on `immi7`) — there is no second zone, Worker or plan. What separates
@@ -11,12 +12,14 @@
  * X-Forwarded-Host, Origin or any other header a client controls.
  *
  * Unknown hosts (preview deployments, the legacy immi7.pages.dev domain, local dev) keep the
- * social behaviour they always had. Ads routes, however, answer ONLY on the exact Ads host:
- * an allowlist, not a pattern, so no look-alike or sibling subdomain can ever act as Ads.
+ * social behaviour they always had. Ads and Business routes, however, answer ONLY on their exact
+ * hosts: an allowlist, not a pattern, so no look-alike or sibling subdomain can act as either.
  */
 
 export const ADS_HOST = "ads.immitrip.com";
 export const ADS_ORIGIN = `https://${ADS_HOST}`;
+export const BUSINESS_HOST = "business.immitrip.com";
+export const BUSINESS_ORIGIN = `https://${BUSINESS_HOST}`;
 export const SOCIAL_ORIGIN = "https://immitrip.com";
 
 const SOCIAL_HOSTS = new Set(["immitrip.com", "www.immitrip.com"]);
@@ -26,19 +29,21 @@ const SOCIAL_HOSTS = new Set(["immitrip.com", "www.immitrip.com"]);
  * ads.localhost cannot be pointed at anything else; `wrangler dev` serves both names.
  */
 const DEV_ADS_HOSTS = new Set(["ads.localhost"]);
+const DEV_BUSINESS_HOSTS = new Set(["business.localhost"]);
 const DEV_SOCIAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
 
-export type Surface = "ads" | "social";
+export type Surface = "ads" | "business" | "social";
 
 export function surfaceForUrl(url: URL): Surface {
   const host = url.hostname.toLowerCase();
   if (host === ADS_HOST || DEV_ADS_HOSTS.has(host)) return "ads";
+  if (host === BUSINESS_HOST || DEV_BUSINESS_HOSTS.has(host)) return "business";
   return "social";
 }
 
 export function isDevHost(url: URL): boolean {
   const host = url.hostname.toLowerCase();
-  return DEV_ADS_HOSTS.has(host) || DEV_SOCIAL_HOSTS.has(host);
+  return DEV_ADS_HOSTS.has(host) || DEV_BUSINESS_HOSTS.has(host) || DEV_SOCIAL_HOSTS.has(host);
 }
 
 /** The exact origin the Ads browser tab must present on state-changing requests. */
@@ -66,5 +71,16 @@ export function isSocialOrigin(origin: string | null, url: URL): boolean {
  */
 export function adsCallbackUrl(url: URL): string {
   const origin = isDevHost(url) ? `${url.protocol}//ads.localhost${url.port ? `:${url.port}` : ""}` : ADS_ORIGIN;
+  return `${origin}/auth/callback`;
+}
+
+/** The exact origin the Business browser tab must present on state-changing requests. */
+export function expectedBusinessOrigin(url: URL): string {
+  return isDevHost(url) ? `${url.protocol}//${url.host}` : BUSINESS_ORIGIN;
+}
+
+/** Where the Business SSO handoff lands. A constant, like adsCallbackUrl. */
+export function businessCallbackUrl(url: URL): string {
+  const origin = isDevHost(url) ? `${url.protocol}//business.localhost${url.port ? `:${url.port}` : ""}` : BUSINESS_ORIGIN;
   return `${origin}/auth/callback`;
 }

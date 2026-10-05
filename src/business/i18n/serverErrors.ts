@@ -1,0 +1,131 @@
+import { t } from './runtime';
+
+/**
+ * Server error messages in the reader's language, without changing the Worker or the database —
+ * the approach HIMMIH Ads uses (src/ads/i18n/serverErrors.ts).
+ *
+ * The Worker shows the user only two kinds of message (worker/business/api.ts): the text a
+ * Business SQL function raised as `raise exception 'business: …'` (prefix stripped, first letter
+ * capitalised) and a short fixed set of its own. Both are stable English sentences, matched here
+ * by text to a dictionary key (`server.<slug>`).
+ *
+ * src/business/i18n/serverErrors.test.ts reads every `raise exception 'business: …'` in
+ * supabase/migrations and every message in worker/business, and fails if one is missing here.
+ * A message this catalogue does not know (a newer server) is shown as the server wrote it.
+ */
+export const SERVER_MESSAGES: readonly string[] = [
+  // ── SQL (supabase/migrations, `raise exception 'business: …'`) ──
+  'HIMMIH Business is not open yet',
+  'a verification request is already under review',
+  'an organization must keep at least one owner',
+  'an organization with this tax ID is already on HIMMIH Business; ask its administrators to invite you',
+  'authentication required',
+  'choose a company size',
+  'choose a country',
+  'choose an organization type',
+  'choose one of your own active HIMMIH pages',
+  'complete two-factor verification on HIMMIH first',
+  'enter a valid email address',
+  'enter a valid tax ID for the selected country',
+  'give a reason of 3 to 500 characters',
+  'invalid handoff request',
+  'invalid role',
+  'invalid status',
+  'not found',
+  'only an owner can change owners and administrators',
+  'only an owner can invite administrators',
+  'the city must be 120 characters or fewer',
+  'the description must be 2000 characters or fewer',
+  'the industry must be 80 characters or fewer',
+  'the legal name must be 2 to 200 characters',
+  'the legal name of a verified organization can only be changed by HIMMIH support',
+  'the note must be 2000 characters or fewer',
+  'the organization name must be 2 to 120 characters',
+  'the registration number must be 80 characters or fewer',
+  'the value must keep its type',
+  'the website must be an https:// address',
+  'this account cannot use HIMMIH Business',
+  'this invitation has expired',
+  'this organization has reached its member limit',
+  'this organization is already verified',
+  'this organization is closed',
+  'this organization is not accepting new members',
+  'this organization is suspended',
+  'too many invitations, try again later',
+  'too many sign-in attempts, try again shortly',
+  'transfer ownership before leaving',
+  'you cannot change your own role',
+  'you have reached the limit of organizations',
+  'your role in this organization does not allow this action',
+  // ── HIMMIH Talent (20261004210000_himmih_business_talent.sql) ──
+  'HIMMIH Talent is not open yet',
+  'a job can stay open for at most one year',
+  'check the salary range, currency and period',
+  'choose a date in the next 180 days',
+  'choose an employment type',
+  'choose how the interview happens',
+  'choose where the work happens',
+  'invalid stage',
+  'jobs cannot contain links or e-mail addresses; candidates apply through HIMMIH',
+  'notes must be 1 to 4000 characters',
+  'the closing date has passed; change it before publishing',
+  'the cover letter must be 5000 characters or fewer',
+  'the details must be 500 characters or fewer',
+  'the duration must be 10 to 480 minutes',
+  'the job description must be 30 to 10000 characters',
+  'the job title must be 3 to 120 characters',
+  'this account cannot apply to jobs',
+  'this application is already closed',
+  'this job cannot change to that status',
+  'this job is no longer accepting applications',
+  'this organization has reached its limit of jobs',
+  'upload your CV again',
+  'verify your organization before publishing jobs',
+  'you cannot apply to a job of your own organization',
+  'you have already applied to this job',
+  'you have sent many applications today; try again tomorrow',
+  // ── Professional Profile (20261004230000_himmih_business_talent_profile.sql) ──
+  'choose countries from the list',
+  'create your Professional Profile before applying',
+  'some profile information is not valid',
+  'some profile text is too long',
+  'the LinkedIn address must be an https://linkedin.com link',
+  'the credential link must be an https:// address',
+  'this account cannot use HIMMIH Talent',
+  'this profile is too large',
+  'this section has too many entries',
+  'upload the photo again',
+  'your profile changed in another window; reload to continue',
+  // ── Worker (worker/business/api.ts) ──
+  'Expected JSON.',
+  'HIMMIH Business is not configured yet.',
+  'Invalid request.',
+  'Request origin not allowed.',
+  'Request too large.',
+  'Security check failed. Reload the page and try again.',
+  'Server error.',
+  'Sign in to HIMMIH first.',
+  'Some of the information is not valid.',
+  'The request could not be completed. Try again.',
+  'This sign-in link has expired. Start again from HIMMIH.',
+  'This was already done.',
+  'Too many requests. Please wait a moment and try again.',
+  'You do not have access to this.',
+  'Your session has expired. Sign in again.',
+];
+
+export function serverKey(source: string): string {
+  const slug = source.replace(/\.$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  return `server.${slug}`;
+}
+
+const MATCHERS = new Map(SERVER_MESSAGES.map((source) => [source.replace(/\.$/, '').toLowerCase(), serverKey(source)]));
+
+/** The server's message in the active language, or unchanged when this catalogue does not know it. */
+export function translateServerError(message: string): string {
+  const text = message.trim();
+  const key = MATCHERS.get(text.replace(/\.$/, '').toLowerCase());
+  if (!key) return text;
+  const translated = t(key);
+  return translated === key ? text : translated;
+}

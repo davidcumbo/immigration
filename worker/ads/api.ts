@@ -35,6 +35,7 @@ import {
   sha256Hex,
 } from "./session";
 import { AD_IMAGE_MAX_BYTES, AdImageError, inspectAdImage } from "./media";
+import { mintSeparateSession, refreshTokens, revokeSession } from "../sso/core";
 
 export interface AdsEnv {
   SUPABASE_URL: string;
@@ -56,7 +57,6 @@ export interface AdsDeps {
 }
 
 const RPC_TIMEOUT_MS = 10_000;
-const AUTH_TIMEOUT_MS = 10_000;
 const STRIPE_TIMEOUT_MS = 15_000;
 const MAX_RPC_BODY_BYTES = 32 * 1024;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -223,24 +223,6 @@ interface ResolvedSession {
   setCookie?: string;
 }
 
-async function refreshTokens(env: AdsEnv, refreshToken: string): Promise<{ at: string; rt: string; exp: number } | null> {
-  try {
-    const response = await fetch(`${env.SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", apikey: env.SUPABASE_ANON_KEY },
-      body: JSON.stringify({ refresh_token: refreshToken }),
-      signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
-    });
-    if (!response.ok) return null;
-    const data = await response.json() as { access_token?: string; refresh_token?: string; expires_at?: number; expires_in?: number };
-    if (!data.access_token || !data.refresh_token) return null;
-    const exp = typeof data.expires_at === "number" ? data.expires_at : Math.floor(Date.now() / 1000) + (data.expires_in ?? 3600);
-    return { at: data.access_token, rt: data.refresh_token, exp };
-  } catch {
-    return null;
-  }
-}
-
 export async function resolveAdsSession(request: Request, env: AdsEnv, deps: AdsDeps): Promise<ResolvedSession | null> {
   const raw = readCookie(request.headers.get("Cookie"), ADS_SESSION_COOKIE);
   const session = await openSession(raw, env.SIGNING_SECRET);
@@ -354,41 +336,9 @@ async function handleSsoExchange(request: Request, url: URL, env: AdsEnv, deps: 
   }
 
   // Mint a SEPARATE Supabase session for Ads: a one-time admin link token, verified at once.
-  const service = env.SUPABASE_SERVICE_ROLE_KEY;
-  const linkResponse = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/generate_link`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", apikey: service, Authorization: `Bearer ${service}` },
-    body: JSON.stringify({ type: "magiclink", email }),
-    signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
-  });
-  const link = await linkResponse.json().catch(() => null) as any;
-  const tokenHash: string | undefined = link?.hashed_token ?? link?.properties?.hashed_token;
-  const linkUserId: string | undefined = link?.id ?? link?.user?.id;
-  if (!linkResponse.ok || !tokenHash || linkUserId !== userId) {
-    logEvent("ads_sso_mint_failed", { stage: "generate_link", status: linkResponse.status });
-    throw expired;
-  }
-  // GoTrue has named this verification type both "magiclink" and "email" across versions; a
-  // verify with the wrong type is refused without consuming the token, so one retry is safe.
-  const verify = (type: string) => fetch(`${env.SUPABASE_URL}/auth/v1/verify`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", apikey: env.SUPABASE_ANON_KEY },
-    body: JSON.stringify({ type, token_hash: tokenHash }),
-    signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
-  });
-  const firstType: string = link?.verification_type ?? link?.properties?.verification_type ?? "magiclink";
-  let verifyResponse = await verify(firstType);
-  if (!verifyResponse.ok && firstType !== "email" && (verifyResponse.status === 400 || verifyResponse.status === 403)) {
-    verifyResponse = await verify("email");
-  }
-  const minted = await verifyResponse.json().catch(() => null) as any;
-  if (!verifyResponse.ok || !minted?.access_token || !minted?.refresh_token || minted?.user?.id !== userId) {
-    logEvent("ads_sso_mint_failed", { stage: "verify", status: verifyResponse.status });
-    throw expired;
-  }
-  const now = Math.floor(Date.now() / 1000);
-  const exp = typeof minted.expires_at === "number" ? minted.expires_at : now + (minted.expires_in ?? 3600);
-  const session = newSession(userId, minted.access_token, minted.refresh_token, exp, now);
+  const minted = await mintSeparateSession(env, userId, email, (stage, status) => logEvent("ads_sso_mint_failed", { stage, status }));
+  if (!minted) throw expired;
+  const session = newSession(userId, minted.at, minted.rt, minted.exp);
   logEvent("ads_sso_exchanged", { user: userId });
   return jsonResponse(deps, { ok: true }, 200, {
     "Set-Cookie": sessionCookie(await sealSession(session, env.SIGNING_SECRET), ADS_SESSION_MAX_AGE_SECONDS),
@@ -417,11 +367,7 @@ async function handleLogout(request: Request, url: URL, env: AdsEnv, deps: AdsDe
       throw new AdsHttpError(403, "Security check failed. Reload the page and try again.");
     }
     // Revokes only the Ads session (scope=local); the HIMMIH session is untouched.
-    await fetch(`${env.SUPABASE_URL}/auth/v1/logout?scope=local`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${resolved.session.at}`, apikey: env.SUPABASE_ANON_KEY },
-      signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
-    }).catch(() => undefined);
+    await revokeSession(env, resolved.session.at);
   }
   return jsonResponse(deps, { ok: true }, 200, { "Set-Cookie": clearSessionCookie() });
 }
@@ -629,7 +575,8 @@ export function adsHostAllowsPath(pathname: string, method: string): boolean {
  * Entry point from worker/index.ts. Returns a Response for every request it owns and null for
  * requests the existing router should handle. Host isolation is enforced here, first:
  *   - on ads.immitrip.com only /api/ads/*, public GET data and /media/* reach the backend;
- *   - on every other host /api/ads/* is limited to the SSO start route.
+ *   - on the social hosts /api/ads/* is limited to the SSO start route;
+ *   - on the Business host /api/ads/* does not exist at all.
  */
 export async function handleAdsRequest(request: Request, url: URL, env: AdsEnv, deps: AdsDeps): Promise<Response | null> {
   const { pathname } = url;
@@ -643,8 +590,9 @@ export async function handleAdsRequest(request: Request, url: URL, env: AdsEnv, 
   if (!pathname.startsWith("/api/ads/")) return null;
 
   try {
-    if (surface === "social") {
-      if (pathname === "/api/ads/sso/start" && request.method === "POST") return await handleSsoStart(request, url, env, deps);
+    if (surface !== "ads") {
+      // The SSO start is the one Ads route on HIMMIH; every other host (Business included) has none.
+      if (surface === "social" && pathname === "/api/ads/sso/start" && request.method === "POST") return await handleSsoStart(request, url, env, deps);
       return jsonResponse(deps, { error: "Not found." }, 404);
     }
 

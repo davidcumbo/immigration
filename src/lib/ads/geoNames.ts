@@ -22,6 +22,9 @@ export { languageCodeFromText } from './languageNames';
 /** ISO 3166-1 alpha-2 codes known to the table, so a bare "pt" resolves and "xx" does not. */
 const KNOWN_CODES = new Set(Object.values(COUNTRY_NAMES));
 
+/** ISO 3166-1 alpha-2, plus XK (Kosovo): every code the table was generated from (the Professional Profile's country list). */
+export const COUNTRY_CODES: readonly string[] = [...KNOWN_CODES].sort();
+
 /** What people write that Intl does not produce. Keys are already normalized. */
 const COUNTRY_SYNONYMS: Readonly<Record<string, string>> = {
   usa: 'US', eua: 'US', us: 'US', 'u s a': 'US', 'e u a': 'US', 'estados unidos da america': 'US',

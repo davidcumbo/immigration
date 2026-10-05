@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# HIMMIH Business — database test runner (no production credentials needed).
+#
+#   BUSINESS_TEST_DATABASE_URL=postgresql://postgres@localhost:5432/business_test supabase/tests/run_business_db_tests.sh
+#
+# Rebuilds a DISPOSABLE database (its name must end in _test) from the Ads shim plus
+# business_local_shim.sql, the platform text-safety and security-inheritance triggers (extracted
+# verbatim from their real migrations), every *_himmih_ads_*.sql and *_himmih_business_*.sql
+# migration in order, then runs the business, talent and talent-profile suites. Any failure exits non-zero.
+set -euo pipefail
+
+: "${BUSINESS_TEST_DATABASE_URL:?Set BUSINESS_TEST_DATABASE_URL to a disposable database whose name ends in _test}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+DB_NAME="$(printf '%s' "$BUSINESS_TEST_DATABASE_URL" | sed -E 's#^postgres(ql)?://[^/]*/([^?]+).*#\2#')"
+case "$DB_NAME" in
+  *_test) ;;
+  *) echo "Refusing to run: database '$DB_NAME' does not end in _test." >&2; exit 2 ;;
+esac
+ADMIN_URL="$(printf '%s' "$BUSINESS_TEST_DATABASE_URL" | sed -E "s#/${DB_NAME}#/postgres#")"
+PSQL=(psql -X -q -v ON_ERROR_STOP=1)
+
+"${PSQL[@]}" "$ADMIN_URL" -c "drop database if exists ${DB_NAME}" -c "create database ${DB_NAME}"
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+MIG="$ROOT/supabase/migrations"
+sed -n '/^CREATE OR REPLACE FUNCTION public.enforce_platform_text_safety/,/^\$function\$;/p' \
+  "$MIG/20260825103000_platform_text_input_security.sql" > "$WORK/platform.sql"
+awk '/^CREATE OR REPLACE FUNCTION public.platform_text_limit_for_column/,/^COMMENT ON EVENT TRIGGER/' \
+  "$MIG/20260825120000_security_inheritance_guardrails.sql" \
+  | sed '/^-- Refresh existing tables/,/^\$block\$;/d' | sed '$d' >> "$WORK/platform.sql"
+
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/ads_local_shim.sql" >/dev/null
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/business_local_shim.sql" >/dev/null
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$WORK/platform.sql" >/dev/null 2>&1
+for migration in $(ls "$MIG"/*_himmih_ads_*.sql "$MIG"/*_himmih_business_*.sql | sort); do
+  echo "applying $(basename "$migration")"
+  case "$migration" in
+    # Rewrites production search/recommendation functions whose OTHER branches read platform
+    # tables this disposable database does not have: bodies are checked when they run, not here.
+    *_retire_legacy_jobs.sql) PGOPTIONS="-c check_function_bodies=off" "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$migration" >/dev/null ;;
+    *) "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$migration" >/dev/null ;;
+  esac
+done
+
+echo "running business authorization suite"
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/business_authorization.sql" 2>&1 | tee "$WORK/auth.log"
+grep -q "ALL BUSINESS AUTHORIZATION TESTS PASSED" "$WORK/auth.log"
+
+echo "running talent authorization suite"
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/business_talent_authorization.sql" 2>&1 | tee "$WORK/talent.log"
+grep -q "ALL TALENT AUTHORIZATION TESTS PASSED" "$WORK/talent.log"
+
+echo "running talent profile suite"
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/business_talent_profile_authorization.sql" 2>&1 | tee "$WORK/profile.log"
+grep -q "ALL TALENT PROFILE TESTS PASSED" "$WORK/profile.log"

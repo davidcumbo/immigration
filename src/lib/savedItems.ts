@@ -71,7 +71,7 @@ export const SAVED_ITEM_SELECT = `
     author:profiles!posts_author_id_fkey(full_name),
     business:business_profiles!posts_business_id_fkey(business_name)),
   short:shorts(id, caption, poster_path),
-  job:jobs(id, title, description, location, country),
+  job:talent_jobs!saved_items_job_id_fkey(id, title, description, city, country_code),
   accommodation:accommodations(id, title, description, images, location_city, location_country),
   journey:turismo_journeys(id, title, description, media_url),
   message:messages(id, group_id, body, text, image_url, media_url, type,
@@ -222,7 +222,8 @@ export function presentSavedItem(row: SavedItemRow, viewerId?: string | null): S
         available: !!job,
         title: first(job?.title),
         text: toPlainText(job?.description),
-        context: [first(job?.location), first(job?.country)].filter(Boolean).join(', '),
+        // HIMMIH Talent job: an open job only (RLS), so a closed one reads as unavailable.
+        context: [first(job?.city), first(job?.country_code)].filter(Boolean).join(', '),
         image: '',
         destination: targetId ? `/jobs/${targetId}` : null,
       };

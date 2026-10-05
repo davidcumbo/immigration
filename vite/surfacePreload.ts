@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { OutputBundle, OutputChunk } from 'rollup';
 import type { Plugin } from 'vite';
-import { ADS_HOSTNAME_LIST } from '../src/surface';
+import { ADS_HOSTNAME_LIST, BUSINESS_HOSTNAME_LIST } from '../src/surface';
 
 /**
  * Restores early preloading after the entry became a host router (src/main.tsx).
@@ -40,9 +40,10 @@ export function surfacePreload(): Plugin {
 
         const social = byFacade('/src/socialMain.tsx');
         const ads = byFacade('/src/ads/main.tsx');
+        const business = byFacade('/src/business/main.tsx');
         const html = bundle['index.html'];
-        if (!social || !ads || !html || html.type !== 'asset') {
-          this.error(`surface-preload: expected socialMain, ads/main and index.html (found social=${Boolean(social)} ads=${Boolean(ads)} html=${Boolean(html)})`);
+        if (!social || !ads || !business || !html || html.type !== 'asset') {
+          this.error(`surface-preload: expected socialMain, ads/main, business/main and index.html (found social=${Boolean(social)} ads=${Boolean(ads)} business=${Boolean(business)} html=${Boolean(html)})`);
           return;
         }
 
@@ -58,11 +59,14 @@ export function surfacePreload(): Plugin {
           ...socialFiles.css.filter(notInHtml).map((file) => `<link rel="preload" as="style" crossorigin href="${file}">`),
         ].join('\n    ');
 
-        // Ads, when reached through index.html (no host rewrite configured): an external script
-        // (CSP forbids inline) that adds hints only on the Ads hostnames. ads.html needs none.
-        const adsFiles = collect(ads);
-        const source = `(function(){if(${JSON.stringify(ADS_HOSTNAME_LIST)}.indexOf(location.hostname.toLowerCase())<0)return;`
-          + `var s=${JSON.stringify(adsFiles)},d=document.head;`
+        // Ads and Business, when reached through index.html (no host rewrite configured): an
+        // external script (CSP forbids inline) that adds hints only on that product's hostnames.
+        // ads.html and business.html need none.
+        const byHost: Record<string, { js: string[]; css: string[] }> = {};
+        for (const host of ADS_HOSTNAME_LIST) byHost[host] = collect(ads);
+        for (const host of BUSINESS_HOSTNAME_LIST) byHost[host] = collect(business);
+        const source = `(function(){var m=${JSON.stringify(byHost)},s=m[location.hostname.toLowerCase()];if(!s)return;`
+          + `var d=document.head;`
           + `s.js.forEach(function(f){var l=document.createElement('link');l.rel='modulepreload';l.crossOrigin='';l.href=f;d.appendChild(l);});`
           + `s.css.forEach(function(f){var l=document.createElement('link');l.rel='preload';l.as='style';l.crossOrigin='';l.href=f;d.appendChild(l);});})();\n`;
         const hash = createHash('sha256').update(source).digest('hex').slice(0, 10);
@@ -70,7 +74,7 @@ export function surfacePreload(): Plugin {
         this.emitFile({ type: 'asset', fileName, source });
 
         // The tiny entry goes first in document order (it decides the surface and is on the
-        // critical path); the hints follow it, and the Ads hint script comes before both.
+        // critical path); the hints follow it, and the Ads/Business hint script comes before both.
         const entryTag = htmlSource.match(/<script type="module"[^>]*><\/script>/);
         if (!entryTag) this.error('surface-preload: module entry script not found in index.html');
         html.source = htmlSource.replace(entryTag![0], `<script src="/${fileName}"></script>\n    ${entryTag![0]}\n    ${staticHints}`);
