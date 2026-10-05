@@ -6,9 +6,12 @@ import { Card, ErrorNote, Field, Notice, PageHeader, Spinner, VerificationBadge 
 import { countryName, formatDate } from '../format';
 import type { OrganizationDetail } from '../types';
 import { useBusinessT } from '../i18n';
+import { WEBSITE_RE } from '../OrganizationForm';
 
 export function Verification() {
-  const { organization, refresh } = useBusiness();
+  const { organization, refresh, bootstrap } = useBusiness();
+  const needsRegistration = bootstrap?.flags['business.verification.requireRegistrationNumber'] === true;
+  const needsWebsite = bootstrap?.flags['business.verification.requireWebsite'] === true;
   const { t } = useBusinessT();
   const detail = useRpc<OrganizationDetail>('business_get_organization', organization ? { p_org_id: organization.id } : null);
   const [legalName, setLegalName] = useState<string | null>(null);
@@ -27,8 +30,12 @@ export function Verification() {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!org) return;
-    if (site.trim() && !/^https:\/\/[^/?#@\s]+/.test(site.trim())) {
+    if ((site.trim() && !WEBSITE_RE.test(site.trim())) || (needsWebsite && !site.trim())) {
       setError(t('form.error.website'));
+      return;
+    }
+    if (needsRegistration && !registration.trim()) {
+      setError(t('verify.registrationRequired'));
       return;
     }
     setBusy(true);
@@ -69,10 +76,10 @@ export function Verification() {
               <Field label={t('form.legalName')} htmlFor="biz-ver-legal" required>
                 <input id="biz-ver-legal" className="biz-input" value={name} onChange={(e) => setLegalName(e.target.value)} maxLength={200} required />
               </Field>
-              <Field label={t('verify.registration')} htmlFor="biz-ver-reg" hint={t('verify.registrationHint')}>
+              <Field label={t('verify.registration')} htmlFor="biz-ver-reg" hint={t('verify.registrationHint')} required={needsRegistration}>
                 <input id="biz-ver-reg" className="biz-input" value={registration} onChange={(e) => setRegistration(e.target.value)} maxLength={80} autoComplete="off" />
               </Field>
-              <Field label={t('form.website')} htmlFor="biz-ver-web" hint={t('form.websiteHint')}>
+              <Field label={t('form.website')} htmlFor="biz-ver-web" hint={t('form.websiteHint')} required={needsWebsite}>
                 <input id="biz-ver-web" className="biz-input" type="url" value={site} onChange={(e) => setWebsite(e.target.value)} maxLength={300} placeholder="https://" />
               </Field>
               <Field label={t('form.country')}>

@@ -1,6 +1,6 @@
 import { createContext, Fragment, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  applyDocumentLanguage, forgetCarriedLanguage, resolveInitialBusinessLanguage, storeExplicitLanguage, type BusinessLanguage,
+  applyDocumentLanguage, forgetCarriedLanguage, resolveInitialBusinessLanguage, storeAccountLanguage, storeExplicitLanguage, type BusinessLanguage,
 } from './language';
 import { loadBusinessDictionary } from './load';
 import { activeBusinessLanguage, activeBusinessLocale, setActiveBusinessLanguage, t, tn } from './runtime';
@@ -13,6 +13,8 @@ interface BusinessLanguageValue {
   /** BCP-47 locale for Intl — see runtime.ts `intlLocaleFor`. */
   locale: string;
   setLanguage(language: BusinessLanguage): void;
+  /** The HIMMIH account's language, applied when Business loads (not saved back, not a pick). */
+  adoptLanguage(language: BusinessLanguage): void;
   t: typeof t;
   tn: typeof tn;
 }
@@ -32,14 +34,16 @@ export async function bootBusinessLanguage(): Promise<BusinessLanguage> {
   return language;
 }
 
+/** Fired when the READER picks a language in Business (BusinessContext saves it to the account). */
+export const LANGUAGE_PICKED_EVENT = 'himmih-business-language-picked';
+
 export function BusinessLanguageProvider({ initialLanguage, children }: { initialLanguage: BusinessLanguage; children: ReactNode }) {
   const [language, setLanguageState] = useState(initialLanguage);
   // Two quick picks (pt, then fr) start two loads; whichever the reader chose LAST must win,
   // even if the earlier dictionary happens to arrive second.
   const latest = useRef(0);
 
-  const setLanguage = useCallback((next: BusinessLanguage) => {
-    storeExplicitLanguage(next);
+  const switchTo = useCallback((next: BusinessLanguage) => {
     const request = ++latest.current;
     void loadBusinessDictionary(next).then((dictionary) => {
       if (request !== latest.current) return;
@@ -48,10 +52,19 @@ export function BusinessLanguageProvider({ initialLanguage, children }: { initia
       setLanguageState(next);
     });
   }, []);
+  const setLanguage = useCallback((next: BusinessLanguage) => {
+    storeExplicitLanguage(next);
+    switchTo(next);
+    window.dispatchEvent(new CustomEvent<BusinessLanguage>(LANGUAGE_PICKED_EVENT, { detail: next }));
+  }, [switchTo]);
+  const adoptLanguage = useCallback((next: BusinessLanguage) => {
+    storeAccountLanguage(next);
+    switchTo(next);
+  }, [switchTo]);
 
   const value = useMemo<BusinessLanguageValue>(
-    () => ({ language, locale: activeBusinessLocale(), setLanguage, t, tn }),
-    [language, setLanguage],
+    () => ({ language, locale: activeBusinessLocale(), setLanguage, adoptLanguage, t, tn }),
+    [language, setLanguage, adoptLanguage],
   );
   return <BusinessLanguageContext.Provider value={value}>{children}</BusinessLanguageContext.Provider>;
 }
@@ -79,5 +92,5 @@ export function Interpolate({ template, values }: { template: string; values: Re
 export function useBusinessT(): BusinessLanguageValue {
   const value = useContext(BusinessLanguageContext);
   if (value) return value;
-  return { language: activeBusinessLanguage(), locale: activeBusinessLocale(), setLanguage: storeExplicitLanguage, t, tn };
+  return { language: activeBusinessLanguage(), locale: activeBusinessLocale(), setLanguage: storeExplicitLanguage, adoptLanguage: storeAccountLanguage, t, tn };
 }

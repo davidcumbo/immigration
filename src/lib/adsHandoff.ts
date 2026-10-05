@@ -48,9 +48,11 @@ export function adsOrigin(location: Pick<Location, 'hostname' | 'protocol' | 'po
  * puts on the callback is kept. Throws on an unparseable callback — the caller treats that as a
  * failed handoff.
  */
-export function buildHandoffDestination(callbackUrl: string, code: string, state: string, language: string): string {
+export function buildHandoffDestination(callbackUrl: string, code: string, state: string, language: string, theme?: 'dark' | 'light'): string {
   const url = new URL(callbackUrl);
   url.searchParams.set('lang', language);
+  // The account's appearance, so the product opens in it from the first paint (Business reads it).
+  if (theme === 'dark' || theme === 'light') url.searchParams.set('theme', theme);
   url.hash = `handoff=${encodeURIComponent(code)}&state=${encodeURIComponent(state)}`;
   return url.toString();
 }

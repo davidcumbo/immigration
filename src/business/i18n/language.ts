@@ -63,6 +63,11 @@ function write(language: BusinessLanguage, source: 'explicit' | 'inherited'): vo
   }
 }
 
+/** The HIMMIH account's language (profiles.preferred_language), as business_bootstrap reports it. */
+export function storeAccountLanguage(language: BusinessLanguage): void {
+  write(language, 'inherited');
+}
+
 /** The reader picked this in Business: it now wins over anything HIMMIH sends. */
 export function storeExplicitLanguage(language: BusinessLanguage): void {
   write(language, 'explicit');

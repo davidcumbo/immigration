@@ -4,6 +4,7 @@ import { Building2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
+import { useTheme } from '../lib/ThemeContext';
 import {
   PKCE_CHALLENGE_PATTERN,
   SSO_STATE_PATTERN,
@@ -27,6 +28,7 @@ import {
  */
 export function BusinessHandoffPage() {
   const { t, language } = useLanguage();
+  const { theme } = useTheme();
   const { session, profile } = useAuth() as { session: unknown; profile?: { full_name?: string | null } | null };
   const [params] = useSearchParams();
   const [busy, setBusy] = useState(false);
@@ -53,7 +55,7 @@ export function BusinessHandoffPage() {
         setError(body.error || t('businessHandoffError'));
         return;
       }
-      const destination = buildHandoffDestination(body.callback_url, body.code, state, language);
+      const destination = buildHandoffDestination(body.callback_url, body.code, state, language, theme);
       if (!body.callback_url.startsWith(businessOrigin()) || !isTrustedBusinessHandoffUrl(destination) || !navigateToTrustedBusinessOrigin(destination)) {
         setError(t('businessHandoffError'));
       }

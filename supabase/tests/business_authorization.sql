@@ -68,8 +68,10 @@ begin
 end $$;
 
 -- ── 1. Everything starts closed ────────────────────────────────────────────────────────
-select pg_temp.check((select bool_and(value = 'false'::jsonb) from public.business_settings), 'every Business flag starts OFF');
-select pg_temp.check((select count(*) from public.business_settings) = 4, 'exactly the four rollout flags exist');
+select pg_temp.check((select bool_and(value = 'false'::jsonb) from public.business_settings where key like '%.enabled'), 'every Business flag starts OFF');
+select pg_temp.check((select count(*) from public.business_settings where key like '%.enabled') = 4, 'exactly the four rollout flags exist');
+-- Policies (20261005260000) start permissive: switching one on is a staff decision.
+select pg_temp.check((select bool_and(value in ('false'::jsonb, '5'::jsonb)) from public.business_settings where key not like '%.enabled'), 'policies start permissive');
 
 select pg_temp.act('A'); set local role authenticated;
 select pg_temp.check((public.business_bootstrap() -> 'access' ->> 'is_open')::boolean = false, 'closed for a normal user');

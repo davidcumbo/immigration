@@ -35,6 +35,8 @@ export interface BusinessBootstrap {
     blocked: boolean;
     can_create_organization: boolean;
   };
+  /** The HIMMIH account's own appearance and language (profiles.theme / preferred_language). */
+  preferences?: { theme: 'dark' | 'light' | null; language: 'en' | 'pt' | 'es' | 'fr' | null } | null;
   flags: Record<string, unknown>;
   organizations: OrganizationSummary[];
   invitations: Array<{ id: string; organization_name: string; role: OrgRole; expires_at: string; invited_by: string | null }>;
