@@ -118,12 +118,14 @@ select pg_temp.expect_error(format($q$select public.talent_profile_save(%s, '{"a
 select pg_temp.expect_error(format($q$select public.talent_profile_save(%s, '{"template_id": "af_unknown"}'::jsonb)$q$, current_setting('test.V')), 'not valid');
 -- A style dropped from the catalogue (20261005230000) is refused.
 select pg_temp.expect_error(format($q$select public.talent_profile_save(%s, '{"template_id": "eu_nordic"}'::jsonb)$q$, current_setting('test.V')), 'not valid');
+-- The first drafts' African ids were renamed (20261005240000) and are refused too.
+select pg_temp.expect_error(format($q$select public.talent_profile_save(%s, '{"template_id": "af_kente"}'::jsonb)$q$, current_setting('test.V')), 'not valid');
 -- A failed save changes nothing.
 select pg_temp.check((public.talent_profile_get_mine() ->> 'version')::int = current_setting('test.V')::int, 'failed saves do not bump the version');
--- The regional styles and their colours save (20261005220000, 20261005230000).
+-- The regional styles and their colours save (20261005220000 … 20261005240000).
 select set_config('test.V', (public.talent_profile_save(current_setting('test.V')::int,
-  public.talent_profile_get_mine() || '{"template_id": "af_kente", "accent": "earth"}'::jsonb) ->> 'version'), false);
-select pg_temp.check((public.talent_profile_get_mine() ->> 'template_id') = 'af_kente' and (public.talent_profile_get_mine() ->> 'accent') = 'earth', 'African style and colour saved');
+  public.talent_profile_get_mine() || '{"template_id": "af_panfilo", "accent": "earth"}'::jsonb) ->> 'version'), false);
+select pg_temp.check((public.talent_profile_get_mine() ->> 'template_id') = 'af_panfilo' and (public.talent_profile_get_mine() ->> 'accent') = 'earth', 'African style and colour saved');
 select set_config('test.V', (public.talent_profile_save(current_setting('test.V')::int,
   public.talent_profile_get_mine() || '{"template_id": "eu_swiss", "accent": "indigo"}'::jsonb) ->> 'version'), false);
 select pg_temp.check((public.talent_profile_get_mine() ->> 'template_id') = 'eu_swiss', 'European style saved');

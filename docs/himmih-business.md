@@ -115,20 +115,23 @@ account (no separate login), required to apply; a PDF stays an optional attachme
   the only non-Business code the Business bundle may reach besides the listed helpers
   (`src/business/shellIsolation.test.ts`). Photos: bucket `talent-photos` (JPEG/PNG/WebP ≤ 5 MB,
   the database accepts only the caller's own upload path).
-- CV styles (`src/talentProfile/styles.ts`, migrations
-  `20261005220000_himmih_business_talent_profile_styles.sql` and
-  `20261005230000_himmih_business_talent_profile_styles_15.sql`): 15 styles — 8 African (Kitoko,
-  Panfilo, Bakama, Bekombe, Cumbo, Nzau, Baoba, Dambo), 2 European, 2 Canadian, 2 from the
-  Americas and the HIMMIH classic (the default) — and 7 colours. The earlier HIMMIH layouts
-  `modern`, `minimal`, `executive` are still accepted and rendered but no longer offered. A style is
-  one of four layouts plus a `.tp-style--<id>` class in `cv-styles.css`; the African patterns
-  (after Adinkra, Kente, Adire, Bogolan, Ndebele and Sahel crafts) are small monochrome SVG masks
-  in frames, bands and margins, never under text. No web fonts or images are downloaded. The
-  editor's Design section shows one region at a time with real, inert thumbnails of the member's
-  own CV; picking a style also applies its colour. `src/talentProfile/styles.test.ts` keeps the
-  app's list equal to the database check constraints and rejects gradients, downloads, yellow and
-  red.
-- Performance: the editor (≈16 KB gzip), its CSS (≈2 KB), the CV styles (≈5 KB gzip) and the
+- CV styles (`src/talentProfile/styles.ts`, migrations `20261005220000…styles.sql`,
+  `20261005230000…styles_15.sql` and `20261005240000…styles_african_names.sql`): 15 styles — 8
+  African, 2 European, 2 Canadian, 2 from the Americas and the HIMMIH classic (the default) — and
+  7 colours. The earlier HIMMIH layouts `modern`, `minimal`, `executive` are still accepted and
+  rendered but no longer offered. A style is one of four layouts plus a `.tp-style--<id>` class in
+  `cv-styles.css`.
+  - African styles, original drawings after African craft: Kitoko (patchwork border), Panfilo
+    (kente weave, tribal triangles), Bakama (carved masks, eyes, suns), Bekombe (tribal bands in the
+    margins), Cumbo (mud cloth), Nzau (elephants on a savanna wave), Baoba (imbondeiros), Dambo
+    (spirals and rings). Each drawing is a monochrome SVG mask in up to three tones of the CV
+    colour (deep, accent, pale) — no yellow, red or gradients — in frames, bands and margins, never
+    under text. No web fonts or images are downloaded.
+  - The editor's Design section shows one region at a time with real, inert thumbnails of the
+    member's own CV; picking a style also applies its colour. `src/talentProfile/styles.test.ts`
+    keeps the app's list equal to the database check constraints and rejects gradients,
+    downloads, yellow and red.
+- Performance: the editor (≈16 KB gzip), its CSS (≈2 KB), the CV styles (≈7.5 KB gzip) and the
   recruiter CV card are lazy chunks; nothing is added to the app's critical path.
 - Tests: `supabase/tests/business_talent_profile_authorization.sql`, `src/talentProfile/*.test.ts`,
   `src/components/talentProfile/prefill.test.ts`.
@@ -178,7 +181,9 @@ Profiles. Migration `20261005210000_himmih_business_talent_discovery.sql`:
    `20261005200000_himmih_business_ads_partners.sql`, `20261005210000_himmih_business_talent_discovery.sql`
    `20261005220000_himmih_business_talent_profile_styles.sql` (widens two check constraints) and
    `20261005230000_himmih_business_talent_profile_styles_15.sql` (narrows the style list to the
-   15 offered plus the 3 earlier layouts; existing rows stay valid).
+   15 offered plus the 3 earlier layouts) and
+   `20261005240000_himmih_business_talent_profile_styles_african_names.sql` (renames the African
+   ids); existing rows stay valid.
 2. Deploy Worker and Pages.
 3. Add `business.immitrip.com` as a custom domain of the Pages project `immi7`.
 4. Create the zone rewrite: `node scripts/business-entry-rewrite.mjs --apply`

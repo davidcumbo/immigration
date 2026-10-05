@@ -1,8 +1,8 @@
 /**
  * The CV styles a member can choose. A style is a LAYOUT (one of four page structures, see
  * CvDocument.tsx) dressed by plain CSS (cv-styles.css, `.tp-style--<id>`): type, rules, frames and — for
- * the African styles — small monochrome SVG patterns used as masks, so they take the chosen colour
- * and cost a few hundred bytes each. No web fonts and no images are downloaded for any style.
+ * the African styles — small monochrome SVG drawings used as masks, so they take the chosen colour
+ * in up to three tones (deep, accent, pale) and cost about a kilobyte each. No web fonts and no images are downloaded for any style.
  *
  * Text is never drawn over a busy pattern: patterns live in frames, bands and margins; inside the
  * text area a pattern is at most a faint watermark. Colours stay within the CV accents (no yellow,
@@ -31,19 +31,21 @@ export interface CvStyle {
 }
 
 /**
- * The 15 styles offered, Africa first. The African ids name the craft each one is drawn after; the
- * member sees them as Kitoko, Panfilo, Bakama, Bekombe, Cumbo, Nzau, Baoba and Dambo (locales).
+ * The 15 styles offered, Africa first. The African styles are original drawings after African
+ * craft (cv-styles.css): Kitoko — patchwork border; Panfilo — kente weave and tribal triangles;
+ * Bakama — carved masks, eyes and suns; Bekombe — tribal bands in the margins; Cumbo — mud cloth;
+ * Nzau — elephants on a savanna wave; Baoba — imbondeiros (baobabs); Dambo — spirals and rings.
  */
 export const CV_STYLES = [
   // ── Africa ───────────────────────────────────────────────────────────────────────────
-  { id: 'af_heritage', region: 'africa', layout: 'classic_sidebar', accent: 'indigo', framed: true },
-  { id: 'af_kente', region: 'africa', layout: 'classic_sidebar', accent: 'forest', framed: true },
-  { id: 'af_adinkra', region: 'africa', layout: 'modern', accent: 'indigo' },
-  { id: 'af_adire', region: 'africa', layout: 'executive', accent: 'indigo' },
-  { id: 'af_bogolan', region: 'africa', layout: 'modern', accent: 'earth' },
-  { id: 'af_ndebele', region: 'africa', layout: 'executive', accent: 'teal' },
-  { id: 'af_sahel', region: 'africa', layout: 'classic_sidebar', accent: 'earth' },
-  { id: 'af_ubuntu', region: 'africa', layout: 'minimal', accent: 'forest' },
+  { id: 'af_kitoko', region: 'africa', layout: 'classic_sidebar', accent: 'indigo', framed: true },
+  { id: 'af_panfilo', region: 'africa', layout: 'classic_sidebar', accent: 'forest', framed: true },
+  { id: 'af_bakama', region: 'africa', layout: 'modern', accent: 'earth' },
+  { id: 'af_bekombe', region: 'africa', layout: 'executive', accent: 'indigo' },
+  { id: 'af_cumbo', region: 'africa', layout: 'modern', accent: 'graphite' },
+  { id: 'af_nzau', region: 'africa', layout: 'executive', accent: 'teal' },
+  { id: 'af_baoba', region: 'africa', layout: 'classic_sidebar', accent: 'earth' },
+  { id: 'af_dambo', region: 'africa', layout: 'minimal', accent: 'forest' },
   // ── Europe ───────────────────────────────────────────────────────────────────────────
   { id: 'eu_classic', region: 'europe', layout: 'minimal', accent: 'blue' },
   { id: 'eu_swiss', region: 'europe', layout: 'executive', accent: 'graphite' },

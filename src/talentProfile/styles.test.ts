@@ -52,7 +52,7 @@ describe('CV styles', () => {
   it('falls back to the default style for an unknown or missing id', () => {
     expect(styleById('no_such_style').id).toBe('classic_sidebar');
     expect(styleById(null).id).toBe('classic_sidebar');
-    expect(styleById('af_kente').layout).toBe('classic_sidebar');
+    expect(styleById('af_panfilo').layout).toBe('classic_sidebar');
   });
 
   it('names and describes every style, region and colour in every language', () => {
