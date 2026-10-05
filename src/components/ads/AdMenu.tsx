@@ -21,7 +21,8 @@ import { adAudienceLines, adReasonText } from './adCopy';
  * The menu every ad carries ("…"): why am I seeing this, hide this ad, hide this advertiser,
  * report. Required on every ad by the DSA (art. 26: the advertiser and the main targeting
  * parameters, directly from the ad; art. 16: a way to report illegal content), and the same
- * controls Meta and TikTok give.
+ * controls Meta and TikTok give. A surface that places ads by what is being talked about (Panfilo)
+ * also offers "not relevant" (`onNotRelevant`); everywhere else the menu is exactly the above.
  *
  * The shared Modal, portalled to <body> with the presence boundary inside the portal — the same
  * construction as the Guardados dialogs — so it opens above the feed, the Shorts viewer and the
@@ -66,6 +67,7 @@ export function AdMenu({
   open,
   initialView = 'options',
   onClose,
+  onNotRelevant,
 }: {
   choice: AdSlotChoice;
   viewerId: string | null;
@@ -73,6 +75,8 @@ export function AdMenu({
   /** Straight to the explanation (e.g. a "Why this ad?" link) instead of the menu. */
   initialView?: Exclude<View, null>;
   onClose: () => void;
+  /** Offers "not relevant": the surface hides the ad and learns from it (panfiloAds.ts). */
+  onNotRelevant?: (choice: AdSlotChoice) => void;
 }) {
   const { t, language } = useLanguage();
   const { addToast } = useToast();
@@ -111,6 +115,13 @@ export function AdMenu({
     close();
   };
 
+  const notRelevant = () => {
+    if (!viewerId || !onNotRelevant) return;
+    onNotRelevant(choice);
+    addToast(t('adsNotRelevantToast'), 'success');
+    close();
+  };
+
   const detailsLength = reportDetailsLength(details);
   const detailsTooLong = detailsLength > AD_REPORT_DETAILS_MAX;
 
@@ -143,6 +154,11 @@ export function AdMenu({
           <button type="button" onClick={() => setView('why')} className="ui-row w-full text-left transition-colors hover:bg-surface-2">
             <span className="ui-row-title">{t('adsWhyTitle')}</span>
           </button>
+          {onNotRelevant && (
+            <button type="button" onClick={notRelevant} disabled={!viewerId} className="ui-row w-full text-left transition-colors hover:bg-surface-2 disabled:opacity-50">
+              <span className="ui-row-title">{t('adsNotRelevant')}</span>
+            </button>
+          )}
           <button type="button" onClick={hideAd} disabled={!viewerId} className="ui-row w-full text-left transition-colors hover:bg-surface-2 disabled:opacity-50">
             <span className="ui-row-title">{t('adsHide')}</span>
           </button>

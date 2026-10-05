@@ -55,6 +55,9 @@ async function fetchJourneyDestination(userId: string): Promise<string | null> {
   return countryCodeFromText(destination);
 }
 
+/** The query holding the reader's journey destination — refreshed when a chat changes it (panfiloAds.ts). */
+export const adViewerDestinationKey = (userId: string | null) => ['ads-viewer-destination', userId] as const;
+
 /** The reader's targeting signals, or null while they are not all known yet. */
 export function useAdViewer(enabled: boolean): AdViewer | null {
   const { session, profile } = useAuth();
@@ -73,7 +76,7 @@ export function useAdViewer(enabled: boolean): AdViewer | null {
   });
 
   const destination = useQuery({
-    queryKey: ['ads-viewer-destination', userId],
+    queryKey: adViewerDestinationKey(userId),
     queryFn: () => fetchJourneyDestination(userId as string),
     // A minor's journey is never read for advertising — not even fetched.
     enabled: active && !minor,
