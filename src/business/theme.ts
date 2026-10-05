@@ -18,7 +18,7 @@ export function readTheme(): BusinessTheme {
 
 export function applyTheme(theme: BusinessTheme): void {
   document.documentElement.dataset.theme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#ffffff' : '#1a1a1b');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#ffffff' : '#000000');
 }
 
 export function useBusinessTheme(): [BusinessTheme, (theme: BusinessTheme) => void] {

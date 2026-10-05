@@ -5,7 +5,10 @@ Always respect the following design instructions to maintain a cohesive, profess
 - **Primary Colors**:
   - Main Accent Color: Twitter/X Blue (`#1d9bf0`) and Hover Blue (`#1a8cd8`).
   - Text & Lettering: High-contrast Crisp White (`#ffffff`) and soft slate gray (`#818384` / `#d7dadc`) for secondary content.
-  - Backgrounds: Flat slate-black colors (`#1a1a1b` and `#272729`) for a clean, sleek dark mode experience.
+  - Backgrounds: Ultra-dark, flat dark mode — pure black canvas (`#000000`) and `#131315` cards, with
+    recessed fields at `#0A0A0B` and `#34353A` borders. The SAME in HIMMIH, HIMMIH Business and HIMMIH Ads
+    (owner's rule, 2026-10-05: Business and Ads "devem ser ultra escura como da HIMMIH social"); the values
+    live in `src/index.css`, `src/business/business.css` and `src/ads/ads.css` and must stay in step.
 
 - **No Shining/Glowing Colors**:
   - **No Yellow/Gold**: Do not use any yellow or gold colors, indicators, or highlights.
