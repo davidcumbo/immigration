@@ -9,7 +9,11 @@ import { getAiLanguageName } from './panfiloDiscovery';
  * DOCUMENT_REVIEW_PROMPT_VERSION whenever it changes.
  */
 
-export const DOCUMENT_REVIEW_PROMPT_VERSION = 'document_review@1';
+/**
+ * @2: the prompt carries today's date. Without it the model judged dates against its training
+ * cutoff — it rejected a certificate issued six weeks earlier as "dated in the future".
+ */
+export const DOCUMENT_REVIEW_PROMPT_VERSION = 'document_review@2';
 
 export type DocumentVerdict = 'approved' | 'rejected' | 'needs_correction';
 
@@ -22,10 +26,16 @@ export interface DocumentReviewPromptInput {
   destinationCountry: unknown;
   visaType: unknown;
   documentTitle: unknown;
+  /** Today's date as the prompt shows it (formatPromptToday in panfiloText.ts). */
+  today?: string;
 }
 
 export function buildDocumentReviewPrompt(input: DocumentReviewPromptInput): string {
   const langName = getAiLanguageName(input.language);
+  const todayLines = input.today
+    ? `
+              Data de hoje: ${input.today}. Compara todas as datas do documento com esta data: uma data anterior a hoje já passou e nunca é "uma data futura".`
+    : '';
   return `Você é o Panfilo.ai, Assistente de Viagem humano e altamente especializado em emigração e vistos. Sua missão é analisar documentos com rigor técnico e empatia humana.
 
               ${input.brainInstructions}
@@ -34,8 +44,8 @@ export function buildDocumentReviewPrompt(input: DocumentReviewPromptInput): str
               Nome: ${input.userName}
               Origem: ${input.originCountry}
               Destino: ${input.destinationCountry}
-              Visto: ${input.visaType}
-              
+              Visto: ${input.visaType}${todayLines}
+
               Documento Esperado para este campo: "${input.documentTitle}"
               
               Instruções Críticas de Análise:

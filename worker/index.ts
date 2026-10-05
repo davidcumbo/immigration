@@ -92,6 +92,7 @@ import { REVIEW_MAX_FILE_BYTES, runDocumentReview, type VisionCall } from './ai/
 import { beginTurn as beginAiTurn, releaseTurn as releaseAiTurn, settleTurn as settleAiTurn, type TurnLimit } from './ai/usage';
 import { isPanfiloLanguage } from '../src/lib/panfiloDiscovery';
 import { isInterviewMode, isInterviewRole } from '../src/lib/panfiloInterview';
+import { formatPromptNow } from '../src/lib/panfiloText';
 import { callUserRpc } from './supabaseRpc';
 import { botDefenseResponse } from './botDefense';
 import { adsServiceRpc, handleAdsRequest, handleAdsStripeEvent, type AdsDeps } from './ads/api';
@@ -253,6 +254,12 @@ const CHAT_MAX_TOTAL_CHARS = 18_000; // total conversation budget, applied newes
 const CHECKOUT_RATE_LIMIT_MAX = 10; // credit-purchase checkout attempts per user per hour
 const GLM_MODEL = "@cf/zai-org/glm-4.7-flash"; // reasoning tier
 const LLAMA_FAST_MODEL = "@cf/meta/llama-3.2-3b-instruct"; // fast tier — no hidden reasoning tokens
+// The journey chats' model (discovery and interview, /api/ai/turn). Chosen 2026-10-05 against the
+// live prompt and brain: GLM-4.7-Flash ignored reasoning_effort "low" and spent 1,000–1,536 hidden
+// tokens (25 s) before answering, so half the answers were cut at the 1,536 cap; GLM-5.3-Flash
+// honours "low" (a few dozen reasoning tokens, ~3 s), follows the [FIELD_SET] rules the others
+// skipped, and costs about the same per turn. GLM-4.7 with thinking disabled is its fallback.
+const JOURNEY_CHAT_MODEL = "@cf/zai-org/glm-5.3-flash";
 const CHAT_FALLBACK_MODEL = "google-ai-studio/gemini-2.5-flash"; // 2nd-tier fallback
 const CHATGPT_FALLBACK_MODEL = "gpt-4.1-mini"; // 3rd-tier fallback, only when OPENAI_API_KEY is set
 const MAX_JSON_BYTES = 512 * 1024;
@@ -2036,9 +2043,12 @@ interface ChatCallOptions {
    *  than a single attempt would have been. */
   timeoutMs?: number;
   /** Ask for the token usage in the final stream chunk (stream_options.include_usage).
-   *  Only sent to GLM-4.7-Flash, whose documented schema accepts it; the v2 turn settles
+   *  Only sent to the GLM models, whose documented schemas accept it; the v2 turn settles
    *  money from it. */
   includeUsage?: boolean;
+  /** GLM-4.7-Flash only: no hidden reasoning at all (chat_template_kwargs.enable_thinking).
+   *  Its reasoning_effort is ignored — measured: "low" still reasoned ~1,000 tokens. */
+  disableThinking?: boolean;
 }
 
 /**
@@ -2135,10 +2145,19 @@ async function callWorkersAIModel(
       ...(modelId === GLM_MODEL
         ? {
             max_completion_tokens: maxTokens,
-            reasoning_effort: opts.reasoningEffort ?? "low",
+            ...(opts.disableThinking
+              ? { chat_template_kwargs: { enable_thinking: false } }
+              : { reasoning_effort: opts.reasoningEffort ?? "low" }),
             ...(opts.includeUsage ? { stream_options: { include_usage: true } } : {}),
           }
-        : { max_tokens: maxTokens }),
+        : modelId === JOURNEY_CHAT_MODEL
+          ? {
+              max_completion_tokens: maxTokens,
+              // GLM-5.3 cannot switch reasoning off; "low" keeps it to a few dozen tokens.
+              reasoning_effort: "low",
+              ...(opts.includeUsage ? { stream_options: { include_usage: true } } : {}),
+            }
+          : { max_tokens: maxTokens }),
     }),
   }, opts.timeoutMs);
 }
@@ -2347,6 +2366,44 @@ async function runChatModelChain(
   const modelId = stage === "fallback:gemini" ? CHAT_FALLBACK_MODEL
     : stage === "fallback:chatgpt" ? CHATGPT_FALLBACK_MODEL
     : tier === "fast" ? LLAMA_FAST_MODEL : GLM_MODEL;
+  return { upstream, stage, modelId };
+}
+
+// The journey chats' chain (v2 /api/ai/turn): GLM-5.3-Flash, then GLM-4.7-Flash with its
+// thinking switched off (fast, and no hidden tokens to eat the answer), then the shared external
+// fallbacks. No 3B "fast" tier: it answered short turns and broke the conversation.
+async function runJourneyModelChain(
+  conversation: Array<{ role: string; content: string }>,
+  env: Env,
+  primaryOptions: ChatCallOptions,
+): Promise<TurnModelCall> {
+  const fallbackOptions: ChatCallOptions = { ...primaryOptions, timeoutMs: 8_000, includeUsage: false };
+  const { upstream, stage } = await runChatAttempts([
+    {
+      stage: "primary:journey",
+      configured: true,
+      call: () => callWorkersAIModel(JOURNEY_CHAT_MODEL, conversation, env, primaryOptions),
+    },
+    {
+      stage: "fallback:glm-4.7",
+      configured: true,
+      call: () => callWorkersAIModel(GLM_MODEL, conversation, env, { ...primaryOptions, disableThinking: true, timeoutMs: 10_000 }),
+    },
+    {
+      stage: "fallback:gemini",
+      configured: !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN),
+      call: () => callWorkersAIFallback(conversation, env, fallbackOptions),
+    },
+    {
+      stage: "fallback:chatgpt",
+      configured: !!(env.OPENAI_API_KEY && env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN),
+      call: () => callOpenAIFallback(conversation, env, fallbackOptions),
+    },
+  ]);
+  const modelId = stage === "fallback:glm-4.7" ? GLM_MODEL
+    : stage === "fallback:gemini" ? CHAT_FALLBACK_MODEL
+    : stage === "fallback:chatgpt" ? CHATGPT_FALLBACK_MODEL
+    : JOURNEY_CHAT_MODEL;
   return { upstream, stage, modelId };
 }
 
@@ -2729,11 +2786,15 @@ async function handleAiDataDelete(request: Request, env: Env): Promise<Response>
   return relayAssistant(erased);
 }
 
-// The vision model the journey has always used (document review, the interview officer looking
-// at a document). Swapping it (e.g. Gemma 4 on Workers AI) is these two lines plus a price row —
-// after the owner-approved evaluation, not before.
-const REVIEW_GEMINI_MODEL = "gemini-3.5-flash";
-const REVIEW_MODEL_ID = "google-ai-studio/gemini-3.5-flash";
+// The journey's vision model (document review, the interview officer looking at a document).
+// Chosen 2026-10-05 in the owner-requested evaluation (production review prompt, three specimen
+// documents with a defect each): Gemini 3.5 Flash took 25–93 s through the gateway — past the
+// 25 s timeout, so every review failed — and once returned invalid JSON; Gemma 4 (Workers AI)
+// caught the expired passport but took 30–45 s and returned invalid JSON on the bank statement;
+// Llama 4 Scout approved both defective documents. Gemini 3.1 Flash-Lite answered in 3–6 s with
+// the right verdict every time. Swapping it is these two lines plus a price row.
+const REVIEW_GEMINI_MODEL = "gemini-3.1-flash-lite";
+const REVIEW_MODEL_ID = "google-ai-studio/gemini-3.1-flash-lite";
 const USER_SINGULAR: Record<string, string> = { pt: "Utilizador", en: "User", es: "Usuario", fr: "Utilisateur" };
 
 function legacyLoaderFor(kind: "discovery" | "interview", token: string, userId: string, env: Env) {
@@ -2753,20 +2814,30 @@ async function readJourneyFile(key: string, env: Env): Promise<Uint8Array | null
   return new Uint8Array(await object.arrayBuffer());
 }
 
-/** One Gemini vision call: the answer text (thoughts dropped) and the provider's token counts. */
+/**
+ * One Gemini vision call: the answer text (thoughts dropped) and the provider's token counts.
+ * A transient failure (timeout, network, 429, 5xx) is retried once — the model answers in a few
+ * seconds, so one retry still fits comfortably in the time a user waits.
+ */
 async function callJourneyVision(body: unknown, env: Env): Promise<VisionCall> {
-  try {
-    const data = await callGeminiRaw(REVIEW_GEMINI_MODEL, body, env);
-    const parts = data?.candidates?.[0]?.content?.parts ?? [];
-    const text = parts.filter((p: any) => !p?.thought).map((p: any) => p?.text ?? "").join("");
-    const meta = data?.usageMetadata;
-    const input = Number(meta?.promptTokenCount);
-    const output = Number(meta?.candidatesTokenCount ?? 0) + Number(meta?.thoughtsTokenCount ?? 0);
-    const usage = Number.isFinite(input) && Number.isFinite(output) ? { inputTokens: input, outputTokens: output } : null;
-    return { ok: true, status: 200, text, usage };
-  } catch (error) {
-    return { ok: false, status: Number((error as any)?.status) || 0, text: "", usage: null };
+  let lastStatus = 0;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const data = await callGeminiRaw(REVIEW_GEMINI_MODEL, body, env);
+      const parts = data?.candidates?.[0]?.content?.parts ?? [];
+      const text = parts.filter((p: any) => !p?.thought).map((p: any) => p?.text ?? "").join("");
+      const meta = data?.usageMetadata;
+      const input = Number(meta?.promptTokenCount);
+      const output = Number(meta?.candidatesTokenCount ?? 0) + Number(meta?.thoughtsTokenCount ?? 0);
+      const usage = Number.isFinite(input) && Number.isFinite(output) ? { inputTokens: input, outputTokens: output } : null;
+      return { ok: true, status: 200, text, usage };
+    } catch (error) {
+      lastStatus = Number((error as any)?.status) || 0;
+      if (!isTransientGeminiFailure(lastStatus)) break;
+      if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 800));
+    }
   }
+  return { ok: false, status: lastStatus, text: "", usage: null };
 }
 
 function aiLimitResponse(limit: TurnLimit): Response {
@@ -2816,26 +2887,23 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
   const message = normalizeUserText(typeof body.message === "string" ? body.message : "", AI_LIMITS.messageMaxChars);
   if (!message.trim()) return json({ error: "No message provided." }, 400);
   const language = isPanfiloLanguage(body.language) ? body.language : "pt";
-  // Same "now" context as /api/chat, appended to the user turn the model sees (never stored).
+  // The user's "now", in their time zone and language, for the system prompt's state section.
+  // (It used to be appended to the user's message, and models echoed it back as a visible line.)
   const clientDateTime = typeof body.clientDateTime === "string" ? normalizeUserText(body.clientDateTime, 100) : null;
   const clientTimeZone = typeof body.clientTimeZone === "string" ? normalizeUserText(body.clientTimeZone, 100) : null;
-  const dateContext = `\n\n[Current date and time (user's local time): ${clientDateTime ?? new Date().toISOString()}${
-    clientTimeZone ? ` (timezone: ${clientTimeZone})` : ""
-  }. Treat this as "now" and calculate relative dates from it.]`;
+  const now = formatPromptNow(clientDateTime, clientTimeZone, language);
 
   const sessionAffinity = await chatSessionAffinity(userId, env);
   const error = (status: number, text: string, headers: Record<string, string> = {}) => json({ error: text }, status, headers);
   const text: TextModelDeps = {
-    models: { fast: LLAMA_FAST_MODEL, reasoning: GLM_MODEL },
-    callModel: ({ tier, conversation, maxTokens, temperature }) => runChatModelChain(tier, conversation, env, {
+    modelId: JOURNEY_CHAT_MODEL,
+    callModel: ({ conversation, maxTokens, temperature }) => runJourneyModelChain(conversation, env, {
       maxTokens,
       temperature,
-      reasoningEffort: "low",
       sessionAffinity,
       timeoutMs: FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS,
       includeUsage: true,
     }),
-    classifyTier: (messages, system) => classifyChatTier(messages, system),
     boundHistory: (messages) => sanitizeChatMessages(messages),
     error,
   };
@@ -2850,7 +2918,7 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
     if (documentId && (!env.AI_GATEWAY_ID || !env.CF_AI_GATEWAY_TOKEN)) {
       return json({ error: "A análise de documentos está temporariamente indisponível." }, 503);
     }
-    plan = interviewPlan({ language, dateContext, role: body.role, mode: body.mode, documentId }, {
+    plan = interviewPlan({ language, now, role: body.role, mode: body.mode, documentId }, {
       ...text,
       userId,
       loadProfile: () => loadInterviewProfile(token, userId, env),
@@ -2864,7 +2932,7 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
       callVision: (geminiBody) => callJourneyVision(geminiBody, env),
     });
   } else {
-    plan = discoveryPlan({ language, dateContext }, {
+    plan = discoveryPlan({ language, now }, {
       ...text,
       loadState: () => loadDiscoveryState(token, userId, env),
       loadCatalog: () => loadDiscoveryCatalog(token, env),
@@ -2973,6 +3041,11 @@ async function callGemini(model: string, body: any, env: Env): Promise<string> {
   return parts.map((p: any) => p?.text ?? "").filter(Boolean).join("");
 }
 
+/** A failed Gemini call worth trying again: a timeout or network error (no status), 429 or 5xx. */
+export function isTransientGeminiFailure(status: number): boolean {
+  return status === 0 || status === 408 || status === 429 || status >= 500;
+}
+
 /** The whole generateContent response (text AND usageMetadata, which the v2 review settles from). */
 async function callGeminiRaw(model: string, body: any, env: Env): Promise<any> {
   // Prefer routing through the AI Gateway, which holds the Gemini key as a managed Provider
@@ -3065,16 +3138,11 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
   const usage = await consumeUsage(token, feature, env);
   if (!usage.ok) return usageErrorResponse(usage);
 
-  // Model cascade to survive 429/503/quota errors.
-  const cascade = Array.from(
-    new Set([
-      model || "gemini-3.5-flash",
-      "gemini-3.1-flash-lite",
-      "gemini-2.5-flash",
-      "gemini-1.5-flash",
-      "gemini-1.5-pro",
-    ])
-  ).slice(0, MAX_GEMINI_CASCADE_ATTEMPTS);
+  // Model cascade to survive timeouts and 429/5xx. Flash-Lite goes first: measured 2026-10-05,
+  // Gemini 3.5 Flash took 25–93 s through the gateway (past the 25 s timeout, so every
+  // generation failed) while 3.1 Flash-Lite answered in 3–6 s. The requested model stays as the
+  // fallback. (2.5 and 1.5 are retired — Google answers 404 for them.)
+  const cascade = Array.from(new Set(["gemini-3.1-flash-lite", model || "gemini-3.5-flash"])).slice(0, MAX_GEMINI_CASCADE_ATTEMPTS);
 
   let lastError: any = null;
   for (let attempt = 0; attempt < cascade.length; attempt++) {
@@ -3086,9 +3154,8 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
       return json({ text, usage: usage.status });
     } catch (error: any) {
       lastError = error;
-      const s = error?.status;
-      const transient = s === 429 || s === 503 || s === 500;
-      if (!transient) break; // bad request etc. — stop wasting the cascade
+      // A timeout or network failure is as transient as a 503: the next model may answer.
+      if (!isTransientGeminiFailure(Number(error?.status) || 0)) break; // bad request etc.
       await new Promise((res) => setTimeout(res, Math.min(2 ** attempt * 500, 4000)));
     }
   }

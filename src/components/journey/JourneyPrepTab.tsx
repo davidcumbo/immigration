@@ -35,6 +35,7 @@ import { getMyUsageStatus, type AiUsageStatus } from '../../lib/aiUsageClient';
 import { getSignedUrl } from '../../lib/storage';
 import { buildInterviewDocumentPrompt, buildInterviewSystemPrompt, getInterviewOpening, interviewTranscript } from '../../lib/panfiloInterview';
 import type { BrainFeature, BrainInstruction } from '../../lib/panfiloBrain';
+import { INTERVIEW_BLOCK_MARKERS, displayAssistantText } from '../../lib/panfiloText';
 import {
   AssistantUnavailableError,
   deleteAssistantConversation,
@@ -71,7 +72,10 @@ function withMessageIds(arr: Array<Partial<ChatMessage> & { role: 'user' | 'assi
 }
 
 // Helper function to parse model response and extract correctness feedback if present
-const parseMessageContent = (content: string) => {
+const parseMessageContent = (raw: string) => {
+  // Internal context a model echoed, and a coaching block or tag still arriving in the
+  // stream, are never painted (src/lib/panfiloText.ts).
+  const content = displayAssistantText(raw, INTERVIEW_BLOCK_MARKERS);
   const correctRegex = /\[CORRECT_ANSWER\]([\s\S]*?)\[\/CORRECT_ANSWER\]/i;
   const match = content.match(correctRegex);
   let cleanContent = content;
@@ -646,6 +650,15 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
             interviewEngineRef.current = 'v2';
             storedQuestionId = turn.userMessageId;
             answeredByAssistant = true;
+            // Show exactly what the server stored (it may have cut an answer that ran out of
+            // room back to its last complete sentence, or cleaned internal context).
+            if (turn.text && turn.text !== assistantContent) {
+              assistantContent = turn.text;
+              if (!started) {
+                started = true;
+                setAwaitingFirstToken(false);
+              }
+            }
           } catch (error) {
             if (!(error instanceof AssistantUnavailableError)) throw error;
             // v2 is off for this account: this simulation stays on the legacy path.
@@ -746,7 +759,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
           setMessages([
             ...messages,
             { ...attachmentNote, id: turn.userMessageId },
-            { id: turn.assistantMessageId, role: 'assistant', content: reaction || turn.text },
+            { id: turn.assistantMessageId, role: 'assistant', content: turn.text || reaction },
           ]);
           return;
         } catch (error) {

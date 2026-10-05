@@ -118,6 +118,19 @@ describe('discovery prompt', () => {
     expect(prompt).toContain('[GENERAL: Curta]\nSê breve.');
   });
 
+  it('carries the user’s date and time in the state section, never in their message', () => {
+    const prompt = build({ now: 'segunda-feira, 5 de outubro de 2026, 02:28 (Europe/Lisbon)' });
+    expect(prompt).toContain('Data e hora atuais do utilizador: segunda-feira, 5 de outubro de 2026, 02:28 (Europe/Lisbon).');
+    expect(prompt.indexOf('Data e hora atuais')).toBeGreaterThan(prompt.indexOf('ESTADO ATUAL'));
+    expect(build()).not.toContain('Data e hora atuais');
+  });
+
+  it('tells Panfilo the conversation beats a stale profile value, and to finish its sentences', () => {
+    const prompt = build();
+    expect(prompt).toContain('acredita no utilizador, regista o novo valor com [FIELD_SET]');
+    expect(prompt).toContain('Escreve sempre frases completas');
+  });
+
   it('has no brain section at all when the brain is empty', () => {
     const prompt = build();
     expect(prompt).not.toContain('INSTRUÇÕES DO ADMINISTRADOR');

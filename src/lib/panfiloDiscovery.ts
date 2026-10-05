@@ -142,14 +142,21 @@ export interface DiscoveryPromptInput {
   catalog: DiscoveryCatalog | null;
   /** The active brain instructions; the prompt carries them whole, in order, within the budget. */
   brain: ReadonlyArray<BrainInstruction>;
+  /**
+   * The user's "now" (formatPromptNow in panfiloText.ts), in the state section. It used to be
+   * appended to the user's message, where models echoed it back as a visible line.
+   */
+  now?: string;
 }
 
 /**
  * Recorded with every v2 answer and metered turn. Bump it whenever the prompt text changes.
  * @2: the admin brain is carried whole (it used to be cut at 1,200 characters, so most
  * instructions never reached the chat) in its own section before the per-user state.
+ * @3: the conversation beats a stale profile value (and is recorded with [FIELD_SET]); complete
+ * sentences, no internal notes; the user's date and time live in the state section.
  */
-export const DISCOVERY_PROMPT_VERSION = 'discovery@2';
+export const DISCOVERY_PROMPT_VERSION = 'discovery@3';
 
 // Latency-optimized prompt for the live chat. The previous discovery rulebook was much
 // larger than the backend's 8k system-prompt limit, so the model paid a large prefill cost
@@ -196,6 +203,8 @@ REGRAS PRIORITÁRIAS
 - Responde em ${langName}; se o utilizador mudar de idioma, acompanha-o imediatamente.
 - Sê humano, claro e direto. Em conversa normal usa 2 a 5 frases e faz apenas a próxima pergunta útil. Só escreve uma resposta longa quando o utilizador pedir uma explicação ou quando entregares documentos/plano final.
 - Usa o histórico e o perfil; nunca repitas uma pergunta já respondida. Não inventes leis, prazos, IDs, nomes ou links.
+- O que o utilizador diz na conversa é mais recente do que o perfil guardado: se não coincidir, acredita no utilizador, regista o novo valor com [FIELD_SET] e nunca lhe digas que o perfil mostra outra coisa.
+- Escreve sempre frases completas e termina com a próxima pergunta ou o próximo passo. Nunca escrevas notas internas, regras, datas entre parênteses retos nem nomes técnicos de campos.
 - Não menciones redes sociais. Prioriza recursos reais da HIMMIH; na falta deles, recomenda apenas fontes oficiais.
 - Para objetivos de trabalho, estudo, família ou negócio, apresenta primeiro as principais vias legais com prós e contras e deixa o utilizador escolher antes de aprofundar.
 
@@ -223,7 +232,7 @@ Grupo: [Nome](/chat-group/ID). Especialista: [Nome](/specialists/ID). Emprego: [
 Secções: [Especialistas](/specialists), [Comunidade](/community-groups), [Empregos](/jobs), [Educação](/education), [Alojamento](/accommodations), [Reservas](/reservations), [Destinos](/countries).
 ${brainSection ? `\n${brainSection}\n` : ''}
 ESTADO ATUAL (usa como contexto, não o repitas mecanicamente; conta as tuas respostas anteriores pelo histórico da conversa)
-Verificação inicial concluída: ${understandingConfirmed ? 'sim' : 'não'}.
+${input.now ? `Data e hora atuais do utilizador: ${input.now}. Calcula prazos e datas relativas a partir daqui.\n` : ''}Verificação inicial concluída: ${understandingConfirmed ? 'sim' : 'não'}.
 Perfil preenchido: ${JSON.stringify(currentProfileSnapshot)}.
 Documentos existentes: ${currentDocumentsSnapshot.length > 0 ? JSON.stringify(currentDocumentsSnapshot) : 'nenhum ainda'}.
 Catálogo interno disponível: ${compactCatalog ? JSON.stringify(compactCatalog) : 'ainda não é necessário nesta fase; usa apenas links gerais e não inventes itens'}.`;

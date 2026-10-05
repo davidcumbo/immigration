@@ -93,6 +93,16 @@ describe('streamAssistantTurn', () => {
     expect(body).not.toHaveProperty('messages');
   });
 
+  it('returns the server’s final text when it differs from the streamed deltas', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(sse([
+      { type: 'start', ...IDS },
+      { type: 'delta', text: 'Sem oferta, há boas vias. ' },
+      { type: 'delta', text: 'A mais comum é procurar um' },
+      { type: 'done', ...IDS, text: 'Sem oferta, há boas vias.' },
+    ]), { status: 200 })));
+    expect(await turn()).toEqual({ ...IDS, text: 'Sem oferta, há boas vias.' });
+  });
+
   it('returns an empty answer (so the page can retry) when the model completed with nothing visible', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(sse([
       { type: 'start', ...IDS },

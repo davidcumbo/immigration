@@ -2297,6 +2297,7 @@ const pt: Record<string, string> = {
   "brainFeatureInterviewPrep": "Guia de entrevista",
   "brainFeatureSituationAnalysis": "Análise da situação",
   "brainFeatureAutoListDocuments": "Lista de documentos",
+  "openPdfDocument": "Abrir documento PDF",
   "categoryHub": "Categoria Hub",
   "legalVisaRule": "Regra Legal / Visto",
   "noPacksYetStripeHint": "Ainda não há pacotes. Cria o Price na Stripe e adiciona-o aqui.",
