@@ -8,6 +8,7 @@ import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
 import { QUERY_TIMING } from '../../lib/queryPolicy';
 import { formatBookingSlot, hubQueryKeys } from '../../lib/professionalHub';
+import { bookingErrorMessageKey } from '../../lib/bookings';
 import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
 import { cn } from '../../lib/utils';
 import { openMessages } from '../../lib/desktopMessages';
@@ -71,7 +72,8 @@ export function ScheduleSection({ business }: { business: HubBusinessProfile }) 
       queryClient.invalidateQueries({ queryKey: hubQueryKeys.overview(user?.id ?? '') });
       addToast(t('hubBookingUpdated') || 'Marcação atualizada.', 'success');
     },
-    onError: () => addToast(t('hubBookingUpdateError') || 'Não foi possível atualizar.', 'error'),
+    // The database decides (one confirmed booking per hour); say which rule refused it.
+    onError: (err) => addToast(t(bookingErrorMessageKey(err, 'hubBookingUpdateError')) || 'Não foi possível atualizar.', 'error'),
   });
 
   const filtered = useMemo(() => {

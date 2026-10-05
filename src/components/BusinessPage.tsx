@@ -13,6 +13,7 @@ import { socialApi, messageApi } from '../lib/socialApi';
 import { fetchContinents as fetchContinentsReference, fetchCountriesByContinent } from '../lib/referenceGeo';
 import { sanitizeHtml } from '../lib/sanitize';
 import { useBooking } from '../lib/BookingContext';
+import { bookingErrorMessageKey } from '../lib/bookings';
 import { useToast } from '../lib/ToastContext';
 import { businessCache } from '../lib/businessCache';
 import { fetchBusinessSuggestions, mapSuggestedServices } from '../lib/businessSuggestionsClient';
@@ -835,7 +836,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       fetchBookings();
     } catch (err) {
       console.error('Error updating booking status:', err);
-      addToast(t('errorUpdatingStatus'), 'error');
+      addToast(t(bookingErrorMessageKey(err, 'errorUpdatingStatus')), 'error');
     }
   };
 
