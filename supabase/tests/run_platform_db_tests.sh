@@ -22,9 +22,9 @@ PSQL=(psql -X -q -v ON_ERROR_STOP=1)
 
 # The migrations under test. A new one is added here, with its suite below.
 MIGRATIONS=(
-  20261005300000_bookings_integrity.sql
-  20261005310000_dating_privacy_a_server_side_discovery.sql
-  20261005311000_dating_privacy_b_close_direct_reads.sql
+  20261005310000_bookings_integrity.sql
+  20261005311000_dating_privacy_a_server_side_discovery.sql
+  20261005312000_dating_privacy_b_close_direct_reads.sql
 )
 
 "${PSQL[@]}" "$ADMIN_URL" -c "drop database if exists ${DB_NAME}" -c "create database ${DB_NAME}"

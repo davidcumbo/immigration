@@ -18,7 +18,7 @@ import en from './i18n/locales/en';
 
 /**
  * The booking screen has to agree with the database about what can be booked
- * (supabase/migrations/20261005300000_bookings_integrity.sql). These pin the browser's half.
+ * (supabase/migrations/20261005310000_bookings_integrity.sql). These pin the browser's half.
  */
 describe('which days a service offers', () => {
   // 2026-10-05 is a Monday.

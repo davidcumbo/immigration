@@ -1,5 +1,5 @@
--- Relationships ("Namoro & Amizade") privacy — the rules of 20261005310000 (step A) and
--- 20261005311000 (step B), as executable checks, on the state after BOTH are applied.
+-- Relationships ("Namoro & Amizade") privacy — the rules of 20261005311000 (step A) and
+-- 20261005312000 (step B), as executable checks, on the state after BOTH are applied.
 -- Runs in BEGIN ... ROLLBACK on a DISPOSABLE database (supabase/tests/run_platform_db_tests.sh).
 --
 --   DISCOVERY   Who can be discovered: taking part, active, and not excluded for this viewer.

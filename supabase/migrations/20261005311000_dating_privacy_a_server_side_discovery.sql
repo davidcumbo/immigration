@@ -18,7 +18,7 @@
 --   3. A guard on dating_likes: an interest can only be sent to someone the sender could
 --      discover, with one indistinguishable refusal, and not more than 60 times an hour.
 --
--- Step B (20261005311000) closes the direct reads. It must be applied only AFTER the
+-- Step B (20261005312000) closes the direct reads. It must be applied only AFTER the
 -- frontend that uses these functions is live: the page in production today still reads the
 -- table directly, and narrowing first would empty its Discover tab.
 

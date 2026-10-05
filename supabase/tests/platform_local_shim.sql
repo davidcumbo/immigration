@@ -3,8 +3,8 @@
 -- Used ONLY by supabase/tests/run_platform_db_tests.sh against a disposable *_test database.
 --
 -- `bookings`, `dating_profiles` and `dating_likes`, their policies and their grants are
--- written here AS THEY WERE IN PRODUCTION before 20261005300000_bookings_integrity.sql and
--- 20261005310000_dating_privacy_a_server_side_discovery.sql (read from pg_policies,
+-- written here AS THEY WERE IN PRODUCTION before 20261005310000_bookings_integrity.sql and
+-- 20261005311000_dating_privacy_a_server_side_discovery.sql (read from pg_policies,
 -- pg_constraint and information_schema on 2026-10-05), so the suites prove the migrations
 -- against the real starting point rather than against tables that were already safe.
 

@@ -1,4 +1,4 @@
--- Bookings integrity — the rules of 20261005300000_bookings_integrity.sql, as executable checks.
+-- Bookings integrity — the rules of 20261005310000_bookings_integrity.sql, as executable checks.
 -- Runs in BEGIN ... ROLLBACK on a DISPOSABLE database (supabase/tests/run_platform_db_tests.sh).
 --
 --   REQUEST     A booking is born pending, by the person it is for, for something bookable.

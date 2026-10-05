@@ -5,7 +5,7 @@
  * Before 2026-10-05 the page selected `whatsapp` and `instagram` of every participant
  * straight from `dating_profiles`, and worked out connections by reading the interests other
  * people had sent. The database now answers both questions itself
- * (supabase/migrations/20261005310000 and 20261005311000): discovery carries no contacts, and
+ * (supabase/migrations/20261005311000 and 20261005312000): discovery carries no contacts, and
  * only a mutual interest carries them. These pin the page to that — it asks the two
  * functions, reads nobody else's rows, and shows a contact only where the database gave one.
  */
