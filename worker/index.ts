@@ -167,6 +167,14 @@ export interface Env {
    * is refused rather than stored, so a missing binding fails closed.
    */
   IMAGES?: ImagesBinding;
+  /**
+   * Optional. A Cloudflare API token with Zone > Cache Purge, and the zone it belongs to.
+   * With both set, deleting a media object also purges it from Cloudflare's CDN at once;
+   * without them the CDN copy simply ages out within MEDIA_EDGE_CACHE_SECONDS. Either way
+   * a deleted object stops being served — these only decide how soon.
+   */
+  CF_PURGE_TOKEN?: string;
+  CF_ZONE_ID?: string;
   CACHE_KV: KVNamespace;
   RATE_LIMITER: DurableObjectNamespace;
   SUPABASE_URL: string;
@@ -3425,6 +3433,7 @@ async function handleDelete(request: Request, env: Env): Promise<Response> {
   if (typeof caches !== "undefined" && !key.startsWith(PRIVATE_PREFIX)) {
     await caches.default.delete(new Request(`${new URL(request.url).origin}/media/${encodeKeyPath(key)}`)).catch(() => false);
   }
+  if (!key.startsWith(PRIVATE_PREFIX)) await purgeMediaFromCdn(key, env);
   return json({ ok: true });
 }
 
@@ -5636,6 +5645,32 @@ async function serveStoryMedia(
 
 /** How long the edge keeps a public media object. See serveMedia. */
 const MEDIA_EDGE_CACHE_SECONDS = 86400;
+/** The same bound, as Cloudflare's CDN reads it — the longest a deleted image can linger. */
+const MEDIA_CDN_CACHE_CONTROL = `public, max-age=${MEDIA_EDGE_CACHE_SECONDS}`;
+/** Every hostname the media route is served on; a purge has to name each one. */
+const MEDIA_PUBLIC_HOSTS = ["immitrip.com", "www.immitrip.com", "ads.immitrip.com", "business.immitrip.com"];
+
+/**
+ * Removes a deleted object from Cloudflare's CDN immediately, on every hostname.
+ *
+ * Best-effort and bounded: it needs a token this deployment may not have, and a failure or
+ * a slow answer must never fail (or stall) the delete the user asked for — the CDN copy
+ * expires on its own within MEDIA_EDGE_CACHE_SECONDS regardless.
+ */
+async function purgeMediaFromCdn(key: string, env: Env): Promise<void> {
+  if (!env.CF_PURGE_TOKEN || !env.CF_ZONE_ID) return;
+  const path = `/media/${encodeKeyPath(key)}`;
+  try {
+    await fetch(`https://api.cloudflare.com/client/v4/zones/${env.CF_ZONE_ID}/purge_cache`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.CF_PURGE_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ files: MEDIA_PUBLIC_HOSTS.map((host) => `https://${host}${path}`) }),
+      signal: AbortSignal.timeout(3000),
+    });
+  } catch {
+    // Aged out by the CDN's own one-day limit instead.
+  }
+}
 /** Objects above this are served straight from R2: they are rare here, and video ranges are not worth a full-object warm. */
 const MEDIA_EDGE_CACHE_MAX_BYTES = 8 * 1024 * 1024;
 
@@ -5662,6 +5697,7 @@ async function serveMedia(key: string, env: Env, request?: Request, ctx?: Execut
       const headers = new Headers(hit.headers);
       // The browser still gets the long, immutable lifetime; only the edge copy is short.
       headers.set("Cache-Control", "public, max-age=31536000, immutable");
+      headers.set("Cloudflare-CDN-Cache-Control", MEDIA_CDN_CACHE_CONTROL);
       return new Response(hit.body, { status: hit.status, headers });
     }
   }
@@ -5678,6 +5714,13 @@ async function serveMedia(key: string, env: Env, request?: Request, ctx?: Execut
   headers.set("etag", obj.httpEtag);
   headers.set("Accept-Ranges", "bytes");
   headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  // THE CDN IN FRONT OF THIS WORKER. immitrip.com's zone caches any /media URL with an image
+  // extension and, with nothing else to go on, kept it for the full year this response
+  // grants the browser — so an image its owner had deleted went on being served from the
+  // CDN long after the object was gone from R2 (found 2026-10-05: a copy 15 days old, still
+  // a HIT). This header is read by Cloudflare's CDN and stripped before the browser sees
+  // it: the browser keeps its year, the CDN keeps a day.
+  headers.set("Cloudflare-CDN-Cache-Control", MEDIA_CDN_CACHE_CONTROL);
   if (wantsRange && obj.range && "offset" in obj.range) {
     const start = obj.range.offset ?? 0;
     const length = obj.range.length ?? obj.size - start;

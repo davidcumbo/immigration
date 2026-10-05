@@ -256,6 +256,11 @@ requireText('src/lib/storyVideoUpload.ts', ['prepareVideoForDelivery(']);
 requireCount('worker/index.ts', 'await loadPlaybackFacts(env, ids, {', 2,
   'Shorts and story token minting must both go through the cached playback facts');
 requireText('worker/index.ts', ['MEDIA_EDGE_CACHE_SECONDS', 'edge.match(']);
+// A deleted image must stop being served. The CDN keeps public media for a day, not for the
+// year the browser is granted — without this header a removed object lingers at the edge.
+requireCount('worker/index.ts', 'headers.set("Cloudflare-CDN-Cache-Control", MEDIA_CDN_CACHE_CONTROL)', 2,
+  'serveMedia must bound the CDN lifetime of public media on both a fresh response and a cache hit');
+requireText('worker/index.ts', ['await purgeMediaFromCdn(key, env)']);
 requireText('worker/cache/playback.ts', ['export function isPlaybackFact', 'TTL.PLAYBACK_FACT_NEGATIVE']);
 
 // Nothing else may talk to the upload routes directly: a second caller would be a second
