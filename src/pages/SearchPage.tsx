@@ -16,6 +16,8 @@ import { SearchResultSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, SearchField, filterSelectClassName } from '../components/ui/PageFilters';
 import { ShortsBrowseGrid } from '../components/shorts/ShortsBrowseGrid';
+import { SearchAdResult } from '../components/ads/SearchAdResult';
+import { useSearchAd } from '../lib/searchAds';
 import { recordRecEvent, recordSearch } from '../lib/recommendations/signals';
 import type { RecEntityKind } from '../lib/recommendations/types';
 import { formatShortCount } from '../lib/shortsConfig';
@@ -201,6 +203,12 @@ export function SearchPage() {
    */
   const [availableTypes, setAvailableTypes] = useState<Set<SearchEntityType>>(new Set());
 
+  // `t` only words an error message. Read through a ref, so the dictionary arriving after the
+  // first paint (every language but Portuguese) does not re-run the search: that was a second
+  // /api/search request and a flash of skeletons on every first visit.
+  const tRef = useRef(t);
+  tRef.current = t;
+
   const execute = useCallback(async (query: string, types: readonly SearchEntityType[] | undefined, cursor: string | null) => {
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -221,7 +229,7 @@ export function SearchPage() {
       }
     } catch (caught) {
       if (controller.signal.aborted || (caught as Error)?.name === 'AbortError') return;
-      setError((caught as Error)?.message || t('somethingWentWrong') || 'Search failed.');
+      setError((caught as Error)?.message || tRef.current('somethingWentWrong') || 'Search failed.');
       if (!cursor) {
         setResults([]);
         setGroups([]);
@@ -233,7 +241,7 @@ export function SearchPage() {
         setLoadingMore(false);
       }
     }
-  }, [t]);
+  }, []);
 
   /**
    * The URL is the single source of truth for what is being searched, so this effect is
@@ -357,6 +365,13 @@ export function SearchPage() {
   }, [groups, results, visibleResults, isDefaultView, topGridResults]);
 
   const hasQuery = urlQuery.trim().length >= SEARCH_MIN_QUERY_LENGTH;
+
+  // One sponsored result above the answers — only when an ad answers this search
+  // (lib/ads/searchPlan.ts), only once results are on screen, never inside a category tab.
+  const searchAd = useSearchAd({
+    enabled: hasQuery && !loading && !error && results.length > 0 && activeCategory === 'all',
+    query: urlQuery.trim(),
+  });
 
   /**
    * Smart tabs: "Todos" always shows; every other tab only shows once the current query
@@ -507,6 +522,10 @@ export function SearchPage() {
           />
         ) : (
           <div className="space-y-10">
+            {searchAd && (
+              <SearchAdResult key={searchAd.slotKey} choice={searchAd} viewerId={session?.user?.id ?? null} />
+            )}
+
             {topGridResults.length > 0 && (
               <section>
                 {/* Edge-to-edge, no per-tile border/padding — the same tight grid every

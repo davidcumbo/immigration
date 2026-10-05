@@ -114,6 +114,9 @@ export type AdMatchReason =
   | { kind: 'destination'; country: string }
   | { kind: 'language'; language: string }
   | { kind: 'context'; context: string }
+  /** Search only: the ad answers what the reader searched for — a context or a country the
+   *  search was about when one was recognised, otherwise its own words (searchPlan.ts). */
+  | { kind: 'search'; context?: string; country?: string }
   | { kind: 'broad' };
 
 /** A unit chosen for one slot, with the reasons it matched — what the card renders. */

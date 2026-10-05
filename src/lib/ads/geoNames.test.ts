@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countryCodeFromText, languageCodeFromText, normalizePlaceName } from './geoNames';
+import { countriesInText, countryCodeFromText, languageCodeFromText, normalizePlaceName } from './geoNames';
 
 /**
  * The bridge between what people typed in their profile and journey and the ISO codes advertisers
@@ -81,5 +81,34 @@ describe('normalizePlaceName', () => {
   it('folds accents, case, punctuation and a leading article into one key', () => {
     expect(normalizePlaceName('Os Estados-Unidos!')).toBe('estados unidos');
     expect(normalizePlaceName("L'Équateur")).toBe('equateur');
+  });
+});
+
+describe('countriesInText', () => {
+  it('finds the countries a sentence names, in any of the four languages, each once', () => {
+    expect(countriesInText('Visto de estudante para Portugal')).toEqual(['PT']);
+    expect(countriesInText('Study in Spain or in España?')).toEqual(['ES']);
+    expect(countriesInText('trabalhar nos Estados Unidos e no Reino Unido')).toEqual(['US', 'GB']);
+    expect(countriesInText('visa uk')).toEqual(['GB']);
+    expect(countriesInText('Étudier en France')).toEqual(['FR']);
+  });
+
+  it('lets the longest name win where names overlap', () => {
+    expect(countriesInText('Bolsas na Guiné-Bissau')).toEqual(['GW']);
+    expect(countriesInText('Vida na África do Sul')).toEqual(['ZA']);
+  });
+
+  it('never reads an everyday word, a person, a city or a bare code as a country', () => {
+    expect(countriesInText('reunião de pais na escola')).toEqual([]);
+    expect(countriesInText('receita de peru assado')).toEqual([]);
+    expect(countriesInText("un verre d'eau")).toEqual([]);
+    expect(countriesInText('Israel Santos, Salvador da Bahia')).toEqual([]);
+    expect(countriesInText('tell us what is in it, de es pt')).toEqual([]);
+    expect(countriesInText('family reunion visa')).toEqual([]);
+  });
+
+  it('answers nothing for nothing', () => {
+    expect(countriesInText('')).toEqual([]);
+    expect(countriesInText(undefined)).toEqual([]);
   });
 });

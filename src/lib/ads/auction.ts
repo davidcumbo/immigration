@@ -51,7 +51,14 @@ export function expectedValue(unit: Pick<AdUnit, 'billingEvent' | 'bidCents' | '
 }
 
 export function relevanceFactor(reasons: AdMatchReason[]): number {
-  const specific = reasons.filter((reason) => reason.kind !== 'broad').length;
+  // A search match counts once for answering the search, and once more for each of a context and
+  // a country the search was about — "estudar em Portugal" puts a study-abroad ad for Portugal
+  // above one that only shares a word with it.
+  const specific = reasons.reduce((sum, reason) => {
+    if (reason.kind === 'broad') return sum;
+    if (reason.kind === 'search') return sum + 1 + (reason.context ? 1 : 0) + (reason.country ? 1 : 0);
+    return sum + 1;
+  }, 0);
   return 1 + AUCTION.relevanceStep * specific;
 }
 

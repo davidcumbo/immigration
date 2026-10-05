@@ -39,6 +39,12 @@ export function adReasonText(t: Translate, reason: AdMatchReason, language: stri
       return t('adsWhyLanguage').replace('{language}', languageName(reason.language, language));
     case 'context':
       return t('adsWhyContext').replace('{context}', adContextLabel(t, reason.context));
+    case 'search': {
+      const topic = reason.context
+        ? adContextLabel(t, reason.context)
+        : reason.country ? regionName(reason.country, language) : null;
+      return topic ? t('adsWhySearchTopic').replace('{topic}', topic) : t('adsWhySearch');
+    }
     case 'broad':
     default:
       return t('adsWhyBroad');
