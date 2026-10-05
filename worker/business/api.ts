@@ -94,6 +94,7 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_set_member_role: "write",
   business_leave_organization: "write",
   business_request_verification: "write",
+  business_set_preferences: "write",
   business_talent_summary: "read",
   business_talent_list_jobs: "read",
   business_talent_get_job: "read",
@@ -123,6 +124,7 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_admin_review_partner: "admin",
   business_admin_review_offer: "admin",
   business_admin_queue: "admin",
+  business_admin_verification_detail: "admin",
   business_admin_review_verification: "admin",
   business_admin_set_status: "admin",
   business_admin_update_setting: "admin",
@@ -355,6 +357,18 @@ async function handleLogout(request: Request, url: URL, env: BusinessEnv, deps: 
 
 // ── RPC gateway ──────────────────────────────────────────────────────────────────────────
 
+/**
+ * Where the network says a new organization is being created from: Cloudflare's own edge
+ * geolocation of this request (country, city). Whatever the browser sent under these names is
+ * replaced, so the value staff see beside the device's GPS fix comes from the gateway.
+ */
+export function withNetworkLocation(request: Request, args: Record<string, unknown>): Record<string, unknown> {
+  const cf = (request as { cf?: { country?: unknown; city?: unknown } }).cf;
+  const country = typeof cf?.country === "string" && /^[A-Z]{2}$/.test(cf.country) ? cf.country : null;
+  const city = typeof cf?.city === "string" ? cf.city.slice(0, 120) : null;
+  return { ...args, p_network_country: country, p_network_city: city };
+}
+
 async function handleRpc(name: string, request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
   const cls = Object.prototype.hasOwnProperty.call(BUSINESS_RPC_ALLOWLIST, name) ? BUSINESS_RPC_ALLOWLIST[name] : undefined;
   if (!cls) throw new BusinessHttpError(404, "Not found.");
@@ -368,7 +382,8 @@ async function handleRpc(name: string, request: Request, url: URL, env: Business
     if (!/^p_[a-z_]{1,40}$/.test(key)) throw new BusinessHttpError(400, "Invalid request.");
   }
 
-  const result = await userRpc(env, session.at, name, args as Record<string, unknown>);
+  const params = name === "business_create_organization" ? withNetworkLocation(request, args as Record<string, unknown>) : args as Record<string, unknown>;
+  const result = await userRpc(env, session.at, name, params);
   const extra: Record<string, string> = setCookie ? { "Set-Cookie": setCookie } : {};
   if (!result.ok) {
     const mapped = mapBusinessRpcError(result.status, result.data);

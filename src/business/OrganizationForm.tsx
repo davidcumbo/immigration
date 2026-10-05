@@ -21,6 +21,9 @@ export const EMPTY_ORGANIZATION: OrganizationFormValue = {
   name: '', legal_name: '', org_type: '', country_code: '', tax_id: '', industry: '', size_band: '', city: '', website_url: '', description: '',
 };
 
+/** https:// and a real host name — the same rule as the database's business_website_valid. */
+export const WEBSITE_RE = /^https:\/\/[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+(:[0-9]{1,5})?([/?#]\S*)?$/;
+
 /**
  * Client-side checks mirror the database's (business_validate_profile, business_tax_id_valid)
  * only to give early feedback; the database is the authority and re-validates everything.
@@ -32,7 +35,7 @@ export function organizationFormErrors(value: OrganizationFormValue, withTaxId: 
   if (!(ORG_TYPES as readonly string[]).includes(value.org_type)) errors.org_type = 'form.error.type';
   if (withTaxId && !/^[A-Z]{2}$/.test(value.country_code)) errors.country_code = 'form.error.country';
   if (withTaxId && value.tax_id.replace(/[^A-Za-z0-9]/g, '').length < 4) errors.tax_id = 'form.error.taxId';
-  if (value.website_url.trim() && !/^https:\/\/[^/?#@\s]+/.test(value.website_url.trim())) errors.website_url = 'form.error.website';
+  if (value.website_url.trim() && !WEBSITE_RE.test(value.website_url.trim())) errors.website_url = 'form.error.website';
   if (value.description.length > 2000) errors.description = 'form.error.description';
   return errors;
 }

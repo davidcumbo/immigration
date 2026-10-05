@@ -4,7 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { BusinessErrorBoundary } from './BusinessErrorBoundary';
 import { hideBootSplash } from '../lib/bootSplash';
 import { BusinessApp } from './BusinessApp';
-import { applyTheme, readTheme } from './theme';
+import { applyTheme, forgetCarriedTheme, readTheme } from './theme';
 import { BusinessLanguageProvider, bootBusinessLanguage, t } from './i18n';
 import './business.css';
 
@@ -17,6 +17,7 @@ import './business.css';
  */
 export async function startBusinessApp(): Promise<void> {
   applyTheme(readTheme());
+  forgetCarriedTheme();
   const language = await bootBusinessLanguage();
 
   document.title = 'HIMMIH Business';
