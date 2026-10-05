@@ -820,6 +820,7 @@ const pt: Record<string, string> = {
   'talents.none': 'Nenhum perfil corresponde à pesquisa',
   'talents.noneBody': 'Experimente menos filtros. Aparecem novos perfis todos os dias.',
   'talents.now': 'Atualmente: {job}',
+  'talents.openProfile': 'Abrir o perfil HIMMIH',
   'talents.openToRelocation': 'Só disponíveis para mudar de país',
   'talents.privacy': 'Só aparecem membros que escolheram aparecer aqui. Os perfis que abre ficam registados.',
   'talents.search': 'Pesquisar',

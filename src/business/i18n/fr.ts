@@ -819,6 +819,7 @@ const fr: Record<string, string> = {
   'talents.none': 'Aucun profil ne correspond à la recherche',
   'talents.noneBody': 'Essayez avec moins de filtres. De nouveaux profils arrivent chaque jour.',
   'talents.now': 'Actuellement : {job}',
+  'talents.openProfile': 'Ouvrir le profil HIMMIH',
   'talents.openToRelocation': 'Uniquement prêts à déménager',
   'talents.privacy': 'Seuls les membres qui l\'ont choisi apparaissent ici. Les profils que vous ouvrez sont enregistrés.',
   'talents.search': 'Rechercher',
