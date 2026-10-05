@@ -118,6 +118,7 @@ import {
   mintPlaybackToken,
   posterKeyFor,
   probeMp4,
+  checkDeliveryProfile,
   resolvePlaybackKey,
   verifyPlaybackToken,
 } from './shorts';
@@ -4365,6 +4366,17 @@ async function handleShortsUploadComplete(request: Request, env: Env, ctx: Execu
     return json({ error: shortsProbeMessage(probe.reason), code: probe.reason }, 415);
   }
 
+  // The delivery profile, applied to the MEASURED object and never to anything the client
+  // said about it. The browser is expected to have compressed the video already, but that
+  // is its courtesy, not a guarantee: this is the one place a heavy, fragmented or
+  // non-H.264 file is stopped, and it is stopped before any row can point at it.
+  const rejection = checkDeliveryProfile(probe.media, assembledSize);
+  if (rejection) {
+    ctx.waitUntil(env.MEDIA.delete(session.r2_temp_key).catch(() => {}));
+    await callUserRpc("shorts_abort_upload", { p_upload_id: uploadId, p_reason: rejection }, token, env);
+    return json({ error: shortsProbeMessage(rejection), code: rejection }, 415);
+  }
+
   // The database applies the configured limits to the MEASURED facts and moves the short
   // into quarantine. It can still reject here (e.g. an admin tightened max duration).
   const completed = await callUserRpc("shorts_complete_upload", {
@@ -4443,6 +4455,16 @@ function shortsProbeMessage(reason: string | undefined): string {
       return "O vídeo é demasiado longo para um Short.";
     case "dimensions_out_of_range":
       return "A resolução do vídeo excede o máximo permitido.";
+    // The delivery profile. Every one of these is something the app's own compression step
+    // fixes before upload, so the remedy offered is the same: let the current app do it.
+    case "delivery_fragmented":
+    case "delivery_not_faststart":
+    case "delivery_codec":
+      return "Este vídeo não está num formato otimizado para reprodução. Atualiza a página e envia de novo para o comprimirmos automaticamente.";
+    case "delivery_dimensions":
+    case "delivery_frame_rate":
+    case "delivery_bitrate":
+      return "Este vídeo é demasiado pesado para um Short. Atualiza a página e envia de novo para o comprimirmos automaticamente (máx. 720p).";
     case "dimensions_unreadable":
       return "Não foi possível determinar a resolução do vídeo.";
     case "frame_rate_out_of_range":
