@@ -97,7 +97,20 @@ function toCandidate(p: ProfileRow, dating: DatingRow | undefined, language: str
   };
 }
 
-const PROFILE_COLUMNS = 'id, full_name, avatar_url, bio, gender, birth_date, origin_city, origin_country, current_city, country';
+// What dating_discover() and dating_matches() return for each person. Discovery never
+// carries contacts; a connection does, and only while the other person is still taking part
+// (supabase/migrations/20261005310000_dating_privacy_a_server_side_discovery.sql).
+interface DatingAnswerRow extends DatingRow {
+  user_id: string;
+  profile: ProfileRow | null;
+}
+
+function toCandidates(answer: unknown, language: string): Candidate[] {
+  if (!Array.isArray(answer)) return [];
+  return (answer as DatingAnswerRow[])
+    .map((row) => (row?.profile ? toCandidate(row.profile, row, language) : null))
+    .filter((c): c is Candidate => c !== null);
+}
 
 export function RelationshipsPage() {
   const { t, language } = useLanguage();
@@ -177,15 +190,14 @@ export function RelationshipsPage() {
     }
     setLoadingCandidates(true);
     try {
-      const [mineRes, discoverRes, sentRes, receivedRes] = await Promise.all([
+      // Discovery and connections are answered by the database, not read from the tables: it
+      // applies blocks and account status, and it hands over another person's contacts only
+      // for a mutual interest. The page never holds a contact it must not show.
+      const [mineRes, discoverRes, sentRes, matchesRes] = await Promise.all([
         supabase.from('dating_profiles').select('*').eq('user_id', user.id).maybeSingle(),
-        supabase
-          .from('dating_profiles')
-          .select(`user_id, looking_for, interests, whatsapp, instagram, profile:profiles(${PROFILE_COLUMNS})`)
-          .eq('participating', true)
-          .neq('user_id', user.id),
+        supabase.rpc('dating_discover'),
         supabase.from('dating_likes').select('liked_id').eq('liker_id', user.id),
-        supabase.from('dating_likes').select('liker_id').eq('liked_id', user.id)
+        supabase.rpc('dating_matches')
       ]);
 
       if (mineRes.data) {
@@ -199,35 +211,17 @@ export function RelationshipsPage() {
       }
 
       if (discoverRes.error) throw discoverRes.error;
-      const discovered = (discoverRes.data || [])
-        .map((row: any) => (row.profile ? toCandidate(row.profile, row, language) : null))
-        .filter((c): c is Candidate => c !== null);
+      const discovered = toCandidates(discoverRes.data, language);
       setCandidates(discovered);
 
       const sentIds = (sentRes.data || []).map((l: any) => l.liked_id as string);
       setLikedIds(sentIds);
 
-      const receivedFromIds = new Set((receivedRes.data || []).map((l: any) => l.liker_id as string));
-      const matchedIds = sentIds.filter((id) => receivedFromIds.has(id));
-
-      let resolvedMatches: Candidate[] = [];
-      if (matchedIds.length === 0) {
-        setMatches([]);
-      } else {
-        const byId = new Map(discovered.map((c) => [c.id, c]));
-        const missingIds = matchedIds.filter((id) => !byId.has(id));
-
-        if (missingIds.length > 0) {
-          // A match may have since turned discovery off — their profile still counts
-          // as a connection, just without the dating_profiles extras (RLS hides those
-          // once participating=false).
-          const { data: extraProfiles } = await supabase.from('profiles').select(PROFILE_COLUMNS).in('id', missingIds);
-          (extraProfiles || []).forEach((p: any) => byId.set(p.id, toCandidate(p, undefined, language)));
-        }
-
-        resolvedMatches = matchedIds.map((id) => byId.get(id)).filter((c): c is Candidate => !!c);
-        setMatches(resolvedMatches);
-      }
+      // A connection whose other side has since left discovery is still returned, without
+      // the discovery fields and without contacts.
+      if (matchesRes.error) console.error('Error loading connections:', matchesRes.error);
+      const resolvedMatches = toCandidates(matchesRes.data, language);
+      setMatches(resolvedMatches);
       const resolvedSettings = mineRes.data ? {
         participating: mineRes.data.participating,
         looking_for: mineRes.data.looking_for as any,
@@ -312,7 +306,16 @@ export function RelationshipsPage() {
     if (error) {
       console.error('Error sending interest:', error);
       setLikedIds((prev) => prev.filter((id) => id !== candidate.id));
-      addToast(language === 'pt' ? 'Erro ao enviar interesse.' : 'Error sending interest.', 'error');
+      if (error.hint === 'dating_unavailable') {
+        // No longer in discovery (or no longer reachable): the database says only "not
+        // available", so the card simply leaves the list.
+        setCandidates((prev) => prev.filter((c) => c.id !== candidate.id));
+        addToast(language === 'pt' ? 'Este perfil já não está disponível.' : 'This profile is no longer available.', 'error');
+      } else if (error.hint === 'rate_limited') {
+        addToast(language === 'pt' ? 'Enviou demasiados interesses. Tente novamente mais tarde.' : 'You have sent too many interests. Please try again later.', 'error');
+      } else {
+        addToast(language === 'pt' ? 'Erro ao enviar interesse.' : 'Error sending interest.', 'error');
+      }
       return;
     }
 
@@ -321,16 +324,13 @@ export function RelationshipsPage() {
       'success'
     );
 
-    // A match is a mutual like — check whether they already liked us back.
-    const { data: reciprocal } = await supabase
-      .from('dating_likes')
-      .select('liker_id')
-      .eq('liker_id', candidate.id)
-      .eq('liked_id', user.id)
-      .maybeSingle();
+    // A match is a mutual like. Only the database can say so (an interest someone sent is
+    // not readable until it is mutual) — and only then does it hand over their contacts.
+    const { data: matchRows } = await supabase.rpc('dating_matches');
+    const connection = toCandidates(matchRows, language).find((match) => match.id === candidate.id) ?? null;
 
-    if (reciprocal) {
-      setMatches((prev) => (prev.some((m) => m.id === candidate.id) ? prev : [candidate, ...prev]));
+    if (connection) {
+      setMatches((prev) => [connection, ...prev.filter((m) => m.id !== connection.id)]);
       addToast(
         language === 'pt' ? `Conexão estabelecida com ${candidate.name}! 🎉❤️` : `Connected with ${candidate.name}! 🎉❤️`,
         'success'
@@ -339,8 +339,8 @@ export function RelationshipsPage() {
     queryClient.setQueryData(relationshipsKey, (current: any) => ({
       ...current,
       likedIds: Array.from(new Set([...(current?.likedIds || []), candidate.id])),
-      matches: reciprocal
-        ? [candidate, ...(current?.matches || []).filter((match: Candidate) => match.id !== candidate.id)]
+      matches: connection
+        ? [connection, ...(current?.matches || []).filter((match: Candidate) => match.id !== connection.id)]
         : current?.matches || [],
     }));
   };
