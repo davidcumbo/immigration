@@ -6,7 +6,8 @@ import { useCrumb } from '../AdsManagerShell';
 import { mediaUrl, rpc, uploadCreativeImage } from '../api';
 import { CTA_LABELS, formatDate, policyFlagLabel } from '../format';
 import { adsDestinationHost } from '../../lib/adsDestination';
-import { AdPreview, Card, Dialog, EmptyState, ErrorNote, Field, Notice, PageHeader, Segmented, Spinner } from '../ui';
+import { Card, Dialog, EmptyState, ErrorNote, Field, Notice, PageHeader, Segmented, Spinner } from '../ui';
+import { PlacementPreview } from '../PlacementPreview';
 import { useAdsT } from '../i18n';
 import type { AdRow, CreativeRow } from '../types';
 
@@ -126,8 +127,8 @@ export function CreativeForm({ accountId, advertiser, initial, onSaved, onCancel
         </div>
       </div>
       <div>
-        <p className="ads-label">{t('creatives.feedPreview')}</p>
-        <AdPreview advertiser={advertiser} creative={{ headline, primary_text: primaryText, cta, destination_host: host, media_key: asset?.media_key }} />
+        <p className="ads-label">{t('preview.byPlacement')}</p>
+        <PlacementPreview advertiser={advertiser} creative={{ headline, primary_text: primaryText, cta, destination_host: host, media_key: asset?.media_key }} />
       </div>
     </form>
   );

@@ -109,6 +109,13 @@ const fr: Record<string, string> = {
   'preview.transparencyMenu': 'Pourquoi je vois ceci ? · À propos de cet annonceur · Masquer la publicité · Signaler la publicité · Préférences publicitaires',
   'preview.options': 'Options de la publicité',
   'preview.headlinePlaceholder': 'Votre titre',
+  'preview.byPlacement': 'Aperçu par emplacement',
+  'preview.sponsoredPartner': 'Partenaire sponsorisé',
+  'preview.where.FEED': 'Entre les publications du fil, dans une carte 4:5 : l\'image est recadrée au centre.',
+  'preview.where.STORIES': 'En plein écran entre les stories des personnes, pendant 5 secondes : l\'image est affichée en entier.',
+  'preview.where.EXPLORE': 'Une vignette 3:4 parmi les Shorts d\'Explorer : l\'image est recadrée au centre.',
+  'preview.where.SEARCH': 'En haut des résultats, uniquement quand la publicité répond à la recherche.',
+  'preview.where.PANFILO_SPONSORED': 'Après une réponse complète de Panfilo, quand la conversation porte sur un contexte ciblé par l\'ensemble.',
 
   'targeting.destinations': 'Destinations',
   'targeting.viewerLocation': 'Localisation du public',
