@@ -1,23 +1,29 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
+import { Plus, ShieldCheck, X } from 'lucide-react';
 import { useBusiness, useRpc } from '../BusinessContext';
 import { rpc } from '../api';
 import { Card, ErrorNote, Field, FieldError, Notice, PageHeader, Spinner } from '../ui';
 import { countryOptions } from '../format';
 import { useBusinessT } from '../i18n';
-import { EMPLOYMENT_TYPES, SALARY_PERIODS, WORKPLACES, type TalentJob } from './types';
+import {
+  CURRENCIES, EDUCATION_LEVELS, EMPLOYMENT_TYPES, LANGUAGE_LEVELS, MAX_LANGUAGES, MAX_SKILLS, SALARY_PERIODS, WORKPLACES,
+  type RequiredLanguage, type TalentJob,
+} from './types';
 
 interface JobForm {
   title: string; description: string; employment_type: string; workplace: string; country_code: string; city: string;
   salary_min: string; salary_max: string; salary_currency: string; salary_period: string;
   visa_sponsorship: boolean; relocation_support: boolean; closes_at: string;
+  accepts_foreign: 'yes' | 'no' | ''; origins: string[];
+  min_experience: string; min_education: string; languages: RequiredLanguage[]; skills: string[];
 }
 
 const EMPTY: JobForm = {
   title: '', description: '', employment_type: 'FULL_TIME', workplace: 'ONSITE', country_code: '', city: '',
   salary_min: '', salary_max: '', salary_currency: 'EUR', salary_period: 'MONTH',
   visa_sponsorship: false, relocation_support: false, closes_at: '',
+  accepts_foreign: 'yes', origins: [], min_experience: '', min_education: '', languages: [], skills: [],
 };
 
 /** Mirrors the database rule (talent_jobs_no_external_apply) for early feedback; the database decides. */
@@ -31,6 +37,10 @@ function fromJob(job: TalentJob): JobForm {
     salary_currency: job.salary_currency ?? 'EUR', salary_period: job.salary_period ?? 'MONTH',
     visa_sponsorship: job.visa_sponsorship, relocation_support: job.relocation_support,
     closes_at: job.closes_at ? job.closes_at.slice(0, 10) : '',
+    accepts_foreign: job.accepts_foreign_candidates == null ? '' : job.accepts_foreign_candidates ? 'yes' : 'no',
+    origins: job.origin_country_codes ?? [],
+    min_experience: job.min_experience_years?.toString() ?? '', min_education: job.min_education ?? '',
+    languages: job.required_languages ?? [], skills: job.skills ?? [],
   };
 }
 
@@ -43,6 +53,8 @@ export function JobEditor() {
   const [form, setForm] = useState<JobForm>(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [skillDraft, setSkillDraft] = useState('');
+  const [origin, setOrigin] = useState('');
   const countries = useMemo(() => countryOptions(), [language]);
   useEffect(() => { if (existing.data) setForm(fromJob(existing.data)); }, [existing.data]);
 
@@ -70,6 +82,14 @@ export function JobEditor() {
         p_salary_currency: hasSalary ? form.salary_currency : null, p_salary_period: hasSalary ? form.salary_period : null,
         p_visa_sponsorship: form.visa_sponsorship, p_relocation_support: form.relocation_support,
         p_closes_at: form.closes_at ? new Date(`${form.closes_at}T23:59:59`).toISOString() : null,
+        p_details: {
+          accepts_foreign_candidates: form.accepts_foreign === '' ? null : form.accepts_foreign === 'yes',
+          origin_country_codes: form.accepts_foreign === 'yes' ? form.origins : [],
+          min_experience_years: form.min_experience.trim() === '' ? null : Math.round(Number(form.min_experience)),
+          min_education: form.min_education || null,
+          languages: form.languages.filter((l) => l.language.trim().length >= 2).map((l) => ({ language: l.language.trim(), level: l.level || null })),
+          skills: form.skills,
+        },
       });
       navigate(`/jobs/${saved.id}`, { replace: true });
     } catch (err) {
@@ -78,6 +98,16 @@ export function JobEditor() {
       setBusy(false);
     }
   }
+
+  function addSkill() {
+    const value = skillDraft.trim().replace(/\s+/g, ' ').slice(0, 40);
+    if (!value || form.skills.length >= MAX_SKILLS || form.skills.some((s) => s.toLowerCase() === value.toLowerCase())) { setSkillDraft(''); return; }
+    set('skills', [...form.skills, value]);
+    setSkillDraft('');
+  }
+  const currencies = CURRENCIES.includes(form.salary_currency as typeof CURRENCIES[number]) || !form.salary_currency
+    ? [...CURRENCIES] : [form.salary_currency, ...CURRENCIES];
+  const countryName = (code: string) => countries.find((c) => c.code === code)?.name ?? code;
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-5" data-testid="business-talent-editor">
@@ -117,6 +147,123 @@ export function JobEditor() {
           </div>
         </div>
       </Card>
+      <Card title={t('talent.mobility')} description={t('talent.mobilityDescription')}>
+        <div className="flex flex-col gap-4">
+          <fieldset>
+            <legend className="mb-2 text-sm font-semibold text-biz-text">{t('talent.field.acceptsForeign')}</legend>
+            <div className="flex flex-wrap gap-2">
+              {(['yes', 'no'] as const).map((value) => (
+                <button key={value} type="button" aria-pressed={form.accepts_foreign === value}
+                  className={form.accepts_foreign === value ? 'biz-btn-primary' : 'biz-btn'} onClick={() => set('accepts_foreign', value)}>
+                  {t(value === 'yes' ? 'common.yes' : 'common.no')}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <label className="flex items-center gap-2 text-sm text-biz-text">
+            <input type="checkbox" className="biz-checkbox" checked={form.visa_sponsorship} onChange={(e) => set('visa_sponsorship', e.target.checked)} />
+            {t('talent.field.visa')}
+          </label>
+          <label className="flex items-center gap-2 text-sm text-biz-text">
+            <input type="checkbox" className="biz-checkbox" checked={form.relocation_support} onChange={(e) => set('relocation_support', e.target.checked)} />
+            {t('talent.field.relocation')}
+          </label>
+          {form.accepts_foreign === 'yes' && (
+            <Field label={t('talent.field.origins')} htmlFor="job-origin" hint={t('talent.field.originsHint')}>
+              <div className="flex flex-col gap-2">
+                <div className="flex gap-2">
+                  <select id="job-origin" className="biz-select" value={origin} onChange={(e) => setOrigin(e.target.value)}>
+                    <option value="">{t('form.choose')}</option>
+                    {countries.filter((c) => !form.origins.includes(c.code)).map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
+                  </select>
+                  <button type="button" className="biz-btn shrink-0" disabled={!origin || form.origins.length >= 60}
+                    onClick={() => { set('origins', [...form.origins, origin]); setOrigin(''); }}>
+                    <Plus className="h-4 w-4" aria-hidden="true" />{t('common.add')}
+                  </button>
+                </div>
+                <ul className="flex flex-wrap gap-1.5" aria-label={t('talent.field.origins')}>
+                  {form.origins.length === 0 && <li className="text-xs text-biz-muted">{t('talent.field.originsAny')}</li>}
+                  {form.origins.map((code) => (
+                    <li key={code} className="flex items-center gap-1 rounded-full border border-biz-border py-0.5 pl-2.5 pr-1 text-xs font-semibold text-biz-text">
+                      {countryName(code)}
+                      <button type="button" className="rounded-full p-0.5 hover:bg-biz-surface-2" aria-label={t('common.removeItem', { item: countryName(code) })}
+                        onClick={() => set('origins', form.origins.filter((c) => c !== code))}><X className="h-3 w-3" aria-hidden="true" /></button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </Field>
+          )}
+          <div className="max-w-xs">
+            <Field label={t('talent.field.closesAt')} htmlFor="job-closes" hint={t('talent.field.closesAtHint')}>
+              <input id="job-closes" className="biz-input" type="date" value={form.closes_at} onChange={(e) => set('closes_at', e.target.value)} />
+            </Field>
+          </div>
+        </div>
+      </Card>
+      <Card title={t('talent.requirements')} description={t('talent.requirementsDescription')}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={t('talent.field.minExperience')} htmlFor="job-exp" hint={t('talent.field.minExperienceHint')}>
+            <input id="job-exp" className="biz-input" type="number" min={0} max={40} step={1} inputMode="numeric" value={form.min_experience}
+              onChange={(e) => set('min_experience', e.target.value)} />
+          </Field>
+          <Field label={t('talent.field.minEducation')} htmlFor="job-edu">
+            <select id="job-edu" className="biz-select" value={form.min_education} onChange={(e) => set('min_education', e.target.value)}>
+              <option value="">{t('talent.notRequired')}</option>
+              {EDUCATION_LEVELS.map((v) => <option key={v} value={v}>{t(`talent.education.${v}`)}</option>)}
+            </select>
+          </Field>
+          <div className="sm:col-span-2">
+            <Field label={t('talent.field.languages')} hint={t('talent.field.languagesHint', { count: MAX_LANGUAGES })}>
+              <div className="flex flex-col gap-2">
+                {form.languages.map((lang, index) => (
+                  <div key={index} className="flex gap-2">
+                    <input className="biz-input" value={lang.language} maxLength={40} aria-label={t('talent.field.language')} placeholder={t('talent.field.languagePlaceholder')}
+                      onChange={(e) => set('languages', form.languages.map((l, i) => (i === index ? { ...l, language: e.target.value } : l)))} />
+                    <select className="biz-select w-40 shrink-0" value={lang.level ?? ''} aria-label={t('talent.field.level')}
+                      onChange={(e) => set('languages', form.languages.map((l, i) => (i === index ? { ...l, level: e.target.value || null } : l)))}>
+                      <option value="">{t('talent.anyLevel')}</option>
+                      {LANGUAGE_LEVELS.map((v) => <option key={v} value={v}>{v === 'NATIVE' ? t('cv.native') : v}</option>)}
+                    </select>
+                    <button type="button" className="biz-btn shrink-0" aria-label={t('common.removeItem', { item: lang.language || t('talent.field.language') })}
+                      onClick={() => set('languages', form.languages.filter((_, i) => i !== index))}><X className="h-4 w-4" aria-hidden="true" /></button>
+                  </div>
+                ))}
+                {form.languages.length < MAX_LANGUAGES && (
+                  <button type="button" className="biz-btn self-start" onClick={() => set('languages', [...form.languages, { language: '', level: null }])}>
+                    <Plus className="h-4 w-4" aria-hidden="true" />{t('talent.addLanguage')}
+                  </button>
+                )}
+              </div>
+            </Field>
+          </div>
+          <div className="sm:col-span-2">
+            <Field label={t('talent.field.skills')} htmlFor="job-skill" hint={t('talent.field.skillsHint', { count: MAX_SKILLS })}>
+              <div className="flex flex-col gap-2">
+                <div className="flex gap-2">
+                  <input id="job-skill" className="biz-input" value={skillDraft} maxLength={40} disabled={form.skills.length >= MAX_SKILLS}
+                    onChange={(e) => setSkillDraft(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addSkill(); } }} />
+                  <button type="button" className="biz-btn shrink-0" disabled={!skillDraft.trim() || form.skills.length >= MAX_SKILLS} onClick={addSkill}>
+                    <Plus className="h-4 w-4" aria-hidden="true" />{t('common.add')}
+                  </button>
+                </div>
+                {form.skills.length > 0 && (
+                  <ul className="flex flex-wrap gap-1.5" aria-label={t('talent.field.skills')}>
+                    {form.skills.map((skill) => (
+                      <li key={skill} className="flex items-center gap-1 rounded-full border border-biz-border py-0.5 pl-2.5 pr-1 text-xs font-semibold text-biz-text">
+                        {skill}
+                        <button type="button" className="rounded-full p-0.5 hover:bg-biz-surface-2" aria-label={t('common.removeItem', { item: skill })}
+                          onClick={() => set('skills', form.skills.filter((s) => s !== skill))}><X className="h-3 w-3" aria-hidden="true" /></button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </Field>
+          </div>
+        </div>
+      </Card>
       <Card title={t('talent.salary')} description={t('talent.salaryDescription')}>
         <div className="grid gap-4 sm:grid-cols-4">
           <Field label={t('talent.field.salaryMin')} htmlFor="job-smin">
@@ -126,30 +273,15 @@ export function JobEditor() {
             <input id="job-smax" className="biz-input" type="number" min={0} inputMode="numeric" value={form.salary_max} onChange={(e) => set('salary_max', e.target.value)} />
           </Field>
           <Field label={t('talent.field.currency')} htmlFor="job-cur">
-            <input id="job-cur" className="biz-input uppercase" value={form.salary_currency} maxLength={3} onChange={(e) => set('salary_currency', e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))} />
+            <select id="job-cur" className="biz-select" value={form.salary_currency} onChange={(e) => set('salary_currency', e.target.value)}>
+              {currencies.map((code) => <option key={code} value={code}>{code}</option>)}
+            </select>
           </Field>
           <Field label={t('talent.field.period')} htmlFor="job-period">
             <select id="job-period" className="biz-select" value={form.salary_period} onChange={(e) => set('salary_period', e.target.value)}>
               {SALARY_PERIODS.map((v) => <option key={v} value={v}>{t(`talent.period.${v}`)}</option>)}
             </select>
           </Field>
-        </div>
-      </Card>
-      <Card title={t('talent.support')}>
-        <div className="flex flex-col gap-3">
-          <label className="flex items-center gap-2 text-sm text-biz-text">
-            <input type="checkbox" className="biz-checkbox" checked={form.visa_sponsorship} onChange={(e) => set('visa_sponsorship', e.target.checked)} />
-            {t('talent.field.visa')}
-          </label>
-          <label className="flex items-center gap-2 text-sm text-biz-text">
-            <input type="checkbox" className="biz-checkbox" checked={form.relocation_support} onChange={(e) => set('relocation_support', e.target.checked)} />
-            {t('talent.field.relocation')}
-          </label>
-          <div className="max-w-xs">
-            <Field label={t('talent.field.closesAt')} htmlFor="job-closes" hint={t('talent.field.closesAtHint')}>
-              <input id="job-closes" className="biz-input" type="date" value={form.closes_at} onChange={(e) => set('closes_at', e.target.value)} />
-            </Field>
-          </div>
         </div>
       </Card>
       <Notice icon={<ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-biz-accent-text" aria-hidden="true" />}>{t('talent.applyInsideHimmih')}</Notice>

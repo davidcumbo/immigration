@@ -170,6 +170,16 @@ Profiles. Migration `20261005210000_himmih_business_talent_discovery.sql`:
   `talent_search`.
 - Tests: `supabase/tests/business_talents_authorization.sql`.
 
+## 4f. Job: international mobility and requirements
+
+Migration `20261005300000_himmih_business_talent_job_requirements.sql`. Optional job fields:
+foreign candidates accepted (yes/no), accepted countries of origin (empty = any), minimum
+experience (0–40 years), minimum education, up to 5 languages with level, up to 8 main skills.
+Salary (min, max, currency, period), visa support and relocation already existed; benefits such
+as flights, housing or family support stay in the description. `business_talent_save_job` takes
+them as one optional `p_details` (an editor that omits it keeps them); candidates see them on
+immitrip.com/jobs/:id ("Requirements and mobility"). Tests in `business_talent_authorization.sql`.
+
 ## 4e. Verification review, creation location, policies and account preferences
 
 Migration `20261005260000_himmih_business_review_policies.sql`.

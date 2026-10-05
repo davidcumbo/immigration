@@ -36,7 +36,7 @@ import { getSignedUrl } from '../../lib/storage';
 import { buildInterviewDocumentPrompt, buildInterviewSystemPrompt, getInterviewOpening, interviewTranscript } from '../../lib/panfiloInterview';
 import type { BrainFeature, BrainInstruction } from '../../lib/panfiloBrain';
 import { INTERVIEW_BLOCK_MARKERS, displayAssistantText } from '../../lib/panfiloText';
-import { panfiloAnswersFrom, usePanfiloAds, type PanfiloAnswer } from '../../lib/panfiloAds';
+import { EMPTY_PANFILO_CONVERSATION, isPanfiloClosedFor, readPanfiloConversation, usePanfiloAds } from '../../lib/panfiloAds';
 import { CompactAdCard } from '../ads/CompactAdCard';
 import {
   AssistantUnavailableError,
@@ -228,26 +228,25 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   const chatRequestKey = 'journey-prep:' + (user?.id ?? 'current-user');
 
   // Sponsored partner (HIMMIH Ads, PANFILO_SPONSORED — lib/ads/panfiloPlan.ts): only in the
-  // questions mode, never during an interview simulation; only after a plain, completed answer
-  // (never the opening, never one asking for a document or grading an answer), never while
-  // Panfilo is writing. Read from what is on screen; nothing reaches the AI's prompt or context.
-  const prepAdAnswers = React.useMemo<PanfiloAnswer[]>(
-    () => (chatMode === 'interview' || isSendingMessage ? [] : panfiloAnswersFrom(
-      messages,
-      /\[(?:REQUEST_DOCUMENT|CORRECT_ANSWER)\]/i,
-      (content) => parseMessageContent(content).cleanContent,
-    )),
+  // questions mode, never during an interview simulation nor with the asylum interlocutor; only
+  // after an answer that is a moment for it (a question about something a partner does, the
+  // routes), never one asking for a document or grading an answer, never while Panfilo is
+  // writing. Read from what is on screen; nothing reaches the AI's prompt or context.
+  const prepAdConversation = React.useMemo(
+    () => (chatMode === 'interview' || isSendingMessage ? EMPTY_PANFILO_CONVERSATION : readPanfiloConversation(messages, {
+      chat: 'prep',
+      shown: (content) => parseMessageContent(content).cleanContent,
+    })),
     [chatMode, isSendingMessage, messages],
   );
   const prepAds = usePanfiloAds({
     enabled: chatMode !== 'interview' && !showStarredOnly,
     surfaceKey: 'PANFILO:prep',
-    answers: prepAdAnswers,
+    conversation: prepAdConversation,
+    closed: chatRole === 'asylum_agent' || isPanfiloClosedFor(profile),
   });
-  const lastPrepMessage = messages[messages.length - 1];
   const prepAd = chatMode !== 'interview' && !isSendingMessage && !awaitingFirstToken && !isSendingDocument
-    && lastPrepMessage?.role === 'assistant' && lastPrepMessage.id
-    ? prepAds.adAfter(lastPrepMessage.id)
+    ? prepAds.card
     : undefined;
   const sendLockRef = useRef(false);
   const documentLockRef = useRef(false);
@@ -1311,7 +1310,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
 
               {prepAd && (
                 <div className="mx-auto w-full max-w-3xl">
-                  <CompactAdCard key={prepAd.slotKey} choice={prepAd} viewerId={user?.id ?? null} label={t('adsSponsoredPartner')} />
+                  <CompactAdCard key={prepAd.slotKey} choice={prepAd} viewerId={user?.id ?? null} label={t('adsSponsoredPartner')} onNotRelevant={prepAds.notRelevant} />
                 </div>
               )}
 

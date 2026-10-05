@@ -145,6 +145,14 @@ export const SERVER_MESSAGES: readonly string[] = [
   'enter the company registration number',
   'enter the website of the organization',
   'choose a whole number from 1 to 50',
+  // Job: international mobility and requirements (20261005300000).
+  'check the international mobility and requirements',
+  'choose at most 60 countries of origin',
+  'the minimum experience must be 0 to 40 years',
+  'list at most 5 languages',
+  'check the languages',
+  'list at most 8 main skills',
+  'each skill must be 1 to 40 characters',
 ];
 
 export function serverKey(source: string): string {
