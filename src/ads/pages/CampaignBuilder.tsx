@@ -9,6 +9,7 @@ import {
   parseMoneyToCents, placementLabel, toLocalInput,
 } from '../format';
 import { MultiSelect } from '../MultiSelect';
+import { PlacementPreview, PREVIEW_PLACEMENTS } from '../PlacementPreview';
 import { AdPreview, Card, Dialog, ErrorNote, Field, Notice, PageHeader, Spinner } from '../ui';
 import { CreativeForm } from './Creatives';
 import { AddFundsDialog } from './Billing';
@@ -163,6 +164,7 @@ export function CampaignBuilder() {
   const [submitResult, setSubmitResult] = useState<{ status: string; total_cents: number; shortfall_cents: number } | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [previewCreativeId, setPreviewCreativeId] = useState<string | null>(null);
 
   const campaignId = useRef<string | null>(id ?? null);
   const version = useRef<number | null>(null);
@@ -286,6 +288,9 @@ export function CampaignBuilder() {
 
   const effectivePlacements = form.placementMode === 'auto' ? bookable : form.placements.filter((p) => bookable.includes(p));
   const selectedCreatives = (creatives.data ?? []).filter((c) => form.creativeIds.includes(c.id));
+  // The review shows each chosen ad where this ad set will actually run, drawn as the app draws it.
+  const previewPlacements = PREVIEW_PLACEMENTS.filter((code) => effectivePlacements.includes(code));
+  const previewCreative = selectedCreatives.find((c) => c.id === previewCreativeId) ?? selectedCreatives[0];
   const bidCents = parseMoneyToCents(form.bid);
   const checklist: Array<[boolean, string, Step]> = [
     [Boolean(form.objective), t('builder.check.objective'), 'objective'],
@@ -559,6 +564,20 @@ export function CampaignBuilder() {
                     </li>
                   ))}
                 </ul>
+                {previewCreative && previewPlacements.length > 0 && (
+                  <div className="mb-5">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <p className="ads-label !mb-0">{t('preview.byPlacement')}</p>
+                      {selectedCreatives.length > 1 && (
+                        <select className="ads-select w-auto max-w-full" aria-label={t('builder.step.creative.label')}
+                          value={previewCreative.id} onChange={(e) => setPreviewCreativeId(e.target.value)}>
+                          {selectedCreatives.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                        </select>
+                      )}
+                    </div>
+                    <PlacementPreview creative={previewCreative} advertiser={account.name} placements={previewPlacements} />
+                  </div>
+                )}
                 <p className="text-sm text-ads-muted">
                   {t('builder.submitReserves')} {deliveryLive ? t('builder.startsOnDate') : t('builder.notLaunchedNote')}
                 </p>

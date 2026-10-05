@@ -1,0 +1,205 @@
+import { useState } from 'react';
+import { MoreHorizontal, X } from 'lucide-react';
+import { mediaUrl } from './api';
+import { CTA_LABELS } from './format';
+import { useAdsT } from './i18n';
+import type { PreviewCreative } from './ui';
+
+/** The placements a creative can be previewed on — those the app draws today (Shorts needs video). */
+export const PREVIEW_PLACEMENTS = ['FEED', 'STORIES', 'EXPLORE', 'SEARCH', 'PANFILO_SPONSORED'] as const;
+export type PreviewPlacement = (typeof PREVIEW_PLACEMENTS)[number];
+
+const initialOf = (name: string) => (name.trim().charAt(0) || '·').toLocaleUpperCase();
+
+/**
+ * What the ad looks like on each HIMMIH placement, drawn to the app's real anatomy — the Feed
+ * card's 4:5 frame, the Story's 9:16 screen, the Explore tile's 3:4 cell, the compact card of
+ * Search and of Panfilo — so the advertiser sees the crop and the words a reader will see, and
+ * when each one appears. Mock-ups in the Manager's own styles: the Manager never loads the social
+ * app's code (shellIsolation.test.ts).
+ */
+export function PlacementPreview({ creative, advertiser, placements = PREVIEW_PLACEMENTS }: {
+  creative: PreviewCreative;
+  advertiser: string;
+  placements?: readonly PreviewPlacement[];
+}) {
+  const { t } = useAdsT();
+  const shown = placements.length > 0 ? placements : PREVIEW_PLACEMENTS;
+  const [picked, setPicked] = useState<PreviewPlacement>(shown[0]);
+  const active = shown.includes(picked) ? picked : shown[0];
+  const view = {
+    image: mediaUrl(creative.media_key),
+    advertiser: advertiser || '—',
+    headline: creative.headline || t('preview.headlinePlaceholder'),
+    body: creative.primary_text?.trim() || '',
+    cta: CTA_LABELS[creative.cta] ?? t('cta.LEARN_MORE'),
+    host: creative.destination_host ?? '',
+    sponsored: t('preview.sponsored'),
+  };
+
+  return (
+    <div className="space-y-3" aria-label={t('preview.aria')}>
+      {shown.length > 1 && (
+        // Chips that wrap, not a segmented control: "Parceiros patrocinados Panfilo" and its
+        // translations do not fit five-across in a dialog column.
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('preview.byPlacement')}>
+          {shown.map((code) => (
+            <button key={code} type="button" className="ads-chip" aria-pressed={active === code} onClick={() => setPicked(code)}>
+              {t(`placement.${code}`)}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="flex justify-center rounded-lg border border-ads-border bg-ads-surface-2 px-3 py-4">
+        {active === 'FEED' && <FeedPreview {...view} />}
+        {active === 'STORIES' && <StoriesPreview {...view} />}
+        {active === 'EXPLORE' && <ExplorePreview {...view} />}
+        {active === 'SEARCH' && <CompactPreview {...view} label={view.sponsored} />}
+        {active === 'PANFILO_SPONSORED' && <PanfiloPreview {...view} label={t('preview.sponsoredPartner')} />}
+      </div>
+      <p className="text-xs text-ads-muted">{t(`preview.where.${active}`)}</p>
+    </div>
+  );
+}
+
+interface View {
+  image?: string;
+  advertiser: string;
+  headline: string;
+  body: string;
+  cta: string;
+  host: string;
+  sponsored: string;
+}
+
+const Mark = ({ name, size = 'h-6 w-6 text-[11px]' }: { name: string; size?: string }) => (
+  <span aria-hidden="true" className={`flex ${size} shrink-0 items-center justify-center rounded-full border border-ads-border bg-ads-surface-2 font-bold text-ads-text`}>
+    {initialOf(name)}
+  </span>
+);
+
+const CtaPill = ({ label, wide = false }: { label: string; wide?: boolean }) => (
+  <span className={`${wide ? 'block w-full text-center' : 'shrink-0'} rounded-full bg-ads-accent px-3.5 py-1.5 text-xs font-extrabold text-black`}>{label}</span>
+);
+
+/** Home's sponsored card: identity row above, a 4:5 card, the text, the image cropped to fill, the CTA strip. */
+function FeedPreview({ image, advertiser, headline, body, cta, host, sponsored }: View) {
+  return (
+    <div className="w-full max-w-[300px]">
+      <div className="mx-auto mb-1 flex w-fit max-w-full items-center gap-2 px-2">
+        <Mark name={advertiser} />
+        <span className="truncate text-sm font-semibold text-ads-text">{advertiser}</span>
+        <span className="shrink-0 text-xs text-ads-muted">• {sponsored}</span>
+        <MoreHorizontal className="h-4 w-4 shrink-0 text-ads-muted" aria-hidden="true" />
+      </div>
+      <div className="flex aspect-[4/5] flex-col overflow-hidden rounded-[14px] border border-ads-border bg-ads-surface">
+        {body && <p className="line-clamp-3 whitespace-pre-line px-3 pb-2 pt-3 text-xs text-ads-text-2">{body}</p>}
+        <div className="min-h-0 flex-1 bg-ads-surface-2">
+          {image && <img src={image} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />}
+        </div>
+        <div className="flex items-center gap-3 border-t border-ads-border px-3 py-2.5">
+          <div className="min-w-0 flex-1">
+            <p className="line-clamp-2 text-sm font-bold text-ads-text">{headline}</p>
+            {host && <p className="truncate text-[11px] text-ads-muted">{host}</p>}
+          </div>
+          <CtaPill label={cta} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The sponsored Story: full screen on black, the whole image shown, header and CTA over it. */
+function StoriesPreview({ image, advertiser, headline, body, cta, host, sponsored }: View) {
+  return (
+    <div className="relative aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded-[18px] bg-black">
+      {image && <img src={image} alt="" className="absolute inset-0 h-full w-full object-contain" loading="lazy" decoding="async" />}
+      {/* The same black scrim the app's story viewer lays over every story, for legible text. */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/60" />
+      <div className="absolute inset-x-2 top-2 h-0.5 overflow-hidden rounded-full bg-white/30"><div className="h-full w-2/5 bg-white" /></div>
+      <div className="absolute inset-x-2.5 top-4 flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <Mark name={advertiser} size="h-6 w-6 text-[10px]" />
+          <div className="min-w-0 leading-tight">
+            <p className="truncate text-[11px] font-bold text-white">{advertiser}</p>
+            <p className="text-[10px] font-semibold text-white/70">{sponsored}</p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5 text-white">
+          <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+          <X className="h-4 w-4" aria-hidden="true" />
+        </div>
+      </div>
+      <div className="absolute inset-x-2.5 bottom-3 flex flex-col gap-1.5">
+        <p className="text-xs font-bold leading-tight text-white">{headline}</p>
+        {body && <p className="line-clamp-2 text-[10px] font-semibold text-white/80">{body}</p>}
+        <CtaPill label={cta} wide />
+        {host && <p className="truncate text-center text-[10px] font-semibold text-white/60">{host}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** A 3:4 tile among the Explore grid's Shorts, the image cropped to fill, the chips over it. */
+function ExplorePreview({ image, advertiser, sponsored }: View) {
+  return (
+    <div className="grid w-full max-w-[300px] grid-cols-3 gap-[2px]">
+      {Array.from({ length: 6 }, (_, cell) => (cell === 4 ? (
+        <div key={cell} className="relative aspect-[3/4] overflow-hidden bg-ads-surface">
+          {image && <img src={image} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />}
+          <span className="absolute left-1 top-1 max-w-[calc(100%-2rem)] truncate rounded-md bg-black/55 px-1 py-0.5 text-[9px] font-bold text-white">{sponsored}</span>
+          <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/55 text-white"><MoreHorizontal className="h-3 w-3" aria-hidden="true" /></span>
+          <span className="absolute bottom-1 left-1 max-w-[calc(100%-0.5rem)] truncate rounded-md bg-black/55 px-1 py-0.5 text-[9px] font-bold text-white">{advertiser}</span>
+        </div>
+      ) : (
+        <div key={cell} aria-hidden="true" className="aspect-[3/4] bg-ads-surface" />
+      )))}
+    </div>
+  );
+}
+
+/** Search's compact card (and Panfilo's): thumbnail, the label chip, the advertiser, the words, the CTA. */
+function CompactPreview({ image, advertiser, headline, body, cta, host, label }: View & { label: string }) {
+  return (
+    <div className="relative w-full max-w-[340px] rounded-[14px] border border-ads-border bg-ads-surface p-3">
+      <div className="flex items-start gap-3">
+        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-[10px] border border-ads-border bg-ads-surface-2">
+          {image && <img src={image} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="mb-1 flex min-w-0 items-center gap-1.5 pr-6">
+            <span className="shrink-0 rounded-md bg-ads-accent-soft px-1.5 py-0.5 text-[11px] font-bold text-ads-accent-text">{label}</span>
+            <span className="truncate text-[11px] font-bold text-ads-muted">{advertiser}</span>
+          </div>
+          <p className="line-clamp-2 text-sm font-semibold text-ads-text">{headline}</p>
+          {body && <p className="mt-0.5 line-clamp-2 text-xs text-ads-muted">{body}</p>}
+          <div className="mt-2 flex min-w-0 items-center gap-2">
+            <CtaPill label={cta} />
+            {host && <span className="min-w-0 truncate text-[11px] font-bold text-ads-muted">{host}</span>}
+          </div>
+        </div>
+      </div>
+      <MoreHorizontal className="absolute right-3 top-3 h-4 w-4 text-ads-muted" aria-hidden="true" />
+    </div>
+  );
+}
+
+/** After a completed Panfilo answer: the answer (shown as lines), then the partner card. */
+function PanfiloPreview(props: View & { label: string }) {
+  return (
+    <div className="w-full max-w-[340px] space-y-3">
+      <div aria-hidden="true">
+        <div className="mb-2 flex items-center gap-2">
+          <span className="h-5 w-5 rounded-full border border-ads-border bg-ads-surface" />
+          <span className="text-[11px] font-bold text-ads-text">Panfilo.ai</span>
+        </div>
+        <div className="space-y-1.5">
+          <div className="h-2 w-full rounded-full bg-ads-border" />
+          <div className="h-2 w-11/12 rounded-full bg-ads-border" />
+          <div className="h-2 w-3/5 rounded-full bg-ads-border" />
+        </div>
+      </div>
+      <CompactPreview {...props} />
+    </div>
+  );
+}

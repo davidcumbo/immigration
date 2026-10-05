@@ -108,6 +108,13 @@ const es: Record<string, string> = {
   'preview.transparencyMenu': '¿Por qué veo esto? · Sobre este anunciante · Ocultar anuncio · Denunciar anuncio · Preferencias de anuncios',
   'preview.options': 'Opciones del anuncio',
   'preview.headlinePlaceholder': 'Tu titular',
+  'preview.byPlacement': 'Vista previa por ubicación',
+  'preview.sponsoredPartner': 'Socio patrocinado',
+  'preview.where.FEED': 'Entre publicaciones del feed, en una tarjeta 4:5: la imagen se recorta al centro.',
+  'preview.where.STORIES': 'A pantalla completa entre las historias de las personas, durante 5 segundos: la imagen se muestra entera.',
+  'preview.where.EXPLORE': 'Un mosaico 3:4 entre los Shorts de Explorar: la imagen se recorta al centro.',
+  'preview.where.SEARCH': 'En la parte superior de los resultados, solo cuando el anuncio responde a la búsqueda.',
+  'preview.where.PANFILO_SPONSORED': 'Después de una respuesta completa de Panfilo, cuando la conversación trata de un contexto al que apunta el conjunto.',
 
   'targeting.destinations': 'Destinos',
   'targeting.viewerLocation': 'Ubicación del público',
