@@ -8,6 +8,7 @@ import {createRoot} from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { DeployFreshness } from './components/DeployFreshness';
 import { SUPPORTED_LANGUAGES, detectBrowserLanguage, resolveInitialLanguage, type Language } from './lib/i18n/language';
 import { loadLocale } from './lib/i18n/loadLocale';
 import { startWebVitals } from './lib/performance/webVitals';
@@ -80,6 +81,7 @@ loadLocale(resolveInitialLanguage())
       <StrictMode>
         <ErrorBoundary>
           <BrowserRouter>
+            <DeployFreshness />
             <App />
           </BrowserRouter>
         </ErrorBoundary>

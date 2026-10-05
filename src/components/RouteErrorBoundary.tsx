@@ -1,4 +1,5 @@
 import React from 'react';
+import { reloadIfNewerVersion } from '../lib/deployFreshness';
 import { Link, useLocation } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
@@ -41,6 +42,9 @@ class RouteErrorBoundaryImpl extends React.Component<
     // app yet) — kept here rather than silently swallowed, so the real cause is at least
     // visible in devtools instead of only "Something went wrong" with nothing to go on.
     console.error('Page-level error caught by RouteErrorBoundary:', error, errorInfo);
+    // A page that failed because this tab outlived a deploy is fixed by loading the new
+    // version, which this does when — and only when — one is actually deployed.
+    void reloadIfNewerVersion().catch(() => false);
   }
 
   componentDidUpdate(previousProps: RouteErrorBoundaryProps) {
