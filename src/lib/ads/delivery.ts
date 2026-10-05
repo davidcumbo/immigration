@@ -11,13 +11,14 @@
  *   2. candidates: units on this placement, not hidden by the reader, matching the reader and the
  *      surface (targeting.ts), under their ad set's daily frequency cap;
  *   3. not the ad (or, when possible, the advertiser) of the previous slot on the same surface;
- *   4. a pick weighted by bid — a simple second-price-free auction: each eligible ad wins slots in
- *      proportion to what its advertiser offered. Seeded per slot, so the choice is reproducible.
+ *   4. the auction (auction.ts): expected value per impression × relevance to this reader × budget
+ *      pacing × quality, drawn with weights ∝ score². Seeded per slot, so the choice is reproducible.
  *
  * Ingestion re-checks everything the server can know. What the client decides is only what to
  * SHOW; what is billed is decided there.
  */
 
+import { pickByAuction } from './auction';
 import { matchAdUnit, inNewUserGrace } from './targeting';
 import { isAdHidden, type AdDayCounts, type HiddenAds } from './readerState';
 import type { AdInventory, AdPlacement, AdSlotChoice, AdSurfaceContext, AdViewer } from './types';
@@ -167,17 +168,10 @@ export function chooseAdForSlot(session: DeliverySession, request: SlotRequest):
     if (otherAdvertiser.length > 0) candidates = otherAdvertiser;
   }
 
+  // The auction (auction.ts): expected value × relevance × pacing × quality, drawn by score².
   const rng = createRng(session.seed ^ hashString(slotKey));
-  const totalBid = candidates.reduce((sum, { unit }) => sum + unit.bidCents, 0);
-  let ticket = rng() * totalBid;
-  let chosen = candidates[candidates.length - 1];
-  for (const candidate of candidates) {
-    ticket -= candidate.unit.bidCents;
-    if (ticket < 0) {
-      chosen = candidate;
-      break;
-    }
-  }
+  const chosen = pickByAuction(candidates, now, rng());
+  if (!chosen) return null;
 
   session.slots.set(slotKey, {
     unitId: chosen.unit.id,

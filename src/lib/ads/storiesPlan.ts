@@ -1,0 +1,89 @@
+/**
+ * Sponsored slides in the Stories viewer (HIMMIH Ads delivery v2, placement STORIES), as a pure
+ * function of what the viewer was opened with — no React, no network.
+ *
+ * One sponsored slide after every `stories_after_groups` people (4 by default), and only BETWEEN
+ * people: never inside one person's stories, never after the last person (the end-of-tray prompt
+ * comes there). The slot's context is the captions of the stories since the previous ad slot.
+ *
+ * The viewer computes this ONCE per opening and freezes it with its story list: a slide that
+ * appeared, moved or vanished under the reader would shift every scroll position after it.
+ */
+
+import { detectAdContexts } from './contexts';
+import { chooseAdForSlot, deliverySession } from './delivery';
+import { readAdDayCounts, readHiddenAds } from './readerState';
+import type { AdInventory, AdSlotChoice, AdViewer } from './types';
+
+export type StorySlide<S> =
+  | { kind: 'story'; key: string; story: S }
+  | { kind: 'ad'; key: string; choice: AdSlotChoice };
+
+interface StoryLike {
+  id: string;
+  user_id: string;
+  description?: string | null;
+}
+
+export function buildStorySlides<S extends StoryLike>(
+  stories: readonly S[],
+  inventory: AdInventory | null,
+  viewer: AdViewer | null,
+  now: number,
+  options: {
+    /**
+     * Only place sponsored slides after the story at this index or later. Used when the ad data
+     * arrives after the viewer opened: nothing may be inserted before the slide being read, or
+     * every scroll position after it would shift.
+     */
+    onlyAfterStoryIndex?: number;
+  } = {},
+): StorySlide<S>[] {
+  const plain = stories.map((story): StorySlide<S> => ({ kind: 'story', key: story.id, story }));
+  if (!inventory || !viewer || inventory.units.length === 0 || stories.length === 0) return plain;
+
+  const every = Math.max(1, inventory.config.storiesAfterGroups);
+  const allowedContexts = inventory.config.contexts.length > 0 ? new Set(inventory.config.contexts.map((c) => c.code)) : undefined;
+  const session = deliverySession(viewer.userId, now);
+  const hidden = readHiddenAds(viewer.userId);
+  const counts = readAdDayCounts(viewer.userId, now);
+
+  const firstAllowed = Math.max(0, options.onlyAfterStoryIndex ?? 0);
+  const slides: StorySlide<S>[] = [];
+  let groupsSinceAd = 0;
+  let captions: string[] = [];
+  // The k-th place an ad may go in this tray is always slot k, whether or not an earlier one was
+  // filled or skipped — so the same tray asks the delivery session the same questions every time.
+  let boundary = 0;
+  for (let i = 0; i < stories.length; i++) {
+    const story = stories[i];
+    slides.push({ kind: 'story', key: story.id, story });
+    if (story.description) captions.push(story.description.slice(0, 500));
+    const next = stories[i + 1];
+    const groupEnds = !next || next.user_id !== story.user_id;
+    if (!groupEnds) continue;
+    groupsSinceAd += 1;
+    // Only between two people: after the last person the end-of-tray prompt follows instead.
+    if (!next || groupsSinceAd < every) continue;
+    const slotIndex = boundary;
+    boundary += 1;
+    const context = detectAdContexts(captions.join(' '), allowedContexts);
+    groupsSinceAd = 0;
+    captions = [];
+    if (i < firstAllowed) continue;
+    const choice = chooseAdForSlot(session, {
+      inventory,
+      viewer,
+      placement: 'STORIES',
+      surfaceKey: 'STORIES',
+      slotIndex,
+      surface: { contexts: context },
+      hidden,
+      counts,
+      now,
+    });
+    if (!choice) continue;
+    slides.push({ kind: 'ad', key: `ad:${choice.slotKey}`, choice });
+  }
+  return slides;
+}

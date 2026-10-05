@@ -33,6 +33,9 @@ export function testUnit(overrides: Partial<AdUnit> = {}): AdUnit {
     targeting: { destinations: [], viewerCountries: [], languages: [], contexts: [] },
     highRisk: false,
     preview: false,
+    stats: { impressions: 0, clicks: 0 },
+    pacing: null,
+    openReports: 0,
     ...overrides,
   };
 }

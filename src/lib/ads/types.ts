@@ -55,6 +55,12 @@ export interface AdUnit {
   highRisk: boolean;
   /** Staff preview only: an ad not yet approved or not yet running. Never billed. */
   preview: boolean;
+  /** The campaign's last 14 days (viewable impressions, link clicks) — the auction learns a click rate from it. */
+  stats: { impressions: number; clicks: number };
+  /** Share of today's DAILY budget already spent (0..1); null for a lifetime budget. */
+  pacing: number | null;
+  /** Open reader reports on this ad — lowers its weight while staff review it. */
+  openReports: number;
 }
 
 export interface AdContextCategory {

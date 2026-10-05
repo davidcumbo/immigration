@@ -2,7 +2,7 @@
  * The pure parts of reading a reader's targeting signals (viewer.ts holds the hook).
  */
 
-import { languageCodeFromText } from './geoNames';
+import { languageCodeFromText } from './languageNames';
 
 /** Under 18 on the profile's birth date. An unknown birth date is not a known minor. */
 export function isKnownMinor(birthDate: unknown, now: number): boolean {

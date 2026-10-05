@@ -20,7 +20,6 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 import { useAuth } from '../AuthContext';
 import { useLanguage } from '../LanguageContext';
-import { countryCodeFromText } from './geoNames';
 import { isKnownMinor, viewerLanguages } from './viewerSignals';
 import type { AdViewer } from './types';
 
@@ -48,7 +47,12 @@ async function fetchJourneyDestination(userId: string): Promise<string | null> {
     .eq('id', userId)
     .maybeSingle();
   if (error || !data) return null;
-  return countryCodeFromText((data as { destination_country?: unknown }).destination_country);
+  const destination = (data as { destination_country?: unknown }).destination_country;
+  if (typeof destination !== 'string' || !destination.trim()) return null;
+  // The country-name table is its own chunk (~5 KB gzip), fetched only when there is a
+  // destination to read — never on the Feed's critical path.
+  const { countryCodeFromText } = await import('./geoNames');
+  return countryCodeFromText(destination);
 }
 
 /** The reader's targeting signals, or null while they are not all known yet. */

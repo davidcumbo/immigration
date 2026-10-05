@@ -18,6 +18,12 @@ import { formatRelativeTime } from '../lib/utils';
 import { Avatar } from './Avatar';
 import { UserActionMenu } from './UserActionMenu';
 import { recordRecEvent } from '../lib/recommendations/signals';
+import { useAdInventory } from '../lib/ads/inventory';
+import { useAdViewer } from '../lib/ads/viewer';
+import { buildStorySlides, type StorySlide } from '../lib/ads/storiesPlan';
+import { trackAdOpen } from '../lib/ads/exposure';
+import type { AdSlotChoice } from '../lib/ads/types';
+import { StoryAdSlide } from './ads/StoryAdSlide';
 
 // Opened by very few stories on screen (only poll stories, and only their
 // creator ever taps into it) — same lazy pattern PostCard uses for its own
@@ -163,7 +169,7 @@ function groupByAuthor(list: LightboxStory[]): LightboxStory[] {
 }
 
 /** Photo/text/poll auto-advance timing, in ms — a poll gets longer to leave room to vote. */
-const AUTO_ADVANCE_MS: Record<string, number> = { text: 5000, poll: 7000, image: 5000 };
+const AUTO_ADVANCE_MS: Record<string, number> = { text: 5000, poll: 7000, image: 5000, ad: 5000 };
 
 /**
  * Drives one slide's progress-bar fill via `requestAnimationFrame`, advancing (or looping
@@ -292,6 +298,36 @@ export function StoryLightbox({
   const navigate = useNavigate();
   const box = useStoryBox();
 
+  // Sponsored slides (HIMMIH Ads, placement STORIES) between people — see storiesPlan.ts. A tray
+  // (`endPrompt`) loads the ad data while it is still closed, so it is there when a story opens;
+  // they are the same shared queries the Feed uses, so on Home this costs nothing. A single story
+  // opened out of context (a DM thumbnail) never asks. Decided when the viewer opens and frozen
+  // with the story list above: a slide that appeared or vanished under the reader would shift
+  // every scroll position after it. If the data lands only after opening, sponsored slides are
+  // added AFTER the story being read and nowhere before it (see the effect further down).
+  const adsEnabled = !!session && (endPrompt || activeId !== null);
+  const { inventory: adInventory } = useAdInventory(adsEnabled);
+  const adViewer = useAdViewer(adsEnabled);
+  const slidesRef = useRef<{ forStories: LightboxStory[]; slides: StorySlide<LightboxStory>[]; adsReady: boolean } | null>(null);
+  if (activeId === null) {
+    slidesRef.current = null;
+  } else if (!slidesRef.current || slidesRef.current.forStories !== stories) {
+    slidesRef.current = {
+      forStories: stories,
+      slides: buildStorySlides(stories, adInventory, adViewer, Date.now()),
+      adsReady: !!adInventory && !!adViewer,
+    };
+  }
+  const [, setSlidesVersion] = useState(0);
+  const slides: StorySlide<LightboxStory>[] = slidesRef.current?.slides
+    ?? stories.map((story) => ({ kind: 'story' as const, key: story.id, story }));
+  const slideIndexById = useMemo(() => {
+    const map = new Map<string, number>();
+    slides.forEach((slide, i) => { if (slide.kind === 'story') map.set(slide.story.id, i); });
+    return map;
+  }, [slides]);
+  const [adMenuOpen, setAdMenuOpen] = useState(false);
+
   const goToProfile = (userId: string) => {
     onClose();
     navigate(`/profile/${userId}`);
@@ -374,6 +410,8 @@ export function StoryLightbox({
   );
   const story = index >= 0 ? stories[index] : null;
   const isOwner = !!user && !!story && user.id === story.user_id;
+  // The active story's position among the slides (sponsored slides before it shift it).
+  const storySlide = story ? (slideIndexById.get(story.id) ?? index) : -1;
 
   // All keyed to whichever story was open when they were shown — turning the
   // page underneath them (arrow keys, swipe) would otherwise leave a stale
@@ -475,7 +513,11 @@ export function StoryLightbox({
     const el = scrollElRef.current;
     if (!el || !el.clientHeight) return;
     const pos = el.scrollTop / el.clientHeight;
-    const authorAt = (k: number) => (k >= 0 && k < stories.length ? stories[k].user_id : '__end_of_tray__');
+    const authorAt = (k: number) => {
+      const slide = k >= 0 ? slides[k] : undefined;
+      if (!slide) return '__end_of_tray__';
+      return slide.kind === 'story' ? slide.story.user_id : `__sponsored_${k}`;
+    };
     Array.from(el.children).forEach((slide, k) => {
       const offset = k - pos;
       if (Math.abs(offset) > 1.2) return;
@@ -494,7 +536,7 @@ export function StoryLightbox({
       face.style.transform = `perspective(1100px) rotateX(${-d * 90}deg)`;
       if (shade) shade.style.opacity = String(Math.min(0.7, Math.abs(d) * 0.75));
     });
-  }, [stories]);
+  }, [slides]);
 
   /**
    * The measured height of the scroll viewport, which every slide is then sized to IN
@@ -516,10 +558,32 @@ export function StoryLightbox({
   // `story` stays valid and the viewer never unmounts — this only records where the scroll
   // position is. A ref mirrors it for the scroll helpers below, which must read the current
   // value without being re-created (and re-fired as effect dependencies) every time it flips.
-  const [atEnd, setAtEnd] = useState(false);
-  const atEndRef = useRef(false);
-  atEndRef.current = atEnd;
-  useEffect(() => { if (!story) setAtEnd(false); }, [!!story]);
+  // Generalised from "on the end slide" to any slide that is not a story: a sponsored slide (its
+  // index in `slides`) or the end prompt (`slides.length`). `activeId` stays on the last story
+  // read either way, exactly as it always did for the end slide.
+  const [offSlide, setOffSlide] = useState<number | null>(null);
+  const offSlideRef = useRef<number | null>(null);
+  offSlideRef.current = offSlide;
+  useEffect(() => { if (!story) { setOffSlide(null); setAdMenuOpen(false); } }, [!!story]);
+  const atEnd = endPrompt && offSlide === slides.length;
+  const adSlide = offSlide !== null && offSlide < slides.length && slides[offSlide]?.kind === 'ad' ? slides[offSlide] : null;
+
+  // The ad data arrived after the viewer opened: add sponsored slides, but only after the story
+  // being read — the slides up to and including it keep their places, so the scroll position
+  // (a pixel offset into them) stays exactly where the reader is. Once per opening.
+  useEffect(() => {
+    const current = slidesRef.current;
+    if (!current || current.adsReady || !adInventory || !adViewer || activeId === null) return;
+    if (offSlideRef.current !== null) return; // on the end slide: leave the layout alone
+    const at = current.forStories.findIndex((s) => s.id === activeId);
+    if (at < 0) return;
+    slidesRef.current = {
+      forStories: current.forStories,
+      slides: buildStorySlides(current.forStories, adInventory, adViewer, Date.now(), { onlyAfterStoryIndex: at }),
+      adsReady: true,
+    };
+    setSlidesVersion((v) => v + 1);
+  }, [adInventory, adViewer, activeId]);
 
   // The end prompt hands the composer a file the reader picked before it opened.
   const [composerOpen, setComposerOpen] = useState(false);
@@ -539,11 +603,11 @@ export function StoryLightbox({
   const snapToActive = useCallback(() => {
     const el = scrollElRef.current;
     const height = el?.clientHeight ?? 0;
-    if (!el || index < 0 || !height) return;
-    const target = (atEndRef.current ? stories.length : index) * height;
+    if (!el || storySlide < 0 || !height) return;
+    const target = (offSlideRef.current ?? storySlide) * height;
     if (Math.abs(el.scrollTop - target) > 1) el.scrollTop = target;
     applyCube();
-  }, [index, stories.length, applyCube]);
+  }, [storySlide, applyCube]);
 
   // Whether the index change React is about to render came from the reader's own scrolling.
   // If it did, the effect below MUST leave the scroll alone: the browser is mid-gesture and
@@ -610,14 +674,15 @@ export function StoryLightbox({
   const go = useCallback(
     (dir: number) => {
       const el = scrollElRef.current;
-      if (!el || index < 0) return;
-      // The end-of-tray slide is one more slot past the last story, when there is one.
-      const lastSlot = endPrompt ? stories.length : stories.length - 1;
-      const next = (atEndRef.current ? stories.length : index) + dir;
+      if (!el || storySlide < 0) return;
+      // Counted in SLIDES (stories and sponsored slides); the end-of-tray slide is one more slot
+      // past the last one, when there is one.
+      const lastSlot = endPrompt ? slides.length : slides.length - 1;
+      const next = (offSlideRef.current ?? storySlide) + dir;
       if (next < 0 || next > lastSlot) return;
       el.scrollTo({ top: next * el.clientHeight, behavior: 'smooth' });
     },
-    [index, stories.length, endPrompt]
+    [storySlide, slides.length, endPrompt]
   );
 
   /** What auto-advance calls when a slide's timer (or video) runs out: turn the page. Past
@@ -635,22 +700,26 @@ export function StoryLightbox({
   // Paused for any reason a person is doing something OTHER than reading the current
   // slide: a sheet/menu/dialog is open over it, or they are typing a reply, or the tab
   // isn't even visible.
-  const advancePaused = showMenu || confirmDelete || viewersOpen || !!pollResultsFor || replyFocused || tabHidden || holding || commentsOpen || atEnd || composerOpen;
+  const advancePaused = showMenu || confirmDelete || viewersOpen || !!pollResultsFor || replyFocused || tabHidden || holding || commentsOpen || atEnd || composerOpen || adMenuOpen;
 
-  const autoAdvanceDurationMs = isTextStory
+  const onAd = !!adSlide;
+  const autoAdvanceDurationMs = onAd
+    ? AUTO_ADVANCE_MS.ad
+    : isTextStory
     ? AUTO_ADVANCE_MS.text
     : story?.media_type === 'poll'
       ? AUTO_ADVANCE_MS.poll
       : AUTO_ADVANCE_MS.image;
 
   const timedProgress = useAutoAdvanceProgress({
-    active: !!story && !isVideoStory,
+    // A sponsored slide runs on the timer whatever the story behind it is.
+    active: !!story && (onAd || !isVideoStory),
     durationMs: autoAdvanceDurationMs,
     paused: advancePaused,
     // Different on the end slide, so stepping BACK to the last story restarts its timer at
     // zero instead of resuming from a full bar — which would complete instantly and carry
     // the reader straight back to the end slide they just left.
-    resetKey: story ? (atEnd ? `${story.id}:end` : story.id) : undefined,
+    resetKey: story ? (onAd ? `ad:${offSlide}` : atEnd ? `${story.id}:end` : story.id) : undefined,
     onComplete: advanceOrClose,
   });
 
@@ -660,7 +729,14 @@ export function StoryLightbox({
   const [videoProgress, setVideoProgress] = useState(0);
   useEffect(() => { setVideoProgress(0); }, [story?.id]);
 
-  const activeProgress = isVideoStory ? videoProgress : timedProgress;
+  const activeProgress = onAd ? timedProgress : isVideoStory ? videoProgress : timedProgress;
+
+  /** The reader opened a sponsored slide's CTA: the ad's own page, out of the viewer. */
+  const openAd = (choice: AdSlotChoice) => {
+    trackAdOpen(choice, user?.id ?? null);
+    onClose();
+    navigate(`/publicidade/${choice.unit.id}?p=${choice.placement}`, { state: { adReasons: choice.reasons } });
+  };
 
   // Deliberately does NOT toggle `no-nav` — same as StoryComposer, which this
   // panel is dressed to match. That class forces `main`'s left rail padding to
@@ -896,13 +972,20 @@ export function StoryLightbox({
                 const el = e.currentTarget;
                 applyCube();
                 const i = Math.round(el.scrollTop / el.clientHeight);
-                if (endPrompt) setAtEnd(i >= stories.length);
-                const next = stories[i];
-                if (next && next.id !== activeId) {
-                  // Flagged so the index effect knows this change came from the reader's
-                  // own scrolling and must not snap the position out from under them.
-                  indexFromScroll.current = true;
-                  onActiveIdChange(next.id);
+                const slide = slides[i];
+                if (!slide) {
+                  if (endPrompt && i >= slides.length) setOffSlide(slides.length);
+                } else if (slide.kind === 'ad') {
+                  // A sponsored slide: the story list's active id stays where it was.
+                  setOffSlide(i);
+                } else {
+                  setOffSlide(null);
+                  if (slide.story.id !== activeId) {
+                    // Flagged so the index effect knows this change came from the reader's
+                    // own scrolling and must not snap the position out from under them.
+                    indexFromScroll.current = true;
+                    onActiveIdChange(slide.story.id);
+                  }
                 }
                 scheduleSettle();
               }}
@@ -922,7 +1005,23 @@ export function StoryLightbox({
                 (holding ? ' select-none' : '')
               }
             >
-              {stories.map((s) => {
+              {slides.map((slide, slideIndex) => {
+                if (slide.kind === 'ad') {
+                  return (
+                    <StoryAdSlide
+                      key={slide.key}
+                      choice={slide.choice}
+                      viewerId={user?.id ?? null}
+                      height={slideHeight}
+                      active={offSlide === slideIndex}
+                      progress={activeProgress}
+                      onClose={onClose}
+                      onOpen={openAd}
+                      onMenuOpenChange={setAdMenuOpen}
+                    />
+                  );
+                }
+                const s = slide.story;
                 const slideIsVideo = s.media_type === 'video';
                 const slideIsText = s.media_type === 'text';
                 const slideIsPoll = s.media_type === 'poll';
@@ -968,7 +1067,7 @@ export function StoryLightbox({
                         playLabel={t('playStoryVideo')}
                         onProgress={slideIsActive ? setVideoProgress : undefined}
                         onEnded={slideIsActive ? advanceOrClose : undefined}
-                        holdPaused={holding || atEnd}
+                        holdPaused={holding || offSlide !== null}
                       />
                     ) : (
                       <img
@@ -1156,7 +1255,7 @@ export function StoryLightbox({
                 /turismo keeps its own close button outside its per-story map. Clicking one
                 scrolls the container (see `go`) rather than jumping straight to a
                 different activeId, so a click settles exactly like a real swipe would. */}
-            {stories.length > 1 && (
+            {slides.length > 1 && (
               <>
                 <button
                   onClick={() => go(-1)}
@@ -1190,7 +1289,7 @@ export function StoryLightbox({
                   else's — and a changed card height is exactly what leaves `scrollTop`
                   pointing between two slides (see the ResizeObserver above). */}
               <div className="flex h-16 items-center">
-              {atEnd ? null : isOwner ? (
+              {atEnd || adSlide ? null : isOwner ? (
                 <button
                   onClick={() => setViewersOpen(true)}
                   onPointerDown={onViewersPointerDown}

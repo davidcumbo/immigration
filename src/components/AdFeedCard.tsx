@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import type { Session } from '@supabase/supabase-js';
@@ -14,8 +14,11 @@ import {
   useHiddenAdsVersion,
 } from '../lib/ads/readerState';
 import type { FeedAd } from '../lib/feedAds';
-import { AdMenu } from './ads/AdMenu';
 import { AD_MARK_STYLE, adCtaLabel, advertiserInitial } from './ads/adCopy';
+
+// The menu and its sheets (why / hide / report) are downloaded the first time someone opens them,
+// never with the Feed itself.
+const AdMenu = lazy(() => import('./ads/AdMenu').then((m) => ({ default: m.AdMenu })));
 
 interface AdFeedCardProps {
   ad: FeedAd;
@@ -43,6 +46,8 @@ export function AdFeedCard({ ad, session, className }: AdFeedCardProps) {
   const { t } = useLanguage();
   const viewerId = session?.user?.id ?? null;
   const [menuOpen, setMenuOpen] = useState(false);
+  // Kept mounted after the first open so the sheet can animate out when it closes.
+  const [menuLoaded, setMenuLoaded] = useState(false);
   useHiddenAdsVersion();
   const hidden = isAdHidden(readHiddenAds(viewerId), ad.unit);
   const exposureRef = useAdExposure<HTMLAnchorElement>(hidden ? null : ad, viewerId);
@@ -101,7 +106,7 @@ export function AdFeedCard({ ad, session, className }: AdFeedCardProps) {
         </div>
         <button
           type="button"
-          onClick={() => setMenuOpen(true)}
+          onClick={() => { setMenuLoaded(true); setMenuOpen(true); }}
           className="inline-flex h-6 w-[38px] shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
           aria-label={t('adsMenuTitle')}
           title={t('adsMenuTitle')}
@@ -160,7 +165,11 @@ export function AdFeedCard({ ad, session, className }: AdFeedCardProps) {
         </div>
       </Link>
 
-      <AdMenu choice={ad} viewerId={viewerId} open={menuOpen} onClose={() => setMenuOpen(false)} />
+      {menuLoaded && (
+        <Suspense fallback={null}>
+          <AdMenu choice={ad} viewerId={viewerId} open={menuOpen} onClose={() => setMenuOpen(false)} />
+        </Suspense>
+      )}
     </motion.div>
   );
 }

@@ -126,6 +126,10 @@ export function parseAdUnit(value: unknown, preview: boolean): AdUnit | null {
   if (!billingEvent || !bidCents) return null;
 
   const targeting = isObject(value.targeting) ? value.targeting : {};
+  const stats = isObject(value.stats) ? value.stats : {};
+  const pacing = typeof value.pacing === 'number' && Number.isFinite(value.pacing)
+    ? Math.min(1, Math.max(0, value.pacing))
+    : null;
   return {
     id,
     adSetId,
@@ -150,6 +154,12 @@ export function parseAdUnit(value: unknown, preview: boolean): AdUnit | null {
     },
     highRisk: value.high_risk === true,
     preview: preview && value.preview === true,
+    stats: {
+      impressions: int(stats.impressions, 0, Number.MAX_SAFE_INTEGER) ?? 0,
+      clicks: int(stats.clicks, 0, Number.MAX_SAFE_INTEGER) ?? 0,
+    },
+    pacing,
+    openReports: int(value.open_reports, 0, 1_000_000) ?? 0,
   };
 }
 
