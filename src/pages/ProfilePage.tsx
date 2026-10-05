@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, Shield, MoreHorizontal, Copy, Check, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe, BarChart3, ChevronRight } from 'lucide-react';
+import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, Shield, MoreHorizontal, Copy, Check, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe, BarChart3, ChevronRight, FileText } from 'lucide-react';
 import { UiSectionLabel, UiEmptyState } from '../components/ui/Surface';
 import { ContactProfileHeader, ContactProfileAction } from '../components/ContactProfileHeader';
 import { Avatar } from '../components/Avatar';
@@ -618,6 +618,23 @@ export function ProfilePage() {
     enabled: isOwnProfile && !!effectiveId,
   });
   const userBookings = Array.isArray(rawUserBookings) ? rawUserBookings : [];
+
+  // "My CV": the id of this member's Professional Profile, only when they made it public
+  // (talent_profile_public_cv). Anything else — private, recruiters only, none — hides the button.
+  const { data: publicCvId } = useQuery({
+    ...publicContentQueryOptions(),
+    queryKey: ['talent-public-cv', effectiveId],
+    queryFn: async () => {
+      if (!effectiveId) return null;
+      const { data, error } = await supabase.rpc('talent_profile_public_cv', { p_user_id: effectiveId });
+      if (error) return null;
+      return typeof data === 'string' ? data : null;
+    },
+    enabled: !!effectiveId,
+  });
+  const cvAction = publicCvId ? (
+    <ContactProfileAction icon={<FileText />} label={t('tpMyCv')} onClick={() => navigate(`/jobs/profile/${publicCvId}`)} />
+  ) : null;
 
   const { data: userJoinedGroups } = useQuery({
     // Not migrated to queryKeys.profiles.joinedGroups: that factory function
@@ -1323,9 +1340,11 @@ export function ProfilePage() {
               )}
               actions={isOwnProfile ? <>
                 <ContactProfileAction icon={<Edit3 />} label={t('editProfile') || 'Editar perfil'} onClick={() => navigate('/profile/edit')} />
+                {cvAction}
                 <ContactProfileAction icon={<Share2 />} label={t('share') || 'Partilhar'} onClick={() => setShowProfileShare(true)} />
               </> : <>
                 <ContactProfileAction icon={<MessageCircle />} label={t('message') || 'Mensagem'} onClick={() => openMessages(navigate, `/messages?type=user&id=${profile.id}`)} />
+                {cvAction}
                 <ContactProfileAction icon={<Share2 />} label={t('share') || 'Partilhar'} onClick={() => setShowProfileShare(true)} />
               </>}
             >

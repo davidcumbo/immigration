@@ -4283,6 +4283,7 @@ const fr: Record<string, string> = {
   "tpAccent_graphite": "Graphite",
   "tpAccent_navy": "Marine",
   "tpAccent_teal": "Bleu canard",
+  "tpMyCv": "Mon CV",
   "tpTemplateHint": "{n} styles. Tous utilisent vos informations ; choisissez-en un et voyez-le dans l'aperçu.",
   "tpRegion": "Région du style",
   "tpRegion_africa": "Afrique",
