@@ -100,7 +100,7 @@ export function BusinessHandoffPage() {
                 {t('adsHandoffSignedInAs')} <span className="font-bold text-foreground">{profile.full_name}</span>
               </p>
             ) : <div className="mb-6" />}
-            {error && <p role="alert" className="mb-4 rounded-lg border border-border px-3 py-2 text-sm">{error}</p>}
+            {error && <p role="alert" className="mb-4 rounded-lg border border-error px-3 py-2 text-sm font-semibold text-error">{error}</p>}
             <div className="flex flex-col gap-3">
               <button
                 type="button"

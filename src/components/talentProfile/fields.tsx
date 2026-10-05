@@ -32,8 +32,8 @@ export function Field({ label, hint, issue, children, id, className = '' }: {
       <label htmlFor={fieldId} className="text-[13px] font-semibold text-muted-foreground">{label}</label>
       {children(fieldId, describedBy)}
       {issue ? (
-        <p id={`${fieldId}-issue`} className="flex items-start gap-1.5 text-xs font-semibold text-foreground">
-          <CircleAlert size={14} className="mt-px shrink-0 text-[#1d9bf0]" aria-hidden="true" />{t(ISSUE_KEYS[issue.code])}
+        <p id={`${fieldId}-issue`} className="flex items-start gap-1.5 text-xs font-semibold text-error">
+          <CircleAlert size={14} className="mt-px shrink-0" aria-hidden="true" />{t(ISSUE_KEYS[issue.code])}
         </p>
       ) : hint ? <p id={`${fieldId}-hint`} className="text-xs text-muted-foreground">{hint}</p> : null}
     </div>

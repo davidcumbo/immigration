@@ -58,7 +58,7 @@ export function PauseToggle({ accountId, campaign, onChanged }: { accountId: str
         {pause ? <Pause className="h-3.5 w-3.5" aria-hidden="true" /> : <Play className="h-3.5 w-3.5" aria-hidden="true" />}
         {pause ? t('campaigns.pause') : t('campaigns.resume')}
       </button>
-      {error && <span role="alert" className="text-xs text-ads-text">{error}</span>}
+      {error && <span role="alert" className="text-xs font-semibold text-ads-danger">{error}</span>}
     </span>
   );
 }

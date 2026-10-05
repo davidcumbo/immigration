@@ -49,6 +49,11 @@
 
   --color-success: var(--theme-success);
   --color-danger: var(--theme-danger);
+  /* Error and warning MESSAGES (owner's rule, 2026-10-05: "esses avisos ou erros devem sempre ser
+     a vermelho"): text, icons and borders of validation errors, failed actions and warnings. Not
+     `--color-danger`, which means "destructive action" (account deletion, delete buttons) and stays
+     grey; never a button fill, accent or decoration. */
+  --color-error: var(--theme-error);
   --color-progress: var(--theme-progress);
   /* Sponsored feed cards only. Deliberately its own token rather than reusing
      `--color-danger`: danger already means "destructive action" here (see the account
@@ -111,6 +116,8 @@
 
   --theme-success: #1d9bf0;
   --theme-danger: #818384;
+  /* Error/warning messages only — 6.9:1 on the black canvas (AA for small text). */
+  --theme-error: #ff5a5f;
   --theme-progress: #1d9bf0;
   --theme-ad: #E0245E;
 }
@@ -139,6 +146,8 @@
 
   --theme-success: #1d9bf0;
   --theme-danger: #818384;
+  /* Error/warning messages only — 5.7:1 on white (AA for small text). */
+  --theme-error: #c81e1e;
   --theme-progress: #1d9bf0;
   --theme-ad: #E0245E;
 }

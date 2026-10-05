@@ -195,7 +195,7 @@ function PhotoPicker({ profile, patch, himmihAvatar }: SectionProps & { himmihAv
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} aria-hidden="true"
         onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
       <p className="text-xs text-muted-foreground">{t('tpPhotoHint')}</p>
-      {error && <p role="alert" className="text-xs font-semibold">{error}</p>}
+      {error && <p role="alert" className="text-xs font-semibold text-error">{error}</p>}
       {cropper}
     </fieldset>
   );

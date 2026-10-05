@@ -24,16 +24,25 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, removeTo
 const ToastItem: React.FC<{ toast: Toast; onRemove: () => void }> = ({ toast, onRemove }) => {
   const icons = {
     success: <CheckCircle2 className="text-accent" size={20} />,
-    error: <AlertCircle className="text-accent" size={20} />,
+    error: <AlertCircle className="text-error" size={20} />,
     info: <Info className="text-accent" size={20} />,
-    warning: <AlertTriangle className="text-foreground" size={20} />,
+    warning: <AlertTriangle className="text-error" size={20} />,
   };
 
+  // Errors and warnings are red (owner's rule, 2026-10-05). On the solid surface, not a tint:
+  // red text on a translucent red/blurred backdrop can drop below AA contrast.
   const bgColors = {
     success: 'bg-accent/10 border-accent/20',
-    error: 'bg-accent/10 border-accent/20',
+    error: 'bg-surface border-error',
     info: 'bg-blue-500/10 border-blue-500/20',
-    warning: 'bg-amber-500/10 border-amber-500/20',
+    warning: 'bg-surface border-error',
+  };
+
+  const textColors = {
+    success: 'font-medium text-foreground',
+    error: 'font-semibold text-error',
+    info: 'font-medium text-foreground',
+    warning: 'font-semibold text-error',
   };
 
   return (
@@ -48,7 +57,7 @@ const ToastItem: React.FC<{ toast: Toast; onRemove: () => void }> = ({ toast, on
       )}
     >
       <div className="flex-shrink-0">{icons[toast.type]}</div>
-      <p className="text-sm font-medium text-foreground flex-grow">{toast.message}</p>
+      <p className={cn('text-sm flex-grow', textColors[toast.type])}>{toast.message}</p>
       <button 
         onClick={onRemove}
         className="flex-shrink-0 p-1 hover:bg-foreground/10 rounded-full transition-colors text-foreground/50 hover:text-foreground"

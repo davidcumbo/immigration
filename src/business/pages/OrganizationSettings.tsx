@@ -138,7 +138,7 @@ function TaxIdCard({ org, onChanged }: { org: OrganizationDetail; onChanged(): v
           <button type="submit" form="biz-taxid" className="biz-btn-primary" disabled={busy || !taxId.trim()}>{busy ? t('common.saving') : t('common.save')}</button>
         </>}>
         <form id="biz-taxid" onSubmit={save} className="flex flex-col gap-4">
-          <Notice>{t('settings.changeTaxIdWarning')}</Notice>
+          <Notice tone="warning">{t('settings.changeTaxIdWarning')}</Notice>
           <Field label={t('form.country')} htmlFor="biz-tax-country" required>
             <select id="biz-tax-country" className="biz-select" value={country} onChange={(e) => setCountry(e.target.value)}>
               {countries.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}

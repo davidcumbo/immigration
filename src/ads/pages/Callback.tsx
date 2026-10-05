@@ -57,7 +57,7 @@ export function Callback() {
     <div className="ads-root flex flex-col items-center justify-center px-4">
       <div className="ads-card w-full max-w-md p-6 text-center">
         <div className="mb-6 flex justify-center"><AdsLogo /></div>
-        <p role="alert" className="text-ads-text">{error}</p>
+        <p role="alert" className="font-semibold text-ads-danger">{error}</p>
         <button type="button" className="ads-btn-primary mt-6" onClick={() => startAdsSignIn()}>{t('callback.signInAgain')}</button>
       </div>
     </div>

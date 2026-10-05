@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { useBusiness, useRpc } from '../BusinessContext';
 import { rpc } from '../api';
-import { Card, ErrorNote, Field, Notice, PageHeader, Spinner } from '../ui';
+import { Card, ErrorNote, Field, FieldError, Notice, PageHeader, Spinner } from '../ui';
 import { countryOptions } from '../format';
 import { useBusinessT } from '../i18n';
 import { EMPLOYMENT_TYPES, SALARY_PERIODS, WORKPLACES, type TalentJob } from './types';
@@ -111,9 +111,9 @@ export function JobEditor() {
           <div className="sm:col-span-2">
             <Field label={t('talent.field.description')} htmlFor="job-desc" hint={t('talent.field.descriptionHint')} required>
               <textarea id="job-desc" className="biz-textarea" rows={10} value={form.description} onChange={(e) => set('description', e.target.value)} maxLength={10000} required
-                aria-invalid={external || undefined} />
+                aria-invalid={external || undefined} aria-describedby={external ? 'job-desc-error' : undefined} />
             </Field>
-            {external && <p role="alert" className="mt-1 text-xs font-semibold text-biz-text">{t('talent.noExternalApply')}</p>}
+            {external && <FieldError id="job-desc-error">{t('talent.noExternalApply')}</FieldError>}
           </div>
         </div>
       </Card>
