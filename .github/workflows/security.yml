@@ -149,6 +149,36 @@ jobs:
           PGPASSWORD: postgres
         run: bash supabase/tests/run_ads_db_tests.sh
 
+  # Bookings integrity — who may confirm a booking, and one confirmed booking per service, day
+  # and hour — against a disposable Postgres holding `bookings` exactly as production had it,
+  # with the real migration applied on top. Needs no production credentials, so it runs on
+  # every push and PR, forks included.
+  bookings-database:
+    name: Bookings database suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Bookings integrity
+        env:
+          BOOKINGS_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/bookings_test
+          PGPASSWORD: postgres
+        run: bash supabase/tests/run_bookings_db_tests.sh
+
   # A skipped database job is fine on a fork PR and is NOT fine on main. Without this, a
   # missing or expired secret would turn every authorization suite into a silent no-op and
   # the job would still show green — which is precisely the failure mode this whole file

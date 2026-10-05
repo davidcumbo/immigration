@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Check, Calendar, Clock, CheckCircle2, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
@@ -6,6 +6,14 @@ import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { useBooking } from '../lib/BookingContext';
 import { useToast } from '../lib/ToastContext';
+import {
+  bookingDateString,
+  bookingErrorMessageKey,
+  bookingRefusal,
+  fetchTakenSlots,
+  serviceHours,
+  serviceOffersDate,
+} from '../lib/bookings';
 import { LoginRequiredModal } from './LoginRequiredModal';
 
 export const BookingModal: React.FC = () => {
@@ -23,6 +31,7 @@ export const BookingModal: React.FC = () => {
   const [unavailableSlots, setUnavailableSlots] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
+  const slotsRequest = useRef(0);
 
   const months = [
     'january', 'february', 'march', 'april', 'may', 'june',
@@ -79,21 +88,18 @@ export const BookingModal: React.FC = () => {
 
   const fetchUnavailableSlots = async () => {
     if (!selectedService || !bookingMonth || !bookingDay) return;
-    
-    const year = new Date().getFullYear();
-    const monthIndex = months.indexOf(bookingMonth);
-    const dateStr = `${year}-${(monthIndex + 1).toString().padStart(2, '0')}-${bookingDay.padStart(2, '0')}`;
+
+    const request = ++slotsRequest.current;
+    const dateStr = bookingDateString(new Date().getFullYear(), months.indexOf(bookingMonth), Number(bookingDay));
 
     try {
-      const { data, error } = await supabase
-        .from('bookings')
-        .select('booking_time')
-        .eq('service_id', selectedService.id)
-        .eq('booking_date', dateStr)
-        .eq('status', 'approved');
-
-      if (error) throw error;
-      setUnavailableSlots(data.map(b => b.booking_time));
+      // Other people's bookings are hidden by RLS, so the taken hours come from the database
+      // function that answers for everyone (hours only, never who booked).
+      const taken = await fetchTakenSlots(selectedService.id, dateStr);
+      // A slower answer for a day the person has already left must not replace this one.
+      if (request !== slotsRequest.current) return;
+      setUnavailableSlots(taken);
+      setBookingTime((current) => (taken.includes(current) ? '' : current));
     } catch (err) {
       console.error('Error fetching slots:', err);
     }
@@ -107,14 +113,11 @@ export const BookingModal: React.FC = () => {
     const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
     const availableDates: number[] = [];
 
-    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    const translatedDayNames = [t('sunday'), t('monday'), t('tuesday'), t('wednesday'), t('thursday'), t('friday'), t('saturday')];
-
     for (let i = 1; i <= daysInMonth; i++) {
       const date = new Date(year, monthIndex, i);
-      const dayName = dayNames[date.getDay()];
-      
-      if (selectedService.available_days.includes(dayName)) {
+
+      // Understands both ways a service's days are stored ('Monday' and 'mon').
+      if (serviceOffersDate(selectedService.available_days, date)) {
         // Also check if it's not in the past
         const today = new Date();
         today.setHours(0, 0, 0, 0);
@@ -138,10 +141,10 @@ export const BookingModal: React.FC = () => {
 
     try {
       setIsSubmitting(true);
-      const year = new Date().getFullYear();
-      const monthIndex = months.indexOf(bookingMonth);
-      const dateStr = `${year}-${(monthIndex + 1).toString().padStart(2, '0')}-${bookingDay.padStart(2, '0')}`;
+      const dateStr = bookingDateString(new Date().getFullYear(), months.indexOf(bookingMonth), Number(bookingDay));
 
+      // A request, never a confirmation: the database refuses any other status, an hour that
+      // is already taken, and a day or hour the service does not offer.
       const { error } = await supabase
         .from('bookings')
         .insert({
@@ -162,7 +165,12 @@ export const BookingModal: React.FC = () => {
       }, 3000);
     } catch (err) {
       console.error('Error creating booking:', err);
-      addToast(t('errorBooking'), 'error');
+      addToast(t(bookingErrorMessageKey(err, 'errorBooking')), 'error');
+      if (bookingRefusal(err) === 'slot_taken') {
+        // Someone was confirmed for this hour in the meantime: show it as taken.
+        setBookingTime('');
+        void fetchUnavailableSlots();
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -290,10 +298,7 @@ export const BookingModal: React.FC = () => {
                     className="w-full pl-10 pr-4 py-3 bg-surface-2 border border-border rounded-sm text-sm font-semibold outline-none focus:border-accent/50 transition-colors appearance-none disabled:opacity-50 text-foreground"
                   >
                     <option value="">{t('selectTime')}</option>
-                    {(selectedService?.available_hours && selectedService.available_hours.length > 0 
-                      ? selectedService.available_hours 
-                      : ['09:00', '10:00', '11:00', '14:00', '15:00', '16:00', '17:00']
-                    ).map(time => {
+                    {serviceHours(selectedService?.available_hours).map(time => {
                       const isUnavailable = unavailableSlots.includes(time);
                       return (
                         <option key={time} value={time} disabled={isUnavailable}>

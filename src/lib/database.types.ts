@@ -11913,6 +11913,10 @@ export type Database = {
         Args: { p_kind?: string; p_reason?: string; p_user_id: string }
         Returns: Json
       }
+      booking_taken_slots: {
+        Args: { p_date: string; p_service_id: string }
+        Returns: string[]
+      }
       cancel_my_registration: {
         Args: { p_registration_id: string }
         Returns: Json

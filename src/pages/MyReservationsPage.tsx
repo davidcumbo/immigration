@@ -8,6 +8,7 @@ import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { queryKeys } from '../lib/queryKeys';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
+import { bookingErrorMessageKey } from '../lib/bookings';
 import { cn } from '../lib/utils';
 import { motion } from 'motion/react';
 import { BookingCardSkeleton } from '../components/ui/Skeleton';
@@ -109,7 +110,7 @@ export function MyReservationsPage() {
     },
     onError: (err) => {
       console.error('Error updating status:', err);
-      addToast(t('errorUpdatingStatus'), 'error');
+      addToast(t(bookingErrorMessageKey(err, 'errorUpdatingStatus')), 'error');
     }
   });
 
