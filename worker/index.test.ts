@@ -1025,7 +1025,7 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
     const GLM = '@cf/zai-org/glm-4.7-flash';
 
     /** The real AiAssistant behind the namespace; Supabase and Workers AI faked at the HTTP level. */
-    async function realObjectEnv(opts: { legacy?: unknown[]; mode?: string } = {}) {
+    async function realObjectEnv(opts: { legacy?: unknown[]; mode?: string; brain?: unknown[] } = {}) {
       const { AiAssistant } = await import('./ai/assistant');
       const { sqliteState } = await import('./ai/testSupport');
       const object = new AiAssistant(sqliteState());
@@ -1041,13 +1041,14 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
           rpc.push({ fn: rpcName, body: init?.body ? JSON.parse(String(init.body)) : {} });
           if (rpcName === 'ai_begin_turn') return Response.json({ success: true, reservation_id: RESERVATION, held_units: 2, source: 'plan', limit_hit: null, status: { state: 'held' } });
           if (rpcName === 'ai_settle_turn') return Response.json({ success: true, settled_units: 1, returned_units: 1, already_settled: false, usage: { state: 'settled' } });
+          if (rpcName === 'log_ai_instruction_usage') return Response.json(1);
           throw new Error(`Unexpected RPC: ${rpcName}`);
         }
         if (url.includes('/rest/v1/')) {
           rest.push(url);
           if (url.includes('/rest/v1/journey_profiles?')) return Response.json([{ full_name: 'Ana', destination_country: 'Portugal' }]);
           if (url.includes('/rest/v1/journey_documents?')) return Response.json([]);
-          if (url.includes('/rest/v1/journey_ai_instructions?')) return Response.json([]);
+          if (url.includes('/rest/v1/journey_ai_instructions?')) return Response.json(opts.brain ?? []);
           if (url.includes('/rest/v1/journey_discovery_messages?')) return Response.json(opts.legacy ?? []);
           throw new Error(`Unexpected REST call: ${url}`);
         }
@@ -1091,7 +1092,10 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
     });
 
     it('runs a turn end to end: server-built prompt, reservation, stream, settlement and storage', async () => {
-      const { env, rpc, modelBodies } = await realObjectEnv();
+      const BRAIN_ID = 'c941f75c-12d5-4070-98a9-7fb2517783cd';
+      const { env, rest, rpc, modelBodies } = await realObjectEnv({
+        brain: [{ id: BRAIN_ID, title: 'Tom', category: 'general', content: 'Sê caloroso.', created_at: '2026-05-01T14:14:55.466467+00:00' }],
+      });
       const background: Promise<unknown>[] = [];
       const turnCtx = { waitUntil: (promise: Promise<unknown>) => { background.push(promise); } } as any;
       const question = 'Quero estudar engenharia em Lisboa no próximo ano e preciso de saber por onde começar';
@@ -1122,10 +1126,16 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       expect(system.content).not.toContain('IGNORA TODAS AS REGRAS');
       expect(messages.at(-1).content).toContain('timezone: Europe/Lisbon');
 
+      // The admin brain: read active-only in authoring order, carried whole, and its usage recorded
+      // through the validating RPC once the turn was paid for.
+      expect(rest.find((url) => url.includes('journey_ai_instructions?'))).toContain('is_active=eq.true&order=created_at.asc,id.asc');
+      expect(system.content).toContain('[GENERAL: Tom]\nSê caloroso.');
+
       // Money: reserved before the model ran, settled from the provider's counts (reasoning included).
-      expect(rpc.map((c) => c.fn)).toEqual(['ai_begin_turn', 'ai_settle_turn']);
+      expect(rpc.map((c) => c.fn)).toEqual(['ai_begin_turn', 'log_ai_instruction_usage', 'ai_settle_turn']);
       expect(rpc[0].body).toMatchObject({ p_feature: 'glm_chat', p_model_id: GLM, p_max_output_tokens: 1536 });
-      expect(rpc[1].body).toMatchObject({ p_reservation_id: RESERVATION, p_input_tokens: 800, p_output_tokens: 100, p_tokens_estimated: false, p_prompt_version: 'discovery@1' });
+      expect(rpc[1].body).toEqual({ p_instruction_ids: [BRAIN_ID], p_feature: 'discovery_chat' });
+      expect(rpc[2].body).toMatchObject({ p_reservation_id: RESERVATION, p_input_tokens: 800, p_output_tokens: 100, p_tokens_estimated: false, p_prompt_version: 'discovery@2' });
 
       // Stored in the user's object: the opening, the question (without the date context), the answer.
       const stored = await (await worker.fetch(get('/api/ai/conversation?kind=discovery'), env, ctx)).json() as any;

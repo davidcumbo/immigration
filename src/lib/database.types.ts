@@ -13112,6 +13112,10 @@ export type Database = {
           updated_at: string
         }[]
       }
+      log_ai_instruction_usage: {
+        Args: { p_feature: string; p_instruction_ids: string[] }
+        Returns: number
+      }
       mark_event_no_shows: { Args: never; Returns: undefined }
       mark_no_show: { Args: { p_registration_id: string }; Returns: Json }
       moderate_accommodation: {

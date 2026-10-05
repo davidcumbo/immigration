@@ -1,11 +1,11 @@
 import {
   DISCOVERY_PROMPT_VERSION,
   buildDiscoveryFastSystemPrompt,
-  formatBrainInstructions,
   getDiscoveryOpening,
   isDiscoveryCatalogRelevant,
   type DiscoveryCatalog,
 } from "../../src/lib/panfiloDiscovery";
+import { selectBrainInstructions, type BrainInstruction } from "../../src/lib/panfiloBrain";
 import {
   INTERVIEW_PROMPT_VERSION,
   buildInterviewDocumentPrompt,
@@ -59,8 +59,13 @@ import type {
 export const TURN_LOCK_TTL_MS = 120_000;
 export const TURN_MAX_OUTPUT_TOKENS = 1536;
 const VISION_MAX_OUTPUT_TOKENS = 4096;
-/** Enough to see the whole conversation: the one-time understanding check may be early on. */
+/** The newest messages a discovery turn reads; the model itself sees fewer (boundHistory). */
 const DISCOVERY_HISTORY_LIMIT = 200;
+/**
+ * And the first ones, when a long conversation pushed them out of that window: the one-time
+ * understanding check happens there, and without it Panfilo would start the check again.
+ */
+const DISCOVERY_HEAD_LIMIT = 20;
 const INTERVIEW_HISTORY_LIMIT = 20;
 /** The reservation over-estimates the prompt; the settlement estimate (when the provider sent no usage) does not. */
 const RESERVE_CHARS_PER_TOKEN = 3;
@@ -121,6 +126,11 @@ export interface PreparedTurn {
   call: () => Promise<TurnModelCall>;
   /** Stored with the user's message (e.g. the document a candidate handed over). */
   attachments?: unknown[];
+  /**
+   * Runs once the turn is paid for and the model is about to read the prompt — e.g. recording
+   * which brain instructions it carried, so a refused or failed turn is never counted.
+   */
+  onReserved?: () => void;
 }
 
 export interface TurnPlan {
@@ -130,9 +140,12 @@ export interface TurnPlan {
   /** The assistant's first message when the conversation has to be created. */
   opening: string;
   historyLimit: number;
+  /** Also read the conversation's first messages that fall outside `historyLimit` (see assistant.ts). */
+  headLimit?: number;
   /** The pre-v2 history for the one-time import; null when it could not be read completely. */
   loadLegacy: () => Promise<LegacyMessage[] | null>;
-  prepare: (history: TurnHistoryMessage[], message: string) => Promise<PreparedTurn | Response>;
+  /** `head`: the conversation's first messages that are not in `history` (usually none). */
+  prepare: (history: TurnHistoryMessage[], message: string, head: TurnHistoryMessage[]) => Promise<PreparedTurn | Response>;
 }
 
 export interface TurnDeps {
@@ -272,6 +285,7 @@ async function startInObject(deps: TurnDeps, plan: TurnPlan, turnId: string): Pr
         turnId,
         ttlMs: TURN_LOCK_TTL_MS,
         historyLimit: plan.historyLimit,
+        ...(plan.headLimit ? { headLimit: plan.headLimit } : {}),
         opening: plan.opening,
         legacy: true,
       },
@@ -334,7 +348,7 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
   // 2. The assistant's own prompt, reservation and model call.
   let prepared: PreparedTurn | Response;
   try {
-    prepared = await plan.prepare(start.history, message);
+    prepared = await plan.prepare(start.history, message, start.head ?? []);
   } catch {
     prepared = deps.error(503, MESSAGES.unavailable);
   }
@@ -350,6 +364,11 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
     return reservationError(reservation, deps);
   }
   const reservationId = reservation.reservationId;
+  try {
+    prepared.onReserved?.();
+  } catch {
+    // Bookkeeping only; it never stands between a paid turn and its answer.
+  }
 
   // The model.
   let call: TurnModelCall;
@@ -467,6 +486,24 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
   });
 }
 
+/**
+ * The brain instructions a prompt will carry (the same selection the prompt builders make), so
+ * the usage charts count what the model really read — and an over-budget brain is never silent.
+ */
+function brainForPrompt<T extends BrainInstruction>(brain: ReadonlyArray<T>, assistant: TurnAssistantId): T[] {
+  const selection = selectBrainInstructions(brain);
+  if (selection.omitted.length > 0) {
+    console.warn(JSON.stringify({
+      event: "ai_brain_over_budget",
+      assistant,
+      included: selection.included.length,
+      omitted: selection.omitted.length,
+      totalChars: selection.totalChars,
+    }));
+  }
+  return selection.included;
+}
+
 // ---------------------------------------------------------------------------------------
 // Text turns: the history trimmed to the chat budget, the date context on the last message.
 // ---------------------------------------------------------------------------------------
@@ -505,7 +542,8 @@ export interface DiscoveryPlanDeps extends TextModelDeps {
   loadState: () => Promise<DiscoveryState | null>;
   loadCatalog: () => Promise<DiscoveryCatalog | null>;
   loadLegacy: () => Promise<LegacyMessage[] | null>;
-  logBrainUsage: (brain: DiscoveryState["brain"]) => Promise<void>;
+  /** Records the instructions the prompt carried (feature "discovery_chat"). */
+  logBrainUsage: (included: ReadonlyArray<BrainInstruction>) => Promise<void>;
   waitUntil: (promise: Promise<unknown>) => void;
 }
 
@@ -517,22 +555,26 @@ export function discoveryPlan(input: { language: string; dateContext: string }, 
     kind: "discovery",
     opening: getDiscoveryOpening(input.language),
     historyLimit: DISCOVERY_HISTORY_LIMIT,
+    headLimit: DISCOVERY_HEAD_LIMIT,
     loadLegacy: d.loadLegacy,
-    prepare: async (history, message) => {
+    prepare: async (history, message, head) => {
       const state = await statePromise;
       if (!state) return d.error(503, MESSAGES.unavailable);
-      const conversation: TurnHistoryMessage[] = [...history, { role: "user", content: message }];
+      // The state lines (understanding check, catalog) read the opening too; the model gets the newest messages.
+      const conversation: TurnHistoryMessage[] = [...head, ...history, { role: "user", content: message }];
       const catalog = isDiscoveryCatalogRelevant(conversation, state.profile) ? await d.loadCatalog() : null;
+      const brain = brainForPrompt(state.brain, "discovery");
       const system = buildDiscoveryFastSystemPrompt({
         language: input.language,
         conversation,
         profile: state.profile,
         documents: state.documents,
         catalog,
-        brainInstructions: formatBrainInstructions(state.brain),
+        brain,
       });
-      d.waitUntil(d.logBrainUsage(state.brain));
-      return textTurn(d, { system, history, message, dateContext: input.dateContext, promptVersion: DISCOVERY_PROMPT_VERSION });
+      const turn = textTurn(d, { system, history, message, dateContext: input.dateContext, promptVersion: DISCOVERY_PROMPT_VERSION });
+      if (turn instanceof Response) return turn;
+      return { ...turn, onReserved: () => d.waitUntil(d.logBrainUsage(brain)) };
     },
   };
 }
@@ -544,6 +586,10 @@ export function discoveryPlan(input: { language: string; dateContext: string }, 
 export interface InterviewPlanDeps extends TextModelDeps {
   userId: string;
   loadProfile: () => Promise<Record<string, unknown> | null>;
+  loadBrain: () => Promise<BrainInstruction[] | null>;
+  /** Records the instructions the prompt carried (feature "interview_chat"). */
+  logBrainUsage: (included: ReadonlyArray<BrainInstruction>) => Promise<void>;
+  waitUntil: (promise: Promise<unknown>) => void;
   loadLegacy: () => Promise<LegacyMessage[] | null>;
   loadDocument: (documentId: string) => Promise<ReviewDocumentRow | null | "error">;
   readFile: (key: string) => Promise<Uint8Array | null | "too_large">;
@@ -556,6 +602,7 @@ export function interviewPlan(
   d: InterviewPlanDeps,
 ): TurnPlan {
   const profilePromise = d.loadProfile().catch(() => null);
+  const brainPromise = d.loadBrain().catch(() => null);
   return {
     assistant: "interview",
     kind: "interview",
@@ -563,11 +610,14 @@ export function interviewPlan(
     historyLimit: INTERVIEW_HISTORY_LIMIT,
     loadLegacy: d.loadLegacy,
     prepare: async (history, message) => {
-      const profile = await profilePromise;
-      if (!profile) return d.error(503, MESSAGES.unavailable);
-      const system = buildInterviewSystemPrompt(input.mode, input.role, input.language, profile);
+      const [profile, allBrain] = await Promise.all([profilePromise, brainPromise]);
+      if (!profile || !allBrain) return d.error(503, MESSAGES.unavailable);
+      const brain = brainForPrompt(allBrain, "interview");
+      const system = buildInterviewSystemPrompt(input.mode, input.role, input.language, profile, brain);
+      const onReserved = () => d.waitUntil(d.logBrainUsage(brain));
       if (!input.documentId) {
-        return textTurn(d, { system, history, message, dateContext: input.dateContext, promptVersion: INTERVIEW_PROMPT_VERSION, temperature: 0.5 });
+        const turn = textTurn(d, { system, history, message, dateContext: input.dateContext, promptVersion: INTERVIEW_PROMPT_VERSION, temperature: 0.5 });
+        return turn instanceof Response ? turn : { ...turn, onReserved };
       }
 
       // The candidate hands over a document: the server reads the file itself.
@@ -602,6 +652,7 @@ export function interviewPlan(
         },
         promptChars,
         attachments: [{ documentId: document.id, title: document.title }],
+        onReserved,
         call: async () => {
           const vision = await d.callVision({
             systemInstruction: { parts: [{ text: AI_SERVER_SAFETY_RULES }] },

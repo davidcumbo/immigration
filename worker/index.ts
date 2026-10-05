@@ -80,6 +80,7 @@ import {
   eraseLegacyConversations,
   loadDiscoveryCatalog,
   loadDiscoveryState,
+  loadBrain,
   loadInterviewProfile,
   loadLegacyDiscoveryMessages,
   loadLegacyInterviewMessages,
@@ -2826,6 +2827,9 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
       ...text,
       userId,
       loadProfile: () => loadInterviewProfile(token, userId, env),
+      loadBrain: () => loadBrain(token, env),
+      logBrainUsage: (included) => logBrainUsage(token, included, "interview_chat", env),
+      waitUntil: (promise) => ctx.waitUntil(promise),
       loadLegacy: legacyLoaderFor("interview", token, userId, env),
       loadDocument: (id) => loadReviewDocument(token, id, env),
       readFile: (key) => readJourneyFile(key, env),
@@ -2838,7 +2842,7 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
       loadState: () => loadDiscoveryState(token, userId, env),
       loadCatalog: () => loadDiscoveryCatalog(token, env),
       loadLegacy: legacyLoaderFor("discovery", token, userId, env),
-      logBrainUsage: (brain) => logBrainUsage(token, brain, "discovery_chat", env),
+      logBrainUsage: (included) => logBrainUsage(token, included, "discovery_chat", env),
       waitUntil: (promise) => ctx.waitUntil(promise),
     });
   }

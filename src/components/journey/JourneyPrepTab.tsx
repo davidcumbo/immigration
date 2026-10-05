@@ -34,6 +34,7 @@ import {
 import { getMyUsageStatus, type AiUsageStatus } from '../../lib/aiUsageClient';
 import { getSignedUrl } from '../../lib/storage';
 import { buildInterviewDocumentPrompt, buildInterviewSystemPrompt, getInterviewOpening, interviewTranscript } from '../../lib/panfiloInterview';
+import type { BrainFeature, BrainInstruction } from '../../lib/panfiloBrain';
 import {
   AssistantUnavailableError,
   deleteAssistantConversation,
@@ -154,6 +155,9 @@ interface JourneyPrepTabProps {
    *  the simulated officer when it asks to see one. Only entries with an
    *  uploaded image are pickable. */
   documents?: PickableDocument[];
+  /** The admin brain a prompt carries (and records for the usage charts) — the
+   *  journey page's selection, so the fallback path matches the server's. */
+  brainFor?: (feature: BrainFeature) => BrainInstruction[];
 }
 
 export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
@@ -166,7 +170,8 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   setActiveGuide,
   addToast,
   t,
-  documents = []
+  documents = [],
+  brainFor
 }) => {
   const { language } = useLanguage();
 
@@ -404,7 +409,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   // (generateAI) below, so both talk to the candidate as the exact same
   // officer persona instead of the vision call improvising a fresh one.
   const getSystemInstruction = (mode: 'interview' | 'doubts', role: ChatRole) =>
-    buildInterviewSystemPrompt(mode, role, language, profile);
+    buildInterviewSystemPrompt(mode, role, language, profile, brainFor?.('interview_chat') ?? []);
 
   const persistInterviewChat = async (
     nextMessages: ChatMessage[],

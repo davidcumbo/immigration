@@ -9,6 +9,8 @@
  * Pure on purpose: no React, no Supabase client, no DOM types — the Worker bundles this file.
  */
 
+import { formatBrainSection, selectBrainInstructions, type BrainInstruction } from './panfiloBrain';
+
 export type PanfiloLanguage = 'en' | 'pt' | 'fr' | 'es';
 
 const AI_LANGUAGE_NAMES: Record<PanfiloLanguage, string> = {
@@ -98,25 +100,6 @@ export function isDiscoveryUnderstandingConfirmed(conversation: ReadonlyArray<Di
     .some(message => message.role === 'user' && DISCOVERY_YES_ANSWERS.has(message.content.trim().toLowerCase()));
 }
 
-export interface BrainInstruction {
-  title: string;
-  category: string;
-  content: string;
-}
-
-// The admin-curated "brain" (journey_ai_instructions), as every Panfilo prompt embeds it.
-export function formatBrainInstructions(instructions: ReadonlyArray<BrainInstruction>): string {
-  if (!instructions || instructions.length === 0) return "";
-  return `
-    --- INSTRUÇÕES ADICIONAIS DO CÉREBRO (PANFILO.AI BRAIN) ---
-    Você deve obrigatoriamente respeitar as diretrizes e atualizações abaixo definidas pelo administrador:
-
-    ${instructions.map(inst => `[${inst.category.toUpperCase()}: ${inst.title}]
-    ${inst.content}`).join('\n\n')}
-    ---------------------------------------------------------
-    `;
-}
-
 export interface DiscoveryDocument {
   title: string;
   level: number;
@@ -157,12 +140,16 @@ export interface DiscoveryPromptInput {
   profile: object | null | undefined;
   documents: ReadonlyArray<DiscoveryDocument>;
   catalog: DiscoveryCatalog | null;
-  /** formatBrainInstructions() output ("" when there is no active instruction). */
-  brainInstructions: string;
+  /** The active brain instructions; the prompt carries them whole, in order, within the budget. */
+  brain: ReadonlyArray<BrainInstruction>;
 }
 
-/** Recorded with every v2 answer and metered turn. Bump it whenever the prompt text changes. */
-export const DISCOVERY_PROMPT_VERSION = 'discovery@1';
+/**
+ * Recorded with every v2 answer and metered turn. Bump it whenever the prompt text changes.
+ * @2: the admin brain is carried whole (it used to be cut at 1,200 characters, so most
+ * instructions never reached the chat) in its own section before the per-user state.
+ */
+export const DISCOVERY_PROMPT_VERSION = 'discovery@2';
 
 // Latency-optimized prompt for the live chat. The previous discovery rulebook was much
 // larger than the backend's 8k system-prompt limit, so the model paid a large prefill cost
@@ -201,7 +188,7 @@ export function buildDiscoveryFastSystemPrompt(input: DiscoveryPromptInput): str
     scholarships: catalog.scholarships.slice(0, 4),
     jobs: catalog.jobs.slice(0, 6),
   } : null;
-  const brainInstructions = input.brainInstructions.replace(/\s+/g, ' ').trim().slice(0, 1200);
+  const brainSection = formatBrainSection(selectBrainInstructions(input.brain).included);
 
   return `És Panfilo.ai, assistente oficial da HIMMIH para organizar uma jornada de emigração.
 
@@ -234,11 +221,10 @@ DOCUMENTOS E PLANO
 LINKS HIMMIH
 Grupo: [Nome](/chat-group/ID). Especialista: [Nome](/specialists/ID). Emprego: [Título](/jobs/ID).
 Secções: [Especialistas](/specialists), [Comunidade](/community-groups), [Empregos](/jobs), [Educação](/education), [Alojamento](/accommodations), [Reservas](/reservations), [Destinos](/countries).
-
+${brainSection ? `\n${brainSection}\n` : ''}
 ESTADO ATUAL (usa como contexto, não o repitas mecanicamente; conta as tuas respostas anteriores pelo histórico da conversa)
 Verificação inicial concluída: ${understandingConfirmed ? 'sim' : 'não'}.
 Perfil preenchido: ${JSON.stringify(currentProfileSnapshot)}.
 Documentos existentes: ${currentDocumentsSnapshot.length > 0 ? JSON.stringify(currentDocumentsSnapshot) : 'nenhum ainda'}.
-Catálogo interno disponível: ${compactCatalog ? JSON.stringify(compactCatalog) : 'ainda não é necessário nesta fase; usa apenas links gerais e não inventes itens'}.
-Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
+Catálogo interno disponível: ${compactCatalog ? JSON.stringify(compactCatalog) : 'ainda não é necessário nesta fase; usa apenas links gerais e não inventes itens'}.`;
 }

@@ -67,10 +67,10 @@ import { generateAI, streamChat, ChatMessage, AiLimitError, getAiLanguageName } 
 import {
   DISCOVERY_UPDATABLE_FIELDS,
   buildDiscoveryFastSystemPrompt,
-  formatBrainInstructions,
   getDiscoveryOpening as discoveryOpeningFor,
   isDiscoveryUnderstandingConfirmed,
 } from '../lib/panfiloDiscovery';
+import { formatBrainInstructions, selectBrainInstructions, type BrainFeature, type BrainInstruction } from '../lib/panfiloBrain';
 import { buildDocumentReviewPrompt } from '../lib/panfiloDocumentReview';
 import {
   AssistantUnavailableError,
@@ -1030,7 +1030,7 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
       profile,
       documents,
       catalog,
-      brainInstructions: getBrainInstructions('discovery_chat'),
+      brain: brainFor('discovery_chat'),
     });
 
   // Appends one message row to journey_discovery_messages — a durable, queryable record
@@ -1991,21 +1991,22 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
     }
   };
 
-  // `feature` names which AI call site is injecting the brain instructions (discovery_chat,
-  // document_analysis, document_generation, interview_prep, situation_analysis,
-  // auto_list_documents) — logged fire-and-forget for the admin usage-frequency chart.
-  // Never awaited: a logging failure must never block or slow down the actual AI call.
-  const getBrainInstructions = (feature: string) => {
-    if (!aiInstructions || aiInstructions.length === 0) return "";
-
-    supabase.from('journey_ai_instruction_usage').insert(
-      aiInstructions.map(inst => ({ instruction_id: inst.id, instruction_title: inst.title, ai_feature: feature }))
-    ).then(({ error }) => {
-      if (error) console.error('Error logging instruction usage:', error);
-    });
-
-    return formatBrainInstructions(aiInstructions);
+  // The brain instructions a prompt carries: whole, in the admin's order, within the budget
+  // (src/lib/panfiloBrain.ts — the same selection the Worker and the admin screen make).
+  // `feature` names the AI call site for the admin usage charts; only what the prompt really
+  // carries is recorded, fire-and-forget, so logging can never slow down the AI call.
+  const brainFor = (feature: BrainFeature): BrainInstruction[] => {
+    if (!aiInstructions || aiInstructions.length === 0) return [];
+    const included = selectBrainInstructions(aiInstructions as BrainInstruction[]).included;
+    const ids = included.map((inst) => inst.id).filter((id): id is string => !!id);
+    if (ids.length > 0) {
+      supabase.rpc('log_ai_instruction_usage', { p_instruction_ids: ids, p_feature: feature }).then(({ error }) => {
+        if (error) console.error('Error logging instruction usage:', error);
+      });
+    }
+    return included;
   };
+  const getBrainInstructions = (feature: BrainFeature) => formatBrainInstructions(brainFor(feature));
 
   const analyzeDocument = async (docId: string, imageUrl: string) => {
     if (!profile) return;
@@ -4919,6 +4920,7 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
               addToast={addToast}
               t={t}
               documents={documents}
+              brainFor={brainFor}
             />
           )}
 

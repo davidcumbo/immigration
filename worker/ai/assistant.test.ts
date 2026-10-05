@@ -320,6 +320,33 @@ describe('AiAssistant — turns (begin → finish | abort)', () => {
     expect((await (await begin(post, TURN_B)).json() as any).status).toBe('ok');
   });
 
+  it('reads back up to 200 messages, plus the opening a long conversation pushed out of them', async () => {
+    const chat = (length: number) => Array.from({ length }, (_, i) => ({ role: i % 2 === 0 ? 'assistant' : 'user', content: `m${i}` }));
+    const contents = (list: any[]) => list.map((m) => m.content);
+
+    // 230 messages: the newest 200, and the first 20 (the cap, whatever is asked for).
+    const long = setupWithPost();
+    await long.post('/conversation/import', { kind: 'discovery', messages: chat(230) });
+    const started = await (await begin(long.post, TURN_A, { headLimit: 500 })).json() as any;
+    expect(started.history).toHaveLength(200);
+    expect(started.history[0].content).toBe('m30');
+    expect(contents(started.head)).toEqual(contents(chat(20)));
+
+    // 205 messages: only the 5 the window misses — the head never repeats a message of it.
+    const edge = setupWithPost();
+    await edge.post('/conversation/import', { kind: 'discovery', messages: chat(205) });
+    const edgeStart = await (await begin(edge.post, TURN_A, { headLimit: 20 })).json() as any;
+    expect(contents(edgeStart.head)).toEqual(['m0', 'm1', 'm2', 'm3', 'm4']);
+    expect(edgeStart.history[0].content).toBe('m5');
+
+    // Nothing extra when it was not asked for, or when the whole conversation fits.
+    await edge.post('/turn/abort', { turnId: TURN_A });
+    expect((await (await begin(edge.post, TURN_B)).json() as any).head).toEqual([]);
+    const short = setupWithPost();
+    await short.post('/conversation/import', { kind: 'discovery', messages: chat(12) });
+    expect((await (await begin(short.post, TURN_A, { headLimit: 20 })).json() as any).head).toEqual([]);
+  });
+
   it('only accepts its turn operations as POST with a valid body', async () => {
     const { call, post } = setupWithPost();
     expect((await call('/turn/begin')).status).toBe(405);

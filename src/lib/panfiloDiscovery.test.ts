@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { parseDocumentReview } from './panfiloDocumentReview';
+import { BRAIN_MAX_CHARS } from './panfiloBrain';
+import {
+  buildDiscoveryFastSystemPrompt,
+  getAiLanguageName,
+  getDiscoveryOpening,
+  isDiscoveryCatalogRelevant,
+  isDiscoveryUnderstandingConfirmed,
+  isPanfiloLanguage,
+  type DiscoveryCatalog,
+} from './panfiloDiscovery';
 
 describe('parseDocumentReview', () => {
   it('accepts the documented JSON (also inside a code fence) and bounds it', () => {
@@ -15,16 +25,6 @@ describe('parseDocumentReview', () => {
     expect(parseDocumentReview(undefined)).toBeNull();
   });
 });
-import {
-  buildDiscoveryFastSystemPrompt,
-  formatBrainInstructions,
-  getAiLanguageName,
-  getDiscoveryOpening,
-  isDiscoveryCatalogRelevant,
-  isDiscoveryUnderstandingConfirmed,
-  isPanfiloLanguage,
-  type DiscoveryCatalog,
-} from './panfiloDiscovery';
 
 // The browser (/api/chat) and the Worker (/api/ai/turn) both build Panfilo's prompt with these
 // functions; when it moved here it was proven byte-identical to the page's inline version.
@@ -48,7 +48,7 @@ const build = (overrides: Partial<Parameters<typeof buildDiscoveryFastSystemProm
     profile: null,
     documents: [],
     catalog: null,
-    brainInstructions: '',
+    brain: [],
     ...overrides,
   });
 
@@ -91,14 +91,37 @@ describe('discovery prompt', () => {
     expect(build({ catalog: CATALOG })).toContain('Catálogo interno disponível: ainda não é necessário nesta fase');
   });
 
-  it('embeds at most 1,200 characters of the admin brain, whitespace collapsed', () => {
-    const brain = formatBrainInstructions([{ title: 'Longo', category: 'regra', content: 'x'.repeat(5_000) }]);
-    const line = build({ brainInstructions: brain }).split('\n').find((l) => l.startsWith('Instruções administrativas adicionais:'))!;
-    const embedded = line.slice('Instruções administrativas adicionais: '.length, -1);
-    expect(embedded.length).toBe(1_200);
-    expect(embedded.startsWith('--- INSTRUÇÕES ADICIONAIS DO CÉREBRO (PANFILO.AI BRAIN) ---')).toBe(true);
-    expect(build()).toContain('Instruções administrativas adicionais: nenhuma.');
-    expect(formatBrainInstructions([])).toBe('');
+  it('carries the admin brain whole, in the order it was written, between the rules and the user state', () => {
+    const long = 'Regra longa. '.repeat(600); // ~7,800 characters — far beyond the old 1,200 cut
+    const prompt = build({
+      brain: [
+        { id: 'b', title: 'Segunda', category: 'visa_rule', content: long, created_at: '2026-02-01T00:00:00Z' },
+        { id: 'a', title: 'Primeira', category: 'update', content: 'Lei nova em vigor.', created_at: '2026-01-01T00:00:00Z' },
+      ],
+    });
+    expect(prompt).toContain(long.trim());
+    expect(prompt.indexOf('[UPDATE: Primeira]\nLei nova em vigor.')).toBeLessThan(prompt.indexOf('[VISA_RULE: Segunda]'));
+    const section = prompt.indexOf('INSTRUÇÕES DO ADMINISTRADOR (Panfilo.ai Brain)');
+    expect(section).toBeGreaterThan(prompt.indexOf('LINKS HIMMIH'));
+    expect(section).toBeLessThan(prompt.indexOf('ESTADO ATUAL'));
+  });
+
+  it('leaves out an instruction that does not fit the budget whole, never a piece of it', () => {
+    const prompt = build({
+      brain: [
+        { id: 'a', title: 'Enorme', category: 'memory', content: 'z'.repeat(BRAIN_MAX_CHARS), created_at: '2026-01-01T00:00:00Z' },
+        { id: 'b', title: 'Curta', category: 'general', content: 'Sê breve.', created_at: '2026-01-02T00:00:00Z' },
+      ],
+    });
+    expect(prompt).not.toContain('Enorme');
+    expect(prompt).not.toContain('zzzz');
+    expect(prompt).toContain('[GENERAL: Curta]\nSê breve.');
+  });
+
+  it('has no brain section at all when the brain is empty', () => {
+    const prompt = build();
+    expect(prompt).not.toContain('INSTRUÇÕES DO ADMINISTRADOR');
+    expect(prompt).toContain('[Destinos](/countries).\n\nESTADO ATUAL');
   });
 
   it('answers in the account language, falling back to English and Portuguese like the page', () => {

@@ -14,7 +14,9 @@ export const AI_LIMITS = Object.freeze({
   /** How long a turn may hold the per-user lock before it is considered abandoned. */
   turnLockMaxMs: 5 * 60_000,
   /** Messages a turn reads back as context; the Worker trims further to the model budget. */
-  turnHistoryMax: 50,
+  turnHistoryMax: 200,
+  /** A conversation's first messages a turn may also read when they fall outside that window. */
+  turnHeadMax: 20,
   /** Legacy messages copied into a conversation the first time v2 opens it. */
   importMessagesMax: 300,
   /** A request body the Worker builds for the object (never a client body passed through). */

@@ -1,10 +1,36 @@
 import {
   DISCOVERY_UPDATABLE_FIELDS,
-  type BrainInstruction,
   type DiscoveryCatalog,
   type DiscoveryDocument,
 } from "../../src/lib/panfiloDiscovery";
-import { callUserSelect, callUserWrite, type SupabaseRpcEnv } from "../supabaseRpc";
+import type { BrainFeature, BrainInstruction } from "../../src/lib/panfiloBrain";
+import { callUserRpc, callUserSelect, callUserWrite, type SupabaseRpcEnv } from "../supabaseRpc";
+
+/**
+ * The active brain, in the order every reader uses (the admin's authoring order). Selection
+ * against the budget happens where the prompt is built (src/lib/panfiloBrain.ts).
+ */
+const BRAIN_QUERY = "journey_ai_instructions?select=id,title,category,content,created_at&is_active=eq.true&order=created_at.asc,id.asc";
+
+function toBrain(data: unknown): Array<BrainInstruction & { id: string }> {
+  return rows(data).map((row) => ({
+    id: String(row.id),
+    title: String(row.title ?? ""),
+    category: String(row.category ?? ""),
+    content: String(row.content ?? ""),
+    created_at: typeof row.created_at === "string" ? row.created_at : null,
+  }));
+}
+
+/** The active brain alone. Null on failure: a prompt must not silently lose the admin's rules. */
+export async function loadBrain(token: string, env: SupabaseRpcEnv): Promise<Array<BrainInstruction & { id: string }> | null> {
+  try {
+    const result = await callUserSelect(BRAIN_QUERY, token, env);
+    return result.ok ? toBrain(result.data) : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Everything the v2 discovery turn reads from Postgres, always AS THE USER (their JWT, so RLS
@@ -62,20 +88,13 @@ export async function loadDiscoveryState(token: string, userId: string, env: Sup
         token,
         env,
       ),
-      // Same filter and NO order, like the page: only the first 1,200 characters of the
-      // formatted brain reach the prompt, so the row order decides which rules Panfilo sees.
-      callUserSelect(`journey_ai_instructions?select=id,title,category,content&is_active=eq.true`, token, env),
+      callUserSelect(BRAIN_QUERY, token, env),
     ]);
     if (!profileRes.ok || !documentsRes.ok || !brainRes.ok) return null;
     return {
       profile: rows(profileRes.data)[0] ?? null,
       documents: rows(documentsRes.data).map(toDiscoveryDocument),
-      brain: rows(brainRes.data).map((row) => ({
-        id: String(row.id),
-        title: String(row.title ?? ""),
-        category: String(row.category ?? ""),
-        content: String(row.content ?? ""),
-      })),
+      brain: toBrain(brainRes.data),
     };
   } catch {
     return null;
@@ -212,7 +231,7 @@ export async function loadReviewContext(
         signal: AbortSignal.timeout(10_000),
       }),
       callUserSelect(`journey_profiles?select=origin_country,destination_country,visa_type&id=eq.${encodeURIComponent(userId)}&limit=1`, token, env),
-      callUserSelect(`journey_ai_instructions?select=id,title,category,content&is_active=eq.true`, token, env),
+      callUserSelect(BRAIN_QUERY, token, env),
     ]);
     if (!authRes.ok || !profileRes.ok || !brainRes.ok) return null;
     const auth = (await authRes.json().catch(() => null)) as { user_metadata?: { full_name?: unknown } } | null;
@@ -220,34 +239,28 @@ export async function loadReviewContext(
     return {
       userName: typeof fullName === "string" && fullName.trim() ? fullName : null,
       profile: rows(profileRes.data)[0] ?? null,
-      brain: rows(brainRes.data).map((row) => ({
-        id: String(row.id),
-        title: String(row.title ?? ""),
-        category: String(row.category ?? ""),
-        content: String(row.content ?? ""),
-      })),
+      brain: toBrain(brainRes.data),
     };
   } catch {
     return null;
   }
 }
 
-/** Feeds the admin's brain-usage chart, as the page did. Best effort: never fails a turn. */
+/**
+ * Feeds the admin's brain-usage charts with the instructions a prompt really carried, through
+ * log_ai_instruction_usage (which only records active instructions and known features).
+ * Best effort: never fails a turn.
+ */
 export async function logBrainUsage(
   token: string,
-  brain: ReadonlyArray<{ id: string; title: string }>,
-  feature: string,
+  included: ReadonlyArray<{ id?: string }>,
+  feature: BrainFeature,
   env: SupabaseRpcEnv,
 ): Promise<void> {
-  if (brain.length === 0) return;
+  const ids = included.map((inst) => inst.id).filter((id): id is string => typeof id === "string");
+  if (ids.length === 0) return;
   try {
-    const result = await callUserWrite(
-      "POST",
-      "journey_ai_instruction_usage",
-      brain.map((inst) => ({ instruction_id: inst.id, instruction_title: inst.title, ai_feature: feature })),
-      token,
-      env,
-    );
+    const result = await callUserRpc("log_ai_instruction_usage", { p_instruction_ids: ids, p_feature: feature }, token, env);
     if (!result.ok) console.error(JSON.stringify({ event: "ai_brain_usage_log_failed", status: result.status }));
   } catch {
     console.error(JSON.stringify({ event: "ai_brain_usage_log_failed", status: 0 }));

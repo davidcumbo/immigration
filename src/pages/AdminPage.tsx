@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { openSafeExternalUrl, safeExternalHref } from '../lib/safeUrl';
-import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Activity, Users2, Clapperboard, Compass } from 'lucide-react';
+import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Activity, Users2, Clapperboard, Compass, Brain, RefreshCw } from 'lucide-react';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Avatar } from '../components/Avatar';
@@ -53,6 +53,7 @@ import {
   type CreditPurchaseRequest,
 } from '../lib/creditsClient';
 import { reportReasonLabel } from '../lib/reportReasons';
+import { BRAIN_MAX_CHARS, brainInstructionChars, selectBrainInstructions, type BrainFeature, type BrainInstruction } from '../lib/panfiloBrain';
 import { Link, useSearchParams } from 'react-router-dom';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, 
@@ -62,6 +63,25 @@ import {
 function cn(...inputs: any[]) {
   return inputs.filter(Boolean).join(' ');
 }
+
+/** The Panfilo.ai brain's categories, as the instruction form offers them. */
+const BRAIN_CATEGORIES = [
+  { value: 'general', cardLabel: 'generalInstructions', label: 'generalInstructionBrain', Icon: FileText },
+  { value: 'visa_rule', cardLabel: 'visaRules', label: 'legalVisaRule', Icon: ShieldCheck },
+  { value: 'memory', cardLabel: 'recentMemories', label: 'memoryHistory', Icon: Clock },
+  { value: 'update', cardLabel: 'systemUpdate', label: 'systemUpdate', Icon: RefreshCw },
+] as const;
+
+/** Labels for the AI features that record brain usage (journey_ai_instruction_usage.ai_feature). */
+const BRAIN_FEATURE_LABELS: Record<string, string> = {
+  discovery_chat: 'brainFeatureDiscoveryChat',
+  interview_chat: 'brainFeatureInterviewChat',
+  document_analysis: 'brainFeatureDocumentAnalysis',
+  document_generation: 'brainFeatureDocumentGeneration',
+  interview_prep: 'brainFeatureInterviewPrep',
+  situation_analysis: 'brainFeatureSituationAnalysis',
+  auto_list_documents: 'brainFeatureAutoListDocuments',
+} satisfies Record<BrainFeature, string>;
 
 function CreateCoverAdModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
   const [loading, setLoading] = useState(false);
@@ -342,7 +362,7 @@ const WORKER_TAB_PERMISSION: Record<string, WorkerPermission> = {
 };
 
 export function AdminPage() {
-  const { t, translateValue } = useLanguage();
+  const { t, translateValue, language } = useLanguage();
   const { addToast } = useToast();
   const { worker, session } = useAuth();
   const queryClient = useQueryClient();
@@ -404,9 +424,18 @@ export function AdminPage() {
       counts.set(row.ai_feature, (counts.get(row.ai_feature) || 0) + 1);
     }
     return Array.from(counts.entries())
-      .map(([name, count]) => ({ name, count }))
+      .map(([feature, count]) => ({ name: BRAIN_FEATURE_LABELS[feature] ? t(BRAIN_FEATURE_LABELS[feature]) : feature, count }))
       .sort((a, b) => b.count - a.count);
-  }, [instructionUsage]);
+  }, [instructionUsage, t]);
+
+  // What Panfilo.ai really reads: the selection the Worker and the journey page make
+  // (src/lib/panfiloBrain.ts), so this screen never shows an instruction as used when it is not.
+  const brainSelection = useMemo(
+    () => selectBrainInstructions((aiInstructions as BrainInstruction[]).filter((inst: any) => inst.is_active === true)),
+    [aiInstructions],
+  );
+  const brainReadIds = useMemo(() => new Set(brainSelection.included.map((inst) => inst.id)), [brainSelection]);
+  const formatCount = (n: number) => n.toLocaleString(language);
 
   // How many times each reported user/page has been reported across ALL their
   // reports (post + message), so the admin can spot repeat offenders at a glance.
@@ -443,6 +472,29 @@ export function AdminPage() {
     is_active: true,
     metadata: {}
   });
+  // Before saving, what the text being edited does to the brain: its size, whether it fits,
+  // and which instructions Panfilo would stop reading because of it.
+  const instructionDraftEffect = useMemo(() => {
+    if (!showInstructionModal) return null;
+    const draft: BrainInstruction = {
+      id: selectedInstruction?.id,
+      title: aiInstructionForm.title,
+      category: aiInstructionForm.category,
+      content: aiInstructionForm.content,
+      // A new instruction is the newest, so it is read last and can never push another out.
+      created_at: selectedInstruction?.created_at ?? null,
+    };
+    const others = (aiInstructions as BrainInstruction[]).filter(
+      (inst: any) => inst.is_active === true && inst.id !== selectedInstruction?.id,
+    );
+    const after = selectBrainInstructions(aiInstructionForm.is_active ? [...others, draft] : others);
+    return {
+      chars: brainInstructionChars(draft),
+      usedChars: after.usedChars,
+      fits: !aiInstructionForm.is_active || after.included.includes(draft),
+      pushedOut: after.omitted.filter((inst) => inst !== draft && brainReadIds.has(inst.id)),
+    };
+  }, [showInstructionModal, selectedInstruction, aiInstructionForm, aiInstructions, brainReadIds]);
   const [analyticsData, setAnalyticsData] = useState<any>(() => cachedAdminPage?.analyticsData || null);
   const [showCreatePublicityModal, setShowCreatePublicityModal] = useState(false);
 
@@ -3363,34 +3415,75 @@ export function AdminPage() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="bg-background border border-border rounded-sm p-6">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="p-2 bg-accent/10 rounded-sm text-accent border border-accent/20">
-                      <FileText size={18} />
+              {/* Brain capacity: what Panfilo.ai reads in every prompt, and what it cannot. */}
+              <div className="bg-background border border-border rounded-sm p-6">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="p-2 bg-accent/10 rounded-sm text-accent border border-accent/20 shrink-0">
+                      <Brain size={18} />
                     </div>
-                    <h3 className="font-semibold text-xs text-muted-foreground">{t('generalInstructions')}</h3>
-                  </div>
-                  <p className="text-2xl font-semibold text-foreground">{aiInstructions.filter(i => i.category === 'general').length}</p>
-                </div>
-                <div className="bg-background border border-border rounded-sm p-6">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="p-2 bg-accent/10 rounded-sm text-accent border border-accent/20">
-                      <ShieldCheck size={18} />
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-semibold text-foreground">{t('brainCapacityTitle')}</h3>
+                      <p className="text-xs text-muted-foreground mt-1">{t('brainCapacityDesc')}</p>
                     </div>
-                    <h3 className="font-semibold text-xs text-muted-foreground">{t('visaRules')}</h3>
                   </div>
-                  <p className="text-2xl font-semibold text-foreground">{aiInstructions.filter(i => i.category === 'visa_rule').length}</p>
+                  <p className="text-xs font-bold text-foreground tabular-nums shrink-0">
+                    {t('brainCharsOfMax').replace('{used}', formatCount(brainSelection.usedChars)).replace('{max}', formatCount(BRAIN_MAX_CHARS))}
+                  </p>
                 </div>
-                <div className="bg-background border border-border rounded-sm p-6">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="p-2 bg-amber-500/10 rounded-sm text-amber-500 border border-amber-500/20">
-                      <Clock size={18} />
+                <div
+                  className="mt-4 h-2 rounded-full bg-surface-2 overflow-hidden"
+                  role="progressbar"
+                  aria-label={t('brainCapacityTitle')}
+                  aria-valuemin={0}
+                  aria-valuemax={BRAIN_MAX_CHARS}
+                  aria-valuenow={brainSelection.usedChars}
+                >
+                  <div className="h-full bg-accent rounded-full" style={{ width: `${Math.min(100, (brainSelection.usedChars / BRAIN_MAX_CHARS) * 100)}%` }} />
+                </div>
+                <p className="text-xs font-semibold text-muted-foreground mt-3">
+                  {t('brainCapacitySummary')
+                    .replace('{read}', String(brainSelection.included.length))
+                    .replace('{active}', String(brainSelection.included.length + brainSelection.omitted.length))
+                    .replace('{percent}', String(Math.round((brainSelection.usedChars / BRAIN_MAX_CHARS) * 100)))}
+                </p>
+                {brainSelection.omitted.length > 0 && (
+                  <div className="mt-4 p-4 rounded-sm border border-accent/30 bg-accent/5 flex items-start gap-3">
+                    <AlertTriangle size={16} className="text-accent shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-foreground">{t('brainOmittedTitle').replace('{n}', String(brainSelection.omitted.length))}</p>
+                      <ul className="mt-2 space-y-1">
+                        {brainSelection.omitted.map((inst) => (
+                          <li key={inst.id} className="text-xs text-foreground break-words">
+                            {inst.title.trim()} <span className="text-muted-foreground">· {t('brainCharsCount').replace('{n}', formatCount(brainInstructionChars(inst)))}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="text-xs text-muted-foreground mt-2">{t('brainOmittedHint')}</p>
                     </div>
-                    <h3 className="font-semibold text-xs text-muted-foreground">{t('recentMemories')}</h3>
                   </div>
-                  <p className="text-2xl font-semibold text-foreground">{aiInstructions.filter(i => i.category === 'memory').length}</p>
-                </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
+                {BRAIN_CATEGORIES.map(({ value, cardLabel, Icon }) => {
+                  const inCategory = aiInstructions.filter((inst) => inst.category === value);
+                  const active = inCategory.filter((inst) => inst.is_active === true).length;
+                  return (
+                    <div key={value} className="bg-background border border-border rounded-sm p-4 md:p-6 min-w-0">
+                      <div className="flex items-center gap-3 mb-4">
+                        <div className="p-2 bg-accent/10 rounded-sm text-accent border border-accent/20 shrink-0">
+                          <Icon size={18} />
+                        </div>
+                        <h3 className="font-semibold text-xs text-muted-foreground min-w-0">{t(cardLabel)}</h3>
+                      </div>
+                      <p className="text-2xl font-semibold text-foreground">{active}</p>
+                      {inCategory.length > active && (
+                        <p className="text-xs text-muted-foreground mt-1">{t('brainInactiveCount').replace('{n}', String(inCategory.length - active))}</p>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-8">
@@ -3444,8 +3537,8 @@ export function AdminPage() {
                 </div>
               </div>
 
-              <div className="bg-background border border-border rounded-sm overflow-hidden mt-8">
-                <table className="w-full text-left border-collapse">
+              <div className="bg-background border border-border rounded-sm overflow-x-auto mt-8">
+                <table className="w-full min-w-[640px] text-left border-collapse">
                   <thead>
                     <tr className="bg-surface/60 border-b border-border">
                       <th className="px-6 py-4 text-xs font-semibold text-muted-foreground">{t('titleColumn')}</th>
@@ -3456,31 +3549,35 @@ export function AdminPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {aiInstructions.map((inst) => (
+                    {aiInstructions.map((inst) => {
+                      const category = BRAIN_CATEGORIES.find((c) => c.value === inst.category);
+                      return (
                       <tr key={inst.id} className="border-b border-border/40 hover:bg-white/[0.01] transition-colors">
                         <td className="px-6 py-4">
                           <div className="font-bold text-xs text-foreground">{inst.title}</div>
                           <div className="text-sm text-muted-foreground mt-1 line-clamp-1">{inst.content}</div>
+                          <div className="text-xs text-muted-foreground/70 mt-1 tabular-nums">{t('brainCharsCount').replace('{n}', formatCount(brainInstructionChars(inst)))}</div>
                         </td>
                         <td className="px-6 py-4">
                           <span className={cn(
                             "px-2 py-0.5 rounded-sm text-xs font-semibold border",
-                            inst.category === 'general' ? "bg-accent/10 text-accent border-accent/20" :
-                            inst.category === 'visa_rule' ? "bg-accent/10 text-accent border-accent/20" :
-                            inst.category === 'memory' ? "bg-amber-500/10 text-amber-500 border-amber-500/20" :
-                            "bg-surface-2 border-border text-muted-foreground"
+                            category ? "bg-accent/10 text-accent border-accent/20" : "bg-surface-2 border-border text-muted-foreground"
                           )}>
-                            {inst.category}
+                            {category ? t(category.label) : inst.category}
                           </span>
                         </td>
                         <td className="px-6 py-4">
-                          {inst.is_active ? (
+                          {inst.is_active !== true ? (
+                            <span className="flex items-center gap-1.5 text-xs text-muted-foreground font-bold">
+                              <Clock size={14} className="shrink-0" /> {t('inactiveStatus')}
+                            </span>
+                          ) : brainReadIds.has(inst.id) ? (
                             <span className="flex items-center gap-1.5 text-xs text-accent font-bold">
-                              <CheckCircle2 size={14} /> {t('activeStatus')}
+                              <CheckCircle2 size={14} className="shrink-0" /> {t('brainReadByPanfilo')}
                             </span>
                           ) : (
-                            <span className="flex items-center gap-1.5 text-xs text-muted-foreground font-bold">
-                              <Clock size={14} /> {t('inactiveStatus')}
+                            <span className="flex items-center gap-1.5 text-xs text-foreground font-bold">
+                              <AlertTriangle size={14} className="shrink-0 text-accent" /> {t('brainOutsideLimit')}
                             </span>
                           )}
                         </td>
@@ -3505,7 +3602,7 @@ export function AdminPage() {
                             >
                               <Eye size={14} />
                             </button>
-                            <button 
+                            <button
                               onClick={() => handleDeleteAiInstruction(inst.id)}
                               className="p-2 bg-surface hover:bg-accent/10 text-accent border border-border hover:border-accent/20 rounded-sm transition-all"
                             >
@@ -3514,7 +3611,8 @@ export function AdminPage() {
                           </div>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                     {aiInstructions.length === 0 && (
                       <tr>
                         <td colSpan={5} className="px-6 py-12 text-center text-muted-foreground text-xs">
@@ -3541,8 +3639,8 @@ export function AdminPage() {
                           <X size={20} />
                         </button>
                       </div>
-                      <form onSubmit={handleSaveAiInstruction} className="p-6 space-y-4">
-                        <div className="grid grid-cols-2 gap-4">
+                      <form onSubmit={handleSaveAiInstruction} className="p-6 space-y-4 max-h-[calc(100dvh-12rem)] overflow-y-auto">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div className="space-y-2">
                             <label className="text-xs font-semibold text-muted-foreground">{t('identifierTitle')}</label>
                             <input 
@@ -3562,10 +3660,9 @@ export function AdminPage() {
                               onChange={(e) => setAiInstructionForm({...aiInstructionForm, category: e.target.value})}
                               className="w-full px-4 py-2 bg-surface border border-border rounded-sm text-sm text-foreground focus:ring-1 focus:ring-accent/50 outline-none transition-all font-bold"
                             >
-                              <option value="general">{t('generalInstructionBrain')}</option>
-                              <option value="visa_rule">{t('legalVisaRule')}</option>
-                              <option value="memory">{t('memoryHistory')}</option>
-                              <option value="update">{t('systemUpdate')}</option>
+                              {BRAIN_CATEGORIES.map(({ value, label }) => (
+                                <option key={value} value={value}>{t(label)}</option>
+                              ))}
                             </select>
                           </div>
                         </div>
@@ -3579,6 +3676,29 @@ export function AdminPage() {
                             className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-sm text-foreground focus:ring-1 focus:ring-accent/50 outline-none min-h-[200px] resize-none transition-all"
                             placeholder={t('describePanfiloKnowledge')}
                           />
+                          {instructionDraftEffect && (
+                            <p className="text-xs font-semibold text-muted-foreground tabular-nums" aria-live="polite">
+                              {t('brainDraftSize')
+                                .replace('{chars}', formatCount(instructionDraftEffect.chars))
+                                .replace('{used}', formatCount(instructionDraftEffect.usedChars))
+                                .replace('{max}', formatCount(BRAIN_MAX_CHARS))}
+                            </p>
+                          )}
+                          {instructionDraftEffect && (!instructionDraftEffect.fits || instructionDraftEffect.pushedOut.length > 0) && (
+                            <div className="p-3 rounded-sm border border-accent/30 bg-accent/5 flex items-start gap-2" role="status">
+                              <AlertTriangle size={14} className="text-accent shrink-0 mt-0.5" />
+                              <div className="space-y-1 min-w-0">
+                                {!instructionDraftEffect.fits && (
+                                  <p className="text-xs text-foreground">{t('brainDraftDoesNotFit')}</p>
+                                )}
+                                {instructionDraftEffect.pushedOut.length > 0 && (
+                                  <p className="text-xs text-foreground break-words">
+                                    {t('brainDraftPushesOut').replace('{titles}', instructionDraftEffect.pushedOut.map((inst) => inst.title.trim()).join(', '))}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-3 py-2">

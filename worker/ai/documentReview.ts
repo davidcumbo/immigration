@@ -1,5 +1,5 @@
 import { normalizeUserText } from "../../src/lib/textSecurity";
-import { formatBrainInstructions } from "../../src/lib/panfiloDiscovery";
+import { formatBrainInstructions, selectBrainInstructions } from "../../src/lib/panfiloBrain";
 import {
   DOCUMENT_REVIEW_PROMPT_VERSION,
   buildDocumentReviewPrompt,
@@ -47,7 +47,7 @@ export interface ReviewDocumentRow {
 export interface ReviewContext {
   userName: string | null;
   profile: { origin_country?: unknown; destination_country?: unknown; visa_type?: unknown } | null;
-  brain: Array<{ id: string; title: string; category: string; content: string }>;
+  brain: Array<{ id: string; title: string; category: string; content: string; created_at?: string | null }>;
 }
 
 export interface VisionCall {
@@ -155,9 +155,14 @@ export async function runDocumentReview(input: ReviewInput, deps: ReviewDeps): P
   if (!mimeType) return deps.error(415, MESSAGES.unsupported);
   const fileSha256 = await sha256Hex(file);
 
+  const brainSelection = selectBrainInstructions(context.brain);
+  if (brainSelection.omitted.length > 0) {
+    console.warn(JSON.stringify({ event: "ai_brain_over_budget", assistant: "document_review", omitted: brainSelection.omitted.length }));
+  }
+  const brain = brainSelection.included;
   const prompt = buildDocumentReviewPrompt({
     language: input.language,
-    brainInstructions: formatBrainInstructions(context.brain),
+    brainInstructions: formatBrainInstructions(brain),
     userName: context.userName || deps.fallbackUserName(input.language),
     originCountry: context.profile?.origin_country ?? undefined,
     destinationCountry: context.profile?.destination_country ?? undefined,
@@ -172,7 +177,7 @@ export async function runDocumentReview(input: ReviewInput, deps: ReviewDeps): P
     maxOutputTokens: REVIEW_MAX_OUTPUT_TOKENS,
   });
   if (!reservation.ok) return reservationError(reservation, deps);
-  void deps.logBrainUsage(context.brain).catch(() => {});
+  void deps.logBrainUsage(brain).catch(() => {});
 
   let call: VisionCall;
   try {

@@ -122,13 +122,25 @@ export interface TurnHistoryMessage {
 export type TurnStartResult =
   | { status: "needs_import" }
   | { status: "busy"; retryAfterMs: number }
-  | { status: "ok"; conversationId: string; created: boolean; history: TurnHistoryMessage[] };
+  | {
+      status: "ok";
+      conversationId: string;
+      created: boolean;
+      history: TurnHistoryMessage[];
+      /** The conversation's first messages that are not in `history` (empty when it all fits). */
+      head?: TurnHistoryMessage[];
+    };
 
 export interface TurnStartInput {
   kind: string;
   turnId: string;
   ttlMs?: number;
   historyLimit?: unknown;
+  /**
+   * Also read up to this many of the conversation's first messages when they fall outside the
+   * newest `historyLimit` — where state the rest relies on lives (discovery's one-time check).
+   */
+  headLimit?: unknown;
   /** Stored as the assistant's first message when the conversation has to be created. */
   opening?: string | null;
   /** The kind has pre-v2 history in Postgres that must be copied in before the first turn. */
@@ -256,6 +268,7 @@ export class AiAssistant implements DurableObject {
           turnId: body.turnId,
           ttlMs: typeof body.ttlMs === "number" ? body.ttlMs : undefined,
           historyLimit: body.historyLimit,
+          headLimit: body.headLimit,
           opening: typeof body.opening === "string" ? body.opening : null,
           legacy: body.legacy === true,
         });
@@ -526,7 +539,8 @@ export class AiAssistant implements DurableObject {
 
   /**
    * Starts a turn: takes the lock, finds (or creates, with `opening` as its first message) the
-   * conversation of `kind`, and returns its newest messages as context. Nothing of the turn
+   * conversation of `kind`, and returns its newest messages as context (plus, on request, its
+   * first messages when a long conversation pushed them out of that window). Nothing of the turn
    * itself is written here — finishTurn stores the question and the answer together, so a
    * failed turn leaves no trace and a retry never duplicates the question.
    */
@@ -545,17 +559,34 @@ export class AiAssistant implements DurableObject {
       if (input.opening) this.appendMessage(conversationId, { role: "assistant", content: input.opening });
     }
 
+    const toTurnMessage = (row: Row): TurnHistoryMessage => ({
+      role: row.role === "assistant" ? "assistant" : "user",
+      content: String(row.content ?? ""),
+    });
     const limit = clampPageSize(input.historyLimit, AI_LIMITS.turnHistoryMax, 20);
     const history = this.sql(
       `SELECT role, content FROM messages WHERE conversation_id = ?
         ORDER BY created_at DESC, rowid DESC
         LIMIT ?`,
       conversationId, limit,
-    ).reverse().map((row): TurnHistoryMessage => ({
-      role: row.role === "assistant" ? "assistant" : "user",
-      content: String(row.content ?? ""),
-    }));
-    return { status: "ok", conversationId, created, history };
+    ).reverse().map(toTurnMessage);
+
+    // Same order as above, so the head ends exactly where the window starts — never overlapping.
+    let head: TurnHistoryMessage[] = [];
+    const headLimit = typeof input.headLimit === "number" && input.headLimit >= 1 ? clampPageSize(input.headLimit, AI_LIMITS.turnHeadMax, 0) : 0;
+    if (headLimit > 0 && history.length === limit) {
+      const total = Number(this.sql(`SELECT COUNT(*) AS n FROM messages WHERE conversation_id = ?`, conversationId)[0]?.n ?? 0);
+      const beyond = total - limit;
+      if (beyond > 0) {
+        head = this.sql(
+          `SELECT role, content FROM messages WHERE conversation_id = ?
+            ORDER BY created_at ASC, rowid ASC
+            LIMIT ?`,
+          conversationId, Math.min(headLimit, beyond),
+        ).map(toTurnMessage);
+      }
+    }
+    return { status: "ok", conversationId, created, history, head };
   }
 
   /**

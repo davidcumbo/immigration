@@ -1,4 +1,5 @@
 import { getAiLanguageName } from './panfiloDiscovery';
+import { formatBrainSection, selectBrainInstructions, type BrainInstruction } from './panfiloBrain';
 
 /**
  * Panfilo.ai's interview simulation — openings, the officer/specialist system prompts and the
@@ -7,7 +8,8 @@ import { getAiLanguageName } from './panfiloDiscovery';
  * the text byte-stable and bump INTERVIEW_PROMPT_VERSION whenever it changes.
  */
 
-export const INTERVIEW_PROMPT_VERSION = 'interview@1';
+/** @2: the v2 simulation carries the admin brain (it never did). */
+export const INTERVIEW_PROMPT_VERSION = 'interview@2';
 
 export type InterviewRole = 'emigration_agent' | 'embassy_agent' | 'asylum_agent';
 export type InterviewMode = 'interview' | 'doubts';
@@ -88,7 +90,28 @@ export interface InterviewProfile {
   budget_currency?: unknown;
 }
 
+/**
+ * The persona's system prompt, plus the admin brain when it is passed. Without a brain the text
+ * is exactly the one the simulation always had.
+ */
 export function buildInterviewSystemPrompt(
+  mode: InterviewMode,
+  role: InterviewRole,
+  language: string,
+  profile: InterviewProfile | null | undefined,
+  brain: ReadonlyArray<BrainInstruction> = [],
+): string {
+  const persona = interviewPersonaPrompt(mode, role, language, profile);
+  const section = formatBrainSection(
+    selectBrainInstructions(brain).included,
+    mode === 'interview'
+      ? 'Usa-as como conhecimento e regras de fundo desta simulação, sem nunca saíres da tua personagem de oficial.'
+      : 'Usa-as como conhecimento e regras de fundo nas tuas respostas.',
+  );
+  return section ? `${persona}\n\n${section}` : persona;
+}
+
+function interviewPersonaPrompt(
   mode: InterviewMode,
   role: InterviewRole,
   language: string,

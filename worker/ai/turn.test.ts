@@ -154,7 +154,7 @@ describe('runAssistantTurn + discoveryPlan — a full turn', () => {
     expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 1536 }));
     expect((turn.usage.begin as any).mock.calls[0][0].estimatedInputTokens).toBeGreaterThan(100);
     expect(turn.usage.settle).toHaveBeenCalledWith({
-      reservationId: RESERVATION, inputTokens: 1200, outputTokens: 300, modelId: GLM, tokensEstimated: false, promptVersion: 'discovery@1',
+      reservationId: RESERVATION, inputTokens: 1200, outputTokens: 300, modelId: GLM, tokensEstimated: false, promptVersion: 'discovery@2',
     });
     expect(turn.usage.release).not.toHaveBeenCalled();
 
@@ -164,7 +164,8 @@ describe('runAssistantTurn + discoveryPlan — a full turn', () => {
     expect(system.content.startsWith(AI_SERVER_SAFETY_RULES)).toBe(true);
     // Keys follow DISCOVERY_UPDATABLE_FIELDS (purpose comes before destination_country), as on the page.
     expect(system.content).toContain('Perfil preenchido: {"full_name":"Ana","purpose":"Estudar","destination_country":"Portugal"}');
-    expect(system.content).toContain('[REGRA: Tom] Sê caloroso.');
+    expect(system.content).toContain('INSTRUÇÕES DO ADMINISTRADOR (Panfilo.ai Brain)');
+    expect(system.content).toContain('[REGRA: Tom]\nSê caloroso.');
     expect(messages[0]).toEqual({ role: 'assistant', content: getDiscoveryOpening('pt') });
     expect(messages.at(-1)).toEqual({ role: 'user', content: `Quero estudar em Lisboa${NOW}` });
     expect(modelCalls[0].temperature).toBeUndefined();
@@ -179,7 +180,25 @@ describe('runAssistantTurn + discoveryPlan — a full turn', () => {
     ]);
     expect(stored.messages[1].id).toBe(start.userMessageId);
     expect(stored.messages[2].id).toBe(start.assistantMessageId);
-    expect(stored.messages[2]).toMatchObject({ model: GLM, promptVersion: 'discovery@1' });
+    expect(stored.messages[2]).toMatchObject({ model: GLM, promptVersion: 'discovery@2' });
+  });
+
+  it('remembers the understanding check of a conversation longer than the history window', async () => {
+    // 230 messages: the check and its "Sim" are long out of the newest 200.
+    const legacy: LegacyMessage[] = [
+      { role: 'assistant', content: 'Percebes como funciona? [YESNO_CHECK][/YESNO_CHECK]', createdAt: null },
+      { role: 'user', content: 'Sim', createdAt: null },
+      ...Array.from({ length: 228 }, (_, i): LegacyMessage => ({ role: i % 2 === 0 ? 'assistant' : 'user', content: `conversa ${i}`, createdAt: null })),
+    ];
+    const { discovery, settle, modelCalls, runDiscovery } = harness({ legacy });
+    await readEvents(await runDiscovery('E agora?'));
+    await settle();
+    const [system, ...messages] = modelCalls[0].conversation;
+    expect(system.content).toContain('Verificação inicial concluída: sim.');
+    expect(discovery.loadCatalog).toHaveBeenCalledTimes(1);
+    // The model itself still gets the newest messages only.
+    expect(messages).toHaveLength(201);
+    expect(messages[0].content).toBe('conversa 28');
   });
 
   it('frees the lock at the end, so the next turn starts and reads the previous exchange', async () => {
@@ -256,7 +275,7 @@ describe('runAssistantTurn — refusals before the model runs', () => {
 
   it('returns the plan/credit limit unchanged and frees the lock, without calling the model', async () => {
     const limit = { type: 'session', resetsAt: null, planCode: null, planName: null, sessionLimit: 150, weeklyLimit: 0, weeklyAdvancedLimit: 0, cost: 2, balance: 0 } as const;
-    const { text, settle, runDiscovery } = harness({
+    const { text, discovery, settle, runDiscovery } = harness({
       turn: {
         usage: {
           begin: vi.fn(async () => ({ ok: false as const, kind: 'limit' as const, status: 429 as const, limit })),
@@ -270,6 +289,8 @@ describe('runAssistantTurn — refusals before the model runs', () => {
     expect(response.status).toBe(429);
     expect((await response.json() as any).limit).toEqual(limit);
     expect(text.callModel).not.toHaveBeenCalled();
+    // A refused turn never reached the model, so the brain charts do not count it.
+    expect(discovery.logBrainUsage).not.toHaveBeenCalled();
   });
 
   it('maps a compliance lock to 423', async () => {
@@ -367,6 +388,7 @@ describe('runAssistantTurn — keeping a silent answer alive', () => {
 
 describe('interviewPlan — the interview simulation', () => {
   const PROFILE = { origin_country: 'Angola', destination_country: 'Canadá', visa_type: 'Estudante', goal_type: 'Estudo', purpose: 'Mestrado', initial_budget: 8000, budget_currency: 'CAD' };
+  const BRAIN = [{ id: 'b1', title: 'Vistos de estudo', category: 'update', content: 'Desde 2026 o Canadá exige prova de 20 635 CAD.', created_at: '2026-09-01T00:00:00Z' }];
   const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5, 6, 7, 8]);
 
   function interviewHarness(input: { documentId?: string | null; legacy?: LegacyMessage[] | null; deps?: Partial<InterviewPlanDeps> } = {}) {
@@ -376,6 +398,9 @@ describe('interviewPlan — the interview simulation', () => {
       ...h.text,
       userId: OWNER,
       loadProfile: vi.fn(async () => PROFILE),
+      loadBrain: vi.fn(async () => BRAIN),
+      logBrainUsage: vi.fn(async () => {}),
+      waitUntil: h.waitUntil,
       loadLegacy: vi.fn(async () => (input.legacy === undefined ? [] : input.legacy)),
       loadDocument: vi.fn(async () => ({ id: DOC, title: 'Passaporte', storage_key: `private/journey/${OWNER}/pass.jpg` })),
       readFile: vi.fn(async () => JPEG),
@@ -391,18 +416,30 @@ describe('interviewPlan — the interview simulation', () => {
     return { ...h, deps, run, visionBodies };
   }
 
-  it('answers in character: the persona prompt with the profile, temperature 0.5, the opening stored first', async () => {
-    const { run, settle, modelCalls, conversation, turn } = interviewHarness();
+  it('answers in character: the persona prompt with the profile and the brain, temperature 0.5, the opening stored first', async () => {
+    const { run, settle, modelCalls, conversation, turn, deps } = interviewHarness();
     const events = await readEvents(await run('Vou estudar em Toronto.'));
     await settle();
     expect(events.at(-1).type).toBe('done');
     const [system] = modelCalls[0].conversation;
-    expect(system.content).toBe(`${AI_SERVER_SAFETY_RULES}\n\n${buildInterviewSystemPrompt('interview', 'embassy_agent', 'pt', PROFILE)}`);
+    expect(system.content).toBe(`${AI_SERVER_SAFETY_RULES}\n\n${buildInterviewSystemPrompt('interview', 'embassy_agent', 'pt', PROFILE, BRAIN)}`);
+    // The officer knows what the admin taught Panfilo, without stepping out of the role.
+    expect(system.content).toContain('[UPDATE: Vistos de estudo]\nDesde 2026 o Canadá exige prova de 20 635 CAD.');
+    expect(system.content).toContain('sem nunca saíres da tua personagem de oficial');
+    expect(deps.logBrainUsage).toHaveBeenCalledWith(BRAIN);
     expect(modelCalls[0].temperature).toBe(0.5);
     expect(modelCalls[0].conversation[1]).toEqual({ role: 'assistant', content: getInterviewOpening('embassy_agent', 'interview', 'pt') });
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ promptVersion: 'interview@1' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ promptVersion: 'interview@2' }));
     const stored = await conversation('interview');
     expect(stored.messages.map((m: any) => m.role)).toEqual(['assistant', 'user', 'assistant']);
+  });
+
+  it('stops before any money when the brain cannot be read, rather than answer without it', async () => {
+    const { run, turn, text, deps } = interviewHarness({ deps: { loadBrain: vi.fn(async () => null) } });
+    expect((await run('Olá')).status).toBe(503);
+    expect(turn.usage.begin).not.toHaveBeenCalled();
+    expect(text.callModel).not.toHaveBeenCalled();
+    expect(deps.logBrainUsage).not.toHaveBeenCalled();
   });
 
   it('lets the officer look at a document the server read from private storage', async () => {
@@ -418,6 +455,8 @@ describe('interviewPlan — the interview simulation', () => {
     expect(body.contents[0].parts[0].text).toContain('O candidato acabou de apresentar fisicamente o documento em anexo: "Passaporte"');
     expect(body.contents[0].parts[0].text).toContain('Candidato: 📎 Documento enviado: Passaporte');
     expect(body.contents[0].parts[1].inlineData.mimeType).toBe('image/jpeg');
+    expect(body.contents[0].parts[0].text).toContain('[UPDATE: Vistos de estudo]');
+    expect(deps.logBrainUsage).toHaveBeenCalledWith(BRAIN);
     expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'gemini_vision', modelId: VISION }));
     expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 2500, outputTokens: 60, modelId: VISION, tokensEstimated: false }));
 
@@ -433,6 +472,7 @@ describe('interviewPlan — the interview simulation', () => {
     expect((await run('📎 Documento')).status).toBe(404);
     expect(deps.readFile).not.toHaveBeenCalled();
     expect(turn.usage.begin).not.toHaveBeenCalled();
+    expect(deps.logBrainUsage).not.toHaveBeenCalled();
   });
 
   it('refuses a document without a file or of an unreadable type', async () => {
