@@ -5,6 +5,22 @@ import {defineConfig, loadEnv} from 'vite';
 import {visualizer} from 'rollup-plugin-visualizer';
 import { surfacePreload } from './vite/surfacePreload';
 
+/**
+ * Folds a fixed salt into every chunk's content hash, so bumping it renames every chunk.
+ *
+ * Why this exists: a request for a chunk name the live deployment does not have is answered
+ * with index.html — status 200, and with the `immutable, one year` header the /assets/* rule
+ * in public/_headers puts on that path — and Cloudflare's CDN keeps that wrong answer under
+ * the chunk's URL. On 2026-10-05 three chunk names were poisoned that way on immitrip.com,
+ * seconds after a deploy, while the edge was still switching deployments. Chunk names come
+ * from content, so an unchanged module would get the same poisoned name in every later
+ * build; the salt is what moves the build off those names without a cache purge.
+ */
+const CHUNK_NAME_SALT = '2026-10-05a';
+function chunkNameSalt(salt: string) {
+  return { name: 'chunk-name-salt', augmentChunkHash: () => salt };
+}
+
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, '.', '');
   return {
@@ -23,6 +39,7 @@ export default defineConfig(({mode}) => {
       tailwindcss(),
       // One index.html serves HIMMIH and HIMMIH Ads; preload only the current host's surface.
       surfacePreload(),
+      chunkNameSalt(CHUNK_NAME_SALT),
       // Opt-in bundle treemap for ad-hoc audits (`ANALYZE=true npm run build:web`). Writes a
       // local, gitignored HTML report — never runs in a normal or CI build, and the report is
       // module names/sizes only, nothing from the app's runtime data.
