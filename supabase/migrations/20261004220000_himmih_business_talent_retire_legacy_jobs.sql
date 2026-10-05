@@ -403,9 +403,11 @@ BEGIN
        AND s.status = 'active'
 
     UNION ALL
+    -- No author: this function runs as the member, and talent_jobs.created_by is not granted to
+    -- members (section 1). Reading it would fail the whole search, not just the job rows.
     SELECT 'job', j.id, j.title, left(coalesce(j.description, ''), 400), NULL,
            '/jobs/' || j.id::text, nullif(concat_ws(', ', j.city, j.country_code), ''),
-           NULL, coalesce(j.published_at, j.created_at), j.created_by, '{}'::jsonb, '{}'::jsonb
+           NULL, coalesce(j.published_at, j.created_at), NULL::uuid, '{}'::jsonb, '{}'::jsonb
       FROM public.talent_jobs j, bucket b
      WHERE j.id = ANY (coalesce(b.job_ids, '{}'::uuid[]))
        AND public.talent_job_publicly_open(j.organization_id, j.status, j.closes_at)
