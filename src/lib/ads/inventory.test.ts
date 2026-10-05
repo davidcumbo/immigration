@@ -82,6 +82,8 @@ describe('parseAdUnit', () => {
   it('drops malformed ids, formats, CTAs, placements and bids', () => {
     expect(parseAdUnit(rawUnit({ id: 'not-a-uuid' }), false)).toBeNull();
     expect(parseAdUnit(rawUnit({ ad_set_id: 42 }), false)).toBeNull();
+    expect(parseAdUnit(rawUnit({ format: 'CAROUSEL' }), false)).toBeNull();
+    // A video ad with no clip is not drawn from its leftover image either.
     expect(parseAdUnit(rawUnit({ format: 'VIDEO' }), false)).toBeNull();
     expect(parseAdUnit(rawUnit({ cta: 'CLICK_HERE_NOW' }), false)).toBeNull();
     expect(parseAdUnit(rawUnit({ placements: ['NOWHERE'] }), false)).toBeNull();
@@ -90,6 +92,48 @@ describe('parseAdUnit', () => {
     expect(parseAdUnit(rawUnit({ headline: '   ' }), false)).toBeNull();
     expect(parseAdUnit(rawUnit({ headline: 'x'.repeat(61) }), false)).toBeNull();
     expect(parseAdUnit(rawUnit({ advertiser: { name: '' } }), false)).toBeNull();
+  });
+
+  describe('video ads', () => {
+    const clip = `/media/ads/${ACCOUNT_ID}/55555555-5555-4555-8555-555555555555.mp4`;
+    const poster = `/media/ads/${ACCOUNT_ID}/66666666-6666-4666-8666-666666666666.jpg`;
+    const videoUnit = (video: Record<string, unknown> | null) =>
+      rawUnit({ format: 'VIDEO', image: null, video, placements: ['FEED', 'SHORTS'] });
+
+    it('takes the clip and draws its poster wherever a still is shown', () => {
+      const unit = parseAdUnit(videoUnit({ url: clip, poster, width: 720, height: 1280, duration_ms: 15000 }), false)!;
+      expect(unit.format).toBe('VIDEO');
+      expect(unit.video).toEqual({ url: clip, poster, width: 720, height: 1280, durationMs: 15000 });
+      expect(unit.image).toEqual({ url: poster, width: 720, height: 1280 });
+      expect(unit.placements).toEqual(['FEED', 'SHORTS']);
+    });
+
+    it('drops a video whose clip or poster is not a same-origin ad media path', () => {
+      for (const [url, still] of [
+        ['https://evil.example/a.mp4', poster],
+        ['/media/ads/../../private/a.mp4', poster],
+        [`/media/ads/${ACCOUNT_ID}/a.mov`, poster],
+        ['javascript:alert(1)', poster],
+        [clip, 'https://evil.example/p.jpg'],
+        [clip, `/media/ads/${ACCOUNT_ID}/p.mp4`],
+        [clip, `/media/ads/${ACCOUNT_ID}/p.svg`],
+      ]) {
+        expect(parseAdUnit(videoUnit({ url, poster: still, width: 720, height: 1280, duration_ms: 15000 }), false), `${url} ${still}`).toBeNull();
+      }
+    });
+
+    it('drops a video with no poster or a duration that is not a real one', () => {
+      expect(parseAdUnit(videoUnit({ url: clip, width: 720, height: 1280, duration_ms: 15000 }), false)).toBeNull();
+      for (const duration_ms of [0, -1, 1.5, 10_000_000, '15000', null]) {
+        expect(parseAdUnit(videoUnit({ url: clip, poster, width: 720, height: 1280, duration_ms }), false), String(duration_ms)).toBeNull();
+      }
+    });
+
+    it('never treats an image ad as a video', () => {
+      const unit = parseAdUnit(rawUnit({ video: { url: clip, poster, width: 720, height: 1280, duration_ms: 15000 } }), false)!;
+      expect(unit.format).toBe('IMAGE');
+      expect(unit.video).toBeNull();
+    });
   });
 
   it('marks a unit as a preview only inside a preview inventory', () => {

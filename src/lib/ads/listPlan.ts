@@ -10,7 +10,7 @@
 import { detectAdContexts } from './contexts';
 import { chooseAdForSlot, deliverySession, slotPositions } from './delivery';
 import { readAdDayCounts, readHiddenAds } from './readerState';
-import type { AdInventory, AdPlacement, AdSlotChoice, AdViewer } from './types';
+import type { AdInventory, AdMatchReason, AdPlacement, AdSlotChoice, AdUnit, AdViewer } from './types';
 
 export interface ListAdPlan {
   /** The ad that follows the `realCount`-th item (1-based), if a slot falls there. */
@@ -36,10 +36,12 @@ export interface ListAdPlanInput<T> {
   seedSalt: number;
   /** The visible text of one item, for its slot's context. */
   textOf: (item: T) => string;
+  /** A surface's own test on top of targeting (delivery.ts SlotRequest.relevance). */
+  relevance?: (unit: AdUnit, reasons: AdMatchReason[]) => AdMatchReason[] | null;
 }
 
 export function buildListAdPlan<T>(input: ListAdPlanInput<T>): ListAdPlan {
-  const { inventory, viewer, items, now, placement, surfaceKey, spacingMin, spacingMax, seedSalt, textOf } = input;
+  const { inventory, viewer, items, now, placement, surfaceKey, spacingMin, spacingMax, seedSalt, textOf, relevance } = input;
   if (!inventory || !viewer || inventory.units.length === 0 || items.length === 0) return EMPTY_LIST_AD_PLAN;
   if (!inventory.units.some((unit) => unit.placements.includes(placement))) return EMPTY_LIST_AD_PLAN;
   const session = deliverySession(viewer.userId, now);
@@ -66,6 +68,7 @@ export function buildListAdPlan<T>(input: ListAdPlanInput<T>): ListAdPlan {
           hidden: readHiddenAds(viewer.userId),
           counts: readAdDayCounts(viewer.userId, now),
           now,
+          relevance,
         }) ?? undefined;
       }
       decided.set(realCount, choice);

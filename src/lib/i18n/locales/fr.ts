@@ -61,6 +61,7 @@ const fr: Record<string, string> = {
   "adsReportDetailsTooLong": "Les détails peuvent compter jusqu'à 500 caractères.",
   "adsReportFailed": "Le signalement n'a pas pu être envoyé. Réessayez.",
   "adsLeavesTo": "Ce bouton ouvre {host}, en dehors de HIMMIH.",
+  "adsVideoFailed": "Impossible de lire cette vidéo.",
   "adsCta_LEARN_MORE": "En savoir plus",
   "adsCta_BOOK_NOW": "Réserver",
   "adsCta_APPLY_NOW": "Postuler",

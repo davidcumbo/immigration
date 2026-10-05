@@ -25,6 +25,16 @@ export interface AdImage {
   height: number | null;
 }
 
+export interface AdVideo {
+  /** Same-origin path of the MP4 under /media/ads/ — validated by the parser, never an arbitrary URL. */
+  url: string;
+  /** Its poster, also under /media/ads/: what every surface shows until the reader plays it. */
+  poster: string;
+  width: number | null;
+  height: number | null;
+  durationMs: number;
+}
+
 export interface AdTargeting {
   /** ISO 3166-1 alpha-2 — where the reader is going (their journey's destination). */
   destinations: string[];
@@ -46,7 +56,10 @@ export interface AdUnit {
   cta: AdCta;
   destinationUrl: string;
   destinationHost: string;
+  /** The still every surface draws: the image, or a video's poster. */
   image: AdImage | null;
+  /** A VIDEO creative's clip — played only where the reader asks for it (AdVideoPlayer), or as a Short. */
+  video: AdVideo | null;
   placements: AdPlacement[];
   billingEvent: AdBillingEvent;
   bidCents: number;

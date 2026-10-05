@@ -1,22 +1,37 @@
 import { useState } from 'react';
-import { MoreHorizontal, X } from 'lucide-react';
-import { mediaUrl } from './api';
+import { Heart, MessageCircle, MoreHorizontal, Send, X } from 'lucide-react';
 import { CTA_LABELS } from './format';
 import { useAdsT } from './i18n';
-import type { PreviewCreative } from './ui';
+import { shortFitMode } from '../lib/shortsConfig';
+import { creativeStillUrl, VideoBadge, type PreviewCreative } from './ui';
 
-/** The placements a creative can be previewed on — those the app draws today (Shorts needs video). */
-export const PREVIEW_PLACEMENTS = ['FEED', 'STORIES', 'EXPLORE', 'SEARCH', 'PANFILO_SPONSORED'] as const;
+/** Every placement a creative can be previewed on, in the Manager's order. */
+export const PREVIEW_PLACEMENTS = ['FEED', 'STORIES', 'SHORTS', 'EXPLORE', 'SEARCH', 'PANFILO_SPONSORED'] as const;
 export type PreviewPlacement = (typeof PREVIEW_PLACEMENTS)[number];
+
+/**
+ * The placements each format can run on — the `ad_placements.formats` column, which the database
+ * enforces when a campaign is submitted and again at delivery: Shorts is video only, and the
+ * compact cards of Search and Panfilo are image only.
+ */
+const FORMAT_PLACEMENTS: Record<'IMAGE' | 'VIDEO', readonly PreviewPlacement[]> = {
+  IMAGE: ['FEED', 'STORIES', 'EXPLORE', 'SEARCH', 'PANFILO_SPONSORED'],
+  VIDEO: ['FEED', 'STORIES', 'SHORTS', 'EXPLORE'],
+};
+
+export function previewPlacementsFor(format: string | null | undefined): readonly PreviewPlacement[] {
+  return FORMAT_PLACEMENTS[format === 'VIDEO' ? 'VIDEO' : 'IMAGE'];
+}
 
 const initialOf = (name: string) => (name.trim().charAt(0) || '·').toLocaleUpperCase();
 
 /**
  * What the ad looks like on each HIMMIH placement, drawn to the app's real anatomy — the Feed
- * card's 4:5 frame, the Story's 9:16 screen, the Explore tile's 3:4 cell, the compact card of
- * Search and of Panfilo — so the advertiser sees the crop and the words a reader will see, and
- * when each one appears. Mock-ups in the Manager's own styles: the Manager never loads the social
- * app's code (shellIsolation.test.ts).
+ * card's 4:5 frame, the Story's 9:16 screen, the full-screen Short, the Explore tile's 3:4 cell,
+ * the compact card of Search and of Panfilo — so the advertiser sees the crop and the words a
+ * reader will see, and when each one appears. A video is shown by its poster with the video mark.
+ * Mock-ups in the Manager's own styles: the Manager never loads the social app's code
+ * (shellIsolation.test.ts).
  */
 export function PlacementPreview({ creative, advertiser, placements = PREVIEW_PLACEMENTS }: {
   creative: PreviewCreative;
@@ -24,11 +39,18 @@ export function PlacementPreview({ creative, advertiser, placements = PREVIEW_PL
   placements?: readonly PreviewPlacement[];
 }) {
   const { t } = useAdsT();
-  const shown = placements.length > 0 ? placements : PREVIEW_PLACEMENTS;
-  const [picked, setPicked] = useState<PreviewPlacement>(shown[0]);
-  const active = shown.includes(picked) ? picked : shown[0];
-  const view = {
-    image: mediaUrl(creative.media_key),
+  // Only where this format can actually run: an image never previews as a Short.
+  const runnable = previewPlacementsFor(creative.format);
+  const shown = placements.filter((code) => runnable.includes(code));
+  const [picked, setPicked] = useState<PreviewPlacement | undefined>(shown[0]);
+  // The campaign's placements and this ad do not meet (the database refuses to submit that).
+  if (shown.length === 0) return <p className="text-sm text-ads-muted">{t('preview.noPlacementForFormat')}</p>;
+  const active = picked && shown.includes(picked) ? picked : shown[0];
+  const video = creative.format === 'VIDEO';
+  const view: View = {
+    image: creativeStillUrl(creative),
+    video,
+    fit: shortFitMode(creative.width ?? null, creative.height ?? null),
     advertiser: advertiser || '—',
     headline: creative.headline || t('preview.headlinePlaceholder'),
     body: creative.primary_text?.trim() || '',
@@ -53,17 +75,22 @@ export function PlacementPreview({ creative, advertiser, placements = PREVIEW_PL
       <div className="flex justify-center rounded-lg border border-ads-border bg-ads-surface-2 px-3 py-4">
         {active === 'FEED' && <FeedPreview {...view} />}
         {active === 'STORIES' && <StoriesPreview {...view} />}
+        {active === 'SHORTS' && <ShortsPreview {...view} />}
         {active === 'EXPLORE' && <ExplorePreview {...view} />}
         {active === 'SEARCH' && <CompactPreview {...view} label={view.sponsored} />}
         {active === 'PANFILO_SPONSORED' && <PanfiloPreview {...view} label={t('preview.sponsoredPartner')} />}
       </div>
-      <p className="text-xs text-ads-muted">{t(`preview.where.${active}`)}</p>
+      <p className="text-xs text-ads-muted">{video && active !== 'SHORTS' ? t(`preview.whereVideo.${active}`) : t(`preview.where.${active}`)}</p>
     </div>
   );
 }
 
 interface View {
   image?: string;
+  /** The creative is a video: `image` is its poster. */
+  video: boolean;
+  /** How the Shorts player fits this picture (src/lib/shortsConfig.ts `shortFitMode`). */
+  fit: 'cover' | 'contain';
   advertiser: string;
   headline: string;
   body: string;
@@ -83,7 +110,7 @@ const CtaPill = ({ label, wide = false }: { label: string; wide?: boolean }) => 
 );
 
 /** Home's sponsored card: identity row above, a 4:5 card, the text, the image cropped to fill, the CTA strip. */
-function FeedPreview({ image, advertiser, headline, body, cta, host, sponsored }: View) {
+function FeedPreview({ image, video, advertiser, headline, body, cta, host, sponsored }: View) {
   return (
     <div className="w-full max-w-[300px]">
       <div className="mx-auto mb-1 flex w-fit max-w-full items-center gap-2 px-2">
@@ -94,8 +121,10 @@ function FeedPreview({ image, advertiser, headline, body, cta, host, sponsored }
       </div>
       <div className="flex aspect-[4/5] flex-col overflow-hidden rounded-[14px] border border-ads-border bg-ads-surface">
         {body && <p className="line-clamp-3 whitespace-pre-line px-3 pb-2 pt-3 text-xs text-ads-text-2">{body}</p>}
-        <div className="min-h-0 flex-1 bg-ads-surface-2">
+        <div className="relative min-h-0 flex-1 bg-ads-surface-2">
           {image && <img src={image} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />}
+          {/* The app's play control sits in the middle of the poster (StoryVideo). */}
+          {video && <VideoBadge className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />}
         </div>
         <div className="flex items-center gap-3 border-t border-ads-border px-3 py-2.5">
           <div className="min-w-0 flex-1">
@@ -110,7 +139,7 @@ function FeedPreview({ image, advertiser, headline, body, cta, host, sponsored }
 }
 
 /** The sponsored Story: full screen on black, the whole image shown, header and CTA over it. */
-function StoriesPreview({ image, advertiser, headline, body, cta, host, sponsored }: View) {
+function StoriesPreview({ image, video, advertiser, headline, body, cta, host, sponsored }: View) {
   return (
     <div className="relative aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded-[18px] bg-black">
       {image && <img src={image} alt="" className="absolute inset-0 h-full w-full object-contain" loading="lazy" decoding="async" />}
@@ -130,6 +159,7 @@ function StoriesPreview({ image, advertiser, headline, body, cta, host, sponsore
           <X className="h-4 w-4" aria-hidden="true" />
         </div>
       </div>
+      {video && <VideoBadge className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />}
       <div className="absolute inset-x-2.5 bottom-3 flex flex-col gap-1.5">
         <p className="text-xs font-bold leading-tight text-white">{headline}</p>
         {body && <p className="line-clamp-2 text-[10px] font-semibold text-white/80">{body}</p>}
@@ -140,8 +170,39 @@ function StoriesPreview({ image, advertiser, headline, body, cta, host, sponsore
   );
 }
 
+/**
+ * The sponsored Short: one full screen among the Shorts, the video filling it, the advertiser and
+ * the words at the bottom left, the CTA under them, the reader's actions down the right edge.
+ */
+function ShortsPreview({ image, fit, advertiser, headline, body, cta, host, sponsored }: View) {
+  return (
+    <div className="relative aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded-[18px] bg-black">
+      {image && <img src={image} alt="" className={`absolute inset-0 h-full w-full ${fit === 'cover' ? 'object-cover' : 'object-contain'}`} loading="lazy" decoding="async" />}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/70" />
+      <VideoBadge className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
+      <div aria-hidden="true" className="absolute bottom-24 right-2 flex flex-col items-center gap-3 text-white">
+        <Heart className="h-5 w-5" />
+        <MessageCircle className="h-5 w-5" />
+        <Send className="h-5 w-5" />
+        <MoreHorizontal className="h-5 w-5" />
+      </div>
+      <div className="absolute inset-x-2.5 bottom-3 flex flex-col gap-1.5 pr-9">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <Mark name={advertiser} size="h-6 w-6 text-[10px]" />
+          <p className="min-w-0 truncate text-[11px] font-bold text-white">{advertiser}</p>
+        </div>
+        <p className="text-[10px] font-semibold text-white/70">{sponsored}</p>
+        <p className="line-clamp-2 text-xs font-bold leading-tight text-white">{headline}</p>
+        {body && <p className="line-clamp-1 text-[10px] font-semibold text-white/80">{body}</p>}
+        <CtaPill label={cta} wide />
+        {host && <p className="truncate text-[10px] font-semibold text-white/60">{host}</p>}
+      </div>
+    </div>
+  );
+}
+
 /** A 3:4 tile among the Explore grid's Shorts, the image cropped to fill, the chips over it. */
-function ExplorePreview({ image, advertiser, sponsored }: View) {
+function ExplorePreview({ image, video, advertiser, sponsored }: View) {
   return (
     <div className="grid w-full max-w-[300px] grid-cols-3 gap-[2px]">
       {Array.from({ length: 6 }, (_, cell) => (cell === 4 ? (
@@ -149,6 +210,7 @@ function ExplorePreview({ image, advertiser, sponsored }: View) {
           {image && <img src={image} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />}
           <span className="absolute left-1 top-1 max-w-[calc(100%-2rem)] truncate rounded-md bg-black/55 px-1 py-0.5 text-[9px] font-bold text-white">{sponsored}</span>
           <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/55 text-white"><MoreHorizontal className="h-3 w-3" aria-hidden="true" /></span>
+          {video && <VideoBadge className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />}
           <span className="absolute bottom-1 left-1 max-w-[calc(100%-0.5rem)] truncate rounded-md bg-black/55 px-1 py-0.5 text-[9px] font-bold text-white">{advertiser}</span>
         </div>
       ) : (

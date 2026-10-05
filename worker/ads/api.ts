@@ -34,7 +34,13 @@ import {
   sessionCookie,
   sha256Hex,
 } from "./session";
-import { AD_IMAGE_MAX_BYTES, AdImageError, inspectAdImage } from "./media";
+import {
+  AD_IMAGE_MAX_BYTES, AD_VIDEO_MAX_BYTES, AD_VIDEO_MAX_SECONDS, AdImageError, AdVideoError,
+  checkAdVideoShape, inspectAdImage, isMp4Container, stripMp4Metadata,
+} from "./media";
+import { IMAGE_PROFILES, judgeImage, measureImage, normalizeImage, type ImagesBinding } from "../imageProfile";
+import { checkDeliveryProfile, probeMp4 } from "../shorts";
+import type { Env } from "../index";
 import { mintSeparateSession, refreshTokens, revokeSession } from "../sso/core";
 
 export interface AdsEnv {
@@ -44,6 +50,8 @@ export interface AdsEnv {
   SIGNING_SECRET: string;
   MEDIA: R2Bucket;
   STRIPE_SECRET_KEY?: string;
+  /** Cloudflare Images: re-encodes an out-of-profile creative image (worker/imageProfile.ts). */
+  IMAGES?: ImagesBinding;
 }
 
 /** Existing, reviewed helpers from worker/index.ts, injected so nothing is re-implemented. */
@@ -420,10 +428,28 @@ async function handleCreativeUpload(request: Request, url: URL, env: AdsEnv, dep
   const accountId = String(form.get("account_id") || "");
   const file = form.get("file");
   if (!UUID_RE.test(accountId) || !(file instanceof File)) throw new AdsHttpError(400, "Invalid upload.");
+  const original = new Uint8Array(await file.arrayBuffer());
 
+  // The platform's image profile first (worker/imageProfile.ts — AGENTS.md "Media Uploads"): an
+  // image inside it is kept as sent; one too large in pixels or bytes, or a HEIC, is re-encoded
+  // HERE through the IMAGES binding — the Manager compresses before it uploads, but a modified
+  // client proves nothing — and what cannot be re-encoded is refused, never kept oversized.
+  const verdict = judgeImage(measureImage(original), original.byteLength, IMAGE_PROFILES.standard);
+  if (verdict.action === "reject") {
+    throw new AdsHttpError(415, verdict.reason === "image_dimensions" ? "The image is too large in pixels." : "The image could not be read.");
+  }
+  let profiled = original;
+  if (verdict.action === "normalize") {
+    const normalized = await normalizeImage(env.IMAGES, original, IMAGE_PROFILES.standard);
+    if (!normalized) throw new AdsHttpError(415, "The image could not be prepared. Upload a smaller JPEG, PNG or WebP image.");
+    profiled = normalized;
+  }
+
+  // Then the ads rules on exactly what will be stored: a static JPEG/PNG/WebP, at least 200 px a
+  // side, 9:16 to 1.91:1, with EXIF/XMP/comments (camera, location) taken out (worker/ads/media.ts).
   let image;
   try {
-    image = inspectAdImage(new Uint8Array(await file.arrayBuffer()));
+    image = inspectAdImage(profiled);
   } catch (error) {
     throw new AdsHttpError(415, error instanceof AdImageError ? error.message : "The image could not be read.");
   }
@@ -448,6 +474,79 @@ async function handleCreativeUpload(request: Request, url: URL, env: AdsEnv, dep
     throw new AdsHttpError(mapped.status, mapped.error);
   }
   return jsonResponse(deps, { data: { id: registered.data.id, media_key: key, width: image.width, height: image.height } });
+}
+
+// ── Creative video upload ────────────────────────────────────────────────────────────────
+
+/**
+ * An advertiser's video, with the poster image it opens on (uploaded first, through the image
+ * route above, and named here by its asset id). The bytes are stored only once they pass, in this
+ * order: an MP4 container by its own signature; the uploader's metadata taken out (location,
+ * device); the platform's delivery profile, read from the stored object by `probeMp4` and judged
+ * by `checkDeliveryProfile` exactly as for Shorts and stories (H.264/AAC, non-fragmented,
+ * fast-start, ≤720p, ≤30 fps, ≤3.5 Mbps); and the ads rules (≤30 s, 9:16 to 16:9). Anything that
+ * fails is deleted before a row can point at it. The Manager compresses to that profile before it
+ * uploads (prepareVideoForDelivery); this is the control.
+ *
+ * The body is the MP4 itself (the account and the poster are in the query), not a form: a form
+ * would hold the video in memory three or four times over while it was parsed and copied, and a
+ * 30 MB clip times four is most of the 128 MB a Worker has. Read once, cleaned in place, stored.
+ */
+async function handleCreativeVideoUpload(request: Request, url: URL, env: AdsEnv, deps: AdsDeps): Promise<Response> {
+  const { session } = await requireSessionWrite(request, url, env, deps);
+  await rateLimit(deps, session.uid, "upload");
+  const accountId = url.searchParams.get("account_id") || "";
+  const posterId = url.searchParams.get("poster_asset_id") || "";
+  if (!UUID_RE.test(accountId) || !UUID_RE.test(posterId)) throw new AdsHttpError(400, "Invalid upload.");
+  let bytes: Uint8Array;
+  try {
+    bytes = await deps.readBoundedBody(request, AD_VIDEO_MAX_BYTES);
+  } catch (error) {
+    throw new AdsHttpError(error instanceof RangeError ? 413 : 400, error instanceof RangeError ? "Videos must be 30 MB or smaller." : "Invalid upload.");
+  }
+  if (!isMp4Container(bytes)) throw new AdsHttpError(415, "Use an MP4 video.");
+  await rateLimit(deps, session.uid, "upload_bytes", bytes.byteLength);
+
+  stripMp4Metadata(bytes);
+  const key = `ads/${accountId.toLowerCase()}/${crypto.randomUUID()}.mp4`;
+  await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: "video/mp4" } });
+  const refuse = async (message: string): Promise<never> => {
+    await env.MEDIA.delete(key).catch(() => undefined);
+    throw new AdsHttpError(415, message);
+  };
+
+  // probeMp4 reads only `env.MEDIA`, which this env shares with the Worker's.
+  const probed = await probeMp4(env as unknown as Env, key, bytes.byteLength, AD_VIDEO_MAX_SECONDS);
+  if (!probed.ok || !probed.media.hasVideo) return refuse("The video could not be read. Upload an MP4 (H.264) video.");
+  if (checkDeliveryProfile(probed.media, bytes.byteLength)) {
+    return refuse("This video is not prepared for delivery (H.264/AAC, up to 720p and 30 fps). Choose it again in the Manager so it is prepared before upload.");
+  }
+  try {
+    checkAdVideoShape(probed.media.width, probed.media.height, probed.media.durationSeconds);
+  } catch (error) {
+    return refuse(error instanceof AdVideoError ? error.message : "The video could not be read.");
+  }
+
+  const durationMs = Math.round(probed.media.durationSeconds * 1000);
+  const registered = await adsServiceRpc(env, "ads_register_video_asset", {
+    p_account_id: accountId,
+    p_user_id: session.uid,
+    p_media_key: key,
+    p_width: probed.media.width,
+    p_height: probed.media.height,
+    p_byte_size: bytes.byteLength,
+    p_sha256: await sha256Hex(bytes),
+    p_duration_ms: durationMs,
+    p_poster_asset_id: posterId,
+  });
+  if (!registered.ok || !registered.data?.id) {
+    await env.MEDIA.delete(key).catch(() => undefined);
+    const mapped = mapRpcError(registered.status, registered.data);
+    throw new AdsHttpError(mapped.status, mapped.error);
+  }
+  return jsonResponse(deps, {
+    data: { id: registered.data.id, media_key: key, width: probed.media.width, height: probed.media.height, duration_ms: durationMs },
+  });
 }
 
 // ── Prepaid deposit via the existing Stripe integration ──────────────────────────────────
@@ -602,6 +701,7 @@ export async function handleAdsRequest(request: Request, url: URL, env: AdsEnv, 
     if (pathname === "/api/ads/sso/exchange" && request.method === "POST") return await handleSsoExchange(request, url, env, deps);
     if (pathname === "/api/ads/session/logout" && request.method === "POST") return await handleLogout(request, url, env, deps);
     if (pathname === "/api/ads/creatives/upload" && request.method === "POST") return await handleCreativeUpload(request, url, env, deps);
+    if (pathname === "/api/ads/creatives/upload-video" && request.method === "POST") return await handleCreativeVideoUpload(request, url, env, deps);
     if (pathname === "/api/ads/billing/deposit" && request.method === "POST") return await handleDeposit(request, url, env, deps);
     if (pathname.startsWith("/api/ads/rpc/") && request.method === "POST") {
       return await handleRpc(pathname.slice("/api/ads/rpc/".length), request, url, env, deps);

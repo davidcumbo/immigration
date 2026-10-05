@@ -164,6 +164,10 @@ export const SERVER_MESSAGES: readonly string[] = [
   'you cannot change your own role',
   'you have reached the limit of advertiser accounts',
   'your role on this account does not allow this action',
+  'the video is larger than allowed',
+  'the video is longer than allowed',
+  'the poster must be an image uploaded to this account',
+  'upload an image or a video for this ad',
   // ── Worker (worker/ads) ──
   'Card payments are not configured yet.',
   'Expected JSON.',
@@ -182,6 +186,16 @@ export const SERVER_MESSAGES: readonly string[] = [
   'Too many requests. Please wait a moment and try again.',
   'You do not have access to this.',
   'Your session has expired. Sign in again.',
+  'The image could not be prepared. Upload a smaller JPEG, PNG or WebP image.',
+  'The image could not be read.',
+  'The image is too large in pixels.',
+  'Videos must be 30 MB or smaller.',
+  'Videos must be 30 seconds or shorter.',
+  'Use an MP4 video.',
+  'Use a video between 9:16 and 16:9.',
+  'The video could not be read.',
+  'The video could not be read. Upload an MP4 (H.264) video.',
+  'This video is not prepared for delivery (H.264/AAC, up to 720p and 30 fps). Choose it again in the Manager so it is prepared before upload.',
 ];
 
 /** `server.<words_joined_by_underscores>` — stable, readable, and identical for the SQL "not found"

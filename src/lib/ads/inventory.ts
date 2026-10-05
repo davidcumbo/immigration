@@ -26,11 +26,16 @@ import {
   type AdInventory,
   type AdPlacement,
   type AdUnit,
+  type AdVideo,
 } from './types';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** `/media/` + the key `ads_register_media_asset` writes: `ads/<account>/<uuid>.<ext>`. */
 const AD_IMAGE_PATH_RE = /^\/media\/ads\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\.(?:jpe?g|png|webp)$/;
+/** The same for a video (`ads_register_video_asset`): always an MP4. */
+const AD_VIDEO_PATH_RE = /^\/media\/ads\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\.mp4$/;
+/** Longer than any creative the database accepts (`creative.video_max_seconds`), with room to raise it. */
+const AD_VIDEO_MAX_MS = 600_000;
 const COUNTRY_RE = /^[A-Z]{2}$/;
 const LANGUAGE_RE = /^[a-z]{2,3}$/;
 const CONTEXT_RE = /^[A-Z][A-Z_]{1,39}$/;
@@ -84,6 +89,21 @@ function parseImage(value: unknown): AdImage | null {
   };
 }
 
+function parseVideo(value: unknown): AdVideo | null {
+  if (!isObject(value) || typeof value.url !== 'string' || typeof value.poster !== 'string') return null;
+  if (!AD_VIDEO_PATH_RE.test(value.url) || value.url.includes('..')) return null;
+  if (!AD_IMAGE_PATH_RE.test(value.poster) || value.poster.includes('..')) return null;
+  const durationMs = int(value.duration_ms, 1, AD_VIDEO_MAX_MS);
+  if (!durationMs) return null;
+  return {
+    url: value.url,
+    poster: value.poster,
+    width: int(value.width, 1, 20000),
+    height: int(value.height, 1, 20000),
+    durationMs,
+  };
+}
+
 /** One unit, or null when anything about it is not what the database promises. */
 export function parseAdUnit(value: unknown, preview: boolean): AdUnit | null {
   if (!isObject(value)) return null;
@@ -96,9 +116,13 @@ export function parseAdUnit(value: unknown, preview: boolean): AdUnit | null {
   if (!advertiser || !advertiserName) return null;
   const advertiserId = typeof advertiser.id === 'string' && UUID_RE.test(advertiser.id) ? advertiser.id : null;
 
-  // Video creatives arrive with the Shorts phase; until then only an image ad can be drawn.
-  if (value.format !== 'IMAGE') return null;
-  const image = parseImage(value.image);
+  // An image ad has its image; a video ad its clip and poster — and the poster is then the still
+  // every surface draws, so a surface that does not play video still shows the ad whole.
+  const format = value.format === 'IMAGE' || value.format === 'VIDEO' ? value.format : null;
+  if (!format) return null;
+  const video = format === 'VIDEO' ? parseVideo(value.video) : null;
+  if (format === 'VIDEO' && !video) return null;
+  const image = video ? { url: video.poster, width: video.width, height: video.height } : parseImage(value.image);
   if (!image) return null;
 
   const headline = text(value.headline, 60);
@@ -134,7 +158,7 @@ export function parseAdUnit(value: unknown, preview: boolean): AdUnit | null {
     id,
     adSetId,
     advertiser: { id: advertiserId, name: advertiserName, verified: advertiser.verified === true },
-    format: 'IMAGE',
+    format,
     headline,
     body,
     cta,
@@ -142,6 +166,7 @@ export function parseAdUnit(value: unknown, preview: boolean): AdUnit | null {
     // The host shown to the reader is the one the link really goes to, not a stored label.
     destinationHost,
     image,
+    video,
     placements,
     billingEvent,
     bidCents,

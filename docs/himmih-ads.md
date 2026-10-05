@@ -7,8 +7,10 @@ Worker (`immigration`), the same Supabase project, the same users, the same Stri
 This document is the architecture record and the implementation report for **Phases 1 and 2**
 (routing, shell, identity, advertiser accounts, RBAC/RLS, data model, campaign manager, creatives,
 moderation, ledger, payments) and for the **Ads Manager UI** that replaced the first, social-styled
-shell (§1a). Phases 3–7 (ad delivery and everything that shows ads to people) are deliberately
-**not** implemented yet; see [Deferred](#deferred-phases-37-and-follow-ups).
+shell (§1a). Showing ads to people was built later as **delivery v2** (§11): one inventory, a
+client-side engine and server-side ingestion, placement by placement, each switched on only after
+it was verified in production. What is still open is in
+[Deferred](#deferred-phases-37-and-follow-ups).
 
 ---
 
@@ -485,9 +487,69 @@ migrations and generated types, not from the live database):
 - no pre-existing objects named `ad_accounts`, `ad_campaigns`, `ad_sets`, `ad_units`,
   `ad_creatives`, `ad_ledger_*`, `ad_payments` or `ads_*`.
 
+## 11. Delivery v2 — showing ads (migrations `20261003*` onwards)
+
+**One inventory.** `public_ad_inventory()` (service role only, edge- and Redis-cached at
+`/api/public/ad-inventory`) lists every ad that may run now, each with the placements it is
+eligible for (the ad set's, or every bookable one in AUTO mode) ∩ placements switched on ∩ its
+format. It carries no reader. Staff get the unswitched placements too with `?adsPreview=1`
+(`/api/social/ad-inventory-preview`, never billed).
+
+**The engine runs in the browser** (`src/lib/ads/`, pure and tested): targeting (`targeting.ts`,
+AND across dimensions, OR within one; minors get contextual ads only), the per-session slots and
+caps (`delivery.ts`), the auction (`auction.ts`: bid × relevance × pacing × quality), and one
+planner per surface (`feedPlan`, `storiesPlan`, `listPlan` for Explore and Shorts, `searchPlan`,
+`panfiloPlan`). Measurement is `exposure.ts`: IMPRESSION when an ad reaches the screen, VIEWABLE
+after 1 s at ≥ 50 % (2 s for a sponsored Short, a playing video), CLICK when its HIMMIH page opens,
+LINK_CLICK when the reader leaves for the advertiser (what CPC pays), VIDEO_COMPLETE.
+
+**The server decides what counts.** `ads_ingest_events_v2` (service role, called by the Worker
+with Cloudflare's country) re-checks every event — placement switched on, format, targeting it
+can know, grace period, caps per ad set, budgets — records rejected events with their reason and
+never bills them. `ads_rollup_delivery` bills per campaign and placement, never above today's
+daily budget or the reservation.
+
+**Placements** (switch = `ad_placements.bookable` + the `ads.<placement>` setting):
+
+| Placement | Where | Formats |
+|---|---|---|
+| FEED | a card between Home posts | image, video |
+| STORIES | a slide between people's stories | image, video |
+| EXPLORE | a tile in Search's Explore grid | image, video (poster) |
+| SEARCH | one compact result, only when the ad answers the search | image |
+| PANFILO_SPONSORED | a partner card after a Panfilo answer that is a moment for it | image |
+| SHORTS | a full-screen video among the Shorts | video |
+
+**Video creatives.** The Manager prepares a video on the device with the Shorts pipeline
+(`prepareVideoForDelivery`: H.264/AAC, ≤ 720p, ≤ 30 fps, within `creative.video_max_bytes`),
+captures its poster (`src/lib/videoFile.ts`, shared with Shorts and stories) and uploads the
+poster through the image route, then the MP4 as the raw request body to
+`/api/ads/creatives/upload-video`. The Worker stores it only if `probeMp4` + `checkDeliveryProfile`
+accept it (the Shorts profile) and it is ≤ `creative.video_max_seconds` and 9:16–16:9, with the
+uploader's `udta`/`meta` boxes renamed to `free`; `ads_register_video_asset` re-checks the account,
+the ceilings and the poster. Outside Shorts a video never plays on its own (the platform's rule):
+it shows its poster and plays on a tap, through the video stories' player (`StoryVideo`). In
+Shorts it plays like every Short, through `ShortPlayer` with a public `clip` — which records no
+Shorts engagement, so a paid clip never feeds the ranking.
+
+**Panfilo's sponsored partner** (`panfiloMoments.ts`, `panfiloPlan.ts`, `panfiloSafety.ts`). A
+card follows a *moment*, never a count: the reader's question or the answer is about something a
+partner does, Panfilo set out the routes, added documents or delivered the final plan. Never in
+the first three answers, under an answer that asks the reader for something, right after
+personal data, in a conversation about a sensitive situation or soon after distress, for a person
+whose journey is itself sensitive, in an interview simulation or with the asylum interlocutor.
+The partner must serve the reader's destination (its ad set names it), and its ad must be about
+the moment's topic — its own words say so, or its ad set names at most two contexts; a high-risk
+topic needs a verified advertiser. At most one card every six answers, two a day across both
+chats, never the same partner twice in a conversation. "Not relevant" in the card's menu hides it,
+mutes its topic in Panfilo for 30 days and records a NOT_RELEVANT event (never billed). The card
+is never inside the answer or in the AI's context, and nothing of the conversation leaves the
+browser beyond the matched context code.
+
 ## Deferred (Phases 3–7) and follow-ups
 
-Nothing below is half-built; each needs its own design pass.
+Delivery itself is built (§11). What follows is what was designed early and is still open; nothing
+below is half-built.
 
 - **Phase 3 — delivery.**
   - Approved-campaign snapshots, cached at the edge.
@@ -504,15 +566,15 @@ Nothing below is half-built; each needs its own design pass.
   - Load and concurrency benchmarks with Ads off vs on.
 - **Phase 4**: Promote Post (flag `ads.promote_post`), fraud scoring, and PDF export (CSV already
   exists).
-- **Phase 5**: Shorts and Stories ads, and video creatives (duration ≤ 30 s, codec check,
-  transcoding, poster frame, near-view preload).
-- **Phase 6**: Explore and Search ads.
-- **Phase 7**: Panfilo sponsored partners, only after the answer is complete, from an approved
-  contextual taxonomy, never influencing the answer and never sending prompt text to advertisers.
-- **Minors**: `profiles.birth_date` exists; delivery must restrict under-18s to contextual ads.
-  Targeting already has no behavioural keys.
+- ~~Phase 5 (Shorts, Stories, video creatives), Phase 6 (Explore, Search), Phase 7 (Panfilo),
+  minors~~ — built in delivery v2 (§11).
+- **Context taxonomy**: "translation/apostille" and "bank account" are partner topics with no
+  category of their own yet (today they fall under IMMIGRATION_SERVICES and, in Panfilo only,
+  MONEY_TRANSFER). Proposed: DOCUMENT_SERVICES and BANKING, with phrases and i18n in both systems.
+- **Ads Manager**: explain Panfilo's conditions to the advertiser at the placement (target the
+  destination; copy about the topic or ≤ 2 contexts; a verified account for high-risk topics).
 - **Also deferred**:
   - verification document upload (private R2);
-  - a per-account pilot allowlist (V1 has a global flag plus staff-only access);
-  - PT/ES/FR translations of Ads Manager (the HIMMIH handoff page is already in all four);
-  - `ad_reports` for viewer reports, which arrive with delivery.
+  - a per-account pilot allowlist (V1 has a global flag plus staff-only access).
+  - (Done since: the Ads Manager in PT/ES/FR — `src/ads/i18n`; viewer reports — `ad_unit_reports`
+    and the report queue in Ads administration.)
