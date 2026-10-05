@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check } from 'lucide-react';
+import { Check, type LucideIcon } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import './surface.css';
 
@@ -74,6 +74,61 @@ export function UiSegmented<T extends string>({ options, value, onChange, render
           onClick={() => onChange(option)}
         >
           {renderLabel(option)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * More views than a segmented control holds: one row of tabs that slides sideways on a phone
+ * instead of running past the page margin (see `.ui-tabstrip`). The selected tab is kept in
+ * view — a deep link or a button elsewhere on the page can select one that is off-screen.
+ */
+export function UiTabStrip<T extends string>({ tabs, value, onChange, label, className }: {
+  tabs: readonly { id: T; label: React.ReactNode; icon?: LucideIcon }[];
+  value: T;
+  onChange: (value: T) => void;
+  label?: string;
+  className?: string;
+}) {
+  const strip = React.useRef<HTMLDivElement>(null);
+  // Which edges have more tabs beyond them: surface.css fades those, and only those.
+  React.useEffect(() => {
+    const row = strip.current;
+    if (!row) return;
+    const mark = () => {
+      const start = row.scrollLeft > 1;
+      const end = row.scrollLeft + row.clientWidth < row.scrollWidth - 1;
+      row.dataset.fade = start && end ? 'both' : start ? 'start' : end ? 'end' : 'none';
+    };
+    mark();
+    row.addEventListener('scroll', mark, { passive: true });
+    // A tab changes width with the language; the row, with the screen.
+    const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(mark);
+    if (sizes) [row, ...row.children].forEach((node) => sizes.observe(node));
+    return () => {
+      row.removeEventListener('scroll', mark);
+      sizes?.disconnect();
+    };
+  }, [tabs.length]);
+  React.useEffect(() => {
+    const row = strip.current;
+    const selected = row?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!row || !selected) return;
+    // Sideways only (scrollIntoView would move the page as well), and clear of the fading edges.
+    const clear = 32;
+    const box = row.getBoundingClientRect();
+    const tab = selected.getBoundingClientRect();
+    if (tab.left < box.left + clear) row.scrollLeft -= box.left + clear - tab.left;
+    else if (tab.right > box.right - clear) row.scrollLeft += tab.right - (box.right - clear);
+  }, [value]);
+  return (
+    <div ref={strip} className={cn('ui-tabstrip', className)} role="tablist" aria-label={label}>
+      {tabs.map(({ id, label: text, icon: Icon }) => (
+        <button key={id} type="button" role="tab" aria-selected={value === id} onClick={() => onChange(id)} className="ui-chip">
+          {Icon && <Icon size={14} aria-hidden="true" />}
+          {text}
         </button>
       ))}
     </div>

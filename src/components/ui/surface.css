@@ -633,6 +633,44 @@ body .ui-chip--on { border-color: #1d9bf0; color: #ffffff; background: #1d9bf0; 
 body .ui-chip--sm { height: 26px; padding: 0 10px; font-size: 12px; }
 body .ui-chip--accent { border-color: rgba(29, 155, 240, 0.25); color: #1d9bf0; background: rgba(29, 155, 240, 0.12); }
 
+/* More views than `.ui-segmented` holds (it is for two or three): a row of tabs, each a
+   `.ui-chip`. On a phone the row slides sideways inside the page margin instead of running
+   past it — eight tabs in a segmented track were wider than the screen and the last ones
+   could not be reached. From a tablet up there is no finger to slide with, so the row wraps.
+   The selected tab is the HIMMIH blue with black, bold lettering (AGENTS.md); every tab has
+   the same weight, so selecting one never shifts its neighbours. */
+.ui-tabstrip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.ui-tabstrip::-webkit-scrollbar { display: none; }
+@media (min-width: 768px) {
+  .ui-tabstrip { flex-wrap: wrap; overflow-x: visible; }
+}
+/* An edge with more tabs beyond it fades (UiTabStrip marks which), so the row reads as sliding
+   even when the tabs that fit happen to end exactly at the margin. */
+.ui-tabstrip[data-fade="end"] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+}
+.ui-tabstrip[data-fade="start"] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
+}
+.ui-tabstrip[data-fade="both"] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+}
+body .ui-tabstrip > .ui-chip { flex: none; white-space: nowrap; font-weight: 700; }
+body .ui-tabstrip > .ui-chip:hover { color: var(--color-foreground); }
+body .ui-tabstrip > .ui-chip[aria-selected="true"] { border-color: transparent; color: #000000; background: #1d9bf0; }
+/* The row clips what leaves it, so the focus ring is drawn inside the tab. */
+body .ui-tabstrip > .ui-chip:focus-visible { outline-offset: -2px; }
+body .ui-tabstrip > .ui-chip[aria-selected="true"]:focus-visible { outline-color: #000000; }
+
 body .ui-page :is(button, input, textarea, select, a):focus-visible {
   outline: 2px solid #1d9bf0;
   outline-offset: 3px;
