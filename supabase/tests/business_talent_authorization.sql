@@ -84,6 +84,33 @@ select set_config('test.J1', (public.business_talent_save_job(pg_temp.id('OA'), 
   'FULL_TIME', 'HYBRID', 'PT', 'Lisboa', 2500, 3500, 'EUR', 'MONTH', true, true) ->> 'id'), false);
 select set_config('test.J2', (public.business_talent_save_job(pg_temp.id('OA'), null, 'Designer', repeat('Design calm interfaces with us. ', 3),
   'PART_TIME', 'REMOTE', 'PT') ->> 'id'), false);
+-- International mobility and requirements (20261005280000).
+select public.business_talent_save_job(pg_temp.id('OA'), pg_temp.id('J1'), 'Software Engineer', repeat('Build reliable software with us. ', 3),
+  'FULL_TIME', 'HYBRID', 'PT', 'Lisboa', 2500, 3500, 'EUR', 'MONTH', true, true, null,
+  '{"accepts_foreign_candidates": true, "origin_country_codes": ["AO", "BR", "AO"], "min_experience_years": 3, "min_education": "BACHELOR",
+    "languages": [{"language": "Português", "level": "C1"}, {"language": "English", "level": null}], "skills": ["TypeScript", "SQL", "typescript"]}'::jsonb);
+reset role;
+select pg_temp.check((select accepts_foreign_candidates and origin_country_codes = array['AO','BR'] and min_experience_years = 3
+                        and min_education = 'BACHELOR' and jsonb_array_length(required_languages) = 2 and skills = array['TypeScript','SQL']
+                      from public.talent_jobs where id = pg_temp.id('J1')), 'details saved, duplicates dropped');
+set local role authenticated;
+-- The editor still deployed (no p_details) keeps them.
+select public.business_talent_save_job(pg_temp.id('OA'), pg_temp.id('J1'), 'Software Engineer', repeat('Build reliable software with us. ', 3),
+  'FULL_TIME', 'HYBRID', 'PT', 'Lisboa', 2500, 3500, 'EUR', 'MONTH', true, true);
+reset role;
+select pg_temp.check((select min_experience_years = 3 and cardinality(skills) = 2 from public.talent_jobs where id = pg_temp.id('J1')), 'old editor keeps details');
+set local role authenticated;
+select pg_temp.expect_error(format($q$select public.business_talent_save_job(%L, null, 'Engineer', repeat('Build things. ', 5), 'FULL_TIME', 'HYBRID', 'PT', p_details => '{"skills": ["a","b","c","d","e","f","g","h","i"]}'::jsonb)$q$, pg_temp.id('OA')), 'at most 8');
+select pg_temp.expect_error(format($q$select public.business_talent_save_job(%L, null, 'Engineer', repeat('Build things. ', 5), 'FULL_TIME', 'HYBRID', 'PT', p_details => '{"skills": ["see www.jobs.example"]}'::jsonb)$q$, pg_temp.id('OA')), 'cannot contain links');
+select pg_temp.expect_error(format($q$select public.business_talent_save_job(%L, null, 'Engineer', repeat('Build things. ', 5), 'FULL_TIME', 'HYBRID', 'PT', p_details => '{"min_experience_years": 41}'::jsonb)$q$, pg_temp.id('OA')), '0 to 40');
+select pg_temp.expect_error(format($q$select public.business_talent_save_job(%L, null, 'Engineer', repeat('Build things. ', 5), 'FULL_TIME', 'HYBRID', 'PT', p_details => '{"languages": [{"language": "Kimbundu", "level": "EXPERT"}]}'::jsonb)$q$, pg_temp.id('OA')), 'languages');
+select pg_temp.expect_error(format($q$select public.business_talent_save_job(%L, null, 'Engineer', repeat('Build things. ', 5), 'FULL_TIME', 'HYBRID', 'PT', p_details => '{"origin_country_codes": ["angola"], "accepts_foreign_candidates": true}'::jsonb)$q$, pg_temp.id('OA')), 'mobility');
+-- Countries of origin are dropped when foreign candidates are not accepted.
+select set_config('test.J3', (public.business_talent_save_job(pg_temp.id('OA'), null, 'Local role', repeat('Work with our local team. ', 3), 'FULL_TIME', 'ONSITE', 'PT',
+  p_details => '{"accepts_foreign_candidates": false, "origin_country_codes": ["AO"]}'::jsonb) ->> 'id'), false);
+reset role;
+select pg_temp.check((select accepts_foreign_candidates = false and origin_country_codes = '{}' from public.talent_jobs where id = pg_temp.id('J3')), 'origins need foreign candidates');
+set local role authenticated;
 -- A draft is not public and cannot be applied to.
 select pg_temp.check(public.talent_get_public_job(pg_temp.id('J1')) is null, 'draft is not public');
 select public.business_talent_set_job_status(pg_temp.id('OA'), pg_temp.id('J1'), 'OPEN');
@@ -121,6 +148,9 @@ select pg_temp.check(jsonb_array_length(public.talent_list_open_jobs(null, null,
 select pg_temp.check(jsonb_array_length(public.talent_list_open_jobs(null, null, '%') -> 'jobs') = 0, 'search wildcards are literal');
 select pg_temp.check((public.talent_get_public_job(pg_temp.id('J1')) -> 'organization' ->> 'verified')::boolean, 'public job shows verified organization');
 select pg_temp.check(position('123456789' in public.talent_get_public_job(pg_temp.id('J1'))::text) = 0, 'no tax ID in public job');
+select pg_temp.check((public.talent_get_public_job(pg_temp.id('J1')) ->> 'min_education') = 'BACHELOR'
+                     and (public.talent_get_public_job(pg_temp.id('J1')) -> 'skills') = '["TypeScript", "SQL"]'::jsonb
+                     and (public.talent_get_public_job(pg_temp.id('J1')) -> 'origin_country_codes') = '["AO", "BR"]'::jsonb, 'candidates see the requirements');
 -- Someone else's CV key is refused.
 select pg_temp.expect_error(format($q$select public.talent_apply(%L, 'Hello', 'private/talent-cv/%s/%s.pdf')$q$, pg_temp.id('J1'), pg_temp.id('E'), gen_random_uuid()), 'upload your CV again');
 select pg_temp.expect_error(format($q$select public.talent_apply(%L, 'Hello', 'private/avatars/%s/x.pdf')$q$, pg_temp.id('J1'), pg_temp.id('C')), 'upload your CV again');

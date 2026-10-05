@@ -41,6 +41,12 @@ interface PublicJob {
   salary_period: string | null;
   visa_sponsorship: boolean;
   relocation_support: boolean;
+  accepts_foreign_candidates?: boolean | null;
+  origin_country_codes?: string[];
+  min_experience_years?: number | null;
+  min_education?: string | null;
+  required_languages?: Array<{ language: string; level: string | null }>;
+  skills?: string[];
   published_at: string | null;
   closes_at: string | null;
   organization: { id: string; name: string; org_type: string; verified: boolean };
@@ -99,7 +105,52 @@ function JobFacts({ job }: { job: PublicJob }) {
       <span className="ui-chip ui-chip--sm">{t(`talentType${job.employment_type}`)}</span>
       {job.visa_sponsorship && <span className="ui-chip ui-chip--sm ui-chip--accent"><Globe size={12} aria-hidden="true" />{t('talentVisa')}</span>}
       {job.relocation_support && <span className="ui-chip ui-chip--sm ui-chip--accent"><Plane size={12} aria-hidden="true" />{t('talentRelocation')}</span>}
+      {job.accepts_foreign_candidates && <span className="ui-chip ui-chip--sm ui-chip--accent"><Globe size={12} aria-hidden="true" />{t('talentAcceptsForeign')}</span>}
     </div>
+  );
+}
+
+/** International mobility and requirements, as the organization set them (all optional). */
+function JobRequirements({ job }: { job: PublicJob }) {
+  const { t } = useLanguage();
+  const f = useFormatters();
+  const languages = job.required_languages ?? [];
+  const skills = job.skills ?? [];
+  const origins = job.origin_country_codes ?? [];
+  const rows: Array<[string, React.ReactNode]> = [];
+  if (job.accepts_foreign_candidates != null) {
+    rows.push([t('talentForeignCandidates'), job.accepts_foreign_candidates
+      ? `${t('talentYes')} · ${origins.length ? origins.map((c) => f.country(c)).join(', ') : t('talentAnyCountry')}`
+      : t('talentNo')]);
+  }
+  if (job.min_experience_years != null) {
+    rows.push([t('talentMinExperience'), job.min_experience_years === 0 ? t('talentNoExperienceNeeded')
+      : t(job.min_experience_years === 1 ? 'talentOneYear' : 'talentYears').replace('{n}', String(job.min_experience_years))]);
+  }
+  if (job.min_education) rows.push([t('talentMinEducation'), t(`talentEducation_${job.min_education}`)]);
+  if (languages.length) {
+    rows.push([t('talentLanguages'), languages.map((l) => (l.level ? `${l.language} (${l.level === 'NATIVE' ? t('tpLangNative') : l.level})` : l.language)).join(' · ')]);
+  }
+  if (!rows.length && !skills.length) return null;
+  return (
+    <section className="ui-card ui-card--padded" aria-labelledby="talent-requirements">
+      <h2 id="talent-requirements" className="ui-section-label">{t('talentRequirements')}</h2>
+      {rows.length > 0 && (
+        <dl className="mt-3 grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
+          {rows.map(([label, value]) => (
+            <div key={label} className="contents">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="font-semibold">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {skills.length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-1.5" aria-label={t('talentSkills')}>
+          {skills.map((skill) => <li key={skill} className="ui-chip ui-chip--sm">{skill}</li>)}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -416,6 +467,7 @@ function JobDetail({ id }: { id: string }) {
             {job.closes_at ? ` · ${t('talentCloses')} ${f.date(job.closes_at)}` : ''}
           </p>
         </section>
+        <JobRequirements job={job} />
         <section className="ui-card ui-card--padded" aria-labelledby="talent-about">
           <h2 id="talent-about" className="ui-section-label">{t('talentAboutJob')}</h2>
           <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed">{job.description}</p>

@@ -1,6 +1,13 @@
 export const EMPLOYMENT_TYPES = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'TEMPORARY', 'INTERNSHIP', 'VOLUNTEER'] as const;
 export const WORKPLACES = ['ONSITE', 'HYBRID', 'REMOTE'] as const;
 export const SALARY_PERIODS = ['HOUR', 'MONTH', 'YEAR'] as const;
+export const EDUCATION_LEVELS = ['NONE', 'SECONDARY', 'VOCATIONAL', 'BACHELOR', 'MASTER', 'DOCTORATE'] as const;
+export const LANGUAGE_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'NATIVE'] as const;
+/** Currencies offered first; any ISO code saved earlier is kept. */
+export const CURRENCIES = ['EUR', 'USD', 'CAD', 'GBP', 'CHF', 'AOA', 'BRL', 'MZN', 'CVE', 'XOF', 'XAF', 'ZAR', 'NGN', 'AUD'] as const;
+export const MAX_SKILLS = 8;
+export const MAX_LANGUAGES = 5;
+export interface RequiredLanguage { language: string; level: string | null }
 /** Pipeline order. WITHDRAWN is the candidate's own action and never a target for the team. */
 export const PIPELINE = ['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER', 'HIRED', 'REJECTED'] as const;
 export const ALL_STAGES = [...PIPELINE, 'WITHDRAWN'] as const;
@@ -40,6 +47,12 @@ export interface TalentJob {
   salary_period: string | null;
   visa_sponsorship: boolean;
   relocation_support: boolean;
+  accepts_foreign_candidates?: boolean | null;
+  origin_country_codes?: string[];
+  min_experience_years?: number | null;
+  min_education?: string | null;
+  required_languages?: RequiredLanguage[];
+  skills?: string[];
   status: JobStatus;
   applications_count: number;
   published_at: string | null;
