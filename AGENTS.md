@@ -9,7 +9,12 @@ Always respect the following design instructions to maintain a cohesive, profess
 
 - **No Shining/Glowing Colors**:
   - **No Yellow/Gold**: Do not use any yellow or gold colors, indicators, or highlights.
-  - **No Red**: Do not use red alerts, highlights, or accents.
+  - **No Red — except error and warning messages**: Do not use red highlights, accents, buttons or decoration.
+    **Error and warning messages are ALWAYS red** (owner's rule, 2026-10-05): validation errors, failed
+    actions, alerts and warnings use red text, icons and borders — never a red fill or tint. Use the tokens,
+    never a raw colour: `text-error` / `border-error` (HIMMIH, `--color-error`), `text-biz-danger`
+    (Business), `text-ads-danger` (Ads) — `#ff5a5f` on dark backgrounds, `#c81e1e` on light (AA contrast).
+    HIMMIH's `--color-danger` is NOT this: it means "destructive action" and stays grey.
   - **No Colorful Gradients or Neon Glows**: Do not use multi-color gradients (such as green-to-blue, purple-to-indigo) or glowing colored drop-shadows.
 
 - **Contrast Rules**:

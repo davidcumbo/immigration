@@ -167,7 +167,7 @@ export function TalentProfilePage() {
                 {t('tpCreate')}
               </button>
               <p className="max-w-sm text-center text-xs text-muted-foreground">{t('tpCreatePrefillNote')}</p>
-              {createError && <p role="alert" className="text-sm font-semibold">{createError}</p>}
+              {createError && <p role="alert" className="text-sm font-semibold text-error">{createError}</p>}
             </div>
           )}
         />
@@ -379,16 +379,16 @@ function SaveIndicator({ status, error, onRetry, onReload }: { status: SaveStatu
   const { t } = useLanguage();
   if (status === 'conflict') {
     return (
-      <div role="alert" className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-        <CloudOff size={16} className="text-[#1d9bf0]" aria-hidden="true" />{t('tpStatusConflict')}
+      <div role="alert" className="flex flex-wrap items-center gap-2 text-sm font-semibold text-error">
+        <CloudOff size={16} aria-hidden="true" />{t('tpStatusConflict')}
         <button type="button" className="ui-pill" onClick={onReload}><RefreshCw size={14} aria-hidden="true" /><span className="ui-pill-label">{t('tpReload')}</span></button>
       </div>
     );
   }
   if (status === 'error') {
     return (
-      <div role="alert" className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-        <CloudOff size={16} className="text-[#1d9bf0]" aria-hidden="true" />
+      <div role="alert" className="flex flex-wrap items-center gap-2 text-sm font-semibold text-error">
+        <CloudOff size={16} aria-hidden="true" />
         {error === 'invalid' ? t('tpStatusInvalid') : t('tpStatusError')}
         {error !== 'invalid' && <button type="button" className="text-xs font-bold text-[#1d9bf0] hover:underline" onClick={onRetry}>{t('tpRetry')}</button>}
       </div>

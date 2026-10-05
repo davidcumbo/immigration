@@ -195,7 +195,8 @@ depend on Cloudflare's compression and edge latency.
   dialogs, and `aria-sort` on sortable columns.
 - **Styling:** its own Tailwind build (`src/ads/ads.css`) with semantic tokens. Dark and light use
   the same `theme` key and `data-theme` attribute as HIMMIH. Colours: blue accent `#1d9bf0` with
-  black text; no red, yellow or gradients.
+  black text; no yellow or gradients; red only for error and warning messages (`text-ads-danger`,
+  see AGENTS.md).
 
 **Routes** (one `<Routes>` in `src/ads/AdsApp.tsx`; `/overview` redirects to `/`):
 

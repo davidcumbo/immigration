@@ -122,7 +122,7 @@ export function Landing() {
               <button type="button" className="ads-btn-primary h-11 px-6 text-base" onClick={signIn} disabled={busy}>{t('landing.start')}</button>
               <button type="button" className="ads-btn h-11 px-6 text-base" onClick={signIn} disabled={busy}>{t('landing.signIn')}</button>
             </div>
-            {error && <p role="alert" className="mt-4 text-sm text-ads-text">{error}</p>}
+            {error && <p role="alert" className="mt-4 text-sm font-semibold text-ads-danger">{error}</p>}
             <p className="mt-4 text-sm text-ads-muted">{t('landing.signInNote')}</p>
           </div>
           <ProductPreview />

@@ -5,8 +5,10 @@
  *
  * Brand (AGENTS.md): Twitter/X blue accent (#1d9bf0 / #1a8cd8) with black, bold text on it;
  * flat slate-black surfaces (#1a1a1b / #272729) and white / slate-gray text in dark mode.
- * No yellow, no red, no gradients, no glows. Status is carried by text and shape, never by
- * colour alone. Light mode uses the same accent on neutral surfaces.
+ * No yellow, no gradients, no glows. Red is reserved for error and warning messages (owner's
+ * rule, 2026-10-05: "esses avisos ou erros devem sempre ser a vermelho") — never for buttons,
+ * accents or decoration. Status is carried by text and shape, never by colour alone. Light mode
+ * uses the same accent on neutral surfaces.
  */
 @import "tailwindcss" source(none);
 @source "./";
@@ -29,6 +31,7 @@
   --color-ads-accent-hover: var(--ads-accent-hover);
   --color-ads-accent-text: var(--ads-accent-text);
   --color-ads-accent-soft: var(--ads-accent-soft);
+  --color-ads-danger: var(--ads-danger);
   --font-ads: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
@@ -48,6 +51,9 @@
   --ads-accent-hover: #1a8cd8;
   --ads-accent-text: #1d9bf0;
   --ads-accent-soft: rgba(29, 155, 240, 0.14);
+  /* Errors and warnings only (text, icon, border — never a tinted fill: red text on a red tint
+     drops below AA). 5.7:1 on --ads-bg, 4.9:1 on --ads-surface. */
+  --ads-danger: #ff5a5f;
   --ads-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
   color-scheme: dark;
 }
@@ -68,6 +74,8 @@
   /* #1d9bf0 is too light for small text on white; links/labels use a deeper shade of it. */
   --ads-accent-text: #0a6aad;
   --ads-accent-soft: rgba(29, 155, 240, 0.12);
+  /* Errors and warnings only. AA for small text: 5.7:1 on white, 5.2:1 on --ads-bg. */
+  --ads-danger: #c81e1e;
   --ads-shadow: 0 8px 28px rgba(15, 20, 25, 0.12);
   color-scheme: light;
 }
@@ -167,6 +175,13 @@ body {
   .ads-input:focus,
   .ads-select:focus,
   .ads-textarea:focus { border-color: var(--ads-accent); outline: none; box-shadow: 0 0 0 1px var(--ads-accent); }
+  /* A field with an error stays red, focused or not. */
+  .ads-input[aria-invalid="true"],
+  .ads-select[aria-invalid="true"],
+  .ads-textarea[aria-invalid="true"] { border-color: var(--ads-danger); }
+  .ads-input[aria-invalid="true"]:focus,
+  .ads-select[aria-invalid="true"]:focus,
+  .ads-textarea[aria-invalid="true"]:focus { border-color: var(--ads-danger); box-shadow: 0 0 0 1px var(--ads-danger); }
   .ads-input::placeholder,
   .ads-textarea::placeholder { color: var(--ads-muted); }
   .ads-input:disabled, .ads-select:disabled { opacity: 0.6; }

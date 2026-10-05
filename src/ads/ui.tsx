@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
-  Ban, CalendarClock, CheckCircle2, CircleDot, CircleSlash, Clock, Loader2, MoreHorizontal, PauseCircle, PencilLine, X, XCircle,
+  Ban, CalendarClock, CheckCircle2, CircleAlert, CircleDot, CircleSlash, Clock, Loader2, MoreHorizontal, PauseCircle, PencilLine, X, XCircle,
 } from 'lucide-react';
 import { CTA_LABELS, STATUS_LABELS } from './format';
 import { mediaUrl } from './api';
@@ -116,12 +116,15 @@ export function Notice({ children, tone = 'neutral', icon }: { children: ReactNo
   );
 }
 
+/** Every error message in red: border, icon and text (owner's rule, 2026-10-05). */
 export function ErrorNote({ message, onRetry }: { message: string | null | undefined; onRetry?: () => void }) {
   const { t } = useAdsT();
   if (!message) return null;
   return (
-    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ads-text-2 bg-ads-surface px-3 py-2.5 text-sm text-ads-text">
-      <span>{message}</span>
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ads-danger bg-ads-surface px-3 py-2.5 text-sm">
+      <span className="flex min-w-0 items-start gap-2 font-semibold text-ads-danger">
+        <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{message}
+      </span>
       {onRetry && <button type="button" className="ads-btn" onClick={onRetry}>{t('common.tryAgain')}</button>}
     </div>
   );
