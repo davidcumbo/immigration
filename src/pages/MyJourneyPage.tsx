@@ -59,7 +59,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { JourneySkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
-import { UiSectionLabel, UiCard, UiField, UiRow, UiSegmented } from '../components/ui/Surface';
+import { UiSectionLabel, UiCard, UiField, UiRow, UiSegmented, UiTabStrip } from '../components/ui/Surface';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
@@ -3027,9 +3027,14 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
 
         </section>
 
-        {/* Clear, labelled navigation on every screen size. */}
-        <div className="ui-segmented mb-8 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8">
-          {[
+        {/* Clear, labelled navigation on every screen size. Eight views do not fit a phone:
+            the row slides inside the page margin (UiTabStrip) instead of running past it. */}
+        <UiTabStrip
+          className="mb-8"
+          label={t('myJourney')}
+          value={activeTab}
+          onChange={(tab) => setActiveTab(tab)}
+          tabs={[
             { id: 'overview', label: t('home'), icon: Globe },
             { id: 'planning', label: t('stagePlanning'), icon: Compass },
             { id: 'documents', label: t('documents'), icon: FileText },
@@ -3038,22 +3043,8 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
             { id: 'logistics', label: t('logistics'), icon: Briefcase },
             { id: 'programs', label: t('programs') || 'Programas', icon: Award },
             { id: 'extra', label: t('more'), icon: Plus },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
-              className={cn(
-                "flex min-w-0 items-center justify-center gap-2 rounded-lg px-3 py-3 text-xs font-semibold transition-colors sm:text-sm",
-                activeTab === tab.id 
-                  ? "bg-background text-accent"
-                  : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
-              )}
-            >
-              <tab.icon size={13} />
-              <span className="truncate">{tab.label}</span>
-            </button>
-          ))}
-        </div>
+          ]}
+        />
 
         <AnimatePresence mode="wait">
           {activeTab === 'overview' && (
@@ -4270,36 +4261,19 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
                 </div>
               </section>
 
-              {/* Document Tabs - Elegant Dark style */}
-              <div className="ui-segmented grid grid-cols-3">
-                <button 
-                  onClick={() => { setDocLevel(1); setIsDocGeneratorActive(false); }}
-                  className={cn(
-                    "min-w-0 rounded-lg px-2 py-3 text-xs font-semibold transition-colors sm:px-6 sm:text-sm",
-                    (docLevel === 1 && !isDocGeneratorActive) ? "bg-background text-accent" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
-                  )}
-                >
-                  {t('levelOne')}: {t('origin')}
-                </button>
-                <button
-                  onClick={() => { setDocLevel(2); setIsDocGeneratorActive(false); }}
-                  className={cn(
-                    "min-w-0 rounded-lg px-2 py-3 text-xs font-semibold transition-colors sm:px-6 sm:text-sm",
-                    (docLevel === 2 && !isDocGeneratorActive) ? "bg-background text-accent" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
-                  )}
-                >
-                  {t('levelTwo')}: {t('destination')}
-                </button>
-                <button 
-                  onClick={() => setIsDocGeneratorActive(true)}
-                  className={cn(
-                    "flex min-w-0 items-center justify-center gap-2 rounded-lg px-2 py-3 text-xs font-semibold transition-colors sm:px-6 sm:text-sm",
-                    isDocGeneratorActive ? "bg-background text-accent" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
-                  )}
-                >
-                  <FilePlus size={12} /> {t('generate')}
-                </button>
-              </div>
+              {/* Document levels and the generator: the same sliding row as the page's tabs. */}
+              <UiTabStrip
+                value={isDocGeneratorActive ? 'generate' : docLevel === 2 ? 'destination' : 'origin'}
+                onChange={(view) => {
+                  if (view !== 'generate') setDocLevel(view === 'destination' ? 2 : 1);
+                  setIsDocGeneratorActive(view === 'generate');
+                }}
+                tabs={[
+                  { id: 'origin', label: `${t('levelOne')}: ${t('origin')}` },
+                  { id: 'destination', label: `${t('levelTwo')}: ${t('destination')}` },
+                  { id: 'generate', label: t('generate'), icon: FilePlus },
+                ]}
+              />
 
               {isDocGeneratorActive ? (
                 <section className="ui-card ui-card--flush ui-card--padded space-y-8">
