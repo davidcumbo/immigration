@@ -87,7 +87,10 @@ describe('module graph isolation', () => {
       'src/lib/safeUrl.ts',
       'src/lib/textSecurity.ts',
     ]);
-    expect(business.files.filter((file) => !file.startsWith('src/business/') && !SHARED.has(file))).toEqual([]);
+    // The Professional Profile CV templates are shared with immitrip.com/jobs/profile on purpose:
+    // framework-free (no Supabase client, no app dictionary), and held to this same graph rule.
+    const SHARED_DIRS = ['src/business/', 'src/talentProfile/'];
+    expect(business.files.filter((file) => !SHARED_DIRS.some((dir) => file.startsWith(dir)) && !SHARED.has(file))).toEqual([]);
   });
 
   it('never reaches the social shell, Ads Manager, the Supabase client or social CSS', () => {

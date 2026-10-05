@@ -382,12 +382,16 @@ const ALLOWED_UPLOAD_TYPES = [
 const ALLOWED_UPLOAD_BUCKETS = new Set([
   "avatars", "publicity-screens", "journey", "chat_images", "market", "publicity",
   "accommodation-photos", "message-images", "audios", "business_profile_images",
-  "stories", "group-images", "talent-cv",
+  "stories", "group-images", "talent-cv", "talent-photos",
 ]);
 // HIMMIH Talent CVs: private only, PDF only, 5 MB. The key carries the uploader's id, which
 // talent_apply() checks, and only the Business Worker streams it to a reviewer (with a record).
 const TALENT_CV_BUCKET = "talent-cv";
 const TALENT_CV_MAX_BYTES = 5 * 1024 * 1024;
+// Professional Profile photos: public images (like avatars), JPEG/PNG/WebP only, 5 MB. The key's
+// user segment is what talent_profile_save() checks before accepting the photo.
+const TALENT_PHOTO_BUCKET = "talent-photos";
+const TALENT_PHOTO_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
 function hasPrefix(bytes: Uint8Array, prefix: number[]): boolean {
   return prefix.every((value, index) => bytes[index] === value);
@@ -3045,6 +3049,9 @@ async function handleUpload(request: Request, env: Env, origin: string): Promise
   if (bucket === TALENT_CV_BUCKET && (!isPrivate || contentType !== "application/pdf" || file.size > TALENT_CV_MAX_BYTES)) {
     return json({ error: "CVs must be private PDF files of 5 MB or less." }, 415);
   }
+  if (bucket === TALENT_PHOTO_BUCKET && (isPrivate || !TALENT_PHOTO_TYPES[contentType] || file.size > TALENT_CV_MAX_BYTES)) {
+    return json({ error: "Profile photos must be JPEG, PNG or WebP images of 5 MB or less." }, 415);
+  }
   if (!(await hasExpectedFileSignature(file, contentType))) {
     return json({ error: "File content does not match its declared type." }, 415);
   }
@@ -3056,7 +3063,7 @@ async function handleUpload(request: Request, env: Env, origin: string): Promise
   }
 
   // Keys are namespaced by user so deletes/ownership are enforceable.
-  const name = `${crypto.randomUUID()}.${bucket === TALENT_CV_BUCKET ? "pdf" : extFromName(file.name)}`;
+  const name = `${crypto.randomUUID()}.${bucket === TALENT_CV_BUCKET ? "pdf" : bucket === TALENT_PHOTO_BUCKET ? TALENT_PHOTO_TYPES[contentType] : extFromName(file.name)}`;
   const key = isPrivate ? `${PRIVATE_PREFIX}${bucket}/${userId}/${name}` : `${bucket}/${userId}/${name}`;
 
   await env.MEDIA.put(key, file.stream(), { httpMetadata: { contentType } });

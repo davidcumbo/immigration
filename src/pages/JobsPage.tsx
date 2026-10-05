@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { BadgeCheck, Briefcase, Building2, CalendarClock, FileText, Globe, Loader2, MapPin, Plane, Send } from 'lucide-react';
+import { BadgeCheck, Bookmark, Briefcase, Building2, CalendarClock, Eye, FileText, Globe, IdCard, Loader2, MapPin, Pencil, Plane, Send, Sparkles } from 'lucide-react';
+import { dismissSavePrompt, promptSaveToCollection } from '../lib/savePrompt';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
@@ -8,9 +9,11 @@ import { uploadToR2 } from '../lib/storage';
 import { fetchPublicJob } from '../lib/publicSeoDetail';
 import { useEntityView } from '../lib/recommendations/useEntityView';
 import { PageHeader } from '../components/ui/PageHeader';
-import { PageFilterBar } from '../components/ui/PageFilters';
+import { filterInputClassName, filterSelectClassName, PageFilterBar } from '../components/ui/PageFilters';
 import { UiEmptyState } from '../components/ui/Surface';
 import { JobCardSkeleton } from '../components/ui/Skeleton';
+import { TalentTabs } from '../components/talentProfile/TalentTabs';
+import type { TalentProfile } from '../talentProfile/model';
 
 /**
  * immitrip.com/jobs — HIMMIH Talent, the internal jobs board that replaces the legacy one.
@@ -18,6 +21,7 @@ import { JobCardSkeleton } from '../components/ui/Skeleton';
  *   /jobs               open jobs of organizations on HIMMIH Business (signed-in members)
  *   /jobs/:id           one job; public, so it can be shared and indexed; apply when signed in
  *   /jobs/applications  the member's own applications, interviews and outcomes
+ *   /jobs/profile       the member's Professional Profile (TalentProfilePage.tsx), required to apply
  *
  * There is no external application path anywhere: the database refuses links and e-mail
  * addresses in jobs, and the only "apply" is talent_apply() with the member's own session.
@@ -114,6 +118,7 @@ function OrganizationLine({ organization }: { organization: PublicJob['organizat
 
 function JobsList() {
   const { t } = useLanguage();
+  const { session } = useAuth() as { session: unknown };
   const navigate = useNavigate();
   const f = useFormatters();
   const [searchParams] = useSearchParams();
@@ -154,14 +159,11 @@ function JobsList() {
   return (
     <>
       <div className="ui-shell ui-shell--wide">
-        <PageHeader
-          title={t('talentJobsTitle')}
-          subtitle={t('talentJobsSubtitle')}
-          right={<Link to="/jobs/applications" className="ui-pill">{t('talentMyApplications')}</Link>}
-        />
+        <PageHeader title={t('talentJobsTitle')} subtitle={t('talentJobsSubtitle')} />
+        <TalentTabs signedIn={Boolean(session)} />
         <PageFilterBar label={t('filters')} searchValue={query} onSearchChange={setQuery} searchPlaceholder={t('talentSearch')} className="mb-6">
-          <input className="ui-control w-full sm:w-48" value={location} onChange={(e) => setLocation(e.target.value)} placeholder={t('talentLocation')} aria-label={t('talentLocation')} />
-          <select className="ui-control w-full sm:w-44" value={workplace} onChange={(e) => setWorkplace(e.target.value)} aria-label={t('talentAnyWorkplace')}>
+          <input className={`${filterInputClassName} w-full sm:w-48`} value={location} onChange={(e) => setLocation(e.target.value)} placeholder={t('talentLocation')} aria-label={t('talentLocation')} />
+          <select className={`${filterSelectClassName} w-full sm:w-44`} value={workplace} onChange={(e) => setWorkplace(e.target.value)} aria-label={t('talentAnyWorkplace')}>
             <option value="">{t('talentAnyWorkplace')}</option>
             {WORKPLACES.map((w) => <option key={w} value={w}>{t(`talentWorkplace${w}`)}</option>)}
           </select>
@@ -208,14 +210,76 @@ function JobsList() {
   );
 }
 
+// ── Save (saved_items.job_id references talent_jobs) ───────────────────────────────────
+
+function SaveJobButton({ jobId }: { jobId: string }) {
+  const { t } = useLanguage();
+  const { session } = useAuth() as { session: { user: { id: string } } | null };
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const userId = session?.user.id;
+
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    void supabase.from('saved_items').select('id').eq('user_id', userId).eq('item_type', 'job').eq('job_id', jobId).maybeSingle()
+      .then(({ data }) => { if (active) setSaved(Boolean(data)); });
+    return () => { active = false; };
+  }, [userId, jobId]);
+
+  if (!userId) return null;
+  async function toggle() {
+    setBusy(true);
+    try {
+      if (saved) {
+        const { error } = await supabase.from('saved_items').delete().eq('user_id', userId!).eq('item_type', 'job').eq('job_id', jobId);
+        if (error) throw error;
+        setSaved(false);
+        dismissSavePrompt({ type: 'job', targetId: jobId });
+      } else {
+        const { error } = await supabase.from('saved_items').insert({ user_id: userId!, item_type: 'job', job_id: jobId });
+        if (error) throw error;
+        setSaved(true);
+        promptSaveToCollection({ type: 'job', targetId: jobId });
+      }
+    } catch (err) {
+      console.error('Error toggling saved job:', err);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <button type="button" className="ui-pill" onClick={toggle} disabled={busy} aria-pressed={saved}>
+      <Bookmark size={14} aria-hidden="true" fill={saved ? 'currentColor' : 'none'} />{saved ? t('talentSaved') : t('talentSave')}
+    </button>
+  );
+}
+
 // ── Detail + apply ─────────────────────────────────────────────────────────────────────
 
+const CvPreviewDialog = lazy(() => import('../components/talentProfile/CvPreviewDialog'));
+
+/**
+ * Applying needs the member's Professional Profile: the organization receives a copy of it as it
+ * is at that moment (talent_apply takes the snapshot in the database). A PDF CV stays optional.
+ */
 function ApplyForm({ job, onApplied }: { job: PublicJob; onApplied(): void }) {
   const { t } = useLanguage();
+  const [profile, setProfile] = useState<TalentProfile | null | undefined>(undefined);
+  const [profileError, setProfileError] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
   const [message, setMessage] = useState('');
   const [cv, setCv] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  async function loadProfile() {
+    setProfileError(false);
+    const { data, error: rpcError } = await supabase.rpc('talent_profile_get_mine');
+    if (rpcError) { setProfileError(true); setProfile(null); return; }
+    setProfile((data ?? null) as unknown as TalentProfile | null);
+  }
+  useEffect(() => { void loadProfile(); }, []);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -237,25 +301,70 @@ function ApplyForm({ job, onApplied }: { job: PublicJob; onApplied(): void }) {
     }
   }
 
+  if (profile === undefined) return <JobCardSkeleton />;
+  if (profileError) {
+    return (
+      <section className="ui-card ui-card--padded flex flex-col items-start gap-3">
+        <p className="text-sm">{t('talentError')}</p>
+        <button type="button" className="ui-pill" onClick={() => void loadProfile()}>{t('tpRetry')}</button>
+      </section>
+    );
+  }
+  if (profile === null) {
+    return (
+      <section className="ui-card ui-card--padded flex flex-col items-start gap-3" aria-labelledby="talent-apply-title">
+        <IdCard size={26} className="text-[#1d9bf0]" aria-hidden="true" />
+        <h2 id="talent-apply-title" className="text-[17px] font-bold">{t('tpApplyNeedsProfileTitle')}</h2>
+        <p className="text-sm text-muted-foreground">{t('tpApplyNeedsProfileDesc')}</p>
+        <Link to="/jobs/profile" state={{ returnJob: job.id }}
+          className="inline-flex items-center gap-2 rounded-full bg-[#1d9bf0] px-5 py-3 font-black text-black hover:bg-[#1a8cd8]">
+          <Sparkles size={16} aria-hidden="true" />{t('tpCreate')}
+        </Link>
+      </section>
+    );
+  }
+
   return (
     <form onSubmit={submit} className="ui-card ui-card--padded flex flex-col gap-4" aria-labelledby="talent-apply-title">
       <h2 id="talent-apply-title" className="ui-section-label">{t('talentApplyTitle')}</h2>
+      <div className="flex flex-col gap-3 rounded-2xl border border-border p-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <IdCard size={22} className="shrink-0 text-[#1d9bf0]" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[15px] font-semibold">{profile.full_name || t('tpTitle')}</p>
+            <p className="truncate text-xs text-muted-foreground">{profile.headline || t('tpApplyWithProfile')}</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold">
+          <button type="button" className="inline-flex items-center gap-1.5 text-[#1d9bf0] hover:underline" onClick={() => setPreviewing(true)}>
+            <Eye size={15} aria-hidden="true" />{t('tpApplyPreview')}
+          </button>
+          <Link to="/jobs/profile" state={{ returnJob: job.id }} className="inline-flex items-center gap-1.5 text-[#1d9bf0] hover:underline">
+            <Pencil size={15} aria-hidden="true" />{t('tpEditProfile')}
+          </Link>
+        </div>
+      </div>
       <label className="flex flex-col gap-1.5 text-sm font-semibold">
         {t('talentCoverLetter')}
-        <textarea className="ui-control min-h-32" value={message} onChange={(e) => setMessage(e.target.value)} maxLength={5000} />
+        <textarea className="ui-input min-h-32" value={message} onChange={(e) => setMessage(e.target.value)} maxLength={5000} />
       </label>
       <label className="flex flex-col gap-1.5 text-sm font-semibold">
         {t('talentCv')}
         <input type="file" accept="application/pdf" className="text-sm"
           onChange={(e) => { const file = e.target.files?.[0] ?? null; setCv(file); setError(file && file.size > CV_MAX_BYTES ? t('talentCvTooBig') : null); }} />
       </label>
-      <p className="text-xs text-muted-foreground">{t('talentPrivacy')}</p>
+      <p className="text-xs text-muted-foreground">{t('tpApplyPrivacy')}</p>
       {error && <p role="alert" className="rounded-lg border border-border px-3 py-2 text-sm">{error}</p>}
       <button type="submit" disabled={busy}
-        className="inline-flex items-center justify-center gap-2 rounded-full bg-[#1d9bf0] px-5 py-3 font-bold text-black hover:bg-[#1a8cd8] disabled:opacity-60">
+        className="inline-flex items-center justify-center gap-2 rounded-full bg-[#1d9bf0] px-5 py-3 font-black text-black hover:bg-[#1a8cd8] disabled:opacity-60">
         {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Send size={16} aria-hidden="true" />}
-        {busy ? t('talentSending') : t('talentSend')}
+        {busy ? t('talentSending') : t('tpApplyWithProfile')}
       </button>
+      {previewing && (
+        <Suspense fallback={null}>
+          <CvPreviewDialog profile={profile} onClose={() => setPreviewing(false)} />
+        </Suspense>
+      )}
     </form>
   );
 }
@@ -295,7 +404,10 @@ function JobDetail({ id }: { id: string }) {
       <PageHeader title={job.organization.name} backTo="/jobs" />
       <article className="flex flex-col gap-4">
         <section className="ui-card ui-card--padded flex flex-col gap-3">
-          <OrganizationLine organization={job.organization} />
+          <div className="flex items-start justify-between gap-3">
+            <OrganizationLine organization={job.organization} />
+            <SaveJobButton jobId={job.id} />
+          </div>
           <h1 className="text-xl font-bold leading-tight">{job.title}</h1>
           <JobFacts job={job} />
           <p className="text-sm text-muted-foreground">
@@ -354,6 +466,7 @@ function MyApplications() {
   return (
     <div className="ui-shell">
       <PageHeader title={t('talentMyApplications')} backTo="/jobs" />
+      <TalentTabs signedIn />
       {items === null ? <JobCardSkeleton /> : error ? (
         <UiEmptyState icon={<FileText size={28} />} title={t('talentError')} />
       ) : items.length === 0 ? (

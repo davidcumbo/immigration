@@ -1,0 +1,159 @@
+/*
+ * HIMMIH Talent Profile — CV templates. Plain CSS (no Tailwind) so the same file works in the
+ * HIMMIH and HIMMIH Business builds. A CV is a printed document: always a white page with dark
+ * text, whatever the app theme. Accents are a small fixed set of deep, readable tones — no
+ * yellow, no red, no gradients, no glows (AGENTS.md); small text never uses a light accent.
+ */
+.tp-page {
+  --tp-ink: #16191d;
+  --tp-ink-2: #3c434b;
+  --tp-muted: #66707a;
+  --tp-rule: #dde1e6;
+  --tp-paper: #ffffff;
+  --tp-tint: #f3f5f8;
+  box-sizing: border-box;
+  width: 794px;
+  min-height: 1123px;
+  background: var(--tp-paper);
+  color: var(--tp-ink);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+  overflow-wrap: anywhere;
+}
+.tp-page *, .tp-page *::before, .tp-page *::after { box-sizing: border-box; }
+.tp-page ul, .tp-page ol { list-style: none; margin: 0; padding: 0; }
+.tp-page h1, .tp-page h2, .tp-page h3, .tp-page p { margin: 0; }
+/* The host apps style headings globally (immitrip.com: `#root h1…h3` sizes, `#root main
+   :where(h1…h6)` colour, font and letter-spacing). A CV is a white page with its own type scale
+   in any theme, so its headings take every one of those from the template's variables, in one
+   rule above the app's. */
+:is(#root, body) .tp-page :is(h1, h2, h3) {
+  color: var(--tp-h, var(--tp-ink));
+  font-size: var(--tp-fs, 14px);
+  line-height: var(--tp-lh, 1.4);
+  font-weight: var(--tp-fw, 700);
+  letter-spacing: var(--tp-ls, normal);
+  font-family: inherit !important;
+  text-wrap: wrap;
+}
+
+.tp-accent--blue { --tp-accent: #0a6aad; --tp-accent-deep: #0b3d63; }
+.tp-accent--graphite { --tp-accent: #3f4a55; --tp-accent-deep: #22282e; }
+.tp-accent--navy { --tp-accent: #1f3a5f; --tp-accent-deep: #142640; }
+.tp-accent--teal { --tp-accent: #0f6466; --tp-accent-deep: #0a3e40; }
+
+.tp-name { --tp-fs: 30px; --tp-lh: 1.15; --tp-fw: 800; --tp-h: var(--tp-ink); --tp-ls: -0.01em; }
+.tp-headline { margin-top: 4px; font-size: 15px; font-weight: 600; color: var(--tp-accent); }
+.tp-section { margin-top: 22px; break-inside: avoid-page; }
+.tp-section-title {
+  margin-bottom: 10px; text-transform: uppercase; --tp-fs: 12px; --tp-lh: 1.4; --tp-fw: 800; --tp-h: var(--tp-accent); --tp-ls: 0.12em;
+}
+.tp-text { margin-top: 4px; color: var(--tp-ink-2); white-space: pre-line; }
+.tp-link { color: var(--tp-accent); text-decoration: none; word-break: break-all; }
+.tp-entry { position: relative; break-inside: avoid; }
+.tp-entry + .tp-entry { margin-top: 14px; }
+.tp-entry--compact + .tp-entry--compact { margin-top: 10px; }
+.tp-entry-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.tp-entry-title { --tp-fs: 14px; --tp-lh: 1.4; --tp-fw: 700; --tp-h: var(--tp-ink); --tp-ls: normal; }
+.tp-entry-when { font-size: 12px; font-weight: 600; color: var(--tp-muted); white-space: nowrap; }
+.tp-entry-sub { font-size: 12.5px; color: var(--tp-muted); }
+
+/* Vertical timeline (Classic Sidebar). */
+.tp-list--timeline { border-left: 2px solid var(--tp-rule); padding-left: 18px; }
+.tp-list--timeline > .tp-entry::before {
+  content: ""; position: absolute; left: -24px; top: 5px; width: 10px; height: 10px; border-radius: 9999px;
+  background: var(--tp-paper); border: 2px solid var(--tp-accent);
+}
+
+.tp-levels { display: flex; flex-direction: column; gap: 7px; }
+.tp-level-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tp-level-name { font-weight: 600; min-width: 0; }
+.tp-level-text { font-size: 12px; color: var(--tp-muted); }
+.tp-level-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.tp-level-caption { font-size: 10.5px; color: var(--tp-muted); }
+.tp-dots { display: inline-flex; gap: 3px; flex-shrink: 0; }
+.tp-dot { width: 8px; height: 8px; border-radius: 9999px; border: 1.5px solid var(--tp-accent); }
+.tp-dot--on { background: var(--tp-accent); }
+.tp-bar { display: block; width: 84px; height: 5px; border-radius: 9999px; background: var(--tp-rule); overflow: hidden; flex-shrink: 0; }
+.tp-bar > span { display: block; height: 100%; background: var(--tp-accent); }
+.tp-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tp-tag { border: 1px solid var(--tp-rule); border-radius: 9999px; padding: 2px 10px; font-size: 12px; color: var(--tp-ink-2); }
+.tp-plain { display: flex; flex-direction: column; gap: 4px; color: var(--tp-ink-2); }
+.tp-contact { display: flex; flex-direction: column; gap: 6px; }
+.tp-contact-row { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.tp-icon { width: 14px; height: 14px; flex-shrink: 0; margin-top: 3px; color: var(--tp-accent); }
+.tp-icon--inline { display: inline-block; margin: 0 6px -2px 0; }
+.tp-photo { display: block; width: 120px; height: 120px; object-fit: cover; background: var(--tp-tint); }
+.tp-photo--circle { border-radius: 9999px; }
+.tp-photo--rounded { border-radius: 16px; }
+.tp-photo--square { border-radius: 2px; }
+
+/* ── Classic Sidebar ── */
+.tp-classic { display: grid; grid-template-columns: 34% 66%; min-height: 1123px; }
+.tp-side { background: var(--tp-accent-deep); color: #ffffff; padding: 36px 26px; }
+.tp-side .tp-photo { margin: 0 auto 6px; border: 3px solid rgba(255, 255, 255, 0.85); }
+.tp-side .tp-section-title { --tp-h: #ffffff; border-bottom: 1px solid rgba(255, 255, 255, 0.35); padding-bottom: 6px; }
+.tp-side .tp-text, .tp-side .tp-plain, .tp-side .tp-level-text, .tp-side .tp-level-caption, .tp-side .tp-tag { color: rgba(255, 255, 255, 0.88); }
+.tp-side .tp-tag { border-color: rgba(255, 255, 255, 0.4); }
+.tp-side .tp-icon, .tp-side .tp-link { color: #ffffff; }
+.tp-side .tp-dot { border-color: #ffffff; }
+.tp-side .tp-dot--on, .tp-side .tp-bar > span { background: #ffffff; }
+.tp-side .tp-bar { background: rgba(255, 255, 255, 0.25); }
+.tp-main { padding: 40px 36px; }
+.tp-main .tp-head { padding-bottom: 14px; border-bottom: 3px solid var(--tp-accent); }
+
+/* ── Modern Professional ── */
+.tp-band { display: grid; grid-template-columns: auto 1fr auto; gap: 22px; align-items: center; padding: 34px 40px 26px; border-bottom: 1px solid var(--tp-rule); }
+.tp-band .tp-photo { width: 96px; height: 96px; }
+.tp-band .tp-contact { font-size: 12px; max-width: 230px; }
+.tp-body { padding: 4px 40px 40px; }
+.tp-section--icon { position: relative; padding-left: 26px; }
+.tp-section-icon { position: absolute; left: 0; top: 0; width: 16px; height: 16px; color: var(--tp-accent); }
+.tp-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
+.tp-modern .tp-section-title { border-bottom: 1px solid var(--tp-rule); padding-bottom: 5px; }
+
+/* ── Minimal ── */
+.tp-minimal { padding: 48px 56px; }
+.tp-minimal .tp-head { display: flex; flex-direction: column; gap: 10px; }
+.tp-minimal .tp-contact { flex-direction: row; flex-wrap: wrap; gap: 4px 16px; color: var(--tp-ink-2); font-size: 12.5px; }
+.tp-minimal .tp-section-title { --tp-h: var(--tp-ink); --tp-ls: 0.08em; }
+.tp-minimal .tp-headline { color: var(--tp-ink-2); }
+.tp-minimal .tp-section { border-top: 1px solid var(--tp-rule); padding-top: 14px; }
+
+/* ── Executive ── */
+.tp-executive { padding: 44px 52px; }
+.tp-exec-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding-bottom: 18px; border-bottom: 4px double var(--tp-accent); }
+.tp-exec-head .tp-photo { width: 104px; height: 104px; margin-bottom: 6px; }
+.tp-exec-head .tp-name { --tp-fs: 32px; --tp-ls: 0.06em; text-transform: uppercase; }
+.tp-exec-head .tp-contact { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 4px 18px; font-size: 12.5px; color: var(--tp-ink-2); }
+.tp-executive .tp-section-title { text-align: left; border-bottom: 1px solid var(--tp-accent); padding-bottom: 4px; }
+.tp-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 26px; }
+
+/* The scaled preview wrapper: a fixed-size page drawn smaller on narrow screens. */
+.tp-frame { position: relative; width: 100%; overflow: hidden; }
+.tp-frame-inner { position: absolute; top: 0; left: 0; transform-origin: top left; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25), 0 12px 32px rgba(0, 0, 0, 0.18); }
+
+@media print {
+  .tp-frame { overflow: visible; height: auto !important; }
+  .tp-frame-inner { position: static; transform: none !important; box-shadow: none; }
+  .tp-page { width: 100%; min-height: 0; }
+  .tp-classic { min-height: 0; }
+  .tp-side, .tp-dot--on, .tp-bar > span { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .tp-link::after { content: ""; }
+}
+
+/*
+ * Printing ("Print / Save as PDF"): a page that shows a CV mounts one unscaled copy of it in
+ * `.tp-print-only`, directly under <body>, and marks the body `tp-print`. On paper only that copy
+ * is printed — no app chrome, one A4 page width, the browser's own "Save as PDF" makes the file.
+ */
+.tp-print-only { display: none; }
+@media print {
+  @page { size: A4; margin: 0; }
+  body.tp-print > *:not(.tp-print-only) { display: none !important; }
+  body.tp-print > .tp-print-only { display: block; }
+  body.tp-print { background: #ffffff !important; }
+}

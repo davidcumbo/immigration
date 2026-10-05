@@ -62,10 +62,9 @@ select pg_temp.check((public.talent_list_open_jobs() ->> 'enabled')::boolean = f
 reset role;
 update public.business_settings set value = 'true' where key = 'business.talent.enabled';
 
--- ── 2. Legacy jobs board is closed for writes ──────────────────────────────────────────
-select pg_temp.act('C'); set local role authenticated;
-select pg_temp.expect_error($q$insert into public.jobs (author_id, title) values (auth.uid(), 'x')$q$, 'permission denied');
-reset role;
+-- ── 2. The legacy jobs board is gone ───────────────────────────────────────────────────
+select pg_temp.check(to_regclass('public.jobs') is null, 'public.jobs dropped');
+select pg_temp.check((select confrelid::regclass::text from pg_constraint where conname = 'saved_items_job_id_fkey') = 'talent_jobs', 'saved jobs reference Talent');
 
 -- ── 3. Jobs: roles, validation, no external application path ───────────────────────────
 select pg_temp.act('M'); set local role authenticated;
@@ -104,6 +103,17 @@ select pg_temp.expect_error(format($q$select public.business_talent_list_jobs(%L
 reset role;
 
 -- ── 4. Candidates apply only through HIMMIH, with their own CV ─────────────────────────
+-- Applying needs a Professional Profile (20261004230000); C and E create a minimal one.
+select pg_temp.act('C'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.talent_apply(%L)$q$, pg_temp.id('J1')), 'Professional Profile');
+select public.talent_profile_save(null, '{"full_name": "User C", "headline": "Engineer"}'::jsonb);
+reset role;
+select pg_temp.act('E'); set local role authenticated;
+select public.talent_profile_save(null, '{"full_name": "User E"}'::jsonb);
+reset role;
+select pg_temp.act('M'); set local role authenticated;
+select public.talent_profile_save(null, '{}'::jsonb);
+reset role;
 select pg_temp.act('C'); set local role authenticated;
 select pg_temp.check(jsonb_array_length(public.talent_list_open_jobs() -> 'jobs') = 2, 'two open jobs listed');
 select pg_temp.check(jsonb_array_length(public.talent_list_open_jobs('PT', 'REMOTE') -> 'jobs') = 1, 'workplace filter');
@@ -120,7 +130,7 @@ select pg_temp.check((public.talent_get_public_job(pg_temp.id('J1')) -> 'my_appl
 -- Candidates see only their own application rows, never the team's notes or events.
 select pg_temp.check((select count(*) from public.talent_applications) = 1, 'candidate sees one application');
 select pg_temp.check((select count(*) from public.talent_application_events) = 0, 'candidate sees no history rows');
-select pg_temp.check((select count(*) from public.talent_jobs) = 0, 'candidate reads no job rows directly');
+select pg_temp.check((select count(*) from public.talent_jobs) = 2, 'candidate reads only the two open jobs, never the draft');
 select pg_temp.expect_error($q$update public.talent_applications set stage = 'HIRED'$q$, 'permission denied');
 reset role;
 
@@ -129,6 +139,16 @@ select set_config('test.AE', (public.talent_apply(pg_temp.id('J1'), null, null) 
 select pg_temp.check((select count(*) from public.talent_applications) = 1, 'E sees only E''s application');
 select pg_temp.expect_error(format($q$select public.talent_withdraw_application(%L)$q$, pg_temp.id('AC')), 'not found');
 reset role;
+
+-- Saved jobs, search and the public columns of an open job.
+select pg_temp.act('C'); set local role authenticated;
+select pg_temp.check((select count(*) from public.talent_jobs) = 2, 'members read open jobs (public columns)');
+select pg_temp.expect_error($q$select created_by from public.talent_jobs$q$, 'permission denied');
+select pg_temp.expect_error($q$select applications_count from public.talent_jobs$q$, 'permission denied');
+reset role;
+insert into public.saved_items (user_id, item_type, job_id) values (pg_temp.id('C'), 'job', pg_temp.id('J1'));
+select pg_temp.check((select count(*) from public.search_documents where entity_type = 'job' and entity_id = pg_temp.id('J1') and deleted_at is null and link_path = '/jobs/' || pg_temp.id('J1')) = 1, 'open job is searchable');
+select pg_temp.check((select count(*) from public.search_documents where entity_type = 'job' and entity_id = pg_temp.id('JU') and deleted_at is null) = 0, 'draft job is not searchable');
 
 -- Members cannot apply to their own organization.
 select pg_temp.act('M'); set local role authenticated;
@@ -184,7 +204,9 @@ select public.business_talent_set_job_status(pg_temp.id('OA'), pg_temp.id('J2'),
 reset role;
 select pg_temp.act('C'); set local role authenticated;
 select pg_temp.check(jsonb_array_length(public.talent_list_open_jobs() -> 'jobs') = 1, 'closed job leaves the public list');
+select pg_temp.check((select count(*) from public.talent_jobs) = 1, 'closed job is no longer readable by members');
 reset role;
+select pg_temp.check((select deleted_at is not null from public.search_documents where entity_type = 'job' and entity_id = pg_temp.id('J2')), 'closed job leaves search');
 
 set local role anon;
 select pg_temp.expect_error($q$select public.talent_list_open_jobs()$q$, 'permission denied');

@@ -78,17 +78,56 @@ Migration `20261004210000_himmih_business_talent.sql` (flag `business.talent.ena
 - immitrip.com: `/jobs` (open jobs, signed-in), `/jobs/:id` (public detail via
   `/api/public/job` → `talent_get_public_job`), `/jobs/applications`. The Home rail reads
   Talent; the fake placeholder jobs were removed.
-- Legacy `public.jobs`: closed for writes by this migration (it was empty). Still pending a
-  separate, approved migration: repoint search projection, recommendations, sitemap and
-  `saved_items.job_id` to Talent, then drop the table. Until then saving jobs is unavailable.
+- Legacy `public.jobs`: closed for writes by this migration (it was empty), then retired by
+  `20261004220000_himmih_business_talent_retire_legacy_jobs.sql`: search projection,
+  recommendations (`rec_surface_jobs`, so open Talent jobs reach members through the same ranking
+  as the feed), sitemap and `saved_items.job_id` now point at `talent_jobs` (only OPEN jobs of
+  verified, active organizations are public: `talent_job_publicly_open`), and the table and
+  `public_job()` are dropped. Saving jobs works again (`/saved/all?filter=jobs`).
 - Tests: `supabase/tests/business_talent_authorization.sql` (run by `run_business_db_tests.sh`),
   `worker/talentCv.test.ts`, `worker/business/business.test.ts` (CV route).
 
+## 4b. Professional Profile ("Perfil Profissional")
+
+Migration `20261004230000_himmih_business_talent_profile.sql`: one structured CV per HIMMIH
+account (no separate login), required to apply; a PDF stays an optional attachment.
+
+- Tables: `talent_profiles` (+ experiences, education, certificates, skills, languages, tags,
+  references) and `talent_profile_events` (append-only). RLS: owner read only; every write goes
+  through `talent_profile_save(expected_version, header, changed sections)` — optimistic
+  concurrency, named keys only, database limits on every field and list.
+- Visibility: `private` | `recruiters` (default) | `public` = signed-in HIMMIH members with the
+  link, never anonymous. Phone, e-mail and address are each hidden by default with their own
+  visibility; references are never public. Filtering happens in one place,
+  `talent_profile_json(id, audience)`.
+- Applying stores `talent_applications.profile_snapshot` (the recruiter view at that moment); later
+  edits or deletion never change what an organization received. Recruiters read it with
+  `business_talent_application_profile` ("As sent" / "Latest version" if still shared).
+- immitrip.com: `/jobs/profile` (editor), `/jobs/profile/:id` (public view, signed-in only),
+  Talent tabs on `/jobs` (Jobs, Applications, Saved, Professional Profile).
+  - A new profile is prefilled in the member's browser from their own social and journey profile
+    (`src/components/talentProfile/prefill.ts`); contact details are never copied.
+  - Editor: one section at a time beside a live preview; on a phone, Edit / Preview tabs.
+  - Autosave 1.5 s after the last edit, sending only the changed sections
+    (`src/talentProfile/autosave.ts`); never one write per keystroke.
+  - Printing / "Save as PDF" uses the browser; no PDF is generated or stored.
+- Shared CV module `src/talentProfile/` (framework-free, 4 original templates, plain CSS) is used
+  by both apps and is the only non-Business code the Business bundle may reach besides the listed
+  helpers (`src/business/shellIsolation.test.ts`). Photos: bucket `talent-photos` (JPEG/PNG/WebP
+  ≤ 5 MB, the database accepts only the caller's own upload path).
+- Performance: the editor (≈15 KB gzip), its CSS (≈2 KB) and the recruiter CV card are lazy
+  chunks; nothing is added to the app's critical path.
+- Tests: `supabase/tests/business_talent_profile_authorization.sql`, `src/talentProfile/*.test.ts`,
+  `src/components/talentProfile/prefill.test.ts`.
+
 ## 5. Production steps — each needs explicit approval
 
-1. Apply `20261004200000_himmih_business_core.sql` (no existing table is altered except
-   `user_roles.business_role`, a nullable column), then `20261004210000_himmih_business_talent.sql`
-   (also removes client write policies from the empty legacy `public.jobs`).
+1. Apply, in order: `20261004200000_himmih_business_core.sql` (no existing table is altered
+   except `user_roles.business_role`, a nullable column), `20261004210000_himmih_business_talent.sql`
+   (also removes client write policies from the empty legacy `public.jobs`),
+   `20261004220000_himmih_business_talent_retire_legacy_jobs.sql` (redefines search,
+   recommendation and sitemap functions; drops `public.jobs` — dry-run on a Supabase preview
+   branch first), `20261004230000_himmih_business_talent_profile.sql`.
 2. Deploy Worker and Pages.
 3. Add `business.immitrip.com` as a custom domain of the Pages project `immi7`.
 4. Create the zone rewrite: `node scripts/business-entry-rewrite.mjs --apply`
@@ -101,7 +140,7 @@ Worker routes are inert without the database functions.
 
 ## 6. Next phases
 
-2. HIMMIH Talent (internal ATS, no external apply URLs) and retirement of the legacy `jobs` table.
+2. ~~HIMMIH Talent (internal ATS, no external apply URLs), retirement of the legacy `jobs` table, Professional Profile.~~ Done in code.
 3. Ads integration (`ad_accounts.organization_id`, owners on both sides) and "Promote with Ads".
 4. Partners V1.
 5. Billing summaries, performance and accessibility review, final engineering report.

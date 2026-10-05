@@ -50,6 +50,8 @@ const ProfileEditPage = lazy(() => import('./pages/ProfileEditPage').then(m => (
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
 const SpecialistSettingsPage = lazy(() => import('./pages/SpecialistSettingsPage').then(m => ({ default: m.SpecialistSettingsPage })));
 const JobsPage = lazy(() => import('./pages/JobsPage').then(m => ({ default: m.JobsPage })));
+const TalentProfilePage = lazy(() => import('./pages/TalentProfilePage').then(m => ({ default: m.TalentProfilePage })));
+const TalentProfileViewPage = lazy(() => import('./pages/TalentProfileViewPage').then(m => ({ default: m.TalentProfileViewPage })));
 const ServicesPage = lazy(() => import('./pages/ServicesPage').then(m => ({ default: m.ServicesPage })));
 const CommunityPage = lazy(() => import('./pages/CommunityPage').then(m => ({ default: m.CommunityPage })));
 const CommunityManagementPage = lazy(() => import('./pages/CommunityManagementPage').then(m => ({ default: m.CommunityManagementPage })));
@@ -661,6 +663,10 @@ function AppContent() {
               <Route path="/paths/:slug" element={<PathPage />} />
               <Route path="/jobs" element={<JobsPage />} />
               <Route path="/jobs/:id" element={<JobsPage />} />
+              {/* The member's Professional Profile (HIMMIH Talent), and one a member made public —
+                  signed-in members only, never anonymous. */}
+              <Route path="/jobs/profile" element={session ? <TalentProfilePage /> : <Navigate to="/auth" replace />} />
+              <Route path="/jobs/profile/:id" element={session ? <TalentProfileViewPage /> : <Navigate to="/auth" replace />} />
               <Route path="/market" element={<MarketPage />} />
               <Route path="/market/:id" element={<MarketPage />} />
               {/* A balance is never public: no session, no wallet. */}

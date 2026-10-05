@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { lazy, Suspense, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CalendarClock, Download } from 'lucide-react';
 import { useBusiness, useRpc } from '../BusinessContext';
@@ -8,6 +8,9 @@ import { formatDateTime } from '../format';
 import { useBusinessT } from '../i18n';
 import { CLOSED_STAGES, INTERVIEW_MODES, PIPELINE, type ApplicationDetail } from './types';
 import { StageBadge } from './shared';
+
+// The CV templates load only when an application is opened.
+const CandidateProfile = lazy(() => import('./CandidateProfile'));
 
 function ScheduleDialog({ open, onClose, onDone, applicationId }: { open: boolean; onClose(): void; onDone(): void; applicationId: string }) {
   const { organization } = useBusiness();
@@ -118,6 +121,9 @@ export function ApplicationView() {
             </div>
             <p className="mt-3 text-xs text-biz-muted">{t('talent.contactViaHimmih')}</p>
           </Card>
+          <Suspense fallback={<Spinner />}>
+            <CandidateProfile organizationId={organization.id} applicationId={app.id} />
+          </Suspense>
           <Card title={t('talent.coverLetter')}>
             {app.cover_letter ? <p className="whitespace-pre-line text-sm text-biz-text-2">{app.cover_letter}</p> : <p className="text-sm text-biz-muted">{t('talent.noCoverLetter')}</p>}
             {app.has_cv && review && (

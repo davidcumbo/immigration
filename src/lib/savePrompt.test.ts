@@ -38,9 +38,7 @@ describe('the save prompt store', () => {
       'src/components/BusinessPage.tsx',
       'src/components/shorts/ShortCard.tsx',
       'src/components/TurismoJourneyFeedCard.tsx',
-      // src/pages/JobsPage.tsx is HIMMIH Talent now. Saving a Talent job needs saved_items to
-      // reference talent_jobs instead of the retired public.jobs — that comes with the legacy
-      // retirement migration, and JobsPage rejoins this list then.
+      'src/pages/JobsPage.tsx',
       'src/pages/AccommodationsPage.tsx',
     ]) {
       const source = readSource(file);

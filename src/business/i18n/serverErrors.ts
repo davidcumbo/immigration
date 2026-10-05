@@ -84,6 +84,18 @@ export const SERVER_MESSAGES: readonly string[] = [
   'you cannot apply to a job of your own organization',
   'you have already applied to this job',
   'you have sent many applications today; try again tomorrow',
+  // ── Professional Profile (20261004230000_himmih_business_talent_profile.sql) ──
+  'choose countries from the list',
+  'create your Professional Profile before applying',
+  'some profile information is not valid',
+  'some profile text is too long',
+  'the LinkedIn address must be an https://linkedin.com link',
+  'the credential link must be an https:// address',
+  'this account cannot use HIMMIH Talent',
+  'this profile is too large',
+  'this section has too many entries',
+  'upload the photo again',
+  'your profile changed in another window; reload to continue',
   // ── Worker (worker/business/api.ts) ──
   'Expected JSON.',
   'HIMMIH Business is not configured yet.',

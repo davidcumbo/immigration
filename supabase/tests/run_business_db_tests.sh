@@ -6,7 +6,7 @@
 # Rebuilds a DISPOSABLE database (its name must end in _test) from the Ads shim plus
 # business_local_shim.sql, the platform text-safety and security-inheritance triggers (extracted
 # verbatim from their real migrations), every *_himmih_ads_*.sql and *_himmih_business_*.sql
-# migration in order, then runs business_authorization.sql and business_talent_authorization.sql. Any failure exits non-zero.
+# migration in order, then runs the business, talent and talent-profile suites. Any failure exits non-zero.
 set -euo pipefail
 
 : "${BUSINESS_TEST_DATABASE_URL:?Set BUSINESS_TEST_DATABASE_URL to a disposable database whose name ends in _test}"
@@ -35,7 +35,12 @@ awk '/^CREATE OR REPLACE FUNCTION public.platform_text_limit_for_column/,/^COMME
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$WORK/platform.sql" >/dev/null 2>&1
 for migration in $(ls "$MIG"/*_himmih_ads_*.sql "$MIG"/*_himmih_business_*.sql | sort); do
   echo "applying $(basename "$migration")"
-  "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$migration" >/dev/null
+  case "$migration" in
+    # Rewrites production search/recommendation functions whose OTHER branches read platform
+    # tables this disposable database does not have: bodies are checked when they run, not here.
+    *_retire_legacy_jobs.sql) PGOPTIONS="-c check_function_bodies=off" "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$migration" >/dev/null ;;
+    *) "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$migration" >/dev/null ;;
+  esac
 done
 
 echo "running business authorization suite"
@@ -45,3 +50,7 @@ grep -q "ALL BUSINESS AUTHORIZATION TESTS PASSED" "$WORK/auth.log"
 echo "running talent authorization suite"
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/business_talent_authorization.sql" 2>&1 | tee "$WORK/talent.log"
 grep -q "ALL TALENT AUTHORIZATION TESTS PASSED" "$WORK/talent.log"
+
+echo "running talent profile suite"
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/business_talent_profile_authorization.sql" 2>&1 | tee "$WORK/profile.log"
+grep -q "ALL TALENT PROFILE TESTS PASSED" "$WORK/profile.log"

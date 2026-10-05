@@ -14142,6 +14142,10 @@ export type Database = {
       talent_apply: { Args: { p_job_id: string; p_cover_letter?: string | null; p_cv_key?: string | null }; Returns: Json }
       talent_my_applications: { Args: never; Returns: Json }
       talent_withdraw_application: { Args: { p_application_id: string }; Returns: Json }
+      talent_profile_get_mine: { Args: never; Returns: Json }
+      talent_profile_save: { Args: { p_expected_version: number | null; p_profile: Json; p_sections?: Json }; Returns: Json }
+      talent_profile_delete: { Args: never; Returns: Json }
+      talent_profile_get_public: { Args: { p_profile_id: string }; Returns: Json }
     }
     Enums: {
       [_ in never]: never
