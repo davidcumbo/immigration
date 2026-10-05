@@ -21,6 +21,7 @@ const pt: Record<string, string> = {
   "adsUndo": "Anular",
   "adsVerifiedAdvertiser": "Anunciante verificado",
   "adsPreviewBadge": "Pré-visualização",
+  "adsSponsoredPartner": "Parceiro patrocinado",
   "adsWhyDone": "Entendi",
   "adsWhyVerified": "Anunciante verificado pelo HIMMIH.",
   "adsWhyAdvertiser": "Este anúncio é pago por este anunciante.",

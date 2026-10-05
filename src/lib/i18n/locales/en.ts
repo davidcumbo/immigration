@@ -21,6 +21,7 @@ const en: Record<string, string> = {
   "adsUndo": "Undo",
   "adsVerifiedAdvertiser": "Verified advertiser",
   "adsPreviewBadge": "Preview",
+  "adsSponsoredPartner": "Sponsored partner",
   "adsWhyDone": "Got it",
   "adsWhyVerified": "Advertiser verified by HIMMIH.",
   "adsWhyAdvertiser": "This ad is paid for by this advertiser.",
