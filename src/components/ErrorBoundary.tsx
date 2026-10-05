@@ -1,21 +1,51 @@
 import React from 'react';
+import { reloadIfNewerVersion } from '../lib/deployFreshness';
 
-export class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean }> {
+type State = {
+  hasError: boolean;
+  /**
+   * An error was caught and it is not yet known whether it is the app that is broken or
+   * merely this copy of it that is old. Nothing is shown while that is being found out:
+   * if a newer version is deployed the page is about to reload onto it, and flashing an
+   * error screen first is exactly the experience this exists to remove.
+   */
+  checking: boolean;
+};
+
+export class ErrorBoundary extends React.Component<{ children: React.ReactNode }, State> {
+  private unmounted = false;
+
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, checking: false };
   }
 
-  static getDerivedStateFromError() {
-    return { hasError: true };
+  static getDerivedStateFromError(): State {
+    return { hasError: true, checking: true };
   }
 
   componentDidCatch(error: any, errorInfo: any) {
     console.error('Uncaught error:', error, errorInfo);
+    // The most common cause of a crash that reaches this far is not a bug: it is a tab that
+    // outlived a deploy and asked for code that is no longer served. If a newer version is
+    // out, reload onto it; only when there is none (or the reload budget is spent, which
+    // means reloading is not helping) is this a real error to show.
+    void reloadIfNewerVersion()
+      .catch(() => false)
+      .then((reloading) => {
+        if (!reloading && !this.unmounted) this.setState({ checking: false });
+      });
+  }
+
+  componentWillUnmount() {
+    this.unmounted = true;
   }
 
   render() {
     if (this.state.hasError) {
+      if (this.state.checking) {
+        return <div className="min-h-screen bg-black" aria-busy="true" />;
+      }
       return (
         <div className="min-h-screen bg-black flex items-center justify-center p-6 text-center">
           <div>
