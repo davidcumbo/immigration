@@ -14159,6 +14159,7 @@ export type Database = {
       talent_profile_save: { Args: { p_expected_version: number | null; p_profile: Json; p_sections?: Json }; Returns: Json }
       talent_profile_delete: { Args: never; Returns: Json }
       talent_profile_get_public: { Args: { p_profile_id: string }; Returns: Json }
+      talent_profile_public_cv: { Args: { p_user_id: string }; Returns: string | null }
     }
     Enums: {
       [_ in never]: never
