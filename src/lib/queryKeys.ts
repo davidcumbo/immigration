@@ -335,6 +335,10 @@ export const queryKeys = {
   recommendations: {
     all: ['recommendations'] as const,
     config: (viewerId: ViewerId) => viewerScoped(['recommendations', 'config'], viewerId),
+    dailyCommunityJoins: (viewerId: ViewerId, dayStart: string) =>
+      [...viewerScoped(['recommendations', 'daily-community-joins'], viewerId), dayStart] as const,
+    dailyAccompany: (viewerId: ViewerId, dayStart: string) =>
+      [...viewerScoped(['recommendations', 'daily-accompany'], viewerId), dayStart] as const,
     profile: (viewerId: ViewerId) => viewerScoped(['recommendations', 'profile'], viewerId),
     preferences: (viewerId: ViewerId) =>
       viewerScoped(['recommendations', 'preferences'], viewerId),

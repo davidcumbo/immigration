@@ -798,3 +798,66 @@ body.no-nav {
     display: none;
   }
 }
+
+/* Fixed-height suggestion cards must keep their action below single-line text.
+   Scope above the global #root typography and ui-page control rules. */
+:is(#root, body) .suggestion-card p {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-wrap: nowrap;
+  text-overflow: ellipsis;
+  line-height: 1.15;
+}
+:is(#root, body) .suggestion-card p + p { margin-top: 2px; }
+:is(#root, body) .suggestion-card--rail {
+  --suggestion-action-size: clamp(0.5625rem, 2.35vw, 0.625rem);
+  --suggestion-action-height: 28px;
+}
+:is(#root, body) .suggestion-card--row {
+  --suggestion-action-size: clamp(0.625rem, 2.6vw, 0.6875rem);
+  --suggestion-action-height: 36px;
+}
+:is(#root, body) .suggestion-card :is(button.suggestion-card-action, .suggestion-card-action > button) {
+  box-sizing: border-box;
+  height: var(--suggestion-action-height);
+  min-height: var(--suggestion-action-height);
+  max-height: var(--suggestion-action-height);
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 6px;
+  gap: 4px;
+  font-size: var(--suggestion-action-size) !important;
+  font-weight: 700;
+  line-height: 1.1 !important;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+@media (min-width: 640px) {
+  :is(#root, body) .suggestion-card--rail {
+    --suggestion-action-size: 0.75rem;
+    --suggestion-action-height: 32px;
+  }
+  :is(#root, body) .suggestion-card--row { --suggestion-action-size: 0.6875rem; }
+}
+
+/* Suggestion rails keep touch scrolling without a mobile scrollbar. */
+.suggestion-rail {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+@supports selector(::-webkit-scrollbar) {
+  .suggestion-rail { scrollbar-width: auto; }
+}
+.suggestion-rail::-webkit-scrollbar { height: 3px; }
+.suggestion-rail::-webkit-scrollbar-track { background: transparent; }
+.suggestion-rail::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 999px;
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .suggestion-rail { scrollbar-width: none; }
+  .suggestion-rail::-webkit-scrollbar { display: none; height: 0; }
+}

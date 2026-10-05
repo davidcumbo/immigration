@@ -19,6 +19,14 @@ import { EventFeedCard } from './EventFeedCard';
 import { CommunityHelpFeedCard } from './CommunityHelpFeedCard';
 import { PollFeedCard } from './PollFeedCard';
 import { AdFeedCard } from './AdFeedCard';
+import { PeopleSuggestions } from './PeopleSuggestions';
+import { CommunitySuggestions } from './CommunitySuggestions';
+import { useCommunitySuggestions } from '../hooks/useCommunitySuggestions';
+import { useCommunitySuggestionFrequency } from '../hooks/useCommunitySuggestionFrequency';
+import { COMMUNITIES_PER_RAIL, communitySuggestionSlot } from '../lib/communitySuggestions';
+import { usePeopleSuggestions } from '../hooks/usePeopleSuggestions';
+import { usePeopleSuggestionFrequency } from '../hooks/usePeopleSuggestionFrequency';
+import { PEOPLE_PER_RAIL, peopleSuggestionSlot } from '../lib/peopleSuggestions';
 import { adForFeedSlot, useFeedAds } from '../lib/feedAds';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
@@ -957,10 +965,34 @@ export function Feed() {
   // the whole flattened, cross-page list rather than per page, so the running count stays
   // correct as more pages load — a per-page splice would restart the count at zero on every
   // page and place an ad far too often.
+  const peopleVisit = usePeopleSuggestionFrequency(
+    session?.user.id, profile?.accompanying_count, !isAnonymous && feedMode === 'text',
+  );
+  const suggestedPeople = usePeopleSuggestions(
+    !isAnonymous && feedMode === 'text' && peopleVisit.enabled && algorithmicFeedItems.length >= 3,
+  );
+  const communityVisit = useCommunitySuggestionFrequency(
+    session?.user.id, !isAnonymous && feedMode === 'text',
+  );
+  const suggestedCommunities = useCommunitySuggestions(
+    !isAnonymous && feedMode === 'text' && communityVisit.enabled && algorithmicFeedItems.length >= 8,
+  );
   const visibleItems = useMemo(() => {
+    let postCount = 0;
     const withInserts: any[] = [];
     algorithmicFeedItems.forEach((item: any, index: number) => {
       withInserts.push(item);
+      if (item.type === 'post') {
+        postCount += 1;
+        const slot = peopleSuggestionSlot(postCount, profile?.accompanying_count, peopleVisit.addedToday);
+        if (peopleVisit.enabled && slot !== null) {
+          withInserts.push({ id: 'people-slot-' + slot, type: 'people_suggestions', slot });
+        }
+        const communitySlot = communitySuggestionSlot(postCount, suggestedCommunities.joinedCount, communityVisit.joinedToday);
+        if (communityVisit.enabled && communitySlot !== null) {
+          withInserts.push({ id: 'community-slot-' + communitySlot, type: 'community_suggestions', slot: communitySlot });
+        }
+      }
       const realCount = index + 1;
       if (realCount === viralShortsSlotRef.current) {
         withInserts.push({ id: 'viral-shorts-row', type: 'viral_shorts' });
@@ -974,7 +1006,7 @@ export function Feed() {
       withInserts.push({ id: 'viral-shorts-row', type: 'viral_shorts' });
     }
     return withInserts;
-  }, [algorithmicFeedItems, feedAds]);
+  }, [algorithmicFeedItems, feedAds, peopleVisit.enabled, peopleVisit.addedToday, profile?.accompanying_count, communityVisit.enabled, communityVisit.joinedToday, suggestedCommunities.joinedCount]);
 
   // --- YouTube videos (the "Vídeos" tab) ------------------------------------------------
   // The community's posts that carry a YouTube link, newest first. This is what the
@@ -1387,6 +1419,31 @@ export function Feed() {
                     }
                     return (
                       <PostCard key={item.id} post={item} session={session} className="mb-0" priority={index === 0} />
+                    );
+                  }
+                  if (item.type === 'community_suggestions') {
+                    return (
+                      <CommunitySuggestions
+                        key={item.id}
+                        communities={suggestedCommunities.communities.slice(item.slot * COMMUNITIES_PER_RAIL, (item.slot + 1) * COMMUNITIES_PER_RAIL)}
+                        onDismiss={suggestedCommunities.dismiss}
+                        onJoin={suggestedCommunities.join}
+                        busy={suggestedCommunities.busy}
+                        dismissingId={suggestedCommunities.dismissingId}
+                        joiningId={suggestedCommunities.joiningId}
+                        viewerId={session?.user.id}
+                      />
+                    );
+                  }
+                  if (item.type === 'people_suggestions') {
+                    return (
+                      <PeopleSuggestions
+                        key={item.id}
+                        people={suggestedPeople.people.slice(item.slot * PEOPLE_PER_RAIL, (item.slot + 1) * PEOPLE_PER_RAIL)}
+                        onDismiss={suggestedPeople.dismiss}
+                        dismissingId={suggestedPeople.dismissingId}
+                        viewerId={session?.user.id}
+                      />
                     );
                   }
                   if (item.type === 'viral_shorts') {

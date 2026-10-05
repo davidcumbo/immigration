@@ -32,6 +32,26 @@ vi.mock('../lib/supabase', () => { socialImports.push('supabase client'); return
 
 const ROOT = process.cwd();
 
+// Index directory entries once instead of issuing thousands of exists/stat calls
+// while traversing the same imports. Source contents are immutable for this run.
+const sourceRoot = path.join(ROOT, 'src');
+const sourceFiles = new Set<string>();
+const sourceText = new Map<string, string>();
+function indexSources(directory: string) {
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) indexSources(fullPath);
+    else if (entry.isFile()) sourceFiles.add(fullPath);
+  }
+}
+indexSources(sourceRoot);
+function readModule(file: string) {
+  let source = sourceText.get(file);
+  if (source === undefined) { source = fs.readFileSync(file, 'utf8'); sourceText.set(file, source); }
+  return source;
+}
+
+
 // ── 1. Static module graph ──────────────────────────────────────────────────────────────────
 function specifiers(source: string, dynamic = true): string[] {
   const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -47,7 +67,8 @@ function specifiers(source: string, dynamic = true): string[] {
 function resolveLocal(fromFile: string, spec: string): string | null {
   const base = path.resolve(path.dirname(fromFile), spec.split('?')[0]);
   for (const candidate of [base, `${base}.ts`, `${base}.tsx`, path.join(base, 'index.ts'), path.join(base, 'index.tsx')]) {
-    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
+    const insideSource = candidate.startsWith(sourceRoot + path.sep);
+    if (insideSource ? sourceFiles.has(candidate) : fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
   }
   return null;
 }
@@ -62,7 +83,7 @@ function moduleGraph(entries: string[], dynamic = true): { files: Set<string>; p
     if (files.has(file)) continue;
     files.add(file);
     if (!/\.(tsx?|mjs|js)$/.test(file)) continue;
-    for (const spec of specifiers(fs.readFileSync(file, 'utf8'), dynamic)) {
+    for (const spec of specifiers(readModule(file), dynamic)) {
       if (spec.startsWith('.')) {
         const resolved = resolveLocal(file, spec);
         expect(resolved, `${path.relative(ROOT, file)} imports unresolvable ${spec}`).not.toBeNull();
@@ -81,6 +102,7 @@ describe('module graph isolation', () => {
   const adsHtml = fs.readFileSync(path.join(ROOT, 'ads.html'), 'utf8');
   const ads = moduleGraph(['src/ads/entry.tsx', 'src/ads/main.tsx']);
   const adsFiles = rel(ads.files);
+  const socialFiles = rel(moduleGraph(['src/socialMain.tsx']).files);
 
   it('ads.html boots only the Ads entry', () => {
     const scripts = [...adsHtml.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
@@ -124,7 +146,7 @@ describe('module graph isolation', () => {
   });
 
   it('HIMMIH social never reaches Ads Manager code', () => {
-    const social = rel(moduleGraph(['src/socialMain.tsx']).files);
+    const social = socialFiles;
     expect(social).toContain('src/App.tsx');
     expect(social).toContain('src/components/Navigation.tsx');
     expect(social.filter((file) => file.startsWith('src/ads/'))).toEqual([]);
@@ -178,6 +200,14 @@ const RESPONSES: Record<string, unknown> = {
 
 const PAGE_HEADINGS: Record<string, string> = { '/': 'Overview', '/campaigns': 'Campaigns', '/billing': 'Billing', '/reports': 'Reports' };
 
+// This suite checks shell boundaries, not cold disk/transform latency. Import
+// every real route under test before starting the DOM assertion deadlines;
+// the social-import probes above remain active during these imports.
+const [{ AdsApp }] = await Promise.all([
+  import('./AdsApp'), import('./pages/Overview'), import('./pages/Campaigns'),
+  import('./pages/Billing'), import('./pages/Reports'),
+]);
+
 let root: Root | null = null;
 let container: HTMLDivElement | null = null;
 
@@ -204,7 +234,6 @@ afterEach(() => {
 
 describe.each(Object.keys(PAGE_HEADINGS))('direct load of ads.immitrip.com%s', (route) => {
   it('renders the Ads Manager shell and no social shell', async () => {
-    const { AdsApp } = await import('./AdsApp');
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);

@@ -1,4 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../lib/queryKeys';
+import { recordRecEvent } from '../lib/recommendations/signals';
 import { PageHeader } from '../components/ui/PageHeader';
 import { safeExternalHref } from '../lib/safeUrl';
 import { createPortal } from 'react-dom';
@@ -156,6 +159,7 @@ const TOPIC_COLORS = [
 const emojis = ['😀', '😂', '😍', '🤔', '👍', '🔥', '❤️', '✨', '🌍', '✈️', '🏠', '💼'];
 
 export function ChatGroupPage() {
+  const queryClient = useQueryClient();
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -257,6 +261,9 @@ export function ChatGroupPage() {
       }
       
       setIsMember(true);
+      recordRecEvent({ type: 'community_join', kind: 'community', id }, 'communities');
+      void queryClient.invalidateQueries({ queryKey: queryKeys.recommendations.all });
+      void queryClient.invalidateQueries({ queryKey: ['my-groups', currentUserId] });
     } catch (err) {
       console.error('Error joining group:', err);
       addToast(t('toastErrJoinGroup'), 'error');
@@ -288,6 +295,9 @@ export function ChatGroupPage() {
       
       if (error) throw error;
       setIsMember(false);
+      recordRecEvent({ type: 'community_leave', kind: 'community', id }, 'communities');
+      void queryClient.invalidateQueries({ queryKey: queryKeys.recommendations.all });
+      void queryClient.invalidateQueries({ queryKey: ['my-groups', userId] });
       setShowMenu(false);
       addToast(t('toastLeftGroup'), 'success');
     } catch (err) {

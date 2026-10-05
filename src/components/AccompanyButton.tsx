@@ -46,7 +46,7 @@ export function AccompanyButton({
   const { session } = useAuth();
   const { t } = useLanguage();
   const { addToast } = useToast();
-  const rel = useAccompanyRelationship(userId, surface);
+  const rel = useAccompanyRelationship(userId, surface, false);
   const [menuOpen, setMenuOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 

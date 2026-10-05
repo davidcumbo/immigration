@@ -39,6 +39,7 @@ export const PAGE_TITLE_ROUTES: [string, string][] = [
   ['/relationships', 'relationships'],
   ['/eventos', 'events'],
   ['/search', 'search'],
+  ['/discover-communities', 'discoverCommunitiesTitle'],
   ['/statistics', 'scholarships'],
   ['/profile/community', 'inPersonCommunity'],
   ['/profile', 'profile'],

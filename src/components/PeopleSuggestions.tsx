@@ -1,0 +1,86 @@
+import React, { useId, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
+import { Loader2, X } from 'lucide-react';
+import { Avatar } from './Avatar';
+import { AccompanyButton } from './AccompanyButton';
+import { useLanguage } from '../lib/LanguageContext';
+import { recommendationReasonText } from '../lib/recommendations/reasons';
+import { markPeopleSuggestionsSeen, type SuggestedPerson } from '../lib/peopleSuggestions';
+import { recordImpressions } from '../lib/recommendations/signals';
+
+interface SuggestionsProps {
+  people: SuggestedPerson[];
+  onDismiss: (id: string) => void;
+  dismissingId?: string;
+}
+
+export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact = false }: {
+  person: SuggestedPerson; compact?: boolean;
+} & Omit<SuggestionsProps, 'people'>) {
+  const { t } = useLanguage();
+  const reason = recommendationReasonText(person.reason, t) || t('peopleSuggestionsTitle');
+  const dismissing = dismissingId === person.id;
+  const cardRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!card || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      recordImpressions('profile', [person.id], compact ? 'people' : 'home_feed');
+      observer.disconnect();
+    }, { threshold: 0.5 });
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, [person.id, compact]);
+  return (
+    <li ref={cardRef} className={compact
+      ? 'suggestion-card suggestion-card--row flex min-w-0 items-center gap-2 py-3 sm:gap-3'
+      : 'suggestion-card suggestion-card--rail relative flex h-[166px] w-[108px] shrink-0 snap-start flex-col items-center rounded-xl border border-cta bg-cta text-cta-foreground p-2 sm:h-[236px] sm:w-[154px] sm:p-3'}>
+      <Link to={`/profile/${encodeURIComponent(person.id)}`} className={compact ? 'shrink-0' : 'mb-1 shrink-0'}>
+        <Avatar src={person.avatarUrl} alt={person.name} iconClassName={compact ? undefined : "h-1/2 w-1/2 text-cta-foreground/65"} className={compact ? 'h-12 w-12 rounded-full sm:h-16 sm:w-16' : 'h-14 w-14 rounded-full bg-cta-foreground/10 sm:h-24 sm:w-24'} />
+      </Link>
+      <Link to={`/profile/${encodeURIComponent(person.id)}`} className={compact ? 'min-w-0 flex-1' : 'mb-1 min-h-0 w-full min-w-0 flex-1 overflow-hidden text-center'}>
+        <p className={compact ? "truncate text-[length:clamp(0.75rem,3.3vw,0.875rem)] font-bold leading-tight text-white sm:text-base" : "truncate text-[length:clamp(0.625rem,2.8vw,0.75rem)] font-bold leading-4 text-cta-foreground sm:text-sm sm:leading-5"} title={person.name}>{person.name}</p>
+        <p className={compact ? "mt-1 truncate text-[length:clamp(0.625rem,2.8vw,0.75rem)] leading-tight text-[#d7dadc] sm:text-xs" : "mt-0.5 truncate text-[length:clamp(0.5625rem,2.3vw,0.625rem)] leading-3 text-cta-foreground/75 sm:mt-1 sm:text-[11px] sm:leading-4"} title={reason}>{reason}</p>
+      </Link>
+      <AccompanyButton userId={person.id} userName={person.name} surface={compact ? 'people' : 'home_feed'} size="sm"
+        className={compact
+          ? 'suggestion-card-action [&>button]:bg-[#1d9bf0] [&>button]:text-black [&>button]:font-bold [&>button:hover]:bg-[#1a8cd8] w-[clamp(5.5rem,25vw,7rem)] min-w-0 shrink-0 sm:w-auto [&>button]:min-h-10 [&>button]:w-full [&>button]:rounded-lg [&>button]:gap-1 [&>button]:px-1 [&>button]:text-[length:clamp(0.625rem,2.6vw,0.6875rem)] [&>button>svg:not(.animate-spin)]:hidden sm:[&>button]:px-2 sm:[&>button]:text-[11px] sm:[&>button>svg:not(.animate-spin)]:block [&>button]:min-w-0 [&>button]:max-w-full [&>button]:whitespace-nowrap [&>button]:leading-tight [&>button]:tracking-normal [&>button>span]:min-w-0 [&>button>span]:truncate'
+          : 'suggestion-card-action [&>button]:bg-[#1d9bf0] [&>button]:text-black [&>button]:font-bold [&>button:hover]:bg-[#1a8cd8] mt-auto min-w-0 w-full shrink-0 [&>button]:min-h-8 [&>button]:w-full [&>button]:gap-1 [&>button]:rounded-md [&>button]:px-1 [&>button]:py-1 [&>button]:text-[length:clamp(0.5625rem,2.35vw,0.625rem)] [&>button]:min-w-0 [&>button]:max-w-full [&>button]:whitespace-nowrap [&>button]:leading-tight [&>button]:tracking-normal [&>button>span]:min-w-0 [&>button>span]:truncate [&>button>svg:not(.animate-spin)]:hidden sm:[&>button]:min-h-9 sm:[&>button]:text-xs'} />
+      <button type="button" onClick={() => onDismiss(person.id)} disabled={Boolean(dismissingId)}
+        aria-label={`${t('peopleDismiss')}: ${person.name}`}
+        className={`${compact ? 'h-9 w-9 shrink-0 text-[#d7dadc] hover:bg-white/10 hover:text-white' : 'absolute right-0 top-0 h-7 w-7 text-cta-foreground/75 hover:bg-cta-foreground/10 hover:text-cta-foreground sm:right-0.5 sm:top-0.5 sm:h-8 sm:w-8'} flex items-center justify-center rounded-full disabled:opacity-50`}>
+        {dismissing ? <Loader2 size={18} className="animate-spin" /> : <X size={18} />}
+      </button>
+    </li>
+  );
+}
+
+export function PeopleSuggestions({ people, onDismiss, dismissingId, viewerId }: SuggestionsProps & { viewerId?: string }) {
+  const { t } = useLanguage();
+  const titleId = useId();
+  const railRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail || !viewerId || !people.length || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      markPeopleSuggestionsSeen(viewerId);
+      observer.disconnect();
+    }, { threshold: 0.5 });
+    observer.observe(rail);
+    return () => observer.disconnect();
+  }, [viewerId, people.length]);
+  if (!people.length) return null;
+  return (
+    <section ref={railRef} aria-labelledby={titleId} className="min-w-0 overflow-hidden rounded-xl bg-background py-3 text-foreground">
+      <div className="mb-3 flex items-center justify-between gap-3 px-3 sm:px-4">
+        <h2 id={titleId} className="text-base font-bold">{t('peopleSuggestionsTitle')}</h2>
+        <Link to="/people" className="shrink-0 text-sm font-bold text-[#1d9bf0] hover:text-[#1a8cd8]">{t('seeAll')}</Link>
+      </div>
+      <ul className="suggestion-rail flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-3 pb-1 sm:px-4">
+        {people.map((person) => <SuggestedPersonCard key={person.id} person={person} onDismiss={onDismiss} dismissingId={dismissingId} />)}
+      </ul>
+    </section>
+  );
+}

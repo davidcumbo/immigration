@@ -42,6 +42,8 @@ const Dashboard = lazy(() => import('./pages/Dashboard').then(m => ({ default: m
 const AdminPage = lazy(() => import('./pages/AdminPage').then(m => ({ default: m.AdminPage })));
 const EmployeeDashboardPage = lazy(() => import('./pages/EmployeeDashboardPage').then(m => ({ default: m.EmployeeDashboardPage })));
 const CreditsPage = lazy(() => import('./pages/CreditsPage').then(m => ({ default: m.CreditsPage })));
+const DiscoverCommunitiesPage = lazy(() => import('./pages/DiscoverCommunitiesPage').then(m => ({ default: m.DiscoverCommunitiesPage })));
+const PeoplePage = lazy(() => import('./pages/PeoplePage').then(m => ({ default: m.PeoplePage })));
 const SearchPage = lazy(() => import('./pages/SearchPage').then(m => ({ default: m.SearchPage })));
 const PostPage = lazy(() => import('./pages/PostPage').then(m => ({ default: m.PostPage })));
 const ProfilePage = lazy(routeImporters['/profile']);
@@ -683,6 +685,8 @@ function AppContent() {
               <Route path="/eventos/:id/gerir" element={session ? <EventManagePage /> : <Navigate to="/auth" replace />} />
               <Route path="/eventos/:id" element={<EventDetailPage />} />
               <Route path="/search" element={<SearchPage />} />
+              <Route path="/people" element={session ? <PeoplePage /> : <Navigate to="/auth" replace />} />
+              <Route path="/discover-communities" element={session ? <DiscoverCommunitiesPage /> : <Navigate to="/auth" replace />} />
               <Route path="/statistics" element={<ScholarshipsPage />} />
               <Route path="/statistics/:id" element={<ScholarshipsPage />} />
               <Route path="/countries/:id" element={<CountriesPage />} />

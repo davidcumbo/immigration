@@ -109,3 +109,16 @@ export async function fetchAccompanying(
     return [];
   }
 }
+
+/** Active relationships added by this viewer during their local calendar day.
+ * Existing SELECT RLS restricts this read to the authenticated viewer's edges.
+ * Keep failures unresolved so a network error cannot trigger the highest cadence.
+ */
+export async function fetchDailyAccompanyCount(viewerId: string, start: string, end: string): Promise<number> {
+  const { count, error } = await supabase.from('user_follows')
+    .select('followed_id', { count: 'exact', head: true })
+    .eq('follower_id', viewerId).gte('created_at', start).lt('created_at', end);
+  if (error) throw error;
+  if (count == null) throw new Error('Daily accompany count unavailable');
+  return count;
+}

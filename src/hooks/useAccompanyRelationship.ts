@@ -50,7 +50,8 @@ export interface UseAccompanyRelationshipResult {
  */
 export function useAccompanyRelationship(
   userId: string | null | undefined,
-  surface?: string
+  surface?: string,
+  includeCounts = true
 ): UseAccompanyRelationshipResult {
   const { session } = useAuth();
   const viewerId = session?.user?.id;
@@ -81,7 +82,7 @@ export function useAccompanyRelationship(
         accompanying_count: data?.accompanying_count ?? null,
       };
     },
-    enabled: Boolean(userId),
+    enabled: includeCounts && Boolean(userId),
     staleTime: 60_000,
   });
 
