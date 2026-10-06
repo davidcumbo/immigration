@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { openSafeExternalUrl, safeExternalHref } from '../lib/safeUrl';
-import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Activity, Users2, Clapperboard, Compass, Brain, RefreshCw } from 'lucide-react';
+import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Activity, Users2, Clapperboard, Compass, Brain, RefreshCw, BadgeCheck } from 'lucide-react';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Avatar } from '../components/Avatar';
 import { AdminUserDetail } from '../components/AdminUserDetail';
 import { ShortsAdminPanel } from '../components/shorts/ShortsAdminPanel';
 import { PathsAdminPanel } from '../components/paths/PathsAdminPanel';
+import { AdminSpecialistVerifications } from '../components/AdminSpecialistVerifications';
 import { AdminBusinessDetail } from '../components/AdminBusinessDetail';
 import { AdminPostApprovals } from '../components/AdminPostApprovals';
 import { AdminBusinessApprovals } from '../components/AdminBusinessApprovals';
@@ -359,6 +360,9 @@ const WORKER_TAB_PERMISSION: Record<string, WorkerPermission> = {
   // Its own permission, not folded into 'approvals'/'reports': Shorts moderation is a
   // distinct job and delegating it should not widen anyone's reach beyond it.
   shorts: 'shorts',
+  // Its own permission too: whoever reviews identities sees tax IDs and locations, and that
+  // should not come with post approvals or the business list.
+  verifications: 'verifications',
 };
 
 /** Unique channel names: a re-subscribe must never be handed the channel still closing. */
@@ -370,7 +374,7 @@ export function AdminPage() {
   const { worker, session } = useAuth();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = (searchParams.get('tab') || 'geral') as 'home' | 'geral' | 'users' | 'businesses' | 'leadership' | 'activations' | 'publicity' | 'publicity_cover_chat' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews' | 'financial' | 'shorts' | 'paths';
+  const activeTab = (searchParams.get('tab') || 'geral') as 'home' | 'geral' | 'users' | 'businesses' | 'leadership' | 'activations' | 'publicity' | 'publicity_cover_chat' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews' | 'financial' | 'shorts' | 'paths' | 'verifications';
   // Memoised deliberately: queryKeys.admin.page() builds a fresh array on every
   // call, and this key is a dependency of both the warm-restore effect and the
   // snapshot-write effect below. Unmemoised, its identity changed on every
@@ -1843,6 +1847,7 @@ export function AdminPage() {
             { id: 'postapprovals', label: t('tabApprovals') || 'Aprovações', icon: CheckCircle2 },
             { id: 'users', label: t('tabUsers') || t('usersPlural'), icon: Users },
             { id: 'businesses', label: t('tabBusinesses') || t('catBusiness'), icon: Building2 },
+            { id: 'verifications', label: t('tabVerifications') || 'Verificações', icon: BadgeCheck },
             { id: 'leadership', label: t('tabLeadership'), icon: Crown },
             { id: 'activations', label: t('tabActivations') || 'Ativações', icon: Globe },
             { id: 'deactivated', label: t('tabDeactivated') || 'Desativados', icon: Ban },
@@ -1936,6 +1941,7 @@ export function AdminPage() {
               {activeTab === 'credits' && t('aiCredits')}
               {activeTab === 'financial' && (t('finTab') || 'Financeiro')}
               {activeTab === 'paths' && (t('pathsTab') || 'Paths')}
+              {activeTab === 'verifications' && (t('tabVerifications') || 'Verificações')}
             </h2>
             <p className="text-muted-foreground text-sm font-semibold tracking-[0.1em] leading-relaxed opacity-90 mt-2">
               {activeTab === 'home' && (t('workerHomeDesc') || 'O teu turno e a tua atividade nesta plataforma.')}
@@ -1957,6 +1963,7 @@ export function AdminPage() {
               {activeTab === 'credits' && t('adminCreditsSubtitle')}
               {activeTab === 'financial' && (t('finTabDesc') || 'Preços, receita, contas bancárias, colaboradores e definições financeiras.')}
               {activeTab === 'paths' && (t('pathsTabDesc') || 'Saúde do motor de intenção, calibração de limiares e cobertura de conteúdo.')}
+              {activeTab === 'verifications' && (t('verifyAdminTabDesc') || 'Pedidos de verificação dos especialistas: quem são, de onde pediram, e a decisão.')}
             </p>
           </div>
         </header>
@@ -3836,6 +3843,7 @@ export function AdminPage() {
 
           {activeTab === 'shorts' && <ShortsAdminPanel />}
           {activeTab === 'paths' && <PathsAdminPanel />}
+          {activeTab === 'verifications' && <AdminSpecialistVerifications />}
 
           {activeTab === 'credits' && (
             <div className="space-y-8">

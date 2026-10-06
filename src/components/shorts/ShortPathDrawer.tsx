@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { animate, motion, useTransform, type MotionValue } from 'motion/react';
 import { Link } from 'react-router-dom';
 import {
-  X, Compass, ChevronRight, Briefcase, BadgeCheck, Building2, Home, Users, Newspaper,
+  X, Compass, ChevronRight, Briefcase, Building2, Home, Users, Newspaper,
   MessageSquare, CalendarDays, GraduationCap, Clapperboard, Wrench, MapPin,
 } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -13,6 +13,7 @@ import {
   sectionHref, signalForItem,
   type ShortHub, type ShortHubItem, type ShortHubType,
 } from '../../lib/paths/shortHub';
+import { VerifiedBadge } from '../VerifiedBadge';
 
 /**
  * The panel's rendered width in px — the single source of truth for "fully parked".
@@ -415,7 +416,7 @@ export function ShortPathDrawer({
                       <span className="ui-row-title flex items-center gap-1 truncate">
                         <span className="truncate">{hub.publisher.name}</span>
                         {hub.publisher.verified && (
-                          <BadgeCheck size={14} className="shrink-0 text-accent" aria-label={t('shortHubVerified') || 'Verificado'} />
+                          <VerifiedBadge size={15} label={t('shortHubVerified') || 'Verificado'} />
                         )}
                       </span>
                       {hub.publisher.category && <span className="ui-row-desc block truncate">{hub.publisher.category}</span>}

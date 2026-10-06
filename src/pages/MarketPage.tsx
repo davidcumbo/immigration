@@ -32,7 +32,6 @@ interface MarketItem {
   seller: {
     name: string;
     avatar?: string;
-    isVerified: boolean;
     id: string;
   };
   rating: number;
@@ -134,105 +133,6 @@ const PRESET_IMAGES = [
   { url: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?q=80&w=600', nameKey: 'catWomensFashionPlain' },
   { url: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?q=80&w=600', nameKey: 'catWatchesPlain' },
   { url: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?q=80&w=600', nameKey: 'catOtherProductsPlain' },
-];
-
-const INITIAL_ITEMS: MarketItem[] = [
-  {
-    id: 'm1',
-    name: 'Sapatilhas Nike Air Max Aura Premium',
-    price: 120.0,
-    category: 'apparel',
-    description: 'Sapatilhas de corrida premium com amortecimento de ar, ideais para o dia a dia ou prática desportiva. Conforto extraordinário e durabilidade.',
-    image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=600',
-    seller: {
-      name: 'SportZone Premium',
-      isVerified: true,
-      id: 'edx_consulting',
-    },
-    rating: 5.0,
-    salesCount: 142,
-    isDigital: false,
-  },
-  {
-    id: 'm2',
-    name: 'Smartphone Pro Max 256GB Desbloqueado',
-    price: 1199.0,
-    category: 'art',
-    description: 'Último modelo com ecrã Super Retina XDR, câmara profissional de 48MP e bateria de longa duração. Totalmente desbloqueado para qualquer operadora.',
-    image: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?q=80&w=600',
-    seller: {
-      name: 'TechStore PT',
-      isVerified: true,
-      id: 'maria_castro',
-    },
-    rating: 4.9,
-    salesCount: 68,
-    isDigital: false,
-  },
-  {
-    id: 'm3',
-    name: 'Blazer Masculino Slim Fit Premium',
-    price: 85.0,
-    category: 'guides',
-    description: 'Blazer clássico com corte moderno ajustado. Perfeito para eventos formais, reuniões ou looks casuais sofisticados.',
-    image: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?q=80&w=600',
-    seller: {
-      name: 'ModaHomem Oficial',
-      isVerified: true,
-      id: 'seller_translate',
-    },
-    rating: 4.8,
-    salesCount: 35,
-    isDigital: false,
-  },
-  {
-    id: 'm4',
-    name: 'Vestido Floral de Verão Fluído',
-    price: 39.90,
-    category: 'services',
-    description: 'Vestido leve e fresco com padrão floral elegante, perfeito para dias ensolarados, passeios ou saídas à noite.',
-    image: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?q=80&w=600',
-    seller: {
-      name: 'Chic Boutique',
-      isVerified: false,
-      id: 'seller_dsh',
-    },
-    rating: 4.7,
-    salesCount: 19,
-    isDigital: false,
-  },
-  {
-    id: 'm5',
-    name: 'Smartwatch Sport Inteligente GPS',
-    price: 59.0,
-    category: 'gastronomy',
-    description: 'Mede o ritmo cardíaco, passos, calorias, qualidade do sono e tem GPS integrado. Compatível com Android e iOS.',
-    image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?q=80&w=600',
-    seller: {
-      name: 'SmartGadgets',
-      isVerified: true,
-      id: 'seller_transexpress',
-    },
-    rating: 4.9,
-    salesCount: 27,
-    isDigital: false,
-  },
-  {
-    id: 'm6',
-    name: 'Ténis Casual Streetwear Branco Unissexo',
-    price: 49.90,
-    category: 'apparel',
-    description: 'Ténis minimalistas brancos, fáceis de combinar com qualquer estilo de roupa. Fabricados em pele sintética de alta qualidade.',
-    image: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?q=80&w=600',
-    seller: {
-      name: 'CalçadoModerno',
-      isVerified: true,
-      id: 'zuri_lang',
-    },
-    rating: 4.9,
-    salesCount: 52,
-    isDigital: false,
-  }
 ];
 
 export function MarketPage() {
@@ -423,7 +323,6 @@ export function MarketPage() {
               id: d.seller_id,
               name: d.seller?.full_name || d.seller?.username || 'Emigrante',
               avatar: d.seller?.avatar_url,
-              isVerified: d.seller_id === 'edx_consulting' || d.seller_id === 'maria_castro' || (d.seller?.username && d.seller.username.toLowerCase().includes('admin')),
             },
             rating: Number(d.rating || 5.0),
             salesCount: d.sales_count || 0,
@@ -981,16 +880,10 @@ export function MarketPage() {
                   <div>
                     <div className="flex items-center gap-1">
                       <span className="text-xs font-bold leading-none text-foreground">{item.seller.name}</span>
-                      {item.seller.isVerified && <Check size={14} className="text-accent" />}
                     </div>
                     <span className="text-xs font-bold text-muted-foreground">{t('registeredSeller')}</span>
                   </div>
                 </div>
-                {item.seller.isVerified && (
-                  <span className="rounded-sm border border-accent/20 bg-accent/5 px-2 py-1 text-xs font-semibold text-accent">
-                    {t('verifiedByTeam')}
-                  </span>
-                )}
               </div>
             </div>
           </div>
@@ -1236,9 +1129,6 @@ export function MarketPage() {
                         <div className="flex items-center gap-1.5 truncate">
                           <span className="shrink-0">{t('byLabel')}</span>
                           <span className="font-bold text-foreground truncate">{item.seller.name}</span>
-                          {item.seller.isVerified && (
-                            <Check size={14} className="text-accent shrink-0" />
-                          )}
                         </div>
                         {item.seller.id === session?.user.id && (
                           <button 

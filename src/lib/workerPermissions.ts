@@ -26,4 +26,7 @@ export const WORKER_PERMISSIONS: { key: WorkerPermission; labelKey: string; fall
   // approvals or the platform-wide report queue. See shorts_can_moderate() in
   // supabase/migrations/20260826090000_shorts_core.sql.
   { key: 'shorts', labelKey: 'permShorts', fallback: 'Shorts' },
+  // Reviewing who is behind a specialist page (tax IDs, locations): its own permission, see
+  // specialist_verification_is_staff() in 20261006140000_specialist_verification.sql.
+  { key: 'verifications', labelKey: 'permVerifications', fallback: 'Verificações' },
 ];

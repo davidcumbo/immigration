@@ -175,6 +175,11 @@ export const queryKeys = {
       ['stories', 'nearby', latitude, longitude] as const,
   },
 
+  /** The journeys grid: published journeys and the reader's own drafts, so viewer-scoped. */
+  turismo: {
+    journeys: (viewerId: ViewerId) => viewerScoped(['turismo', 'journeys'], viewerId),
+  },
+
   messages: {
     all: ['messages'] as const,
     supportContact: () => ['messages', 'support-contact'] as const,
@@ -231,6 +236,15 @@ export const queryKeys = {
     services: (businessId: string) => ['business', 'services', businessId] as const,
     interactiveMenu: (businessId: string) => ['business', 'interactive-menu', businessId] as const,
     activationRequest: (businessId: string) => ['business', 'activation-request', businessId] as const,
+    /** The page's verification as its owner sees it (masked tax ID). Never persisted. */
+    verification: (businessId: string) => ['business', 'verification', businessId] as const,
+  },
+
+  /** HIMMIH staff: the specialist verification queue and one request in full. Never persisted. */
+  specialistVerification: {
+    all: ['specialist-verification'] as const,
+    queue: () => ['specialist-verification', 'queue'] as const,
+    detail: (verificationId: string) => ['specialist-verification', 'detail', verificationId] as const,
   },
 
   /**

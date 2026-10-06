@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Search, Filter, MapPin, Star, CheckCircle2, Check, ArrowRight, Loader2, User, X } from 'lucide-react';
+import { Search, Filter, MapPin, Star, Check, ArrowRight, User, X } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
@@ -16,6 +16,8 @@ import { fetchRecommendedOrder } from '../lib/recommendations/client';
 import { recordImpressions, recordRecEvent } from '../lib/recommendations/signals';
 import { fetchSpecialistsByIds, fetchSpecialistsPage, type Specialist, type SpecialistFilters } from '../lib/specialistsDirectory';
 import { useDirectoryList } from '../hooks/useDirectoryList';
+import { DirectoryFooter } from '../components/ui/DirectoryFooter';
+import { VerifiedBadge } from '../components/VerifiedBadge';
 
 export function SpecialistsPage() {
   const { t } = useLanguage();
@@ -154,7 +156,7 @@ export function SpecialistsPage() {
         ) : (
           // Dimmed while the answer for new text or filters is on its way; the cards stay put.
           <div aria-busy={directory.isUpdating} className={`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 transition-opacity ${directory.isUpdating ? 'opacity-60' : ''}`}>
-            {orderedSpecialists.length === 0 ? (
+            {orderedSpecialists.length === 0 && !directory.isError ? (
               <div className="col-span-full py-32 text-center flex flex-col items-center justify-center bg-surface rounded-sm border border-dashed border-border">
                 <div className="w-24 h-24 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-muted-foreground mb-8 opacity-40">
                   <User size={64} />
@@ -169,20 +171,7 @@ export function SpecialistsPage() {
             )}
           </div>
         )}
-        {directory.isError && !loading && (
-          <div role="alert" className="mt-6 flex flex-col items-center gap-3 text-center">
-            <p className="text-sm font-semibold text-error">{t('directoryLoadError') || 'Não foi possível carregar a lista.'}</p>
-            <button type="button" onClick={directory.retry} className="ui-pill ui-pill--keep-label">{t('retry') || 'Tentar novamente'}</button>
-          </div>
-        )}
-        {directory.hasMore && !loading && (
-          <div className="mt-6">
-            <button type="button" onClick={directory.loadMore} disabled={directory.isFetchingMore} className="ui-pill ui-pill--keep-label w-full">
-              {directory.isFetchingMore && <Loader2 size={14} className="animate-spin shrink-0" />}
-              {t('seeMore') || 'Ver mais'}
-            </button>
-          </div>
-        )}
+        <DirectoryFooter {...directory} />
       </div>
     </div>
   );
@@ -211,8 +200,8 @@ function SpecialistCard({ specialist, index }: { specialist: Specialist, index: 
         {/* Top corner tags */}
         <div className="absolute top-3 left-3 flex flex-col gap-1.5 items-start">
           {specialist.isVerified && (
-            <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-black/60 backdrop-blur-md border border-border text-accent flex items-center gap-1">
-              <CheckCircle2 size={10} /> {t('verified')}
+            <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-black/60 backdrop-blur-md border border-border text-white flex items-center gap-1.5">
+              <VerifiedBadge size={14} /> {t('verified')}
             </span>
           )}
           {specialist.location && (

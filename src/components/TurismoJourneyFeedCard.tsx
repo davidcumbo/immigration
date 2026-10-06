@@ -13,6 +13,7 @@ import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useQueryClient } from '@tanstack/react-query';
 import { turismoJourneyDetailQueryOptions } from '../lib/turismoJourneyQuery';
+import { VerifiedBadge } from './VerifiedBadge';
 
 interface TurismoJourneyFeedCardProps {
   journey: {
@@ -217,11 +218,6 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
                 >
                   <Avatar src={journey.author.avatar} className="w-full h-full" iconClassName="text-muted-foreground" />
                 </div>
-                {journey.author.isVerified && (
-                  <div className="absolute -bottom-0.5 -right-0.5 bg-surface rounded-full p-0.5">
-                    <CheckCircle2 className="w-3 h-3 text-accent fill-accent stroke-surface stroke-1" />
-                  </div>
-                )}
               </div>
               <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
                 <span
@@ -230,6 +226,7 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
                 >
                   {journey.author.name}
                 </span>
+                {journey.author.isVerified && <VerifiedBadge size={15} label={t('verified') || 'Verificado'} />}
                 <span className="text-white/70 text-sm shrink-0">•</span>
                 <span className="text-sm text-white/70 shrink-0 drop-shadow-sm">
                   {formatRelativeTime(journey.timestamp, language)}

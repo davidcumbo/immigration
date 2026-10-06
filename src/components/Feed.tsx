@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
-import { CheckCircle2, ChevronRight, FileText, Image as ImageIcon, MapPin, Search, MessageSquare, Bell, Plus, Youtube, ArrowUp, AlertCircle, RotateCw } from 'lucide-react';
+import { ChevronRight, FileText, Image as ImageIcon, MapPin, Search, MessageSquare, Bell, Plus, Youtube, ArrowUp, AlertCircle, RotateCw } from 'lucide-react';
 import { cn, getYouTubeEmbedUrl } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { useNavigate, Link } from 'react-router-dom';
@@ -59,6 +59,7 @@ import {
   MODE_BAR_TOP_WITHOUT_HEADER,
   MODE_BAR_TOP_WITH_HEADER,
 } from './HomeFeedShell';
+import { VerifiedBadge } from './VerifiedBadge';
 
 type FeedMode = 'text' | 'video';
 
@@ -990,7 +991,7 @@ export function Feed() {
                         <div className="min-w-0">
                           <p className="ui-row-title truncate flex items-center gap-1.5">
                             {spec.business_name || spec.name}
-                            {spec.is_verified && <CheckCircle2 size={10} className="text-accent fill-current shrink-0" />}
+                            {spec.is_verified && <VerifiedBadge size={15} label={t('verified') || 'Verificado'} />}
                           </p>
                           <p className="text-xs text-muted-foreground truncate font-bold mt-0.5">
                             {spec.categories?.[0] ? translateValue(spec.categories[0]) : 'Especialista'}
