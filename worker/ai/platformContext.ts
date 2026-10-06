@@ -15,8 +15,10 @@
  * there is, and Panfilo is told how many there are where (PlatformSpread) — "tem empregos?" is
  * answered with what the platform has, never with what fits the destination saved in the profile.
  *
- * Each need is one bounded query, all in parallel, then ONE hydration through the platform search
- * (search_hydrate_v1) — the call the search page makes — so blocked authors, unpublished items and
+ * Each need reads one list, all in parallel — lists that are the same for every signed-in user,
+ * held in the platform cache (worker/cache/panfiloPlatform.ts: Workers KV, two to ten minutes), so
+ * Postgres is not read per message — then ONE hydration through the platform search
+ * (search_hydrate_v1), as the user and never cached, so blocked authors, unpublished items and
  * closed jobs never come back, and every link is the one the platform builds itself. Any failure,
  * or taking longer than PLATFORM_BUDGET_MS, means no items: never a failed or slow turn.
  */
@@ -32,7 +34,16 @@ import {
   type PlatformNeed,
   type PlatformSpread,
 } from "../../src/lib/panfiloPlatform";
-import { callUserRpc, callUserSelect, type SupabaseRpcEnv } from "../supabaseRpc";
+import type { PanfiloList } from "../cache/keys";
+import {
+  loadPanfiloCountries,
+  loadPanfiloEvents,
+  loadPanfiloJobs,
+  loadPanfiloList,
+  PANFILO_READ,
+  type PanfiloPlatformEnv,
+} from "../cache/panfiloPlatform";
+import { callUserRpc } from "../supabaseRpc";
 
 /** The longest a turn waits for the platform before answering without it. */
 export const PLATFORM_BUDGET_MS = 2_500;
@@ -414,15 +425,20 @@ export interface HydratedRow {
   meta: Record<string, unknown> | null;
 }
 
-/** Every read the lookup makes, as the user. Injected, so the rules are tested without a database. */
+/**
+ * Every read the lookup makes. Injected, so the rules are tested without a database. The lists are
+ * the same for every signed-in user (cached); only the hydration is the user's own. Null on failure.
+ */
 export interface PlatformSources {
-  /** talent_list_open_jobs (newest first). Null on failure. */
+  /** The open jobs (talent_list_open_jobs, newest first), everywhere or in one country. */
   openJobs(country: string | null): Promise<Record<string, unknown>[] | null>;
-  /** A PostgREST read (everything after /rest/v1/). Null on failure. */
-  select(query: string): Promise<Record<string, unknown>[] | null>;
-  /** search_candidates_v1 — the platform search's candidate step (blocked owners already out). */
-  searchCandidates(query: string, types: readonly SearchType[], limit: number): Promise<SearchCandidate[] | null>;
-  /** search_hydrate_v1 — authorization, moderation and the canonical link. Null on failure. */
+  /** One platform list: places to stay, groups, specialists, services, scholarships, article titles. */
+  list(name: PanfiloList): Promise<Record<string, unknown>[] | null>;
+  /** The events from `day` on, soonest first. */
+  events(day: string): Promise<Record<string, unknown>[] | null>;
+  /** The countries table (id, Portuguese name). */
+  countries(): Promise<Record<string, unknown>[] | null>;
+  /** search_hydrate_v1 — authorization, moderation and the canonical link, as the user. */
   hydrate(candidates: readonly SearchCandidate[]): Promise<HydratedRow[] | null>;
 }
 
@@ -570,11 +586,6 @@ function placedLookup(
   };
 }
 
-const JOBS_READ = 50;
-const HOMES_READ = 50;
-const SCHOLARSHIPS_READ = 40;
-const EVENTS_READ = 30;
-
 async function jobCandidates(query: PlatformQuery, sources: PlatformSources): Promise<Lookup | null> {
   const country = query.places.countries.length === 1 ? query.places.countries[0] : null;
   const jobs = await sources.openJobs(country);
@@ -594,13 +605,11 @@ async function jobCandidates(query: PlatformQuery, sources: PlatformSources): Pr
     ].filter(Boolean);
     return { id: job.id as string, place, score: place * 2 + wordScore(query.words, title) * 2, where, facts };
   });
-  return placedLookup(rows, query, "jobs", "job", "job", jobs.length >= JOBS_READ);
+  return placedLookup(rows, query, "jobs", "job", "job", jobs.length >= PANFILO_READ.jobs);
 }
 
 async function housingCandidates(query: PlatformQuery, sources: PlatformSources): Promise<Lookup | null> {
-  const rows = await sources.select(
-    `accommodations?select=id,title,location_city,location_country,price,currency,property_type&status=eq.active&order=created_at.desc&limit=${HOMES_READ}`,
-  );
+  const rows = await sources.list("accommodations");
   if (!rows) return null;
   const placed = rows.filter((row) => isId(row.id)).map((row): PlacedRow => {
     const countryCode = countryCodeFromText(text(row.location_country));
@@ -609,7 +618,7 @@ async function housingCandidates(query: PlatformQuery, sources: PlatformSources)
     const where = [cleanItemText(row.location_city, 40), cleanItemText(row.location_country, 40)].filter(Boolean).join(", ");
     return { id: row.id as string, place, score: place, where, facts: [where, price].filter(Boolean) };
   });
-  return placedLookup(placed, query, "housing", "accommodation", "accommodation", rows.length >= HOMES_READ);
+  return placedLookup(placed, query, "housing", "accommodation", "accommodation", rows.length >= PANFILO_READ.accommodations);
 }
 
 /** How community group names spell a country ("Angolanos em EUA"). */
@@ -630,13 +639,14 @@ async function communityCandidates(query: PlatformQuery, sources: PlatformSource
   const origins = query.places.origins.slice(0, 2);
   const codes = [...new Set([...destinations, ...origins])];
   if (codes.length === 0) return { candidates: [] };
-  const names = codes.flatMap((code) => groupCountryNames(code)).filter((name) => !/["\\,()]/.test(name));
-  const filter = names.map((name) => `name.ilike."*${name}*"`).join(",");
-  const rows = await sources.select(
-    `community_groups?select=id,name,country_code,members_count,member_count&or=${encodeURIComponent(`(${filter})`)}`
-      + "&order=members_count.desc.nullslast&limit=40",
-  );
-  if (!rows) return null;
+  const names = codes.flatMap((code) => groupCountryNames(code)).map(foldText).filter(Boolean);
+  const groups = await sources.list("groups");
+  if (!groups) return null;
+  // Every group whose name has one of the countries in it (the list comes biggest first), as the
+  // database's "name ILIKE '%Angola%'" did — so "Angola" still finds "Angolanos em Portugal".
+  const rows = groups
+    .filter((row) => names.some((name) => foldText(text(row.name)).includes(name)))
+    .slice(0, 40);
   const ranked = rows.filter((row) => isId(row.id)).map((row) => {
     const name = text(row.name);
     // "Angolanos em Portugal": the people, then where they live.
@@ -686,8 +696,8 @@ function stemsIn(words: readonly string[], stems: readonly string[]): boolean {
 async function specialistCandidates(query: PlatformQuery, sources: PlatformSources): Promise<Lookup | null> {
   const asked = Object.entries(PROFESSIONS).filter(([, stems]) => stemsIn(query.terms, stems)).map(([kind]) => kind);
   const [businesses, services] = await Promise.all([
-    sources.select("business_profiles?select=id,business_name,category,categories,address,is_verified&status=eq.active&limit=200"),
-    asked.length > 0 ? sources.select("services?select=id,title,name,business_id&status=eq.active&limit=200") : Promise.resolve([]),
+    sources.list("businesses"),
+    asked.length > 0 ? sources.list("services") : Promise.resolve([]),
   ]);
   if (!businesses) return null;
   // "Preciso de um especialista" names no kind of help: the verified ones come first.
@@ -725,18 +735,21 @@ async function specialistCandidates(query: PlatformQuery, sources: PlatformSourc
 }
 
 async function articleCandidates(query: PlatformQuery, sources: PlatformSources): Promise<Lookup | null> {
-  if (!query.articleTopic) return { candidates: [] };
-  const found = await sources.searchCandidates(query.articleTopic, ["blog_post"], 8);
-  if (!found) return null;
+  const topic = query.articleTopic;
+  if (!topic) return { candidates: [] };
+  const articles = await sources.list("articles");
+  if (!articles) return null;
+  // Only an article whose own title is about the topic, newest first.
   return {
-    candidates: found.filter((candidate) => candidate.t === "blog_post" && isId(candidate.id)).slice(0, 6).map((candidate) => ({
-      t: "blog_post", id: candidate.id, s: candidate.s, kind: "article", need: "articles", facts: [],
-    })),
+    candidates: articles
+      .filter((row) => isId(row.id) && haystackOf(text(row.title)).includes(` ${topic} `))
+      .slice(0, 6)
+      .map((row, index) => ({ t: "blog_post", id: row.id as string, s: 100 - index, kind: "article", need: "articles", facts: [] })),
   };
 }
 
 async function scholarshipCandidates(query: PlatformQuery, sources: PlatformSources, today: string): Promise<Lookup | null> {
-  const rows = await sources.select(`scholarships?select=id,title,country,education_level,deadline&order=created_at.desc&limit=${SCHOLARSHIPS_READ}`);
+  const rows = await sources.list("scholarships");
   if (!rows) return null;
   const placed = rows
     .filter((row) => isId(row.id) && (!text(row.deadline) || text(row.deadline) >= today))
@@ -746,16 +759,16 @@ async function scholarshipCandidates(query: PlatformQuery, sources: PlatformSour
       const facts = [where, cleanItemText(row.education_level, 30), text(row.deadline) ? `prazo ${text(row.deadline)}` : ""].filter(Boolean);
       return { id: row.id as string, place, score: place, where, facts };
     });
-  return placedLookup(placed, query, "education", "scholarship", "scholarship", rows.length >= SCHOLARSHIPS_READ);
+  return placedLookup(placed, query, "education", "scholarship", "scholarship", rows.length >= PANFILO_READ.scholarships);
 }
 
-/** The countries table (id, Portuguese name) — the same for every user, kept for an hour. */
+/** The countries table (id, Portuguese name) by ISO code — the same for every user, kept for an hour. */
 let countriesCache: { at: number; byCode: Map<string, string>; byId: Map<string, string> } | null = null;
 const COUNTRIES_TTL_MS = 60 * 60 * 1000;
 
 async function countriesTable(sources: PlatformSources, now: number): Promise<{ byCode: Map<string, string>; byId: Map<string, string> } | null> {
   if (countriesCache && now - countriesCache.at < COUNTRIES_TTL_MS) return countriesCache;
-  const rows = await sources.select("countries?select=id,name&limit=400");
+  const rows = await sources.countries();
   if (!rows) return null;
   const byCode = new Map<string, string>();
   const byId = new Map<string, string>();
@@ -776,10 +789,7 @@ export function resetPlatformCaches(): void {
 }
 
 async function eventCandidates(query: PlatformQuery, sources: PlatformSources, today: string, now: number): Promise<Lookup | null> {
-  const [rows, countries] = await Promise.all([
-    sources.select(`events?select=id,title,city,event_date,country_id&event_date=gte.${today}&order=event_date.asc&limit=${EVENTS_READ}`),
-    countriesTable(sources, now),
-  ]);
+  const [rows, countries] = await Promise.all([sources.events(today), countriesTable(sources, now)]);
   if (!rows) return null;
   const placed = rows.filter((row) => isId(row.id)).map((row): PlacedRow => {
     const countryCode = countries?.byId.get(text(row.country_id)) ?? null;
@@ -788,7 +798,7 @@ async function eventCandidates(query: PlatformQuery, sources: PlatformSources, t
     const facts = [cleanItemText(row.city, 40), text(row.event_date)].filter(Boolean);
     return { id: row.id as string, place, score: place, where, facts };
   });
-  return placedLookup(placed, query, "events", "event", "event", rows.length >= EVENTS_READ);
+  return placedLookup(placed, query, "events", "event", "event", rows.length >= PANFILO_READ.events);
 }
 
 async function destinationCandidates(query: PlatformQuery, sources: PlatformSources, now: number): Promise<Lookup | null> {
@@ -884,25 +894,26 @@ export async function findPlatformItemsWithin(
 const rowsOf = (data: unknown): Record<string, unknown>[] =>
   Array.isArray(data) ? data.filter((row) => row && typeof row === "object") as Record<string, unknown>[] : [];
 
-/** The real sources: PostgREST and the platform search, always as the user (their JWT). */
-export function platformSources(token: string, env: SupabaseRpcEnv): PlatformSources {
+/** A list read that failed is "could not see", never "there is none". */
+async function orNull<T>(read: () => Promise<T>): Promise<T | null> {
+  try {
+    return await read();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The real sources, always with the user's own JWT. The lists come from the platform cache
+ * (worker/cache/panfiloPlatform.ts — the same for every signed-in user, read from Postgres once
+ * per list per TTL); the hydration is the user's own and is never cached.
+ */
+export function platformSources(token: string, env: PanfiloPlatformEnv): PlatformSources {
   return {
-    async openJobs(country) {
-      const result = await callUserRpc("talent_list_open_jobs", { p_country: country, p_limit: 50 }, token, env);
-      if (!result.ok || !result.data || typeof result.data !== "object") return null;
-      return rowsOf((result.data as { jobs?: unknown }).jobs);
-    },
-    async select(query) {
-      const result = await callUserSelect(query, token, env);
-      return result.ok && Array.isArray(result.data) ? rowsOf(result.data) : null;
-    },
-    async searchCandidates(query, types, limit) {
-      const result = await callUserRpc("search_candidates_v1", { p_query: query, p_types: types, p_limit: limit }, token, env);
-      if (!result.ok || !Array.isArray(result.data)) return null;
-      return rowsOf(result.data).flatMap((row) => (
-        typeof row.t === "string" && isId(row.id) ? [{ t: row.t as SearchType, id: row.id, s: Number(row.s) || 0 }] : []
-      ));
-    },
+    openJobs: (country) => orNull(() => loadPanfiloJobs(env, token, country)),
+    list: (name) => orNull(() => loadPanfiloList(env, token, name)),
+    events: (day) => orNull(() => loadPanfiloEvents(env, token, day)),
+    countries: () => orNull(() => loadPanfiloCountries(env, token)),
     async hydrate(candidates) {
       const result = await callUserRpc("search_hydrate_v1", { p_candidates: candidates }, token, env);
       if (!result.ok || !Array.isArray(result.data)) return null;

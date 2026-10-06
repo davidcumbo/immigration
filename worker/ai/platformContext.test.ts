@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PanfiloList } from '../cache/keys';
 import {
   findPlatformItems,
   findPlatformItemsWithin,
@@ -6,7 +7,6 @@ import {
   resetPlatformCaches,
   type HydratedRow,
   type PlatformSources,
-  type SearchCandidate,
 } from './platformContext';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -26,19 +26,28 @@ const LINK: Record<string, (row: { id: string; slug?: string; businessId?: strin
 
 interface World {
   jobs?: Array<Record<string, unknown>>;
-  /** Rows by table, as PostgREST would return them for this test's question. */
+  /** Rows by table, as the platform cache would hold them. */
   tables?: Record<string, Array<Record<string, unknown>>>;
-  /** What the search finds for an article topic. */
-  search?: SearchCandidate[];
   /** Title (and slug / business) per id, for the hydration. */
   titles?: Record<string, { title: string; slug?: string; businessId?: string }>;
   /** Ids the hydration drops (deleted, blocked author…). */
   hidden?: string[];
-  fail?: Array<'jobs' | 'select' | 'search' | 'hydrate'>;
+  fail?: Array<'jobs' | 'lists' | 'hydrate'>;
 }
+
+/** The table behind each cached list (worker/cache/panfiloPlatform.ts). */
+const LIST_TABLE: Record<PanfiloList, string> = {
+  accommodations: 'accommodations',
+  groups: 'community_groups',
+  businesses: 'business_profiles',
+  services: 'services',
+  scholarships: 'scholarships',
+  articles: 'blog_posts',
+};
 
 function world(w: World): PlatformSources & { calls: string[] } {
   const calls: string[] = [];
+  const table = (name: string) => (w.fail?.includes('lists') ? null : w.tables?.[name] ?? []);
   return {
     calls,
     async openJobs(country) {
@@ -46,15 +55,17 @@ function world(w: World): PlatformSources & { calls: string[] } {
       if (w.fail?.includes('jobs')) return null;
       return (w.jobs ?? []).filter((job) => !country || job.country_code === country);
     },
-    async select(query) {
-      calls.push(`select:${query.split('?')[0]}`);
-      if (w.fail?.includes('select')) return null;
-      return w.tables?.[query.split('?')[0]] ?? [];
+    async list(name) {
+      calls.push(`list:${name}`);
+      return table(LIST_TABLE[name]);
     },
-    async searchCandidates(query, types) {
-      calls.push(`search:${query}:${types.join(',')}`);
-      if (w.fail?.includes('search')) return null;
-      return w.search ?? [];
+    async events(day) {
+      calls.push(`events:${day}`);
+      return table('events');
+    },
+    async countries() {
+      calls.push('countries');
+      return table('countries');
     },
     async hydrate(candidates) {
       calls.push(`hydrate:${candidates.length}`);
@@ -267,16 +278,27 @@ describe('findPlatformItems', () => {
   });
 
   it('offers an article only when its own title is about the topic asked', async () => {
-    const search = [{ t: 'blog_post' as const, id: id(70), s: 3 }, { t: 'blog_post' as const, id: id(71), s: 2 }];
-    const finding = await findPlatformItems(
-      readPlatformQuery(['Como funciona o reagrupamento familiar?']),
-      world({
-        search,
-        tables: { business_profiles: [], services: [] },
-        titles: { [id(70)]: { title: 'Reagrupamento familiar em Portugal: o guia', slug: 'reagrupamento-familiar' }, [id(71)]: { title: 'Notícias da semana', slug: 'noticias' } },
-      }),
-    );
-    expect(finding.items).toEqual([{ kind: 'article', title: 'Reagrupamento familiar em Portugal: o guia', link: '/blog?slug=reagrupamento-familiar', facts: [] }]);
+    const sources = world({
+      tables: {
+        blog_posts: [
+          { id: id(71), title: 'Notícias da semana' },
+          { id: id(70), title: 'Reagrupamento Familiar em Portugal: o guia' },
+        ],
+        business_profiles: [],
+        services: [],
+      },
+      titles: { [id(70)]: { title: 'Reagrupamento Familiar em Portugal: o guia', slug: 'reagrupamento-familiar' }, [id(71)]: { title: 'Notícias da semana', slug: 'noticias' } },
+    });
+    const finding = await findPlatformItems(readPlatformQuery(['Como funciona o reagrupamento familiar?']), sources);
+    expect(finding.items).toEqual([{ kind: 'article', title: 'Reagrupamento Familiar em Portugal: o guia', link: '/blog?slug=reagrupamento-familiar', facts: [] }]);
+    // Only the article about the topic is sent to the hydration.
+    expect(sources.calls).toContain('hydrate:1');
+  });
+
+  it('reads every list from the cache-backed sources and only the hydration as the user — once per message', async () => {
+    const sources = world({ jobs: JOBS, titles: JOB_TITLES, tables: { accommodations: [] } });
+    await findPlatformItems(readPlatformQuery(['Quero trabalhar em Paris, e alojamento?']), sources);
+    expect(sources.calls.sort()).toEqual(['hydrate:5', 'jobs:FR', 'list:accommodations']);
   });
 
   it('keeps only what the platform search still shows: hidden items and foreign links are dropped', async () => {
@@ -289,6 +311,7 @@ describe('findPlatformItems', () => {
   it('claims nothing it could not see: a failed lookup or hydration means no items and no "nothing found"', async () => {
     expect(await findPlatformItems(readPlatformQuery(['Tem empregos?']), world({ fail: ['jobs'] }))).toEqual({ needs: [], items: [] });
     expect(await findPlatformItems(readPlatformQuery(['Tem empregos?']), world({ jobs: JOBS, fail: ['hydrate'] }))).toEqual({ needs: [], items: [] });
+    expect(await findPlatformItems(readPlatformQuery(['Procuro alojamento']), world({ fail: ['lists'] }))).toEqual({ needs: [], items: [] });
   });
 
   it('asks the database nothing when the message needs nothing', async () => {

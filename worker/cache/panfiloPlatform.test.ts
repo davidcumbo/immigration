@@ -1,0 +1,130 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadPanfiloEvents, loadPanfiloJobs, loadPanfiloList } from './panfiloPlatform';
+import { resetCircuitBreaker, resetRedisClient } from './redis';
+import { TTL } from './ttl';
+
+/**
+ * The lists Panfilo.ai recommends from: read from Postgres once for the whole platform, with the
+ * caller's own token, filtered to what every signed-in user sees alike — and never a failed read
+ * remembered as "there is none".
+ */
+const kvStore = new Map<string, string>();
+const kv = {
+  get: vi.fn(async (key: string) => {
+    const raw = kvStore.get(key);
+    return raw ? JSON.parse(raw) : null;
+  }),
+  put: vi.fn(async (key: string, value: string) => { kvStore.set(key, value); }),
+  delete: vi.fn(async (key: string) => { kvStore.delete(key); }),
+} as unknown as KVNamespace;
+const ENV = { CACHE_KV: kv, SUPABASE_URL: 'https://db.example', SUPABASE_ANON_KEY: 'anon-key' };
+
+const HOME = { id: '11111111-1111-4111-8111-111111111111', title: 'Quarto em Lisboa', location_city: 'Lisboa' };
+const JOB = { id: '22222222-2222-4222-8222-222222222222', title: 'Pedreiro (M/F)', city: 'Paris', country_code: 'FR' };
+
+const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+let requests: Array<{ url: string; init: RequestInit }> = [];
+let answer: (url: string) => Response;
+
+beforeEach(() => {
+  kvStore.clear();
+  vi.clearAllMocks();
+  resetCircuitBreaker();
+  resetRedisClient();
+  requests = [];
+  answer = (url) => json(url.includes('/rpc/talent_list_open_jobs') ? { enabled: true, jobs: [JOB] } : [HOME]);
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const url = String(input);
+    requests.push({ url, init: init ?? {} });
+    return answer(url);
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+const header = (init: RequestInit, name: string) => new Headers(init.headers).get(name);
+
+describe('loadPanfiloList', () => {
+  it('reads Postgres once with the caller’s own token, then answers every other user from the cache', async () => {
+    expect(await loadPanfiloList(ENV, 'token-of-ana', 'accommodations')).toEqual([HOME]);
+    expect(requests).toHaveLength(1);
+    expect(header(requests[0].init, 'Authorization')).toBe('Bearer token-of-ana');
+    for (const token of ['token-of-rui', 'token-of-eva', 'token-of-ana']) {
+      expect(await loadPanfiloList(ENV, token, 'accommodations')).toEqual([HOME]);
+    }
+    expect(requests).toHaveLength(1);
+    expect([...kvStore.keys()]).toEqual(['himmi:v2:panfilo:accommodations']);
+  });
+
+  it('asks each table only for the rows every signed-in user sees alike (the RLS proof in the module)', async () => {
+    answer = () => json([]);
+    for (const list of ['accommodations', 'businesses', 'services', 'articles', 'groups', 'scholarships'] as const) {
+      await loadPanfiloList(ENV, 'token', list);
+    }
+    const query = (table: string) => new URL(requests.find((request) => request.url.includes(`/rest/v1/${table}?`))!.url).searchParams;
+    expect(query('accommodations').get('status')).toBe('eq.active');
+    expect(query('business_profiles').get('status')).toBe('eq.active');
+    expect(query('services').get('status')).toBe('eq.active');
+    expect(query('blog_posts').get('is_published')).toBe('eq.true');
+    // USING (true) for every signed-in user: no filter is needed to make them alike.
+    expect(query('community_groups').get('status')).toBeNull();
+    expect(query('scholarships').get('select')).toBe('id,title,country,education_level,deadline');
+    // An empty list is a real answer (no listings yet) and is cached like any other.
+    expect(kvStore.size).toBe(6);
+  });
+
+  it('never remembers a failed or reshaped read as "nothing": it throws, caches nothing, and the next message reads again', async () => {
+    answer = () => new Response('down', { status: 503 });
+    await expect(loadPanfiloList(ENV, 'token', 'accommodations')).rejects.toThrow('panfilo_platform_accommodations_503');
+    answer = () => json([{ title: 'sem id' }]);
+    await expect(loadPanfiloList(ENV, 'token', 'accommodations')).rejects.toThrow('panfilo_platform_accommodations_shape');
+    expect(kvStore.size).toBe(0);
+    answer = () => json([HOME]);
+    expect(await loadPanfiloList(ENV, 'token', 'accommodations')).toEqual([HOME]);
+    expect(requests).toHaveLength(3);
+  });
+
+  it('reads straight from Postgres when the cache is switched off', async () => {
+    const off = { ...ENV, KV_CACHE_ENABLED: 'false' };
+    await loadPanfiloList(off, 'token', 'accommodations');
+    await loadPanfiloList(off, 'token', 'accommodations');
+    expect(requests).toHaveLength(2);
+    expect(kvStore.size).toBe(0);
+  });
+});
+
+describe('loadPanfiloJobs', () => {
+  it('keeps one entry for all open jobs and one per country — and no caller input becomes a key', async () => {
+    await loadPanfiloJobs(ENV, 'token', null);
+    await loadPanfiloJobs(ENV, 'token', 'FR');
+    await loadPanfiloJobs(ENV, 'token', 'fr:x');
+    await loadPanfiloJobs(ENV, 'token', 'FR');
+    expect([...kvStore.keys()].sort()).toEqual(['himmi:v2:panfilo:jobs:FR', 'himmi:v2:panfilo:jobs:all']);
+    expect(requests.map((request) => JSON.parse(String(request.init.body)))).toEqual([
+      { p_country: null, p_limit: 50 },
+      { p_country: 'FR', p_limit: 50 },
+    ]);
+    expect(header(requests[0].init, 'Authorization')).toBe('Bearer token');
+  });
+});
+
+describe('loadPanfiloEvents', () => {
+  it('keeps one entry per day, and refuses a malformed day before any key or read', async () => {
+    answer = () => json([]);
+    await loadPanfiloEvents(ENV, 'token', '2026-10-06');
+    expect(new URL(requests[0].url).searchParams.get('event_date')).toBe('gte.2026-10-06');
+    await expect(loadPanfiloEvents(ENV, 'token', '2026-10-06&select=*')).rejects.toThrow('panfilo_platform_events_day');
+    expect(requests).toHaveLength(1);
+    expect([...kvStore.keys()]).toEqual(['himmi:v2:panfilo:events:2026-10-06']);
+  });
+});
+
+describe('how stale a recommendation can be', () => {
+  it('listings within two minutes, the slower catalog within ten — what a user may see is checked per message anyway', () => {
+    expect(TTL.PANFILO_LISTINGS).toBeLessThanOrEqual(2 * 60);
+    expect(TTL.PANFILO_CATALOG).toBeLessThanOrEqual(10 * 60);
+  });
+});
