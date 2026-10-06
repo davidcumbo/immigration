@@ -89,18 +89,20 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
 
   // Keep the full public rows beside the studio rows. They let the viewer open with no
   // details round trip, while the studio list still includes drafts and moderation state.
-  const { data: liveItems = [] } = useQuery({
+  const liveQuery = {
     queryKey: ['business-shorts-live', businessPageId],
     queryFn: (): Promise<ShortFeedItem[]> => fetchPageShorts(businessPageId, 30, null),
     staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
-    enabled: Boolean(user),
-  });
+  };
+  const { data: liveItems = [] } = useQuery({ ...liveQuery, enabled: Boolean(user) });
 
   const { data: items = [], isLoading } = useQuery({
     queryKey: ['business-shorts', businessPageId, canPublishHere ? 'owner' : 'public'],
     queryFn: async (): Promise<ShortStudioItem[]> => {
       if (canPublishHere) return fetchMyPageShorts(businessPageId);
-      const live = await fetchPageShorts(businessPageId, 30, null);
+      // A visitor's list IS the live list: reuse it (in flight or cached) rather than asking
+      // the database for the same 30 Shorts a second time.
+      const live = await queryClient.ensureQueryData(liveQuery);
       return live.map((item) => ({
         id: item.id,
         caption: item.caption,
