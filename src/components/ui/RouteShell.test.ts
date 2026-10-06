@@ -7,6 +7,12 @@ import { RouteShell, hasStoredSession, routeShellKind } from './RouteShell';
 import { AUTH_STORAGE_KEY } from '../../lib/supabase';
 import { readSource } from '../../test/readSource';
 
+// Home's shell labels its mode bar and side rail in the reader's language; in the app it always
+// sits inside LanguageProvider (App.tsx's AppContent).
+vi.mock('../../lib/LanguageContext', () => ({
+  useLanguage: () => ({ t: (key: string) => key, language: 'pt' }),
+}));
+
 const draw = (path: string, signedIn: boolean) => renderToStaticMarkup(
   React.createElement(MemoryRouter, { initialEntries: [path] }, React.createElement(RouteShell, { signedIn })),
 );
@@ -30,8 +36,13 @@ describe('RouteShell', () => {
     expect(routeShellKind('/jobs', true)).toBe('page');
   });
 
-  it('draws Home as the feed’s post list only for a session; the landing view has none of it', () => {
-    expect(draw('/', true)).toContain('data-static-shell="home-feed"');
+  it('draws Home as the whole feed only for a session; the landing view has none of it', () => {
+    const home = draw('/', true);
+    expect(home).toContain('data-static-shell="home-feed"');
+    // The Home Feed's full shape (HomeFeedShell): the stories band, the mode bar, the side rail.
+    expect(home).toContain('h-[190px] sm:h-[260px]');
+    expect(home).toContain('feedTabText');
+    expect(home).toContain('recommendedSpecialists');
     const landing = draw('/', false);
     expect(landing).toContain('data-static-shell="route"');
     expect(landing).not.toContain('animate-pulse');
