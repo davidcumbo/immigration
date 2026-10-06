@@ -1,0 +1,52 @@
+/* The signed-out screens' language picker. `:is(#root, body)` weight so index.css's `#root button`
+   sizes and the `.ui-page` compatibility layer leave these controls alone. The menu panel's
+   material (veil, blur, contour, radius) is `ui-liquid-dialog` in surface.css: nothing here sets
+   its background, border, radius or shadow, or the glass would be overwritten. */
+:is(#root, body) .lang-symbol { position: relative; }
+:is(#root, body) .lang-symbol .lang-symbol-btn {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-foreground);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+:is(#root, body) .lang-symbol .lang-symbol-btn:hover,
+:is(#root, body) .lang-symbol .lang-symbol-btn[aria-expanded="true"] { background: var(--color-surface-2); }
+
+:is(#root, body) .lang-symbol .lang-symbol-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: 196px;
+  padding: 6px;
+  transform-origin: top right;
+}
+:is(#root, body) .lang-symbol .lang-symbol-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  color: var(--color-foreground);
+  background: transparent;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  text-align: left;
+  cursor: pointer;
+}
+/* A row under the finger is the material's disc, as every control on liquid glass. */
+:is(#root, body) .lang-symbol .lang-symbol-item:hover { background: var(--lg-disc); }
+:is(#root, body) .lang-symbol .lang-symbol-item:active { background: var(--lg-disc-press); }
+:is(#root, body) .lang-symbol .lang-symbol-item svg { color: var(--color-accent); }
+:is(#root, body) .lang-symbol .lang-symbol-item:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }

@@ -18,6 +18,7 @@ import { readSource } from '../test/readSource';
 const FEED_SOURCE = readSource('src/components/Feed.tsx');
 const HOME_FEED_SOURCE = readSource('src/hooks/useHomeFeed.ts');
 const STORIES_COVERFLOW_SOURCE = readSource('src/components/StoriesCoverflow.tsx');
+const PUBLIC_LANDING_SOURCE = readSource('src/components/PublicLanding.tsx');
 
 describe('Feed renders a static landing view for anonymous visitors', () => {
   it('derives an isAnonymous flag from the session', () => {
@@ -63,14 +64,20 @@ describe('Feed renders a static landing view for anonymous visitors', () => {
   });
 
   it('the landing view links to the public legal pages and to auth, and renders no post content', () => {
+    // The anonymous branch hands the whole screen to PublicLanding (Instagram's "Join" screen,
+    // owner's call 2026-10-06), so the links and the no-content guarantee are read from there.
     const branchStart = FEED_SOURCE.indexOf('if (isAnonymous) {');
     const branchEnd = FEED_SOURCE.indexOf('const showFeedSkeleton');
-    const landingView = FEED_SOURCE.slice(branchStart, branchEnd);
+    const anonymousBranch = FEED_SOURCE.slice(branchStart, branchEnd);
+    expect(anonymousBranch).toContain('return <PublicLanding />');
     for (const route of ['/auth', '/terms', '/privacy', '/cookies', '/accessibility']) {
-      expect(landingView).toContain(`to="${route}"`);
+      expect(PUBLIC_LANDING_SOURCE).toContain(`to="${route}"`);
     }
-    expect(landingView).not.toContain('<PostCard');
-    expect(landingView).not.toContain('feedItems');
+    for (const source of [anonymousBranch, PUBLIC_LANDING_SOURCE]) {
+      expect(source).not.toContain('<PostCard');
+      expect(source).not.toContain('feedItems');
+      expect(source).not.toMatch(/supabase|useQuery|fetch\(/);
+    }
   });
 });
 

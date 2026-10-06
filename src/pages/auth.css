@@ -1,0 +1,508 @@
+/* The sign-in / create-account screen (/auth).
+
+   Every rule is scoped `:is(#root, body) .auth-page …`. The page sits inside `main.ui-page`, so
+   without that weight index.css's `#root button` / `#root h1` sizes and surface.css's
+   compatibility layer (which turns any padded button into the editor's 38px pill and gives
+   every field a 14px radius) would rewrite these controls. The id weight wins over both;
+   no utility class is relied on for anything these rules state.
+
+   Colours are the theme tokens only: black canvas, #131315 card, #0A0A0B recessed fields,
+   #34353A hairlines, #1d9bf0 for the selected tab, links and focus, the white/black CTA token
+   for the one primary button, and `--color-error` (red) for error messages. No glow, no
+   gradient, no shadow. */
+
+:is(#root, body) .auth-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
+
+/* ── Top bar ───────────────────────────────────────────────────────────── */
+:is(#root, body) .auth-page .auth-top {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: max(14px, env(safe-area-inset-top)) 16px 6px;
+}
+:is(#root, body) .auth-page .auth-brand {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  color: var(--color-foreground);
+  text-decoration: none;
+}
+:is(#root, body) .auth-page .auth-brand img { width: auto; height: 26px; }
+:is(#root, body) .auth-page .auth-brand span {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+/* Language picker: LanguageSymbolMenu (its own stylesheet), pushed to the bar's right edge. */
+:is(#root, body) .auth-page .auth-lang { margin-left: auto; }
+
+/* ── Body: form + brand ────────────────────────────────────────────────── */
+:is(#root, body) .auth-page .auth-main {
+  flex: 1 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: center;
+  gap: 20px;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 4px 16px 40px;
+}
+:is(#root, body) .auth-page .auth-hero {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding-top: 4px;
+}
+:is(#root, body) .auth-page .auth-logo {
+  display: block;
+  width: min(68vw, 270px);
+  height: auto;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* The form. Flat on a phone (the page is the surface, as in the social apps), a card from
+   640px up, where there is room around it. */
+:is(#root, body) .auth-page .auth-card {
+  width: 100%;
+  max-width: 440px;
+}
+@media (min-width: 640px) {
+  :is(#root, body) .auth-page .auth-top { padding: max(20px, env(safe-area-inset-top)) 24px 8px; }
+  :is(#root, body) .auth-page .auth-main { padding: 8px 24px 56px; gap: 28px; }
+  :is(#root, body) .auth-page .auth-card {
+    padding: 32px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--ui-radius);
+    background: var(--color-surface);
+  }
+  :is(#root, body) .auth-page .auth-logo { width: 340px; }
+}
+/* Desktop: form left, the logo right, both centred on the screen's height. */
+@media (min-width: 1024px) {
+  :is(#root, body) .auth-page .auth-brand { display: inline-flex; }
+  :is(#root, body) .auth-page .auth-main {
+    grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+    align-content: center;
+    align-items: center;
+    gap: 72px;
+    padding: 24px 24px 64px;
+  }
+  :is(#root, body) .auth-page .auth-card { grid-column: 1; grid-row: 1; justify-self: start; }
+  :is(#root, body) .auth-page .auth-hero { grid-column: 2; grid-row: 1; padding: 0; }
+  :is(#root, body) .auth-page .auth-logo { width: min(100%, 540px); }
+}
+
+/* ── Sign in / Create account switch ───────────────────────────────────── */
+:is(#root, body) .auth-page .auth-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 26px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-input);
+}
+:is(#root, body) .auth-page .auth-switch-tab {
+  position: relative;
+  height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--color-muted-foreground);
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 200ms;
+}
+:is(#root, body) .auth-page .auth-switch-tab:hover { color: var(--color-foreground); }
+/* Lettering on the blue is black and bold (AGENTS.md). */
+:is(#root, body) .auth-page .auth-switch-tab[aria-selected="true"] { color: #000000; font-weight: 700; }
+:is(#root, body) .auth-page .auth-switch-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--color-accent);
+}
+:is(#root, body) .auth-page .auth-switch-label { position: relative; z-index: 1; }
+:is(#root, body) .auth-page .auth-switch-tab[aria-selected="true"]:focus-visible { outline-color: var(--color-foreground); }
+
+/* ── Panel that changes with the mode ──────────────────────────────────── */
+/* The clip box sits 6px outside the content so focus rings are never cut, while a panel
+   sliding in or out is clipped at the card's edge instead of spilling over it. */
+:is(#root, body) .auth-page .auth-stage {
+  position: relative;
+  margin: -6px;
+  overflow: hidden;
+}
+:is(#root, body) .auth-page .auth-stage-inner { position: relative; padding: 6px; }
+
+:is(#root, body) .auth-page .auth-head { margin-bottom: 22px; }
+:is(#root, body) .auth-page .auth-title {
+  margin: 0;
+  color: var(--color-foreground);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+:is(#root, body) .auth-page .auth-subtitle {
+  margin: 6px 0 0;
+  color: var(--color-muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+:is(#root, body) .auth-page .auth-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+  color: var(--color-muted-foreground);
+  background: none;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: color 150ms;
+}
+:is(#root, body) .auth-page .auth-back:hover { color: var(--color-foreground); }
+
+/* Google */
+:is(#root, body) .auth-page .auth-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-foreground);
+  background: transparent;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 150ms, border-color 150ms;
+}
+:is(#root, body) .auth-page .auth-google:hover { background: var(--color-surface-2); }
+:is(#root, body) .auth-page .auth-google:disabled { opacity: 0.5; cursor: not-allowed; }
+
+:is(#root, body) .auth-page .auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 20px 0;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+:is(#root, body) .auth-page .auth-divider::before,
+:is(#root, body) .auth-page .auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--color-border);
+}
+
+/* ── Fields ────────────────────────────────────────────────────────────── */
+:is(#root, body) .auth-page .auth-fields { display: grid; gap: 16px; }
+:is(#root, body) .auth-page .auth-grid-2 { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 480px) {
+  :is(#root, body) .auth-page .auth-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+:is(#root, body) .auth-page .auth-field { display: grid; gap: 8px; min-width: 0; }
+:is(#root, body) .auth-page .auth-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+:is(#root, body) .auth-page .auth-label {
+  display: block;
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+:is(#root, body) .auth-page .auth-link {
+  padding: 0;
+  border: 0;
+  color: var(--color-accent);
+  background: none;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+}
+:is(#root, body) .auth-page .auth-link:hover { text-decoration: underline; }
+
+/* The field box: icon, input, optional trailing button — one recessed well. */
+:is(#root, body) .auth-page .auth-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 48px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--ui-radius);
+  background: var(--color-input);
+  overflow: hidden;
+  transition: border-color 150ms, box-shadow 150ms;
+}
+:is(#root, body) .auth-page .auth-control:focus-within {
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+:is(#root, body) .auth-page .auth-control[data-disabled="true"] { opacity: 0.5; }
+:is(#root, body) .auth-page .auth-control > .auth-icon {
+  flex: none;
+  margin-left: 14px;
+  color: var(--color-muted-foreground);
+  pointer-events: none;
+  transition: color 150ms;
+}
+:is(#root, body) .auth-page .auth-control:focus-within > .auth-icon { color: var(--color-accent); }
+:is(#root, body) .auth-page .auth-input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0 14px 0 12px;
+  border: 0;
+  border-radius: 0;
+  color: var(--color-foreground);
+  /* 16px: iOS Safari zooms into any smaller field on focus. */
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.2;
+  outline: none;
+}
+:is(#root, body) .auth-page .auth-input:focus-visible { outline: none; }
+:is(#root, body) .auth-page .auth-input::placeholder { color: var(--color-muted-foreground); opacity: 0.6; }
+:is(#root, body) .auth-page select.auth-input {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 40px;
+  cursor: pointer;
+}
+:is(#root, body) .auth-page select.auth-input:disabled { cursor: not-allowed; }
+:is(#root, body) .auth-page .auth-control > .auth-chevron {
+  position: absolute;
+  right: 14px;
+  color: var(--color-muted-foreground);
+  pointer-events: none;
+}
+:is(#root, body) .auth-page .auth-eye {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--color-muted-foreground);
+  background: transparent;
+  cursor: pointer;
+  transition: color 150ms;
+}
+:is(#root, body) .auth-page .auth-eye:hover { color: var(--color-foreground); }
+:is(#root, body) .auth-page .auth-eye:focus-visible { outline-offset: -4px; }
+
+/* Profile photo row */
+:is(#root, body) .auth-page .auth-photo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+:is(#root, body) .auth-page .auth-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-muted-foreground);
+  background: var(--color-input);
+}
+:is(#root, body) .auth-page .auth-avatar img { width: 100%; height: 100%; object-fit: cover; }
+:is(#root, body) .auth-page .auth-photo-text { flex: 1 1 auto; min-width: 0; }
+:is(#root, body) .auth-page .auth-photo-title {
+  margin: 0;
+  color: var(--color-foreground);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+:is(#root, body) .auth-page .auth-photo-hint {
+  margin: 2px 0 0;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+:is(#root, body) .auth-page .auth-photo-btn {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-foreground);
+  background: var(--color-surface-2);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+:is(#root, body) .auth-page .auth-photo-btn:focus-within { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+@media (max-width: 379px) {
+  :is(#root, body) .auth-page .auth-photo-btn { width: 34px; padding: 0; justify-content: center; }
+  :is(#root, body) .auth-page .auth-photo-btn .auth-photo-btn-label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+}
+
+/* ── Error message (always red: owner's rule) ─────────────────────────── */
+:is(#root, body) .auth-page .auth-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-error);
+  border-radius: var(--ui-radius);
+  color: var(--color-error);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+:is(#root, body) .auth-page .auth-error svg { flex: none; margin-top: 1px; }
+
+/* Turnstile's box is 65px tall; reserving it keeps the button from jumping when it loads. */
+:is(#root, body) .auth-page .auth-captcha { min-height: 65px; margin-top: 20px; }
+
+/* ── Primary button: the platform's CTA token (white on black / black on white) ── */
+:is(#root, body) .auth-page .auth-submit {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 48px;
+  margin-top: 20px;
+  padding: 0 16px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  color: var(--color-cta-foreground);
+  background: var(--color-cta);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 150ms, opacity 150ms, transform 120ms;
+}
+:is(#root, body) .auth-page .auth-submit:hover:not(:disabled) { background: var(--color-cta-hover); }
+:is(#root, body) .auth-page .auth-submit:active:not(:disabled) { transform: scale(0.985); }
+:is(#root, body) .auth-page .auth-submit:disabled { opacity: 0.45; cursor: not-allowed; }
+:is(#root, body) .auth-page .auth-submit-label { display: inline-block; }
+
+:is(#root, body) .auth-page .auth-legal {
+  margin: 16px 0 0;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.55;
+}
+:is(#root, body) .auth-page .auth-legal a { color: var(--color-accent); font-weight: 600; text-decoration: none; }
+:is(#root, body) .auth-page .auth-legal a:hover { text-decoration: underline; }
+
+/* ── Confirmation (email sent) ─────────────────────────────────────────── */
+:is(#root, body) .auth-page .auth-sent { text-align: center; }
+:is(#root, body) .auth-page .auth-sent-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 4px auto 20px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-accent);
+  background: var(--color-input);
+}
+:is(#root, body) .auth-page .auth-sent .auth-subtitle { margin-top: 10px; }
+:is(#root, body) .auth-page .auth-sent-to {
+  margin: 14px 0 0;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+:is(#root, body) .auth-page .auth-sent-to strong { color: var(--color-foreground); font-weight: 700; }
+:is(#root, body) .auth-page .auth-sent .auth-submit { margin-top: 24px; }
+
+/* ── Footer ────────────────────────────────────────────────────────────── */
+:is(#root, body) .auth-page .auth-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 24px;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-border);
+}
+:is(#root, body) .auth-page .auth-foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+}
+:is(#root, body) .auth-page .auth-foot :is(a, span) {
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-decoration: none;
+}
+:is(#root, body) .auth-page .auth-foot a:hover { color: var(--color-foreground); text-decoration: underline; }
+@media (min-width: 1024px) {
+  :is(#root, body) .auth-page .auth-foot { justify-content: space-between; padding-inline: 24px; }
+  :is(#root, body) .auth-page .auth-foot nav { justify-content: flex-start; }
+}

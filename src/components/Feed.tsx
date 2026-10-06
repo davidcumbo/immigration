@@ -53,6 +53,7 @@ import { useHomeFeed } from '../hooks/useHomeFeed';
 import { AnimatePresence, motion } from 'motion/react';
 import { NewsPreviewModal, type NewsPreviewItem } from './NewsPreviewModal';
 import { UiSectionLabel } from './ui/Surface';
+import { PublicLanding } from './PublicLanding';
 import {
   HOME_FEED_LAYOUT,
   MODE_BAR_TOP_DESKTOP,
@@ -381,34 +382,8 @@ export function Feed() {
   // session). `/` stays indexable — this view is what a crawler and a logged-out visitor
   // actually see — while the feed itself stays behind a session.
   if (isAnonymous) {
-    return (
-      <div className="max-w-3xl mx-auto px-4 py-16 sm:py-24 text-center">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent mb-4">
-          {t('landingEyebrow') || 'Imigração, com quem já passou por isto'}
-        </p>
-        <h1 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight text-balance">
-          {t('landingHeadline') || 'A comunidade que acompanha a tua mudança do primeiro passo à chegada'}
-        </h1>
-        <p className="mt-4 text-base text-muted-foreground max-w-xl mx-auto">
-          {t('landingSubhead') || 'Especialistas verificados, vagas, alojamento e eventos — entra ou cria uma conta gratuita para ver a comunidade.'}
-        </p>
-        <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-          <Link to="/auth" className="ui-pill ui-pill--primary ui-pill--keep-label w-full sm:w-auto">
-            {t('createAccount') || 'Criar conta gratuita'}
-          </Link>
-          <Link to="/auth" className="ui-pill ui-pill--keep-label w-full sm:w-auto">
-            {t('login') || 'Entrar'}
-          </Link>
-        </div>
-        <nav aria-label={t('legalLinks') || 'Páginas institucionais'} className="mt-12 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
-          <Link to="/about" className="hover:text-foreground transition-colors">{t('about') || 'Sobre'}</Link>
-          <Link to="/terms" className="hover:text-foreground transition-colors">{t('terms') || 'Termos'}</Link>
-          <Link to="/privacy" className="hover:text-foreground transition-colors">{t('privacy') || 'Privacidade'}</Link>
-          <Link to="/cookies" className="hover:text-foreground transition-colors">{t('cookies') || 'Cookies'}</Link>
-          <Link to="/accessibility" className="hover:text-foreground transition-colors">{t('accessibility') || 'Acessibilidade'}</Link>
-        </nav>
-      </div>
-    );
+    // Instagram's "Join" screen with city photographs (PublicLanding.tsx): static, no queries.
+    return <PublicLanding />;
   }
 
   // ONE tree from the first frame to the last. The loading state used to be a separate early
