@@ -405,6 +405,63 @@ for (const relative of sourceFiles) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Rules the database enforces, and the two ways the browser used to step around them
+// (architecture audit, 2026-10-05).
+//
+// Bookings: the hours already taken must come from booking_taken_slots(). Read from the
+// table, RLS shows a customer only their own rows, so a taken hour looks free.
+// Relationships: another person's contacts come only from dating_matches(), after mutual
+// interest. Reading participants or received interests from the tables is what put every
+// participant's WhatsApp and Instagram in every browser.
+// The database refuses both on its own; this keeps the screens from drifting back.
+// ---------------------------------------------------------------------------
+requireText('src/lib/bookings.ts', ["rpc('booking_taken_slots'"]);
+requireText('src/components/BookingModal.tsx', ['fetchTakenSlots(', 'bookingErrorMessageKey(']);
+requireText('src/pages/RelationshipsPage.tsx', ["rpc('dating_discover')", "rpc('dating_matches')"]);
+for (const relative of sourceFiles) {
+  if (!relative.startsWith('src/')) continue;
+  const text = fs.readFileSync(path.join(ROOT, relative), 'utf8');
+  if (/\.from\(['"]bookings['"]\)\s*\.select\(['"]booking_time['"]\)/.test(text)) {
+    fail(`${relative}: taken booking hours must come from fetchTakenSlots (src/lib/bookings.ts), not from the bookings table`);
+  }
+  if (/\.eq\(['"]participating['"],\s*true\)/.test(text)) {
+    fail(`${relative}: discovery must come from dating_discover(), not from a select over dating_profiles`);
+  }
+  if (/\.from\(['"]dating_likes['"]\)[\s\S]{0,200}?\.eq\(['"]liked_id['"]/.test(text)) {
+    fail(`${relative}: an interest received is not readable; connections come from dating_matches()`);
+  }
+  // A provider API key is a secret of the person who pasted it. The browser's storage is
+  // shared by every account that signs in on the device, and survives sign-out.
+  if (/(?:local|session)Storage\.(?:setItem|getItem)\(\s*['"][A-Z_]*API_KEY['"]/.test(text)) {
+    fail(`${relative}: an API key must not be kept in browser storage; AI calls go through the Worker`);
+  }
+}
+requireText('src/lib/userCache.ts', ["RETIRED_SECRET_KEYS = ['GEMINI_API_KEY']", 'forgetRetiredSecrets();']);
+requireText('src/lib/AuthContext.tsx', ['forgetRetiredSecrets();']);
+
+// ---------------------------------------------------------------------------
+// The request log: one payload-free line per API request.
+//
+// Cloudflare's automatic invocation logs stay OFF because a URL on this platform can carry a
+// signed token (playback, private media) or a search term. The explicit line that replaces
+// them must therefore never see the query string, a header other than Cloudflare's ray id, a
+// body, or the raw path — only the bounded route label.
+// ---------------------------------------------------------------------------
+requireText('wrangler.worker.jsonc', ['"invocation_logs": false']);
+requireText('worker/index.ts', ['observeRequest(request, () => handlers.fetch(request, env, ctx))']);
+requireText('worker/requestLog.ts', ['route: routeLabel(input.pathname)', 'KNOWN_METHODS.has(input.method)']);
+{
+  const text = fs.readFileSync(path.join(ROOT, 'worker/requestLog.ts'), 'utf8');
+  if (/\.search\b|searchParams|\.href\b|\.text\(\)|\.json\(\)|\.formData\(\)|Authorization|CF-Connecting-IP/i.test(text)) {
+    fail('worker/requestLog.ts: the request log must not read a query string, a body, credentials or an IP address');
+  }
+  const headerReads = text.match(/headers\.get\([^)]*\)/g) ?? [];
+  if (headerReads.length !== 1 || headerReads[0] !== 'headers.get("cf-ray")') {
+    fail('worker/requestLog.ts: the only request header the log may read is cf-ray');
+  }
+}
+
 if (failures.length) {
   console.error('Security gate failed:');
   for (const failure of failures) console.error(`  - ${failure}`);

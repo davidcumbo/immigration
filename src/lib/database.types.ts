@@ -11913,6 +11913,10 @@ export type Database = {
         Args: { p_kind?: string; p_reason?: string; p_user_id: string }
         Returns: Json
       }
+      booking_taken_slots: {
+        Args: { p_date: string; p_service_id: string }
+        Returns: string[]
+      }
       cancel_my_registration: {
         Args: { p_registration_id: string }
         Returns: Json
@@ -12647,6 +12651,11 @@ export type Database = {
         Returns: string
       }
       current_user_id: { Args: never; Returns: string }
+      dating_discover: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      dating_matches: { Args: never; Returns: Json }
       deduct_ai_credits: { Args: { p_feature: string }; Returns: Json }
       delete_expired_topics: { Args: never; Returns: undefined }
       delete_expired_turism_post: { Args: never; Returns: number }

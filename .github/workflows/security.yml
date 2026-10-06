@@ -15,6 +15,13 @@ jobs:
     name: Static checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # CI has no .env. The tests never reach the network, but fifteen of them import the real
+    # Supabase client, which refuses to be constructed without a URL — and the build needs the
+    # same two names to exist. `.invalid` can never resolve, so nothing here can touch a real
+    # project even by accident. (Hidden until 2026-10-05: the audit step failed first.)
+    env:
+      VITE_SUPABASE_URL: https://ci.supabase.invalid
+      VITE_SUPABASE_ANON_KEY: ci-placeholder-anon-key
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -114,6 +121,14 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node supabase/tests/blocking_authorization.mjs
 
+      # Read-only (one SELECT of the schedules). Every pg_cron job runs on its own connection;
+      # jobs sharing a minute is how a 60-connection instance was taken down on 2026-08-07.
+      - name: Scheduled jobs never share a minute
+        if: steps.creds.outputs.available == 'true'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node supabase/tests/cron_spacing.mjs
+
   # HIMMIH Ads money and authorization rules, against a disposable Postgres built from the
   # real Ads migrations. Needs no production credentials, so it runs on every push and PR,
   # forks included: RLS isolation, role escalation, policy screening, webhook replay, SSO
@@ -148,6 +163,37 @@ jobs:
           ADS_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ads_test
           PGPASSWORD: postgres
         run: bash supabase/tests/run_ads_db_tests.sh
+
+  # Integrity and privacy rules that live in the database — who may confirm a booking and one
+  # confirmed booking per service, day and hour; contacts in the relationships area only after
+  # mutual interest, with blocks applied — against a disposable Postgres holding those tables
+  # exactly as production had them, with the real migrations applied on top. Needs no
+  # production credentials, so it runs on every push and PR, forks included.
+  platform-database:
+    name: Platform integrity database suites
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Bookings integrity and relationships privacy
+        env:
+          PLATFORM_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/platform_test
+          PGPASSWORD: postgres
+        run: bash supabase/tests/run_platform_db_tests.sh
 
   # A skipped database job is fine on a fork PR and is NOT fine on main. Without this, a
   # missing or expired secret would turn every authorization suite into a silent no-op and
