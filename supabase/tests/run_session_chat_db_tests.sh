@@ -33,6 +33,7 @@ MIGRATIONS=(
   20261005332000_realtime_publication_chats_only.sql
   20261005333000_feed_viewer_overlay.sql
   20261005334000_notifications_list_index.sql
+  20261005335000_specialist_review_summaries.sql
 )
 
 "${PSQL[@]}" "$SESSION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/ads_local_shim.sql" >/dev/null

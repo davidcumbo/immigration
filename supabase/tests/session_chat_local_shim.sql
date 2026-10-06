@@ -256,4 +256,19 @@ create function public.rec_get_config() returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object('enabled', true, 'homeFeedSessions', false);
 $$;
+
+-- ── reviews: the ratings /specialists shows ─────────────────────────────────────────────
+-- specialist_review_summaries() aggregates them under the caller's RLS. Production's policy
+-- lets every account read every review (reviews_public_select, `true`).
+create table public.reviews (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null,
+  user_id uuid,
+  rating smallint not null,
+  comment text,
+  created_at timestamptz not null default now()
+);
+create index idx_reviews_business_id on public.reviews (business_id);
+alter table public.reviews enable row level security;
+create policy reviews_public_select on public.reviews for select using (true);
 revoke all on all tables in schema public from anon;

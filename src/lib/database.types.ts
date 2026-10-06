@@ -14075,6 +14075,14 @@ export type Database = {
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      specialist_review_summaries: {
+        Args: { p_business_ids: string[] }
+        Returns: {
+          business_id: string
+          rating: number
+          reviews: number
+        }[]
+      }
       story_video_abort_upload: {
         Args: { p_reason?: string; p_upload_id: string }
         Returns: Json

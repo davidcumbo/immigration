@@ -425,5 +425,43 @@ select pg_temp.check(
   exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'notifications_unread_idx'),
   'the pulse''s partial unread index is untouched');
 
+-- ════════════════════════════════════════════════════════════════════════════════════════
+-- 8. specialist_review_summaries (20261005335000)
+--    /specialists asks for the rating of the specialists it lists, instead of downloading
+--    every review on the platform. No reviews, no row: a rating is never invented.
+-- ════════════════════════════════════════════════════════════════════════════════════════
+do $$
+declare
+  n text;
+begin
+  foreach n in array array['S1', 'S2', 'S3'] loop
+    perform set_config('test.' || n, gen_random_uuid()::text, false);
+  end loop;
+end $$;
+insert into public.reviews (business_id, user_id, rating) values
+  (pg_temp.id('S1'), pg_temp.id('A'), 5),
+  (pg_temp.id('S1'), pg_temp.id('B'), 4),
+  (pg_temp.id('S1'), pg_temp.id('C'), 4),
+  (pg_temp.id('S2'), pg_temp.id('A'), 2);
+
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.check(
+  (select rating from public.specialist_review_summaries(array[pg_temp.id('S1'), pg_temp.id('S2'), pg_temp.id('S3')]) s where s.business_id = pg_temp.id('S1')) = 4.3,
+  'the average, to one decimal: (5 + 4 + 4) / 3 = 4.3');
+select pg_temp.check(
+  (select reviews from public.specialist_review_summaries(array[pg_temp.id('S1')]) s where s.business_id = pg_temp.id('S1')) = 3,
+  'the count of reviews');
+select pg_temp.check(
+  (select count(*) from public.specialist_review_summaries(array[pg_temp.id('S1'), pg_temp.id('S2'), pg_temp.id('S3')])) = 2,
+  'a specialist with no reviews has no row (never an invented rating)');
+select pg_temp.check(
+  (select array_agg(s.business_id) from public.specialist_review_summaries(array[pg_temp.id('S2')]) s) = array[pg_temp.id('S2')],
+  'only the specialists asked about');
+select pg_temp.check((select count(*) from public.specialist_review_summaries(null)) = 0, 'null asks about nobody');
+reset role;
+set local role anon;
+select pg_temp.expect_error($q$select * from public.specialist_review_summaries('{}'::uuid[])$q$, 'permission denied');
+reset role;
+
 do $$ begin raise notice 'ALL SESSION AND CHAT READ TESTS PASSED'; end $$;
 rollback;
