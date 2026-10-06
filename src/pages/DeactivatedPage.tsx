@@ -4,6 +4,11 @@ import { messageApi } from '../lib/socialApi';
 import { Shield, MessageSquare, Send, Loader2, LogOut } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
+import { queryClient } from '../lib/queryClient';
+import { fetchSupportContactId } from '../lib/supportContact';
+
+/** Unique channel names: a re-subscribe must never be handed the channel still closing. */
+let supportChannelSerial = 0;
 
 export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, onActivateRequest: () => void }) {
   const { t } = useLanguage();
@@ -17,18 +22,21 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
   useEffect(() => {
     fetchAdminId();
     fetchMessages();
+    // A chat with the support team, so it may hold a Realtime channel — filtered to this
+    // account. It used to have no filter at all and sort out relevance in the browser,
+    // which made the database authorise every support message sent anywhere on the
+    // platform against every deactivated account with this page open. Realtime's filter
+    // takes one column comparison, and the one that matters here is "addressed to me":
+    // what this account sends is re-read by handleSendMessage below, not echoed.
     const subscription = supabase
-      .channel('admin_user_messages')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'admin_user_messages' }, (payload) => {
-        // Realtime's `filter` option can't express "sender OR receiver", so
-        // this channel (like AdminPage's and MessagesPage's) has none and
-        // filters client-side instead. It previously skipped that check
-        // entirely and called fetchMessages() — a full re-select of this
-        // user's whole history — on every admin_user_messages INSERT
-        // system-wide, for every deactivated account with this page open.
+      .channel(`deactivated_support_${profile.id}_${(supportChannelSerial += 1)}`)
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'admin_user_messages',
+        filter: `receiver_id=eq.${profile.id}`,
+      }, (payload) => {
         const newMsg = payload.new;
-        const isRelevant = newMsg.sender_id === profile.id || newMsg.receiver_id === profile.id;
-        if (!isRelevant) return;
         setMessages((prev) => (prev.some((m) => m.id === newMsg.id) ? prev : [...prev, newMsg]));
       })
       .subscribe();
@@ -40,13 +48,10 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
   }, []);
 
   const fetchAdminId = async () => {
-    const { data } = await supabase
-      .from('profiles')
-      .select('id')
-      .eq('email', 'edximmigration7@gmail.com')
-      .single();
-
-    if (data) setAdminId(data.id);
+    // Was a select on `profiles` by a hardcoded email, which stopped returning anything
+    // once profiles.email was restricted — leaving this form unable to send.
+    const id = await fetchSupportContactId(queryClient);
+    if (id) setAdminId(id);
   };
 
   const fetchMessages = async () => {

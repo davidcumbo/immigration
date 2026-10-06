@@ -361,6 +361,9 @@ const WORKER_TAB_PERMISSION: Record<string, WorkerPermission> = {
   shorts: 'shorts',
 };
 
+/** Unique channel names: a re-subscribe must never be handed the channel still closing. */
+let adminChatChannelSerial = 0;
+
 export function AdminPage() {
   const { t, translateValue, language } = useLanguage();
   const { addToast } = useToast();
@@ -1184,24 +1187,37 @@ export function AdminPage() {
     if (selectedUser) {
       fetchMessages(selectedUser.id);
       
+      // De-duplicates on id: the two INSERT subscriptions below overlap on a message a
+      // person sends to themselves, and a reconnect can deliver a row twice.
+      const appendIncoming = (payload: { new: Record<string, any> }) => {
+        const newMsg = payload.new;
+        setMessages(prev => (prev.some(m => m.id === newMsg.id) ? prev : [...prev, newMsg]));
+      };
+
+      // The open support conversation, live. Each INSERT subscription is filtered to the
+      // person whose conversation is open — one for what they send, one for what staff send
+      // them (Realtime's filter takes a single column comparison, so "either side" is two
+      // subscriptions, not one). It used to be a single subscription with NO filter, sorted
+      // out in the browser: every support message on the platform was authorised against
+      // every open admin inbox.
+      //
+      // DELETE is the one event Realtime cannot filter (a deleted row has no columns left to
+      // compare, only its key), so that listener stays table-wide. It is staff-only and
+      // carries nothing but an id.
       const subscription = supabase
-        .channel('admin_chat')
-        .on('postgres_changes', { 
-          event: 'INSERT', 
-          schema: 'public', 
-          table: 'admin_user_messages'
-        }, (payload) => {
-          const newMsg = payload.new;
-          // Check if this message belongs to the current conversation
-          const isFromSelected = (newMsg.sender_id === selectedUser.id) || (newMsg.receiver_id === selectedUser.id);
-          
-          if (isFromSelected) {
-            setMessages(prev => {
-              if (prev.some(m => m.id === newMsg.id)) return prev;
-              return [...prev, newMsg];
-            });
-          }
-        })
+        .channel(`admin_chat_${selectedUser.id}_${(adminChatChannelSerial += 1)}`)
+        .on('postgres_changes', {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'admin_user_messages',
+          filter: `sender_id=eq.${selectedUser.id}`,
+        }, appendIncoming)
+        .on('postgres_changes', {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'admin_user_messages',
+          filter: `receiver_id=eq.${selectedUser.id}`,
+        }, appendIncoming)
         .on('postgres_changes', {
           event: 'DELETE',
           schema: 'public',

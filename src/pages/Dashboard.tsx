@@ -14,9 +14,10 @@ import { supabase } from '../lib/supabase';
 import { messageApi } from '../lib/socialApi';
 import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from '../components/useImageCropper';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { useAuth } from '../lib/AuthContext';
+import { fetchSupportContactId } from '../lib/supportContact';
 import { ProfessionalHub, useHubBusinessProfile } from './ProfessionalHub';
 import { formatBookingSlot } from '../lib/professionalHub';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -37,10 +38,14 @@ interface MyBooking {
   service: { title: string | null } | null;
 }
 
+/** Unique channel names: a re-subscribe must never be handed the channel still closing. */
+let supportChannelSerial = 0;
+
 export function Dashboard() {
   const { t } = useLanguage();
   const { addToast } = useToast();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user, signOut } = useAuth();
   const [showChat, setShowChat] = useState(false);
   const [messages, setMessages] = useState<any[]>([]);
@@ -57,13 +62,10 @@ export function Dashboard() {
   const { data: businessProfile, isLoading: loadingBusiness } = useHubBusinessProfile();
 
   async function fetchAdminId() {
-    const { data } = await supabase
-      .from('profiles')
-      .select('id')
-      .eq('email', 'edximmigration7@gmail.com')
-      .single();
-
-    if (data) setAdminId(data.id);
+    // Was a select on `profiles` by a hardcoded email, which stopped returning anything
+    // once profiles.email was restricted — leaving this chat unable to load or send.
+    const id = await fetchSupportContactId(queryClient);
+    if (id) setAdminId(id);
   }
 
   useEffect(() => {
@@ -112,19 +114,23 @@ export function Dashboard() {
     if (showChat && user && adminId) {
       fetchMessages();
 
+      // A chat, so it may hold a Realtime channel — while it is open, and filtered to this
+      // account. The filter used to be `or(sender_id.eq…,receiver_id.eq…)`, which Realtime
+      // does not support (a subscription takes ONE column comparison). Replies addressed to
+      // the user are what need to arrive live; what the user sends is appended by
+      // sendMessage below instead of waiting for its own echo.
       const subscription = supabase
-        .channel('user_chat')
+        .channel(`support_chat_${user.id}_${(supportChannelSerial += 1)}`)
         .on('postgres_changes', {
           event: 'INSERT',
           schema: 'public',
           table: 'admin_user_messages',
-          filter: `or(sender_id.eq.${user.id},receiver_id.eq.${user.id})`
+          filter: `receiver_id=eq.${user.id}`
         }, (payload) => {
           // De-duped on id: this effect re-subscribes whenever `adminId`
           // resolves or `showChat` toggles, and a realtime delivery landing in
           // the gap around a re-subscribe could otherwise double-append the
-          // same row (this channel filter also matches messages this user
-          // sent, not just ones addressed to them).
+          // same row.
           setMessages(prev => (prev.some((m) => m.id === payload.new.id) ? prev : [...prev, payload.new]));
         })
         .subscribe();
@@ -134,7 +140,7 @@ export function Dashboard() {
         void supabase.removeChannel(subscription);
       };
     }
-  }, [showChat, user, adminId]);
+  }, [showChat, user?.id, adminId]);
 
   useEffect(() => {
     if (chatEndRef.current) {
@@ -189,12 +195,20 @@ export function Dashboard() {
     if (!user || !adminId) return;
 
     try {
-      await messageApi.sendAdmin({
-        id: crypto.randomUUID(),
-        receiverId: adminId,
-        text: newMessage,
-        imageUrl,
-      });
+      const id = crypto.randomUUID();
+      const text = newMessage;
+      await messageApi.sendAdmin({ id, receiverId: adminId, text, imageUrl });
+      // Shown from here, not from a Realtime echo: the channel above only carries messages
+      // addressed TO this account. Same client-supplied id the row was stored under.
+      setMessages(prev => (prev.some((m) => m.id === id) ? prev : [...prev, {
+        id,
+        sender_id: user.id,
+        receiver_id: adminId,
+        message: text,
+        image_url: imageUrl ?? null,
+        is_read: false,
+        created_at: new Date().toISOString(),
+      }]));
       setNewMessage('');
     } catch (err) {
       console.error('Error sending message:', err);
