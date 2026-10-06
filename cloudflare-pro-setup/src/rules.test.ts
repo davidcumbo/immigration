@@ -231,6 +231,15 @@ describe('settings and bot policy', () => {
     for (const bad of ['cache_ttl_min', 'browser_integrity_check', 'minify']) assert.ok(!ids.includes(bad), bad);
   });
 
+  test('edge HSTS is the policy public/_headers declares — never weaker', () => {
+    const headers = fs.readFileSync(path.join(PROJECT_DIR, '..', 'public', '_headers'), 'utf8');
+    const origin = /Strict-Transport-Security: ([^\r\n]+)/.exec(headers)?.[1] ?? '';
+    const edge = SECURITY_SETTINGS.security_header.strict_transport_security;
+    assert.equal(`max-age=${edge.max_age}`, /max-age=\d+/.exec(origin)?.[0]);
+    assert.equal(edge.include_subdomains, /includeSubDomains/.test(origin));
+    assert.equal(edge.preload, /preload/.test(origin));
+  });
+
   test('Rocket Loader is pinned off — it would rewrite the module bundle into inline script the CSP refuses', () => {
     assert.equal(SPEED_SETTINGS.rocket_loader, 'off');
   });
