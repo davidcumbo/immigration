@@ -104,7 +104,12 @@ export interface OverlayAsk {
   authoritative: boolean;
 }
 
-function withAnswer(
+/**
+ * One state set (liked, reposted, saved, blocked) after an answer about `askedIds`. An
+ * authoritative answer is the whole truth about the ids asked, so an id it leaves out is
+ * cleared (a like undone on another device); otherwise what is already known is kept.
+ */
+export function mergeAnsweredIds(
   base: ReadonlySet<string> | undefined,
   askedIds: readonly string[],
   answered: readonly string[],
@@ -130,10 +135,10 @@ export function mergeFeedOverlay(previous: FeedOverlay | undefined, answer: Feed
     return next;
   };
   return {
-    stamped: withAnswer(previous?.stamped, ask.postIds, answer.stamped, ask.authoritative),
-    reposted: withAnswer(previous?.reposted, ask.postIds, answer.reposted, ask.authoritative),
-    saved: withAnswer(previous?.saved, ask.postIds, answer.saved, ask.authoritative),
-    blocked: withAnswer(previous?.blocked, ask.authorIds, answer.blocked, ask.authoritative),
+    stamped: mergeAnsweredIds(previous?.stamped, ask.postIds, answer.stamped, ask.authoritative),
+    reposted: mergeAnsweredIds(previous?.reposted, ask.postIds, answer.reposted, ask.authoritative),
+    saved: mergeAnsweredIds(previous?.saved, ask.postIds, answer.saved, ask.authoritative),
+    blocked: mergeAnsweredIds(previous?.blocked, ask.authorIds, answer.blocked, ask.authoritative),
     coveredPostIds: covered(previous?.coveredPostIds, ask.postIds),
     coveredAuthorIds: covered(previous?.coveredAuthorIds, ask.authorIds),
     rankings,
