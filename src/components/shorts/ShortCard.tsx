@@ -29,7 +29,7 @@ import { ShortAdOverlay } from './ShortAdOverlay';
 import { ShortPlayer } from './ShortPlayer';
 import { ShortPathDrawer, shortPathPanelWidth } from './ShortPathDrawer';
 import { unlockShortVideoSound } from '../../lib/shortsVideoPool';
-import { useContextualPathForShort, useMyPaths } from '../../hooks/usePaths';
+import { usePathsConfig, useShortHub } from '../../hooks/usePaths';
 import { recordPathSignal } from '../../lib/paths/signals';
 import { cn } from '../../lib/utils';
 
@@ -161,31 +161,35 @@ export function ShortCard({
     };
   }, [isActive, expanded]);
 
-  // --- Swipe-right Path panel -------------------------------------------------------
+  // --- Swipe-right Paths panel ------------------------------------------------------
   //
-  // Only the ACTIVE card runs the Paths queries — otherwise every mounted card in the
-  // feed would fire RPCs just to sit idle. Contextual for THIS short comes first; the
-  // viewer's HIGH-confidence Paths are the fallback for shorts with no destination match
-  // (the common case, since only a fraction of shorts name a country).
+  // ZERO network while scrolling (owner, 2026-10-06: "os paths só são carregados quando
+  // abram"). A card becoming active asks for nothing. The hub is requested at the first
+  // pixel of a deliberate sideways pull — so it is usually already arriving while the panel
+  // slides in — or when the Compass button is pressed. Once requested it stays requested
+  // for this card, and useShortHub answers repeats from memory (30 min) and the browser's
+  // HTTP cache before the Worker's shared cache is even consulted.
   const [pathDrawer, setPathDrawer] = useState(false);
-  const { contextual: shortPath } = useContextualPathForShort(short.id, { enabled: isActive });
-  const { paths: myPaths } = useMyPaths();
-
-  // The gesture only OPENS a drawer if we have something to show. Silent when both
-  // contextual and personalized are empty — no empty panel, no "sorry" state.
-  const hasPathToShow = shortPath.found || myPaths.length > 0;
+  const [hubRequested, setHubRequested] = useState(false);
+  const pathsConfig = usePathsConfig();
+  const hasPathToShow = Boolean(user) && pathsConfig.paths_enabled && pathsConfig.contextual_paths_enabled;
+  const shortHub = useShortHub(short.id, { enabled: hubRequested });
 
   const openPath = useCallback(() => {
     if (!hasPathToShow || pathDrawer) return;
+    setHubRequested(true);
     setPathDrawer(true);
-    // Stamped with surface='shorts' so admin analytics can tell Short-driven Path opens
-    // apart from post-driven ones. Fires on OPEN, so the CTR denominator is "the reader
-    // asked for a Path", not "we happened to have one".
-    const pathId = shortPath.found ? shortPath.path?.id : myPaths[0]?.id;
-    if (pathId) {
-      recordPathSignal({ type: 'path_contextual_impression', pathId }, 'shorts');
-    }
-  }, [hasPathToShow, pathDrawer, shortPath, myPaths]);
+  }, [hasPathToShow, pathDrawer]);
+
+  // The impression is recorded once the hub is known to carry a Path — the CTR denominator
+  // is "the reader opened the panel and a Path was in it", stamped surface='shorts'.
+  const impressionSent = useRef(false);
+  const hubPathId = shortHub.hub?.path?.path?.id;
+  useEffect(() => {
+    if (!pathDrawer || !hubPathId || impressionSent.current) return;
+    impressionSent.current = true;
+    recordPathSignal({ type: 'path_contextual_impression', pathId: hubPathId }, 'shorts');
+  }, [pathDrawer, hubPathId]);
 
   /**
    * Interactive horizontal drag that pulls the Path panel in from the right edge.
@@ -281,8 +285,14 @@ export function ShortCard({
     // pull from the first pixels of a vertical flick.
     if (st.axis === 'undecided') {
       if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return false;
-      st.axis = Math.abs(dx) > Math.abs(dy) ? 'horizontal' : 'vertical';
-      if (st.axis === 'horizontal') setDragging(true); // one render, at claim time only
+      // Only a LEFTWARD pull opens the panel (it comes in from the right edge).
+      st.axis = Math.abs(dx) > Math.abs(dy) && dx < 0 ? 'horizontal' : 'vertical';
+      if (st.axis === 'horizontal') {
+        setDragging(true); // one render, at claim time only
+        // Start loading now, while the finger is still pulling: by the time the panel is
+        // open the answer is usually there (or already in cache).
+        setHubRequested(true);
+      }
     }
     if (st.axis !== 'horizontal') return false;
 
@@ -874,8 +884,10 @@ export function ShortCard({
           parked off-screen means the drag only ever moves an element that already exists. */}
       {isActive && hasPathToShow && (
         <ShortPathDrawer
-          contextual={shortPath}
-          myPaths={myPaths}
+          hub={shortHub.hub}
+          isLoading={shortHub.isLoading}
+          isError={shortHub.isError}
+          onRetry={shortHub.retry}
           open={pathDrawer}
           dragging={dragging}
           x={drawerX}

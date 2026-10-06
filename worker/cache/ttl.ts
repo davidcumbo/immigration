@@ -109,6 +109,23 @@ export const TTL = {
   PLAYBACK_FACT_NEGATIVE: 20,
 
   /**
+   * What a Short is about, and its semantic neighbours from AI Search. One day (owner,
+   * 2026-10-06: "pode ser de 1 dia"): a caption does not change after publication, and this
+   * bounds AI Search to one call per Short per day.
+   */
+  SHORT_HUB_CONTEXT: 24 * 60 * 60,
+  /**
+   * The Short's ranked Paths hub. One day, by the owner's decision (same date): the first
+   * viewer to open a Short's panel builds it, everyone else that day reads it. The cost,
+   * accepted knowingly: a new listing in the video's country appears in that panel within a
+   * day, and a removed listing can stay linked until then. Blocking is NOT affected — it is
+   * applied per request, after the cache (handlePathsShortHub).
+   */
+  SHORT_HUB: 24 * 60 * 60,
+  /** A Short that is not public (or Paths switched off): remembered briefly. */
+  SHORT_HUB_NEGATIVE: 60,
+
+  /**
    * Anti-stampede lock. Must be short enough that an abandoned lock (a Worker isolate
    * killed mid-flight) cannot block refreshes for long, and long enough to cover a slow
    * Postgres read.

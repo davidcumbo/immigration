@@ -102,6 +102,7 @@ import { loadHomeSidebar } from './cache/homeSidebar';
 import { loadFeedPage, type FeedPagePayload } from './cache/feed';
 import { loadProfileView } from './cache/profileView';
 import { loadBusinessSuggestions } from './cache/businessSuggestions';
+import { loadShortHub, shortHubForViewer, shortHubOwnerIds } from './cache/shortHub';
 import { loadStoryComments, invalidateStoryComments } from './cache/storyComments';
 import { loadPlaybackFacts, type PlaybackFact } from './cache/playback';
 import { cacheKeys } from './cache/keys';
@@ -338,6 +339,7 @@ const GET_API_PATHS = new Set([
   "/api/profile/view",
   "/api/social/story-comments",
   "/api/business/suggestions",
+  "/api/paths/short-hub",
   "/api/ai/conversations",
   "/api/ai/conversation",
   "/api/ai/export",
@@ -774,6 +776,8 @@ const SHARED_READ_RPC_FUNCTIONS = new Set([
   "get_cached_profile_view",
   "get_cached_business_suggestions",
   "get_story_comments",
+  "get_cached_short_context",
+  "get_cached_short_hub",
 ]);
 
 /** A serialized, durable counter used for cost and abuse controls. */
@@ -3671,6 +3675,53 @@ async function handleBusinessSuggestions(request: Request, url: URL, env: Env): 
   return json(payload, 200, { "Cache-Control": "private, max-age=120", "Vary": "Authorization" });
 }
 
+/** Opening the Paths panel is a deliberate gesture; this is far above any human pace. */
+const PATHS_SHORT_HUB_BURST_MAX = 60;
+const PATHS_SHORT_HUB_HOURLY_MAX = 600;
+
+/**
+ * The Paths hub of one Short — see worker/cache/shortHub.ts for why one shared entry per
+ * Short is safe and what is cached for how long. Per request: session, a valid id, the
+ * per-user rate limit, then the (usually cached) payload, then the viewer's blocks.
+ */
+async function handlePathsShortHub(request: Request, url: URL, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  const shortId = url.searchParams.get("id");
+  if (!shortId || !UUID_RE.test(shortId)) return json({ error: "Missing or invalid id." }, 400);
+
+  if (!(await allowRateLimit(userId, "paths-short-hub-burst", 60, PATHS_SHORT_HUB_BURST_MAX, env))
+      || !(await allowRateLimit(userId, "paths-short-hub", 3600, PATHS_SHORT_HUB_HOURLY_MAX, env))) {
+    return json({ error: "Too many requests." }, 429, { "Retry-After": "60" });
+  }
+
+  let payload;
+  try {
+    payload = await loadShortHub(env, token, shortId.toLowerCase());
+  } catch {
+    return json({ error: "Paths are temporarily unavailable." }, 503, { "Retry-After": "10" });
+  }
+
+  let blocked = new Set<string>();
+  const ownerIds = shortHubOwnerIds(payload);
+  if (ownerIds.length > 0) {
+    // Best-effort, like the feed: a transient failure must not take the panel down.
+    const blockCheck = await callUserRpc("rec_blocked_among", { p_ids: ownerIds }, token, env)
+      .catch(() => ({ ok: false, status: 0, data: null }));
+    if (blockCheck.ok && Array.isArray(blockCheck.data)) blocked = new Set(blockCheck.data as string[]);
+  }
+
+  // Private, not public: gated behind a verified session on every request. The browser keeps
+  // it fifteen minutes — reopening a panel costs nothing — and no longer, because the block
+  // check above is per request and a fresh block must take effect within minutes.
+  return json(shortHubForViewer(payload, blocked), 200, {
+    "Cache-Control": "private, max-age=900",
+    "Vary": "Authorization",
+  });
+}
+
 // =====================================================================================
 // Unified search.
 //
@@ -5978,6 +6029,9 @@ const handlers = {
       }
       if (pathname === "/api/business/suggestions" && request.method === "GET") {
         return await handleBusinessSuggestions(request, url, env);
+      }
+      if (pathname === "/api/paths/short-hub" && request.method === "GET") {
+        return await handlePathsShortHub(request, url, env);
       }
       if (pathname === "/api/paths/enrich" && request.method === "POST") {
         return await handlePathsEnrich(request, env);
