@@ -41,7 +41,7 @@ import { FollowBusinessButton } from './FollowBusinessButton';
 
 /** One of this page's own advertising submissions, as shown in the professional panel. */
 import { BusinessShortsTab } from './shorts/BusinessShortsTab';
-import { PostSkeleton } from './ui/Skeleton';
+import { PostGridSkeleton } from './ui/Skeleton';
 import { PostCard } from './PostCard';
 import { Session } from '@supabase/supabase-js';
 
@@ -1519,11 +1519,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       </div>
                     )}
                     {loadingPosts ? (
-                      <div className="grid grid-cols-3 gap-[2px] bg-background sm:gap-1">
-                        {Array.from({ length: 9 }).map((_, index) => (
-                          <div key={index} className="aspect-square animate-pulse bg-surface-2" />
-                        ))}
-                      </div>
+                      <PostGridSkeleton />
                     ) : posts.length === 0 ? (
                       <div className="flex min-h-64 flex-col items-center justify-center border-b border-border px-6 text-center">
                         <span className="mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-border text-foreground">
