@@ -22,10 +22,8 @@ import {
   toggleShortLike,
   toggleShortSave,
 } from '../../lib/shortsClient';
-import type { ShortAd } from '../../lib/shortsAds';
 import { Avatar } from '../Avatar';
 import { CommentSection } from '../CommentSection';
-import { ShortAdOverlay } from './ShortAdOverlay';
 import { ShortPlayer } from './ShortPlayer';
 import { ShortPathDrawer, shortPathPanelWidth } from './ShortPathDrawer';
 import { unlockShortVideoSound } from '../../lib/shortsVideoPool';
@@ -50,12 +48,6 @@ interface ShortCardProps {
   muted: boolean;
   onToggleMuted: () => void;
   surface: ShortsSurface;
-  /**
-   * The sponsored card to show over this Short, if the feed assigned one to this slot.
-   * Unrelated to `short.is_sponsored`, which marks a paid Short — this is an ad laid over
-   * somebody else's organic clip.
-   */
-  ad?: ShortAd;
   /** Lets the feed drop a short the viewer hid, without waiting for a refetch. */
   onDismiss: (shortId: string) => void;
   onCountsChange: (shortId: string, patch: Partial<ShortFeedItem>) => void;
@@ -110,7 +102,7 @@ function RailButton({
 
 export function ShortCard({
   short, token, tokenFailed, tokenRefused, onRetryToken, onPlaybackError,
-  isActive, isNear, isNext, muted, onToggleMuted, surface, ad, onDismiss, onCountsChange,
+  isActive, isNear, isNext, muted, onToggleMuted, surface, onDismiss, onCountsChange,
   onPlaybackComplete,
 }: ShortCardProps) {
   // The /shorts route draws no Navbar and no BottomNav (see Navigation.tsx), so the
@@ -710,10 +702,6 @@ export function ShortCard({
           ? 'bottom-[calc(3.5rem+env(safe-area-inset-bottom))]'
           : 'bottom-[calc(6.625rem+env(safe-area-inset-bottom))]',
       )}>
-        {/* Sponsored card, directly above the creator row. Times itself against the active
-            card and never pauses the video; it holds its slot even while hidden, so this
-            block's contents never shift under the viewer. */}
-        {ad && <ShortAdOverlay ad={ad} isActive={isActive} />}
 
         {/* Name only. The avatar and the follow control moved to the head of the rail on
             the right, so this line is the author's name sitting directly above their

@@ -870,3 +870,34 @@ body.no-nav {
   .suggestion-rail { scrollbar-width: none; }
   .suggestion-rail::-webkit-scrollbar { display: none; height: 0; }
 }
+
+/* An interstitial between Shorts shares the feed card actions, with a larger portrait. */
+.shorts-people-suggestions {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 100%; min-height: 0; gap: 12px;
+  padding: max(64px, env(safe-area-inset-top)) 0 max(32px, env(safe-area-inset-bottom));
+}
+.shorts-people-rail {
+  display: flex; width: 100%; flex: 1; min-height: 0; max-height: 420px;
+  gap: 16px; padding: 0 max(20px, calc((100% - min(74vw, 288px)) / 2)) 4px;
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory;
+}
+:is(#root, body) .shorts-people-rail .suggestion-card {
+  height: 100%; width: min(74vw, 288px); padding: 16px;
+  scroll-snap-align: center; --suggestion-action-height: 32px; --suggestion-action-size: 12px;
+}
+.shorts-people-rail .suggestion-card > a:first-of-type {
+  height: 45%; max-height: 180px; aspect-ratio: 1; margin-bottom: 10px;
+}
+.shorts-people-rail .suggestion-card > a:first-of-type > :is(img, div) { height: 100%; width: 100%; }
+:is(#root, body) .shorts-people-rail .suggestion-card p { font-size: clamp(14px, 4vw, 18px); }
+:is(#root, body) .shorts-people-rail .suggestion-card p + p { font-size: 12px; margin-top: 4px; }
+
+:is(#root, body) .shorts-people-suggestions h2 { margin: 0; color: #fff; font-size: clamp(16px, 4vw, 22px); white-space: nowrap; text-wrap: nowrap; }
+
+.shorts-community-rail .suggestion-card > a:first-of-type { width: 100%; aspect-ratio: auto; }
+@media (max-height: 500px) {
+  .shorts-people-suggestions { padding-top: 56px; padding-bottom: 12px; gap: 8px; }
+  :is(#root, body) .shorts-people-rail .suggestion-card { padding: 10px; }
+  .shorts-people-rail .suggestion-card > a:first-of-type { height: 32%; margin-bottom: 4px; }
+}
