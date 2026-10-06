@@ -143,6 +143,12 @@ export const queryKeys = {
     allForViewer: (viewerId: ViewerId) => viewerScoped(['feed-interactions'], viewerId),
     forViewer: (viewerId: ViewerId, pageCount: number) =>
       [...viewerScoped(['feed-interactions'], viewerId), 'pages', pageCount] as const,
+    /**
+     * The Home Feed's personal layer (lib/feedOverlay.ts): one entry per viewer that every
+     * loaded page adds to. Under the same prefix as the entries above, so the optimistic
+     * like/repost/save mutations, which write through `allForViewer`, update it too.
+     */
+    overlay: (viewerId: ViewerId) => [...viewerScoped(['feed-interactions'], viewerId), 'overlay'] as const,
   },
 
   shorts: {

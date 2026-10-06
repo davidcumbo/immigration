@@ -13,10 +13,12 @@ import type { ShortFeedItem } from '../../lib/shortsClient';
 const mocks = vi.hoisted(() => ({
   classify: vi.fn(async () => 'transient' as 'transient' | 'missing' | 'expired'),
   engagement: vi.fn(async () => undefined),
+  exit: vi.fn(),
 }));
 vi.mock('../../lib/shortsClient', () => ({
   classifyShortMediaFailure: mocks.classify,
   recordShortEngagement: mocks.engagement,
+  recordShortEngagementOnExit: mocks.exit,
   shortMediaUrl: (id: string, path: string | null, token: { sig: string } | undefined) =>
     path && token ? `/shorts-media/${id}/${path}?sig=${token.sig}` : null,
 }));
@@ -233,6 +235,38 @@ describe('ShortPlayer', () => {
       await fire('error');
       expect(onPlaybackError).not.toHaveBeenCalled();
     });
+  });
+
+  it('sends a Short\'s telemetry once, when the viewer moves on — not every few seconds', async () => {
+    mocks.engagement.mockClear();
+    await render({ isActive: true });
+    // Ten seconds of watching used to be two writes already (one every 5 s).
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(mocks.engagement).not.toHaveBeenCalled();
+    act(() => root.unmount());
+    expect(mocks.engagement).toHaveBeenCalledTimes(1);
+    root = createRoot(host);
+  });
+
+  it('sends what is pending when the page is hidden, as a request that outlives the page', async () => {
+    mocks.engagement.mockClear();
+    mocks.exit.mockClear();
+    await render({ isActive: true });
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    visibility.mockRestore();
+    expect(mocks.exit).toHaveBeenCalledWith('short-1', [{ type: 'impression' }], 'for_you');
+    // Nothing left for the ordinary path to send twice.
+    act(() => root.unmount());
+    expect(mocks.engagement).not.toHaveBeenCalled();
+    root = createRoot(host);
+  });
+
+  it('sends what is pending when the page is closed (pagehide)', async () => {
+    mocks.exit.mockClear();
+    await render({ isActive: true });
+    await act(async () => { window.dispatchEvent(new Event('pagehide')); });
+    expect(mocks.exit).toHaveBeenCalledWith('short-1', [{ type: 'impression' }], 'for_you');
   });
 
   it('records an impression only once the card is actually on screen', async () => {

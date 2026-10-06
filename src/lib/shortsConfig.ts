@@ -94,6 +94,15 @@ export const SHORTS_PLAYBACK = Object.freeze({
    */
   tokenWindow: 5,
   /**
+   * When a card within `tokenWindow` lacks a token, how far AHEAD of the active card the
+   * same request reaches. Every mint request is also a block check against the database on
+   * the Worker, and is rate-limited per viewer (600 an hour). Asking only for what had just
+   * entered the window made every swipe one request — one id each — so a viewer could swipe
+   * themselves into the limit and onto black cards. Filling well ahead makes it one request
+   * per page of Shorts instead. 5 behind + 12 ahead stays under the Worker's 30 ids a call.
+   */
+  tokenFillAhead: 12,
+  /**
    * A token is treated as spent this long before its real `exp`. Covers clock skew
    * between the device and the Worker, plus the seconds between minting a token and the
    * <video> element actually requesting the bytes with it.
@@ -107,12 +116,22 @@ export const SHORTS_PLAYBACK = Object.freeze({
   preloadAhead: 1,
   /** A view only counts after this much continuous playback. Entering the DOM is not a view. */
   meaningfulViewMs: 2000,
-  /** Engagement events are buffered and flushed at most this often. */
-  flushIntervalMs: 5000,
+  /**
+   * Engagement events are sent when the viewer moves on from a Short or the page is hidden,
+   * and otherwise at most this often — so a Short is normally ONE write, not one every few
+   * seconds. Each call is a transaction on the hottest rows the Shorts have (the Short's own
+   * counters, its day's metrics); at 5 s a watched Short cost three to six of them.
+   */
+  flushIntervalMs: 30_000,
   maxBufferedEvents: 20,
   /** Percent milestones reported once each per short. */
   progressMilestones: [25, 50, 75, 95] as const,
-  feedPageSize: 8,
+  /**
+   * Shorts per feed request. Each For You page is a personalised ranking query that cannot
+   * be shared or cached, so a page that lasts longer is fewer of them; the rows themselves
+   * are small, and nothing is fetched for a card before it is near (posters, tokens, video).
+   */
+  feedPageSize: 12,
   /** Session-level dedupe list handed back to the feed RPC; bounded server-side too. */
   maxExcludeIds: 200,
 });

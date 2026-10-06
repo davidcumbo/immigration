@@ -11,7 +11,6 @@ import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from './useImageCropper';
 import { getAdsFromCache, saveAdsToCache } from '../lib/adsCache';
-import { StoriesCoverflow } from './StoriesCoverflow';
 
 interface PublicityScreen {
   id: string;
@@ -326,13 +325,10 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
     return distA - distB;
   });
 
-  // The feed strip is the stories coverflow (the newest platform stories), not
-  // the publicity carousel below — that carousel now only renders for the admin
-  // full-page publicity manager (isFullPage). It replaced the map/camera strip
-  // (PinCameraStrip), which lives on at /pins/map and /pins/camera.
-  if (!isFullPage) {
-    return <StoriesCoverflow />;
-  }
+  // This is the admin's full-page publicity manager (AdminPage renders it with isFullPage).
+  // The Home feed's stories gallery is StoriesCoverflow, which Feed.tsx imports directly —
+  // it no longer passes through here, so this manager's code (uploads, cropper) stays out of
+  // the Home download and the gallery's stays out of the admin's.
 
   return (
     <div className={cn("mb-6 relative group/carousel", isFullPage && "mb-0")}>

@@ -1,0 +1,77 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('./supabase', () => ({ supabase: {} }));
+
+import { SPECIALIST_COLUMNS, summarizeReviews, toSpecialist } from './specialistsDirectory';
+import { readSource } from '../test/readSource';
+
+const row = (over: Partial<Parameters<typeof toSpecialist>[0]> = {}) => ({
+  id: 'b1',
+  business_name: 'Ana Advogada',
+  categories: ['legal'],
+  category: null,
+  logo_url: null,
+  address: 'Lisboa',
+  is_verified: true,
+  public_id: 'ana',
+  ...over,
+});
+
+describe('a specialist card never shows what does not exist', () => {
+  it('no reviews, no rating (it used to show an invented 4.8)', () => {
+    const specialist = toSpecialist(row(), undefined);
+    expect(specialist.rating).toBeNull();
+    expect(specialist.reviews).toBe(0);
+  });
+
+  it('no address, no location (it used to say "Portugal")', () => {
+    expect(toSpecialist(row({ address: null }), undefined).location).toBe('');
+    expect(toSpecialist(row({ address: '   ' }), undefined).location).toBe('');
+  });
+
+  it('reviews, their average and their count', () => {
+    const specialist = toSpecialist(row(), { rating: 4.3, reviews: 3 });
+    expect(specialist.rating).toBe(4.3);
+    expect(specialist.reviews).toBe(3);
+  });
+
+  it('a single legacy category counts as the list of one', () => {
+    expect(toSpecialist(row({ categories: null, category: 'visa' }), undefined).categories).toEqual(['visa']);
+  });
+});
+
+describe('the fallback averages like the SQL function', () => {
+  it('to one decimal, per specialist', () => {
+    const summaries = summarizeReviews([
+      { business_id: 'a', rating: 5 },
+      { business_id: 'a', rating: 4 },
+      { business_id: 'a', rating: 4 },
+      { business_id: 'b', rating: 2 },
+    ]);
+    expect(summaries.get('a')).toEqual({ rating: 4.3, reviews: 3 });
+    expect(summaries.get('b')).toEqual({ rating: 2, reviews: 1 });
+    expect(summaries.has('c')).toBe(false);
+  });
+});
+
+describe('what /specialists reads', () => {
+  const PAGE = readSource('src/pages/SpecialistsPage.tsx');
+  const MODULE = readSource('src/lib/specialistsDirectory.ts');
+
+  it('only the columns a card draws — no e-mail, phone, bio or moderation fields', () => {
+    for (const column of ['email', 'phone', 'bio', 'admin_message', 'deactivation_reason', '*']) {
+      expect(SPECIALIST_COLUMNS.split(', '), column).not.toContain(column);
+    }
+  });
+
+  it('never every review on the platform: the ratings of the specialists listed', () => {
+    expect(PAGE).not.toContain("from('reviews')");
+    expect(MODULE).toContain("supabase.rpc('specialist_review_summaries'");
+    expect(MODULE).toContain(".in('business_id', [...businessIds])");
+  });
+
+  it('the rating badge is drawn only when there are reviews, black on the blue accent', () => {
+    expect(PAGE).toContain('{specialist.rating !== null && (');
+    expect(PAGE).toContain('bg-accent text-black');
+  });
+});

@@ -41,6 +41,7 @@ import { UiField } from '../components/ui/Surface';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 import { openSafeExternalUrl } from '../lib/safeUrl';
 import { ImageUpload } from '../components/ImageUpload';
+import { Skeleton } from '../components/ui/Skeleton';
 import { useHubBusinessProfile, isPublishingSpecialist } from '../lib/professionalHub';
 
 // Shape shared by the hardcoded news defaults below and rows fetched from `blog_posts`.
@@ -55,13 +56,17 @@ export interface BlogPostItem {
   author_name: string | null;
   read_time: number | null;
   created_at: string | null;
-  content: string;
+  /** Absent on a list item (BLOG_LIST_COLUMNS): the text is read when the article is opened. */
+  content?: string;
   urgency?: string | null;
   // Set on rows created through the News Centre (see 20260903120000_news_center.sql).
   // Absent/false on evergreen blog articles and on the hardcoded news defaults below.
   is_news?: boolean;
   author_id?: string | null;
 }
+
+/** What the blog's list reads: every column but the article's text. */
+const BLOG_LIST_COLUMNS = 'id, title, slug, summary, cover_image, category, author_name, read_time, urgency, is_published, created_at, is_news, author_id';
 
 // The two kinds of row `blog_posts` holds. They share ONE composer below — same modal, same
 // payload shaping, same "RLS is the real gate" model — because they are the same feature with
@@ -213,26 +218,22 @@ export function BlogPage() {
   const canManageArticles = Boolean(user)
     && (profile?.role === 'admin' || isPublishingSpecialist(myBusiness));
 
-  // The single article behind a `?slug=` deep link, via the public Worker endpoint. Fetched
-  // the same way regardless of session — the payload has no per-caller component, and calling
-  // it only for anonymous visitors would mean two different code paths to the same page.
+  // Fetch published blog articles from Supabase — this is now the sole source for the
+  // Articles tab (no more hardcoded mock articles). Skipped for an anonymous deep link: the
+  // list itself is not part of the public surface, anon holds no grant on `blog_posts`, and
+  // the one article that matters is read by the query further down.
+  //
+  // Everything but the text (BLOG_LIST_COLUMNS). A list never shows an article's body, yet the
+  // whole blog's text came down with it on every visit — 206 KB for 57 items on 2026-10-06,
+  // growing with every article — and was written to this device's persisted cache. The text
+  // of the one article opened is read when it is opened.
+  //
   // Key left as the existing literal string: 'blog-posts' is on
   // PERSISTED_PUBLIC_QUERY_ROOTS (queryPolicy.ts). Renaming it to a
   // centralized-factory shape (e.g. ['blog', 'list']) without also updating
   // that allowlist entry would silently drop this query out of persistence —
   // the exact class of bug fixed elsewhere this phase, just approached from
   // the other direction. Policy is applied via the factory; identity is not.
-  const { data: slugPost } = useQuery({
-    ...publicContentQueryOptions(),
-    queryKey: ['blog-post-slug', deepLinkSlug],
-    queryFn: () => fetchPublicBlogPost(deepLinkSlug as string),
-    enabled: Boolean(deepLinkSlug),
-  });
-
-  // Fetch published blog articles from Supabase — this is now the sole source for the
-  // Articles tab (no more hardcoded mock articles). Skipped for an anonymous deep link: the
-  // list itself is not part of the public surface, anon holds no grant on `blog_posts`, and
-  // the one article that matters is already covered by the query above.
   const { data: dbPosts, isLoading } = useQuery({
     ...publicContentQueryOptions(),
     queryKey: ['blog-posts'],
@@ -240,7 +241,7 @@ export function BlogPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('blog_posts')
-        .select('*')
+        .select(BLOG_LIST_COLUMNS)
         .eq('is_published', true)
         .order('created_at', { ascending: false });
 
@@ -260,6 +261,22 @@ export function BlogPage() {
   // visa rule is something a reader could act on. An empty section is honest; an invented
   // one is not.
   const allPosts = React.useMemo<BlogPostItem[]>(() => dbPosts || [], [dbPosts]);
+
+  // The article being read: one opened from the list, or the one behind a `?slug=` deep link.
+  const selectedListPost = selectedPostId ? allPosts.find((post) => post.id === selectedPostId) : undefined;
+  const readingSlug = selectedListPost?.slug ?? deepLinkSlug ?? null;
+
+  // Its text, via the public Worker endpoint — edge-cached, so opening a popular article does
+  // not reach the database. Fetched the same way regardless of session: the payload has no
+  // per-caller component, and calling it only for anonymous visitors would mean two different
+  // code paths to the same page. An author's own edit is written into this entry when it is
+  // saved (handleSubmitPost), so they never read the cached version of what they just changed.
+  const { data: slugPost, isError: articleFailed } = useQuery({
+    ...publicContentQueryOptions(),
+    queryKey: ['blog-post-slug', readingSlug],
+    queryFn: () => fetchPublicBlogPost(readingSlug as string),
+    enabled: Boolean(readingSlug),
+  });
 
   // A row counts as news when it was published through the News Centre. The old
   // `id.startsWith('news-')` branch existed only to catch the hardcoded demo rows and went
@@ -282,17 +299,15 @@ export function BlogPage() {
 
   const filteredPosts = allArticles.filter(post => {
     const matchesCategory = selectedCategory === 'Todos' || post.category === selectedCategory;
-    const matchesSearch = post.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          post.summary?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          post.content?.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = post.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          post.summary?.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesCategory && matchesSearch;
   });
 
   const filteredNews = allNews.filter(post => {
     const matchesCategory = newsCategory === 'Todos' || post.category === newsCategory;
-    const matchesSearch = post.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          post.summary?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          post.content?.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = post.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          post.summary?.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesCategory && matchesSearch;
   });
 
@@ -313,7 +328,7 @@ export function BlogPage() {
   // Mirrors PostCard.tsx's handleTranslate — same Google Translate hand-off pattern
   // used across the platform, targeting the reader's selected app language.
   const handleTranslate = (post: BlogPostItem) => {
-    const cleanText = post.content.replace(/<[^>]*>/g, '');
+    const cleanText = (post.content ?? post.summary ?? '').replace(/<[^>]*>/g, '');
     const organizedText = post.title ? `${post.title}\n\n${cleanText}` : cleanText;
     const encodedText = encodeURIComponent(organizedText);
     const url = `https://translate.google.com/?sl=auto&tl=${language}&text=${encodedText}&op=translate`;
@@ -337,14 +352,25 @@ export function BlogPage() {
 
   // The kind is read off the row rather than off the tab: an author editing their own item
   // can only ever be editing the kind it already is, which is exactly what RLS allows.
-  const openEditModal = (post: BlogPostItem) => {
+  const openEditModal = async (post: BlogPostItem) => {
+    // The list carries no text, and the editor must start from the article's CURRENT text: read
+    // it from the table itself, never from the public endpoint's edge-cached copy.
+    const { data: current, error: readError } = await supabase
+      .from('blog_posts')
+      .select('content')
+      .eq('id', post.id)
+      .maybeSingle();
+    if (readError || !current) {
+      addToast(t('errorGeneric') || 'Ocorreu um erro. Tente novamente.', 'error');
+      return;
+    }
     const kind: PostKind = isNewsPost(post) ? 'news' : 'article';
     setComposerKind(kind);
     setEditingPostId(post.id);
     setPostForm({
       title: post.title,
       summary: post.summary || '',
-      content: post.content || '',
+      content: current.content || '',
       cover_image: post.cover_image || '',
       category: post.category || createCategoriesFor(kind)[0],
       urgency: post.urgency || 'normal',
@@ -384,6 +410,20 @@ export function BlogPage() {
           })
           .eq('id', editingPostId);
         if (error) throw error;
+        // Readers get the article from the public endpoint's edge cache (up to 10 min old); the
+        // author gets what they just saved.
+        const edited = allPosts.find((post) => post.id === editingPostId);
+        if (edited) {
+          queryClient.setQueryData(['blog-post-slug', edited.slug], (cached: Record<string, unknown> | null | undefined) => (cached ? {
+            ...cached,
+            title: postForm.title.trim(),
+            summary: postForm.summary.trim(),
+            content: postForm.content.trim(),
+            cover_image: postForm.cover_image,
+            category: postForm.category,
+            ...(isNews ? { urgency: postForm.urgency } : {}),
+          } : cached));
+        }
         addToast(isNews ? t('newsUpdatedToast') : t('articleUpdatedToast'), 'success');
       } else {
         const wordCount = postForm.content.trim().split(/\s+/).filter(Boolean).length;
@@ -434,8 +474,11 @@ export function BlogPage() {
     }
   };
 
-  const activeReadingPost = allPosts.find(p => p.id === selectedPostId)
-    ?? (deepLinkSlug ? (slugPost ?? undefined) : undefined);
+  // A list item arrives without its text; the text is read with the item (slugPost). The cover,
+  // title and byline are already known, so only the body waits — on its skeleton.
+  const activeReadingPost: BlogPostItem | undefined = selectedListPost
+    ? { ...selectedListPost, content: slugPost && slugPost.id === selectedListPost.id ? slugPost.content : selectedListPost.content }
+    : (deepLinkSlug ? (slugPost ?? undefined) : undefined);
 
   // Parse markdown-like content to simple HTML paragraphs
   const renderFormattedContent = (content: string) => {
@@ -583,7 +626,13 @@ export function BlogPage() {
 
         {/* Article Body */}
         <div id="blog-reader-body" className="ui-card ui-card--flush ui-card--padded prose dark:prose-invert max-w-none text-foreground md:p-10">
-          {renderFormattedContent(activeReadingPost.content)}
+          {activeReadingPost.content !== undefined ? (
+            renderFormattedContent(activeReadingPost.content)
+          ) : articleFailed || slugPost === null ? (
+            <p role="alert" className="text-sm font-semibold text-error">{t('articleLoadError') || 'Não foi possível carregar o artigo.'}</p>
+          ) : (
+            <ArticleBodySkeleton />
+          )}
         </div>
 
         {/* Call To Action Box */}
@@ -732,7 +781,7 @@ export function BlogPage() {
                         {featuredPost.author_id === user?.id && (
                           <>
                             <button
-                              onClick={() => openEditModal(featuredPost)}
+                              onClick={() => void openEditModal(featuredPost)}
                               title={t('editArticle')}
                               className="p-1 text-muted-foreground hover:text-accent transition-colors"
                             >
@@ -802,7 +851,7 @@ export function BlogPage() {
                           {post.author_id === user?.id && (
                             <>
                               <button
-                                onClick={() => openEditModal(post)}
+                                onClick={() => void openEditModal(post)}
                                 title={t('editArticle')}
                                 className="p-1 text-muted-foreground hover:text-accent transition-colors"
                               >
@@ -913,7 +962,7 @@ export function BlogPage() {
                         {featuredNews.author_id === user?.id && (
                           <>
                             <button
-                              onClick={() => openEditModal(featuredNews)}
+                              onClick={() => void openEditModal(featuredNews)}
                               title={t('editNews')}
                               className="p-1 text-muted-foreground hover:text-accent transition-colors"
                             >
@@ -993,7 +1042,7 @@ export function BlogPage() {
                           {post.author_id === user?.id && (
                             <>
                               <button
-                                onClick={() => openEditModal(post)}
+                                onClick={() => void openEditModal(post)}
                                 title={t('editNews')}
                                 className="p-1 text-muted-foreground hover:text-accent transition-colors"
                               >
@@ -1146,6 +1195,22 @@ export function BlogPage() {
           </div>
         )}
       </AnimatePresence>
+    </div>
+  );
+}
+
+/** An article's body while its text is on the way: three paragraphs of lines. */
+function ArticleBodySkeleton() {
+  return (
+    <div aria-busy="true" className="space-y-6">
+      {[0, 1, 2].map((paragraph) => (
+        <div key={paragraph} className="space-y-2.5">
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-11/12" />
+          <Skeleton className="h-4 w-2/3" />
+        </div>
+      ))}
     </div>
   );
 }

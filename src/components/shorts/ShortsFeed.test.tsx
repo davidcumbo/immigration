@@ -111,3 +111,19 @@ describe('Shorts suggestion playback integration', () => {
     expect(host.querySelector('[data-kind="people"]')).toBeNull();
   });
 });
+describe('Shorts playback tokens', () => {
+  // Every mint is a Worker request with a block check against the database, rate-limited per
+  // viewer: asking only for the card that had just entered the window was one per swipe.
+  it('mints a page ahead in one request, so the swipes that follow need none', async () => {
+    mocks.enabled = false;
+    await render();
+    expect(mocks.tokens).toHaveBeenCalledTimes(1);
+    expect(mocks.tokens.mock.calls[0][0]).toEqual(Array.from({ length: 13 }, (_, i) => 'video-' + i));
+    for (const index of [1, 2, 3, 4, 5, 6, 7]) activate(index);
+    expect(mocks.tokens).toHaveBeenCalledTimes(1);
+    // video-13 is now within reach of the active card and has no token: the next page's worth.
+    activate(8);
+    expect(mocks.tokens).toHaveBeenCalledTimes(2);
+    expect(mocks.tokens.mock.calls[1][0]).toEqual(Array.from({ length: 8 }, (_, i) => 'video-' + (13 + i)));
+  });
+});

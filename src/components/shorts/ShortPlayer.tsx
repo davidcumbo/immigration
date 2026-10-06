@@ -3,7 +3,7 @@ import { Play, VolumeX } from 'lucide-react';
 import { SHORTS_PLAYBACK, shortFitMode } from '../../lib/shortsConfig';
 import type { ShortsSurface } from '../../lib/shortsConfig';
 import type { ShortFeedItem, ShortEngagementEvent, ShortPlaybackToken } from '../../lib/shortsClient';
-import { classifyShortMediaFailure, recordShortEngagement, shortMediaUrl } from '../../lib/shortsClient';
+import { classifyShortMediaFailure, recordShortEngagement, recordShortEngagementOnExit, shortMediaUrl } from '../../lib/shortsClient';
 import {
   SHORT_PLAYBACK_RETRY_DELAYS_MS,
   SHORT_PLAYBACK_STALL_MS,
@@ -153,20 +153,43 @@ export function ShortPlayer({
     void recordShortEngagement(shortId, events, surface);
   }, [shortId, surface]);
 
+  /** The same, for a page that is being hidden or closed: a request that outlives the page. */
+  const flushOnExit = useCallback(() => {
+    if (bufferRef.current.length === 0 || !shortId) return;
+    const events = bufferRef.current.splice(0, bufferRef.current.length);
+    recordShortEngagementOnExit(shortId, events, surface);
+  }, [shortId, surface]);
+
   const push = useCallback((event: ShortEngagementEvent) => {
     if (!shortId) return;
     bufferRef.current.push(event);
     if (bufferRef.current.length >= SHORTS_PLAYBACK.maxBufferedEvents) flush();
   }, [flush, shortId]);
 
+  // One write per Short watched: what a Short produces while it plays is sent when the
+  // viewer moves on (this card stops being active), when the page is hidden — backgrounded
+  // or closed, the last moment a request can still leave, so it leaves with `keepalive` —
+  // and otherwise only every `flushIntervalMs` for a long clip. shorts_record_engagement
+  // treats a batch as a whole (it locks the viewer's row once and writes the Short's counters
+  // once), so fewer, fuller batches are strictly cheaper than one every few seconds.
+  //
+  // Only the ACTIVE card listens: every other card already sent its batch when it stopped
+  // being active, so the active one is the only card that can hold anything unsent.
   useEffect(() => {
     if (!isActive) return;
     const id = window.setInterval(flush, SHORTS_PLAYBACK.flushIntervalMs);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushOnExit();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flushOnExit);
     return () => {
       window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flushOnExit);
       flush();
     };
-  }, [isActive, flush]);
+  }, [isActive, flush, flushOnExit]);
 
   // An impression is the card actually being put in front of the viewer. It used to fire
   // for any card merely MOUNTED next to the active one — so the neighbour of every Short

@@ -28,7 +28,10 @@ interface LanguageContextType {
   t: (key: string) => string;
   translateValue: (value: any) => string;
   language: Language;
+  /** The user's own choice: applies it here AND saves it to the account. */
   setLanguage: (lang: Language) => void;
+  /** Applies a language that came FROM the account. Never writes back — see AccountPreferencesSync. */
+  adoptLanguage: (lang: Language) => void;
 }
 
 const LanguageContext = createContext<LanguageContextType | null>(null);
@@ -70,57 +73,37 @@ export const LanguageProvider = ({ children }: { children: React.ReactNode }) =>
     return () => { active = false; };
   }, [language]);
 
-  // Load language preference from database when user logs in
-  useEffect(() => {
-    const loadUserLanguagePreference = async () => {
-      try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return;
-
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('preferred_language')
-          .eq('id', user.id)
-          .single();
-
-        const prefLang = profile?.preferred_language;
-        if (prefLang && SUPPORTED_LANGUAGES.includes(prefLang as Language)) {
-          // Explicit preference on the account (set previously via setLanguage) wins.
-          setLanguage(prefLang as Language);
-        } else {
-          // No explicit preference yet — e.g. right after signup. Keep the
-          // browser-detected language already applied for this visitor and save
-          // it to the profile so it carries over to logins from other devices.
-          const detected = (localStorage.getItem('language') as Language | null) || 'en';
-          await supabase.from('profiles').update({ preferred_language: detected }).eq('id', user.id);
-        }
-      } catch (err) {
-        console.debug('Could not load user language preference');
-      }
-    };
-
-    loadUserLanguagePreference();
-  }, []);
-
-  // Save language preference to database when changed
-  const setLanguageWithSync = useCallback(async (lang: Language) => {
+  // The account's language is NOT fetched here. It arrives with the profile the session
+  // already loads, and components/AccountPreferencesSync.tsx hands it to `adoptLanguage`
+  // (and saves this device's language to a brand-new account that has none yet). This
+  // provider used to ask the Auth server who the user was and then read one column of
+  // `profiles`, at every startup, for a value AuthContext was about to have anyway.
+  const adoptLanguage = useCallback(async (lang: Language) => {
     // Warm the dictionary before flipping `language`, so the effect above finds
     // it already loaded and the swap is a single synchronous repaint.
     await loadLocale(lang).catch(() => { /* loadLocale already degrades safely */ });
     setLanguage(lang);
+  }, []);
+
+  // Save language preference to database when changed
+  const setLanguageWithSync = useCallback(async (lang: Language) => {
+    await adoptLanguage(lang);
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
+      // getSession() reads the stored session; getUser() is a round trip to the Auth
+      // server, and all this needs is the id.
+      const { data: { session } } = await supabase.auth.getSession();
+      const userId = session?.user?.id;
+      if (userId) {
         await supabase
           .from('profiles')
           .update({ preferred_language: lang })
-          .eq('id', user.id);
+          .eq('id', userId);
       }
     } catch (err) {
       console.debug('Could not save language preference to database');
     }
-  }, []);
+  }, [adoptLanguage]);
 
   // Translation function: returns '' for a missing key — NOT the raw key.
   // Callers across the codebase rely on `t('x') || 'fallback'` to show a
@@ -142,8 +125,8 @@ export const LanguageProvider = ({ children }: { children: React.ReactNode }) =>
   // Memoised so consumers re-render when the dictionary or language actually
   // changes, rather than on every render of this provider.
   const contextValue = useMemo(
-    () => ({ t, translateValue, language, setLanguage: setLanguageWithSync }),
-    [t, translateValue, language, setLanguageWithSync]
+    () => ({ t, translateValue, language, setLanguage: setLanguageWithSync, adoptLanguage }),
+    [t, translateValue, language, setLanguageWithSync, adoptLanguage]
   );
 
   return (

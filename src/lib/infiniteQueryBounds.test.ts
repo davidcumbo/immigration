@@ -35,7 +35,7 @@ interface InfiniteQuerySite {
 }
 
 const SITES: InfiniteQuerySite[] = [
-  { file: 'src/components/Feed.tsx', queryKeyContains: 'queryKey: FEED_QUERY_KEY,', maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.feed' },
+  { file: 'src/hooks/useHomeFeed.ts', queryKeyContains: 'queryKey: FEED_QUERY_KEY,', maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.feed' },
   // The two video surfaces traded places: Home's second tab is now the YouTube videos
   // (the query /videos used to own) and the Shorts browse grid moved into its own
   // component, which /videos mounts. Both bounds moved with their query.

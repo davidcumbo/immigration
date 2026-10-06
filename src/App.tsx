@@ -114,7 +114,7 @@ import { ToastProvider } from './lib/ToastContext';
 import { RedditNavigationManager } from './components/RedditNavigation';
 import { ComplianceGate } from './components/ComplianceGate';
 import { RouteErrorBoundary } from './components/RouteErrorBoundary';
-import { UnreadCountsProvider } from './hooks/useUnreadCounts';
+import { AccountPreferencesSync } from './components/AccountPreferencesSync';
 import { getPageTitleKey } from './lib/pageTitles';
 
 import logoImg from './assets/images/regenerated_image_1778660882384.png';
@@ -732,14 +732,13 @@ export default function App() {
           <InstallPromptProvider>
             <InstallPromptSheet />
             <AuthProvider>
-              {/* One shared Realtime channel feeds every unread badge — see
-                  hooks/useUnreadCounts.ts for why this must stay centralised. */}
-              <UnreadCountsProvider>
-                {/* Dev-only request/navigation accounting. Every call it makes is
-                    a no-op in a production build — see lib/performance/requestMetrics.ts. */}
-                <RoutePerformanceProbe />
-                <AppContent />
-              </UnreadCountsProvider>
+              {/* The account's saved theme and language, applied from the profile the
+                  session already loaded — see components/AccountPreferencesSync.tsx. */}
+              <AccountPreferencesSync />
+              {/* Dev-only request/navigation accounting. Every call it makes is
+                  a no-op in a production build — see lib/performance/requestMetrics.ts. */}
+              <RoutePerformanceProbe />
+              <AppContent />
             </AuthProvider>
           </InstallPromptProvider>
         </LanguageProvider>

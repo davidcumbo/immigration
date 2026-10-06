@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
+import { refreshSessionPulse, useSessionPulse } from '../lib/sessionPulse';
 import { cn } from '../lib/utils';
 
 /**
@@ -24,26 +25,21 @@ interface Demand {
   requested_at: string;
 }
 
-/** Also the floor for focus-triggered refetches, so both paths share one budget. */
-const POLL_INTERVAL_MS = 60_000;
-
 export function ComplianceGate() {
   const { user, refreshProfile } = useAuth();
   const { t } = useLanguage();
+  const { pendingCompliance } = useSessionPulse();
   const [demands, setDemands] = useState<Demand[]>([]);
   const [ready, setReady] = useState(false);
 
-  // Keyed on the id, not the user object: AuthContext hands back a fresh object
-  // on every token refresh, so depending on the object rebuilt this callback,
-  // tore down the effect below and fired an extra immediate fetch each time.
+  // Keyed on the id, not the user object, so this callback is rebuilt only when
+  // the account changes.
   const userId = user?.id ?? null;
   const inFlight = useRef(false);
-  const lastFetchedAt = useRef(0);
 
   const fetchDemands = useCallback(async () => {
     if (!userId) { setDemands([]); return; }
-    // Single-flight: a focus event landing on top of an in-progress poll must
-    // not open a second request.
+    // Single-flight: two triggers landing together must not open a second request.
     if (inFlight.current) return;
     inFlight.current = true;
     try {
@@ -55,45 +51,39 @@ export function ComplianceGate() {
         .order('requested_at', { ascending: true });
       setDemands((data as Demand[]) || []);
       setReady(true);
-      lastFetchedAt.current = Date.now();
     } finally {
       inFlight.current = false;
     }
   }, [userId]);
 
+  // A demand issued while the user is online must lock the app, and a tab left open
+  // must not be usable as an escape hatch. What provides that is the session pulse
+  // (lib/sessionPulseStore.ts): it asks once a minute while the tab is visible, and
+  // again whenever the tab is returned to, whether a demand is pending. Only when it
+  // says yes are the demand rows themselves read.
+  //
+  // This component used to run that poll on its own — a `compliance_demands` request
+  // per signed-in user per minute, for a table that is empty for almost everyone
+  // almost always (production edge logs for 2026-08-26 recorded 926 of them from a
+  // single user across 410 minutes). The same budget now also carries the unread
+  // badges, so the separate request is gone. Worst case the modal still appears 60s
+  // late — and it is cosmetic anyway, since the RESTRICTIVE policies in
+  // 20260726000002_forced_compliance.sql reject the writes server-side whether or
+  // not this component has noticed yet.
   useEffect(() => {
-    fetchDemands();
-    if (!userId) return;
+    if (!userId || !pendingCompliance) {
+      setDemands((previous) => (previous.length > 0 ? [] : previous));
+      return;
+    }
+    void fetchDemands();
+  }, [userId, pendingCompliance, fetchDemands]);
 
-    // A demand issued while the user is online must lock the app, and a tab left
-    // open must not be usable as an escape hatch. Polling + refocus is what
-    // provides that: `compliance_demands` is not in the supabase_realtime
-    // publication, so a postgres_changes channel here never fired a single event
-    // (it only cost a subscription). Worst case the modal appears 60s late —
-    // and it is cosmetic anyway, since the RESTRICTIVE policies in
-    // 20260726000002_forced_compliance.sql reject the writes server-side
-    // whether or not this component has noticed yet.
-    // Refetch on focus, but never more often than the poll interval itself. A
-    // burst of focus events (alt-tabbing, or a window manager that fires focus
-    // repeatedly) must not become a burst of requests: production edge logs for
-    // 2026-08-26 recorded 926 compliance_demands requests from a single user
-    // across 410 minutes — more than double what the interval alone can produce.
-    const onFocus = () => {
-      if (Date.now() - lastFetchedAt.current >= POLL_INTERVAL_MS) fetchDemands();
-    };
-    // Polling a hidden tab buys nothing — the modal cannot be seen, and the
-    // RESTRICTIVE policies reject the writes server-side either way.
-    const tick = () => {
-      if (document.visibilityState === 'visible') fetchDemands();
-    };
-    window.addEventListener('focus', onFocus);
-    const interval = window.setInterval(tick, POLL_INTERVAL_MS);
-
-    return () => {
-      window.removeEventListener('focus', onFocus);
-      window.clearInterval(interval);
-    };
-  }, [userId, fetchDemands]);
+  // After a demand is fulfilled: re-read the rows (a second demand may be waiting) and
+  // let the pulse learn that the answer changed, instead of waiting out the interval.
+  const afterFulfilment = useCallback(() => {
+    void fetchDemands();
+    void refreshSessionPulse({ force: true });
+  }, [fetchDemands]);
 
   // Photo first when both are pending — one demand at a time, no skipping.
   const active = demands.find((d) => d.demand_type === 'photo') || demands[0];
@@ -140,8 +130,8 @@ export function ComplianceGate() {
         </div>
 
         {active.demand_type === 'photo'
-          ? <PhotoDemand key={active.id} userId={user!.id} onDone={() => { refreshProfile?.(); fetchDemands(); }} />
-          : <GpsDemand key={active.id} onDone={fetchDemands} />}
+          ? <PhotoDemand key={active.id} userId={user!.id} onDone={() => { refreshProfile?.(); afterFulfilment(); }} />
+          : <GpsDemand key={active.id} onDone={afterFulfilment} />}
 
         <div className="px-6 pb-6">
           <p className="text-xs text-muted-foreground opacity-70 leading-relaxed">

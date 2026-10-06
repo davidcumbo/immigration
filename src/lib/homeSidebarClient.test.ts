@@ -100,21 +100,24 @@ describe('Home sidebar is fetched from the cached Worker route, not 4 direct Sup
 });
 
 describe('the sidebar never gates the primary feed skeleton', () => {
-  it('isLoading (from the main useInfiniteQuery) is not derived from loadingSidebar', () => {
-    const skeletonBranch = FEED_SOURCE.indexOf('if (isLoading) {');
-    const skeletonBranchEnd = FEED_SOURCE.indexOf('\n  }', skeletonBranch);
-    expect(skeletonBranch).toBeGreaterThan(-1);
-    const block = FEED_SOURCE.slice(skeletonBranch, skeletonBranchEnd);
-    expect(block).not.toContain('loadingSidebar');
+  it('the feed skeleton is derived from the feed alone, never from loadingSidebar', () => {
+    const skeletonLine = FEED_SOURCE.match(/const showFeedSkeleton = [^;]+;/)?.[0] ?? '';
+    expect(skeletonLine).toBe("const showFeedSkeleton = feed.status === 'loading';");
+    expect(skeletonLine).not.toContain('loadingSidebar');
   });
 
   it('the sidebar query and the main feed query are declared as separate hooks', () => {
     const sidebarStart = FEED_SOURCE.indexOf('queryKey: queryKeys.home.sidebar()');
-    const mainQueryStart = FEED_SOURCE.indexOf('} = useInfiniteQuery({');
+    const mainFeed = FEED_SOURCE.indexOf('useHomeFeed({ session, t })');
     expect(sidebarStart).toBeGreaterThan(-1);
-    expect(mainQueryStart).toBeGreaterThan(-1);
-    // Two independent hooks: neither awaits or gates the other, so a slow
-    // sidebar cannot delay the feed and vice versa.
-    expect(mainQueryStart).not.toBe(sidebarStart);
+    expect(mainFeed).toBeGreaterThan(-1);
+    // Two independent hooks: neither awaits or gates the other, so a slow sidebar cannot
+    // delay the feed and vice versa. The feed's hook never mentions the sidebar at all.
+    expect(readSource('src/hooks/useHomeFeed.ts')).not.toMatch(/sidebar/i);
+  });
+
+  it('is only fetched where it is drawn: at the `lg` width, never on a phone', () => {
+    expect(FEED_SOURCE).toContain('const SIDEBAR_MIN_WIDTH = 1024;');
+    expect(sidebarQueryBlock()).toMatch(/enabled:\s*!isAnonymous\s*&&\s*!!session\s*&&\s*isWide/);
   });
 });

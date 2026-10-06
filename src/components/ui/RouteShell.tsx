@@ -1,7 +1,8 @@
 import { Suspense, lazy } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AUTH_STORAGE_KEY } from '../../lib/supabase';
-import { JourneySkeleton, PostSkeleton, StaticRouteShell } from './Skeleton';
+import { JourneySkeleton, StaticRouteShell } from './Skeleton';
+import { HomeFeedShell } from '../HomeFeedShell';
 
 // The profile shell brings contactProfile.css, which is not in the entry stylesheet: a small chunk
 // of its own, fetched only on a profile route and shared with the two profile pages.
@@ -38,28 +39,6 @@ export function ProfileRouteSkeleton({ variant }: { variant: 'member' | 'special
 }
 
 /**
- * Home's post list while the session or the Feed's code is on its way: the Feed's own container
- * and post cards (Feed.tsx's loading branch). Interim — the Home Feed's full shape (stories band,
- * mode bar, side rail) is being rebuilt as HomeFeedShell on arch/phase-1-realtime-reads, which
- * replaces this when it lands.
- */
-function HomeListShell() {
-  return (
-    <div data-static-shell="home-feed" aria-busy="true" className="max-w-6xl mx-auto px-1 sm:px-4 lg:px-8 py-4">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-8 space-y-4">
-          <div className="-mx-1 space-y-4 sm:mx-0 lg:max-w-[480px] lg:mx-auto">
-            <PostSkeleton />
-            <PostSkeleton />
-            <PostSkeleton />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/**
  * What a route shows before it can draw itself — while the session is checked (App.tsx draws this
  * inside the bare Layout) and while the route's code downloads (the routes' Suspense). One shape per
  * page for both moments, and the page's own loading state draws the same one, so a page is not
@@ -69,7 +48,9 @@ function HomeListShell() {
 export function RouteShell({ signedIn }: { signedIn: boolean }) {
   const { pathname } = useLocation();
   switch (routeShellKind(pathname, signedIn)) {
-    case 'home': return <HomeListShell />;
+    // The Home Feed's full shape — stories band, mode bar, post cards, side rail — from the
+    // same layout the Feed draws into (HomeFeedShell.tsx), so nothing moves when it arrives.
+    case 'home': return <HomeFeedShell />;
     case 'blank': return <div data-static-shell="route" aria-busy="true" className="min-h-[70vh]" />;
     case 'journey': return <JourneySkeleton />;
     case 'member': return <ProfileRouteSkeleton variant="member" />;

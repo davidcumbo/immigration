@@ -115,6 +115,15 @@ describe('playback tuning invariants', () => {
     expect(SHORTS_PLAYBACK.flushIntervalMs).toBeGreaterThanOrEqual(5000);
   });
 
+  it('sends a Short\'s telemetry once, as the viewer moves on — not every few seconds', () => {
+    expect(SHORTS_PLAYBACK.flushIntervalMs).toBeGreaterThanOrEqual(30_000);
+  });
+
+  it('mints playback tokens a page ahead, within the Worker\'s 30 ids a request', () => {
+    expect(SHORTS_PLAYBACK.tokenFillAhead).toBeGreaterThan(SHORTS_PLAYBACK.tokenWindow);
+    expect(SHORTS_PLAYBACK.tokenWindow + SHORTS_PLAYBACK.tokenFillAhead + 1).toBeLessThanOrEqual(30);
+  });
+
   it('bounds the session dedupe list handed to the feed', () => {
     expect(SHORTS_PLAYBACK.maxExcludeIds).toBeLessThanOrEqual(200);
   });

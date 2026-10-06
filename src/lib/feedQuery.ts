@@ -21,6 +21,12 @@ import { QUERY_TIMING } from './queryPolicy';
  * The overrides below keep the instant paint from the snapshot and revalidate
  * behind it. staleTime caps the rate at one request per minute, so navigating
  * away and back doesn't re-query.
+ *
+ * Since v6 the feed's own query does not use them: refetching an infinite query
+ * re-requests every page it holds and replaces them under the reader, so the
+ * feed checks its first page instead (hooks/useHomeFeed.ts). FEED_FRESHNESS
+ * stays the policy of the surfaces around it — the stories strip, the Shorts
+ * row and the Vídeos tab.
  */
 
 /**
@@ -46,8 +52,13 @@ import { QUERY_TIMING } from './queryPolicy';
  * account switch on a shared device, if that switch's cache purge ever failed
  * to run for any reason. The purge is still the primary defence; the bump is
  * the same belt-and-braces the version suffix exists for at all.
+ *
+ * v5 -> v6: a page carries `fetchedAt`/`generation`/`ranked` (see lib/homeFeed.ts), the page
+ * param carries the generation it continues, and pages no longer arrive pre-filtered for the
+ * viewer's blocks — posts carry `authorUserId` and the filter runs when the page is drawn, so
+ * the persisted page is the same for every account.
  */
-export const FEED_QUERY_KEY = ['feed', 'v5-viewer-state-separated'] as const;
+export const FEED_QUERY_KEY = ['feed', 'v6-stable-view'] as const;
 
 /**
  * `page` drives the three offset-paginated sources (posts/journeys/events);
@@ -62,6 +73,11 @@ export const FEED_QUERY_KEY = ['feed', 'v5-viewer-state-separated'] as const;
 export interface FeedPageParam {
   page: number;
   turismoCursor: string | null;
+  /**
+   * The first page's fetch stamp, for every page after it: which feed this page continues.
+   * Absent on the first page, which starts a generation of its own.
+   */
+  generation?: number;
 }
 
 export const INITIAL_FEED_PAGE_PARAM: FeedPageParam = { page: 0, turismoCursor: null };
@@ -82,11 +98,13 @@ export function normalizeFeedPageParam(raw: unknown): FeedPageParam {
     return { page: raw, turismoCursor: null };
   }
   if (raw && typeof raw === 'object') {
-    const { page, turismoCursor } = raw as Partial<FeedPageParam>;
-    return {
+    const { page, turismoCursor, generation } = raw as Partial<FeedPageParam>;
+    const normalized: FeedPageParam = {
       page: typeof page === 'number' && Number.isFinite(page) ? page : 0,
       turismoCursor: typeof turismoCursor === 'string' ? turismoCursor : null,
     };
+    if (typeof generation === 'number' && Number.isFinite(generation)) normalized.generation = generation;
+    return normalized;
   }
   return { ...INITIAL_FEED_PAGE_PARAM };
 }
