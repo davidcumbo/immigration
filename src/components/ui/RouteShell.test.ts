@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RouteShell, hasStoredSession, routeShellKind } from './RouteShell';
+import { AUTH_STORAGE_KEY } from '../../lib/supabase';
+import { readSource } from '../../test/readSource';
+
+const draw = (path: string, signedIn: boolean) => renderToStaticMarkup(
+  React.createElement(MemoryRouter, { initialEntries: [path] }, React.createElement(RouteShell, { signedIn })),
+);
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  window.localStorage.clear();
+});
+
+describe('RouteShell', () => {
+  it('gives each page its own shape, the same for the session check and the code download', () => {
+    expect(routeShellKind('/', true)).toBe('home');
+    expect(routeShellKind('/', false)).toBe('blank');
+    expect(routeShellKind('/my-journey', true)).toBe('journey');
+    expect(routeShellKind('/profile', true)).toBe('member');
+    expect(routeShellKind('/profile/0b8c3a52-1111-4c4c-9a9a-123456789abc', false)).toBe('member');
+    expect(routeShellKind('/specialists/0b8c3a52-1111-4c4c-9a9a-123456789abc', false)).toBe('specialist');
+    // Pages under /profile/ that are not a profile: the editor and the community page.
+    expect(routeShellKind('/profile/edit', true)).toBe('page');
+    expect(routeShellKind('/profile/community', true)).toBe('page');
+    expect(routeShellKind('/jobs', true)).toBe('page');
+  });
+
+  it('draws Home as the feed’s post list only for a session; the landing view has none of it', () => {
+    expect(draw('/', true)).toContain('data-static-shell="home-feed"');
+    const landing = draw('/', false);
+    expect(landing).toContain('data-static-shell="route"');
+    expect(landing).not.toContain('animate-pulse');
+  });
+
+  it('draws the Journey and other pages with their own shells, never the old dashboard', () => {
+    expect(draw('/my-journey', true)).toContain('data-static-shell="journey"');
+    const page = draw('/jobs', true);
+    expect(page).toContain('data-static-shell="route"');
+    expect(page).not.toContain('h-12 w-full rounded-lg');
+  });
+
+  it('reads a stored session before the auth client answers, and survives a blocked storage', () => {
+    expect(hasStoredSession()).toBe(false);
+    window.localStorage.setItem(AUTH_STORAGE_KEY, '{"access_token":"x"}');
+    expect(hasStoredSession()).toBe(true);
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('SecurityError'); });
+    expect(hasStoredSession()).toBe(false);
+  });
+
+  // The session check used to draw a pre-redesign dashboard: on a phone, six sidebar rows and two
+  // side cards stacked above the posts — shapes no page has.
+  it('is what App draws while the session is checked and while a route downloads', () => {
+    const app = readSource('src/App.tsx');
+    const sessionBranch = app.slice(app.indexOf('if (sessionLoading) {'), app.indexOf('if (sessionLoading) {') + 400);
+    expect(sessionBranch).toContain('<Layout chrome={false}>');
+    expect(sessionBranch).toContain('<RouteShell signedIn={hasStoredSession()} />');
+    expect(app).toContain('<Suspense fallback={<RouteShell signedIn={!!session} />}>');
+    expect(app).not.toMatch(/Array\.from\(\{ length: 6 \}\)[\s\S]{0,120}h-12 w-full rounded-lg/);
+  });
+});
