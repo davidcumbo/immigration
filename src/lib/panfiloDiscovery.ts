@@ -147,8 +147,12 @@ export interface DiscoveryPromptInput {
  * @4: Panfilo knows the platform — its sections always, and the items found for what the user
  * said (src/lib/panfiloPlatform.ts) — instead of a catalog sent only after the opening check,
  * the destination and the purpose were known.
+ * @5: the saved profile never picks, filters or holds back what the platform has, said in the
+ * rules and next to what was found; with no place named, how many there are where. Measured in
+ * production with a test account whose profile said Portugal: "tem empregos?" was answered with
+ * "nothing fits your profile", and none of the open jobs was linked.
  */
-export const DISCOVERY_PROMPT_VERSION = 'discovery@4';
+export const DISCOVERY_PROMPT_VERSION = 'discovery@5';
 
 // Latency-optimized prompt for the live chat. The previous discovery rulebook was much
 // larger than the backend's 8k system-prompt limit, so the model paid a large prefill cost

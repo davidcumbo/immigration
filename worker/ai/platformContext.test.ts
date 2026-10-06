@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PanfiloList } from '../cache/keys';
 import {
   findPlatformItems,
   findPlatformItemsWithin,
@@ -6,7 +7,6 @@ import {
   resetPlatformCaches,
   type HydratedRow,
   type PlatformSources,
-  type SearchCandidate,
 } from './platformContext';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -26,19 +26,28 @@ const LINK: Record<string, (row: { id: string; slug?: string; businessId?: strin
 
 interface World {
   jobs?: Array<Record<string, unknown>>;
-  /** Rows by table, as PostgREST would return them for this test's question. */
+  /** Rows by table, as the platform cache would hold them. */
   tables?: Record<string, Array<Record<string, unknown>>>;
-  /** What the search finds for an article topic. */
-  search?: SearchCandidate[];
   /** Title (and slug / business) per id, for the hydration. */
   titles?: Record<string, { title: string; slug?: string; businessId?: string }>;
   /** Ids the hydration drops (deleted, blocked author…). */
   hidden?: string[];
-  fail?: Array<'jobs' | 'select' | 'search' | 'hydrate'>;
+  fail?: Array<'jobs' | 'lists' | 'hydrate'>;
 }
+
+/** The table behind each cached list (worker/cache/panfiloPlatform.ts). */
+const LIST_TABLE: Record<PanfiloList, string> = {
+  accommodations: 'accommodations',
+  groups: 'community_groups',
+  businesses: 'business_profiles',
+  services: 'services',
+  scholarships: 'scholarships',
+  articles: 'blog_posts',
+};
 
 function world(w: World): PlatformSources & { calls: string[] } {
   const calls: string[] = [];
+  const table = (name: string) => (w.fail?.includes('lists') ? null : w.tables?.[name] ?? []);
   return {
     calls,
     async openJobs(country) {
@@ -46,15 +55,17 @@ function world(w: World): PlatformSources & { calls: string[] } {
       if (w.fail?.includes('jobs')) return null;
       return (w.jobs ?? []).filter((job) => !country || job.country_code === country);
     },
-    async select(query) {
-      calls.push(`select:${query.split('?')[0]}`);
-      if (w.fail?.includes('select')) return null;
-      return w.tables?.[query.split('?')[0]] ?? [];
+    async list(name) {
+      calls.push(`list:${name}`);
+      return table(LIST_TABLE[name]);
     },
-    async searchCandidates(query, types) {
-      calls.push(`search:${query}:${types.join(',')}`);
-      if (w.fail?.includes('search')) return null;
-      return w.search ?? [];
+    async events(day) {
+      calls.push(`events:${day}`);
+      return table('events');
+    },
+    async countries() {
+      calls.push('countries');
+      return table('countries');
     },
     async hydrate(candidates) {
       calls.push(`hydrate:${candidates.length}`);
@@ -137,11 +148,47 @@ describe('findPlatformItems', () => {
       kind: 'job', title: PARIS[0], link: `/jobs/${id(10)}`, facts: ['Paris, França', 'Obras Paris (verificada)', 'apoio com o visto'],
     });
     expect(sources.calls).toContain('jobs:FR');
+    // Where the user named a place, only that place: nothing to count elsewhere.
+    expect(second.spread).toBeUndefined();
   });
 
-  it('offers nothing elsewhere when the user named a place and nothing there fits — and says it looked', async () => {
-    const finding = await findPlatformItems(readPlatformQuery(['Quero trabalhar em Lisboa']), world({ jobs: JOBS, titles: JOB_TITLES }));
-    expect(finding).toEqual({ needs: ['jobs'], items: [] });
+  it('"tem empregos?" with no place: how many there are where, and a short list from every place, not five from one', async () => {
+    const finding = await findPlatformItems(readPlatformQuery(['Aqui na plataforma tem empregos?']), world({ jobs: JOBS, titles: JOB_TITLES }));
+    expect(finding.spread).toEqual([{
+      need: 'jobs', total: 9, capped: false, places: [{ where: 'Paris, França', count: 5 }, { where: 'Cabinda, Angola', count: 4 }],
+    }]);
+    // Newest first within each place, one place at a time: Cabinda posted last here.
+    expect(finding.items.map((item) => item.facts[0])).toEqual(['Cabinda, Angola', 'Paris, França', 'Cabinda, Angola', 'Paris, França', 'Cabinda, Angola']);
+    expect(finding.items.map((item) => item.title).slice(0, 2)).toEqual([CABINDA[0], PARIS[0]]);
+  });
+
+  it('keeps what matches the user’s words first, and mixes places only among the rest', async () => {
+    const finding = await findPlatformItems(readPlatformQuery(['Sou pedreiro. Tem empregos?']), world({ jobs: JOBS, titles: JOB_TITLES }));
+    expect(finding.items.map((item) => item.title).slice(0, 3)).toEqual(['Pedreiro (M/F)', CABINDA[0], PARIS[0]]);
+    expect(finding.spread?.[0]).toMatchObject({ total: 9 });
+  });
+
+  it('says there are at least as many as it read when the lookup hit its limit', async () => {
+    const many = Array.from({ length: 50 }, (_, i) => ({ id: id(100 + i), title: `Vaga ${i}`, city: 'Lisboa', country_code: 'PT' }));
+    const finding = await findPlatformItems(readPlatformQuery(['Tem empregos?']), world({ jobs: many }));
+    expect(finding.spread).toEqual([{ need: 'jobs', total: 50, capped: true, places: [{ where: 'Lisboa, Portugal', count: 50 }] }]);
+  });
+
+  it('counts what there is elsewhere when the place the user named is one the platform has nothing in ("em Chaves")', async () => {
+    const finding = await findPlatformItems(readPlatformQuery(['Quero trabalhar em Chaves']), world({ jobs: JOBS, titles: JOB_TITLES }));
+    expect(finding.spread?.[0]).toMatchObject({ need: 'jobs', total: 9 });
+  });
+
+  it('offers nothing elsewhere when the user named a place and nothing there fits — and says where it looked', async () => {
+    const finding = await findPlatformItems(readPlatformQuery(['Quero trabalhar em Lisboa. Há vagas?']), world({ jobs: JOBS, titles: JOB_TITLES }));
+    expect(finding).toEqual({ needs: ['jobs'], items: [], where: 'Lisboa (Portugal)' });
+  });
+
+  it('names the place as the user wrote it, with its country, once', () => {
+    expect(readPlatformQuery(['Quero trabalhar em França']).places.label).toBe('França');
+    expect(readPlatformQuery(['vou para são paulo, há vagas?']).places.label).toBe('são paulo (Brasil)');
+    expect(readPlatformQuery(['Quero ir para Paris ou para Portugal']).places.label).toBe('Paris (França), Portugal');
+    expect(readPlatformQuery(['Tem empregos?']).places.label).toBe('');
   });
 
   it('prefers the titles that match the user’s words', async () => {
@@ -231,16 +278,27 @@ describe('findPlatformItems', () => {
   });
 
   it('offers an article only when its own title is about the topic asked', async () => {
-    const search = [{ t: 'blog_post' as const, id: id(70), s: 3 }, { t: 'blog_post' as const, id: id(71), s: 2 }];
-    const finding = await findPlatformItems(
-      readPlatformQuery(['Como funciona o reagrupamento familiar?']),
-      world({
-        search,
-        tables: { business_profiles: [], services: [] },
-        titles: { [id(70)]: { title: 'Reagrupamento familiar em Portugal: o guia', slug: 'reagrupamento-familiar' }, [id(71)]: { title: 'Notícias da semana', slug: 'noticias' } },
-      }),
-    );
-    expect(finding.items).toEqual([{ kind: 'article', title: 'Reagrupamento familiar em Portugal: o guia', link: '/blog?slug=reagrupamento-familiar', facts: [] }]);
+    const sources = world({
+      tables: {
+        blog_posts: [
+          { id: id(71), title: 'Notícias da semana' },
+          { id: id(70), title: 'Reagrupamento Familiar em Portugal: o guia' },
+        ],
+        business_profiles: [],
+        services: [],
+      },
+      titles: { [id(70)]: { title: 'Reagrupamento Familiar em Portugal: o guia', slug: 'reagrupamento-familiar' }, [id(71)]: { title: 'Notícias da semana', slug: 'noticias' } },
+    });
+    const finding = await findPlatformItems(readPlatformQuery(['Como funciona o reagrupamento familiar?']), sources);
+    expect(finding.items).toEqual([{ kind: 'article', title: 'Reagrupamento Familiar em Portugal: o guia', link: '/blog?slug=reagrupamento-familiar', facts: [] }]);
+    // Only the article about the topic is sent to the hydration.
+    expect(sources.calls).toContain('hydrate:1');
+  });
+
+  it('reads every list from the cache-backed sources and only the hydration as the user — once per message', async () => {
+    const sources = world({ jobs: JOBS, titles: JOB_TITLES, tables: { accommodations: [] } });
+    await findPlatformItems(readPlatformQuery(['Quero trabalhar em Paris, e alojamento?']), sources);
+    expect(sources.calls.sort()).toEqual(['hydrate:5', 'jobs:FR', 'list:accommodations']);
   });
 
   it('keeps only what the platform search still shows: hidden items and foreign links are dropped', async () => {
@@ -253,6 +311,7 @@ describe('findPlatformItems', () => {
   it('claims nothing it could not see: a failed lookup or hydration means no items and no "nothing found"', async () => {
     expect(await findPlatformItems(readPlatformQuery(['Tem empregos?']), world({ fail: ['jobs'] }))).toEqual({ needs: [], items: [] });
     expect(await findPlatformItems(readPlatformQuery(['Tem empregos?']), world({ jobs: JOBS, fail: ['hydrate'] }))).toEqual({ needs: [], items: [] });
+    expect(await findPlatformItems(readPlatformQuery(['Procuro alojamento']), world({ fail: ['lists'] }))).toEqual({ needs: [], items: [] });
   });
 
   it('asks the database nothing when the message needs nothing', async () => {

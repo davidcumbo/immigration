@@ -8,6 +8,7 @@ import {
   EMPTY_PLATFORM_FINDING,
   allowedPlatformLinks,
   keepKnownPlatformLinks,
+  knownItemTitles,
   type PlatformFinding,
 } from "../../src/lib/panfiloPlatform";
 import { finalizeAssistantText, stripInternalContext } from "../../src/lib/panfiloText";
@@ -586,12 +587,22 @@ function userMessagesOf(history: readonly TurnHistoryMessage[], message: string)
   return [...history.filter((m) => m.role === "user").map((m) => m.content), message];
 }
 
-/** Keeps only the internal links this answer may carry: sections, the items it was given, and items already linked earlier. */
+/**
+ * Keeps only the platform links this answer may carry: sections, the items it was given, and items
+ * already linked earlier — and drops a listed item that does not exist (keepKnownPlatformLinks).
+ */
 function platformLinkCheck(finding: PlatformFinding, history: readonly TurnHistoryMessage[]): (text: string) => string {
-  const allowed = allowedPlatformLinks(finding.items, history.filter((m) => m.role === "assistant").map((m) => m.content));
+  const earlier = history.filter((m) => m.role === "assistant").map((m) => m.content);
+  const allowed = allowedPlatformLinks(finding.items, earlier);
+  const titles = knownItemTitles(finding.items, earlier);
   return (text) => {
-    const kept = keepKnownPlatformLinks(text, allowed);
-    if (kept !== text) console.warn(JSON.stringify({ event: "ai_turn_unknown_link_removed" }));
+    const kept = keepKnownPlatformLinks(text, allowed, titles);
+    if (kept !== text) {
+      console.warn(JSON.stringify({
+        event: "ai_turn_unknown_link_removed",
+        linesDropped: text.split("\n").length - kept.split("\n").length,
+      }));
+    }
     return kept;
   };
 }

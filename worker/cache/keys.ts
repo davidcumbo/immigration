@@ -29,6 +29,9 @@ function key(...parts: string[]): string {
   return [NAMESPACE, NAMESPACE_VERSION, ...parts].join(':');
 }
 
+/** The platform lists Panfilo.ai reads (worker/cache/panfiloPlatform.ts). */
+export type PanfiloList = 'accommodations' | 'groups' | 'businesses' | 'services' | 'scholarships' | 'articles';
+
 export const cacheKeys = {
   /**
    * Geography reference data (continents + countries).
@@ -144,6 +147,17 @@ export const cacheKeys = {
    */
   shortHubContext: (shortId: string): string => key('short', 'hub-context', shortId),
   shortHub: (shortId: string): string => key('short', 'hub', shortId),
+
+  /**
+   * The lists Panfilo.ai recommends from (worker/cache/panfiloPlatform.ts, where the per-table
+   * RLS proof is). GLOBAL: every list is filtered to the rows each signed-in caller sees alike,
+   * and what one user may see of it is applied per message after the cache (search_hydrate_v1).
+   * `list` is a compile-time constant; `country` is an ISO code and `day` an ISO date, both
+   * checked by the loader before a key is built — no caller input reaches a key unchecked.
+   */
+  panfiloList: (list: PanfiloList): string => key('panfilo', list),
+  panfiloJobs: (country: string | null): string => key('panfilo', 'jobs', country ?? 'all'),
+  panfiloEvents: (day: string): string => key('panfilo', 'events', day),
 
   /** Anti-stampede lock companion for any key. Never holds a value, only presence. */
   lock: (forKey: string): string => `${forKey}:lock`,

@@ -126,6 +126,19 @@ export const TTL = {
   SHORT_HUB_NEGATIVE: 60,
 
   /**
+   * What Panfilo.ai recommends that changes with listings: open jobs, places to stay, upcoming
+   * events. The Home sidebar's freshness — a new listing reaches Panfilo within two minutes. A
+   * job closed or a listing removed meanwhile is never offered: search_hydrate_v1 checks every
+   * item per message, after the cache. Only the counts ("9 vagas") can lag by that much.
+   */
+  PANFILO_LISTINGS: 2 * 60,
+  /**
+   * Panfilo.ai's slower lists: community groups, specialists and their services, scholarships,
+   * article titles — they change on a human timescale, like the business suggestions rail.
+   */
+  PANFILO_CATALOG: 10 * 60,
+
+  /**
    * Anti-stampede lock. Must be short enough that an abandoned lock (a Worker isolate
    * killed mid-flight) cannot block refreshes for long, and long enough to cover a slow
    * Postgres read.

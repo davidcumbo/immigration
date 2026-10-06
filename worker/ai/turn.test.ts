@@ -154,7 +154,7 @@ describe('runAssistantTurn + discoveryPlan — a full turn', () => {
     expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 4096 }));
     expect((turn.usage.begin as any).mock.calls[0][0].estimatedInputTokens).toBeGreaterThan(100);
     expect(turn.usage.settle).toHaveBeenCalledWith({
-      reservationId: RESERVATION, inputTokens: 1200, outputTokens: 300, modelId: GLM, tokensEstimated: false, promptVersion: 'discovery@4',
+      reservationId: RESERVATION, inputTokens: 1200, outputTokens: 300, modelId: GLM, tokensEstimated: false, promptVersion: 'discovery@5',
     });
     expect(turn.usage.release).not.toHaveBeenCalled();
 
@@ -183,7 +183,7 @@ describe('runAssistantTurn + discoveryPlan — a full turn', () => {
     ]);
     expect(stored.messages[1].id).toBe(start.userMessageId);
     expect(stored.messages[2].id).toBe(start.assistantMessageId);
-    expect(stored.messages[2]).toMatchObject({ model: GLM, promptVersion: 'discovery@4' });
+    expect(stored.messages[2]).toMatchObject({ model: GLM, promptVersion: 'discovery@5' });
     // The answer arrived complete and clean, so the page keeps what it painted.
     expect(events[4].text).toBeUndefined();
   });
@@ -252,6 +252,30 @@ describe('runAssistantTurn + discoveryPlan — a full turn', () => {
     // The page replaces what it painted with the checked text; the stored answer is the checked one.
     expect(events.at(-1)).toMatchObject({ type: 'done', text: kept });
     expect((await conversation()).messages.at(-1).content).toBe(kept);
+  });
+
+  it('never shows a listed item that does not exist, and opens the platform’s own addresses inside the app', async () => {
+    // GLM-5.3-Flash, told there were 9 jobs and given 5, once wrote the other 4 itself.
+    const GIVEN = '/jobs/2b7c3e3a-1d2f-4c5b-9a8e-7f6d5c4b3a21';
+    const answer = [
+      'Há 9 vagas abertas:',
+      `- [Pedreiro (M/F)](https://immitrip.com${GIVEN}) — Paris`,
+      '- [Cozinheiro (M/F)](/jobs/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d) — Paris',
+      '- [Técnico de Soldador](https://www.himmih.com/jobs/paris-tecnico-soldador) — Paris',
+      'Qual te interessa?',
+    ].join('\n');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { settle, conversation, runDiscovery } = harness({
+      discovery: { findPlatform: vi.fn(async () => ({ needs: ['jobs'], items: [{ kind: 'job', title: 'Pedreiro (M/F)', link: GIVEN, facts: [] }] }) as PlatformFinding) },
+      text: { callModel: vi.fn(async () => ({ upstream: sseUpstream([delta(answer), { choices: [], usage: { prompt_tokens: 10, completion_tokens: 5 } }]), stage: 'primary:journey', modelId: GLM })) },
+    });
+    const events = await readEvents(await runDiscovery('Que vagas existem?'));
+    await settle();
+    const kept = `Há 9 vagas abertas:\n- [Pedreiro (M/F)](${GIVEN}) — Paris\nQual te interessa?`;
+    expect(events.at(-1)).toMatchObject({ type: 'done', text: kept });
+    expect((await conversation()).messages.at(-1).content).toBe(kept);
+    expect(warn).toHaveBeenCalledWith(JSON.stringify({ event: 'ai_turn_unknown_link_removed', linesDropped: 2 }));
+    warn.mockRestore();
   });
 
   it('keeps an item an earlier answer already linked, even when this turn found nothing', async () => {
@@ -526,7 +550,7 @@ describe('interviewPlan — the interview simulation', () => {
     expect(deps.logBrainUsage).toHaveBeenCalledWith(BRAIN);
     expect(modelCalls[0].temperature).toBe(0.5);
     expect(modelCalls[0].conversation[1]).toEqual({ role: 'assistant', content: getInterviewOpening('embassy_agent', 'interview', 'pt') });
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ promptVersion: 'interview@4' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ promptVersion: 'interview@5' }));
     const stored = await conversation('interview');
     expect(stored.messages.map((m: any) => m.role)).toEqual(['assistant', 'user', 'assistant']);
     // The officer of the simulation never looks the platform up, and never sees it.
