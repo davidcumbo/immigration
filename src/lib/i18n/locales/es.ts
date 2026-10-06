@@ -401,6 +401,7 @@ const es: Record<string, string> = {
   "feedLoadError": "No se pudo cargar el feed.",
   "feedBackToTop": "Volver al inicio",
   "articleLoadError": "No se pudo cargar el artículo.",
+  "directoryLoadError": "No se pudo cargar la lista.",
   "at": "a las",
   "reply": "Responder",
   "writeReply": "Escribir una respuesta...",
