@@ -37,12 +37,13 @@ let root: ReturnType<typeof createRoot>;
 /** What `play()` does for a given muted state; swapped per test. */
 let policy: (muted: boolean) => Error | null;
 
-type Props = Partial<React.ComponentProps<typeof ShortPlayer>>;
+// The Short's own props (a sponsored `clip` has its own helper below).
+type Props = Partial<Extract<React.ComponentProps<typeof ShortPlayer>, { short: ShortFeedItem }>>;
 async function render(props: Props = {}) {
   await act(async () => {
     root.render(React.createElement(ShortPlayer, {
       short, token, isActive: true, isNear: true, isNext: false, muted: true, surface: 'for_you', ...props,
-    }));
+    } as React.ComponentProps<typeof ShortPlayer>));
   });
 }
 const video = () => host.querySelector('video');
