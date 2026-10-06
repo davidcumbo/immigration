@@ -46,7 +46,7 @@ export function Overview() {
   const [metric, setMetric] = useState<ChartMetric>('spend_cents');
   const canReports = can('reports.read');
   const series = useRpc<SeriesPoint[]>('ads_account_timeseries', account && canReports ? { p_account_id: account.id, p_days: Number(range) } : null);
-  const recent = useRpc<{ items: CampaignListItem[] }>('ads_list_campaigns', account ? { p_account_id: account.id, p_limit: 6 } : null);
+  const recent = useRpc<{ items: CampaignListItem[] }>('ads_list_campaigns', account && canReports ? { p_account_id: account.id, p_limit: 6 } : null);
 
   const totals = useMemo(() => (series.data ?? []).reduce((sum, p) => ({
     spend: sum.spend + p.spend_cents, impressions: sum.impressions + p.impressions, clicks: sum.clicks + p.clicks, conversions: sum.conversions + p.conversions,
@@ -61,10 +61,11 @@ export function Overview() {
   const hasDelivery = totals.impressions > 0;
 
   const attention = [
-    counts.PENDING_PAYMENT && { key: 'pay', text: tn('overview.attention.pendingPayment', counts.PENDING_PAYMENT), to: '/billing', cta: t('overview.cta.addFunds') },
-    counts.REJECTED && { key: 'rej', text: tn('overview.attention.rejected', counts.REJECTED), to: '/campaigns?status=REJECTED', cta: t('overview.cta.reviewNotes') },
-    counts.DRAFT && { key: 'draft', text: tn('overview.attention.drafts', counts.DRAFT), to: '/campaigns?status=DRAFT', cta: t('overview.cta.continue') },
-    summary.account.high_risk && !['BUSINESS_VERIFIED', 'ENTERPRISE_VERIFIED'].includes(summary.account.verification_level) && !summary.pending_verification
+    // Only what this member's role opens (nav.ts navVisible): a link into a hidden section would bounce.
+    can('billing.read') && counts.PENDING_PAYMENT && { key: 'pay', text: tn('overview.attention.pendingPayment', counts.PENDING_PAYMENT), to: '/billing', cta: t('overview.cta.addFunds') },
+    canReports && counts.REJECTED && { key: 'rej', text: tn('overview.attention.rejected', counts.REJECTED), to: '/campaigns?status=REJECTED', cta: t('overview.cta.reviewNotes') },
+    canReports && counts.DRAFT && { key: 'draft', text: tn('overview.attention.drafts', counts.DRAFT), to: '/campaigns?status=DRAFT', cta: t('overview.cta.continue') },
+    can('account.manage') && summary.account.high_risk && !['BUSINESS_VERIFIED', 'ENTERPRISE_VERIFIED'].includes(summary.account.verification_level) && !summary.pending_verification
       && { key: 'verify', text: t('overview.attention.verify'), to: '/verification', cta: t('overview.cta.verify') },
   ].filter(Boolean) as Array<{ key: string; text: string; to: string; cta: string }>;
 
@@ -143,7 +144,7 @@ export function Overview() {
         </div>
       </div>
 
-      <Card className="mt-4" title={t('overview.recent')} flush actions={<Link to="/campaigns" className="text-sm font-semibold text-ads-accent-text hover:underline">{t('common.viewAll')}</Link>}>
+      {canReports && <Card className="mt-4" title={t('overview.recent')} flush actions={<Link to="/campaigns" className="text-sm font-semibold text-ads-accent-text hover:underline">{t('common.viewAll')}</Link>}>
         {recent.loading && !recent.data ? <Spinner /> : !recent.data?.items.length ? (
           <EmptyState title={t('campaigns.emptyTitle')} body={t('campaigns.emptyBody')}
             action={can('campaigns.write') ? <Link to="/campaigns/new" className="ads-btn-primary">{t('campaigns.create')}</Link> : undefined} />
@@ -167,7 +168,7 @@ export function Overview() {
             </table>
           </div>
         )}
-      </Card>
+      </Card>}
     </>
   );
 }
