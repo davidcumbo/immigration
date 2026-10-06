@@ -48,8 +48,15 @@ describe('RouteShell', () => {
     expect(hasStoredSession()).toBe(false);
     window.localStorage.setItem(AUTH_STORAGE_KEY, '{"access_token":"x"}');
     expect(hasStoredSession()).toBe(true);
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('SecurityError'); });
-    expect(hasStoredSession()).toBe(false);
+    // Storage blocked (Safari private mode, cookies off): reaching localStorage itself throws.
+    const own = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new Error('SecurityError'); } });
+    try {
+      expect(hasStoredSession()).toBe(false);
+    } finally {
+      if (own) Object.defineProperty(window, 'localStorage', own);
+      else delete (window as unknown as Record<string, unknown>).localStorage;
+    }
   });
 
   // The session check used to draw a pre-redesign dashboard: on a phone, six sidebar rows and two
