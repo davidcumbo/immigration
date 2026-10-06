@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { recordRecEvent } from '../lib/recommendations/signals';
 import { PageHeader } from '../components/ui/PageHeader';
+import { Skeleton } from '../components/ui/Skeleton';
 import { safeExternalHref } from '../lib/safeUrl';
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
@@ -139,6 +140,9 @@ function ChatImage({ src, onOpen }: { src: string; onOpen: () => void }) {
  * tuned without touching direct messages.
  */
 const GROUP_MESSAGE_PAGE_SIZE = 30;
+
+/** Members listed per page in the "manage members" modal; "Ver mais" asks for the next. */
+const MEMBERS_PAGE_SIZE = 50;
 
 interface GroupMessageCursor {
   createdAt: string;
@@ -428,6 +432,8 @@ export function ChatGroupPage() {
   const [showMembersModal, setShowMembersModal] = useState(false);
   const [groupMembersList, setGroupMembersList] = useState<any[]>([]);
   const [loadingMembers, setLoadingMembers] = useState(false);
+  const [loadingMoreMembers, setLoadingMoreMembers] = useState(false);
+  const [hasMoreMembers, setHasMoreMembers] = useState(false);
   const [groupCreatorId, setGroupCreatorId] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -516,38 +522,42 @@ export function ChatGroupPage() {
     }
   };
 
-  const fetchMembersList = async () => {
+  /**
+   * The members modal's list, MEMBERS_PAGE_SIZE at a time, each member with their name and
+   * avatar in the same request (group_members.user_id references profiles).
+   *
+   * It used to read every member of the group and then every one of their profiles — two
+   * unbounded reads, on a list that grows with the group. And the second one asked for
+   * `profiles.email`, a column signed-in accounts may not read: the whole request failed, its
+   * error went unchecked, and every member was listed as an anonymous "Utilizador".
+   */
+  const fetchMembersList = async (from = 0) => {
     if (!id) return;
-    setLoadingMembers(true);
+    if (from === 0) setLoadingMembers(true);
+    else setLoadingMoreMembers(true);
     try {
-      const { data: rawMembers, error } = await supabase
+      const { data, error } = await supabase
         .from('group_members')
-        .select('*')
-        .eq('group_id', id);
+        .select('id, user_id, role, joined_at, profile:profiles!group_members_user_id_fkey(full_name, avatar_url)')
+        .eq('group_id', id)
+        .order('joined_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, from + MEMBERS_PAGE_SIZE - 1);
 
       if (error) throw error;
-
-      if (rawMembers && rawMembers.length > 0) {
-        const userIds = rawMembers.map(m => m.user_id);
-        const { data: profilesData } = await supabase
-          .from('profiles')
-          .select('id, full_name, avatar_url, country, email')
-          .in('id', userIds);
-
-        const profileMap = new Map(profilesData?.map(p => [p.id, p]) || []);
-        const formatted = rawMembers.map(m => ({
-          ...m,
-          profile: profileMap.get(m.user_id) || { full_name: t('userSingular') }
-        }));
-        setGroupMembersList(formatted);
-      } else {
-        setGroupMembersList([]);
-      }
+      const page = data || [];
+      setGroupMembersList((current) => {
+        if (from === 0) return page;
+        const listed = new Set(current.map((member) => member.id));
+        return [...current, ...page.filter((member) => !listed.has(member.id))];
+      });
+      setHasMoreMembers(page.length === MEMBERS_PAGE_SIZE);
     } catch (err) {
       console.error('Error fetching members list:', err);
       addToast(t('toastErrLoadMembers'), 'error');
     } finally {
       setLoadingMembers(false);
+      setLoadingMoreMembers(false);
     }
   };
 
@@ -2120,7 +2130,7 @@ export function ChatGroupPage() {
                                       <button
                                         onClick={() => {
                                           setShowChatHeaderMenu(false);
-                                          fetchMembersList();
+                                          void fetchMembersList(0);
                                           setShowMembersModal(true);
                                         }}
                                         className="w-full px-4 py-2.5 text-left text-xs font-bold hover:bg-surface-2 flex items-center gap-2.5 text-foreground transition-colors"
@@ -3296,9 +3306,20 @@ export function ChatGroupPage() {
 
               <div className="flex-1 overflow-y-auto space-y-3 pr-1 custom-scrollbar">
                 {loadingMembers ? (
-                  <div className="flex items-center justify-center py-12 text-muted-foreground gap-2">
-                    <Loader2 size={20} className="animate-spin text-accent" />
-                    <span className="text-xs">{t('loadingMembers')}</span>
+                  // Rows in the member row's own shape: avatar, name, "member since", button.
+                  <div className="space-y-3" aria-busy="true" aria-label={t('loadingMembers')}>
+                    {Array.from({ length: 4 }, (_, index) => (
+                      <div key={index} className="flex items-center justify-between gap-3 p-3 bg-surface-2 rounded-xl border border-border">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <Skeleton className="w-9 h-9 shrink-0 rounded-full" />
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <Skeleton className="h-3 w-32" />
+                            <Skeleton className="h-3.5 w-40" />
+                          </div>
+                        </div>
+                        <Skeleton className="h-8 w-20 rounded-lg" />
+                      </div>
+                    ))}
                   </div>
                 ) : groupMembersList.length === 0 ? (
                   <div className="text-center py-12 text-muted-foreground text-xs font-medium">
@@ -3342,7 +3363,7 @@ export function ChatGroupPage() {
                               )}
                             </div>
                             <div className="text-sm text-muted-foreground truncate">
-                              {profile.email || `Membro desde ${new Date(member.joined_at || Date.now()).toLocaleDateString()}`}
+                              {`Membro desde ${new Date(member.joined_at || Date.now()).toLocaleDateString()}`}
                             </div>
                           </div>
                         </div>
@@ -3360,6 +3381,19 @@ export function ChatGroupPage() {
                       </div>
                     );
                   })
+                )}
+                {/* The next page starts after the members listed now — so a member removed
+                    from this list moves the offset with it, and nobody is skipped. */}
+                {!loadingMembers && hasMoreMembers && (
+                  <button
+                    type="button"
+                    onClick={() => void fetchMembersList(groupMembersList.length)}
+                    disabled={loadingMoreMembers}
+                    className="ui-pill ui-pill--keep-label w-full"
+                  >
+                    {loadingMoreMembers && <Loader2 size={14} className="animate-spin shrink-0" />}
+                    {t('seeMore') || 'Ver mais'}
+                  </button>
                 )}
               </div>
             </motion.div>
