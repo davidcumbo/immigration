@@ -391,6 +391,20 @@ export function SkeletonBar({ className, style }: { className?: string; style?: 
 /** A bar standing in for one line of text, inside the element that would hold that text. */
 export const textBar = (width: string) => <SkeletonBar className={cn("inline-block h-[0.7em] align-middle", width)} />;
 
+/**
+ * A profile's posts while they load, in the grid both profiles draw them in (ProfilePage's
+ * renderProfilePostGrid, BusinessPage's posts tab): three columns of square tiles, 2px apart.
+ */
+export function PostGridSkeleton() {
+  return (
+    <div className="grid grid-cols-3 gap-[2px] bg-background sm:gap-1">
+      {Array.from({ length: 9 }, (_, index) => (
+        <SkeletonBar key={index} className="aspect-square rounded-none" />
+      ))}
+    </div>
+  );
+}
+
 /** The Journey tabs' widths in Portuguese (Início … Mais), so the row slides and wraps like the real one. */
 const JOURNEY_TAB_WIDTHS = [86, 141, 133, 180, 226, 108, 121, 81];
 

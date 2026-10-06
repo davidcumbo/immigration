@@ -22,6 +22,7 @@ import {
   setPathState,
 } from '../lib/paths/pathsClient';
 import { setPathSignalsDisabled } from '../lib/paths/signals';
+import { fetchShortHub, type ShortHub } from '../lib/paths/shortHub';
 import {
   DEFAULT_PATHS_CONFIG,
   type ContextualPath,
@@ -151,6 +152,45 @@ export function useContextualPathForShort(
   });
 
   return { contextual: data ?? { found: false }, isLoading };
+}
+
+/**
+ * The Paths hub of one Short (src/lib/paths/shortHub.ts).
+ *
+ * `enabled` is the load gate and the caller owns it: ShortCard turns it on only when the
+ * panel is being opened, never because a card scrolled into view. Once loaded, a Short's hub
+ * stays fresh for 30 minutes and in memory for an hour — swiping back to a Short already
+ * opened, or reopening its panel, costs no request at all.
+ */
+const SHORT_HUB_STALE_MS = 30 * 60 * 1000;
+const SHORT_HUB_GC_MS = 60 * 60 * 1000;
+
+export function useShortHub(
+  shortId: string | null | undefined,
+  options: { enabled: boolean },
+): { hub: ShortHub | undefined; isLoading: boolean; isError: boolean; retry: () => void } {
+  const { session } = useAuth();
+  const config = usePathsConfig();
+  const token = session?.access_token;
+
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: queryKeys.paths.shortHub(session?.user.id, shortId ?? ''),
+    enabled: Boolean(token) && Boolean(shortId) && config.paths_enabled && options.enabled,
+    staleTime: SHORT_HUB_STALE_MS,
+    gcTime: SHORT_HUB_GC_MS,
+    refetchOnMount: false,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
+    retry: 1,
+    queryFn: async () => {
+      const hub = await fetchShortHub(shortId as string, token as string);
+      // Thrown, not returned: a failure must not be cached for 30 minutes as "nothing here".
+      if (!hub) throw new Error('short_hub_unavailable');
+      return hub;
+    },
+  });
+
+  return { hub: data, isLoading: options.enabled && isLoading, isError, retry: () => void refetch() };
 }
 
 /** One Path's stages, with content resolved fresh for this viewer. */

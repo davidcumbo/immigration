@@ -318,6 +318,8 @@ export const queryKeys = {
     // post row satisfy a short query and vice versa. Two keys, no risk.
     contextualShort: (viewerId: ViewerId, shortId: string) =>
       viewerScoped(['paths', 'contextual-short', shortId], viewerId),
+    shortHub: (viewerId: ViewerId, shortId: string) =>
+      viewerScoped(['paths', 'short-hub', shortId], viewerId),
     detail: (viewerId: ViewerId, slug: string) =>
       viewerScoped(['paths', 'detail', slug], viewerId),
     adminOverview: (viewerId: ViewerId, days: number) =>

@@ -15,6 +15,7 @@ import {
   StaticRouteShell,
 } from './Skeleton';
 import { ProfilePageSkeleton } from '../ProfilePageSkeleton';
+import { readSource } from '../../test/readSource';
 
 const structuralShells = [
   PostSkeleton,
@@ -55,6 +56,21 @@ describe('static card shell architecture', () => {
     expect(bar.match(/<button /g)).toHaveLength(tabs);
     expect(bar.match(/disabled=""/g)).toHaveLength(tabs);
     expect(markup).not.toMatch(/Seguir|Mensagem|Publicações/);
+    // Under the tabs, the posts as the page draws them: a 3-column grid of square tiles, not feed cards.
+    expect(markup).toContain('grid grid-cols-3 gap-[2px]');
+    expect(markup.match(/aspect-square/g)).toHaveLength(9);
+    expect(markup).not.toContain('post-card');
+  });
+
+  // Both profiles draw their posts as square tiles; while they load, the same grid stands in for them
+  // (the member's page used to show two feed cards, the specialist's its own copy of the grid).
+  it('loads both profiles’ posts in the grid they are drawn in', () => {
+    const member = readSource('src/pages/ProfilePage.tsx');
+    const specialist = readSource('src/components/BusinessPage.tsx');
+    expect(member.match(/loading(Posts|Reposts) \? \(\s*<PostGridSkeleton \/>/g)).toHaveLength(2);
+    expect(specialist).toMatch(/loadingPosts \? \(\s*<PostGridSkeleton \/>/);
+    expect(member).not.toContain('<PostSkeleton');
+    expect(specialist).not.toContain('<PostSkeleton');
   });
 
   // A neutral page: no control or label a page might not have (it used to show "Opções" and posts).

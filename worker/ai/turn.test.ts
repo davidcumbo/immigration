@@ -14,7 +14,8 @@ import {
 } from './turn';
 import { AI_SERVER_SAFETY_RULES } from './safety';
 import { getDiscoveryOpening } from '../../src/lib/panfiloDiscovery';
-import { buildInterviewSystemPrompt, getInterviewOpening } from '../../src/lib/panfiloInterview';
+import { buildInterviewSystemPrompt, getInterviewOpening, type InterviewMode, type InterviewRole } from '../../src/lib/panfiloInterview';
+import { EMPTY_PLATFORM_FINDING, type PlatformFinding } from '../../src/lib/panfiloPlatform';
 import type { DiscoveryState, LegacyMessage } from './journeyContext';
 
 const OWNER = '11111111-1111-4111-8111-111111111111';
@@ -97,7 +98,7 @@ function harness(opts: { legacy?: LegacyMessage[] | null; text?: Partial<TextMod
   const discovery: DiscoveryPlanDeps = {
     ...text,
     loadState: vi.fn(async () => STATE),
-    loadCatalog: vi.fn(async () => ({ groups: [], specialists: [], scholarships: [], jobs: [] })),
+    findPlatform: vi.fn(async () => EMPTY_PLATFORM_FINDING),
     loadLegacy: vi.fn(async () => legacy),
     logBrainUsage: vi.fn(async () => {}),
     waitUntil,
@@ -153,7 +154,7 @@ describe('runAssistantTurn + discoveryPlan — a full turn', () => {
     expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 4096 }));
     expect((turn.usage.begin as any).mock.calls[0][0].estimatedInputTokens).toBeGreaterThan(100);
     expect(turn.usage.settle).toHaveBeenCalledWith({
-      reservationId: RESERVATION, inputTokens: 1200, outputTokens: 300, modelId: GLM, tokensEstimated: false, promptVersion: 'discovery@3',
+      reservationId: RESERVATION, inputTokens: 1200, outputTokens: 300, modelId: GLM, tokensEstimated: false, promptVersion: 'discovery@4',
     });
     expect(turn.usage.release).not.toHaveBeenCalled();
 
@@ -182,7 +183,7 @@ describe('runAssistantTurn + discoveryPlan — a full turn', () => {
     ]);
     expect(stored.messages[1].id).toBe(start.userMessageId);
     expect(stored.messages[2].id).toBe(start.assistantMessageId);
-    expect(stored.messages[2]).toMatchObject({ model: GLM, promptVersion: 'discovery@3' });
+    expect(stored.messages[2]).toMatchObject({ model: GLM, promptVersion: 'discovery@4' });
     // The answer arrived complete and clean, so the page keeps what it painted.
     expect(events[4].text).toBeUndefined();
   });
@@ -199,7 +200,7 @@ describe('runAssistantTurn + discoveryPlan — a full turn', () => {
     await settle();
     const [system, ...messages] = modelCalls[0].conversation;
     expect(system.content).toContain('Verificação inicial concluída: sim.');
-    expect(discovery.loadCatalog).toHaveBeenCalledTimes(1);
+    expect(discovery.findPlatform).toHaveBeenCalledTimes(1);
     // The model itself still gets the newest messages only.
     expect(messages).toHaveLength(201);
     expect(messages[0].content).toBe('conversa 28');
@@ -216,19 +217,57 @@ describe('runAssistantTurn + discoveryPlan — a full turn', () => {
     ]);
   });
 
-  it('loads the platform catalog only once Panfilo can recommend from it', async () => {
-    const early = harness();
-    await readEvents(await early.runDiscovery());
-    expect(early.discovery.loadCatalog).not.toHaveBeenCalled();
+  it('looks the platform up from the user’s own words, from the first message on — never from the profile', async () => {
+    const JOB = '/jobs/2b7c3e3a-1d2f-4c5b-9a8e-7f6d5c4b3a21';
+    const finding: PlatformFinding = { needs: ['jobs'], items: [{ kind: 'job', title: 'Pedreiro (M/F)', link: JOB, facts: ['Paris, França'] }] };
+    const { discovery, settle, modelCalls, runDiscovery } = harness({ discovery: { findPlatform: vi.fn(async () => finding) } });
+    await readEvents(await runDiscovery('Quero trabalhar em Paris'));
+    await settle();
+    // Only what the user wrote — before the opening check, with a profile that says Portugal.
+    expect(discovery.findPlatform).toHaveBeenCalledWith(['Quero trabalhar em Paris']);
+    const system = modelCalls[0].conversation[0].content;
+    expect(system).toContain('COMO RECOMENDAR A HIMMIH');
+    expect(system).toContain(`- Vaga: [Pedreiro (M/F)](${JOB}) — Paris, França`);
+  });
 
-    const late = harness({
-      legacy: [
-        { role: 'assistant', content: 'Percebes? [YESNO_CHECK][/YESNO_CHECK]', createdAt: null },
-        { role: 'user', content: 'Sim', createdAt: null },
-      ],
+  it('answers without the platform when the lookup fails, rather than failing the turn', async () => {
+    const { settle, modelCalls, runDiscovery } = harness({ discovery: { findPlatform: vi.fn(async () => { throw new Error('down'); }) } });
+    const events = await readEvents(await runDiscovery('Tem empregos?'));
+    await settle();
+    expect(events.at(-1).type).toBe('done');
+    expect(modelCalls[0].conversation[0].content).not.toContain('ENCONTRADO NA HIMMIH PARA');
+  });
+
+  it('keeps only links that exist: an invented item becomes its words, sections and given items stay', async () => {
+    const GIVEN = '/jobs/2b7c3e3a-1d2f-4c5b-9a8e-7f6d5c4b3a21';
+    const INVENTED = '/jobs/99999999-9999-4999-8999-999999999999';
+    const answer = `Vê [Pedreiro](${GIVEN}), [Soldador](${INVENTED}) e a secção [Empregos](/jobs). Fonte: [AIMA](https://aima.gov.pt).`;
+    const { settle, conversation, runDiscovery } = harness({
+      discovery: { findPlatform: vi.fn(async () => ({ needs: ['jobs'], items: [{ kind: 'job', title: 'Pedreiro', link: GIVEN, facts: [] }] }) as PlatformFinding) },
+      text: { callModel: vi.fn(async () => ({ upstream: sseUpstream([delta(answer), { choices: [], usage: { prompt_tokens: 10, completion_tokens: 5 } }]), stage: 'primary:journey', modelId: GLM })) },
     });
-    await readEvents(await late.runDiscovery());
-    expect(late.discovery.loadCatalog).toHaveBeenCalledTimes(1);
+    const events = await readEvents(await runDiscovery('Quero trabalhar em Paris'));
+    await settle();
+    const kept = `Vê [Pedreiro](${GIVEN}), Soldador e a secção [Empregos](/jobs). Fonte: [AIMA](https://aima.gov.pt).`;
+    // The page replaces what it painted with the checked text; the stored answer is the checked one.
+    expect(events.at(-1)).toMatchObject({ type: 'done', text: kept });
+    expect((await conversation()).messages.at(-1).content).toBe(kept);
+  });
+
+  it('keeps an item an earlier answer already linked, even when this turn found nothing', async () => {
+    const EARLIER = '/accommodations/5a6b7c8d-1e2f-4a3b-8c9d-0e1f2a3b4c5d';
+    const answer = `Sim, é o [Apartamento T2](${EARLIER}) de que falámos.`;
+    const { settle, conversation, runDiscovery } = harness({
+      legacy: [
+        { role: 'assistant', content: 'Olá!', createdAt: null },
+        { role: 'user', content: 'Procuro alojamento em Chaves', createdAt: null },
+        { role: 'assistant', content: `Há o [Apartamento T2](${EARLIER}).`, createdAt: null },
+      ],
+      text: { callModel: vi.fn(async () => ({ upstream: sseUpstream([delta(answer), { choices: [], usage: { prompt_tokens: 10, completion_tokens: 5 } }]), stage: 'primary:journey', modelId: GLM })) },
+    });
+    await readEvents(await runDiscovery('Esse ainda está livre?'));
+    await settle();
+    expect((await conversation()).messages.at(-1).content).toBe(answer);
   });
 });
 
@@ -466,9 +505,10 @@ describe('interviewPlan — the interview simulation', () => {
         visionBodies.push(body);
         return { ok: true, status: 200, text: 'Obrigado. O passaporte é válido. Quanto tempo pretende ficar?', usage: { inputTokens: 2500, outputTokens: 60 } };
       }),
+      findPlatform: vi.fn(async () => EMPTY_PLATFORM_FINDING),
       ...input.deps,
     };
-    const run = (message: string, role = 'embassy_agent' as const, mode = 'interview' as const) =>
+    const run = (message: string, role: InterviewRole = 'embassy_agent', mode: InterviewMode = 'interview') =>
       runAssistantTurn(message, interviewPlan({ language: 'pt', now: NOW, role, mode, documentId: input.documentId ?? null }, deps), h.turn);
     return { ...h, deps, run, visionBodies };
   }
@@ -486,9 +526,24 @@ describe('interviewPlan — the interview simulation', () => {
     expect(deps.logBrainUsage).toHaveBeenCalledWith(BRAIN);
     expect(modelCalls[0].temperature).toBe(0.5);
     expect(modelCalls[0].conversation[1]).toEqual({ role: 'assistant', content: getInterviewOpening('embassy_agent', 'interview', 'pt') });
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ promptVersion: 'interview@3' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ promptVersion: 'interview@4' }));
     const stored = await conversation('interview');
     expect(stored.messages.map((m: any) => m.role)).toEqual(['assistant', 'user', 'assistant']);
+    // The officer of the simulation never looks the platform up, and never sees it.
+    expect(deps.findPlatform).not.toHaveBeenCalled();
+    expect(system.content).not.toContain('COMO RECOMENDAR A HIMMIH');
+  });
+
+  it('knows the platform in the questions mode, from the candidate’s own words', async () => {
+    const LAWYER = '/specialists/3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f';
+    const finding: PlatformFinding = { needs: ['specialists'], items: [{ kind: 'specialist', title: 'Advogado de Emigração', link: LAWYER, facts: ['lawyer'] }] };
+    const { run, settle, modelCalls, deps } = interviewHarness({ deps: { findPlatform: vi.fn(async () => finding) } });
+    await readEvents(await run('Preciso de um advogado para o visto?', 'embassy_agent', 'doubts'));
+    await settle();
+    expect(deps.findPlatform).toHaveBeenCalledWith(['Preciso de um advogado para o visto?']);
+    const [system] = modelCalls[0].conversation;
+    expect(system.content).toBe(`${AI_SERVER_SAFETY_RULES}\n\n${buildInterviewSystemPrompt('doubts', 'embassy_agent', 'pt', PROFILE, BRAIN, NOW, finding)}`);
+    expect(system.content).toContain(`- Especialista: [Advogado de Emigração](${LAWYER}) — lawyer`);
   });
 
   it('stops before any money when the brain cannot be read, rather than answer without it', async () => {

@@ -1,4 +1,4 @@
-import { PostSkeleton, SkeletonBar, textBar } from './ui/Skeleton';
+import { PostGridSkeleton, SkeletonBar, textBar } from './ui/Skeleton';
 import './contactProfile.css';
 
 /** What differs between the two profiles while they load; everything else is the same page. */
@@ -16,7 +16,7 @@ const VARIANTS = {
  * A profile page while its data loads: the member's (ProfilePage) and the specialist's
  * (BusinessPage) alike, as the pages themselves are. Drawn with ContactProfileHeader's own pieces
  * and contactProfile.css — the toolbar with its metrics, the avatar dropped 96px, the name, the
- * action pills, the 48px tab bar, the post list under it — so every size is the page's and nothing
+ * action pills, the 48px tab bar, the grid of post tiles under it — so every size is the page's and nothing
  * moves when the profile lands. The shell before it predated the cartaz layout: a short banner, an
  * avatar on the left and "Seguir"/"Mensagem" buttons the page no longer has.
  */
@@ -76,8 +76,7 @@ export function ProfilePageSkeleton({ variant }: { variant: keyof typeof VARIANT
             </nav>
             <div className="mt-6">
               <div className="space-y-6">
-                <PostSkeleton />
-                <PostSkeleton />
+                <PostGridSkeleton />
               </div>
             </div>
           </main>

@@ -1,6 +1,5 @@
 import {
   DISCOVERY_UPDATABLE_FIELDS,
-  type DiscoveryCatalog,
   type DiscoveryDocument,
 } from "../../src/lib/panfiloDiscovery";
 import type { BrainFeature, BrainInstruction } from "../../src/lib/panfiloBrain";
@@ -95,36 +94,6 @@ export async function loadDiscoveryState(token: string, userId: string, env: Sup
       profile: rows(profileRes.data)[0] ?? null,
       documents: rows(documentsRes.data).map(toDiscoveryDocument),
       brain: toBrain(brainRes.data),
-    };
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The platform catalog Panfilo may link to, with the page's filters and order, limited to
- * what the prompt uses. A failed part becomes an empty list, as on the page.
- */
-export async function loadDiscoveryCatalog(token: string, env: SupabaseRpcEnv): Promise<DiscoveryCatalog | null> {
-  try {
-    const [groupsRes, specialistsRes, scholarshipsRes, jobsRes] = await Promise.all([
-      callUserSelect(`community_groups?select=id,name,category&order=members_count.desc.nullslast&limit=8`, token, env),
-      callUserSelect(`business_profiles?select=id,business_name,categories&status=eq.active&limit=6`, token, env),
-      callUserSelect(`scholarships?select=id,title,country&limit=4`, token, env),
-      // HIMMIH Talent's open jobs (the legacy jobs table is retired): { enabled, jobs: [...] }.
-      callUserRpc("talent_list_open_jobs", { p_limit: 6 }, token, env),
-    ]);
-    const text = (value: unknown) => (typeof value === "string" ? value : null);
-    const talentJobs = jobsRes.ok && jobsRes.data && typeof jobsRes.data === "object" ? (jobsRes.data as { jobs?: unknown }).jobs : null;
-    return {
-      groups: (groupsRes.ok ? rows(groupsRes.data) : []).map((g) => ({ id: String(g.id), name: String(g.name ?? ""), category: text(g.category) })),
-      specialists: (specialistsRes.ok ? rows(specialistsRes.data) : []).map((b) => ({
-        id: String(b.id),
-        name: String(b.business_name ?? ""),
-        categories: Array.isArray(b.categories) ? b.categories.map(String) : null,
-      })),
-      scholarships: (scholarshipsRes.ok ? rows(scholarshipsRes.data) : []).map((s) => ({ id: String(s.id), title: String(s.title ?? ""), country: text(s.country) })),
-      jobs: rows(talentJobs).map((j) => ({ id: String(j.id), title: String(j.title ?? ""), country: text(j.country_code) })),
     };
   } catch {
     return null;

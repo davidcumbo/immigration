@@ -161,11 +161,11 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
       {/* Left: Logo — visible on mobile only for Home; on internal routes it's
           desktop-only (mobile shows the back+title header below instead) */}
       <div className={cn("items-center gap-2", isHome ? "flex" : "hidden md:flex")}>
-        <Link to="/" className="flex items-center gap-3 pr-2">
+        <Link to="/" className="flex items-center gap-3 pr-2" aria-label={isHome ? (t('home') || 'Início') : undefined}>
           <img src={himmihIcon} alt="" className="h-7 w-auto shrink-0 object-contain" />
-          {/* Visible at every width on Home (mobile included, at the owner's request);
-              other routes keep it icon-only until `lg`, unchanged. */}
-          <span className={cn("font-bold text-foreground text-base", isHome ? "block" : "hidden lg:block")}>HIMMIH</span>
+          {/* On Home the name sits in the bar's right corner instead (the owner's call,
+              2026-10-06); other routes keep it beside the icon from `lg`, unchanged. */}
+          {!isHome && <span className="hidden lg:block font-bold text-foreground text-base">HIMMIH</span>}
         </Link>
       </div>
 
@@ -327,6 +327,9 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
             </Link>
           )}
         </div>
+        {/* Home's name, in the right-hand corner of the bar at every width (the owner's
+            call, 2026-10-06). The icon on the left is still the link home. */}
+        {isHome && <span className="font-bold text-foreground text-base">HIMMIH</span>}
       </div>
 
     </nav>

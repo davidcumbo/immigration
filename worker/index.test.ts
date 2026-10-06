@@ -1026,7 +1026,7 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
     const JOURNEY_MODEL = '@cf/zai-org/glm-5.3-flash';
 
     /** The real AiAssistant behind the namespace; Supabase and Workers AI faked at the HTTP level. */
-    async function realObjectEnv(opts: { legacy?: unknown[]; mode?: string; brain?: unknown[]; journeyModelDown?: boolean } = {}) {
+    async function realObjectEnv(opts: { legacy?: unknown[]; mode?: string; brain?: unknown[]; journeyModelDown?: boolean; jobs?: Array<Record<string, unknown>> } = {}) {
       const { AiAssistant } = await import('./ai/assistant');
       const { sqliteState } = await import('./ai/testSupport');
       const object = new AiAssistant(sqliteState());
@@ -1037,12 +1037,24 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
         if (url.includes('/auth/v1/user')) return Response.json({ id: USER });
-        const rpcName = url.match(/\/rest\/v1\/rpc\/([a-z_]+)/)?.[1];
+        const rpcName = url.match(/\/rest\/v1\/rpc\/([a-z0-9_]+)/)?.[1];
         if (rpcName) {
           rpc.push({ fn: rpcName, body: init?.body ? JSON.parse(String(init.body)) : {} });
           if (rpcName === 'ai_begin_turn') return Response.json({ success: true, reservation_id: RESERVATION, held_units: 2, source: 'plan', limit_hit: null, status: { state: 'held' } });
           if (rpcName === 'ai_settle_turn') return Response.json({ success: true, settled_units: 1, returned_units: 1, already_settled: false, usage: { state: 'settled' } });
           if (rpcName === 'log_ai_instruction_usage') return Response.json(1);
+          // HIMMIH Talent's open jobs, and the platform search's hydration of what was picked.
+          if (opts.jobs && rpcName === 'talent_list_open_jobs') {
+            const country = JSON.parse(String(init?.body)).p_country;
+            return Response.json({ enabled: true, jobs: opts.jobs.filter((job) => !country || job.country_code === country) });
+          }
+          if (opts.jobs && rpcName === 'search_hydrate_v1') {
+            const candidates = JSON.parse(String(init?.body)).p_candidates as Array<{ t: string; id: string }>;
+            return Response.json(candidates.flatMap((candidate) => {
+              const job = opts.jobs!.find((row) => row.id === candidate.id);
+              return job ? [{ type: 'job', id: job.id, title: job.title, link: `/jobs/${job.id}`, location: `${job.city}, ${job.country_code}`, category: null, meta: {} }] : [];
+            }));
+          }
           throw new Error(`Unexpected RPC: ${rpcName}`);
         }
         if (url.includes('/rest/v1/')) {
@@ -1143,7 +1155,7 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       expect(rpc[0].body).toMatchObject({ p_feature: 'glm_chat', p_model_id: JOURNEY_MODEL, p_max_output_tokens: 4096 });
       expect(rpc[1].body).toEqual({ p_instruction_ids: [BRAIN_ID], p_feature: 'discovery_chat' });
       expect(rpc[2].body).toMatchObject({
-        p_reservation_id: RESERVATION, p_input_tokens: 800, p_output_tokens: 100, p_model_id: JOURNEY_MODEL, p_tokens_estimated: false, p_prompt_version: 'discovery@3',
+        p_reservation_id: RESERVATION, p_input_tokens: 800, p_output_tokens: 100, p_model_id: JOURNEY_MODEL, p_tokens_estimated: false, p_prompt_version: 'discovery@4',
       });
 
       // Stored in the user's object: the opening, the question, the answer.
@@ -1153,6 +1165,40 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
         ['user', question],
         ['assistant', 'Olá Ana'],
       ]);
+    });
+
+    it('puts the jobs the user asked about in the prompt, from what they said — the owner’s case', async () => {
+      // Production on 2026-10-05: 9 open jobs, 5 in Paris and 4 in Cabinda. A welder asked
+      // "Aqui na plataforma tem empregos?", then "Quero trabalhar em Paris", and got no job at all.
+      const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+      const paris = ['Engenheiro Civil (M/F)', 'Aplicador de Capoto / ETICS (M/F)', 'Servente de Obra (M/F)', 'Pintor de Construção Civil (M/F)', 'Pedreiro (M/F)'];
+      const cabinda = ['Consultor Imobiliário (M/F)', 'Gestor de Propriedades (M/F)', 'Assistente Administrativo e de Atendimento (M/F)', 'Técnico de Marketing Digital Imobiliário (M/F)'];
+      const jobs = [
+        ...cabinda.map((title, i) => ({ id: id(i + 1), title, city: 'Cabinda', country_code: 'AO', organization: { name: 'Imobiliária Kabinda', verified: true } })),
+        ...paris.map((title, i) => ({ id: id(i + 10), title, city: 'Paris', country_code: 'FR', organization: { name: 'Obras Paris', verified: true }, accepts_foreign_candidates: true })),
+      ];
+      const { env, modelBodies } = await realObjectEnv({ jobs });
+      const turn = async (message: string) => {
+        const background: Promise<unknown>[] = [];
+        const response = await worker.fetch(post('/api/ai/turn', { assistant: 'discovery', message, language: 'pt' }), env, {
+          waitUntil: (promise: Promise<unknown>) => { background.push(promise); },
+        } as any);
+        await response.text();
+        await Promise.all(background);
+      };
+
+      await turn('Aqui na plataforma tem empregos?');
+      await turn('Quero trabalhar em Paris');
+
+      // "Tem empregos?": open jobs wherever they are, before any opening check or profile field.
+      const first = modelBodies[0].messages[0].content as string;
+      expect(first).toContain('ENCONTRADO NA HIMMIH PARA O QUE O UTILIZADOR DISSE');
+      expect(first.match(/- Vaga: \[/g)).toHaveLength(5);
+      // "Quero trabalhar em Paris": the five in Paris and nothing else — the profile says Portugal.
+      const second = modelBodies[1].messages[0].content as string;
+      for (const title of paris) expect(second).toContain(`[${title}](/jobs/`);
+      for (const title of cabinda) expect(second).not.toContain(title);
+      expect(second).toContain('Paris, França · Obras Paris (verificada) · aceita candidatos estrangeiros');
     });
 
     it('falls back to GLM-4.7 with its thinking switched off when the journey model is down, and bills that model', async () => {

@@ -137,6 +137,14 @@ export const cacheKeys = {
   shortPlayback: (shortId: string): string => key('short', 'playback', shortId),
   storyPlayback: (storyId: string): string => key('story', 'playback', storyId),
 
+  /**
+   * The Paths hub of one Short (worker/cache/shortHub.ts): its context + semantic neighbours,
+   * and the ranked sections. Keyed by the Short only — both RPCs answer only for a public
+   * Short and read nothing about the caller; blocking is applied after the cache answers.
+   */
+  shortHubContext: (shortId: string): string => key('short', 'hub-context', shortId),
+  shortHub: (shortId: string): string => key('short', 'hub', shortId),
+
   /** Anti-stampede lock companion for any key. Never holds a value, only presence. */
   lock: (forKey: string): string => `${forKey}:lock`,
 } as const;

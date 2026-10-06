@@ -4,6 +4,7 @@ import path from 'path';
 import {defineConfig, loadEnv} from 'vite';
 import {visualizer} from 'rollup-plugin-visualizer';
 import { surfacePreload } from './vite/surfacePreload';
+import { missingFileNotFound } from './vite/missingFileNotFound';
 
 /**
  * Folds a fixed salt into every chunk's content hash, so bumping it renames every chunk.
@@ -40,6 +41,8 @@ export default defineConfig(({mode}) => {
       // One index.html serves HIMMIH and HIMMIH Ads; preload only the current host's surface.
       surfacePreload(),
       chunkNameSalt(CHUNK_NAME_SALT),
+      // A miss under a year-cached folder is a 404 with no-store, never the app (see the file).
+      missingFileNotFound(),
       // Opt-in bundle treemap for ad-hoc audits (`ANALYZE=true npm run build:web`). Writes a
       // local, gitignored HTML report — never runs in a normal or CI build, and the report is
       // module names/sizes only, nothing from the app's runtime data.

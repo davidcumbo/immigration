@@ -10,7 +10,7 @@ import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { openMessages } from '../lib/desktopMessages';
 import { businessCache } from '../lib/businessCache';
-import { Skeleton, PostSkeleton } from '../components/ui/Skeleton';
+import { Skeleton, PostGridSkeleton } from '../components/ui/Skeleton';
 import { ProfilePageSkeleton } from '../components/ProfilePageSkeleton';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -1456,10 +1456,7 @@ export function ProfilePage() {
                 {activeTab === 'posts' && (
                   <div className="space-y-6">
                     {loadingPosts ? (
-                      <div className="space-y-6">
-                        <PostSkeleton />
-                        <PostSkeleton />
-                      </div>
+                      <PostGridSkeleton />
                     ) : userPosts && userPosts.length > 0 ? (
                       renderProfilePostGrid(userPosts)
                     ) : (
@@ -1485,10 +1482,7 @@ export function ProfilePage() {
                 {activeTab === 'reposts' && (
                   <div className="space-y-6">
                     {loadingReposts ? (
-                      <div className="space-y-6">
-                        <PostSkeleton />
-                        <PostSkeleton />
-                      </div>
+                      <PostGridSkeleton />
                     ) : userReposts && userReposts.length > 0 ? (
                       renderProfilePostGrid(userReposts)
                     ) : (

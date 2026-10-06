@@ -1,5 +1,5 @@
-import { useLayoutEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLayoutEffect, useRef } from 'react';
+import { NavigationType, useLocation, useNavigationType } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext';
 import { getRouteScroll, setRouteScroll } from '../lib/routeState';
 
@@ -17,41 +17,79 @@ export function isScrollManagedRoute(pathname: string): boolean {
     || /^\/blog\/[^/]+$/.test(pathname);
 }
 
+type ScrollPoint = { x: number; y: number };
+const TOP: ScrollPoint = { x: 0, y: 0 };
+
 /**
- * Restores list/profile scroll from a bounded memory cache. Cached content is
- * available synchronously, but the short retry window also covers a lazy chunk
- * committing one frame after the route shell.
+ * Where a navigation leaves the window — or null, to leave it where it is.
+ *
+ * A page that is opened starts at its top, whatever page came before it (the owner, 2026-10-06:
+ * pages must always open at the top). Only going back or forward to a list or a profile returns the
+ * visitor to where they were in it. A new query on the same page is view state — the conversation
+ * picked in Messages, a Hub section, a story in Turismo — so the page keeps its place, except a list,
+ * whose new results start at the top.
+ *
+ * It used to act on list and profile routes only, and restore their saved position on every visit:
+ * every other page opened at the scroll offset of the page before it, and a profile opened again
+ * from a link came back halfway down.
+ */
+export function routeScrollTarget({ managed, pageChanged, navigationType, saved }: {
+  managed: boolean;
+  pageChanged: boolean;
+  navigationType: NavigationType;
+  saved: ScrollPoint | null;
+}): ScrollPoint | null {
+  if (navigationType === NavigationType.Pop) {
+    if (managed) return saved ?? TOP;
+    return pageChanged ? TOP : null;
+  }
+  return pageChanged || managed ? TOP : null;
+}
+
+/**
+ * Applies routeScrollTarget on every navigation, before the page paints, and remembers where a list
+ * or a profile was left (a bounded memory cache). A saved position deeper than the page can scroll
+ * yet is retried for a few frames: cached content and a lazy chunk commit just after the route shell.
  */
 export function RouteScrollRestoration() {
   const location = useLocation();
+  const navigationType = useNavigationType();
   const { user } = useAuth();
   const owner = user?.id;
   const routeKey = location.pathname + location.search;
+  const shownPath = useRef<string | null>(null);
 
   useLayoutEffect(() => {
-    if (!isScrollManagedRoute(location.pathname)) return;
+    const managed = isScrollManagedRoute(location.pathname);
+    const pageChanged = shownPath.current !== location.pathname;
+    shownPath.current = location.pathname;
 
     const previousMode = window.history.scrollRestoration;
     window.history.scrollRestoration = 'manual';
-    const saved = getRouteScroll(owner, routeKey);
-    const target = saved || { x: 0, y: 0 };
+    const target = routeScrollTarget({
+      managed,
+      pageChanged,
+      navigationType,
+      saved: managed ? getRouteScroll(owner, routeKey) : null,
+    });
     let frame = 0;
     let requestId = 0;
 
     const restore = () => {
+      if (!target) return;
       window.scrollTo(target.x, target.y);
       frame += 1;
       const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
       if (frame < 12 && target.y > maxY) requestId = requestAnimationFrame(restore);
     };
-    requestId = requestAnimationFrame(restore);
+    restore();
 
     return () => {
       cancelAnimationFrame(requestId);
-      setRouteScroll(owner, routeKey, window.scrollX, window.scrollY);
+      if (managed) setRouteScroll(owner, routeKey, window.scrollX, window.scrollY);
       window.history.scrollRestoration = previousMode;
     };
-  }, [location.pathname, owner, routeKey]);
+  }, [location.key, location.pathname, navigationType, owner, routeKey]);
 
   return null;
 }
