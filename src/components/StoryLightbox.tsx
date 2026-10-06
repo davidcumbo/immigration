@@ -716,9 +716,18 @@ export function StoryLightbox({
       ? AUTO_ADVANCE_MS.poll
       : AUTO_ADVANCE_MS.image;
 
+  // A sponsored VIDEO slide runs on the timer like an image ad until the reader plays it; from
+  // then on its bar is the video's own playback, and its end turns the page (StoryAdSlide).
+  const [adVideoPlaying, setAdVideoPlaying] = useState(false);
+  const [adVideoProgress, setAdVideoProgress] = useState(0);
+  useEffect(() => {
+    setAdVideoPlaying(false);
+    setAdVideoProgress(0);
+  }, [offSlide]);
+
   const timedProgress = useAutoAdvanceProgress({
-    // A sponsored slide runs on the timer whatever the story behind it is.
-    active: !!story && (onAd || !isVideoStory),
+    // A sponsored slide runs on the timer whatever the story behind it is — unless its video plays.
+    active: !!story && (onAd ? !adVideoPlaying : !isVideoStory),
     durationMs: autoAdvanceDurationMs,
     paused: advancePaused,
     // Different on the end slide, so stepping BACK to the last story restarts its timer at
@@ -734,7 +743,9 @@ export function StoryLightbox({
   const [videoProgress, setVideoProgress] = useState(0);
   useEffect(() => { setVideoProgress(0); }, [story?.id]);
 
-  const activeProgress = onAd ? timedProgress : isVideoStory ? videoProgress : timedProgress;
+  const activeProgress = onAd
+    ? (adVideoPlaying ? adVideoProgress : timedProgress)
+    : isVideoStory ? videoProgress : timedProgress;
 
   /** The reader opened a sponsored slide's CTA: the ad's own page, out of the viewer. */
   const openAd = (choice: AdSlotChoice) => {
@@ -1023,6 +1034,12 @@ export function StoryLightbox({
                       onClose={onClose}
                       onOpen={openAd}
                       onMenuOpenChange={setAdMenuOpen}
+                      muted={muted}
+                      onToggleMute={() => setMuted((m) => !m)}
+                      holdPaused={holding || adMenuOpen}
+                      onVideoPlay={() => setAdVideoPlaying(true)}
+                      onVideoProgress={setAdVideoProgress}
+                      onVideoEnded={advanceOrClose}
                     />
                   );
                 }

@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useState } from 'react';
-import { BadgeCheck, MoreHorizontal, X } from 'lucide-react';
+import { BadgeCheck, MoreHorizontal, Volume2, VolumeX, X } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
-import { useAdExposure } from '../../lib/ads/exposure';
+import { trackAdVideoComplete, useAdExposure } from '../../lib/ads/exposure';
 import {
   isAdHidden,
   readHiddenAds,
@@ -10,9 +10,13 @@ import {
   useHiddenAdsVersion,
 } from '../../lib/ads/readerState';
 import type { AdSlotChoice } from '../../lib/ads/types';
+import { StoryVideo } from '../StoryVideo';
 import { AD_MARK_STYLE, adCtaLabel, advertiserInitial } from './adCopy';
 
 const AdMenu = lazy(() => import('./AdMenu').then((m) => ({ default: m.AdMenu })));
+
+/** A public ad clip has no token to renew: a failed load simply retries the same URL. */
+const noRetryToken = () => {};
 
 interface StoryAdSlideProps {
   choice: AdSlotChoice;
@@ -28,6 +32,16 @@ interface StoryAdSlideProps {
   onOpen: (choice: AdSlotChoice) => void;
   /** The ad's menu opened or closed — the viewer pauses auto-advance while it is open. */
   onMenuOpenChange: (open: boolean) => void;
+  /** A video ad: the viewer's sound setting (the one video stories use) and its toggle. */
+  muted: boolean;
+  onToggleMute: () => void;
+  /** Press-and-hold, or a sheet over the slide: a playing video holds its frame. */
+  holdPaused: boolean;
+  /** A video ad started playing: from here the bar follows the video, not the timer. */
+  onVideoPlay: () => void;
+  onVideoProgress: (ratio: number) => void;
+  /** A video ad played to its end: the viewer turns the page. */
+  onVideoEnded: () => void;
 }
 
 /**
@@ -40,8 +54,16 @@ interface StoryAdSlideProps {
  * Measured to the IAB standard by useAdExposure on the snap element itself (never the face the
  * cube rotates): IMPRESSION when it reaches the screen, VIEWABLE after a second at least half in
  * view. The CTA opens the ad's page, where leaving for the advertiser is the billed LINK_CLICK.
+ *
+ * A video ad plays like a video story, through the same StoryVideo: its poster with a play control,
+ * never on its own (the platform's rule outside Shorts). Unplayed, the slide runs on the timer like
+ * an image ad; once played, the bar follows the video and the page turns at its end
+ * (VIDEO_COMPLETE).
  */
-export function StoryAdSlide({ choice, viewerId, height, active, progress, onClose, onOpen, onMenuOpenChange }: StoryAdSlideProps) {
+export function StoryAdSlide({
+  choice, viewerId, height, active, progress, onClose, onOpen, onMenuOpenChange,
+  muted, onToggleMute, holdPaused, onVideoPlay, onVideoProgress, onVideoEnded,
+}: StoryAdSlideProps) {
   const { t } = useLanguage();
   const { unit } = choice;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -81,7 +103,25 @@ export function StoryAdSlide({ choice, viewerId, height, active, progress, onClo
           </div>
         ) : (
           <>
-            {unit.image && (
+            {unit.video ? (
+              <StoryVideo
+                storyId={`ad-${unit.id}`}
+                publicSrc={unit.video.url}
+                posterUrl={unit.video.poster}
+                token={undefined}
+                active={active}
+                muted={muted}
+                onError={noRetryToken}
+                alt={unit.headline}
+                playLabel={t('playStoryVideo')}
+                onPlay={active ? onVideoPlay : undefined}
+                onProgress={active ? onVideoProgress : undefined}
+                onEnded={active ? () => { trackAdVideoComplete(choice, viewerId); onVideoEnded(); } : undefined}
+                holdPaused={holdPaused}
+                failedLabel={t('adsVideoFailed')}
+                retryLabel={t('retry')}
+              />
+            ) : unit.image && (
               <img
                 src={unit.image.url}
                 alt={unit.headline}
@@ -123,6 +163,17 @@ export function StoryAdSlide({ choice, viewerId, height, active, progress, onClo
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2.5">
+            {!hidden && unit.video && active && (
+              <button
+                type="button"
+                onClick={onToggleMute}
+                aria-label={muted ? t('unmute') : t('mute')}
+                aria-pressed={!muted}
+                className="p-1 text-white transition-opacity hover:opacity-70"
+              >
+                {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+              </button>
+            )}
             {!hidden && (
               <button
                 type="button"

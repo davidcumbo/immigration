@@ -10,7 +10,8 @@ import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { openMessages } from '../lib/desktopMessages';
 import { businessCache } from '../lib/businessCache';
-import { Skeleton, PostSkeleton, ProfileSkeleton } from '../components/ui/Skeleton';
+import { Skeleton, PostSkeleton } from '../components/ui/Skeleton';
+import { ProfilePageSkeleton } from '../components/ProfilePageSkeleton';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { sensitiveQueryOptions, publicContentQueryOptions } from '../lib/queryOptions';
@@ -726,27 +727,10 @@ export function ProfilePage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  // The page itself, drawn in shapes — the same shell the route showed while this code downloaded,
+  // and the one the specialist's page shows.
   if (shouldShowInitialSkeleton(profile, loadingProfile)) {
-    return (
-      <div className="min-h-screen bg-background text-foreground p-4">
-        <div className="max-w-5xl mx-auto space-y-8">
-          <ProfileSkeleton />
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            <div className="lg:col-span-4">
-              <div className="bg-surface p-6 rounded-xl space-y-4">
-                <Skeleton className="h-6 w-32" />
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-              </div>
-            </div>
-            <div className="lg:col-span-8 space-y-6">
-              <PostSkeleton />
-              <PostSkeleton />
-            </div>
-          </div>
-        </div>
-      </div>
-    );
+    return <ProfilePageSkeleton variant="member" />;
   }
 
   if (!profile) {

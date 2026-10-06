@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MoreHorizontal } from 'lucide-react';
+import { MoreHorizontal, Play } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { trackAdOpen, useAdExposure } from '../../lib/ads/exposure';
 import {
@@ -68,8 +68,10 @@ export function ExploreAdTile({ choice, viewerId }: { choice: AdSlotChoice; view
         )}
         {/* Same flat chips as the posters' view count — no gradients on this platform — sized to
             their text like those, never wider than the tile, and the label never under the "…". */}
-        <span className="pointer-events-none absolute left-1.5 top-1.5 max-w-[calc(100%-2.75rem)] truncate rounded-sm bg-black/55 px-1.5 py-0.5 text-[11px] font-bold text-white">
-          {t('sponsored')}
+        <span className="pointer-events-none absolute left-1.5 top-1.5 flex max-w-[calc(100%-2.75rem)] items-center gap-1 rounded-sm bg-black/55 px-1.5 py-0.5 text-[11px] font-bold text-white">
+          {/* A video ad shows its poster here, like the Shorts around it; it plays on its page. */}
+          {unit.video && <Play size={10} className="shrink-0 fill-current" aria-hidden="true" />}
+          <span className="truncate">{t('sponsored')}</span>
         </span>
         {choice.preview && (
           // Staff preview (?adsPreview=1): this tile is not live and nothing it sends is billed.

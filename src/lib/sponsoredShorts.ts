@@ -1,0 +1,62 @@
+/**
+ * Sponsored Shorts — a full-screen video ad among the Shorts (HIMMIH Ads delivery v2, placement
+ * SHORTS). Same engine as the Feed and Explore (ads/listPlan.ts): slots every
+ * `shorts_spacing_min`–`shorts_spacing_max` Shorts (never first), a slot's context taken from the
+ * captions of the Shorts around it, the auction choosing between the eligible ads — only video
+ * ads: the database never lists SHORTS for an image creative, and a unit without a clip is refused
+ * here too rather than drawn as a black screen.
+ *
+ * Not on a business's own Shorts tab ('page'): a page's videos are not where a competitor's ad
+ * belongs.
+ */
+
+import { useEffect, useMemo } from 'react';
+import { useAuth } from './AuthContext';
+import { releaseUnseenSlots } from './ads/delivery';
+import { useAdInventory } from './ads/inventory';
+import { buildListAdPlan, EMPTY_LIST_AD_PLAN, type ListAdPlan } from './ads/listPlan';
+import { useAdViewer } from './ads/viewer';
+import type { ShortsSurface } from './shortsConfig';
+
+/** Mixed into the delivery session's seed, so the Shorts' slots do not mirror the Feed's. */
+const SHORTS_SEED_SALT = 0x53484f52;
+
+export const SPONSORED_SHORTS_SURFACES: ReadonlySet<ShortsSurface> = new Set<ShortsSurface>(['for_you', 'following', 'direct']);
+
+export function sponsoredShortsSurfaceKey(surface: ShortsSurface): string {
+  return `SHORTS:${surface}`;
+}
+
+export function useSponsoredShorts(options: {
+  enabled: boolean;
+  surface: ShortsSurface;
+  items: ReadonlyArray<{ caption?: string | null }>;
+}): ListAdPlan {
+  const { enabled, surface, items } = options;
+  const { session } = useAuth();
+  const active = enabled && !!session && SPONSORED_SHORTS_SURFACES.has(surface);
+  const { inventory } = useAdInventory(active);
+  const viewer = useAdViewer(active);
+  const surfaceKey = sponsoredShortsSurfaceKey(surface);
+  // Leaving the Shorts lets go of the slots the viewer never reached (delivery.ts).
+  useEffect(() => (active ? () => releaseUnseenSlots(surfaceKey) : undefined), [active, surfaceKey]);
+
+  return useMemo(
+    () => (active
+      ? buildListAdPlan({
+        inventory,
+        viewer,
+        items,
+        now: Date.now(),
+        placement: 'SHORTS',
+        surfaceKey,
+        spacingMin: inventory?.config.shortsSpacingMin ?? 6,
+        spacingMax: inventory?.config.shortsSpacingMax ?? 10,
+        seedSalt: SHORTS_SEED_SALT,
+        textOf: (item) => item.caption ?? '',
+        relevance: (unit, reasons) => (unit.video ? reasons : null),
+      })
+      : EMPTY_LIST_AD_PLAN),
+    [active, inventory, viewer, items, surfaceKey],
+  );
+}

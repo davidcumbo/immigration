@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './database.types';
 
-const AUTH_STORAGE_KEY = 'edx-immigration-auth-token';
+export const AUTH_STORAGE_KEY = 'edx-immigration-auth-token';
 
 // Mobile browsers routinely discard background tabs and their sessionStorage.
 // Persisting the Supabase session in localStorage lets autoRefreshToken restore

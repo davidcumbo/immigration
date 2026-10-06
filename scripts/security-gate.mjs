@@ -242,6 +242,17 @@ requireText('worker/index.ts', [
 // should be a decision, not an accident.
 requireText('wrangler.worker.jsonc', ['"images": { "binding": "IMAGES" }']);
 
+// HIMMIH Ads creatives (ads.immitrip.com): the image route applies the same image profile, and
+// the video route the same delivery profile, to the bytes that arrived — with the uploader's MP4
+// metadata taken out — and the Manager compresses both before it sends them.
+requireText('worker/ads/api.ts', [
+  'judgeImage(measureImage(original), original.byteLength, IMAGE_PROFILES.standard)',
+  'normalizeImage(env.IMAGES, original, IMAGE_PROFILES.standard)',
+  'await probeMp4(', 'checkDeliveryProfile(probed.media, bytes.byteLength)', 'stripMp4Metadata(bytes)',
+  'checkAdVideoShape(',
+]);
+requireText('src/ads/api.ts', ['prepareImageForUpload(', 'prepareVideoForDelivery(']);
+
 // The browser side: one choke point for /api/upload, and compression inside it.
 requireText('src/lib/storage.ts', ['export async function prepareUpload', 'prepareImageForUpload(', 'prepareVideoForDelivery']);
 requireCount('src/lib/storage.ts', 'await prepareUpload(', 2,

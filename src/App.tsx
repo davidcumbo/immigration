@@ -11,9 +11,8 @@ const DeactivatedPage = lazy(() => import('./pages/DeactivatedPage').then(m => (
 const CompleteProfilePage = lazy(() => import('./pages/CompleteProfilePage').then(m => ({ default: m.CompleteProfilePage })));
 const MfaChallengeGate = lazy(() => import('./components/auth/MfaChallengeGate').then(m => ({ default: m.MfaChallengeGate })));
 
-// Same spinner used by the shared <Routes> Suspense boundary further down — kept as one
-// constant so both early-exit branches above render an identical, deliberate loading state
-// instead of a blank screen while their chunk downloads.
+// What the early-exit branches above show while their chunk downloads — a neutral page, as none of
+// them is a route RouteShell knows. The shared <Routes> boundary further down draws RouteShell.
 const PAGE_FALLBACK = <StaticRouteShell />;
 
 // Route pages are code-split (React.lazy) so the initial bundle stays small; each page
@@ -104,7 +103,8 @@ const PinRadarView = lazy(() => import('./components/spatial/PinRadarView').then
 const PinMapView = lazy(() => import('./components/spatial/PinMapView').then(m => ({ default: m.PinMapView })));
 import { supabase } from './lib/supabase';
 import { fetchPublicBusinessProfile } from './lib/publicSeoDetail';
-import { Skeleton, ProfileSkeleton, PostSkeleton, StaticRouteShell } from './components/ui/Skeleton';
+import { Skeleton, StaticRouteShell } from './components/ui/Skeleton';
+import { ProfileRouteSkeleton, RouteShell, hasStoredSession } from './components/ui/RouteShell';
 import { Session } from '@supabase/supabase-js';
 import { LanguageProvider, useLanguage } from './lib/LanguageContext';
 import { ThemeProvider } from './lib/ThemeContext';
@@ -270,14 +270,10 @@ function BusinessPageWrapper() {
     }
   };
 
+  // The specialist's page while its row loads: the same shell the route showed before, and the
+  // member's profile shows, since the two pages are drawn alike.
   if (loading) {
-    return (
-      <div className="min-h-screen bg-background text-foreground p-4">
-        <div className="max-w-5xl mx-auto space-y-8">
-          <ProfileSkeleton />
-        </div>
-      </div>
-    );
+    return <ProfileRouteSkeleton variant="specialist" />;
   }
 
   if (!profile) {
@@ -387,7 +383,12 @@ function usePageTitle() {
   }, [location.pathname, t]);
 }
 
-function Layout({ children }: { children: React.ReactNode }) {
+/**
+ * `chrome={false}` draws the same frame without the navigation bars: what App shows while the
+ * session is checked, so the route's shell sits exactly where the page will, and the bars (which
+ * need the session to know what to show) join it rather than move it.
+ */
+function Layout({ children, chrome = true }: { children: React.ReactNode; chrome?: boolean }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const location = useLocation();
   const isAuthPage = ['/auth', '/reset-password'].includes(location.pathname);
@@ -424,12 +425,12 @@ function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-background relative overflow-x-clip">
       <div className="relative z-10 flex flex-col min-h-screen">
-        {!hideNavbar && (
+        {chrome && !hideNavbar && (
           <div className={cn((isChatOpenOnMobile || isContactProfileRoute) ? "hidden md:block" : "block")}>
             <Navbar onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
           </div>
         )}
-        {!isAuthPage && location.pathname !== '/admin' && <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />}
+        {chrome && !isAuthPage && location.pathname !== '/admin' && <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />}
         <main className={cn(
           // Every route adopts the surface language here rather than page by page, so
           // none is left behind — /profile/edit is the screen it describes. Two draw
@@ -456,12 +457,12 @@ function Layout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </main>
-        {!isAuthPage && location.pathname !== '/admin' && (
+        {chrome && !isAuthPage && location.pathname !== '/admin' && (
           <div className={cn((isChatOpenOnMobile || isContactProfileRoute || isMessagesRoute) ? "hidden md:block" : "block")}>
             <BottomNav onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
           </div>
         )}
-        {!isAuthPage && location.pathname !== '/admin' && <DesktopMessagesDock />}
+        {chrome && !isAuthPage && location.pathname !== '/admin' && <DesktopMessagesDock />}
       </div>
     </div>
   );
@@ -498,32 +499,14 @@ function AppContent() {
   // needed by exactly two things below (the deactivation/incomplete-profile checks, and the
   // /auth route's staff redirect) and are handled at those call sites instead, so a page like
   // Home is no longer held behind auth data it never asked for.
+  // The route's own shell inside the bare Layout, as the routes' Suspense draws it next — not a
+  // generic dashboard, whose six sidebar rows and two side cards stacked up on a phone as shapes
+  // the page never has. Whether a session exists is read from storage: the client has not said yet.
   if (sessionLoading) {
     return (
-      <div className="min-h-screen bg-background p-4 md:p-8">
-        <div className="max-w-7xl mx-auto space-y-8 animate-pulse">
-          <div className="flex items-center gap-4 mb-8">
-            <Skeleton className="h-10 w-48" />
-            <Skeleton className="h-10 w-10 rounded-full ml-auto" />
-            <Skeleton className="h-10 w-10 rounded-full" />
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-            <div className="space-y-4">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-12 w-full rounded-lg" />
-              ))}
-            </div>
-            <div className="md:col-span-2 space-y-6">
-              <PostSkeleton />
-              <PostSkeleton />
-            </div>
-            <div className="space-y-6">
-              <Skeleton className="h-64 w-full rounded-xl" />
-              <Skeleton className="h-64 w-full rounded-xl" />
-            </div>
-          </div>
-        </div>
-      </div>
+      <Layout chrome={false}>
+        <RouteShell signedIn={hasStoredSession()} />
+      </Layout>
     );
   }
 
@@ -609,7 +592,7 @@ function AppContent() {
         <BookingProvider>
           <Layout>
             <RouteErrorBoundary>
-            <Suspense fallback={PAGE_FALLBACK}>
+            <Suspense fallback={<RouteShell signedIn={!!session} />}>
             <RedditNavigationManager>
               <Route path="/" element={<HomePage />} />
               <Route path="/post/:id" element={<PostPage />} />

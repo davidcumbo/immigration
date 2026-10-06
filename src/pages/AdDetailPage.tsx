@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { BadgeCheck, Copy, ExternalLink, Megaphone, MoreHorizontal } from 'lucide-react';
+import { BadgeCheck, Copy, ExternalLink, Megaphone, MoreHorizontal, Volume2, VolumeX } from 'lucide-react';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { fetchShortAdById, useRelatedAds } from '../lib/shortsAds';
 import type { ShortAd } from '../lib/shortsAds';
@@ -13,9 +13,11 @@ import { useAuth } from '../lib/AuthContext';
 import { adEvents } from '../lib/adEvents';
 import { useAdInventory } from '../lib/ads/inventory';
 import { matchSignals } from '../lib/ads/targeting';
+import { trackAdVideoComplete } from '../lib/ads/exposure';
 import { AD_PLACEMENTS, type AdMatchReason, type AdPlacement, type AdSlotChoice, type AdUnit } from '../lib/ads/types';
 import { AdMenu } from '../components/ads/AdMenu';
 import { AD_MARK_STYLE, adCtaLabel, advertiserInitial } from '../components/ads/adCopy';
+import { StoryVideo } from '../components/StoryVideo';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Skeleton } from '../components/ui/Skeleton';
 
@@ -34,6 +36,9 @@ import { Skeleton } from '../components/ui/Skeleton';
  */
 
 const REASON_KINDS = new Set(['viewerCountry', 'destination', 'language', 'context', 'search', 'broad']);
+
+/** A public ad clip has no token to renew: a failed load simply retries the same URL. */
+const noRetryToken = () => {};
 
 /** The reasons the card passed in router state — checked, since history state is the reader's. */
 function reasonsFromState(state: unknown): AdMatchReason[] {
@@ -68,6 +73,8 @@ function HimmihAdDetail({ unit, preview }: { unit: AdUnit; preview: boolean }) {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const [menuOpen, setMenuOpen] = useState(false);
+  // A video ad plays only when tapped, so it starts with sound; the reader can mute it.
+  const [muted, setMuted] = useState(false);
   const viewerId = session?.user?.id ?? null;
   const placement = placementFromParam(searchParams.get('p'), unit);
   const choice: AdSlotChoice = {
@@ -129,7 +136,42 @@ function HimmihAdDetail({ unit, preview }: { unit: AdUnit; preview: boolean }) {
           </button>
         </div>
 
-        {unit.image && (
+        {unit.video ? (
+          // The whole frame, at its own shape, never taller than most of the screen. It plays when
+          // the reader taps it, like every video outside Shorts; its end is VIDEO_COMPLETE for the
+          // placement the reader came from (a visit with no placement reports nothing).
+          <div
+            className="relative mx-auto bg-black"
+            style={{
+              aspectRatio: `${unit.video.width ?? 9} / ${unit.video.height ?? 16}`,
+              width: `min(100%, calc(70vh * ${(unit.video.width ?? 9) / (unit.video.height ?? 16)}))`,
+            }}
+          >
+            <StoryVideo
+              storyId={`ad-${unit.id}`}
+              publicSrc={unit.video.url}
+              posterUrl={unit.video.poster}
+              token={undefined}
+              active
+              muted={muted}
+              onError={noRetryToken}
+              alt={unit.headline}
+              playLabel={t('playStoryVideo')}
+              onEnded={() => { if (placement) trackAdVideoComplete(choice, viewerId); }}
+              failedLabel={t('adsVideoFailed')}
+              retryLabel={t('retry')}
+            />
+            <button
+              type="button"
+              onClick={() => setMuted((m) => !m)}
+              aria-label={muted ? t('unmute') : t('mute')}
+              aria-pressed={!muted}
+              className="absolute bottom-3 right-3 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/75"
+            >
+              {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+            </button>
+          </div>
+        ) : unit.image && (
           <div>
             <img
               src={unit.image.url}

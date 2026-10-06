@@ -508,6 +508,11 @@ export function CampaignBuilder() {
                     );
                   })}
                 </ul>
+                {/* Panfilo places a partner by what is being talked about (src/lib/ads/panfiloPlan.ts):
+                    an advertiser should know the conditions before choosing it. */}
+                {effectivePlacements.includes('PANFILO_SPONSORED') && (
+                  <p className="mt-3 text-xs text-ads-muted">{t('builder.panfiloConditions')}</p>
+                )}
                 <Advanced>
                   <div className="max-w-xs">
                     <Field label={t('detail.frequencyCap')} htmlFor="p-freq" hint={t('builder.frequencyHint')}>

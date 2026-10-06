@@ -38,6 +38,15 @@ Always respect the following design instructions to maintain a cohesive, profess
 - Run `npm run security:check`, lint, tests, and the production build before deploy.
 - Do not weaken global CSP, validation limits, authentication, rate limits, upload
   signature checks, or the security gate to make a feature pass.
+- Production credentials never go into GitHub. The Supabase management token in the
+  gitignored `.mcp.json` controls the whole Supabase account (SQL as postgres, the
+  service-role key, deleting the project). CI runs only suites that need no production
+  credential: `run_ads_db_tests.sh`, `run_business_db_tests.sh` and
+  `run_platform_db_tests.sh`, each against a disposable database.
+- Before applying a migration to production: rehearse it inside a transaction that is
+  rolled back, and run the live-database suites locally (`supabase/tests/*.mjs` that read
+  `.mcp.json`; each runs inside BEGIN … ROLLBACK). A suite that fails because the product
+  rules changed gets its fixture fixed in the same change — never skipped.
 
 # Media Uploads
 

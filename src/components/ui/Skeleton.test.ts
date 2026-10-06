@@ -10,15 +10,16 @@ import {
   JobCardSkeleton,
   JourneySkeleton,
   PostSkeleton,
-  ProfileSkeleton,
   ServiceCardSkeleton,
   SettingsSkeleton,
   StaticRouteShell,
 } from './Skeleton';
+import { ProfilePageSkeleton } from '../ProfilePageSkeleton';
 
 const structuralShells = [
   PostSkeleton,
-  ProfileSkeleton,
+  () => React.createElement(ProfilePageSkeleton, { variant: 'member' }),
+  () => React.createElement(ProfilePageSkeleton, { variant: 'specialist' }),
   StaticRouteShell,
   DashboardSkeleton,
   JobCardSkeleton,
@@ -41,13 +42,29 @@ describe('static card shell architecture', () => {
     expect(markup).toContain('animate-pulse');
   });
 
-  it('renders the profile structure and safe actions before remote data exists', () => {
-    const markup = renderToStaticMarkup(React.createElement(ProfileSkeleton));
+  // The profile shell predated the cartaz layout: a short banner, an avatar on the left and
+  // "Seguir"/"Mensagem" buttons the pages no longer have. Both profiles now draw one shell, built
+  // from ContactProfileHeader's own pieces, with the tab bar each of them has.
+  it.each([['member', 4], ['specialist', 4]] as const)('draws the %s profile with the profile page’s own pieces', (variant, tabs) => {
+    const markup = renderToStaticMarkup(React.createElement(ProfilePageSkeleton, { variant }));
 
-    expect(markup).toContain('Seções do perfil');
-    expect(markup).toContain('Publicações');
-    expect(markup).toContain('Seguir');
-    expect(markup).toContain('disabled');
+    for (const piece of ['contact-profile-page', 'contact-profile-toolbar', 'contact-profile-identity', 'contact-profile-avatar', 'contact-profile-actions', 'contact-profile-tabs']) {
+      expect(markup).toContain(piece);
+    }
+    const bar = markup.match(/<nav class="contact-profile-tabs ui-liquid">([\s\S]*?)<\/nav>/)?.[1] ?? '';
+    expect(bar.match(/<button /g)).toHaveLength(tabs);
+    expect(bar.match(/disabled=""/g)).toHaveLength(tabs);
+    expect(markup).not.toMatch(/Seguir|Mensagem|Publicações/);
+  });
+
+  // A neutral page: no control or label a page might not have (it used to show "Opções" and posts).
+  it('draws other routes as a bar and cards, without an options button or posts', () => {
+    const markup = renderToStaticMarkup(React.createElement(StaticRouteShell));
+
+    expect(markup).toContain('class="ui-bar"');
+    expect(markup).not.toContain('Opções');
+    expect(markup).not.toContain('post-card');
+    expect(markup).not.toContain('<button');
   });
 
   it('renders post actions as stable disabled controls', () => {
@@ -64,5 +81,19 @@ describe('static card shell architecture', () => {
 
     expect(markup).toContain('data-static-shell="route"');
     expect(markup).not.toContain('animate-spin');
+  });
+
+  // It used to be a pre-redesign dashboard: on a phone, a 30px `ui-segmented` pill stood where the
+  // page draws eight tabs, and nothing else matched either. It is drawn with the page's own pieces.
+  it('draws the Journey page with its own bar, cards and row of eight tabs', () => {
+    const markup = renderToStaticMarkup(React.createElement(JourneySkeleton));
+
+    expect(markup).toContain('class="ui-bar"');
+    expect(markup).toContain('class="ui-row-title"');
+    expect(markup).not.toContain('ui-segmented');
+    const strip = markup.match(/<div class="ui-tabstrip[^"]*">([\s\S]*?)<\/div>/)?.[1] ?? '';
+    expect(strip.match(/<span /g)).toHaveLength(8);
+    // Bars inside text are spans, so a paragraph or a heading never holds a div.
+    expect(markup).not.toMatch(/<(p|h1|h2)\b[^>]*>(?:(?!<\/\1>).)*<div/s);
   });
 });

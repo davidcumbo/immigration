@@ -118,6 +118,13 @@ describe('module graph isolation', () => {
       'src/lib/adsHandoff.ts',
       'src/lib/bootSplash.ts',
       'src/lib/chunkRecovery.ts',
+      // The platform's upload compression (AGENTS.md "Media Uploads"), loaded only when an
+      // advertiser uploads. Framework-free by agreement with their owner: no React, Supabase,
+      // React Query or motion may enter them, or this test fails.
+      'src/lib/imageCompression.ts',
+      'src/lib/shortsCompression.ts',
+      'src/lib/shortsConfig.ts',
+      'src/lib/videoFile.ts',
       'src/lib/installTextInputSecurity.ts',
       'src/lib/safeUrl.ts',
       'src/lib/textSecurity.ts',

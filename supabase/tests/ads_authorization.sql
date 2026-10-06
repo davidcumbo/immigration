@@ -119,7 +119,38 @@ select pg_temp.expect_error(format($q$select public.ads_register_media_asset(%L,
 -- A non-member cannot get media registered into an account.
 select pg_temp.expect_error(format($q$select public.ads_register_media_asset(%L, %L, 'ads/%s/%s.png', 'image/png', 1080, 1080, 1, repeat('c', 64))$q$,
   pg_temp.id('AA'), pg_temp.id('B'), pg_temp.id('AA'), gen_random_uuid()), 'not found');
+
+-- Videos (20261005320000): the same path, with a duration and the image poster they open on.
+select set_config('test.VA', (public.ads_register_video_asset(pg_temp.id('AA'), pg_temp.id('A'),
+  'ads/' || pg_temp.id('AA') || '/' || gen_random_uuid() || '.mp4', 720, 1280, 4000000, repeat('d', 64), 15000, pg_temp.id('MA')) ->> 'id'), false);
+-- The poster must be an IMAGE of the SAME account — not another account's, not a video.
+select pg_temp.expect_error(format($q$select public.ads_register_video_asset(%L, %L, 'ads/%s/%s.mp4', 720, 1280, 1000, repeat('e', 64), 15000, %L)$q$,
+  pg_temp.id('AA'), pg_temp.id('A'), pg_temp.id('AA'), gen_random_uuid(), pg_temp.id('MB')), 'poster must be an image uploaded to this account');
+select pg_temp.expect_error(format($q$select public.ads_register_video_asset(%L, %L, 'ads/%s/%s.mp4', 720, 1280, 1000, repeat('e', 64), 15000, %L)$q$,
+  pg_temp.id('AA'), pg_temp.id('A'), pg_temp.id('AA'), gen_random_uuid(), pg_temp.id('VA')), 'poster must be an image uploaded to this account');
+-- Longer or larger than the settings allow, an image key, a non-member: refused.
+select pg_temp.expect_error(format($q$select public.ads_register_video_asset(%L, %L, 'ads/%s/%s.mp4', 720, 1280, 1000, repeat('e', 64), 45000, %L)$q$,
+  pg_temp.id('AA'), pg_temp.id('A'), pg_temp.id('AA'), gen_random_uuid(), pg_temp.id('MA')), 'longer than allowed');
+select pg_temp.expect_error(format($q$select public.ads_register_video_asset(%L, %L, 'ads/%s/%s.mp4', 720, 1280, 40000000, repeat('e', 64), 15000, %L)$q$,
+  pg_temp.id('AA'), pg_temp.id('A'), pg_temp.id('AA'), gen_random_uuid(), pg_temp.id('MA')), 'larger than allowed');
+select pg_temp.expect_error(format($q$select public.ads_register_video_asset(%L, %L, 'ads/%s/%s.png', 720, 1280, 1000, repeat('e', 64), 15000, %L)$q$,
+  pg_temp.id('AA'), pg_temp.id('A'), pg_temp.id('AA'), gen_random_uuid(), pg_temp.id('MA')), 'outside the account prefix');
+select pg_temp.expect_error(format($q$select public.ads_register_video_asset(%L, %L, 'ads/%s/%s.mp4', 720, 1280, 1000, repeat('e', 64), 15000, %L)$q$,
+  pg_temp.id('AA'), pg_temp.id('B'), pg_temp.id('AA'), gen_random_uuid(), pg_temp.id('MA')), 'not found');
 reset role;
+select pg_temp.check((select media_type = 'video/mp4' and duration_ms = 15000 and poster_asset_id = pg_temp.id('MA')
+  from public.ad_media_assets where id = pg_temp.id('VA')), 'a video asset keeps its duration and its poster');
+-- An image never carries a duration or a poster: the table itself refuses it.
+select pg_temp.expect_error(format($q$update public.ad_media_assets set duration_ms = 1000 where id = %L$q$, pg_temp.id('MA')), 'video_shape');
+-- A client can never register media, video or not.
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_register_video_asset(%L, %L, 'ads/%s/%s.mp4', 720, 1280, 1000, repeat('e', 64), 15000, %L)$q$,
+  pg_temp.id('AA'), pg_temp.id('A'), pg_temp.id('AA'), gen_random_uuid(), pg_temp.id('MA')), 'permission denied');
+-- A creative made from the MP4 is a VIDEO creative (its format comes from its file).
+select set_config('test.CV', (public.ads_save_creative(pg_temp.id('AA'), null, 'Clip', pg_temp.id('VA'), 'Study in Lisbon', null,
+  'LEARN_MORE', 'https://a-consulting.pt/') ->> 'id'), false);
+reset role;
+select pg_temp.check((select format = 'VIDEO' from public.ad_creatives where id = pg_temp.id('CV')), 'a creative made from an MP4 is a VIDEO creative');
 
 select pg_temp.act('A'); set local role authenticated;
 -- Destination validation (SSRF-shaped and phishing-shaped URLs are refused).

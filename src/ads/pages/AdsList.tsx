@@ -3,10 +3,9 @@ import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { useAds, useRpc } from '../AdsContext';
 import { useCrumb } from '../AdsManagerShell';
-import { mediaUrl } from '../api';
 import { CTA_LABELS, formatDate } from '../format';
-import { Card, EmptyState, ErrorNote, PageHeader, Spinner, StatusBadge } from '../ui';
-import { ratioLabel } from './Creatives';
+import { Card, creativeStillUrl, EmptyState, ErrorNote, PageHeader, Spinner, StatusBadge, VideoBadge } from '../ui';
+import { creativeTypeLabel, ratioLabel } from './Creatives';
 import { useAdsT } from '../i18n';
 import type { AdRow } from '../types';
 
@@ -39,12 +38,15 @@ export function AdsList() {
               <thead><tr><th>{t('adsList.ad')}</th><th>{t('col.campaign')}</th><th>{t('adsList.campaignStatus')}</th><th>{t('adsList.creativeReview')}</th><th>{t('adsList.format')}</th><th>{t('creatives.cta')}</th><th>{t('adsList.added')}</th></tr></thead>
               <tbody>
                 {rows.map((a) => {
-                  const src = mediaUrl(a.creative.media_key);
+                  const src = creativeStillUrl(a.creative);
                   return (
                     <tr key={a.id}>
                       <td>
                         <span className="flex items-center gap-3">
-                          <span className="h-9 w-16 shrink-0 overflow-hidden rounded bg-ads-surface-2">{src && <img src={src} alt="" className="h-full w-full object-cover" loading="lazy" />}</span>
+                          <span className="relative h-9 w-16 shrink-0 overflow-hidden rounded bg-ads-surface-2">
+                            {src && <img src={src} alt="" className="h-full w-full object-cover" loading="lazy" />}
+                            {a.creative.format === 'VIDEO' && <VideoBadge small className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />}
+                          </span>
                           <span className="min-w-0"><span className="block max-w-[16rem] truncate font-semibold text-ads-text">{a.creative.headline}</span>
                             <span className="block truncate text-xs text-ads-muted">{a.creative.name} · {a.creative.destination_host}</span></span>
                         </span>
@@ -52,7 +54,7 @@ export function AdsList() {
                       <td className="max-w-[14rem]"><Link to={`/campaigns/${a.campaign.id}`} className="block truncate hover:underline">{a.campaign.name}</Link></td>
                       <td><StatusBadge status={a.campaign.status} /></td>
                       <td className="whitespace-nowrap">{['PENDING', 'APPROVED', 'REJECTED'].includes(a.creative.review_status) ? t(`creatives.review.${a.creative.review_status}`) : a.creative.review_status}</td>
-                      <td className="whitespace-nowrap">{t('creatives.imageType')} · {ratioLabel(a.creative.width, a.creative.height)}</td>
+                      <td className="whitespace-nowrap">{creativeTypeLabel(a.creative, t)} · {ratioLabel(a.creative.width, a.creative.height)}</td>
                       <td className="whitespace-nowrap">{CTA_LABELS[a.creative.cta] ?? a.creative.cta}</td>
                       <td className="whitespace-nowrap">{formatDate(a.created_at)}</td>
                     </tr>

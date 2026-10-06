@@ -37,12 +37,13 @@ let root: ReturnType<typeof createRoot>;
 /** What `play()` does for a given muted state; swapped per test. */
 let policy: (muted: boolean) => Error | null;
 
-type Props = Partial<React.ComponentProps<typeof ShortPlayer>>;
+// The Short's own props (a sponsored `clip` has its own helper below).
+type Props = Partial<Extract<React.ComponentProps<typeof ShortPlayer>, { short: ShortFeedItem }>>;
 async function render(props: Props = {}) {
   await act(async () => {
     root.render(React.createElement(ShortPlayer, {
       short, token, isActive: true, isNear: true, isNext: false, muted: true, surface: 'for_you', ...props,
-    }));
+    } as React.ComponentProps<typeof ShortPlayer>));
   });
 }
 const video = () => host.querySelector('video');
@@ -176,6 +177,62 @@ describe('ShortPlayer', () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
     }
     expect(mocks.classify).not.toHaveBeenCalled();
+  });
+
+  describe('a sponsored clip (HIMMIH Ads, placement SHORTS)', () => {
+    const clip = {
+      url: '/media/ads/acc/clip.mp4', poster: '/media/ads/acc/poster.jpg', width: 720, height: 1280, label: 'Estude em Lisboa',
+    };
+    async function renderClip(props: Record<string, unknown> = {}) {
+      await act(async () => {
+        root.render(React.createElement(ShortPlayer, {
+          clip, isActive: true, isNear: true, isNext: false, muted: true, surface: 'for_you', ...props,
+        } as React.ComponentProps<typeof ShortPlayer>));
+      });
+    }
+
+    it('plays the public clip through a pooled element, with its poster under it and no token', async () => {
+      await renderClip();
+      expect(video()!.getAttribute('src')).toBe('/media/ads/acc/clip.mp4');
+      expect(host.querySelector('img')?.getAttribute('src')).toBe('/media/ads/acc/poster.jpg');
+      // Only the pool's own elements carry this: sound unlocked once is kept from card to card.
+      expect(video()!.hasAttribute('webkit-playsinline')).toBe(true);
+      expect(video()!.getAttribute('aria-label')).toBe('Estude em Lisboa');
+    });
+
+    it('records nothing for the Shorts ranking — no impression, view, progress or completion', async () => {
+      mocks.engagement.mockClear();
+      const onPlaybackComplete = vi.fn();
+      await renderClip({ onPlaybackComplete });
+      await fire('playing');
+      await fire('timeupdate');
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+      await fire('ended');
+      expect(onPlaybackComplete).toHaveBeenCalledTimes(1);
+      act(() => root.unmount());
+      expect(mocks.engagement).not.toHaveBeenCalled();
+      root = createRoot(host);
+    });
+
+    it('says when it is really playing, and when it stops', async () => {
+      const onPlayingChange = vi.fn();
+      await renderClip({ onPlayingChange });
+      await fire('playing');
+      expect(onPlayingChange).toHaveBeenLastCalledWith(true);
+      for (const stop of ['pause', 'waiting', 'error']) {
+        await fire('playing');
+        await fire(stop);
+        expect(onPlayingChange, stop).toHaveBeenLastCalledWith(false);
+      }
+    });
+
+    it('never asks the feed for a token, even when the media answers "expired"', async () => {
+      mocks.classify.mockResolvedValue('expired');
+      const onPlaybackError = vi.fn();
+      await renderClip({ onPlaybackError });
+      await fire('error');
+      expect(onPlaybackError).not.toHaveBeenCalled();
+    });
   });
 
   it('records an impression only once the card is actually on screen', async () => {
