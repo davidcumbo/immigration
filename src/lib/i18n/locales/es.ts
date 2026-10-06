@@ -400,6 +400,7 @@ const es: Record<string, string> = {
   "feedNewPosts": "Nuevas publicaciones",
   "feedLoadError": "No se pudo cargar el feed.",
   "feedBackToTop": "Volver al inicio",
+  "articleLoadError": "No se pudo cargar el artículo.",
   "at": "a las",
   "reply": "Responder",
   "writeReply": "Escribir una respuesta...",
