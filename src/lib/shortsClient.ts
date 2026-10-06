@@ -12,6 +12,7 @@ import { socialApi } from './socialApi';
 import type { Json } from './database.types';
 import type { ShortsConfig, ShortsSurface } from './shortsConfig';
 import { DEFAULT_SHORTS_CONFIG, SHORTS_PLAYBACK } from './shortsConfig';
+import { CONTENT_TAGS_MESSAGES, contentTagsErrorFrom } from './paths/contentTags';
 
 export interface ShortFeedItem {
   id: string;
@@ -90,6 +91,9 @@ export interface ShortPlaybackToken {
 export function shortsErrorMessage(error: unknown, fallback = 'Ocorreu um erro. Tenta novamente.'): string {
   const err = error as { code?: string; message?: string } | null;
   if (!err) return fallback;
+  // The two required Paths fields (migration 20261006120000).
+  const tagsError = contentTagsErrorFrom(err);
+  if (tagsError) return CONTENT_TAGS_MESSAGES[tagsError][1];
   switch (err.code) {
     case '42501': return 'Não tens permissão para esta ação.';
     case 'S0001': return 'A publicação de Shorts está desativada de momento.';
@@ -482,6 +486,9 @@ export async function publishShort(input: {
   countryId: string | null;
   visibility: 'public' | 'followers' | 'private';
   language: string | null;
+  /** Required (Paths). Validated and normalised again by the database. */
+  hashtags: string[];
+  routePhrase: string;
 }): Promise<{ status: string; moderation_status: string }> {
   const { data, error } = await supabase.rpc('shorts_publish', {
     p_short_id: input.shortId,
@@ -490,6 +497,8 @@ export async function publishShort(input: {
     p_country_id: input.countryId,
     p_visibility: input.visibility,
     p_language: input.language,
+    p_hashtags: input.hashtags,
+    p_route_phrase: input.routePhrase,
   });
   if (error) throw error;
   return data as unknown as { status: string; moderation_status: string };

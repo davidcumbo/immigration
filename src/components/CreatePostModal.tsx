@@ -20,6 +20,10 @@ import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
+import { ContentTagFields } from './paths/ContentTagFields';
+import {
+  CONTENT_TAGS_MESSAGES, cleanRoutePhrase, contentTagsErrorFrom, hashtagsError, parseHashtags, routePhraseError,
+} from '../lib/paths/contentTags';
 
 interface CreatePostModalProps {
   session: Session | null;
@@ -55,6 +59,11 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
   const [newPostVerticalAlign, setNewPostVerticalAlign] = useState<VerticalAlign>(DEFAULT_VERTICAL_ALIGN);
   const [showCoverPicker, setShowCoverPicker] = useState(false);
   const [newPostVideoUrl, setNewPostVideoUrl] = useState('');
+  // Required on a YouTube video post (Paths, owner 2026-10-06); enforced by the database.
+  const [videoHashtags, setVideoHashtags] = useState('');
+  const [videoRoute, setVideoRoute] = useState('');
+  const [videoTagsTouched, setVideoTagsTouched] = useState(false);
+  const videoTagsValid = !hashtagsError(videoHashtags) && !routePhraseError(videoRoute);
   const [postType, setPostType] = useState<'image' | 'video' | 'poll'>('image');
   const [pollDraft, setPollDraft] = useState<PollDraft>(createEmptyPollDraft());
   const [newPostSlides, setNewPostSlides] = useState<SlideDraft[]>([]);
@@ -220,6 +229,9 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
     setNewPostTextAlign(DEFAULT_TEXT_ALIGN);
     setNewPostVerticalAlign(DEFAULT_VERTICAL_ALIGN);
     setNewPostVideoUrl('');
+    setVideoHashtags('');
+    setVideoRoute('');
+    setVideoTagsTouched(false);
     setNewPostSlides([]);
     setActiveSlideKey(COVER_KEY);
     setPostType('image');
@@ -377,6 +389,8 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
         addToast(t('enterVideoUrl'), 'error');
         return;
       }
+      setVideoTagsTouched(true);
+      if (!videoTagsValid) return; // the fields themselves say what is missing
 
       try {
         const { data: postData, error: postError } = await supabase
@@ -387,6 +401,8 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
             title: newPostTitle,
             content: newPostContent,
             youtube_url: newPostVideoUrl,
+            hashtags: parseHashtags(videoHashtags).tags,
+            route_phrase: cleanRoutePhrase(videoRoute),
             referenced_article_id: referencedArticle?.id ?? null,
           })
           .select()
@@ -409,7 +425,13 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
         queryClient.invalidateQueries({ queryKey: queryKeys.profiles.posts(sessionUser.id) });
       } catch (err) {
         console.error('Error submitting video post:', err);
-        addToast(t('errorPosting'), 'error');
+        const tagsError = contentTagsErrorFrom(err);
+        if (tagsError) {
+          const [key, fallback] = CONTENT_TAGS_MESSAGES[tagsError];
+          addToast(t(key) || fallback, 'error');
+        } else {
+          addToast(t('errorPosting'), 'error');
+        }
       }
     } else {
       createPostMutation.mutate({ title: newPostTitle, content: newPostContent, image: newPostImage, backgroundId: newPostBackgroundId, slides: newPostSlides });
@@ -496,6 +518,14 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
                       className="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 text-[15px] text-foreground outline-none transition-all"
                     />
                   </div>
+                  <ContentTagFields
+                    hashtags={videoHashtags}
+                    onHashtagsChange={setVideoHashtags}
+                    route={videoRoute}
+                    onRouteChange={setVideoRoute}
+                    showErrors={videoTagsTouched}
+                    inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 text-[15px] font-medium text-foreground focus:border-accent outline-none transition-all placeholder:font-normal placeholder:text-muted-foreground/50"
+                  />
                 </div>
               )}
 

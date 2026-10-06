@@ -12,6 +12,8 @@ import type { UploadProgress } from '../../lib/shortsUpload';
 import { ShortCompressionCancelled, prepareShortForUpload } from '../../lib/shortsCompression';
 import type { PreparedShort } from '../../lib/shortsCompression';
 import { cn } from '../../lib/utils';
+import { ContentTagFields } from '../paths/ContentTagFields';
+import { cleanRoutePhrase, hashtagsError, parseHashtags, routePhraseError } from '../../lib/paths/contentTags';
 
 interface ShortComposerProps {
   config: ShortsConfig;
@@ -44,6 +46,12 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
   const [meta, setMeta] = useState<{ durationSeconds: number; width: number; height: number } | null>(null);
   const [caption, setCaption] = useState('');
   const [category, setCategory] = useState('');
+  // The two required Paths fields (owner, 2026-10-06). Errors appear only after a first
+  // attempt to publish, so an empty form does not open shouting.
+  const [hashtags, setHashtags] = useState('');
+  const [routePhrase, setRoutePhrase] = useState('');
+  const [tagsTouched, setTagsTouched] = useState(false);
+  const tagsValid = !hashtagsError(hashtags) && !routePhraseError(routePhrase);
   const [visibility, setVisibility] = useState<'public' | 'followers' | 'private'>('public');
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   // 0..1 while the video is being compressed on this device, null otherwise.
@@ -107,6 +115,10 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
 
   const handlePublish = useCallback(async () => {
     if (!file || !pageId) return;
+    // Checked BEFORE the upload: a Short that cannot be published must not cost the creator
+    // a compression pass and an upload first.
+    setTagsTouched(true);
+    if (!tagsValid) return;
     setError(null);
     setStage('uploading');
     const controller = new AbortController();
@@ -155,6 +167,8 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
         countryId: null,
         visibility,
         language: null,
+        hashtags: parseHashtags(hashtags).tags,
+        routePhrase: cleanRoutePhrase(routePhrase),
       });
 
       setResult({ status: published.status });
@@ -174,7 +188,7 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
     } finally {
       abortRef.current = null;
     }
-  }, [file, pageId, caption, category, visibility, onPublished]);
+  }, [file, pageId, caption, category, visibility, onPublished, tagsValid, hashtags, routePhrase]);
 
   const handleCancel = useCallback(() => {
     abortRef.current?.abort();
@@ -310,6 +324,16 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
                   {caption.length}/{limits.caption_max_chars}
                 </span>
               </label>
+
+              <ContentTagFields
+                hashtags={hashtags}
+                onHashtagsChange={setHashtags}
+                route={routePhrase}
+                onRouteChange={setRoutePhrase}
+                disabled={stage === 'uploading'}
+                showErrors={tagsTouched}
+                inputClassName="w-full rounded-sm border border-border bg-surface-2 px-3 py-2.5 text-sm font-semibold text-foreground placeholder:text-muted-foreground"
+              />
 
               <label className="flex flex-col gap-1.5">
                 <span className="text-sm font-semibold text-foreground">Categoria (opcional)</span>

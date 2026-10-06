@@ -7842,6 +7842,7 @@ export type Database = {
           comments_count: number
           content: string | null
           created_at: string | null
+          hashtags: string[]
           id: string
           image_url: string | null
           is_turismo: boolean | null
@@ -7851,6 +7852,9 @@ export type Database = {
           moderation_note: string | null
           referenced_article_id: string | null
           reposts_count: number
+          route_destination_country_id: string | null
+          route_origin_country_id: string | null
+          route_phrase: string | null
           status: string
           text_align: string
           title: string | null
@@ -7864,6 +7868,7 @@ export type Database = {
           comments_count?: number
           content?: string | null
           created_at?: string | null
+          hashtags?: string[]
           id?: string
           image_url?: string | null
           is_turismo?: boolean | null
@@ -7873,6 +7878,9 @@ export type Database = {
           moderation_note?: string | null
           referenced_article_id?: string | null
           reposts_count?: number
+          route_destination_country_id?: string | null
+          route_origin_country_id?: string | null
+          route_phrase?: string | null
           status?: string
           text_align?: string
           title?: string | null
@@ -7886,6 +7894,7 @@ export type Database = {
           comments_count?: number
           content?: string | null
           created_at?: string | null
+          hashtags?: string[]
           id?: string
           image_url?: string | null
           is_turismo?: boolean | null
@@ -7895,6 +7904,9 @@ export type Database = {
           moderation_note?: string | null
           referenced_article_id?: string | null
           reposts_count?: number
+          route_destination_country_id?: string | null
+          route_origin_country_id?: string | null
+          route_phrase?: string | null
           status?: string
           text_align?: string
           title?: string | null
@@ -13999,7 +14011,9 @@ export type Database = {
           p_caption?: string
           p_category?: string
           p_country_id?: string
+          p_hashtags?: string[]
           p_language?: string
+          p_route_phrase?: string
           p_short_id: string
           p_visibility?: string
         }
