@@ -7,7 +7,7 @@
  * person can act on.
  */
 
-import { supabase } from './supabase';
+import { AUTH_STORAGE_KEY, supabase } from './supabase';
 import { socialApi } from './socialApi';
 import type { Json } from './database.types';
 import type { ShortsConfig, ShortsSurface } from './shortsConfig';
@@ -393,6 +393,50 @@ export async function recordShortEngagement(
     p_surface: surface,
   });
   if (error && import.meta.env.DEV) console.warn('shorts engagement failed', error);
+}
+
+/** The session's access token, read synchronously from where the auth client keeps it. */
+function storedAccessToken(): string | null {
+  for (const storage of [() => window.localStorage, () => window.sessionStorage]) {
+    try {
+      const raw = storage().getItem(AUTH_STORAGE_KEY);
+      const token = raw ? (JSON.parse(raw) as { access_token?: unknown }).access_token : null;
+      if (typeof token === 'string' && token) return token;
+    } catch {
+      // Storage blocked, or not a session: try the next one.
+    }
+  }
+  return null;
+}
+
+/**
+ * The same batch as recordShortEngagement, for a page that is going away (hidden or closed).
+ *
+ * An ordinary request is cancelled when the page closes — Safari on the iPhone above all — and
+ * since a Short's events are now sent once, as the viewer moves on, the batch of the Short
+ * being watched when the app is closed would be lost whole. This one leaves with `keepalive`,
+ * which the browser completes on its own. The token is read synchronously: an asynchronous
+ * read could resolve after the page is gone.
+ */
+export function recordShortEngagementOnExit(
+  shortId: string,
+  events: ShortEngagementEvent[],
+  surface: ShortsSurface
+): void {
+  if (events.length === 0) return;
+  const token = typeof window === 'undefined' ? null : storedAccessToken();
+  const url = import.meta.env.VITE_SUPABASE_URL;
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  if (!token || !url || !key) {
+    void recordShortEngagement(shortId, events, surface);
+    return;
+  }
+  void fetch(`${url}/rest/v1/rpc/shorts_record_engagement`, {
+    method: 'POST',
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ p_short_id: shortId, p_events: events, p_surface: surface }),
+  }).catch(() => undefined);
 }
 
 // Writes go through the Worker's rate-limited /api/social/short-like and
