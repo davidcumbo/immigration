@@ -17,6 +17,8 @@ import { useAdInventory } from './ads/inventory';
 import { buildListAdPlan, EMPTY_LIST_AD_PLAN, type ListAdPlan } from './ads/listPlan';
 import { useAdViewer } from './ads/viewer';
 import type { ShortsSurface } from './shortsConfig';
+import type { ShortFeedItem } from './shortsClient';
+import { shortKeys, type ShortAdPlacement, type ShortSuggestionPlacement } from './shortsSuggestions';
 
 /** Mixed into the delivery session's seed, so the Shorts' slots do not mirror the Feed's. */
 const SHORTS_SEED_SALT = 0x53484f52;
@@ -59,4 +61,35 @@ export function useSponsoredShorts(options: {
       : EMPTY_LIST_AD_PLAN),
     [active, inventory, viewer, items, surfaceKey],
   );
+}
+
+/**
+ * Where sponsored Shorts go in the Shorts timeline (lib/shortsSuggestions.ts) — the same rule as
+ * the suggestion rails beside them: a card is only ever ADDED ahead of the viewer (after the Short
+ * they are on, or a later one), and once placed it stays, so nothing moves under the video being
+ * watched. A slot that falls where a suggestion rail already is goes unused: one card at a time.
+ * Pure, so the rule is tested without a feed.
+ */
+export function planSponsoredShorts(
+  previous: readonly ShortAdPlacement[],
+  items: readonly ShortFeedItem[],
+  plan: ListAdPlan,
+  earliestShortIndex: number,
+  suggestions: readonly ShortSuggestionPlacement[],
+): readonly ShortAdPlacement[] {
+  if (items.length === 0) return previous;
+  const keys = shortKeys(items);
+  const placed = new Set(previous.map((ad) => ad.afterKey));
+  const rails = new Set(suggestions.map((slot) => slot.afterKey));
+  const next = [...previous];
+  for (let index = Math.max(0, earliestShortIndex); index < items.length; index++) {
+    const key = keys[index];
+    if (placed.has(key) || rails.has(key)) continue;
+    // `adAt` counts Shorts from 1: the slot after the (index + 1)-th Short.
+    const choice = plan.adAt(index + 1);
+    if (!choice) continue;
+    next.push({ afterKey: key, choice });
+    placed.add(key);
+  }
+  return next.length === previous.length ? previous : next;
 }

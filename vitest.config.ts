@@ -28,7 +28,7 @@ export default defineConfig({
     // so without this a jsdom `window` has no localStorage and any module that
     // reads it at import time fails to load. No-op under the node environment.
     setupFiles: ['src/test/setupStorage.ts'],
-    include: ['src/**/*.test.ts', 'worker/**/*.test.ts', 'scripts/**/*.test.mjs'],
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'worker/**/*.test.ts', 'scripts/**/*.test.mjs'],
     // A handful of files (worker/localJwtVerification.test.ts,
     // src/lib/routePrefetch.test.ts, publicAccess.test.ts, serviceWorker.test.ts)
     // call vi.resetModules() in beforeEach to get a genuinely fresh module-scope

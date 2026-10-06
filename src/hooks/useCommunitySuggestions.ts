@@ -10,7 +10,7 @@ import { fetchRecommendations, markNotInterested } from '../lib/recommendations/
 import { recordRecEvent } from '../lib/recommendations/signals';
 import { COMMUNITY_SUGGESTIONS_LIMIT, normalizeCommunitySuggestions, type CommunitySuggestionsResult } from '../lib/communitySuggestions';
 
-export function useCommunitySuggestions(enabled = true) {
+export function useCommunitySuggestions(enabled = true, surface = 'communities') {
   const { session } = useAuth();
   const viewerId = session?.user.id;
   const { t } = useLanguage();
@@ -46,7 +46,7 @@ export function useCommunitySuggestions(enabled = true) {
     mutationFn: (id: string) => markNotInterested('entity', id, 'community'),
     onSuccess: async (_, id) => {
       await removeSuggestion(id);
-      recordRecEvent({ type: 'suggestion_dismiss', kind: 'community', id }, 'communities');
+      recordRecEvent({ type: 'suggestion_dismiss', kind: 'community', id }, surface);
     },
     onError: () => addToast(t('communityDismissFailed'), 'error'),
   });
@@ -59,7 +59,7 @@ export function useCommunitySuggestions(enabled = true) {
     },
     onSuccess: async (_, id) => {
       await removeSuggestion(id);
-      recordRecEvent({ type: 'community_join', kind: 'community', id }, 'communities');
+      recordRecEvent({ type: 'community_join', kind: 'community', id }, surface);
       addToast(t('communitySuggestionJoined'), 'success');
       void client.invalidateQueries({ queryKey: queryKeys.recommendations.all });
       void client.invalidateQueries({ queryKey: queryKeys.community.all });

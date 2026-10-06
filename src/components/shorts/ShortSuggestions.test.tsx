@@ -1,0 +1,44 @@
+// @vitest-environment jsdom
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ShortPeopleSuggestions, ShortCommunitySuggestions } from './ShortSuggestions';
+const mocks = vi.hoisted(() => ({ peopleSeen: vi.fn(), groupsSeen: vi.fn() }));
+vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key }) }));
+vi.mock('../../lib/peopleSuggestions', () => ({ markPeopleSuggestionsSeen: mocks.peopleSeen }));
+vi.mock('../../lib/communitySuggestions', () => ({ markCommunitySuggestionsSeen: mocks.groupsSeen }));
+vi.mock('../PeopleSuggestions', () => ({ SuggestedPersonCard: (p: any) => <li data-surface={p.surface} data-active={p.active}>{p.person.name}</li> }));
+vi.mock('../CommunitySuggestions', () => ({ SuggestedCommunityCard: (p: any) => <li data-surface={p.surface} data-active={p.active}><button onClick={() => p.onJoin(p.community.id)}>join</button></li> }));
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+let root: ReturnType<typeof createRoot> | undefined, host: HTMLDivElement;
+function mount(child: React.ReactNode) {
+  if (!root) { host = document.createElement('div'); document.body.append(host); root = createRoot(host); }
+  act(() => root!.render(<MemoryRouter>{child}</MemoryRouter>));
+}
+afterEach(() => { act(() => root?.unmount()); root = undefined; host?.remove(); mocks.peopleSeen.mockClear(); mocks.groupsSeen.mockClear(); });
+const person = { id: 'one', name: 'Person', avatarUrl: undefined, reason: 'recent' as const };
+describe('Shorts suggestion slides', () => {
+  it('records people exposure only on the active slide and links discovery', () => {
+    const render = (active: boolean) => mount(<ShortPeopleSuggestions people={[person]} viewerId="alice" active={active} onDismiss={vi.fn()} onContinue={vi.fn()} />);
+    render(false); expect(mocks.peopleSeen).not.toHaveBeenCalled();
+    expect(host.querySelector('li')?.getAttribute('data-active')).toBe('false');
+    render(true); expect(mocks.peopleSeen).toHaveBeenCalledWith('alice');
+    expect(host.querySelector('li')?.getAttribute('data-surface')).toBe('shorts');
+    expect(host.querySelector('a')?.getAttribute('href')).toBe('/people');
+  });
+  it('tracks only visible communities and preserves the join action', () => {
+    const join = vi.fn(); const group = { ...person, flag: '', bannerUrl: undefined, description: '', members: 5 };
+    const render = (active: boolean) => mount(<ShortCommunitySuggestions communities={[group]} viewerId="alice" active={active} onDismiss={vi.fn()} onJoin={join} busy={false} onContinue={vi.fn()} />);
+    render(false); expect(mocks.groupsSeen).not.toHaveBeenCalled();
+    render(true); expect(mocks.groupsSeen).toHaveBeenCalledWith('alice');
+    expect(host.querySelector('a')?.getAttribute('href')).toBe('/discover-communities');
+    act(() => host.querySelector('li button')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    expect(join).toHaveBeenCalledWith('one');
+  });
+  it('keeps a way forward after all recommendations are removed', () => {
+    const next = vi.fn(); mount(<ShortPeopleSuggestions people={[]} viewerId="alice" active onDismiss={vi.fn()} onContinue={next} />);
+    expect(mocks.peopleSeen).not.toHaveBeenCalled();
+    act(() => host.querySelector('button')!.click()); expect(next).toHaveBeenCalledOnce();
+  });
+});

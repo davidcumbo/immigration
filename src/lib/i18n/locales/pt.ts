@@ -153,6 +153,7 @@ const pt: Record<string, string> = {
   "communitySuggestionsEmpty": "Não há novas comunidades sugeridas por agora.",
   "communitySuggestionsLoadFailed": "Não foi possível carregar as comunidades.",
   "communityBrowseAll": "Explorar comunidades",
+  "peopleSuggestionsContinueShorts": "Continuar a ver Shorts",
   "peopleSuggestionsTitle": "Sugestões para ti",
   "peopleDiscoverTitle": "Descobrir pessoas",
   "peopleFindMore": "Descobre mais perfis",

@@ -15,19 +15,18 @@ export interface CommunitySuggestionActions {
   joiningId?: string;
 }
 
-export function SuggestedCommunityCard({ community, compact = false, ...actions }: {
-  community: SuggestedCommunity; compact?: boolean;
+export function SuggestedCommunityCard({ community, compact = false, surface = compact ? 'communities' : 'home_feed', active = true, ...actions }: {
+  community: SuggestedCommunity; compact?: boolean; surface?: string; active?: boolean;
 } & CommunitySuggestionActions) {
   const { t, language } = useLanguage();
   const cardRef = useRef<HTMLLIElement>(null);
   const [failedImage, setFailedImage] = useState<string>();
   const flagCode = flagEmojiToCountryCode(community.flag || '');
   const imageUrl = flagCode ? `https://flagcdn.com/w160/${flagCode}.png` : community.flag ? undefined : community.bannerUrl;
-  const surface = compact ? 'communities' : 'home_feed';
   const reason = recommendationReasonText(community.reason, t) || t('communitySuggestionsTitle');
   useEffect(() => {
     const card = cardRef.current;
-    if (!card || typeof IntersectionObserver === 'undefined') return;
+    if (!active || !card || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       recordImpressions('community', [community.id], surface);
@@ -35,7 +34,7 @@ export function SuggestedCommunityCard({ community, compact = false, ...actions 
     }, { threshold: 0.5 });
     observer.observe(card);
     return () => observer.disconnect();
-  }, [community.id, surface]);
+  }, [community.id, surface, active]);
   const open = () => recordRecEvent({ type: 'recommendation_click', kind: 'community', id: community.id }, surface);
   const target = `/chat-group/${encodeURIComponent(community.id)}`;
   return (

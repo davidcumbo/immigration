@@ -10,7 +10,7 @@ import { recordRecEvent } from '../lib/recommendations/signals';
 import type { RecResult } from '../lib/recommendations/types';
 import { normalizePeopleSuggestions, PEOPLE_SUGGESTIONS_LIMIT } from '../lib/peopleSuggestions';
 
-export function usePeopleSuggestions(enabled = true) {
+export function usePeopleSuggestions(enabled = true, surface = 'people') {
   const { session } = useAuth();
   const viewerId = session?.user.id;
   const { t } = useLanguage();
@@ -39,7 +39,7 @@ export function usePeopleSuggestions(enabled = true) {
       client.setQueryData<RecResult>(key, (previous) => previous && ({
         ...previous, items: previous.items.filter((item) => item.id !== id),
       }));
-      recordRecEvent({ type: 'suggestion_dismiss', kind: 'profile', id }, 'people');
+      recordRecEvent({ type: 'suggestion_dismiss', kind: 'profile', id }, surface);
     },
     onError: () => addToast(t('peopleDismissFailed'), 'error'),
   });
