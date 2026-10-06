@@ -153,7 +153,19 @@ export const CACHE_SETTINGS = { browser_cache_ttl: 0, always_use_https: 'on', ht
  * "Speed optimizations" (2026-10-06). Cloudflare accepts 0-RTT only for GET, HEAD and OPTIONS —
  * never POST — and only between the browser and Cloudflare. Set 'on' to keep TLS 1.3 without it.
  */
-export const SECURITY_SETTINGS = { security_level: 'medium', browser_check: 'on', tls_1_3: 'zrt' } as const;
+export const SECURITY_SETTINGS = {
+  security_level: 'medium',
+  browser_check: 'on',
+  tls_1_3: 'zrt',
+  /**
+   * HSTS at the edge = the policy public/_headers already declares (1 year, subdomains, preload,
+   * nosniff). The edge setting REPLACES the origin's header: before 2026-10-06 browsers on all four
+   * hosts received only `max-age=15552000`, silently weaker than what the site asks for.
+   */
+  security_header: {
+    strict_transport_security: { enabled: true, max_age: 31536000, include_subdomains: true, preload: true, nosniff: true },
+  },
+} as const;
 
 /** Items of the brief that are deliberately NOT sent, and why. Printed by the steps that own them. */
 export const NOT_APPLIED = {
