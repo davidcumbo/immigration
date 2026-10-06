@@ -8,7 +8,7 @@ import { useAds, type AdsAccountSummary } from './AdsContext';
 import { logout } from './api';
 import { AdsLogo } from './Brand';
 import { CommandSearch } from './CommandSearch';
-import { ADS_NAV, sectionFor, type NavItem } from './nav';
+import { ADS_NAV, navVisible, sectionFor, type NavItem } from './nav';
 import { useAdsTheme } from './theme';
 import { Dialog, usePopover } from './ui';
 import { navigateToTrustedOrigin, socialOrigin } from '../lib/adsHandoff';
@@ -52,15 +52,18 @@ function SidebarLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed
 
 function NavSections({ collapsed, isStaff, onNavigate }: { collapsed: boolean; isStaff: boolean; onNavigate?: () => void }) {
   const { t } = useAdsT();
-  const group = (section: NavItem['section']) => ADS_NAV.filter((item) => item.section === section);
+  const { account } = useAds();
+  // Only what this member's role allows (nav.ts navVisible).
+  const group = (section: NavItem['section']) => ADS_NAV.filter((item) => item.section === section && navVisible(item, account?.role, isStaff));
+  const business = group('business');
   const heading = (label: string) => (collapsed
     ? <div className="mx-3 my-2 border-t border-ads-border" aria-hidden="true" />
     : <p className="px-3 pb-1 pt-4 text-[11px] font-bold uppercase tracking-wider text-ads-muted">{label}</p>);
   return (
     <>
       <div className="flex flex-col gap-0.5">{group('primary').map((item) => <SidebarLink key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />)}</div>
-      {heading(t('nav.section.business'))}
-      <div className="flex flex-col gap-0.5">{group('business').map((item) => <SidebarLink key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />)}</div>
+      {business.length > 0 && heading(t('nav.section.business'))}
+      <div className="flex flex-col gap-0.5">{business.map((item) => <SidebarLink key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />)}</div>
       {isStaff && (
         <>
           {heading(t('nav.section.staff'))}
@@ -261,7 +264,12 @@ export function AdsManagerShell({ children }: { children: ReactNode }) {
     { to: '/campaigns', label: t('nav.campaigns'), icon: Target },
     { to: '/reports', label: t('nav.reports'), icon: BarChart3 },
     { to: '/billing', label: t('nav.billing'), icon: Wallet },
-  ];
+  ].filter(({ to }) => { const item = sectionFor(to); return !item || navVisible(item, account?.role, isStaff); });
+
+  // An address the member's role does not open (typed, bookmarked, an old link) goes home.
+  useEffect(() => {
+    if (account && section && !navVisible(section, account.role, isStaff)) navigate('/', { replace: true });
+  }, [account, section, isStaff, navigate]);
 
   return (
     <CrumbContext.Provider value={setCrumb}>
@@ -333,7 +341,7 @@ export function AdsManagerShell({ children }: { children: ReactNode }) {
         </div>
 
         {/* Mobile: monitoring-first tab bar; everything else is in the drawer. */}
-        <nav aria-label={t('shell.shortcutsAria')} className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-ads-border bg-ads-sidebar lg:hidden">
+        <nav aria-label={t('shell.shortcutsAria')} className="fixed inset-x-0 bottom-0 z-30 grid border-t border-ads-border bg-ads-sidebar lg:hidden" style={{ gridTemplateColumns: `repeat(${mobileTabs.length + 1}, minmax(0, 1fr))` }}>
           {mobileTabs.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${isActive ? 'text-ads-accent-text' : 'text-ads-muted'}`}>
               <Icon className="h-5 w-5" aria-hidden="true" />{label}
