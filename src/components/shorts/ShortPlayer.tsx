@@ -159,11 +159,24 @@ export function ShortPlayer({
     if (bufferRef.current.length >= SHORTS_PLAYBACK.maxBufferedEvents) flush();
   }, [flush, shortId]);
 
+  // One write per Short watched: what a Short produces while it plays is sent when the
+  // viewer moves on (this card stops being active), when the page is hidden — backgrounded
+  // or closed, the last moment a request can still leave — and otherwise only every
+  // `flushIntervalMs` for a long clip. shorts_record_engagement treats a batch as a whole
+  // (it locks the viewer's row once and writes the Short's counters once), so fewer, fuller
+  // batches are strictly cheaper than one every few seconds.
   useEffect(() => {
     if (!isActive) return;
     const id = window.setInterval(flush, SHORTS_PLAYBACK.flushIntervalMs);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flush);
     return () => {
       window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flush);
       flush();
     };
   }, [isActive, flush]);

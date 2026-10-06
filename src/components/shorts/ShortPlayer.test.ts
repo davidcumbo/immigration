@@ -235,6 +235,26 @@ describe('ShortPlayer', () => {
     });
   });
 
+  it('sends a Short\'s telemetry once, when the viewer moves on — not every few seconds', async () => {
+    mocks.engagement.mockClear();
+    await render({ isActive: true });
+    // Ten seconds of watching used to be two writes already (one every 5 s).
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(mocks.engagement).not.toHaveBeenCalled();
+    act(() => root.unmount());
+    expect(mocks.engagement).toHaveBeenCalledTimes(1);
+    root = createRoot(host);
+  });
+
+  it('sends what is pending when the page is hidden (backgrounded or closed)', async () => {
+    mocks.engagement.mockClear();
+    await render({ isActive: true });
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    visibility.mockRestore();
+    expect(mocks.engagement).toHaveBeenCalledWith('short-1', [{ type: 'impression' }], 'for_you');
+  });
+
   it('records an impression only once the card is actually on screen', async () => {
     mocks.engagement.mockClear();
     await render({ isActive: false, isNext: true });

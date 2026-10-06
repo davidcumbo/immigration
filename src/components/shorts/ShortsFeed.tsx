@@ -214,6 +214,15 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
    */
   const pendingTokenIds = useMemo(() => {
     const reach = SHORTS_PLAYBACK.tokenWindow;
+    const lacksToken = (item: ShortFeedItem) =>
+      !isPlaybackTokenUsable(tokens[item.id]) && !mintedIdsRef.current.has(item.id);
+    // Nothing is asked for until a card within `reach` of the active one lacks a token —
+    // and then everything up to `tokenFillAhead` ahead that lacks one goes in the SAME
+    // request, so the swipes that follow need none. Asking only for what had just entered
+    // the window was one request per swipe (see SHORTS_PLAYBACK.tokenFillAhead).
+    if (!items.some((item, index) => Math.abs(index - activeShortIndex) <= reach && lacksToken(item))) {
+      return [];
+    }
     // A Set, not a plain map+filter: once the feed loops, the SAME short.id can legitimately
     // sit at two positions inside the window at once (a short catalog repeating within
     // `reach` of itself). Tokens are keyed by id, not by position, so asking for the same
@@ -221,9 +230,9 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
     const ids = new Set<string>();
     items.forEach((item, index) => {
       if (
-        Math.abs(index - activeShortIndex) <= reach &&
-        !isPlaybackTokenUsable(tokens[item.id]) &&
-        !mintedIdsRef.current.has(item.id)
+        index >= activeShortIndex - reach &&
+        index <= activeShortIndex + SHORTS_PLAYBACK.tokenFillAhead &&
+        lacksToken(item)
       ) {
         ids.add(item.id);
       }
