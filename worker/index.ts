@@ -78,7 +78,6 @@ import {
 } from './ai/turn';
 import {
   eraseLegacyConversations,
-  loadDiscoveryCatalog,
   loadDiscoveryState,
   loadBrain,
   loadInterviewProfile,
@@ -89,6 +88,7 @@ import {
   logBrainUsage,
 } from './ai/journeyContext';
 import { REVIEW_MAX_FILE_BYTES, runDocumentReview, type VisionCall } from './ai/documentReview';
+import { findPlatformItemsWithin, platformSources, readPlatformQuery } from './ai/platformContext';
 import { beginTurn as beginAiTurn, releaseTurn as releaseAiTurn, settleTurn as settleAiTurn, type TurnLimit } from './ai/usage';
 import { isPanfiloLanguage } from '../src/lib/panfiloDiscovery';
 import { isInterviewMode, isInterviewRole } from '../src/lib/panfiloInterview';
@@ -2916,6 +2916,9 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
     boundHistory: (messages) => sanitizeChatMessages(messages),
     error,
   };
+  // What the platform has for what the user said (worker/ai/platformContext.ts), read as the user.
+  const findPlatform = (userMessages: string[]) =>
+    findPlatformItemsWithin(readPlatformQuery(userMessages), platformSources(token, env));
 
   let plan: TurnPlan;
   if (body.assistant === "interview") {
@@ -2939,12 +2942,13 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
       readFile: (key) => readJourneyFile(key, env),
       visionModelId: REVIEW_MODEL_ID,
       callVision: (geminiBody) => callJourneyVision(geminiBody, env),
+      findPlatform,
     });
   } else {
     plan = discoveryPlan({ language, now }, {
       ...text,
       loadState: () => loadDiscoveryState(token, userId, env),
-      loadCatalog: () => loadDiscoveryCatalog(token, env),
+      findPlatform,
       loadLegacy: legacyLoaderFor("discovery", token, userId, env),
       logBrainUsage: (included) => logBrainUsage(token, included, "discovery_chat", env),
       waitUntil: (promise) => ctx.waitUntil(promise),

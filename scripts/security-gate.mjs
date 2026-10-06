@@ -78,8 +78,7 @@ function isSafeDynamicHref(expression, relative) {
       && text.includes('https://www.google.com/maps?q=');
   }
   if (ts.isIdentifier(expression)) {
-    return (relative === 'src/pages/MyJourneyPage.tsx' && expression.text === 'validatedHref')
-      || (relative === 'src/components/JourneyShareModal.tsx' && expression.text === 'qrCodeUrl');
+    return relative === 'src/components/JourneyShareModal.tsx' && expression.text === 'qrCodeUrl';
   }
   return false;
 }

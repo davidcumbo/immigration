@@ -38,6 +38,7 @@ import type { BrainFeature, BrainInstruction } from '../../lib/panfiloBrain';
 import { INTERVIEW_BLOCK_MARKERS, displayAssistantText } from '../../lib/panfiloText';
 import { EMPTY_PANFILO_CONVERSATION, isPanfiloClosedFor, readPanfiloConversation, usePanfiloAds } from '../../lib/panfiloAds';
 import { CompactAdCard } from '../ads/CompactAdCard';
+import { PanfiloLink } from './PanfiloLink';
 import {
   AssistantUnavailableError,
   deleteAssistantConversation,
@@ -109,7 +110,9 @@ const markdownComponents = {
   p: ({ node, ...props }: any) => <p className="mb-2 last:mb-0" {...props} />,
   ul: ({ node, ...props }: any) => <ul className="list-disc pl-4 mb-2" {...props} />,
   ol: ({ node, ...props }: any) => <ol className="list-decimal pl-4 mb-2" {...props} />,
-  li: ({ node, ...props }: any) => <li className="mb-1" {...props} />
+  li: ({ node, ...props }: any) => <li className="mb-1" {...props} />,
+  // Platform pages open in the app; anything else in a new tab (the same links as the discovery chat).
+  a: PanfiloLink,
 };
 
 // Compact, expandable coaching note shown below an interviewer response.
