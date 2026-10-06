@@ -408,5 +408,22 @@ set local role anon;
 select pg_temp.expect_error($q$select public.feed_viewer_overlay('{}'::uuid[], '{}'::uuid[], 0)$q$, 'permission denied');
 reset role;
 
+-- ════════════════════════════════════════════════════════════════════════════════════════
+-- 7. The notifications list (20261005334000)
+--    NotificationsPage reads one account's newest rows a page at a time, in
+--    (created_at desc, id desc) order: one composite index serves it, and the single-column
+--    index it makes redundant is gone.
+-- ════════════════════════════════════════════════════════════════════════════════════════
+select pg_temp.check(
+  (select indexdef from pg_indexes where schemaname = 'public' and indexname = 'notifications_user_created_idx')
+    like '%(user_id, created_at DESC, id DESC)',
+  'notifications_user_created_idx is (user_id, created_at desc, id desc)');
+select pg_temp.check(
+  not exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'idx_notifications_user_id'),
+  'the redundant single-column user_id index is dropped');
+select pg_temp.check(
+  exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'notifications_unread_idx'),
+  'the pulse''s partial unread index is untouched');
+
 do $$ begin raise notice 'ALL SESSION AND CHAT READ TESTS PASSED'; end $$;
 rollback;
