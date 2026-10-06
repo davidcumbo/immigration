@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Heart, MessageCircle, MoreHorizontal, Send, X } from 'lucide-react';
+import { MoreHorizontal, MoreVertical, VolumeX, X } from 'lucide-react';
 import { CTA_LABELS } from './format';
 import { useAdsT } from './i18n';
 import { shortFitMode } from '../lib/shortsConfig';
@@ -172,32 +172,30 @@ function StoriesPreview({ image, video, advertiser, headline, body, cta, host, s
 }
 
 /**
- * The sponsored Short: one full screen among the Shorts, the video filling it, the advertiser and
- * the words at the bottom left, the CTA under them, the reader's actions down the right edge.
+ * The sponsored Short (the app's ShortAdSlide): one full screen among the Shorts, the video filling
+ * it, the advertiser with "Sponsored" and the words at the bottom left, the CTA where a Short has
+ * its comment bar, and down the right edge only the sound and the ad's menu — no likes, saves or
+ * comments: those belong to people's posts.
  */
-function ShortsPreview({ image, fit, advertiser, headline, body, cta, host, sponsored }: View) {
+function ShortsPreview({ image, fit, advertiser, headline, body, cta, sponsored }: View) {
   return (
     <div className="relative aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded-[18px] bg-black">
       {image && <img src={image} alt="" className={`absolute inset-0 h-full w-full ${fit === 'cover' ? 'object-cover' : 'object-contain'}`} loading="lazy" decoding="async" />}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/70" />
       <VideoBadge className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
-      <div aria-hidden="true" className="absolute bottom-24 right-2 flex flex-col items-center gap-3 text-white">
-        <Heart className="h-5 w-5" />
-        <MessageCircle className="h-5 w-5" />
-        <Send className="h-5 w-5" />
-        <MoreHorizontal className="h-5 w-5" />
+      <div aria-hidden="true" className="absolute bottom-16 right-1.5 flex flex-col items-center gap-2.5 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)]">
+        <VolumeX className="h-5 w-5" />
+        <MoreVertical className="h-5 w-5" />
       </div>
-      <div className="absolute inset-x-2.5 bottom-3 flex flex-col gap-1.5 pr-9">
+      <div className="absolute inset-x-2.5 bottom-12 flex flex-col gap-1 pr-8 [text-shadow:0_1px_2px_rgba(0,0,0,0.95)]">
         <div className="flex min-w-0 items-center gap-1.5">
           <Mark name={advertiser} size="h-6 w-6 text-[10px]" />
           <p className="min-w-0 truncate text-[11px] font-bold text-white">{advertiser}</p>
+          <span className="shrink-0 rounded-full border border-white/30 px-1.5 py-px text-[9px] font-bold text-white/85">{sponsored}</span>
         </div>
-        <p className="text-[10px] font-semibold text-white/70">{sponsored}</p>
         <p className="line-clamp-2 text-xs font-bold leading-tight text-white">{headline}</p>
-        {body && <p className="line-clamp-1 text-[10px] font-semibold text-white/80">{body}</p>}
-        <CtaPill label={cta} wide />
-        {host && <p className="truncate text-[10px] font-semibold text-white/60">{host}</p>}
+        {body && <p className="line-clamp-2 text-[10px] font-semibold text-white/85">{body}</p>}
       </div>
+      <div className="absolute inset-x-2 bottom-2"><CtaPill label={cta} wide /></div>
     </div>
   );
 }
