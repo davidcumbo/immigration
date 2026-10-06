@@ -13,19 +13,21 @@ import { log, show } from './log.ts';
 import { matches, ruleMatches, stripeWebhookRule } from './rules.ts';
 import { getEntrypoint } from './rulesets.ts';
 
-/** Fields a Pro/Business zone may write. Read-only fields of the GET (model flags, staleness) are never sent. */
-export const BOT_WRITABLE_FIELDS = [
-  'ai_bots_protection',
-  'crawler_protection',
-  'enable_js',
-  'fight_mode',
-  'is_robots_txt_managed',
-  'optimize_wordpress',
-  'sbfm_definitely_automated',
-  'sbfm_likely_automated',
-  'sbfm_static_resource_protection',
-  'sbfm_verified_bots',
-] as const;
+/** Fields of the GET that describe the configuration rather than set it: never compared, never sent. */
+const READ_ONLY = new Set(['stale_zone_configuration', 'using_latest_model']);
+
+/**
+ * The configuration as it takes effect. A setting the plan no longer offers — legacy Bot Fight
+ * Mode on a Pro zone — appears only under `stale_zone_configuration`, and still blocks some writes
+ * (enable_js: false is refused while the stale fight_mode is on).
+ */
+function effective(config: Record<string, unknown>): Record<string, unknown> {
+  const stale = (config.stale_zone_configuration ?? {}) as Record<string, unknown>;
+  return { ...stale, ...config };
+}
+
+/** A switch the zone no longer reports at all is off. */
+const isSet = (wanted: unknown, actual: unknown) => matches(wanted, actual) || (wanted === false && actual === undefined);
 
 export const step: Step = {
   id: 'bots',
@@ -40,15 +42,16 @@ export const step: Step = {
     const guarded = ruleMatches(stripeWebhookRule(), custom?.rules?.[0]);
     if (guarded) log.ok('Interlock: the Stripe webhook exemption is the first custom rule.');
 
+    const live = effective(current);
     const changes: Array<[string, unknown]> = [];
     const notOffered: string[] = [];
     for (const [key, value] of Object.entries(SBFM)) {
-      if (!(key in current)) {
-        notOffered.push(key);
-      } else if (matches(value, current[key])) {
+      if (isSet(value, live[key])) {
         log.ok(`${key} = ${show(value)}`);
+      } else if (!(key in live)) {
+        notOffered.push(key);
       } else {
-        log.change(`${key}: ${show(current[key])} → ${show(value)}`);
+        log.change(`${key}: ${show(live[key])} → ${show(value)}`);
         changes.push([key, value]);
       }
     }
@@ -66,19 +69,30 @@ export const step: Step = {
     }
     if (ctx.mode === 'plan') return { status: 'planned', summary: `${changes.length} to change: ${changes.map(([k]) => k).join(', ')}` };
 
-    // PUT replaces the configuration, so send every writable field the zone has, with ours applied.
-    const body: Record<string, unknown> = {};
-    for (const key of BOT_WRITABLE_FIELDS) if (key in current) body[key] = current[key];
-    for (const [key, value] of changes) body[key] = value;
+    // Only the fields that change are sent. The configuration keeps gaining fields (the AI bot
+    // policies of 2026-07, for one), and echoing back fields this project does not manage is how a
+    // write gets rejected or resets something the owner set in the dashboard.
+    const body = Object.fromEntries(changes);
     ctx.backup.record({
       kind: 'bot_management',
-      before: Object.fromEntries(changes.map(([key]) => [key, current[key]])),
-      after: Object.fromEntries(changes),
+      before: Object.fromEntries(changes.map(([key]) => [key, live[key]])),
+      after: body,
     });
     const written = await ctx.cf.must<Record<string, unknown>>('PUT', pathname, 'Update the bot configuration', body);
-    const wrong = changes.filter(([key, value]) => !matches(value, written[key])).map(([key]) => key);
+    const now = effective(written);
+    const wrong = changes.filter(([key, value]) => !isSet(value, now[key])).map(([key]) => key);
     if (wrong.length > 0) throw new Error(`Cloudflare did not take: ${wrong.join(', ')}.`);
-    log.ok('Super Bot Fight Mode configuration written and verified.');
+    const drifted = Object.keys(current).filter(
+      (key) => !READ_ONLY.has(key) && !(key in body) && !matches(current[key], written[key]),
+    );
+    if (drifted.length > 0) {
+      throw new Error(
+        `Written, but fields this project does not manage changed too: ${drifted
+          .map((key) => `${key} ${show(current[key])} → ${show(written[key])}`)
+          .join(', ')}. Restore them in the dashboard or with \`npm run rollback\`.`,
+      );
+    }
+    log.ok('Super Bot Fight Mode configuration written and verified; every other field unchanged.');
     return { status: 'applied', summary: `changed: ${changes.map(([k]) => k).join(', ')}` };
   },
 };

@@ -115,8 +115,24 @@ export const POLICY = {
   ssoRateLimit: { period: 60, requestsPerPeriod: 20, mitigationTimeout: 600 },
 } as const;
 
-/** Step 4 — Polish. Zone-wide `webp: on` is the same as the brief's `polish: webp` rule on `true`. */
-export const POLISH_SETTINGS = { polish: 'lossy', webp: 'on' } as const;
+/**
+ * Step 4 — speed: what the dashboard's one-click "Speed optimizations" describes (image
+ * compression, early loading of key assets, next-page prefetch), set one setting at a time so
+ * nothing else rides along.
+ *
+ * - Zone-wide `webp: on` is the same as the brief's `polish: webp` rule on `true`.
+ * - early_hints sends the HTML's <link rel=modulepreload/preload> list as a 103 before the page.
+ * - speed_brain prefetches likely next pages, from Cloudflare's cache only (never the origin).
+ * - rocket_loader is pinned OFF: it rewrites <script> tags into an inline loader, which this
+ *   site's CSP refuses, and it breaks ES-module bundles — the whole app would stop loading.
+ */
+export const SPEED_SETTINGS = {
+  polish: 'lossy',
+  webp: 'on',
+  early_hints: 'on',
+  speed_brain: 'on',
+  rocket_loader: 'off',
+} as const;
 
 /**
  * Step 5 — cache and transport.
@@ -131,8 +147,13 @@ export const POLISH_SETTINGS = { polish: 'lossy', webp: 'on' } as const;
  */
 export const CACHE_SETTINGS = { browser_cache_ttl: 0, always_use_https: 'on', http3: 'on' } as const;
 
-/** Step 6 — the brief's `browser_integrity_check` is called `browser_check` in the API. */
-export const SECURITY_SETTINGS = { security_level: 'medium', browser_check: 'on', tls_1_3: 'on' } as const;
+/**
+ * Step 6 — the brief's `browser_integrity_check` is called `browser_check` in the API.
+ * tls_1_3 `zrt` = TLS 1.3 with 0-RTT resumption, which the owner switched on with the dashboard's
+ * "Speed optimizations" (2026-10-06). Cloudflare accepts 0-RTT only for GET, HEAD and OPTIONS —
+ * never POST — and only between the browser and Cloudflare. Set 'on' to keep TLS 1.3 without it.
+ */
+export const SECURITY_SETTINGS = { security_level: 'medium', browser_check: 'on', tls_1_3: 'zrt' } as const;
 
 /** Items of the brief that are deliberately NOT sent, and why. Printed by the steps that own them. */
 export const NOT_APPLIED = {
@@ -149,7 +170,12 @@ export const NOT_APPLIED = {
  * "Bot Management Write"), so the dashboard is only the fallback described in the README.
  */
 export const SBFM = {
-  /** Legacy Bot Fight Mode stays OFF: it cannot be skipped, so it would challenge Stripe's deliveries. */
+  /**
+   * Legacy Bot Fight Mode stays OFF: it cannot be skipped, so it would challenge Stripe's
+   * deliveries. On a Pro zone the API reports it only inside `stale_zone_configuration` (left over
+   * from the Free plan), and refuses `enable_js: false` while that stale flag is on — so it is sent
+   * together with enable_js.
+   */
   fight_mode: false,
   /** The brief's starting point. Move to 'block' after a week of clean Security Events. */
   sbfm_definitely_automated: 'managed_challenge',
@@ -162,11 +188,16 @@ export const SBFM = {
    */
   enable_js: false,
   /**
-   * 'disabled', unlike the brief. The owner allowed OpenAI's and Anthropic's crawlers while the
-   * platform is being built (2026-09-05; DEV_ALLOWED in scripts/cloudflare-bot-defense.mjs,
-   * worker/botDefense.ts and public/robots.txt). Set 'block' only when that exception is lifted
-   * in all three places, or the layers disagree.
+   * 'disabled', unlike the brief — the owner confirmed it on 2026-10-06 ("não bloquear IA"). They
+   * allowed OpenAI's and Anthropic's crawlers while the platform is being built (2026-09-05;
+   * DEV_ALLOWED in scripts/cloudflare-bot-defense.mjs, worker/botDefense.ts, public/robots.txt).
+   * The four fields move together: the legacy toggle and Cloudflare's 2026 AI bot policies
+   * (Training / Search / Agent) — writing the first one rewrites ai_training. Set them to 'block'
+   * only when the exception is lifted in all three places, or the layers disagree.
    */
   ai_bots_protection: 'disabled',
+  ai_training: 'disabled',
+  ai_search: 'disabled',
+  ai_user: 'disabled',
   optimize_wordpress: false,
 } as const;
