@@ -37,12 +37,18 @@ export interface TurnstileWidgetHandle {
 
 interface TurnstileWidgetProps {
   onToken: (token: string) => void;
+  /** 'flexible' fills the container's width (min 300px) instead of the fixed 300px box. */
+  size?: 'normal' | 'flexible' | 'compact';
+  /** The page's own theme — Turnstile's 'auto' reads the OS setting, not the in-app toggle. */
+  theme?: 'light' | 'dark' | 'auto';
+  /** Two-letter language for the widget's words ("Success!"), so they follow the page's. */
+  language?: string;
 }
 
 // Renders nothing if VITE_TURNSTILE_SITE_KEY isn't set, so a missing key
 // degrades to "no widget" locally rather than crashing the auth form.
 export const TurnstileWidget = React.forwardRef<TurnstileWidgetHandle, TurnstileWidgetProps>(
-  ({ onToken }, ref) => {
+  ({ onToken, size, theme, language }, ref) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const widgetIdRef = useRef<string | null>(null);
     const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
@@ -59,6 +65,9 @@ export const TurnstileWidget = React.forwardRef<TurnstileWidgetHandle, Turnstile
             callback: (token: string) => onToken(token),
             'expired-callback': () => onToken(''),
             'error-callback': () => onToken(''),
+            ...(size ? { size } : {}),
+            ...(theme ? { theme } : {}),
+            ...(language ? { language } : {}),
           });
         })
         .catch((err) => console.error(err));
@@ -67,10 +76,13 @@ export const TurnstileWidget = React.forwardRef<TurnstileWidgetHandle, Turnstile
         cancelled = true;
         if (widgetIdRef.current && window.turnstile) {
           window.turnstile.remove(widgetIdRef.current);
+          widgetIdRef.current = null;
         }
       };
+      // Re-rendered when the page's theme or language changes, so the widget never shows the
+      // other theme or language; the new widget issues its own token.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [siteKey]);
+    }, [siteKey, size, theme, language]);
 
     React.useImperativeHandle(ref, () => ({
       // Tokens are single-use — the caller must reset after every submit
@@ -85,7 +97,7 @@ export const TurnstileWidget = React.forwardRef<TurnstileWidgetHandle, Turnstile
 
     if (!siteKey) return null;
 
-    return <div ref={containerRef} className="flex justify-center" />;
+    return <div ref={containerRef} className={size === 'flexible' ? 'w-full' : 'flex justify-center'} />;
   }
 );
 TurnstileWidget.displayName = 'TurnstileWidget';
