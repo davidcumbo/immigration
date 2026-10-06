@@ -6,9 +6,21 @@ import { shouldPurgeCachedUserData } from './sessionIsolation';
 import { queryClient } from './queryClient';
 import { claimPendingAvatar } from './pendingAvatar';
 import { uploadToR2 } from './storage';
-import { isCurrentUserWorker, logWorkerSession, type WorkerPermission } from './financeClient';
+import { logWorkerSession, type WorkerPermission } from './financeClient';
 import { clearPlaybackTokenCache } from './shortsClient';
 import { clearRouteState } from './routeState';
+import { loadSessionAccount } from './sessionBootstrap';
+import { refreshSessionPulse, resetSessionPulse, seedSessionPulse, startSessionPulse } from './sessionPulse';
+import {
+  claimWorkerSessionLog,
+  decideAccountLoad,
+  releaseWorkerSessionLog,
+  reuseEqual,
+  reuseSession,
+  reuseUser,
+  workerSessionKey,
+  type AccountLoadTrigger,
+} from './authIdentity';
 
 interface WorkerInfo {
   permissions: WorkerPermission[];
@@ -22,7 +34,7 @@ interface AuthContextType {
   loading: boolean;
   /**
    * True until the initial `getSession()` call resolves — a local/fast read in the common
-   * case, unlike `loading`, which also waits on the profile + worker network round trips.
+   * case, unlike `loading`, which also waits on the account's network round trip.
    * Route-level gates (App.tsx) should block on this, not on `loading`: nothing a route
    * renders (Home included) needs `profile`/`worker` to decide *whether* to render, only
    * `session`. See App.tsx's AppContent for the one place `loading` is still the right gate
@@ -35,6 +47,22 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+/** What is loaded (or loading) for the account on screen — see decideAccountLoad. */
+interface AccountEntry {
+  userId: string;
+  loadedAt: number;
+  sequence: number;
+  promise: Promise<void> | null;
+}
+
+// Each method reaches for `localStorage` only when called: in the privacy modes that block
+// storage, even naming it throws, and the claim/release helpers are what catch that.
+const workerSessionMarkerStorage = {
+  getItem: (key: string) => localStorage.getItem(key),
+  setItem: (key: string, value: string) => localStorage.setItem(key, value),
+  removeItem: (key: string) => localStorage.removeItem(key),
+};
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
@@ -43,47 +71,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [sessionLoading, setSessionLoading] = useState(true);
   const lastUserIdRef = useRef<string | null>(null);
+  const mountedRef = useRef(false);
+  const sessionRef = useRef<Session | null>(null);
+  const accountRef = useRef<AccountEntry | null>(null);
+  const accountSequenceRef = useRef(0);
 
-  const fetchWorker = async (userId: string, { logSession = false }: { logSession?: boolean } = {}) => {
-    try {
-      const { isWorker, permissions } = await isCurrentUserWorker(userId);
-      setWorker(isWorker ? { permissions } : null);
-      if (isWorker && logSession) {
-        // Best-effort: a failed session-log entry must never block login.
-        logWorkerSession().catch((err) => console.warn('Could not log worker session:', err));
-      }
-    } catch (err) {
-      console.warn('Worker lookup failed:', err);
-      setWorker(null);
-    }
-  };
-
-  const fetchProfile = async (userId: string) => {
-    try {
-      // public.profiles is column-restricted for `authenticated` — it no longer
-      // exposes email, birth_date, gender or the moderation fields. The
-      // profiles_private view returns the full row for your OWN id (and for an
-      // admin), which is what the session profile needs: ComplianceGate and
-      // DeactivatedPage both read status/deactivated_until from it.
-      const { data, error } = await supabase
-        .from('profiles_private')
-        .select('*')
-        .eq('id', userId)
-        .single();
-
-      if (error) {
-        console.warn('Profile fetch error:', error.message);
-        setProfile(null);
-        return null;
-      } else {
-        setProfile(data);
-        return data;
-      }
-    } catch (err) {
-      console.error('Error in fetchProfile:', err);
-      setProfile(null);
-      return null;
-    }
+  // supabase-js re-announces the session on every tab refocus and every token refresh, each
+  // time with freshly parsed objects. Publishing those as-is re-ran every effect in the app
+  // keyed on `session` or `user`; reuseSession/reuseUser hand back the object already in
+  // state unless something in it really changed. See authIdentity.ts.
+  const adoptSession = (next: Session | null) => {
+    sessionRef.current = next;
+    setSession((previous) => reuseSession(previous, next));
+    setUser((previous) => reuseUser(previous, next?.user ?? null));
   };
 
   // Claims an avatar parked at signup (see pendingAvatar.ts) the first time this
@@ -107,16 +107,93 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  // "The worker started a session" is recorded once per sign-in — not once per auth event.
+  // The row used to be written on every SIGNED_IN, which supabase-js also emits whenever
+  // the tab regains focus; see workerSessionKey / claimWorkerSessionLog in authIdentity.ts.
+  const recordWorkerSession = (userId: string, activeSession: Session) => {
+    const sessionKey = workerSessionKey(activeSession);
+    if (!claimWorkerSessionLog(workerSessionMarkerStorage, userId, sessionKey)) return;
+    // Best-effort: a failed session-log entry must never block login.
+    logWorkerSession().catch((err) => {
+      releaseWorkerSessionLog(workerSessionMarkerStorage, userId, sessionKey);
+      console.warn('Could not log worker session:', err);
+    });
+  };
+
+  /**
+   * Reads the account (profile, staff permissions, first pulse) — when it is actually needed.
+   *
+   * Every auth event funnels through here and decideAccountLoad picks one of three answers:
+   * start a request, wait for the one already in flight, or do nothing because what is
+   * loaded is recent. That is what turns startup's two announcements into one read, and a
+   * tab refocus into none.
+   *
+   * The returned promise never rejects, so callers can chain `.finally` without a catch.
+   */
+  const loadAccount = (activeSession: Session, trigger: AccountLoadTrigger): Promise<void> => {
+    const { id, email } = activeSession.user;
+    const current = accountRef.current;
+    const decision = decideAccountLoad({
+      trigger,
+      userId: id,
+      current: current && { userId: current.userId, loadedAt: current.loadedAt, inFlight: current.promise !== null },
+      now: Date.now(),
+    });
+    if (decision === 'skip') return Promise.resolve();
+    if (decision === 'join') return current!.promise!;
+
+    const hadAccount = current?.userId === id && current.loadedAt > 0;
+    const sequence = (accountSequenceRef.current += 1);
+    // Only the newest request may write. Signing out bumps the sequence too (see the auth
+    // listener below), so an answer that lands after the session ended is dropped instead
+    // of putting a profile back on screen for nobody.
+    const isCurrent = () => mountedRef.current && accountSequenceRef.current === sequence;
+
+    const promise = loadSessionAccount(id)
+      .then((account) => {
+        if (!isCurrent()) return;
+        setProfile((previous: any) => reuseEqual(previous, account.profile));
+        setWorker((previous) => reuseEqual(previous, account.worker));
+        // The bootstrap already carried the unread/compliance flags. Without it (the RPC is
+        // not deployed yet) the pulse asks for itself.
+        if (account.pulse) seedSessionPulse(id, account.pulse);
+        else void refreshSessionPulse({ force: true });
+        void claimAvatarIfPending(id, email, account.profile?.avatar_url);
+        if (account.worker) recordWorkerSession(id, activeSession);
+        const entry = accountRef.current;
+        if (entry?.sequence === sequence) entry.loadedAt = Date.now();
+      })
+      .catch((err) => {
+        console.warn('Account load failed:', err);
+        if (!isCurrent()) return;
+        // A first load that fails renders with no profile — already supported everywhere.
+        // A failed REVALIDATION keeps what is on screen: a transient error must not blank a
+        // profile that was fine a moment ago. `loadedAt` is left alone either way, so the
+        // next auth event simply tries again.
+        if (!hadAccount) {
+          setProfile(null);
+          setWorker(null);
+        }
+      })
+      .finally(() => {
+        const entry = accountRef.current;
+        if (entry?.sequence === sequence) entry.promise = null;
+      });
+
+    accountRef.current = { userId: id, loadedAt: hadAccount ? current!.loadedAt : 0, sequence, promise };
+    return promise;
+  };
+
   const refreshProfile = async () => {
-    if (user) {
-      await fetchProfile(user.id);
-    }
+    const activeSession = sessionRef.current;
+    if (activeSession?.user) await loadAccount(activeSession, 'MANUAL');
   };
 
   useEffect(() => {
     // Initial session check
     // We only call this once to avoid locking issues
     let isMounted = true;
+    mountedRef.current = true;
 
     // A secret an earlier version left in this browser (a pasted Gemini API key) is removed
     // on every load, whoever is signed in — see forgetRetiredSecrets.
@@ -124,7 +201,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // `loading` gates the /auth redirect (which needs `worker`) behind a skeleton, so every
     // path out of the bootstrap must clear it. supabase-js puts no timeout on its fetches:
-    // during a Supabase outage getSession/fetchProfile can stay pending forever, which left
+    // during a Supabase outage getSession/the account load can stay pending forever, which left
     // the site showing an infinite skeleton instead of degrading. The timer is the only guard
     // against that case — a hang never rejects, so .catch() alone is not enough. Rendering
     // with a null profile is already supported.
@@ -141,29 +218,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (isMounted) {
         lastUserIdRef.current = session?.user?.id || null;
-        setSession(session);
-        setUser(session?.user || null);
+        adoptSession(session);
         // `session` is everything a route needs to decide whether to render (see
         // isPublicRoute/session checks in App.tsx) — unblock first paint here rather than
-        // waiting on profile/worker below, which nothing on the initial render actually
+        // waiting on the account below, which nothing on the initial render actually
         // needs. This is normally a synchronous localStorage read, so it clears almost
         // immediately; the 8s failsafe above still covers the rare case getSession itself
         // has to refresh an expired token over the network and hangs.
         setSessionLoading(false);
         if (session?.user) {
-          const { id, email } = session.user;
-          // Both must resolve before clearing `loading` — App.tsx's post-login
-          // redirect decides '/' vs '/admin' off `worker`, so a not-yet-resolved
-          // worker lookup would race it into the wrong destination. Nothing else
-          // waits on `loading` any more, so this no longer blocks first paint.
-          Promise.all([
-            fetchProfile(id).then((profileData) => {
-              if (isMounted) claimAvatarIfPending(id, email, profileData?.avatar_url);
-            }),
-            // Resuming an existing session (page load/refresh) — not a fresh login,
-            // so just resolve the worker permissions, don't log a new session row.
-            fetchWorker(id),
-          ]).finally(finishLoading);
+          startSessionPulse(session.user.id);
+          // Must resolve before clearing `loading` — App.tsx's post-login redirect decides
+          // '/' vs '/admin' off `worker`, so a not-yet-resolved account would race it into
+          // the wrong destination. Nothing else waits on `loading`, so this does not block
+          // first paint. Resuming an existing session, so this is a BOOT, not a sign-in.
+          void loadAccount(session, 'BOOT').finally(finishLoading);
         } else {
           finishLoading();
         }
@@ -195,18 +264,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           clearRouteState();
         }
         lastUserIdRef.current = nextUserId ?? lastUserIdRef.current;
-        setSession(session);
-        setUser(session?.user || null);
+        adoptSession(session);
         if (session?.user) {
-          const { id, email } = session.user;
-          Promise.all([
-            fetchProfile(id).then((profileData) => {
-              if (isMounted) claimAvatarIfPending(id, email, profileData?.avatar_url);
-            }),
-            // Only a real sign-in (not a token refresh) counts as "the worker started a session".
-            fetchWorker(id, { logSession: event === 'SIGNED_IN' }),
-          ]).finally(finishLoading);
+          // Idempotent for the account already running; switches cleanly to a new one.
+          startSessionPulse(session.user.id);
+          // NOT returned and NOT awaited: supabase-js holds its auth lock while it waits for
+          // this callback, and the account request needs that lock to read the token — a
+          // returned promise here would deadlock sign-in.
+          void loadAccount(session, event).finally(finishLoading);
         } else {
+          accountRef.current = null;
+          // Invalidates any account request still in the air for the session that just ended.
+          accountSequenceRef.current += 1;
+          resetSessionPulse();
           setProfile(null);
           setWorker(null);
           finishLoading();
@@ -216,8 +286,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       isMounted = false;
+      mountedRef.current = false;
       clearTimeout(failsafe);
       subscription.unsubscribe();
+      resetSessionPulse();
     };
   }, []);
 
@@ -226,6 +298,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     queryClient.clear();
     clearPlaybackTokenCache();
     clearRouteState();
+    resetSessionPulse();
     await supabase.auth.signOut();
   };
 

@@ -5,7 +5,10 @@ export type Theme = 'dark' | 'light';
 
 interface ThemeContextType {
   theme: Theme;
+  /** The user's own choice: applies it here AND saves it to the account. */
   setTheme: (theme: Theme) => void;
+  /** Applies a theme that came FROM the account. Never writes back — see AccountPreferencesSync. */
+  adoptTheme: (theme: Theme) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | null>(null);
@@ -34,40 +37,26 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
     return () => clearTimeout(timer);
   }, [theme]);
 
-  // Load the account's saved theme when a session exists, overriding whatever
-  // this particular browser had stored.
-  useEffect(() => {
-    const loadUserTheme = async () => {
-      try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return;
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('theme')
-          .eq('id', user.id)
-          .single();
-        if (profile?.theme === 'light' || profile?.theme === 'dark') {
-          setTheme(profile.theme);
-        }
-      } catch (err) {
-        console.debug('Could not load user theme preference');
-      }
-    };
-    loadUserTheme();
-  }, []);
+  // The account's saved theme is NOT fetched here. It arrives with the profile the session
+  // already loads, and components/AccountPreferencesSync.tsx hands it to `adoptTheme` —
+  // this provider used to ask the Auth server who the user was and then read one column of
+  // `profiles`, at every startup, to learn something AuthContext was about to have anyway.
 
   // Save the theme to the account so it follows the user to any other browser/device.
   const setThemeWithSync = (next: Theme) => {
     setTheme(next);
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!user) return;
-      supabase.from('profiles').update({ theme: next }).eq('id', user.id)
+    // getSession() reads the stored session; getUser() is a round trip to the Auth server,
+    // and all this needs is the id.
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      const userId = session?.user?.id;
+      if (!userId) return;
+      supabase.from('profiles').update({ theme: next }).eq('id', userId)
         .then(({ error }) => { if (error) console.debug('Could not save theme preference to database'); });
     });
   };
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme: setThemeWithSync }}>
+    <ThemeContext.Provider value={{ theme, setTheme: setThemeWithSync, adoptTheme: setTheme }}>
       {children}
     </ThemeContext.Provider>
   );

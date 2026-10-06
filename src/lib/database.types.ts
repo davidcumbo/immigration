@@ -13057,6 +13057,13 @@ export type Database = {
         }[]
       }
       get_user_stats: { Args: { p_user_id: string }; Returns: Json }
+      group_topic_message_counts: {
+        Args: { p_group_id: string }
+        Returns: {
+          message_count: number
+          topic_id: string | null
+        }[]
+      }
       has_pending_compliance: { Args: never; Returns: boolean }
       hub_add_client_note: {
         Args: { p_body: string; p_client_id: string }
@@ -13127,6 +13134,16 @@ export type Database = {
       }
       mark_event_no_shows: { Args: never; Returns: undefined }
       mark_no_show: { Args: { p_registration_id: string }; Returns: Json }
+      messages_inbox: {
+        Args: never
+        Returns: {
+          business_id: string | null
+          last_message: string | null
+          last_message_at: string | null
+          other_id: string | null
+          unread_count: number
+        }[]
+      }
       moderate_accommodation: {
         Args: { p_accommodation_id: string; p_note?: string; p_status: string }
         Returns: Json
@@ -13648,6 +13665,8 @@ export type Database = {
         Args: { p_limit?: number; p_prefix: string; p_types?: string[] }
         Returns: Json
       }
+      session_bootstrap: { Args: never; Returns: Json }
+      session_pulse: { Args: never; Returns: Json }
       shorts_abort_upload: {
         Args: { p_reason?: string; p_upload_id: string }
         Returns: Json

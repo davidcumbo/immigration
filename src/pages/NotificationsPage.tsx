@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Bell, CalendarCheck, CheckCircle, ChevronRight, Clock, FileText, Trash2, UserPlus } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
@@ -12,6 +12,7 @@ import { supabase } from '../lib/supabase';
 import { cn } from '../lib/utils';
 import { queryKeys } from '../lib/queryKeys';
 import { useReconnectEffect } from '../lib/networkStatus';
+import { patchSessionPulse, useSessionPulse } from '../lib/sessionPulse';
 
 type Notification = { id: string; title: string | null; content: string | null; message?: string | null; type: string; created_at: string; is_read: boolean; link_path: string | null };
 type Period = 'today' | 'recent' | 'older';
@@ -39,6 +40,7 @@ export function NotificationsPage() {
   const { session } = useAuth();
   const userId = session?.user?.id;
   const queryClient = useQueryClient();
+  const { unreadNotifications } = useSessionPulse();
   const cachedNotifications = userId
     ? queryClient.getQueryData<Notification[]>(queryKeys.notifications.list(userId))
     : undefined;
@@ -47,34 +49,24 @@ export function NotificationsPage() {
   const navigate = useNavigate();
   const labels = copy[language] ?? copy.pt;
 
+  // No Realtime channel here — notifications are not a chat (owner's rule, 2026-10-05:
+  // Realtime is for chats only). Two things keep this list current instead:
+  //   - opening the page reads it once (a cached list paints first, so there is no skeleton);
+  //   - while the page stays open, the session pulse (lib/sessionPulseStore.ts) notices a
+  //     new arrival within a minute and this effect reads the list again.
+  // The pulse is a request the tab makes anyway, so a page left open costs nothing extra
+  // until something actually arrives.
+  const loadedForRef = useRef<string | null>(null);
   useEffect(() => {
-    if (queryClient.getQueryData(queryKeys.notifications.list(userId))) {
-      setLoading(false);
-    } else {
-      void fetchNotifications();
-    }
     if (!userId) return;
-    const subscription = supabase.channel(`notifications_page_${userId}`).on('postgres_changes', {
-      event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}`,
-    }, (payload) => {
-      // Was `() => void fetchNotifications()` — a full re-select of every
-      // notification this user has ever had, on every single new arrival. A
-      // burst of a few notifications used to cost a few full-table refetches;
-      // this inserts the one row Postgres already handed us in the payload.
-      const incoming = payload.new as Notification;
-      setNotifications((previous) =>
-        previous.some((item) => item.id === incoming.id)
-          ? previous
-          // Marked read immediately: this mirrors fetchNotifications' own
-          // "seen while the page is open" behaviour below, just scoped to the
-          // one row that arrived instead of an UPDATE across every unread row.
-          : [{ ...incoming, is_read: true }, ...previous]
-      );
-      void supabase.from('notifications').update({ is_read: true }).eq('id', incoming.id);
-    }).subscribe();
-    // removeChannel deregisters the channel as well as closing it.
-    return () => { void supabase.removeChannel(subscription); };
-  }, [queryClient, userId]);
+    if (loadedForRef.current !== userId) {
+      loadedForRef.current = userId;
+      if (queryClient.getQueryData(queryKeys.notifications.list(userId))) setLoading(false);
+      void fetchNotifications();
+      return;
+    }
+    if (unreadNotifications) void fetchNotifications();
+  }, [queryClient, userId, unreadNotifications]);
 
   // Private viewer snapshot: memory-only, never on the persistence allowlist.
   useEffect(() => {
@@ -82,11 +74,8 @@ export function NotificationsPage() {
     queryClient.setQueryData(queryKeys.notifications.list(userId), notifications);
   }, [notifications, queryClient, userId]);
 
-  // The Realtime channel above auto-reconnects its own socket after a drop,
-  // but an INSERT that happened during the gap is simply missed — the
-  // channel resubscribing does not replay it. Re-running the same fetch this
-  // effect already does once on mount is what catches up on anything missed
-  // while this device was offline.
+  // Whatever arrived while this device was offline: re-run the same fetch this page
+  // already does on mount, rather than waiting for the next pulse to point at it.
   useReconnectEffect(() => { void fetchNotifications(); });
 
   const fetchNotifications = async () => {
@@ -99,6 +88,9 @@ export function NotificationsPage() {
       if (data?.some(item => !item.is_read)) {
         await supabase.from('notifications').update({ is_read: true }).eq('user_id', currentSession.user.id).eq('is_read', false);
       }
+      // Everything unread is now on screen and marked read: the bell's dot goes out at
+      // once, without waiting for the next pulse to confirm it.
+      patchSessionPulse({ unreadNotifications: false });
     } catch (error) { console.error('Error fetching notifications:', error); }
     finally { setLoading(false); }
   };

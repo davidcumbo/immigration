@@ -38,6 +38,7 @@ import { interactiveMenuQueryOptions } from '../lib/interactiveMenuQuery';
 import { saveInteractiveMenu } from '../lib/interactiveMenuSave';
 import { InteractiveMenuEditor } from './InteractiveMenuEditor';
 import { FollowBusinessButton } from './FollowBusinessButton';
+import { useRefreshOnVisible } from '../hooks/useRefreshOnVisible';
 
 /** One of this page's own advertising submissions, as shown in the professional panel. */
 import { BusinessShortsTab } from './shorts/BusinessShortsTab';
@@ -629,45 +630,24 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     }
   }, [activeTab, profile.id, isOwner]);
 
-  // Real-time subscriptions only for owners
-  React.useEffect(() => {
-    if (!isOwner) return;
+  // Appointments stay current without a Realtime channel (owner's rule, 2026-10-05: Realtime
+  // is for chats only). An owner used to hold one here for as long as their page was open —
+  // on every tab, appointments or not — and half of it never delivered anything: `bookings`
+  // was never in the supabase_realtime publication, so only the notifications half fired.
+  // Now the two lists are re-read when the owner comes back to the tab and, while the
+  // appointments tab is the one on screen, once a minute. Nothing runs on any other tab.
+  useRefreshOnVisible(
+    () => {
+      // Silent: a background re-read must not swap a list the owner is reading for a spinner.
+      fetchBusinessNotifications({ silent: true });
+      fetchBookings();
+    },
+    { enabled: isOwner && activeTab === 'appointments', pollMs: 60_000 },
+  );
 
-    // One channel, both tables. Two channels meant two Realtime subscriptions
-    // per owner, and Realtime re-evaluates the table's RLS policies once per
-    // WAL record per subscription — the dominant cost on this instance.
-    // `bookings` is not in the supabase_realtime publication, so that half only
-    // starts delivering if it is added there; the handler is harmless until then.
-    const businessSubscription = supabase
-      .channel(`business_${profile.id}`)
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'bookings',
-        filter: `business_id=eq.${profile.id}`
-      }, () => {
-        fetchBookings();
-      })
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'notifications',
-        filter: `business_id=eq.${profile.id}`
-      }, () => {
-        fetchBusinessNotifications();
-      })
-      .subscribe();
-
-    return () => {
-      // removeChannel deregisters the channel as well as closing it; plain
-      // unsubscribe() left one dead channel per visited business page.
-      void supabase.removeChannel(businessSubscription);
-    };
-  }, [isOwner, profile.id]);
-
-  const fetchBusinessNotifications = async () => {
+  const fetchBusinessNotifications = async ({ silent = false }: { silent?: boolean } = {}) => {
     try {
-      setLoadingNotifications(true);
+      if (!silent) setLoadingNotifications(true);
       const { data, error } = await supabase
         .from('notifications')
         .select('*')
