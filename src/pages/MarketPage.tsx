@@ -13,31 +13,18 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { UiField } from '../components/ui/Surface';
 import { Skeleton } from '../components/ui/Skeleton';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
-import { publicContentQueryOptions } from '../lib/queryOptions';
+import { publicContentQueryOptions, sensitiveQueryOptions } from '../lib/queryOptions';
+import { useDirectoryList } from '../hooks/useDirectoryList';
+import { DirectoryFooter } from '../components/ui/DirectoryFooter';
+import {
+  countMyMarketItems, fetchMarketItem, fetchMarketItemsByIds, fetchMarketPage, fetchMyMarketItems,
+  legacySubcategory, matchesSubcategory, type MarketItem,
+} from '../lib/marketDirectory';
 import { COIN_NAME, COIN_SYMBOL } from '../lib/panfiloCoins';
 import { CoinAmount } from '../components/CoinAmount';
 import { useNavigate, useParams } from 'react-router-dom';
-
-interface MarketItem {
-  id: string;
-  name: string;
-  price: number;
-  category: 'apparel' | 'guides' | 'services' | 'gastronomy' | 'art';
-  displayCategory?: string;
-  currency?: string;
-  description: string;
-  image: string;
-  seller: {
-    name: string;
-    avatar?: string;
-    id: string;
-  };
-  rating: number;
-  salesCount: number;
-  isDigital: boolean;
-}
 
 const ECOMMERCE_CATEGORIES = [
   { id: 'tenis_sapatilhas', dbCategory: 'apparel' as const, labelKey: 'catSneakers' },
@@ -92,17 +79,8 @@ const formatPriceInCurrency = (priceInCoins: number, curId: string | undefined) 
   return `${cur.symbol} ${displayVal.toFixed(cur.id === 'E' ? 1 : 2)}`;
 };
 
-const mapDbCategoryToSubcategory = (dbCat: string): string => {
-  if (dbCat === 'apparel') return 'tenis_sapatilhas';
-  if (dbCat === 'art') return 'telemoveis_tecnologia';
-  if (dbCat === 'guides') return 'moda_masculina';
-  if (dbCat === 'services') return 'moda_feminina';
-  if (dbCat === 'gastronomy') return 'relogios_acessorios';
-  return dbCat;
-};
-
 const getCategoryLabelKey = (displayCategory: string | undefined, dbCategory: string) => {
-  const catId = displayCategory || mapDbCategoryToSubcategory(dbCategory);
+  const catId = displayCategory || legacySubcategory(dbCategory);
   const catObj = ECOMMERCE_CATEGORIES.find(c => c.id === catId);
   return catObj ? catObj.labelKey : 'catOtherProductsPlain';
 };
@@ -146,8 +124,6 @@ export function MarketPage() {
   // AccommodationsPage split a list route from its `:id` route.
   const { id: itemId } = useParams<{ id?: string }>();
   const queryClient = useQueryClient();
-  const marketItemsKey = queryKeys.market.list();
-  const cachedMarketItems = queryClient.getQueryData<MarketItem[]>(marketItemsKey);
 
   const [activeTab, setActiveTab] = useState<'browse' | 'sell' | 'my-shop' | 'purchases'>('browse');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
@@ -157,9 +133,42 @@ export function MarketPage() {
   const [walletBalance, setWalletBalance] = useState<number>(0);
   const [walletStats, setWalletStats] = useState({ total_spent: 0, total_earned: 0 });
 
-  // Real Database Market Items List
-  const [marketItems, setMarketItems] = useState<MarketItem[]>(() => cachedMarketItems || []);
-  const [isLoadingItems, setIsLoadingItems] = useState(() => !cachedMarketItems);
+  // The market, a page at a time and searched on the server (hooks/useDirectoryList.ts): the
+  // sub-category chosen is applied by the database while browsing, and to what a search found.
+  const fallbackImage = PRESET_IMAGES[0].url;
+  const directory = useDirectoryList<MarketItem>({
+    queryKey: [...queryKeys.market.list(), categoryFilter],
+    search: searchQuery,
+    searchType: 'market_item',
+    browse: (range) => fetchMarketPage(range, categoryFilter, fallbackImage),
+    hydrate: (ids) => fetchMarketItemsByIds(ids, fallbackImage),
+    enabled: !itemId,
+  });
+  // The seller's own shop: every listing of theirs, every status, a page at a time.
+  const myId = session?.user?.id ?? null;
+  const myShopOpen = Boolean(myId) && activeTab === 'my-shop' && !itemId;
+  const myShop = useDirectoryList<MarketItem>({
+    queryKey: [...queryKeys.market.list(), 'mine', myId],
+    search: '',
+    searchType: 'market_item',
+    browse: (range) => fetchMyMarketItems(range, myId!, fallbackImage),
+    hydrate: (ids) => fetchMarketItemsByIds(ids, fallbackImage),
+    enabled: myShopOpen,
+  });
+  const myCount = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: [...queryKeys.market.list(), 'mine-count', myId],
+    queryFn: () => countMyMarketItems(myId!),
+    enabled: myShopOpen,
+  });
+  // One listing's page, read by its id — whatever page of the market was loaded.
+  const listing = useQuery({
+    ...publicContentQueryOptions(),
+    queryKey: [...queryKeys.market.list(), 'one', itemId],
+    queryFn: () => fetchMarketItem(itemId!, fallbackImage),
+    enabled: Boolean(itemId),
+  });
+  const refreshMarket = () => queryClient.invalidateQueries({ queryKey: queryKeys.market.list() });
 
   // Real Database Purchase Records
   const [purchasedItems, setPurchasedItems] = useState<PurchaseRecord[]>([]);
@@ -261,84 +270,6 @@ export function MarketPage() {
     }
   };
 
-  const fetchMarketItems = async (force = false) => {
-    setIsLoadingItems(!queryClient.getQueryData(marketItemsKey));
-    try {
-      if (force) await queryClient.invalidateQueries({ queryKey: marketItemsKey });
-      const items = await queryClient.fetchQuery({
-        ...publicContentQueryOptions(),
-        queryKey: marketItemsKey,
-        queryFn: async (): Promise<MarketItem[]> => {
-          const { data, error } = await supabase
-            .from('market_items')
-            .select(`
-          id,
-          name,
-          price,
-          category,
-          description,
-          image,
-          seller_id,
-          rating,
-          sales_count,
-          is_digital,
-          status,
-          seller:profiles(id, full_name, username, avatar_url)
-            `)
-            .order('created_at', { ascending: false });
-          if (error) throw error;
-          return (data || []).map((d: any) => {
-          let desc = d.description || '';
-          let displayCategory = mapDbCategoryToSubcategory(d.category);
-          let currency = 'E';
-          
-          const metaMatch = desc.match(/\[cat:([a-z_]+)\]\[cur:([A-Z]+)\]$/);
-          if (metaMatch) {
-            displayCategory = metaMatch[1];
-            currency = metaMatch[2];
-            desc = desc.replace(/\n\n\[cat:[a-z_]+\]\[cur:[A-Z]+\]$/, '');
-          } else {
-            const catMatch = desc.match(/\[cat:([a-z_]+)\]$/);
-            if (catMatch) {
-              displayCategory = catMatch[1];
-              desc = desc.replace(/\n\n\[cat:[a-z_]+\]$/, '');
-            }
-            const curMatch = desc.match(/\[cur:([A-Z]+)\]$/);
-            if (curMatch) {
-              currency = curMatch[2];
-              desc = desc.replace(/\n\n\[cur:[A-Z]+\]$/, '');
-            }
-          }
-          
-          return {
-            id: d.id,
-            name: d.name,
-            price: Number(d.price),
-            category: d.category,
-            displayCategory,
-            currency,
-            description: desc,
-            image: d.image || PRESET_IMAGES[0].url,
-            seller: {
-              id: d.seller_id,
-              name: d.seller?.full_name || d.seller?.username || 'Emigrante',
-              avatar: d.seller?.avatar_url,
-            },
-            rating: Number(d.rating || 5.0),
-            salesCount: d.sales_count || 0,
-            isDigital: d.is_digital,
-          };
-          });
-        },
-      });
-      setMarketItems(items);
-    } catch (err) {
-      console.error('Exceção ao buscar produtos:', err);
-    } finally {
-      setIsLoadingItems(false);
-    }
-  };
-
   const fetchPurchases = async () => {
     if (!session?.user?.id) return;
     setIsLoadingPurchases(true);
@@ -416,12 +347,8 @@ export function MarketPage() {
   useEffect(() => {
     if (session?.user?.id) {
       fetchWallet();
-      fetchMarketItems();
       fetchPurchases();
       fetchSales();
-    } else {
-      // Fetch public items even if logged out
-      fetchMarketItems();
     }
   }, [session?.user?.id]);
 
@@ -487,7 +414,7 @@ export function MarketPage() {
         setCustomImageUrl('');
         
         // Refresh items & stats
-        fetchMarketItems(true);
+        void refreshMarket();
         
         // Redirect to Browse
         setActiveTab('browse');
@@ -516,7 +443,7 @@ export function MarketPage() {
         addToast(t('errRemoveListingPrefix') + error.message, 'error');
       } else {
         addToast(t('toastListingRemoved'), 'success');
-        fetchMarketItems(true);
+        void refreshMarket();
       }
     } catch (err) {
       console.error('Exceção ao excluir item:', err);
@@ -573,7 +500,7 @@ export function MarketPage() {
         // Refresh all local databases & dashboards
         await Promise.all([
           fetchWallet(),
-          fetchMarketItems(true),
+          refreshMarket(),
           fetchPurchases(),
           fetchSales()
         ]);
@@ -589,17 +516,9 @@ export function MarketPage() {
     }
   };
 
-  // Filter & Search Items
-  const filteredItems = marketItems.filter(item => {
-    const matchesCategory = categoryFilter === 'all' || (item.displayCategory || item.category) === categoryFilter;
-    const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          item.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          item.seller.name.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
-
-  // Separate user items
-  const userItems = marketItems.filter(item => item.seller.id === session?.user?.id);
+  // A search answers for the text; the sub-category chosen still applies to what it found.
+  const filteredItems = directory.items.filter((item) => matchesSubcategory(item, categoryFilter));
+  const userItems = myShop.items;
   const totalUserSalesValue = salesRecords.reduce((acc, curr) => acc + curr.price, 0);
 
   // The purchase-confirmation dialog. A payment confirmation IS a normal modal (the
@@ -759,13 +678,13 @@ export function MarketPage() {
   // listing form (name, price, currency, category, description, image, seller, rating,
   // sales count, digital/physical) and nothing else was invented for this page.
   if (itemId) {
-    const item = marketItems.find((candidate) => candidate.id === itemId) ?? null;
+    const item = listing.data ?? null;
 
     if (!item) {
       return (
         <div className="mx-auto min-h-screen max-w-3xl bg-background px-4 text-foreground sm:px-6 lg:px-8">
           <PageHeader backTo="/market" icon={<ShoppingBag className="shrink-0 text-accent" size={28} />} title={t('market') || 'Mercado'} />
-          {isLoadingItems ? (
+          {listing.isLoading ? (
             <div className="space-y-4 py-8">
               <Skeleton className="aspect-video w-full rounded-sm" />
               <Skeleton className="h-6 w-2/3" />
@@ -797,15 +716,14 @@ export function MarketPage() {
           <div className="ui-card ui-card--flush relative aspect-square w-full lg:aspect-[4/5]">
             <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
             <div className="absolute left-3 top-3 flex gap-1.5">
-              <span className={cn(
-                'rounded-sm px-2.5 py-1 text-xs font-semibold text-foreground',
-                item.isDigital ? 'bg-blue-600/95' : 'bg-accent/95',
-              )}>
+              <span className="rounded-sm bg-black/80 px-2.5 py-1 text-xs font-semibold text-white">
                 {item.isDigital ? 'Produto Digital' : 'Produto Físico'}
               </span>
-              <span className="rounded-sm border border-accent/20 bg-black/90 px-2.5 py-1 text-xs font-semibold text-accent">
-                <Star size={12} className="fill-current" /> {item.rating}
-              </span>
+              {item.rating !== null && (
+                <span className="rounded-sm border border-accent/20 bg-black/90 px-2.5 py-1 text-xs font-semibold text-accent">
+                  <Star size={12} className="fill-current" /> {item.rating}
+                </span>
+              )}
             </div>
           </div>
 
@@ -817,8 +735,12 @@ export function MarketPage() {
               </span>
               <h1 className="text-lg font-semibold leading-snug tracking-tight text-foreground">{item.name}</h1>
               <div className="flex items-center gap-3 text-sm font-semibold text-muted-foreground">
-                <span><Star size={12} className="fill-current" /> {item.rating} {t('outOfFiveStars')}</span>
-                <span>·</span>
+                {item.rating !== null && (
+                  <>
+                    <span><Star size={12} className="fill-current" /> {item.rating} {t('outOfFiveStars')}</span>
+                    <span>·</span>
+                  </>
+                )}
                 <span>{item.salesCount} vendas</span>
               </div>
             </div>
@@ -1000,12 +922,21 @@ export function MarketPage() {
           {activeTab === 'browse' && (
             <div className="space-y-6">
               {/* Products list grid */}
-              {isLoadingItems ? (
-                <div className="ui-card ui-card--flush text-center py-24 flex flex-col items-center justify-center">
-                  <div className="w-10 h-10 border-4 border-accent border-t-transparent rounded-full animate-spin mb-4" />
-                  <p className="text-xs font-semibold text-muted-foreground">{t('searchingRealAds')}</p>
+              {directory.isLoading ? (
+                <div aria-busy="true" aria-label={t('searchingRealAds')} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1">
+                  {Array.from({ length: 6 }, (_, i) => (
+                    <div key={i} aria-hidden="true" className="ui-card ui-card--flush flex flex-col">
+                      <Skeleton className="h-48 w-full rounded-none" />
+                      <div className="space-y-2 p-4">
+                        <Skeleton className="h-3 w-24" />
+                        <Skeleton className="h-4 w-3/4" />
+                        <Skeleton className="h-3 w-full" />
+                        <Skeleton className="mt-4 h-8 w-full" />
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ) : filteredItems.length === 0 ? (
+              ) : filteredItems.length === 0 && !directory.isError ? (
                 <div className="ui-card ui-card--flush text-center py-16">
                   <ShoppingBag className="text-accent mx-auto mb-4" size={32} />
                   <h3 className="ui-section-label">{t('noProductFound')}</h3>
@@ -1020,7 +951,7 @@ export function MarketPage() {
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1">
+                <div aria-busy={directory.isUpdating} className={cn('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1 transition-opacity', directory.isUpdating && 'opacity-60')}>
                   {filteredItems.map(item => (
                     <div 
                       key={item.id}
@@ -1037,15 +968,14 @@ export function MarketPage() {
                           className="w-full h-full object-cover opacity-80 group-hover:opacity-100 group-hover:scale-105 transition-all duration-300"
                         />
                         <div className="absolute top-2 right-2 flex gap-1">
-                          <span className={cn(
-                            "px-2 py-0.5 text-xs font-semibold rounded-sm text-foreground",
-                            item.isDigital ? "bg-blue-600/80" : "bg-accent/80"
-                          )}>
+                          <span className="px-2 py-0.5 text-xs font-semibold rounded-sm bg-black/70 text-white">
                             {item.isDigital ? 'Digital' : 'Físico'}
                           </span>
-                          <span className="px-2 py-0.5 text-xs font-semibold rounded-sm bg-black/70 text-accent">
-                            <Star size={12} className="fill-current" /> {item.rating}
-                          </span>
+                          {item.rating !== null && (
+                            <span className="px-2 py-0.5 text-xs font-semibold rounded-sm bg-black/70 text-accent">
+                              <Star size={12} className="fill-current" /> {item.rating}
+                            </span>
+                          )}
                         </div>
                       </div>
 
@@ -1144,6 +1074,7 @@ export function MarketPage() {
                   ))}
                 </div>
               )}
+              <DirectoryFooter {...directory} />
             </div>
           )}
 
@@ -1412,7 +1343,7 @@ export function MarketPage() {
                     <span className="text-xs font-semibold text-muted-foreground">{t('totalAdvertised')}</span>
                     <Store size={14} className="text-accent" />
                   </div>
-                  <p className="ui-row-title">{userItems.length} Itens</p>
+                  <p className="ui-row-title">{myCount.data ?? userItems.length} Itens</p>
                   <p className="text-sm text-muted-foreground font-semibold mt-1">{t('activeMarketListings')}</p>
                 </div>
 
@@ -1455,7 +1386,16 @@ export function MarketPage() {
                       </button>
                     </div>
 
-                    {userItems.length === 0 ? (
+                    {myShop.isLoading ? (
+                      <div aria-hidden="true" className="space-y-3">
+                        {Array.from({ length: 3 }, (_, i) => (
+                          <div key={i} className="p-4 flex items-center gap-3">
+                            <Skeleton className="h-10 w-10 shrink-0" />
+                            <div className="flex-1 space-y-2"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-3 w-1/3" /></div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : userItems.length === 0 ? (
                       <div className="text-center py-12 text-muted-foreground">
                         <p className="text-sm font-semibold">{t('noItemsListedYet')}</p>
                         <p className="text-sm mt-1 opacity-70">{t('publishToAppearHere')}</p>
@@ -1512,6 +1452,7 @@ export function MarketPage() {
                         ))}
                       </div>
                     )}
+                    <DirectoryFooter {...myShop} />
                   </div>
                 </div>
 
