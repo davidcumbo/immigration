@@ -41,6 +41,63 @@ export function PostSkeleton() {
 }
 
 /**
+ * The Home Feed's list while its first page is on the way: three post cards, in the very
+ * container the loaded list uses, so the first real card lands exactly where the first
+ * skeleton was.
+ */
+export function FeedListSkeleton() {
+  return (
+    <>
+      <PostSkeleton />
+      <PostSkeleton />
+      <PostSkeleton />
+    </>
+  );
+}
+
+/**
+ * The rows of one Home sidebar section while it loads, in that section's own shape:
+ *   - `media`  — a 56px thumbnail beside a label and a two-line title (news, articles, stays);
+ *   - `text`   — a title, a meta line and a footer, no thumbnail (jobs);
+ *   - `person` — a 36px avatar beside a name and a category (specialists).
+ */
+export function RailRowsSkeleton({ variant, rows = 2 }: { variant: 'media' | 'text' | 'person'; rows?: number }) {
+  return (
+    <div aria-busy="true" className="divide-y divide-border/50">
+      {Array.from({ length: rows }, (_, i) => (
+        variant === 'person' ? (
+          <div key={i} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+            <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <Skeleton className="h-3.5 w-3/4" />
+              <Skeleton className="h-3 w-1/3" />
+            </div>
+          </div>
+        ) : variant === 'text' ? (
+          <div key={i} className="space-y-2 py-3 first:pt-0 last:pb-0">
+            <Skeleton className="h-3.5 w-4/5" />
+            <Skeleton className="h-3 w-1/3" />
+            <div className="flex items-center justify-between border-t border-border/30 pt-2">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-5 w-16 rounded-full" />
+            </div>
+          </div>
+        ) : (
+          <div key={i} className="flex gap-3 py-3 first:pt-0 last:pb-0">
+            <Skeleton className="h-14 w-14 shrink-0 rounded-sm" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <Skeleton className="h-4 w-20 rounded-full" />
+              <Skeleton className="h-3.5 w-full" />
+              <Skeleton className="h-3.5 w-2/3" />
+            </div>
+          </div>
+        )
+      ))}
+    </div>
+  );
+}
+
+/**
  * Stands in for the comment sheet's thread, so it is a comment's shape: the avatar,
  * a name-and-text block, a line of meta. It replaces a lone spinner in the middle of a
  * sheet that is otherwise made of rows.

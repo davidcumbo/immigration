@@ -16,6 +16,7 @@ import { readSource } from '../test/readSource';
  */
 
 const FEED_SOURCE = readSource('src/components/Feed.tsx');
+const HOME_FEED_SOURCE = readSource('src/hooks/useHomeFeed.ts');
 const STORIES_COVERFLOW_SOURCE = readSource('src/components/StoriesCoverflow.tsx');
 
 describe('Feed renders a static landing view for anonymous visitors', () => {
@@ -36,26 +37,34 @@ describe('Feed renders a static landing view for anonymous visitors', () => {
   });
 
   it('disables the main feed query when anonymous', () => {
-    const queryStart = FEED_SOURCE.indexOf('} = useInfiniteQuery({');
-    const queryEnd = FEED_SOURCE.indexOf('\n  });', queryStart);
+    // The feed's data lives in its hook; Feed.tsx calls it with the session.
+    expect(FEED_SOURCE).toMatch(/useHomeFeed\(\{ session, t \}\)/);
+    const queryStart = HOME_FEED_SOURCE.indexOf('const query = useInfiniteQuery({');
+    const queryEnd = HOME_FEED_SOURCE.indexOf('\n  });', queryStart);
     expect(queryStart, 'useInfiniteQuery call not found').toBeGreaterThan(-1);
     expect(queryEnd, 'end of useInfiniteQuery options object not found').toBeGreaterThan(queryStart);
-    const queryBlock = FEED_SOURCE.slice(queryStart, queryEnd);
+    const queryBlock = HOME_FEED_SOURCE.slice(queryStart, queryEnd);
     expect(queryBlock).toMatch(/enabled:\s*!isAnonymous/);
+    expect(HOME_FEED_SOURCE).toMatch(/const isAnonymous = !session;/);
+    // And the Vídeos tab's own query, which stays in the component.
+    const videoStart = FEED_SOURCE.indexOf('} = useInfiniteQuery({');
+    const videoBlock = FEED_SOURCE.slice(videoStart, FEED_SOURCE.indexOf('\n  });', videoStart));
+    expect(videoBlock).toMatch(/enabled:\s*!isAnonymous/);
   });
 
   it('returns the landing view before the feed/Stories render, so nothing downstream runs', () => {
     const anonymousBranch = FEED_SOURCE.indexOf('if (isAnonymous) {');
-    const storiesRender = FEED_SOURCE.indexOf('<Stories');
-    const skeletonBranch = FEED_SOURCE.indexOf('if (isLoading) {');
+    const storiesRender = FEED_SOURCE.indexOf('<StoriesCoverflow');
+    const skeletonBranch = FEED_SOURCE.indexOf('const showFeedSkeleton');
     expect(anonymousBranch, 'no anonymous branch found').toBeGreaterThan(-1);
+    expect(storiesRender, 'no stories render found').toBeGreaterThan(-1);
     expect(anonymousBranch).toBeLessThan(storiesRender);
     expect(anonymousBranch).toBeLessThan(skeletonBranch);
   });
 
   it('the landing view links to the public legal pages and to auth, and renders no post content', () => {
     const branchStart = FEED_SOURCE.indexOf('if (isAnonymous) {');
-    const branchEnd = FEED_SOURCE.indexOf('if (isLoading) {');
+    const branchEnd = FEED_SOURCE.indexOf('const showFeedSkeleton');
     const landingView = FEED_SOURCE.slice(branchStart, branchEnd);
     for (const route of ['/auth', '/terms', '/privacy', '/cookies', '/accessibility']) {
       expect(landingView).toContain(`to="${route}"`);

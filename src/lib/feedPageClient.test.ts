@@ -14,7 +14,8 @@ import { readSource } from '../test/readSource';
  * feed empty.
  */
 
-const FEED_SOURCE = readSource('src/components/Feed.tsx');
+// The feed's data moved out of the component into its hook (Feed.tsx only draws).
+const FEED_SOURCE = readSource('src/hooks/useHomeFeed.ts');
 
 describe('the cached Worker read routes are gated behind a measured kill switch', () => {
   it('is OFF — re-disabled on evidence of a broader Worker->Supabase load issue', () => {
@@ -53,8 +54,9 @@ describe('Feed content is fetched from the cached Worker route, with a direct-re
   });
 
   it('falls through to the direct Supabase reads when the cached response is not ok, or on any fetch error', () => {
-    const queryFnStart = FEED_SOURCE.indexOf("queryFn: async ({ pageParam }");
-    const queryFnEnd = FEED_SOURCE.indexOf('initialPageParam:');
+    // The page loader the infinite query's queryFn (and the head check) call.
+    const queryFnStart = FEED_SOURCE.indexOf('const loadFeedPage = async');
+    const queryFnEnd = FEED_SOURCE.indexOf('const query = useInfiniteQuery({');
     expect(queryFnStart).toBeGreaterThan(-1);
     expect(queryFnEnd).toBeGreaterThan(queryFnStart);
     const block = FEED_SOURCE.slice(queryFnStart, queryFnEnd);
@@ -123,11 +125,15 @@ describe('Home Feed sessions degrade to the existing feed on any failure', () =>
     expect(FEED_SOURCE).toMatch(/if \(!postsFromSession\) \{\s*const \{ data: postsD, error: postsError \}/);
   });
 
-  it('the phase-1 in-page reordering is skipped once sessions are active, so it cannot ' +
+  it('the device ranking is skipped once sessions are active, so it cannot ' +
     're-rank a frozen order against a separately-fetched, unfrozen ranking', () => {
-    const idx = FEED_SOURCE.indexOf('const { data: recommendedPostOrder');
-    expect(idx).toBeGreaterThan(-1);
-    const block = FEED_SOURCE.slice(idx, idx + 900);
-    expect(block).toMatch(/enabled:.*&&\s*!homeFeedSessionsEnabled/);
+    // The ranking now arrives with the page's personal layer (feed_viewer_overlay). It is only
+    // asked for when the page's posts did NOT come pre-ranked from a session...
+    expect(FEED_SOURCE).toMatch(/rank: page === 0 && !postsFromSession/);
+    // ...the page records which kind it is...
+    expect(FEED_SOURCE).toMatch(/ranked: postsFromSession/);
+    // ...and a session-ranked page is never reordered when it is drawn.
+    const homeFeed = readSource('src/lib/homeFeed.ts');
+    expect(homeFeed).toMatch(/if \(!page\.ranked\) items = reorderPostsInPlace\(/);
   });
 });
