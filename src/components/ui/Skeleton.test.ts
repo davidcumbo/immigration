@@ -68,7 +68,8 @@ describe('static card shell architecture', () => {
     const member = readSource('src/pages/ProfilePage.tsx');
     const specialist = readSource('src/components/BusinessPage.tsx');
     expect(member.match(/loading(Posts|Reposts) \? \(\s*<PostGridSkeleton \/>/g)).toHaveLength(2);
-    expect(specialist).toMatch(/loadingPosts \? \(\s*<PostGridSkeleton \/>/);
+    // Only while no posts are known: a refresh of posts already on screen keeps the grid.
+    expect(specialist).toMatch(/loadingPosts && posts\.length === 0 \? \(\s*<PostGridSkeleton \/>/);
     expect(member).not.toContain('<PostSkeleton');
     expect(specialist).not.toContain('<PostSkeleton');
   });

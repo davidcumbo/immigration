@@ -152,9 +152,11 @@ export function StoriesCoverflow() {
   const blockedSettled = storyAuthorIds.length === 0 || !blockedPending;
   // The deadline stops the wait for the ranking, the block check and a fresh copy of stories
   // already held — never for stories not held at all: an empty strip would say "no stories
-  // yet" while they are still on the way.
+  // yet" while they are still on the way. (Not `status !== 'pending'`: with `initialData`
+  // in the options the query is typed as never pending, though it is when there is no copy.)
+  const storiesHeld = stories.length > 0 || storiesFetchedNow;
   const ready = useReadyGate(storiesCurrent && rankingSettled && blockedSettled, STRIP_READY_DEADLINE_MS)
-    && storiesStatus !== 'pending';
+    && storiesHeld;
 
   const activeStories = useMemo(() => {
     const blocked = blockedAuthorIds ?? new Set<string>();

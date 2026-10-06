@@ -69,7 +69,8 @@ describe('one Home shape before and after the data', () => {
 
   it('the stories gallery never says "no stories yet" while its stories are still on the way', () => {
     // The ready gate's deadline only stops the wait for the ranking and the block check.
-    expect(COVERFLOW).toMatch(/useReadyGate\([^)]*\)\s*&& storiesStatus !== 'pending'/);
+    expect(COVERFLOW).toContain('const storiesHeld = stories.length > 0 || storiesFetchedNow;');
+    expect(COVERFLOW).toMatch(/useReadyGate\([^)]*\)\s*&& storiesHeld;/);
   });
 
   it('the shell fetches nothing', () => {
