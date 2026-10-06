@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Search, MapPin, Bed, Bath, Home, Plus, Filter, Loader2, Heart, Share2, Info, CheckCircle2, Building2, Globe, DollarSign, ArrowRight, FileText, Camera, Trash2, MessageSquare, X, Send, AlertTriangle, Bookmark } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { supabase } from '../lib/supabase';
@@ -17,132 +17,57 @@ import { AccommodationCardSkeleton, Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { UiField } from '../components/ui/Surface';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { publicContentQueryOptions } from '../lib/queryOptions';
-
-interface Accommodation {
-  id: string;
-  created_at: string;
-  owner_id: string;
-  title: string;
-  description: string;
-  price: number;
-  currency: string;
-  location_country: string;
-  location_city: string;
-  property_type: string;
-  rooms: number;
-  bathrooms: number;
-  images: string[];
-  amenities: string[];
-  expenses_included: boolean;
-  rental_contract: boolean;
-  security_deposit: number;
-  // Free-text column in the DB; consumers compare against known values.
-  status: string;
-  contact_email: string;
-  contact_phone: string;
-  profiles?: {
-    full_name: string;
-    avatar_url: string;
-  };
-}
+import { useAuth } from '../lib/AuthContext';
+import { useDirectoryList } from '../hooks/useDirectoryList';
+import { DirectoryFooter } from '../components/ui/DirectoryFooter';
+import {
+  fetchAccommodation, fetchAccommodationsByIds, fetchAccommodationsPage, matchesType, type Accommodation,
+} from '../lib/accommodationsDirectory';
 
 export function AccommodationsPage() {
   const { id: accId } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
-  const accommodationsKey = queryKeys.catalog.accommodations();
-  const [accommodations, setAccommodations] = useState<Accommodation[]>(
-    () => queryClient.getQueryData<Accommodation[]>(accommodationsKey) || [],
-  );
-  const [loading, setLoading] = useState(() => !queryClient.getQueryData(accommodationsKey));
+  const { session } = useAuth();
   // `?q=` seeds the existing search box, whose predicate already matches location_city and
   // location_country — so a Paths "Find accommodation" action for Porto arrives filtered.
   // Initial value only; clearing it restores the unfiltered list.
   const [searchTerm, setSearchTerm] = useState(() => searchParams.get('q')?.trim() ?? '');
   const [selectedType, setSelectedType] = useState('all');
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [selectedAccommodation, setSelectedAccommodation] = useState<Accommodation | null>(null);
-  const [session, setSession] = useState<any>(null);
   const [savedAccIds, setSavedAccIds] = useState<Set<string>>(new Set());
-
-  useEntityView('accommodation', selectedAccommodation?.id, 'accommodation');
   const { t } = useLanguage();
   const { addToast } = useToast();
 
-  useEffect(() => {
-    if (accId && accommodations.length > 0) {
-      const acc = accommodations.find(a => a.id === accId);
-      if (acc) setSelectedAccommodation(acc);
-    }
-  }, [accId, accommodations]);
+  // The directory, a page at a time and searched on the server (hooks/useDirectoryList.ts); the
+  // type chosen is applied by the database while browsing, and by the index to a search.
+  const directory = useDirectoryList<Accommodation>({
+    queryKey: [...queryKeys.catalog.accommodations(), selectedType],
+    search: searchTerm,
+    searchType: 'accommodation',
+    searchFilters: selectedType === 'all' ? undefined : { category: selectedType },
+    browse: (range) => fetchAccommodationsPage(range, selectedType),
+    hydrate: fetchAccommodationsByIds,
+    enabled: Boolean(session) && !accId,
+  });
+  const loading = directory.isLoading;
 
-  useEffect(() => {
-    const init = async () => {
-      try {
-        setLoading(!queryClient.getQueryData(
-          accId ? queryKeys.catalog.accommodationDetail(accId) : accommodationsKey,
-        ));
-        const { data: { session } } = await supabase.auth.getSession();
-        setSession(session);
-
-        // Anonymous visitors: `/accommodations` (the list) is no longer public, only
-        // `/accommodations/:id` is, so an anonymous caller here always has an accId — and the
-        // list query would fail anyway (anon holds no grant on `accommodations`). Go straight
-        // to the public single-listing endpoint instead.
-        if (!session) {
-          if (accId) {
-            const publicAcc = await queryClient.fetchQuery({
-              ...publicContentQueryOptions(),
-              queryKey: queryKeys.catalog.accommodationDetail(accId),
-              queryFn: () => fetchPublicAccommodation(accId),
-            });
-            if (publicAcc) {
-              setAccommodations([publicAcc as unknown as Accommodation]);
-              setSelectedAccommodation(publicAcc as unknown as Accommodation);
-            }
-          }
-          return;
-        }
-
-        const [cachedAccommodations, savedRes] = await Promise.all([
-          queryClient.fetchQuery({
-            ...publicContentQueryOptions(),
-            queryKey: accommodationsKey,
-            queryFn: async () => {
-              const { data, error } = await supabase
-                .from('accommodations')
-                .select(`*, profiles:owner_id(full_name, avatar_url)`)
-                .eq('status', 'active')
-                .order('created_at', { ascending: false });
-              if (error) throw error;
-              return (data || []) as Accommodation[];
-            },
-          }),
-          supabase
-            .from('saved_items')
-            .select('accommodation_id')
-            .eq('user_id', session.user.id)
-            .eq('item_type', 'accommodation')
-        ]);
-
-        setAccommodations(cachedAccommodations);
-
-        if (savedRes && !savedRes.error) {
-          setSavedAccIds(new Set(savedRes.data?.map((s: any) => s.accommodation_id) || []));
-        }
-      } catch (err) {
-        console.error('Error initializing accommodations page:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    init();
-  }, [accId, queryClient]);
+  // One listing's page: read by its id, so a shared link opens it whatever page the directory is
+  // on. Signed out, through the public endpoint (no owner, no contacts — see publicSeoDetail.ts).
+  const listing = useQuery({
+    ...publicContentQueryOptions(),
+    queryKey: [...queryKeys.catalog.accommodationDetail(accId ?? ''), session ? 'member' : 'public'],
+    queryFn: async () => (session
+      ? fetchAccommodation(accId!)
+      : (await fetchPublicAccommodation(accId!)) as unknown as Accommodation | null),
+    enabled: Boolean(accId),
+  });
+  const selectedAccommodation = accId ? listing.data ?? null : null;
+  useEntityView('accommodation', selectedAccommodation?.id, 'accommodation');
 
   const fetchSavedAccommodations = async (userId: string) => {
     try {
@@ -158,6 +83,12 @@ export function AccommodationsPage() {
       console.error('Error fetching saved accommodations:', err);
     }
   };
+
+  // The reader's saved listings, for the bookmark on each card.
+  useEffect(() => {
+    if (session?.user?.id) void fetchSavedAccommodations(session.user.id);
+    else setSavedAccIds(new Set());
+  }, [session?.user?.id]);
 
   const handleToggleSaveAcc = async (accId: string) => {
     if (!session) {
@@ -199,41 +130,11 @@ export function AccommodationsPage() {
     }
   };
 
-  const fetchAccommodations = async (force = false) => {
-    try {
-      setLoading(!queryClient.getQueryData(accommodationsKey));
-      if (force) await queryClient.invalidateQueries({ queryKey: accommodationsKey });
-      const data = await queryClient.fetchQuery({
-        ...publicContentQueryOptions(),
-        queryKey: accommodationsKey,
-        queryFn: async () => {
-          const { data, error } = await supabase
-            .from('accommodations')
-            .select(`*, profiles:owner_id(full_name, avatar_url)`)
-            .eq('status', 'active')
-            .order('created_at', { ascending: false });
-          if (error) throw error;
-          return (data || []) as Accommodation[];
-        },
-      });
-      setAccommodations(data);
-    } catch (err) {
-      console.error('Error fetching accommodations:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const filteredAccommodations = accommodations.filter(acc => {
-    const matchesSearch =
-      acc.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      acc.location_city.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      acc.location_country.toLowerCase().includes(searchTerm.toLowerCase());
-
-    const matchesType = selectedType === 'all' || acc.property_type === selectedType;
-
-    return matchesSearch && matchesType;
-  });
+  // A search answers for the text; the type chosen still applies to what it found.
+  const filteredAccommodations = useMemo(
+    () => directory.items.filter((acc) => matchesType(acc, selectedType)),
+    [directory.items, selectedType],
+  );
 
   // --- The accommodation detail PAGE (/accommodations/:id) -------------------------------
   //
@@ -248,7 +149,7 @@ export function AccommodationsPage() {
       return (
         <div className="mx-auto min-h-screen max-w-5xl bg-background px-4 text-foreground sm:px-6 lg:px-8">
           <PageHeader backTo="/accommodations" icon={<Home className="shrink-0 text-accent" size={28} />} title={t('accommodations')} />
-          {loading ? (
+          {listing.isLoading ? (
             <div className="space-y-4 py-8">
               <Skeleton className="aspect-video w-full rounded-sm" />
               <Skeleton className="h-6 w-2/3" />
@@ -312,7 +213,7 @@ export function AccommodationsPage() {
               <AccommodationCardSkeleton key={i} />
             ))}
           </div>
-        ) : filteredAccommodations.length === 0 ? (
+        ) : filteredAccommodations.length === 0 && !directory.isError ? (
           <div className="ui-card ui-card--flush py-24 text-center flex flex-col items-center justify-center border-dashed">
             <div className="w-16 h-16 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-muted-foreground mb-6 opacity-40">
               <Home size={40} />
@@ -321,24 +222,31 @@ export function AccommodationsPage() {
             <p className="text-muted-foreground text-sm font-semibold opacity-70">{t('tryDifferentSearchDesc')}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          // Dimmed while the answer for new text or a type is on its way; the cards stay put.
+          <div aria-busy={directory.isUpdating} className={cn('grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 transition-opacity', directory.isUpdating && 'opacity-60')}>
             {filteredAccommodations.map((acc, index) => (
               <motion.div 
                 key={acc.id}
                 layout
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.05 }}
+                transition={{ delay: Math.min(index, 6) * 0.05 }}
                 className="ui-card ui-card--flush group hover:border-accent/30 transition-all duration-300 flex flex-col"
               >
                 {/* Image Container */}
                 <div className="relative h-64 overflow-hidden">
-                  <img 
-                    src={acc.images?.[0] || 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&q=80&w=800'} 
-                    alt={acc.title} 
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    referrerPolicy="no-referrer"
-                  />
+                  {acc.images?.[0] ? (
+                    <img
+                      src={acc.images[0]}
+                      alt={acc.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-surface-2" aria-hidden="true">
+                      <Home size={40} className="text-muted-foreground" />
+                    </div>
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-transparent opacity-40" />
                   
                   <div className="absolute top-4 left-4">
@@ -398,11 +306,6 @@ export function AccommodationsPage() {
                         <Bath size={18} className="text-accent" />
                         <span className="text-xs font-semibold">{acc.bathrooms} {t('bathrooms')}</span>
                       </div>
-                      <div className="h-6 w-[1px] bg-border" />
-                      <div className="flex flex-col items-center gap-1.5">
-                        <Building2 size={18} className="text-accent" />
-                        <span className="text-xs font-semibold">85m²</span>
-                      </div>
                     </div>
                   </div>
 
@@ -429,6 +332,7 @@ export function AccommodationsPage() {
             ))}
           </div>
         )}
+        {!accId && <DirectoryFooter {...directory} />}
       </div>
 
       {/* Create Accommodation Modal */}
@@ -438,7 +342,7 @@ export function AccommodationsPage() {
             onClose={() => setShowCreateModal(false)} 
             onSuccess={() => {
               setShowCreateModal(false);
-              fetchAccommodations(true);
+              void queryClient.invalidateQueries({ queryKey: queryKeys.catalog.accommodations() });
             }}
           />
         )}
@@ -508,17 +412,22 @@ function AccommodationDetailPage({ accommodation, isOwner }: { accommodation: Ac
             has no such ceiling to fill, so this needs its own explicit size. */}
         <div className="flex h-72 w-full flex-col bg-black sm:h-96 md:h-auto md:min-h-[520px] md:w-3/5">
           <div className="relative flex flex-1 items-center justify-center overflow-hidden">
-            <AnimatePresence mode="wait">
-              <motion.img 
-                key={activeImage}
-                src={accommodation.images?.[activeImage] || 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&q=80&w=1200'}
-                initial={{ opacity: 0, scale: 1.05 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                transition={{ duration: 0.3 }}
-                className="max-w-full max-h-full object-contain"
-              />
-            </AnimatePresence>
+            {/* A listing without photos shows that it has none — not a stock photo of somewhere else. */}
+            {accommodation.images?.[activeImage] ? (
+              <AnimatePresence mode="wait">
+                <motion.img
+                  key={activeImage}
+                  src={accommodation.images[activeImage]}
+                  initial={{ opacity: 0, scale: 1.05 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  transition={{ duration: 0.3 }}
+                  className="max-w-full max-h-full object-contain"
+                />
+              </AnimatePresence>
+            ) : (
+              <Home size={56} className="text-muted-foreground" aria-hidden="true" />
+            )}
           </div>
           
           {accommodation.images && accommodation.images.length > 1 && (

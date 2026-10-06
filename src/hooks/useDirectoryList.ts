@@ -100,7 +100,7 @@ export function useDirectoryList<T extends { id: string }>({
 
   const pages = useMemo(() => directoryPages(query.data?.pages ?? []), [query.data]);
   const items = useMemo(() => pages.flat(), [pages]);
-  const { fetchNextPage, hasNextPage, isFetchingNextPage } = query;
+  const { fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError, refetch } = query;
 
   return {
     items,
@@ -118,6 +118,7 @@ export function useDirectoryList<T extends { id: string }>({
     loadMore: () => {
       if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
     },
-    retry: () => { void query.refetch(); },
+    // A failed "Ver mais" asks for that page again; refetching would re-read every page shown.
+    retry: () => { void (isFetchNextPageError ? fetchNextPage() : refetch()); },
   };
 }
