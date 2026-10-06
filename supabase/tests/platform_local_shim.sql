@@ -228,3 +228,34 @@ create function public.fin_record(
   p_kind text, p_category_code text, p_idempotency_key text, p_entity_type text, p_entity_id uuid,
   p_subject_user_id uuid, p_business_id uuid, p_employee_id uuid, p_approval_action text, p_description text
 ) returns void language plpgsql as $$ begin end $$;
+
+-- ---------------------------------------------------------------------------
+-- Search directory text (20261006130000) — what search_project_entity reads for the business,
+-- service and market_item branches. The projection's writers are stood in for by a recorder:
+-- the suite asserts on the text a document WOULD be indexed with, not on the index itself.
+-- ---------------------------------------------------------------------------
+alter table public.services
+  add column if not exists name text, add column if not exists description text,
+  add column if not exists duration text, add column if not exists created_at timestamptz default now(),
+  add column if not exists moderated_at timestamptz;
+create table public.market_items (
+  id uuid primary key default gen_random_uuid(),
+  seller_id uuid references public.profiles(id),
+  name text, description text, category text, image text,
+  status text default 'active', created_at timestamptz default now(), updated_at timestamptz
+);
+create table public.search_projection_log (
+  id bigint generated always as identity primary key,
+  entity_type text, entity_id uuid, title text, summary text, extra text, category text, removed boolean
+);
+create function public.search_doc_upsert(
+  p_entity_type text, p_entity_id uuid, p_owner_id uuid, p_title text, p_summary text, p_extra text,
+  p_category text, p_country text, p_city text, p_language text, p_visibility text, p_thumbnail text,
+  p_link_path text, p_created_at timestamptz, p_updated_at timestamptz
+) returns void language sql as $$
+  insert into public.search_projection_log (entity_type, entity_id, title, summary, extra, category, removed)
+  values (p_entity_type, p_entity_id, p_title, p_summary, p_extra, p_category, false);
+$$;
+create function public.search_doc_remove(p_entity_type text, p_entity_id uuid) returns void language sql as $$
+  insert into public.search_projection_log (entity_type, entity_id, removed) values (p_entity_type, p_entity_id, true);
+$$;
