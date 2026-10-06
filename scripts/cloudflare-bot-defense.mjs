@@ -15,7 +15,10 @@
  * is allowed, never blocked. That direction of failure is deliberate — a false block costs real
  * users and SEO, a miss only costs a little bandwidth that the rate limiter already caps.
  *
- * Free plan budget: 5 custom rules + 1 rate-limiting rule. This uses exactly that.
+ * Written for the Free plan budget (5 custom rules + 1 rate-limiting rule) and still uses exactly
+ * that. The zone has been on Pro since 2026-10 (20 custom rules + 2 rate-limiting rules), and
+ * cloudflare-pro-setup/ owns the extra rules it adds, marked `[immi-pro]`. This script keeps
+ * those rules FIRST and never deletes them; see merge().
  *
  * Usage:
  *   node scripts/cloudflare-bot-defense.mjs plan     # print the rules, change nothing (default)
@@ -30,6 +33,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LINK_PREVIEW } from './link-preview-agents.mjs';
 
 function loadEnv() {
   const dir = path.dirname(fileURLToPath(import.meta.url));
@@ -61,12 +65,8 @@ const SEARCH_ENGINES = [
   'seznambot', 'qwantify',
 ];
 
-/** Link-preview fetchers: these render the card when a member shares a link in a chat app. */
-const LINK_PREVIEW = [
-  'facebookexternalhit', 'facebot', 'twitterbot', 'linkedinbot', 'slackbot', 'telegrambot',
-  'whatsapp', 'discordbot', 'pinterest', 'redditbot', 'skypeuripreview', 'vkshare',
-  'embedly', 'iframely',
-];
+// LINK_PREVIEW (the link-preview fetchers) lives in ./link-preview-agents.mjs, shared with
+// cloudflare-pro-setup/, which exempts the same agents from Super Bot Fight Mode.
 
 /** SEO/backlink crawlers and data brokers: pure cost, no visitors. */
 const SCRAPERS = [
@@ -245,20 +245,34 @@ async function getPhase(phase) {
   die(`Could not read the ${phase} ruleset.`, r.errors);
 }
 
-/** Replace our marked rules while preserving anything a human added by hand. */
+/**
+ * Rules owned by cloudflare-pro-setup/. They must stay AHEAD of ours: its first rule exempts the
+ * Stripe webhook from Super Bot Fight Mode, and our rule 1 (a `skip` of the rest of this ruleset
+ * that also matches the webhook) would otherwise stop that exemption from ever being evaluated —
+ * SBFM would challenge Stripe and payment events would be lost. Every `[immi-pro]` rule is written
+ * to be safe in first position (skips, or rules that exempt verified bots).
+ */
+const PRO_MARKER = '[immi-pro]';
+const isPro = (r) => (r.description || '').startsWith(PRO_MARKER);
+
+/** Strip server-managed fields; the API rejects them on write. */
+const clean = (r) => {
+  const { id, version, last_updated, ref, metadata, ...rest } = r;
+  return rest;
+};
+
+/** Replace our marked rules while preserving anything a human (or cloudflare-pro-setup/) added. */
 function merge(existing, ours) {
-  const foreign = (existing?.rules ?? []).filter((r) => !(r.description || '').startsWith(MARKER));
+  const others = (existing?.rules ?? []).filter((r) => !(r.description || '').startsWith(MARKER));
+  const pro = others.filter(isPro);
+  const foreign = others.filter((r) => !isPro(r));
+  if (pro.length) console.log(`\n   Keeping ${pro.length} ${PRO_MARKER} rule(s) from cloudflare-pro-setup/ AHEAD of ours.`);
   if (foreign.length) {
     console.log(`\n⚠  Keeping ${foreign.length} pre-existing rule(s) that are not ours:`);
     for (const r of foreign) console.log(`     - ${r.action}: ${r.description || r.expression.slice(0, 60)}`);
     console.log('   They now evaluate AFTER ours. Review if that matters.');
   }
-  // Strip server-managed fields; the API rejects them on write.
-  const clean = (r) => {
-    const { id, version, last_updated, ref, metadata, ...rest } = r;
-    return rest;
-  };
-  return [...ours, ...foreign.map(clean)];
+  return [...pro.map(clean), ...ours, ...foreign.map(clean)];
 }
 
 async function putPhase(phase, name, rules) {
@@ -318,7 +332,9 @@ if (cmd === 'apply') {
   console.log(`\n✓ WAF custom rules: ${custom.rules.length} rule(s) live.`);
 
   const rl = await getPhase('http_ratelimit');
-  const foreignRl = (rl?.rules ?? []).filter((r) => !(r.description || '').startsWith(MARKER));
+  // cloudflare-pro-setup/'s rule uses the second slot the Pro plan added; it is kept, never counted as foreign.
+  const proRl = (rl?.rules ?? []).filter(isPro).map(clean);
+  const foreignRl = (rl?.rules ?? []).filter((r) => !(r.description || '').startsWith(MARKER) && !isPro(r));
   if (foreignRl.length) {
     // The free plan allows exactly one rate-limiting rule, so ours cannot simply be added.
     // Replacing another rule is destructive, so it is never done by `apply` on its own.
@@ -330,7 +346,7 @@ if (cmd === 'apply') {
     const rlRes = await cf(
       rl ? 'PUT' : 'POST',
       rl ? `/rulesets/${rl.id}` : '/rulesets',
-      rl ? { rules: [RATE_LIMIT_RULE] } : { name: 'immitrip rate limiting', kind: 'zone', phase: 'http_ratelimit', rules: [RATE_LIMIT_RULE] },
+      rl ? { rules: [RATE_LIMIT_RULE, ...proRl] } : { name: 'immitrip rate limiting', kind: 'zone', phase: 'http_ratelimit', rules: [RATE_LIMIT_RULE] },
     );
     if (rlRes.ok) console.log(`✓ Rate limiting: ${rlRes.result.rules.length} rule(s) live.`);
     else console.log(`⚠  Rate-limiting rule not applied (${JSON.stringify(rlRes.errors)}). The WAF rules above are live regardless.`);
@@ -341,13 +357,15 @@ if (cmd === 'apply') {
 }
 
 if (cmd === 'apply-ratelimit') {
-  // Destructive by design: the single free-plan slot means ours replaces what is there.
+  // Destructive by design: the single free-plan slot means ours replaces what is there —
+  // except cloudflare-pro-setup/'s [immi-pro] rule, which sits in the second (Pro) slot.
   const rl = await getPhase('http_ratelimit');
-  for (const r of rl?.rules ?? []) console.log(`replacing: ${r.description || r.expression}`);
+  const proRl = (rl?.rules ?? []).filter(isPro).map(clean);
+  for (const r of rl?.rules ?? []) if (!isPro(r)) console.log(`replacing: ${r.description || r.expression}`);
   const res = await cf(
     rl ? 'PUT' : 'POST',
     rl ? `/rulesets/${rl.id}` : '/rulesets',
-    rl ? { rules: [RATE_LIMIT_RULE] } : { name: 'immitrip rate limiting', kind: 'zone', phase: 'http_ratelimit', rules: [RATE_LIMIT_RULE] },
+    rl ? { rules: [RATE_LIMIT_RULE, ...proRl] } : { name: 'immitrip rate limiting', kind: 'zone', phase: 'http_ratelimit', rules: [RATE_LIMIT_RULE] },
   );
   if (!res.ok) die('Failed to apply the rate-limiting rule.', res.errors);
   console.log(`\n✓ Rate limiting: ${res.result.rules.length} rule live — ${RATE_LIMIT_RULE.ratelimit.requests_per_period} req/${RATE_LIMIT_RULE.ratelimit.period}s per IP.`);

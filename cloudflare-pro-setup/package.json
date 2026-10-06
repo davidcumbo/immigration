@@ -1,0 +1,31 @@
+{
+  "name": "cloudflare-pro-setup",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloudflare Pro security and performance configuration for immitrip.com, as code: plan by default, apply on request, rollback in one command.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "setup": "tsx src/index.ts",
+    "apply": "tsx src/index.ts --apply",
+    "waf": "tsx src/01-waf-managed.ts",
+    "custom": "tsx src/02-waf-custom.ts",
+    "ratelimit": "tsx src/03-rate-limiting.ts",
+    "polish": "tsx src/04-polish.ts",
+    "cache": "tsx src/05-cache.ts",
+    "security": "tsx src/06-security-misc.ts",
+    "bots": "tsx src/07-bots.ts",
+    "rollback": "tsx src/rollback.ts",
+    "test": "tsx --test src/rules.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "tsx": "^4.23.12"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "typescript": "~5.8.2"
+  }
+}

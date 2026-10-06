@@ -29,5 +29,6 @@
   // this config's DOM lib. `src/sw.ts` runs in a ServiceWorkerGlobalScope, which is
   // mutually exclusive with the DOM lib above (both declare an incompatible `self`) —
   // see src/sw.tsconfig.json, checked separately, same pattern as worker/tsconfig.json.
-  "exclude": ["dist", "worker", "worker-chatbot", "worker-social", "scripts", "functions", "worker_full.ts", "src/sw.ts"]
+  // `cloudflare-pro-setup` is a Node CLI with its own package.json and tsconfig.
+  "exclude": ["dist", "worker", "worker-chatbot", "worker-social", "scripts", "functions", "worker_full.ts", "src/sw.ts", "cloudflare-pro-setup"]
 }
