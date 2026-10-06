@@ -141,6 +141,9 @@ function ChatImage({ src, onOpen }: { src: string; onOpen: () => void }) {
  */
 const GROUP_MESSAGE_PAGE_SIZE = 30;
 
+/** The newest videos the group panel shows (its badge counts all of them). */
+const GROUP_VIDEOS_LIMIT = 24;
+
 /** Members listed per page in the "manage members" modal; "Ver mais" asks for the next. */
 const MEMBERS_PAGE_SIZE = 50;
 
@@ -231,6 +234,7 @@ export function ChatGroupPage() {
   const [currentAdIndex, setCurrentAdIndex] = useState(0);
   const [userProfile, setUserProfile] = useState<any>(() => authProfile ?? null);
   const [groupVideos, setGroupVideos] = useState<any[]>([]);
+  const [groupVideosTotal, setGroupVideosTotal] = useState(0);
   const [loadingVideos, setLoadingVideos] = useState(false);
   const [selectedVideo, setSelectedVideo] = useState<any>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -852,15 +856,23 @@ export function ChatGroupPage() {
     return Boolean(currentUserId && activeTopic.created_by && activeTopic.created_by === currentUserId);
   }, [activeTopic, isAdmin, isCreator, currentUserId]);
 
+  /**
+   * The group's video panel: the newest GROUP_VIDEOS_LIMIT posts shared to the group that carry
+   * a YouTube link, and how many there are in all — one request (the count comes back with the
+   * rows). It used to read EVERY post ever shared to the group, with its text and author, on
+   * every open of the group, and keep the ones with a video in the browser.
+   */
   const fetchGroupVideos = async () => {
     if (!id) return;
     try {
       setLoadingVideos(true);
-      const { data, error } = await supabase
+      // `posts!inner`: the filter on the post's youtube_url below then filters the shared rows
+      // themselves, not just the embedded post.
+      const { data, error, count } = await supabase
         .from('post_community_groups')
         .select(`
           post_id,
-          posts (
+          posts!inner (
             id,
             youtube_url,
             title,
@@ -879,51 +891,26 @@ export function ChatGroupPage() {
               logo_url
             )
           )
-        `)
+        `, { count: 'exact' })
         .eq('group_id', id)
-        .order('created_at', { ascending: false });
+        .not('posts.youtube_url', 'is', null)
+        .order('created_at', { ascending: false })
+        .limit(GROUP_VIDEOS_LIMIT);
 
       if (error) {
-        // Fallback for different join syntax if fkey names are different
-        const { data: fallbackData, error: fallbackError } = await supabase
-          .from('post_community_groups')
-          .select(`
-            post_id,
-            posts (
-              id,
-              youtube_url,
-              title,
-              content,
-              author_id,
-              business_id,
-              author:profiles(id, full_name, avatar_url, country),
-              business:business_profiles(id, business_name, logo_url)
-            )
-          `)
-          .eq('group_id', id)
-          .order('created_at', { ascending: false });
-        
-        if (fallbackError) {
-          if (fallbackError.code === 'PGRST116' || fallbackError.message?.includes('does not exist')) {
-            setGroupVideos([]);
-            return;
-          }
-          throw fallbackError;
+        if (error.code === 'PGRST116' || error.message?.includes('does not exist')) {
+          setGroupVideos([]);
+          setGroupVideosTotal(0);
+          return;
         }
-        
-        const videos = fallbackData
-          ?.map((item: any) => item.posts)
-          .filter((post: any) => post && post.youtube_url);
-        
-        setGroupVideos(videos || []);
-        return;
+        throw error;
       }
 
-      const videos = data
-        ?.map((item: any) => item.posts)
+      const videos = (data ?? [])
+        .map((item: any) => item.posts)
         .filter((post: any) => post && post.youtube_url);
-      
-      setGroupVideos(videos || []);
+      setGroupVideos(videos);
+      setGroupVideosTotal(count ?? videos.length);
     } catch (err) {
       console.error('Error fetching group videos:', err);
     } finally {
@@ -1814,7 +1801,7 @@ export function ChatGroupPage() {
                       </div>
                     </div>
                     <span className="text-sm font-semibold text-accent bg-accent/10 px-2.5 py-0.5 rounded-full border border-accent/20">
-                      {groupVideos.length} {groupVideos.length === 1 ? 'Vídeo' : 'Vídeos'}
+                      {groupVideosTotal} {groupVideosTotal === 1 ? 'Vídeo' : 'Vídeos'}
                     </span>
                   </div>
 
