@@ -11,7 +11,9 @@
  *     answered, or else in their latest message that named one ("quero trabalhar em Paris", then
  *     "e alojamento?" looks for a place in Paris).
  * When the user named a place and nothing there fits, nothing is offered: Panfilo says so instead
- * of showing something elsewhere.
+ * of showing something elsewhere. When they named none, the few items shown come from every place
+ * there is, and Panfilo is told how many there are where (PlatformSpread) — "tem empregos?" is
+ * answered with what the platform has, never with what fits the destination saved in the profile.
  *
  * Each need is one bounded query, all in parallel, then ONE hydration through the platform search
  * (search_hydrate_v1) — the call the search page makes — so blocked authors, unpublished items and
@@ -28,6 +30,7 @@ import {
   type PlatformItem,
   type PlatformItemKind,
   type PlatformNeed,
+  type PlatformSpread,
 } from "../../src/lib/panfiloPlatform";
 import { callUserRpc, callUserSelect, type SupabaseRpcEnv } from "../supabaseRpc";
 
@@ -247,6 +250,8 @@ export interface PlatformPlaces {
   certain: boolean;
   /** Countries (ISO) the user said they come from or live in now ("sou de Angola"): for their groups, never for jobs or homes. */
   origins: string[];
+  /** The place as the user wrote it, with its country — "Lisboa (Portugal)", "França" — or ''. */
+  label: string;
 }
 
 /** "Sou de Angola", "vivo em Luanda", "I am from Brazil": where the user is, not where they are going. */
@@ -298,7 +303,35 @@ function placesIn(text: string): PlatformPlaces {
     if (!name || MONTHS_AND_DAYS.has(name.split(" ")[0]) || names.includes(name) || origin.cities.includes(name)) continue;
     names.push(name);
   }
-  return { countries, names, certain, origins: origin.countries };
+  return { countries, names, certain, origins: origin.countries, label: placeLabel(bounded, names, countries) };
+}
+
+/** The words of a message a folded name came from, as the user wrote them ("São Paulo"). */
+function writtenAs(text: string, folded: string): string {
+  const words = text.split(/\s+/).filter(Boolean);
+  const size = folded.split(" ").length;
+  for (let index = 0; index + size <= words.length; index += 1) {
+    const written = words.slice(index, index + size).join(" ");
+    if (foldText(written) === folded) return written.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
+  }
+  return folded;
+}
+
+/** "Lisboa (Portugal)", "França", "Paris (França), Portugal": what Panfilo is told the user named. */
+function placeLabel(text: string, names: readonly string[], countries: readonly string[]): string {
+  const parts: string[] = [];
+  const add = (part: string) => {
+    if (part && !parts.some((known) => foldText(known) === foldText(part))) parts.push(part);
+  };
+  for (const name of names) {
+    const country = CITIES[name];
+    add(country ? `${writtenAs(text, name)} (${countryNamePt(country)})` : writtenAs(text, name));
+  }
+  for (const code of countries) {
+    const named = countryNamePt(code);
+    if (!names.some((name) => CITIES[name] === code || foldText(named) === name)) add(named);
+  }
+  return cleanItemText(parts.join(", "), 80);
 }
 
 /** What to look for, and where — read from the user's own messages (oldest first, the one being answered last). */
@@ -331,7 +364,7 @@ export function readPlatformQuery(userMessages: readonly string[]): PlatformQuer
   // Where: the message being answered, or else the latest one that named a place. Where the user
   // comes from is gathered from all their latest messages — only their groups use it.
   const read = recent.map(placesIn);
-  let places: PlatformPlaces = { countries: [], names: [], certain: false, origins: [] };
+  let places: PlatformPlaces = { countries: [], names: [], certain: false, origins: [], label: "" };
   for (let index = read.length - 1; index >= 0; index -= 1) {
     if (read[index].countries.length > 0 || read[index].names.length > 0) {
       places = { ...read[index] };
@@ -399,6 +432,12 @@ interface Candidate extends SearchCandidate {
   facts: string[];
 }
 
+/** What one need's lookup found: the candidates, and — when no place narrowed it — what there is where. */
+interface Lookup {
+  candidates: Candidate[];
+  spread?: PlatformSpread;
+}
+
 const PER_NEED: Readonly<Record<PlatformNeed, number>> = {
   jobs: 5, housing: 5, community: 3, specialists: 3, articles: 2, education: 3, events: 3, destination: 1,
 };
@@ -458,44 +497,119 @@ function rank<T extends { score: number }>(rows: T[]): T[] {
   return rows.map((row, index) => ({ row, index })).sort((a, b) => b.row.score - a.row.score || a.index - b.index).map(({ row }) => row);
 }
 
-async function jobCandidates(query: PlatformQuery, sources: PlatformSources): Promise<Candidate[] | null> {
+/** A row of a lookup bound to a place: how it scores, and where it is ("Paris, França"; '' unknown). */
+interface PlacedRow {
+  id: string;
+  place: number;
+  score: number;
+  where: string;
+  facts: string[];
+}
+
+/**
+ * The rank order, but among rows that score the same one place at a time — the newest of each in
+ * turn — so a short list for "tem empregos?" is not five from the city that posted last.
+ */
+function acrossPlaces<T extends { score: number; where: string }>(ranked: readonly T[]): T[] {
+  const out: T[] = [];
+  let start = 0;
+  while (start < ranked.length) {
+    let end = start + 1;
+    while (end < ranked.length && ranked[end].score === ranked[start].score) end += 1;
+    const queues = new Map<string, T[]>();
+    for (const row of ranked.slice(start, end)) {
+      const queue = queues.get(row.where);
+      if (queue) queue.push(row);
+      else queues.set(row.where, [row]);
+    }
+    while (out.length < end) {
+      for (const queue of queues.values()) {
+        const next = queue.shift();
+        if (next) out.push(next);
+      }
+    }
+    start = end;
+  }
+  return out;
+}
+
+function spreadOf(need: PlatformNeed, rows: readonly PlacedRow[], capped: boolean): PlatformSpread {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const where = row.where || "sem lugar indicado";
+    counts.set(where, (counts.get(where) ?? 0) + 1);
+  }
+  const places = [...counts]
+    .map(([where, count]) => ({ where, count }))
+    .sort((a, b) => b.count - a.count || (a.where < b.where ? -1 : a.where > b.where ? 1 : 0));
+  return { need, total: rows.length, capped, places };
+}
+
+/**
+ * The candidates of a lookup bound to a place. When the user named one, only what is there
+ * (placeFilter). When no place they named narrowed the list, the few shown come from every place
+ * there is, and the spread says how many there are where — the whole answer to "tem empregos?".
+ * `capped`: the lookup read as many rows as it may, so there are at least that many.
+ */
+function placedLookup(
+  rows: PlacedRow[],
+  query: PlatformQuery,
+  need: PlatformNeed,
+  kind: PlatformItemKind,
+  t: SearchType,
+  capped: boolean,
+): Lookup {
+  const narrowed = placeFilter(rows, query.places);
+  const unplaced = !query.places.certain && narrowed.length > 0 && narrowed.every((row) => row.place === 0);
+  const ranked = unplaced ? acrossPlaces(rank(narrowed)) : rank(narrowed);
+  return {
+    candidates: ranked.slice(0, PER_NEED[need]).map((row, index) => ({
+      t, id: row.id, s: 100 - index, kind, need, facts: row.facts,
+    })),
+    ...(unplaced ? { spread: spreadOf(need, narrowed, capped) } : {}),
+  };
+}
+
+const JOBS_READ = 50;
+const HOMES_READ = 50;
+const SCHOLARSHIPS_READ = 40;
+const EVENTS_READ = 30;
+
+async function jobCandidates(query: PlatformQuery, sources: PlatformSources): Promise<Lookup | null> {
   const country = query.places.countries.length === 1 ? query.places.countries[0] : null;
   const jobs = await sources.openJobs(country);
   if (!jobs) return null;
-  const rows = jobs.filter((job) => isId(job.id)).map((job) => {
+  const rows = jobs.filter((job) => isId(job.id)).map((job): PlacedRow => {
     const countryCode = text(job.country_code).toUpperCase() || null;
     const place = placeScore(query.places, text(job.city), countryCode);
     const title = text(job.title);
     const organization: Record<string, unknown> = job.organization && typeof job.organization === "object" ? job.organization as Record<string, unknown> : {};
+    const where = [cleanItemText(job.city, 40), countryCode ? countryNamePt(countryCode) : ""].filter(Boolean).join(", ");
     const facts = [
-      [cleanItemText(job.city, 40), countryCode ? countryNamePt(countryCode) : ""].filter(Boolean).join(", "),
+      where,
       organization.name ? `${cleanItemText(organization.name, 50)}${organization.verified === true ? " (verificada)" : ""}` : "",
       job.accepts_foreign_candidates === true ? "aceita candidatos estrangeiros" : "",
       job.visa_sponsorship === true ? "apoio com o visto" : "",
       job.relocation_support === true ? "apoio à mudança" : "",
     ].filter(Boolean);
-    return { id: job.id as string, place, score: place * 2 + wordScore(query.words, title) * 2, facts };
+    return { id: job.id as string, place, score: place * 2 + wordScore(query.words, title) * 2, where, facts };
   });
-  return rank(placeFilter(rows, query.places)).slice(0, PER_NEED.jobs).map((row, index) => ({
-    t: "job", id: row.id, s: 100 - index, kind: "job", need: "jobs", facts: row.facts,
-  }));
+  return placedLookup(rows, query, "jobs", "job", "job", jobs.length >= JOBS_READ);
 }
 
-async function housingCandidates(query: PlatformQuery, sources: PlatformSources): Promise<Candidate[] | null> {
+async function housingCandidates(query: PlatformQuery, sources: PlatformSources): Promise<Lookup | null> {
   const rows = await sources.select(
-    "accommodations?select=id,title,location_city,location_country,price,currency,property_type&status=eq.active&order=created_at.desc&limit=50",
+    `accommodations?select=id,title,location_city,location_country,price,currency,property_type&status=eq.active&order=created_at.desc&limit=${HOMES_READ}`,
   );
   if (!rows) return null;
-  const ranked = rows.filter((row) => isId(row.id)).map((row) => {
+  const placed = rows.filter((row) => isId(row.id)).map((row): PlacedRow => {
     const countryCode = countryCodeFromText(text(row.location_country));
     const place = placeScore(query.places, text(row.location_city), countryCode);
     const price = typeof row.price === "number" && row.price > 0 ? `${row.price} ${cleanItemText(row.currency, 5)}`.trim() : "";
-    const facts = [[cleanItemText(row.location_city, 40), cleanItemText(row.location_country, 40)].filter(Boolean).join(", "), price].filter(Boolean);
-    return { id: row.id as string, place, score: place, facts };
+    const where = [cleanItemText(row.location_city, 40), cleanItemText(row.location_country, 40)].filter(Boolean).join(", ");
+    return { id: row.id as string, place, score: place, where, facts: [where, price].filter(Boolean) };
   });
-  return rank(placeFilter(ranked, query.places)).slice(0, PER_NEED.housing).map((row, index) => ({
-    t: "accommodation", id: row.id, s: 100 - index, kind: "accommodation", need: "housing", facts: row.facts,
-  }));
+  return placedLookup(placed, query, "housing", "accommodation", "accommodation", rows.length >= HOMES_READ);
 }
 
 /** How community group names spell a country ("Angolanos em EUA"). */
@@ -508,14 +622,14 @@ function groupCountryNames(code: string): readonly string[] {
   return GROUP_COUNTRY_NAMES[code] ?? [countryNamePt(code)];
 }
 
-async function communityCandidates(query: PlatformQuery, sources: PlatformSources): Promise<Candidate[] | null> {
+async function communityCandidates(query: PlatformQuery, sources: PlatformSources): Promise<Lookup | null> {
   // Groups are "<people> em <country>": the country the user is going to, and the one they come
   // from. Without either from the conversation there is no way to know which ones fit, and the
   // section link is the honest answer.
   const destinations = query.places.countries.slice(0, 3);
   const origins = query.places.origins.slice(0, 2);
   const codes = [...new Set([...destinations, ...origins])];
-  if (codes.length === 0) return [];
+  if (codes.length === 0) return { candidates: [] };
   const names = codes.flatMap((code) => groupCountryNames(code)).filter((name) => !/["\\,()]/.test(name));
   const filter = names.map((name) => `name.ilike."*${name}*"`).join(",");
   const rows = await sources.select(
@@ -546,9 +660,11 @@ async function communityCandidates(query: PlatformQuery, sources: PlatformSource
   });
   // Groups in a country the user named come first, and only they when there are any.
   const inPlace = ranked.filter((row) => row.inDestination);
-  return rank(inPlace.length > 0 ? inPlace : ranked).slice(0, PER_NEED.community).map((row, index) => ({
-    t: "community_group", id: row.id, s: 100 - index, kind: "community_group", need: "community", facts: row.facts,
-  }));
+  return {
+    candidates: rank(inPlace.length > 0 ? inPlace : ranked).slice(0, PER_NEED.community).map((row, index) => ({
+      t: "community_group", id: row.id, s: 100 - index, kind: "community_group", need: "community", facts: row.facts,
+    })),
+  };
 }
 
 /** What each kind of help is called, as stems (prefix of a folded word). */
@@ -567,7 +683,7 @@ function stemsIn(words: readonly string[], stems: readonly string[]): boolean {
   return words.some((word) => stems.some((stem) => word.startsWith(stem)));
 }
 
-async function specialistCandidates(query: PlatformQuery, sources: PlatformSources): Promise<Candidate[] | null> {
+async function specialistCandidates(query: PlatformQuery, sources: PlatformSources): Promise<Lookup | null> {
   const asked = Object.entries(PROFESSIONS).filter(([, stems]) => stemsIn(query.terms, stems)).map(([kind]) => kind);
   const [businesses, services] = await Promise.all([
     sources.select("business_profiles?select=id,business_name,category,categories,address,is_verified&status=eq.active&limit=200"),
@@ -601,33 +717,36 @@ async function specialistCandidates(query: PlatformQuery, sources: PlatformSourc
       };
     }),
   ].filter((row) => row.relevance >= 1);
-  return rank(rows).slice(0, PER_NEED.specialists).map((row, index) => ({
-    t: row.t, id: row.id, s: 100 - index, kind: row.kind, need: "specialists", facts: row.facts,
-  }));
+  return {
+    candidates: rank(rows).slice(0, PER_NEED.specialists).map((row, index) => ({
+      t: row.t, id: row.id, s: 100 - index, kind: row.kind, need: "specialists", facts: row.facts,
+    })),
+  };
 }
 
-async function articleCandidates(query: PlatformQuery, sources: PlatformSources): Promise<Candidate[] | null> {
-  if (!query.articleTopic) return [];
+async function articleCandidates(query: PlatformQuery, sources: PlatformSources): Promise<Lookup | null> {
+  if (!query.articleTopic) return { candidates: [] };
   const found = await sources.searchCandidates(query.articleTopic, ["blog_post"], 8);
   if (!found) return null;
-  return found.filter((candidate) => candidate.t === "blog_post" && isId(candidate.id)).slice(0, 6).map((candidate) => ({
-    t: "blog_post", id: candidate.id, s: candidate.s, kind: "article", need: "articles", facts: [],
-  }));
+  return {
+    candidates: found.filter((candidate) => candidate.t === "blog_post" && isId(candidate.id)).slice(0, 6).map((candidate) => ({
+      t: "blog_post", id: candidate.id, s: candidate.s, kind: "article", need: "articles", facts: [],
+    })),
+  };
 }
 
-async function scholarshipCandidates(query: PlatformQuery, sources: PlatformSources, today: string): Promise<Candidate[] | null> {
-  const rows = await sources.select("scholarships?select=id,title,country,education_level,deadline&order=created_at.desc&limit=40");
+async function scholarshipCandidates(query: PlatformQuery, sources: PlatformSources, today: string): Promise<Lookup | null> {
+  const rows = await sources.select(`scholarships?select=id,title,country,education_level,deadline&order=created_at.desc&limit=${SCHOLARSHIPS_READ}`);
   if (!rows) return null;
-  const ranked = rows
+  const placed = rows
     .filter((row) => isId(row.id) && (!text(row.deadline) || text(row.deadline) >= today))
-    .map((row) => {
+    .map((row): PlacedRow => {
       const place = placeScore(query.places, "", countryCodeFromText(text(row.country)));
-      const facts = [cleanItemText(row.country, 40), cleanItemText(row.education_level, 30), text(row.deadline) ? `prazo ${text(row.deadline)}` : ""].filter(Boolean);
-      return { id: row.id as string, place, score: place, facts };
+      const where = cleanItemText(row.country, 40);
+      const facts = [where, cleanItemText(row.education_level, 30), text(row.deadline) ? `prazo ${text(row.deadline)}` : ""].filter(Boolean);
+      return { id: row.id as string, place, score: place, where, facts };
     });
-  return rank(placeFilter(ranked, query.places)).slice(0, PER_NEED.education).map((row, index) => ({
-    t: "scholarship", id: row.id, s: 100 - index, kind: "scholarship", need: "education", facts: row.facts,
-  }));
+  return placedLookup(placed, query, "education", "scholarship", "scholarship", rows.length >= SCHOLARSHIPS_READ);
 }
 
 /** The countries table (id, Portuguese name) — the same for every user, kept for an hour. */
@@ -656,30 +775,29 @@ export function resetPlatformCaches(): void {
   countriesCache = null;
 }
 
-async function eventCandidates(query: PlatformQuery, sources: PlatformSources, today: string, now: number): Promise<Candidate[] | null> {
+async function eventCandidates(query: PlatformQuery, sources: PlatformSources, today: string, now: number): Promise<Lookup | null> {
   const [rows, countries] = await Promise.all([
-    sources.select(`events?select=id,title,city,event_date,country_id&event_date=gte.${today}&order=event_date.asc&limit=30`),
+    sources.select(`events?select=id,title,city,event_date,country_id&event_date=gte.${today}&order=event_date.asc&limit=${EVENTS_READ}`),
     countriesTable(sources, now),
   ]);
   if (!rows) return null;
-  const ranked = rows.filter((row) => isId(row.id)).map((row) => {
+  const placed = rows.filter((row) => isId(row.id)).map((row): PlacedRow => {
     const countryCode = countries?.byId.get(text(row.country_id)) ?? null;
     const place = placeScore(query.places, text(row.city), countryCode);
+    const where = [cleanItemText(row.city, 40), countryCode ? countryNamePt(countryCode) : ""].filter(Boolean).join(", ");
     const facts = [cleanItemText(row.city, 40), text(row.event_date)].filter(Boolean);
-    return { id: row.id as string, place, score: place, facts };
+    return { id: row.id as string, place, score: place, where, facts };
   });
-  return rank(placeFilter(ranked, query.places)).slice(0, PER_NEED.events).map((row, index) => ({
-    t: "event", id: row.id, s: 100 - index, kind: "event", need: "events", facts: row.facts,
-  }));
+  return placedLookup(placed, query, "events", "event", "event", rows.length >= EVENTS_READ);
 }
 
-async function destinationCandidates(query: PlatformQuery, sources: PlatformSources, now: number): Promise<Candidate[] | null> {
+async function destinationCandidates(query: PlatformQuery, sources: PlatformSources, now: number): Promise<Lookup | null> {
   const code = query.places.countries[0];
-  if (!code) return [];
+  if (!code) return { candidates: [] };
   const countries = await countriesTable(sources, now);
   if (!countries) return null;
   const id = countries.byCode.get(code);
-  return id ? [{ t: "country", id, s: 100, kind: "country", need: "destination", facts: [] }] : [];
+  return { candidates: id ? [{ t: "country", id, s: 100, kind: "country", need: "destination", facts: [] }] : [] };
 }
 
 /** Never offered whatever it matched: a name no recommendation of Panfilo's may carry. */
@@ -694,7 +812,7 @@ const KIND_OF_TYPE: Readonly<Record<string, PlatformItemKind>> = {
 export async function findPlatformItems(query: PlatformQuery, sources: PlatformSources, now: number = Date.now()): Promise<PlatformFinding> {
   if (query.needs.length === 0) return EMPTY_PLATFORM_FINDING;
   const today = new Date(now).toISOString().slice(0, 10);
-  const lookups: Record<PlatformNeed, () => Promise<Candidate[] | null>> = {
+  const lookups: Record<PlatformNeed, () => Promise<Lookup | null>> = {
     jobs: () => jobCandidates(query, sources),
     housing: () => housingCandidates(query, sources),
     community: () => communityCandidates(query, sources),
@@ -708,8 +826,17 @@ export async function findPlatformItems(query: PlatformQuery, sources: PlatformS
   // A lookup that failed is not a lookup that found nothing: Panfilo is told only what was seen.
   const needs = query.needs.filter((_, index) => perNeed[index] !== null);
   if (needs.length === 0) return EMPTY_PLATFORM_FINDING;
-  const candidates = perNeed.flatMap((found) => found ?? []);
-  if (candidates.length === 0) return { needs, items: [] };
+  const candidates = perNeed.flatMap((found) => found?.candidates ?? []);
+  const spread = perNeed.flatMap((found) => (found?.spread ? [found.spread] : []));
+  // Said with "nothing there", so the model gives the real reason — the place, never the profile.
+  const where = query.places.certain ? query.places.label : "";
+  const finding = (items: PlatformItem[]): PlatformFinding => ({
+    needs,
+    items,
+    ...(spread.length > 0 ? { spread } : {}),
+    ...(where ? { where } : {}),
+  });
+  if (candidates.length === 0) return finding([]);
 
   const hydrated = await sources.hydrate(candidates.map(({ t, id, s }) => ({ t, id, s })));
   // Not knowing what is still there is not the same as knowing nothing fits: say nothing.
@@ -730,7 +857,7 @@ export async function findPlatformItems(query: PlatformQuery, sources: PlatformS
     items.push({ kind: candidate.kind, title, link: row.link, facts: facts.slice(0, 4) });
     if (items.length >= MAX_ITEMS) break;
   }
-  return { needs, items };
+  return finding(items);
 }
 
 /** The lookup with its time budget: a slow platform never holds an answer back. */

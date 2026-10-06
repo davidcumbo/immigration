@@ -75,8 +75,26 @@ describe('discovery prompt', () => {
     expect(prompt).toContain('[Empregos](/jobs)');
     expect(prompt).toContain('[Alojamento](/accommodations)');
     expect(prompt).toContain('COMO RECOMENDAR A HIMMIH');
-    expect(prompt).toContain('Nunca a partir do perfil guardado');
+    expect(prompt).toContain('o perfil guardado nunca decide o que recomendas');
     expect(prompt).not.toContain('ENCONTRADO NA HIMMIH PARA');
+  });
+
+  it('tells the model, right after the saved profile, that the profile played no part in what was found', () => {
+    // Production, 2026-10-06: profile "Portugal / Soldador", the user asked "tem empregos?" and was
+    // told nothing fit "o teu destino, Portugal" — with 9 open jobs, none of them linked.
+    const prompt = build({
+      profile: { destination_country: 'Portugal', current_job_title: 'Soldador' },
+      platform: {
+        needs: ['jobs'],
+        items: [{ kind: 'job', title: 'Pedreiro (M/F)', link: JOB, facts: ['Paris, França'] }],
+        spread: [{ need: 'jobs', total: 9, capped: false, places: [{ where: 'Paris, França', count: 5 }, { where: 'Cabinda, Angola', count: 4 }] }],
+      },
+    });
+    const found = prompt.slice(prompt.indexOf('ENCONTRADO NA HIMMIH PARA'));
+    expect(prompt).toMatch(/Perfil preenchido: \{[^\n]*"destination_country":"Portugal"/);
+    expect(prompt.indexOf('ENCONTRADO NA HIMMIH PARA')).toBeGreaterThan(prompt.indexOf('Perfil preenchido:'));
+    expect(found).toContain('O perfil guardado não entrou na procura e não serve para filtrar, esconder ou afastar nenhum destes itens.');
+    expect(found).toContain('- Vagas de emprego abertas na plataforma, em todos os lugares: 9 — Paris, França (5); Cabinda, Angola (4).');
   });
 
   it('lists what was found for this message at the end, with the state, links exactly as given', () => {

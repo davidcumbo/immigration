@@ -137,11 +137,47 @@ describe('findPlatformItems', () => {
       kind: 'job', title: PARIS[0], link: `/jobs/${id(10)}`, facts: ['Paris, França', 'Obras Paris (verificada)', 'apoio com o visto'],
     });
     expect(sources.calls).toContain('jobs:FR');
+    // Where the user named a place, only that place: nothing to count elsewhere.
+    expect(second.spread).toBeUndefined();
   });
 
-  it('offers nothing elsewhere when the user named a place and nothing there fits — and says it looked', async () => {
-    const finding = await findPlatformItems(readPlatformQuery(['Quero trabalhar em Lisboa']), world({ jobs: JOBS, titles: JOB_TITLES }));
-    expect(finding).toEqual({ needs: ['jobs'], items: [] });
+  it('"tem empregos?" with no place: how many there are where, and a short list from every place, not five from one', async () => {
+    const finding = await findPlatformItems(readPlatformQuery(['Aqui na plataforma tem empregos?']), world({ jobs: JOBS, titles: JOB_TITLES }));
+    expect(finding.spread).toEqual([{
+      need: 'jobs', total: 9, capped: false, places: [{ where: 'Paris, França', count: 5 }, { where: 'Cabinda, Angola', count: 4 }],
+    }]);
+    // Newest first within each place, one place at a time: Cabinda posted last here.
+    expect(finding.items.map((item) => item.facts[0])).toEqual(['Cabinda, Angola', 'Paris, França', 'Cabinda, Angola', 'Paris, França', 'Cabinda, Angola']);
+    expect(finding.items.map((item) => item.title).slice(0, 2)).toEqual([CABINDA[0], PARIS[0]]);
+  });
+
+  it('keeps what matches the user’s words first, and mixes places only among the rest', async () => {
+    const finding = await findPlatformItems(readPlatformQuery(['Sou pedreiro. Tem empregos?']), world({ jobs: JOBS, titles: JOB_TITLES }));
+    expect(finding.items.map((item) => item.title).slice(0, 3)).toEqual(['Pedreiro (M/F)', CABINDA[0], PARIS[0]]);
+    expect(finding.spread?.[0]).toMatchObject({ total: 9 });
+  });
+
+  it('says there are at least as many as it read when the lookup hit its limit', async () => {
+    const many = Array.from({ length: 50 }, (_, i) => ({ id: id(100 + i), title: `Vaga ${i}`, city: 'Lisboa', country_code: 'PT' }));
+    const finding = await findPlatformItems(readPlatformQuery(['Tem empregos?']), world({ jobs: many }));
+    expect(finding.spread).toEqual([{ need: 'jobs', total: 50, capped: true, places: [{ where: 'Lisboa, Portugal', count: 50 }] }]);
+  });
+
+  it('counts what there is elsewhere when the place the user named is one the platform has nothing in ("em Chaves")', async () => {
+    const finding = await findPlatformItems(readPlatformQuery(['Quero trabalhar em Chaves']), world({ jobs: JOBS, titles: JOB_TITLES }));
+    expect(finding.spread?.[0]).toMatchObject({ need: 'jobs', total: 9 });
+  });
+
+  it('offers nothing elsewhere when the user named a place and nothing there fits — and says where it looked', async () => {
+    const finding = await findPlatformItems(readPlatformQuery(['Quero trabalhar em Lisboa. Há vagas?']), world({ jobs: JOBS, titles: JOB_TITLES }));
+    expect(finding).toEqual({ needs: ['jobs'], items: [], where: 'Lisboa (Portugal)' });
+  });
+
+  it('names the place as the user wrote it, with its country, once', () => {
+    expect(readPlatformQuery(['Quero trabalhar em França']).places.label).toBe('França');
+    expect(readPlatformQuery(['vou para são paulo, há vagas?']).places.label).toBe('são paulo (Brasil)');
+    expect(readPlatformQuery(['Quero ir para Paris ou para Portugal']).places.label).toBe('Paris (França), Portugal');
+    expect(readPlatformQuery(['Tem empregos?']).places.label).toBe('');
   });
 
   it('prefers the titles that match the user’s words', async () => {

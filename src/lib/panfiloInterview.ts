@@ -15,8 +15,10 @@ import { formatPlatformFinding, formatPlatformGuide, type PlatformFinding } from
  * appended to the candidate's message, where models echoed them back).
  * @4: in the questions mode Panfilo knows the platform (src/lib/panfiloPlatform.ts) — never as
  * the officer of the simulation.
+ * @5: the saved profile never picks, filters or holds back what the platform has, said in the
+ * rules and next to what was found; with no place named, how many there are where.
  */
-export const INTERVIEW_PROMPT_VERSION = 'interview@4';
+export const INTERVIEW_PROMPT_VERSION = 'interview@5';
 
 export type InterviewRole = 'emigration_agent' | 'embassy_agent' | 'asylum_agent';
 export type InterviewMode = 'interview' | 'doubts';

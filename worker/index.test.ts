@@ -1155,7 +1155,7 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       expect(rpc[0].body).toMatchObject({ p_feature: 'glm_chat', p_model_id: JOURNEY_MODEL, p_max_output_tokens: 4096 });
       expect(rpc[1].body).toEqual({ p_instruction_ids: [BRAIN_ID], p_feature: 'discovery_chat' });
       expect(rpc[2].body).toMatchObject({
-        p_reservation_id: RESERVATION, p_input_tokens: 800, p_output_tokens: 100, p_model_id: JOURNEY_MODEL, p_tokens_estimated: false, p_prompt_version: 'discovery@4',
+        p_reservation_id: RESERVATION, p_input_tokens: 800, p_output_tokens: 100, p_model_id: JOURNEY_MODEL, p_tokens_estimated: false, p_prompt_version: 'discovery@5',
       });
 
       // Stored in the user's object: the opening, the question, the answer.
@@ -1190,10 +1190,14 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       await turn('Aqui na plataforma tem empregos?');
       await turn('Quero trabalhar em Paris');
 
-      // "Tem empregos?": open jobs wherever they are, before any opening check or profile field.
+      // "Tem empregos?": open jobs wherever they are, before any opening check or profile field —
+      // how many there are where, a short list from both places, and the profile out of it.
       const first = modelBodies[0].messages[0].content as string;
       expect(first).toContain('ENCONTRADO NA HIMMIH PARA O QUE O UTILIZADOR DISSE');
+      expect(first).toContain('O perfil guardado não entrou na procura e não serve para filtrar, esconder ou afastar nenhum destes itens.');
+      expect(first).toContain('- Vagas de emprego abertas na plataforma, em todos os lugares: 9 — Paris, França (5); Cabinda, Angola (4).');
       expect(first.match(/- Vaga: \[/g)).toHaveLength(5);
+      expect(first.match(/- Vaga: \[[^\n]+ — Paris, França/g)).toHaveLength(2);
       // "Quero trabalhar em Paris": the five in Paris and nothing else — the profile says Portugal.
       const second = modelBodies[1].messages[0].content as string;
       for (const title of paris) expect(second).toContain(`[${title}](/jobs/`);
