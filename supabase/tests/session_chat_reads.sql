@@ -1,5 +1,5 @@
--- Session bootstrap/pulse, the inbox summary, group topic counts, and the chat-only
--- Realtime publication.
+-- Session bootstrap/pulse, the inbox summary, group topic counts, the chat-only Realtime
+-- publication, and the feed viewer overlay.
 -- Runs in BEGIN ... ROLLBACK on a DISPOSABLE database (supabase/tests/run_session_chat_db_tests.sh).
 
 \set QUIET on
@@ -62,20 +62,26 @@ select pg_temp.check(
     where n.nspname = 'public'
       and p.proname in ('session_pulse', 'session_bootstrap', 'messages_inbox', 'group_topic_message_counts')
       and p.prosecdef = false and p.provolatile = 's') = 4,
-  'all four functions are SECURITY INVOKER and STABLE');
+  'all four read functions are SECURITY INVOKER and STABLE');
+select pg_temp.check(
+  (select p.prosecdef = false and p.provolatile = 'v' from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'feed_viewer_overlay'),
+  'feed_viewer_overlay is SECURITY INVOKER and VOLATILE (its ranking records an exposure)');
 -- STABLE is what lets PostgREST serve them over GET, in a read-only transaction.
 
 select pg_temp.check(not has_function_privilege('anon', 'public.session_pulse()', 'EXECUTE'), 'anon cannot call session_pulse');
 select pg_temp.check(not has_function_privilege('anon', 'public.session_bootstrap()', 'EXECUTE'), 'anon cannot call session_bootstrap');
 select pg_temp.check(not has_function_privilege('anon', 'public.messages_inbox()', 'EXECUTE'), 'anon cannot call messages_inbox');
 select pg_temp.check(not has_function_privilege('anon', 'public.group_topic_message_counts(uuid)', 'EXECUTE'), 'anon cannot call group_topic_message_counts');
+select pg_temp.check(not has_function_privilege('anon', 'public.feed_viewer_overlay(uuid[], uuid[], integer, integer)', 'EXECUTE'), 'anon cannot call feed_viewer_overlay');
+select pg_temp.check(has_function_privilege('authenticated', 'public.feed_viewer_overlay(uuid[], uuid[], integer, integer)', 'EXECUTE'), 'authenticated can call feed_viewer_overlay');
 -- The PUBLIC pseudo-role is how anon usually keeps EXECUTE after a per-role revoke.
 select pg_temp.check(
   not exists (
     select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
          lateral aclexplode(p.proacl) acl
     where n.nspname = 'public'
-      and p.proname in ('session_pulse', 'session_bootstrap', 'messages_inbox', 'group_topic_message_counts')
+      and p.proname in ('session_pulse', 'session_bootstrap', 'messages_inbox', 'group_topic_message_counts', 'feed_viewer_overlay')
       and acl.grantee = 0 and acl.privilege_type = 'EXECUTE'),
   'PUBLIC holds no EXECUTE on any of them');
 select pg_temp.check(has_function_privilege('authenticated', 'public.session_pulse()', 'EXECUTE'), 'authenticated can call session_pulse');
@@ -322,6 +328,85 @@ select pg_temp.check(
     where pubname = 'supabase_realtime' and schemaname = 'public')
   = array['admin_user_messages', 'direct_messages', 'group_topics', 'messages'],
   'supabase_realtime publishes the four chat tables and nothing else');
+
+-- ════════════════════════════════════════════════════════════════════════════════════════
+-- 6. feed_viewer_overlay
+--    The posts on a feed page are the same for everyone; this is the one read that says what
+--    is personal about them for the caller. The engine functions it delegates to are stubs
+--    here (see the shim): the ranking stub orders posts OLDEST first.
+-- ════════════════════════════════════════════════════════════════════════════════════════
+do $$
+declare
+  n text;
+begin
+  foreach n in array array['P1', 'P2', 'P3', 'P4'] loop
+    perform set_config('test.' || n, gen_random_uuid()::text, false);
+  end loop;
+end $$;
+insert into public.posts (id, author_id, created_at) values
+  (pg_temp.id('P1'), pg_temp.id('B'), '2026-01-01T00:00:00Z'),
+  (pg_temp.id('P2'), pg_temp.id('C'), '2026-01-02T00:00:00Z'),
+  (pg_temp.id('P3'), pg_temp.id('B'), '2026-01-03T00:00:00Z'),
+  (pg_temp.id('P4'), pg_temp.id('C'), '2026-01-04T00:00:00Z');
+-- A liked P1 and P4, reposted P3, saved P2; B liked P2 (not A's business).
+insert into public.stamps (post_id, author_id) values (pg_temp.id('P1'), pg_temp.id('A')), (pg_temp.id('P4'), pg_temp.id('A')), (pg_temp.id('P2'), pg_temp.id('B'));
+insert into public.reposts (post_id, author_id) values (pg_temp.id('P3'), pg_temp.id('A'));
+insert into public.saved_items (user_id, post_id, item_type) values (pg_temp.id('A'), pg_temp.id('P2'), 'post'), (pg_temp.id('A'), pg_temp.id('P3'), 'journey');
+-- A blocked C.
+insert into public.user_blocks (blocker_id, blocked_id) values (pg_temp.id('A'), pg_temp.id('C'));
+
+select pg_temp.act('A'); set local role authenticated;
+select set_config('test.overlay', public.feed_viewer_overlay(
+  array[pg_temp.id('P1'), pg_temp.id('P2'), pg_temp.id('P3'), pg_temp.id('P4')],
+  array[pg_temp.id('B'), pg_temp.id('C')],
+  10, 10)::text, true);
+select pg_temp.check(
+  (select array_agg(value::uuid order by value) from jsonb_array_elements_text(current_setting('test.overlay')::jsonb -> 'stamped'))
+  = (select array_agg(x order by x) from unnest(array[pg_temp.id('P1'), pg_temp.id('P4')]) x),
+  'stamped: the posts A liked, and only those');
+select pg_temp.check(current_setting('test.overlay')::jsonb -> 'reposted' = jsonb_build_array(pg_temp.id('P3')), 'reposted: the post A reposted');
+select pg_temp.check(current_setting('test.overlay')::jsonb -> 'saved' = jsonb_build_array(pg_temp.id('P2')), 'saved: only the POST A saved, not the journey');
+select pg_temp.check(current_setting('test.overlay')::jsonb -> 'blocked' = jsonb_build_array(pg_temp.id('C')), 'blocked: the author A blocked');
+select pg_temp.check(
+  current_setting('test.overlay')::jsonb -> 'order'
+  = jsonb_build_array(pg_temp.id('P1'), pg_temp.id('P2'), pg_temp.id('P3'), pg_temp.id('P4')),
+  'order: the engine''s ranking, ids only, in its order');
+select pg_temp.check(
+  current_setting('test.overlay')::jsonb -> 'story_order'
+  = jsonb_build_array(pg_temp.id('P4'), pg_temp.id('P3'), pg_temp.id('P2'), pg_temp.id('P1')),
+  'story_order: the stories surface''s own ranking, separate from the feed''s');
+select pg_temp.check(
+  (select array_agg(k order by k) from jsonb_object_keys(current_setting('test.overlay')::jsonb) k)
+  = array['blocked', 'order', 'reposted', 'saved', 'stamped', 'story_order'],
+  'exactly six keys');
+-- No ranking asked for: no order, and nothing else changes.
+select set_config('test.overlay0', public.feed_viewer_overlay(array[pg_temp.id('P1')], array[pg_temp.id('C')], 0)::text, true);
+select pg_temp.check(current_setting('test.overlay0')::jsonb -> 'order' = 'null'::jsonb, 'no ranking asked -> order is null');
+select pg_temp.check(current_setting('test.overlay0')::jsonb -> 'story_order' = 'null'::jsonb, 'no story ranking asked -> story_order is null');
+select pg_temp.check(current_setting('test.overlay0')::jsonb -> 'stamped' = jsonb_build_array(pg_temp.id('P1')), 'flags still answered without a ranking');
+-- Empty and null inputs are fine.
+select pg_temp.check(public.feed_viewer_overlay('{}'::uuid[], '{}'::uuid[], 0) -> 'stamped' = '[]'::jsonb, 'empty page -> empty answers');
+select pg_temp.check(public.feed_viewer_overlay(null, null, 0) -> 'blocked' = '[]'::jsonb, 'null arrays are treated as empty');
+reset role;
+
+-- B's view of the same page: B's own like, no blocks (B blocked nobody and is blocked by nobody).
+select pg_temp.act('B'); set local role authenticated;
+select pg_temp.check(public.feed_viewer_overlay(array[pg_temp.id('P1'), pg_temp.id('P2')], array[pg_temp.id('A'), pg_temp.id('C')], 0) -> 'stamped' = jsonb_build_array(pg_temp.id('P2')), 'B sees B''s like, not A''s');
+select pg_temp.check(public.feed_viewer_overlay(array[pg_temp.id('P1'), pg_temp.id('P2')], array[pg_temp.id('A'), pg_temp.id('C')], 0) -> 'blocked' = '[]'::jsonb, 'B has no blocks');
+reset role;
+-- C is the one A blocked: symmetric, so A is blocked for C too.
+select pg_temp.act('C'); set local role authenticated;
+select pg_temp.check(public.feed_viewer_overlay('{}'::uuid[], array[pg_temp.id('A'), pg_temp.id('B')], 0) -> 'blocked' = jsonb_build_array(pg_temp.id('A')), 'a block is symmetric');
+-- Saved items are private: C cannot learn what A saved even by asking about A's posts.
+select pg_temp.check(public.feed_viewer_overlay(array[pg_temp.id('P2')], '{}'::uuid[], 0) -> 'saved' = '[]'::jsonb, 'another account''s saves are not visible');
+reset role;
+
+select pg_temp.nobody(); set local role authenticated;
+select pg_temp.check(public.feed_viewer_overlay(array[pg_temp.id('P1')], '{}'::uuid[], 10) is null, 'no account in the token -> null');
+reset role;
+set local role anon;
+select pg_temp.expect_error($q$select public.feed_viewer_overlay('{}'::uuid[], '{}'::uuid[], 0)$q$, 'permission denied');
+reset role;
 
 do $$ begin raise notice 'ALL SESSION AND CHAT READ TESTS PASSED'; end $$;
 rollback;

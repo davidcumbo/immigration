@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Session bootstrap/pulse and chat reads — database test runner (no production credentials needed).
+# Session bootstrap/pulse, chat reads and the feed overlay — database test runner (no production credentials needed).
 #
 #   SESSION_TEST_DATABASE_URL=postgresql://postgres@localhost:5432/session_test supabase/tests/run_session_chat_db_tests.sh
 #
@@ -31,6 +31,7 @@ MIGRATIONS=(
   20261005330000_session_bootstrap_and_pulse.sql
   20261005331000_chat_read_rpcs.sql
   20261005332000_realtime_publication_chats_only.sql
+  20261005333000_feed_viewer_overlay.sql
 )
 
 "${PSQL[@]}" "$SESSION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/ads_local_shim.sql" >/dev/null

@@ -179,3 +179,81 @@ create publication supabase_realtime for table
 -- Production: anon holds no grant on any public table (migration
 -- 20260827104755_revoke_all_anon_access_require_authentication).
 revoke all on all tables in schema public from anon;
+
+-- ── the Home Feed's interaction tables and the recommendation engine's seams ───────────
+-- feed_viewer_overlay() reads the three interaction tables under the caller's RLS and
+-- delegates blocking and ranking to the engine's own functions. The engine itself is far
+-- too large to stand in here; what matters to this suite is the composition, so the four
+-- functions it calls are stubs with production's signatures and a deterministic answer.
+create table public.posts (
+  id uuid primary key default gen_random_uuid(),
+  author_id uuid,
+  created_at timestamptz not null default now()
+);
+create table public.stamps (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null,
+  author_id uuid not null,
+  unique (post_id, author_id)
+);
+create index idx_stamps_author_post on public.stamps (author_id, post_id);
+alter table public.stamps enable row level security;
+create policy "Qualquer pessoa pode ver carimbos" on public.stamps for select using (true);
+
+create table public.reposts (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null,
+  author_id uuid not null,
+  unique (post_id, author_id)
+);
+create index idx_reposts_author_post on public.reposts (author_id, post_id);
+alter table public.reposts enable row level security;
+create policy "Anyone can see reposts" on public.reposts for select using (true);
+
+create table public.saved_items (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null,
+  post_id uuid,
+  item_type text
+);
+create index idx_saved_items_user_id on public.saved_items (user_id);
+alter table public.saved_items enable row level security;
+create policy "Users can view own saved items" on public.saved_items for select to authenticated
+  using ((select auth.uid()) = user_id);
+
+create table public.user_blocks (blocker_id uuid not null, blocked_id uuid not null);
+create function public.users_are_blocked(a uuid, b uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.user_blocks
+     where (blocker_id = a and blocked_id = b) or (blocker_id = b and blocked_id = a)
+  );
+$$;
+-- Production's own body (2026-10-05).
+create function public.rec_blocked_among(p_ids uuid[]) returns uuid[]
+language sql stable security definer set search_path = public as $$
+  select coalesce(array_agg(distinct a), '{}'::uuid[])
+    from unnest(p_ids[1:500]) a
+   where a is not null
+     and public.users_are_blocked((select auth.uid()), a);
+$$;
+-- Stub: ranks whatever posts exist — OLDEST first for the home feed, NEWEST first for the
+-- stories surface — the opposite of each list's natural order, so a test can tell a ranked
+-- answer from an unranked one, and the two rankings from each other. Records nothing.
+create function public.rec_recommend(p_surface text, p_limit integer, p_offset integer) returns jsonb
+language sql volatile security definer set search_path = public as $$
+  select jsonb_build_object(
+    'surface', p_surface,
+    'personalized', true,
+    'items', coalesce((
+      select jsonb_agg(jsonb_build_object('id', p.id, 'reason', 'test')
+                       order by case when p_surface = 'stories' then -extract(epoch from p.created_at) else extract(epoch from p.created_at) end)
+        from (select id, created_at from public.posts order by created_at asc limit p_limit) p
+    ), '[]'::jsonb)
+  );
+$$;
+create function public.rec_get_config() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('enabled', true, 'homeFeedSessions', false);
+$$;
+revoke all on all tables in schema public from anon;

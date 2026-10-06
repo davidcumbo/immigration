@@ -12672,6 +12672,15 @@ export type Database = {
         Args: { p_stripe_session_id: string }
         Returns: Json
       }
+      feed_viewer_overlay: {
+        Args: {
+          p_author_ids: string[]
+          p_post_ids: string[]
+          p_rank_limit?: number
+          p_story_rank_limit?: number
+        }
+        Returns: Json
+      }
       fin_audit: {
         Args: {
           p_action: string
