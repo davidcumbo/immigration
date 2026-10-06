@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 import { LINK_PREVIEW } from '../../scripts/link-preview-agents.mjs';
-import { CACHE_SETTINGS, LIMITS, MARKER, POLISH_SETTINGS, PROJECT_DIR, SBFM, SECURITY_SETTINGS } from './config.ts';
+import { CACHE_SETTINGS, LIMITS, MARKER, PROJECT_DIR, SBFM, SECURITY_SETTINGS, SPEED_SETTINGS } from './config.ts';
 import {
   CUSTOM,
   MANAGED,
@@ -227,8 +227,12 @@ describe('comparing with live', () => {
 
 describe('settings and bot policy', () => {
   test('only settings that exist are sent', () => {
-    const ids = Object.keys({ ...POLISH_SETTINGS, ...CACHE_SETTINGS, ...SECURITY_SETTINGS });
+    const ids = Object.keys({ ...SPEED_SETTINGS, ...CACHE_SETTINGS, ...SECURITY_SETTINGS });
     for (const bad of ['cache_ttl_min', 'browser_integrity_check', 'minify']) assert.ok(!ids.includes(bad), bad);
+  });
+
+  test('Rocket Loader is pinned off — it would rewrite the module bundle into inline script the CSP refuses', () => {
+    assert.equal(SPEED_SETTINGS.rocket_loader, 'off');
   });
 
   test('the browser cache follows the origin, so a deploy reaches browsers at once', () => {
@@ -252,7 +256,11 @@ describe('settings and bot policy', () => {
     const script = fs.readFileSync(path.join(PROJECT_DIR, '..', 'scripts', 'cloudflare-bot-defense.mjs'), 'utf8');
     const devAllowed = /const DEV_ALLOWED = \[([\s\S]*?)\];/.exec(script)?.[1] ?? '';
     const exceptionActive = /'[a-z-]+'/.test(devAllowed);
-    assert.equal(SBFM.ai_bots_protection, exceptionActive ? 'disabled' : 'block');
+    const expected = exceptionActive ? 'disabled' : 'block';
+    // The legacy toggle and the 2026 AI bot policies (Training / Search / Agent) must say the same thing.
+    for (const field of ['ai_bots_protection', 'ai_training', 'ai_search', 'ai_user'] as const) {
+      assert.equal(SBFM[field], expected, field);
+    }
   });
 
   test('cf:bots keeps [immi-pro] rules ahead of its own', () => {

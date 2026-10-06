@@ -45,14 +45,17 @@ com data de expiração. Apague-o quando terminar.
 | 2 | Custom rule 3: países | bloqueia CN, RU, KP; crawlers verificados isentos | API | [Fields](https://developers.cloudflare.com/ruleset-engine/rules-language/fields/) |
 | 2 | Custom rule 4: área admin | managed challenge em `/admin` e `/admin/*` | API | [Custom rules](https://developers.cloudflare.com/waf/custom-rules/) |
 | 3 | Rate limiting SSO Ads/Business | 20 pedidos/60 s por IP → block 600 s | API | [Rate limiting](https://developers.cloudflare.com/waf/rate-limiting-rules/) |
-| 4 | Polish | lossy + WebP | API | [Polish](https://developers.cloudflare.com/images/polish/) |
+| 4 | Polish | lossy + WebP (efeito não observado nas imagens do Pages) | API | [Polish](https://developers.cloudflare.com/images/polish/) |
+| 4 | Early Hints | on | API | [Early Hints](https://developers.cloudflare.com/cache/advanced-configuration/early-hints/) |
+| 4 | Speed Brain | on (prefetch só a partir da cache) | API | [Speed Brain](https://developers.cloudflare.com/speed/optimization/content/speed-brain/) |
+| 4 | Rocket Loader | **off, fixado**: reescreve os scripts e o CSP bloqueia-os | API | [Rocket Loader](https://developers.cloudflare.com/speed/optimization/content/rocket-loader/) |
 | 5 | Always Use HTTPS | on (já estava) | API | [Always Use HTTPS](https://developers.cloudflare.com/ssl/edge-certificates/additional-options/always-use-https/) |
 | 5 | HTTP/3 | on | API | [HTTP/3](https://developers.cloudflare.com/speed/optimization/protocol/http3/) |
 | 5 | Browser Cache TTL | 0 = respeita a origem (já estava) | API | [Browser Cache TTL](https://developers.cloudflare.com/cache/how-to/edge-browser-cache-ttl/) |
 | 6 | Security Level | medium (já estava) | API | [Security Level](https://developers.cloudflare.com/waf/tools/security-level/) |
 | 6 | Browser Integrity Check | on (já estava) | API | [BIC](https://developers.cloudflare.com/waf/tools/browser-integrity-check/) |
-| 6 | TLS 1.3 | on (já estava) | API | [TLS 1.3](https://developers.cloudflare.com/ssl/edge-certificates/additional-options/tls-13/) |
-| 7 | Super Bot Fight Mode | definitely automated: managed challenge; verified bots: allow; static resources: on | API (dashboard em alternativa) | [SBFM](https://developers.cloudflare.com/bots/get-started/super-bot-fight-mode/) · [API](https://developers.cloudflare.com/api/resources/bot_management/methods/update/) |
+| 6 | TLS 1.3 | `zrt` = TLS 1.3 + 0-RTT (ligado pelo dono; a Cloudflare só usa 0-RTT em GET/HEAD/OPTIONS) | API | [TLS 1.3](https://developers.cloudflare.com/ssl/edge-certificates/additional-options/tls-13/) · [0-RTT](https://developers.cloudflare.com/speed/optimization/protocol/0-rtt-connection-resumption/) |
+| 7 | Super Bot Fight Mode | definitely automated: managed challenge; verified bots: allow; static resources: on; JS detections: off; bots de IA: não bloqueados (escolha do dono, 2026-10-06) | API (dashboard em alternativa) | [SBFM](https://developers.cloudflare.com/bots/get-started/super-bot-fight-mode/) · [API](https://developers.cloudflare.com/api/resources/bot_management/methods/update/) |
 
 As regras do projeto levam o prefixo **`[immi-pro]`**. Uma regra sem esse prefixo nunca é editada nem apagada.
 Isto inclui as cinco regras `[immi-bot]` de `scripts/cloudflare-bot-defense.mjs` (`npm run cf:bots` na raiz),
@@ -93,6 +96,17 @@ Cloudflare ou o código do repositório.
 | SBFM: JavaScript detections ON | **OFF** | Injeta um script inline. O CSP do site (`public/_headers`) não permite inline nem tem nonce, por isso o browser recusaria o script em todas as páginas. Primeiro é preciso um CSP com nonce, nunca `unsafe-inline`. |
 | SBFM: Block AI Bots ON | **disabled** | O dono permitiu os crawlers da OpenAI e da Anthropic enquanto a plataforma é construída (2026-09-05). Para levantar a exceção, mudar os três sítios ao mesmo tempo: `DEV_ALLOWED` no script de bots, `worker/botDefense.ts` e `public/robots.txt`. Depois, `ai_bots_protection: 'block'`. Há um teste que falha se as camadas discordarem. |
 | SBFM: Likely automated | não existe no Pro | Só existe no Business e acima. |
+| Botão "Speed optimizations" do dashboard | definições ligadas uma a uma | O pacote não diz o que liga. O código fixa o Rocket Loader em off e regista cada definição. |
+
+**O que a API do SBFM ensinou (2026-10-06):**
+- A API recusa `enable_js: false` enquanto o Bot Fight Mode antigo estiver ligado em `stale_zone_configuration`
+  (resto do plano Free). O passo 7 envia `fight_mode: false` no mesmo pedido.
+- O `ai_bots_protection` antigo e as políticas de IA de 2026 (`ai_training`, `ai_search`, `ai_user`) mudam
+  em conjunto, por isso o projeto gere os quatro campos.
+- O passo 7 envia só os campos que mudam e confirma que os outros ficaram iguais. Reenviar o objeto inteiro dava 400.
+- Mesmo com as JS detections off, as páginas continuam a receber um script inline `window.__CF$cv$params`, que o
+  CSP bloqueia (só gera um erro na consola). A causa provável é o *Precursor* (Quick Actions no dashboard), mas a API
+  não o mostra. Este script já existia antes deste projeto.
 
 ## Super Bot Fight Mode pelo dashboard (alternativa manual)
 

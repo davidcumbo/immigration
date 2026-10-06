@@ -10,7 +10,6 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { BOT_WRITABLE_FIELDS } from './07-bots.ts';
 import {
   BACKUP_DIR,
   createContext,
@@ -145,12 +144,10 @@ const restoreBots = restoreStep({
     ),
   read: (ctx) => ctx.cf.must<Record<string, unknown>>('GET', `/zones/${ctx.zone.id}/bot_management`, 'Read the bot configuration'),
   async write(ctx, restore, live) {
-    const body: Record<string, unknown> = {};
-    for (const key of BOT_WRITABLE_FIELDS) if (key in live) body[key] = live[key];
-    Object.assign(body, restore);
     const before = Object.fromEntries(Object.keys(restore).map((key) => [key, live[key]]));
     ctx.backup.record({ kind: 'bot_management', before, after: restore });
-    await ctx.cf.must('PUT', `/zones/${ctx.zone.id}/bot_management`, 'Restore the bot configuration', body);
+    // Only the restored fields are sent — see 07-bots.ts.
+    await ctx.cf.must('PUT', `/zones/${ctx.zone.id}/bot_management`, 'Restore the bot configuration', restore);
     log.ok('bot configuration restored');
   },
 });
