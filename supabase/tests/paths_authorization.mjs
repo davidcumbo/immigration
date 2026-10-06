@@ -117,6 +117,12 @@ async function run(name, sql) {
 function authorizationCases(a, b) {
   return `${preamble()}
 
+-- The actors are real accounts with real history, so every count below is a DELTA against
+-- this snapshot, never an absolute number (absolute counts failed once the accounts were used).
+create temp table baseline on commit drop as
+select (select count(*) from public.path_signal_events where user_id='${a}') as a_events,
+       (select count(*) from public.path_signal_events where user_id='${b}') as b_events;
+
 ${actAs(a)}
 select public.paths_record_signals(jsonb_build_array(
   jsonb_build_object('type','job_view','countryId',(select id from public.countries where name='Portugal'),'intentType','work_in_country'),
@@ -141,8 +147,12 @@ select public.paths_record_signals(jsonb_build_array(
                      'intentType','work_in_country')
 ), 'video_page');
 insert into results select 'forged userId in payload ignored',
-  case when (select count(*) from public.path_signal_events where user_id='${b}') = 1
-        and (select count(*) from public.path_signal_events where user_id='${a}') = 2
+  case when (select count(*) from public.path_signal_events where user_id='${b}') - (select b_events from baseline) = 1
+        and (select count(*) from public.path_signal_events where user_id='${a}') - (select a_events from baseline) = 2
+        -- and the forged event (Espanha) landed on the caller, B, never on A
+        and not exists (select 1 from public.path_signal_events
+                         where user_id='${a}' and created_at >= now()
+                           and country_id = (select id from public.countries where name='Espanha'))
        then 'PASS' else 'FAIL' end;
 
 -- Path state is keyed by auth.uid(), so B dismissing writes B's row and never A's.
