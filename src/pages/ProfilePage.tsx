@@ -51,6 +51,17 @@ function formatCoverEventDate(value: string | null | undefined): string {
   return date.toLocaleDateString(undefined, { day: '2-digit', month: 'short' });
 }
 
+/** Posts per page on a profile's grids (posts, reposts); "Ver mais" asks for the next. */
+const PROFILE_GRID_PAGE_SIZE = 30;
+
+/** A grid post with what its tile draws — and no list of its likes, comments or reposts. */
+const PROFILE_POST_SELECT = `
+  *,
+  author:profiles(name:full_name, avatar:avatar_url, role),
+  business:business_profiles(id, name:business_name, avatar:logo_url, is_verified),
+  ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}
+`;
+
 export function ProfilePage() {
   const { id: profileId } = useParams();
   const { t, setLanguage } = useLanguage();
@@ -334,156 +345,198 @@ export function ProfilePage() {
   };
 
 
-  const { data: userPosts, isLoading: loadingPosts } = useQuery({
+  /**
+   * One grid tile's data from a posts row — the same shape for the posts and the reposts tab.
+   *
+   * The counts come from the row's own counters (likes_count, comments_count, reposts_count).
+   * Every post used to arrive with the full list of its likes, comments and reposts, embedded
+   * just to count them and to tell whether the viewer had liked it — and the grid shows neither.
+   * A post with 10 000 likes cost 10 000 rows on every profile it appeared on.
+   */
+  const toGridPost = (post: any) => {
+    const isBusinessPost = !!post.business_id && !!post.business;
+    const authorName = isBusinessPost ? post.business.name : (post.author?.name || t('anonymous'));
+    return {
+      id: post.id,
+      type: 'post',
+      author: {
+        id: isBusinessPost ? post.business.id : post.author_id,
+        name: authorName,
+        handle: `@${(authorName || 'anonymous').toLowerCase().replace(/\s+/g, '')}`,
+        avatar: isBusinessPost ? post.business.avatar : (post.author?.avatar || ''),
+        isVerified: isBusinessPost ? post.business.is_verified : (post.author?.role === 'admin'),
+        isBusiness: isBusinessPost,
+      },
+      content: post.content,
+      title: post.title,
+      image: post.image_url,
+      backgroundId: post.background_id,
+      youtube_url: post.youtube_url,
+      slides: mapSlideRows(post.slides),
+      poll: mapPollRow(post.poll),
+      referencedArticle: mapReferencedArticle(post.referenced_article),
+      // RLS only returns a non-approved post to its own author (or an admin),
+      // so surfacing the state here is safe and tells them where it stands.
+      status: post.status,
+      moderation_note: post.moderation_note,
+      likes: post.likes_count ?? 0,
+      comments: post.comments_count ?? 0,
+      reposts: post.reposts_count ?? 0,
+      timestamp: post.created_at,
+    };
+  };
+
+  // The posts tab: the newest PROFILE_GRID_PAGE_SIZE, and how many there are in all (the
+  // profile's "N Posts" — it used to be the length of a list that held every post ever made).
+  // Someone else's profile comes from the Worker's shared cache (get_cached_profile_view); your
+  // own is read directly, so it includes what still awaits approval.
+  const { data: postsFirstPage, isLoading: loadingPosts } = useQuery({
     queryKey: queryKeys.profiles.posts(effectiveId || ''),
-    queryFn: async () => {
-      if (!effectiveId) return [];
-      let data: any[] | null = null;
+    queryFn: async (): Promise<{ posts: any[]; total: number }> => {
+      if (!effectiveId) return { posts: [], total: 0 };
       if (WORKER_READ_ROUTES_ENABLED && !isOwnProfile && session?.access_token) {
         const cached = await fetchProfileView(effectiveId, session.access_token);
-        if (cached) data = cached.posts;
+        if (cached) {
+          // A payload cached before 20261005336000 holds every post and no count.
+          return { posts: cached.posts.map(toGridPost), total: cached.postsCount ?? cached.posts.length };
+        }
       }
-      if (data === null) {
-        const res = await supabase
+      const [res, counted] = await Promise.all([
+        supabase
           .from('posts')
-          .select(`
-            *,
-            author:profiles(name:full_name, avatar:avatar_url, role),
-            business:business_profiles(id, name:business_name, avatar:logo_url, is_verified),
-            stamps:stamps(author_id),
-            comments:comments(id),
-            reposts:reposts(author_id),
-            ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}
-          `)
+          .select(PROFILE_POST_SELECT)
           .eq('author_id', effectiveId)
           .is('business_id', null)
-          .order('created_at', { ascending: false });
-
-        if (res.error) throw res.error;
-        data = res.data;
-      }
-
-      return data.map((post: any) => {
-        const isBusinessPost = !!post.business_id && !!post.business;
-        const authorName = isBusinessPost ? post.business.name : (post.author?.name || t('anonymous'));
-        const handle = `@${(authorName || 'anonymous').toLowerCase().replace(/\s+/g, '')}`;
-        const isStamped = sessionUser ? post.stamps?.some((s: any) => s.author_id === sessionUser.id) : false;
-        const isReposted = sessionUser ? post.reposts?.some((r: any) => r.author_id === sessionUser.id) : false;
-
-        return {
-          id: post.id,
-          type: 'post',
-          author: {
-            id: isBusinessPost ? post.business.id : post.author_id,
-            name: authorName,
-            handle: handle,
-            avatar: isBusinessPost ? post.business.avatar : (post.author?.avatar || ''),
-            isVerified: isBusinessPost ? post.business.is_verified : (post.author?.role === 'admin'),
-            isBusiness: isBusinessPost,
-          },
-          content: post.content,
-          title: post.title,
-          image: post.image_url,
-          backgroundId: post.background_id,
-          youtube_url: post.youtube_url,
-          slides: mapSlideRows(post.slides),
-          poll: mapPollRow(post.poll),
-          referencedArticle: mapReferencedArticle(post.referenced_article),
-          // RLS only returns a non-approved post to its own author (or an admin),
-          // so surfacing the state here is safe and tells them where it stands.
-          status: post.status,
-          moderation_note: post.moderation_note,
-          likes: post.stamps?.length || 0,
-          comments: post.comments?.length || 0,
-          reposts: post.reposts?.length || 0,
-          timestamp: post.created_at,
-          isStamped: isStamped,
-          isReposted: isReposted,
-        };
-      });
+          .order('created_at', { ascending: false })
+          .limit(PROFILE_GRID_PAGE_SIZE),
+        // Under the same RLS as the grid, so the two always agree.
+        supabase
+          .from('posts')
+          .select('id', { count: 'exact', head: true })
+          .eq('author_id', effectiveId)
+          .is('business_id', null),
+      ]);
+      if (res.error) throw res.error;
+      const posts = (res.data ?? []).map(toGridPost);
+      return { posts, total: counted.count ?? posts.length };
     },
     enabled: !!effectiveId,
     staleTime: 1000 * 60 * 5,
   });
+
+  // Older posts, read directly as the visitor asks for them ("Ver mais"), from where the list
+  // stops. A new first page — another profile, a refresh after posting — starts it over.
+  const [olderPosts, setOlderPosts] = useState<any[]>([]);
+  const [olderPostsDone, setOlderPostsDone] = useState(false);
+  const [loadingOlderPosts, setLoadingOlderPosts] = useState(false);
+  useEffect(() => {
+    setOlderPosts([]);
+    setOlderPostsDone(false);
+  }, [postsFirstPage]);
+  const userPosts = useMemo(() => {
+    const first = postsFirstPage?.posts ?? [];
+    if (olderPosts.length === 0) return first;
+    const listed = new Set(first.map((post: any) => post.id));
+    return [...first, ...olderPosts.filter((post) => !listed.has(post.id))];
+  }, [postsFirstPage, olderPosts]);
+  const postsTotal = postsFirstPage?.total ?? 0;
+  const hasMorePosts = !olderPostsDone && userPosts.length > 0 && userPosts.length < postsTotal;
+  const loadOlderPosts = async () => {
+    const oldest = userPosts[userPosts.length - 1];
+    if (!effectiveId || !oldest || loadingOlderPosts) return;
+    setLoadingOlderPosts(true);
+    try {
+      const { data, error } = await supabase
+        .from('posts')
+        .select(PROFILE_POST_SELECT)
+        .eq('author_id', effectiveId)
+        .is('business_id', null)
+        .lt('created_at', oldest.timestamp)
+        .order('created_at', { ascending: false })
+        .limit(PROFILE_GRID_PAGE_SIZE);
+      if (error) throw error;
+      const page = (data ?? []).map(toGridPost);
+      setOlderPosts((current) => [...current, ...page]);
+      if (page.length < PROFILE_GRID_PAGE_SIZE) setOlderPostsDone(true);
+    } catch (err) {
+      console.error('Error loading older posts:', err);
+      addToast(t('errorGeneric') || 'Ocorreu um erro. Tente novamente.', 'error');
+    } finally {
+      setLoadingOlderPosts(false);
+    }
+  };
 
   // "Reposts" tab: posts this profile reposted, newest repost first — not the
   // post's own original timestamp, since repost recency is what the tab is
-  // ordered by. Post shape mirrors userPosts above (same PostCard props).
-  const { data: userReposts, isLoading: loadingReposts } = useQuery({
+  // ordered by. Same tiles as the posts tab, PROFILE_GRID_PAGE_SIZE at a time.
+  const toRepostTile = (row: any) => ({ ...toGridPost(row.post), repostedAt: row.created_at as string });
+  const { data: repostsFirstPage, isLoading: loadingReposts } = useQuery({
     queryKey: queryKeys.profiles.reposts(effectiveId || ''),
-    queryFn: async () => {
-      if (!effectiveId) return [];
-      let data: any[] | null = null;
+    queryFn: async (): Promise<{ reposts: any[]; full: boolean }> => {
+      if (!effectiveId) return { reposts: [], full: false };
+      let rows: any[] | null = null;
       if (WORKER_READ_ROUTES_ENABLED && !isOwnProfile && session?.access_token) {
         const cached = await fetchProfileView(effectiveId, session.access_token);
-        if (cached) data = cached.reposts;
+        if (cached) rows = cached.reposts;
       }
-      if (data === null) {
+      if (rows === null) {
         const res = await supabase
           .from('reposts')
-          .select(`
-            created_at,
-            post:posts(
-              *,
-              author:profiles(name:full_name, avatar:avatar_url, role),
-              business:business_profiles(id, name:business_name, avatar:logo_url, is_verified),
-              stamps:stamps(author_id),
-              comments:comments(id),
-              reposts:reposts(author_id),
-              ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}
-            )
-          `)
+          .select(`created_at, post:posts(${PROFILE_POST_SELECT})`)
           .eq('author_id', effectiveId)
-          .order('created_at', { ascending: false });
-
+          .order('created_at', { ascending: false })
+          .limit(PROFILE_GRID_PAGE_SIZE);
         if (res.error) throw res.error;
-        data = res.data;
+        rows = res.data ?? [];
       }
-
       // A repost of a since-deleted (or, for the cached other-viewer path, non-approved)
       // post embeds `post: null` — drop those.
-      return data
-        .filter((row: any) => !!row.post)
-        .map((row: any) => {
-          const post = row.post;
-          const isBusinessPost = !!post.business_id && !!post.business;
-          const authorName = isBusinessPost ? post.business.name : (post.author?.name || t('anonymous'));
-          const handle = `@${(authorName || 'anonymous').toLowerCase().replace(/\s+/g, '')}`;
-          const isStamped = sessionUser ? post.stamps?.some((s: any) => s.author_id === sessionUser.id) : false;
-          const isReposted = sessionUser ? post.reposts?.some((r: any) => r.author_id === sessionUser.id) : false;
-
-          return {
-            id: post.id,
-            type: 'post',
-            author: {
-              id: isBusinessPost ? post.business.id : post.author_id,
-              name: authorName,
-              handle: handle,
-              avatar: isBusinessPost ? post.business.avatar : (post.author?.avatar || ''),
-              isVerified: isBusinessPost ? post.business.is_verified : (post.author?.role === 'admin'),
-              isBusiness: isBusinessPost,
-            },
-            content: post.content,
-            title: post.title,
-            image: post.image_url,
-            youtube_url: post.youtube_url,
-            slides: mapSlideRows(post.slides),
-            poll: mapPollRow(post.poll),
-            referencedArticle: mapReferencedArticle(post.referenced_article),
-            status: post.status,
-            moderation_note: post.moderation_note,
-            likes: post.stamps?.length || 0,
-            comments: post.comments?.length || 0,
-            reposts: post.reposts?.length || 0,
-            timestamp: post.created_at,
-            isStamped: isStamped,
-            isReposted: isReposted,
-          };
-        });
+      return {
+        reposts: rows.filter((row: any) => !!row.post).map(toRepostTile),
+        full: rows.length >= PROFILE_GRID_PAGE_SIZE,
+      };
     },
     enabled: !!effectiveId,
     staleTime: 1000 * 60 * 5,
   });
+
+  const [olderReposts, setOlderReposts] = useState<any[]>([]);
+  const [olderRepostsDone, setOlderRepostsDone] = useState(false);
+  const [loadingOlderReposts, setLoadingOlderReposts] = useState(false);
+  useEffect(() => {
+    setOlderReposts([]);
+    setOlderRepostsDone(false);
+  }, [repostsFirstPage]);
+  const userReposts = useMemo(() => {
+    const first = repostsFirstPage?.reposts ?? [];
+    if (olderReposts.length === 0) return first;
+    const listed = new Set(first.map((post: any) => post.id));
+    return [...first, ...olderReposts.filter((post) => !listed.has(post.id))];
+  }, [repostsFirstPage, olderReposts]);
+  const hasMoreReposts = !olderRepostsDone && Boolean(repostsFirstPage?.full) && userReposts.length > 0;
+  const loadOlderReposts = async () => {
+    const oldest = userReposts[userReposts.length - 1];
+    if (!effectiveId || !oldest || loadingOlderReposts) return;
+    setLoadingOlderReposts(true);
+    try {
+      const { data, error } = await supabase
+        .from('reposts')
+        .select(`created_at, post:posts(${PROFILE_POST_SELECT})`)
+        .eq('author_id', effectiveId)
+        .lt('created_at', oldest.repostedAt)
+        .order('created_at', { ascending: false })
+        .limit(PROFILE_GRID_PAGE_SIZE);
+      if (error) throw error;
+      const rows = data ?? [];
+      setOlderReposts((current) => [...current, ...rows.filter((row: any) => !!row.post).map(toRepostTile)]);
+      if (rows.length < PROFILE_GRID_PAGE_SIZE) setOlderRepostsDone(true);
+    } catch (err) {
+      console.error('Error loading older reposts:', err);
+      addToast(t('errorGeneric') || 'Ocorreu um erro. Tente novamente.', 'error');
+    } finally {
+      setLoadingOlderReposts(false);
+    }
+  };
 
   // Warms the Canvas catalog's per-category shard cache for whichever categories this
   // profile's posts/reposts actually use, so renderProfilePostGrid's synchronous
@@ -1297,7 +1350,7 @@ export function ProfilePage() {
               toolbarContent={
                 <div className="contact-profile-metrics contact-profile-toolbar-metrics">
                   <button type="button" onClick={() => setActiveTab('posts')}>
-                    <span>{userPosts?.length || 0}</span>
+                    <span>{postsTotal}</span>
                     <span>{t('profilePostsMetric') || 'Posts'}</span>
                   </button>
                   <button type="button" onClick={() => setCompanionsSheet('accompanying')}>
@@ -1467,6 +1520,19 @@ export function ProfilePage() {
                         <p className="text-sm font-bold text-foreground">{t('nadaParaMostrar') || 'Nada para mostrar aqui ainda...'}</p>
                       </div>
                     )}
+                    {hasMorePosts && (
+                      <div className="px-3 sm:px-0">
+                        <button
+                          type="button"
+                          onClick={() => void loadOlderPosts()}
+                          disabled={loadingOlderPosts}
+                          className="ui-pill ui-pill--keep-label w-full"
+                        >
+                          {loadingOlderPosts && <Loader2 size={14} className="animate-spin shrink-0" />}
+                          {t('seeMore') || 'Ver mais'}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
                 {activeTab === 'about' && (
@@ -1491,6 +1557,19 @@ export function ProfilePage() {
                           <Repeat2 size={28} />
                         </span>
                         <p className="text-sm font-bold text-foreground">{t('noReposts') || 'Ainda não há reposts.'}</p>
+                      </div>
+                    )}
+                    {hasMoreReposts && (
+                      <div className="px-3 sm:px-0">
+                        <button
+                          type="button"
+                          onClick={() => void loadOlderReposts()}
+                          disabled={loadingOlderReposts}
+                          className="ui-pill ui-pill--keep-label w-full"
+                        >
+                          {loadingOlderReposts && <Loader2 size={14} className="animate-spin shrink-0" />}
+                          {t('seeMore') || 'Ver mais'}
+                        </button>
                       </div>
                     )}
                   </div>

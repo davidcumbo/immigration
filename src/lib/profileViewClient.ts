@@ -16,7 +16,10 @@
 
 export interface ProfileViewPayload {
   profile: Record<string, unknown> | null;
+  /** The newest page of approved posts (all of them, from a payload cached before 20261005336000). */
   posts: Record<string, unknown>[];
+  /** How many approved posts there are in all. Absent from a payload cached before 20261005336000. */
+  postsCount?: number;
   reposts: Record<string, unknown>[];
   journeys: Record<string, unknown>[];
   businessProfile: Record<string, unknown> | null;
