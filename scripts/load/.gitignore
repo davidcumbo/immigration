@@ -1,0 +1,5 @@
+# Written by fake-supabase.mjs on every start: the ES256 private key the generator signs with.
+# Local-only test material, never a production credential — but never committed either.
+.fake-supabase-key.json
+# Run reports (gen.mjs --out default location).
+out/
