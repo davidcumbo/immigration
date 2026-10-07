@@ -140,6 +140,14 @@ create trigger profiles_normalize_full_name
   before insert or update of full_name on public.profiles
   for each row execute function public.profiles_normalize_full_name();
 
+-- Names already stored follow the same rule. Measured in production on 2026-10-07 (rehearsed
+-- inside a rolled-back transaction): 8 of 28 — 3 with only trailing spaces, 3 with a word typed
+-- in capitals, 2 with lower-case words. Letter case and spacing only, as above.
+update public.profiles
+   set full_name = public.normalize_person_name(full_name)
+ where full_name is not null
+   and full_name <> public.normalize_person_name(full_name);
+
 -- Pure helpers: not part of the API surface (anon has no database access at all).
 revoke all on function public.person_name_upper_first(text) from public, anon, authenticated;
 revoke all on function public.person_name_title_word(text, boolean) from public, anon, authenticated;
