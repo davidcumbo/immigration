@@ -161,8 +161,12 @@ import {
 import { aiSearchAvailable, type AiSearchInstance } from './search/retrieval';
 import { drainSearchIndex, type SearchIndexerEnv } from './search/indexer';
 import { observeRequest } from './requestLog';
+import { ENGAGEMENT_ROUTE, handleShortsEngagementIngest, type EngagementEnv } from './events/api';
+import { consumeEngagementBatch } from './events/consumer';
+import { FOLD_CRON, foldEngagementCounters } from './events/fold';
+import { withRequestMetrics, type ApiMetricsEnv } from './platform/metrics';
 
-export interface Env {
+export interface Env extends EngagementEnv, ApiMetricsEnv {
   ASSETS: Fetcher;
   MEDIA: R2Bucket;
   /**
@@ -342,6 +346,7 @@ const POST_API_PATHS = new Set([
   "/api/auth/signin",
   "/api/auth/signup",
   "/api/auth/recover",
+  ENGAGEMENT_ROUTE,
 ]);
 
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
@@ -5936,6 +5941,16 @@ const handlers = {
       if (pathname.startsWith("/shorts-media/") && request.method === "GET") {
         return await serveShortsMedia(request, url, env, ctx);
       }
+      // Shorts engagement through the queue (worker/events/). 404 PIPELINE_OFF while the
+      // ENGAGEMENT_PIPELINE switch excludes the caller — the player then uses the direct RPC.
+      if (pathname === ENGAGEMENT_ROUTE && request.method === "POST") {
+        return await handleShortsEngagementIngest(request, env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          readBoundedJson: (req, maxBytes) => readBoundedJson(req, maxBytes),
+          json,
+        });
+      }
 
       // --- Story video ----------------------------------------------------------
       if (pathname === "/api/stories/upload/init" && request.method === "POST") {
@@ -6171,7 +6186,19 @@ const handlers = {
    * `drainSearchIndex` is bounded (INDEX_BATCH_SIZE documents per tick) and idempotent, so
    * a slow tick overlapping the next one converges rather than corrupts.
    */
-  async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+  async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+    // The counter fold has its own schedule (minutes 3, 8, 13 …), away from the database's own
+    // pg_cron minutes and from the search drain below — see worker/events/fold.ts.
+    if (event.cron === FOLD_CRON) {
+      ctx.waitUntil(
+        foldEngagementCounters(env).then((outcome) => {
+          if (outcome.ran || outcome.reason === "upstream") {
+            console.log(JSON.stringify({ msg: "engagement_fold", ...outcome }));
+          }
+        }),
+      );
+      return;
+    }
     ctx.waitUntil(
       drainSearchIndex(env as SearchIndexerEnv).then(
         (result) => {
@@ -6187,7 +6214,25 @@ const handlers = {
       ),
     );
   },
+
+  /**
+   * Queue consumer. One queue today: `himmih-engagement` (worker/events/consumer.ts), which
+   * applies Shorts engagement batches. A delivery from any other queue means a configuration
+   * mistake; it is retried with a delay rather than acknowledged, so after max_retries it lands
+   * in that queue's dead letter queue instead of vanishing.
+   */
+  async queue(batch: MessageBatch<unknown>, env: Env): Promise<void> {
+    if (batch.queue === ENGAGEMENT_QUEUE_NAME) {
+      await consumeEngagementBatch(batch, env);
+      return;
+    }
+    console.error(JSON.stringify({ msg: "queue_unknown", queue: batch.queue, size: batch.messages.length }));
+    batch.retryAll({ delaySeconds: 300 });
+  },
 };
+
+/** Must match the consumer entry in wrangler.worker.jsonc. */
+const ENGAGEMENT_QUEUE_NAME = "himmih-engagement";
 
 export default {
   ...handlers,
@@ -6198,6 +6243,8 @@ export default {
    * line may contain, and why it is never the URL.
    */
   fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    return observeRequest(request, () => handlers.fetch(request, env, ctx));
+    // Outside the request log, so the log keeps its narrow, gated contract: the metrics module
+    // (worker/platform/metrics.ts) writes one Analytics Engine data point per /api request.
+    return withRequestMetrics(env, request, () => observeRequest(request, () => handlers.fetch(request, env, ctx)));
   },
 };

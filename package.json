@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit && tsc --noEmit -p src/sw.tsconfig.json",
+    "lint:worker": "tsc --noEmit -p worker/tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "build:web": "npm run security:check && vite build && npm run build:sw",

@@ -13,6 +13,7 @@ import type { Json } from './database.types';
 import type { ShortsConfig, ShortsSurface } from './shortsConfig';
 import { DEFAULT_SHORTS_CONFIG, SHORTS_PLAYBACK } from './shortsConfig';
 import { CONTENT_TAGS_MESSAGES, contentTagsErrorFrom } from './paths/contentTags';
+import { busyRetryDelayMs, engagementPipelineState, sendToPipeline } from './engagementPipeline';
 
 export interface ShortFeedItem {
   id: string;
@@ -381,14 +382,49 @@ export function shortMediaUrl(
 }
 
 // --- Engagement -----------------------------------------------------------------------
+/**
+ * Sends one Short's batch. Through the Worker's queue when the server routes this account there
+ * (lib/engagementPipeline.ts decides from its answers), straight to the database otherwise.
+ *
+ * Fire-and-forget by design: losing a batch of telemetry must never interrupt playback or
+ * surface an error to someone who is just watching a video.
+ */
 export async function recordShortEngagement(
   shortId: string,
   events: ShortEngagementEvent[],
   surface: ShortsSurface
 ): Promise<void> {
   if (events.length === 0) return;
-  // Fire-and-forget by design: losing a batch of telemetry must never interrupt playback
-  // or surface an error to someone who is just watching a video.
+  if (engagementPipelineState() !== 'off') {
+    let token: string | undefined;
+    try {
+      token = (await supabase.auth.getSession()).data.session?.access_token;
+    } catch {
+      token = undefined;
+    }
+    if (token) {
+      const batch = { shortId, surface, events };
+      const id = crypto.randomUUID();
+      const transport = { fetch: (...args: Parameters<typeof fetch>) => fetch(...args), now: Date.now };
+      const outcome = await sendToPipeline(batch, token, id, transport);
+      if (outcome === 'accepted' || outcome === 'drop') return;
+      if (outcome === 'busy') {
+        // Once more, a few seconds later, with the same id; then the batch is let go. Never
+        // onto the direct RPC: a busy queue is the moment the database must be spared.
+        setTimeout(() => { void sendToPipeline(batch, token, id, transport); }, busyRetryDelayMs());
+        return;
+      }
+      // 'off': this account is not routed through the queue — the direct call below.
+    }
+  }
+  await recordShortEngagementDirect(shortId, events, surface);
+}
+
+async function recordShortEngagementDirect(
+  shortId: string,
+  events: ShortEngagementEvent[],
+  surface: ShortsSurface
+): Promise<void> {
   const { error } = await supabase.rpc('shorts_record_engagement', {
     p_short_id: shortId,
     // The RPC takes jsonb; the generated Json type has an index signature our interface
@@ -429,10 +465,22 @@ export function recordShortEngagementOnExit(
 ): void {
   if (events.length === 0) return;
   const token = typeof window === 'undefined' ? null : storedAccessToken();
+  // The page gets one request and no second chance, so the queue is used only once it has
+  // already accepted a batch in this tab; until then, exactly the request this always sent.
+  if (token && engagementPipelineState() === 'serving') {
+    void sendToPipeline(
+      { shortId, surface, events },
+      token,
+      crypto.randomUUID(),
+      { fetch: (...args: Parameters<typeof fetch>) => fetch(...args), now: Date.now },
+      { keepalive: true },
+    ).catch(() => undefined);
+    return;
+  }
   const url = import.meta.env.VITE_SUPABASE_URL;
   const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
   if (!token || !url || !key) {
-    void recordShortEngagement(shortId, events, surface);
+    void recordShortEngagementDirect(shortId, events, surface);
     return;
   }
   void fetch(`${url}/rest/v1/rpc/shorts_record_engagement`, {

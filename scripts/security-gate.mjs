@@ -471,6 +471,24 @@ requireText('worker/requestLog.ts', ['route: routeLabel(input.pathname)', 'KNOWN
     fail('worker/requestLog.ts: the only request header the log may read is cf-ray');
   }
 }
+// The request metrics (Analytics Engine) follow the same rule as the log: the bounded route
+// label only, never a query string, a header, a body, a credential or an address.
+requireText('worker/platform/metrics.ts', ['const route = routeLabel(pathname);']);
+{
+  const text = fs.readFileSync(path.join(ROOT, 'worker/platform/metrics.ts'), 'utf8');
+  if (/\.search\b|searchParams|\.href\b|headers\.get|\.text\(\)|\.json\(\)|\.formData\(\)|Authorization|CF-Connecting-IP/i.test(text)) {
+    fail('worker/platform/metrics.ts: request metrics must not read a query string, a header, a body, credentials or an IP address');
+  }
+}
+// Engagement telemetry in Analytics Engine never carries who watched: the data point builder
+// must not mention the account id field of the queued message.
+{
+  const text = fs.readFileSync(path.join(ROOT, 'worker/events/shortsEngagement.ts'), 'utf8');
+  const builder = text.slice(text.indexOf('export function engagementDataPoints'));
+  if (!builder || /\buid\b|user_?id|userId/.test(builder)) {
+    fail('worker/events/shortsEngagement.ts: engagementDataPoints must not write an account id to Analytics Engine');
+  }
+}
 
 if (failures.length) {
   console.error('Security gate failed:');

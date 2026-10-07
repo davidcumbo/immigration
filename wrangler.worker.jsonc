@@ -85,8 +85,12 @@
   // Drains the search-index outbox (search_documents.doc_version vs indexed_version) into
   // R2 for AI Search to pick up. A no-op until SEARCH_INDEX and the service-role secret
   // exist, so this is safe to deploy ahead of that configuration.
+  //
+  // The second schedule folds queued Shorts counter deltas into the Shorts' rows (worker/events/
+  // fold.ts) at minutes 3, 8, 13 … — away from the database's own pg_cron minutes (0/5, 2/7,
+  // 4/9). A no-op while ENGAGEMENT_PIPELINE is "off".
   "triggers": {
-    "crons": ["*/5 * * * *"]
+    "crons": ["*/5 * * * *", "3-59/5 * * * *"]
   },
 
   // Persistent, global fail-open fallback for reviewed cache-aside resources.
@@ -118,12 +122,54 @@
   // (source in worker-social/). handleChat publishes to the former after a chat response
   // streams; handleCommentCreate publishes to the latter after a comment/journey-comment
   // insert succeeds.
+  //
+  // himmih-engagement (architecture plan 2026-10-06, phase 3) is the one queue this Worker both
+  // produces to and consumes: POST /api/events/shorts enqueues a viewer's engagement batch, the
+  // consumer applies up to 100 of them per database call (worker/events/consumer.ts).
+  //   max_batch_size 100     one database call per 100 messages instead of 100 calls
+  //   max_batch_timeout 5    a quiet hour still flushes within seconds
+  //   max_concurrency 10     the most batches ever in flight against Postgres at once — the
+  //                          backpressure valve; the queue holds the rest (25 GB, 14 days)
+  //   max_retries 5          then the dead letter queue, never an endless loop
+  //   retry_delay 30         default; the consumer sets its own jittered delay per message
+  // BEFORE THE FIRST DEPLOY with this block: `npx wrangler queues create himmih-engagement`
+  // (the dead letter queue is created on first use). See docs/runbooks/engagement-pipeline.md.
   "queues": {
     "producers": [
       { "queue": "chatbot-historico", "binding": "CHATBOT_HISTORICO" },
-      { "queue": "moderacao", "binding": "MODERACAO" }
+      { "queue": "moderacao", "binding": "MODERACAO" },
+      { "queue": "himmih-engagement", "binding": "ENGAGEMENT_QUEUE" }
+    ],
+    "consumers": [
+      {
+        "queue": "himmih-engagement",
+        "max_batch_size": 100,
+        "max_batch_timeout": 5,
+        "max_retries": 5,
+        "max_concurrency": 10,
+        "retry_delay": 30,
+        "dead_letter_queue": "himmih-engagement-dlq"
+      }
     ]
   },
+
+  // Workers Analytics Engine — high-cardinality telemetry that must not live in Postgres.
+  //   himmih_engagement  one data point per Shorts event (no account id; worker/events/
+  //                      shortsEngagement.ts documents the columns)
+  //   himmih_api         one data point per /api request: route label, status, latency, colo
+  //                      (worker/platform/metrics.ts). Datasets are created on first write.
+  "analytics_engine_datasets": [
+    { "binding": "ENGAGEMENT_EVENTS", "dataset": "himmih_engagement" },
+    { "binding": "API_METRICS", "dataset": "himmih_api" }
+  ],
+
+  // Cloudflare's rate-limit binding: per location, settles asynchronously, free of storage
+  // writes — right for a coarse flood cap on telemetry, wrong for anything that spends money
+  // (those stay on the RATE_LIMITER Durable Object). 30 engagement batches a minute per account
+  // is ~15× what the player sends while someone swipes continuously.
+  "ratelimits": [
+    { "name": "ENGAGEMENT_RATE_LIMIT", "namespace_id": "7301", "simple": { "limit": 30, "period": 60 } }
+  ],
 
   // Non-secret vars. Secrets (GEMINI_API_KEY, SUPABASE_ANON_KEY, CLOUDFLARE_API_TOKEN) go via
   // `wrangler secret put`. AI_GATEWAY_ID is optional: create an AI Gateway in the Cloudflare
@@ -139,7 +185,15 @@
     // (ai_can_manage()), "on" to everyone. Promote one step at a time.
     // 2026-10-04: "on" on the owner's instruction — every signed-in account uses v2.
     // Rollback: set "off" and deploy; the journey chat falls back to /api/chat on the 404.
-    "AI_ASSISTANT_V2": "on"
+    "AI_ASSISTANT_V2": "on",
+    // Shorts engagement through the queue: "off" (today's direct RPC for everyone) | "on" |
+    // "drain" (route off, consumer + fold keep running until the backlog is empty — the
+    // rollback step). ENGAGEMENT_PIPELINE_PERCENT is the share of accounts routed while "on";
+    // raise it one step at a time (5 → 25 → 50 → 100), watching docs/runbooks/engagement-pipeline.md.
+    "ENGAGEMENT_PIPELINE": "off",
+    "ENGAGEMENT_PIPELINE_PERCENT": "5",
+    // Share of /api requests written to the himmih_api dataset (0–1). 1 while traffic is small.
+    "API_METRICS_SAMPLE_RATE": "1"
   },
 
   "observability": {
