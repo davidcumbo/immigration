@@ -189,3 +189,60 @@ describe('GET /api/feed/page — Redis behaviour', () => {
     expect(calls.filter((c) => c.url.includes('/rest/v1/')).length).toBeGreaterThan(0);
   });
 });
+
+/**
+ * The SQL function and the Worker's validator must agree on the payload's shape.
+ *
+ * Every test above stubs the RPC with all five lists, so they stayed green while production
+ * returned four: 20260914160500 rebuilt get_cached_feed_page from a body older than the one that
+ * added `help`, the validator required `help`, and from mid-September to 2026-10-06 every
+ * GET /api/feed/page failed (Worker logs, 72 h: 102 × 500, 0 × 200) and every Home open fell back
+ * to five direct database reads. These tests read the NEWEST migration that defines the function,
+ * and exercise the Worker with production's own broken shape.
+ */
+describe('GET /api/feed/page — the SQL and the Worker agree on the payload', () => {
+  function newestFeedPageMigration(): { file: string; sql: string } {
+    const dir = path.join(process.cwd(), 'supabase/migrations');
+    const files = fs.readdirSync(dir).filter((name) => name.endsWith('.sql')).sort();
+    let newest: { file: string; sql: string } | null = null;
+    for (const file of files) {
+      const sql = fs.readFileSync(path.join(dir, file), 'utf8');
+      if (/create\s+or\s+replace\s+function\s+public\.get_cached_feed_page\s*\(/i.test(sql)) newest = { file, sql };
+    }
+    if (!newest) throw new Error('no migration defines get_cached_feed_page');
+    return newest;
+  }
+
+  it('the newest definition returns every list the Worker reads, including help', () => {
+    const { file, sql } = newestFeedPageMigration();
+    const finalObject = sql.slice(sql.lastIndexOf('jsonb_build_object('));
+    for (const key of ['posts', 'turismo', 'journeys', 'events', 'help']) {
+      expect(finalObject, `${file} must build '${key}'`).toContain(`'${key}'`);
+    }
+  });
+
+  function stubWithoutHelp(payload: Record<string, unknown>) {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/auth/v1/user')) return Response.json({ id: USER_ID });
+      if (url.includes('/rest/v1/rpc/get_cached_feed_page')) return Response.json(payload);
+      return new Response('not found', { status: 404 });
+    }));
+  }
+
+  it('serves a page whose RPC answer has no help list — the shape production returned', async () => {
+    stubWithoutHelp({ posts: POSTS, turismo: [], journeys: JOURNEYS, events: EVENTS });
+    const response = await get(NO_CACHE_ENV, authed());
+    expect(response.status).toBe(200);
+    const body = await response.json() as Record<string, unknown>;
+    expect(body.help).toEqual([]);
+    expect(body.posts).toEqual(POSTS);
+  });
+
+  it('still refuses an answer that is missing one of the core lists', async () => {
+    stubWithoutHelp({ posts: POSTS, turismo: [], journeys: JOURNEYS });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const response = await get(NO_CACHE_ENV, authed());
+    expect(response.status).not.toBe(200);
+  });
+});
