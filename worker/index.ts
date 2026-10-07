@@ -167,8 +167,10 @@ import { FOLD_CRON, foldEngagementCounters } from './events/fold';
 import { withRequestMetrics, type ApiMetricsEnv } from './platform/metrics';
 import { HOME_PAGE_ROUTE, handleHomePage, type HomeApiEnv } from './feed/api';
 import { invalidateViewerVector, refreshFeedPools } from './feed/leaves';
+import { DB_EVENT_ROUTE, handleDbEvent, type DbEventsEnv } from './events/dbEvents';
+import { FEED_QUEUE_NAME, consumeFeedEventBatch } from './events/feedConsumer';
 
-export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv {
+export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsEnv {
   ASSETS: Fetcher;
   MEDIA: R2Bucket;
   /**
@@ -210,6 +212,11 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv {
   UPSTASH_REDIS_REST_TOKEN?: string;
   /** Kill switch: set to the string "false" to bypass Redis without a code deploy. */
   REDIS_CACHE_ENABLED?: string;
+  /**
+   * "on": the Home aggregator reads the viewer's Redis structures (following list, seen set —
+   * worker/cache/redisStructures.ts). Off until the new database's latency is measured.
+   */
+  FEED_FOLLOWING_LIST?: string;
   // Producer binding only — this Worker never consumes it. The immigration-chatbot Worker
   // (deployed separately, source under worker-chatbot/) is the sole consumer and persists
   // the job to Supabase. Optional: local `wrangler dev` has no queue backend by default.
@@ -351,6 +358,7 @@ const POST_API_PATHS = new Set([
   "/api/auth/signup",
   "/api/auth/recover",
   ENGAGEMENT_ROUTE,
+  DB_EVENT_ROUTE,
 ]);
 
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
@@ -900,6 +908,9 @@ const SHARED_READ_RPC_FUNCTIONS = new Set([
 // The AI assistant's per-user conversation store. Durable Object classes must be exported
 // from the Worker's main module; the implementation lives in worker/ai/assistant.ts.
 export { AiAssistant } from './ai/assistant';
+// The feed pool refresher: folds database change events into one pool rebuild per five
+// seconds (worker/feed/refresher.ts). One global instance.
+export { FeedPoolRefresher } from './feed/refresher';
 
 export class RateLimiter implements DurableObject {
   private sharedRpcActive = 0;
@@ -6056,6 +6067,12 @@ const handlers = {
           json,
         });
       }
+      // The database's own change events (worker/events/dbEvents.ts): no user session — the
+      // trigger's HMAC signature is verified before anything else. 404 while DB_EVENT_SECRET
+      // is not configured, so the route does not exist until the owner turns it on.
+      if (pathname === DB_EVENT_ROUTE && request.method === "POST") {
+        return await handleDbEvent(request, env, { readBoundedBody, json });
+      }
 
       // --- Story video ----------------------------------------------------------
       if (pathname === "/api/stories/upload/init" && request.method === "POST") {
@@ -6201,6 +6218,7 @@ const handlers = {
           getBearerToken,
           getUserId: (token) => getUserId(token, env),
           json,
+          waitUntil: (promise) => ctx.waitUntil(promise),
         });
       }
       if (pathname === "/api/feed/page" && request.method === "GET") {
@@ -6340,14 +6358,19 @@ const handlers = {
   },
 
   /**
-   * Queue consumer. One queue today: `himmih-engagement` (worker/events/consumer.ts), which
-   * applies Shorts engagement batches. A delivery from any other queue means a configuration
-   * mistake; it is retried with a delay rather than acknowledged, so after max_retries it lands
-   * in that queue's dead letter queue instead of vanishing.
+   * Queue consumer. Two queues: `himmih-engagement` (worker/events/consumer.ts) applies Shorts
+   * engagement batches; `himmih-feed-events` (worker/events/feedConsumer.ts) fans a newly
+   * published post out to its followers' lists. A delivery from any other queue means a
+   * configuration mistake; it is retried with a delay rather than acknowledged, so after
+   * max_retries it lands in that queue's dead letter queue instead of vanishing.
    */
   async queue(batch: MessageBatch<unknown>, env: Env): Promise<void> {
     if (batch.queue === ENGAGEMENT_QUEUE_NAME) {
       await consumeEngagementBatch(batch, env);
+      return;
+    }
+    if (batch.queue === FEED_QUEUE_NAME) {
+      await consumeFeedEventBatch(batch, env);
       return;
     }
     console.error(JSON.stringify({ msg: "queue_unknown", queue: batch.queue, size: batch.messages.length }));

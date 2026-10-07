@@ -489,6 +489,28 @@ requireText('worker/platform/metrics.ts', ['const route = routeLabel(pathname);'
     fail('worker/events/shortsEngagement.ts: engagementDataPoints must not write an account id to Analytics Engine');
   }
 }
+// The database → edge webhook authenticates by HMAC signature with a replay window, never by
+// origin, user agent or a user session; it does not exist until its secret is configured; and
+// the trigger that signs reads its secret from Vault — a migration must never carry one.
+requireText('worker/events/dbEvents.ts', [
+  'verifyDbEventSignature(secret, request.headers.get(\'X-Himmih-Signature\'), body, nowSeconds)',
+  'DB_EVENT_MAX_SKEW_SECONDS',
+  "if (!secret || secret.length < DB_EVENT_MIN_SECRET_LENGTH) return deps.json({ error: 'Not found.' }, 404);",
+]);
+requireText('supabase/migrations/20261007121000_feed_db_events.sql', [
+  "from vault.decrypted_secrets where name = 'feed_webhook_secret'",
+  'exception when others then',
+]);
+{
+  const text = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261007121000_feed_db_events.sql'), 'utf8');
+  if (/[0-9a-f]{48,}/i.test(text)) fail('supabase/migrations/20261007121000_feed_db_events.sql: a migration must not contain a secret');
+  if (!/^\s*revoke all on function public\.feed_notify_edge\(\) from public, anon, authenticated;/m.test(text)) {
+    fail('supabase/migrations/20261007121000_feed_db_events.sql: the trigger function must not be executable by clients');
+  }
+}
+// The route is exempt from bot defence by path (pg_net is not a browser) — only because the
+// signature check above is what authenticates it. Keep the two in step.
+requireText('worker/botDefense.ts', ['if (pathname === "/api/internal/db-event") return true;']);
 
 if (failures.length) {
   console.error('Security gate failed:');

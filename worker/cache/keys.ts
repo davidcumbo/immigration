@@ -181,6 +181,16 @@ export const cacheKeys = {
   feedViewer: (userId: string): string => key('feed', 'viewer', userId),
   feedSession: (userId: string, sessionId: string): string => key('feed', 'session', userId, sessionId),
 
+  /**
+   * Redis-only structures (worker/cache/redisStructures.ts) — the shapes KV cannot hold: the
+   * viewer's own "following" list (a sorted set of post ids, filled on write), the ids already
+   * shown to the viewer, and display counters by entity. The per-viewer keys carry the verified
+   * account id only (rule 2); `kind` is a compile-time constant the caller checks.
+   */
+  feedFollowing: (viewerId: string): string => key('feed', 'following', viewerId),
+  feedSeen: (viewerId: string): string => key('feed', 'seen', viewerId),
+  counter: (kind: string, id: string): string => key('counter', kind, id),
+
   /** Anti-stampede lock companion for any key. Never holds a value, only presence. */
   lock: (forKey: string): string => `${forKey}:lock`,
 } as const;

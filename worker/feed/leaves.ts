@@ -39,6 +39,9 @@ const COLO_TTL_SECONDS = 60;
 export const POOL_SIZES = Object.freeze({ posts: 400, stories: 100, shorts_viral: 60 });
 export const HYDRATE_BATCH_MAX = 50;
 
+export type FeedPool = 'posts' | 'stories' | 'shorts_viral';
+export const FEED_POOLS: readonly FeedPool[] = ['posts', 'stories', 'shorts_viral'];
+
 // ── Validators ──────────────────────────────────────────────────────────────────────────────
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -236,19 +239,24 @@ export async function invalidatePost(env: LeavesEnv, postId: string): Promise<vo
  * Rebuilds the shared pools from the database so that a request almost never has to. Runs
  * with the service role because there is no viewer here — and the four functions it calls are
  * viewer-independent public reads, which is what makes that safe. One call each per tick.
+ *
+ * `only` restricts a run to the named pools: the FeedPoolRefresher Durable Object
+ * (worker/feed/refresher.ts) rebuilds just the pool a database event touched, while the cron
+ * rebuilds everything, settings included.
  */
-export async function refreshFeedPools(env: LeavesEnv, doFetch: typeof fetch = fetch): Promise<{ refreshed: string[]; failed: string[] }> {
+export async function refreshFeedPools(env: LeavesEnv, doFetch: typeof fetch = fetch, only?: readonly FeedPool[]): Promise<{ refreshed: string[]; failed: string[] }> {
   const key = env.SUPABASE_SERVICE_ROLE_KEY;
   const refreshed: string[] = [];
   const failed: string[] = [];
   if (!key) return { refreshed, failed: ['no_service_role_key'] };
-  const specs: Array<{ name: string; key: string; ttl: number; fn: string; args: Record<string, unknown>; validate: (value: unknown) => boolean }> = [
-    { name: 'feed_ranker_settings', key: cacheKeys.feedRankerSettings(), ttl: TTL.FEED_RANKER_SETTINGS, fn: 'feed_ranker_settings', args: {}, validate: isRankerSettings },
-    { name: 'feed_pool_posts', key: cacheKeys.feedPool('posts'), ttl: TTL.FEED_POOL, fn: 'feed_pool_posts', args: { p_limit: POOL_SIZES.posts }, validate: isPostPool },
-    { name: 'feed_pool_stories', key: cacheKeys.feedPool('stories'), ttl: TTL.FEED_POOL, fn: 'feed_pool_stories', args: { p_limit: POOL_SIZES.stories }, validate: isStoryPool },
-    { name: 'feed_pool_shorts_viral', key: cacheKeys.feedPool('shorts_viral'), ttl: TTL.FEED_POOL, fn: 'feed_pool_shorts_viral', args: { p_limit: POOL_SIZES.shorts_viral }, validate: isShortPool },
+  const specs: Array<{ name: string; pool: FeedPool | null; key: string; ttl: number; fn: string; args: Record<string, unknown>; validate: (value: unknown) => boolean }> = [
+    { name: 'feed_ranker_settings', pool: null, key: cacheKeys.feedRankerSettings(), ttl: TTL.FEED_RANKER_SETTINGS, fn: 'feed_ranker_settings', args: {}, validate: isRankerSettings },
+    { name: 'feed_pool_posts', pool: 'posts', key: cacheKeys.feedPool('posts'), ttl: TTL.FEED_POOL, fn: 'feed_pool_posts', args: { p_limit: POOL_SIZES.posts }, validate: isPostPool },
+    { name: 'feed_pool_stories', pool: 'stories', key: cacheKeys.feedPool('stories'), ttl: TTL.FEED_POOL, fn: 'feed_pool_stories', args: { p_limit: POOL_SIZES.stories }, validate: isStoryPool },
+    { name: 'feed_pool_shorts_viral', pool: 'shorts_viral', key: cacheKeys.feedPool('shorts_viral'), ttl: TTL.FEED_POOL, fn: 'feed_pool_shorts_viral', args: { p_limit: POOL_SIZES.shorts_viral }, validate: isShortPool },
   ];
-  await Promise.all(specs.map(async (spec) => {
+  const chosen = only ? specs.filter((spec) => spec.pool !== null && only.includes(spec.pool)) : specs;
+  await Promise.all(chosen.map(async (spec) => {
     try {
       const response = await doFetch(`${env.SUPABASE_URL}/rest/v1/rpc/${spec.fn}`, {
         method: 'POST',

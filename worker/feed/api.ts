@@ -34,6 +34,8 @@ export interface HomeApiDeps {
   getBearerToken(request: Request): string | null;
   getUserId(token: string | null): Promise<string | null>;
   json(data: unknown, status?: number, extra?: Record<string, string>): Response;
+  /** ctx.waitUntil — work that may finish after the response (remembering what was shown). */
+  waitUntil?: (promise: Promise<unknown>) => void;
   assemble?: typeof assembleHomePage;
   now?: () => number;
 }
@@ -84,7 +86,7 @@ export async function handleHomePage(request: Request, env: HomeApiEnv & Aggrega
 
   let payload: HomePagePayload;
   try {
-    payload = await (deps.assemble ?? assembleHomePage)({ env, token, userId, cursor: cursorRaw || null, excludeShorts, now: deps.now });
+    payload = await (deps.assemble ?? assembleHomePage)({ env, token, userId, cursor: cursorRaw || null, excludeShorts, waitUntil: deps.waitUntil, now: deps.now });
   } catch (error) {
     if (error instanceof LeafUnavailable && error.reason === 'missing') {
       return deps.json({ error: 'Home aggregator is not enabled.', code: 'AGGREGATOR_OFF' }, 404);

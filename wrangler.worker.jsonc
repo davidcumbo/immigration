@@ -105,15 +105,21 @@
   // addressed as AI_ASSISTANT.jurisdiction("eu").idFromName(<verified user id>), so the data is
   // stored only in the EU and no request can reach another user's object. The jurisdiction is
   // part of the object id: changing it later would orphan every existing conversation.
+  //
+  // FEED_REFRESHER (worker/feed/refresher.ts) is one global object that folds the database's
+  // change events into at most one feed-pool rebuild per five seconds — the alternative,
+  // deleting the cached pool on every post, would send every colo to Postgres at once.
   "durable_objects": {
     "bindings": [
       { "name": "RATE_LIMITER", "class_name": "RateLimiter" },
-      { "name": "AI_ASSISTANT", "class_name": "AiAssistant" }
+      { "name": "AI_ASSISTANT", "class_name": "AiAssistant" },
+      { "name": "FEED_REFRESHER", "class_name": "FeedPoolRefresher" }
     ]
   },
   "migrations": [
     { "tag": "v1-rate-limiter", "new_sqlite_classes": ["RateLimiter"] },
-    { "tag": "v2-ai-assistant", "new_sqlite_classes": ["AiAssistant"] }
+    { "tag": "v2-ai-assistant", "new_sqlite_classes": ["AiAssistant"] },
+    { "tag": "v3-feed-refresher", "new_sqlite_classes": ["FeedPoolRefresher"] }
   ],
 
   // Producer only — this Worker never consumes either queue. Both queues and their
@@ -134,11 +140,19 @@
   //   retry_delay 30         default; the consumer sets its own jittered delay per message
   // BEFORE THE FIRST DEPLOY with this block: `npx wrangler queues create himmih-engagement`
   // (the dead letter queue is created on first use). See docs/runbooks/engagement-pipeline.md.
+  //
+  // himmih-feed-events (fan-out on write, worker/events/feedConsumer.ts): one message per post
+  // that just became visible, produced by the database-event route; the consumer writes the
+  // post into each follower's list (Redis). Smaller batches and lower concurrency than the
+  // engagement queue — one message can be ten pages of a thousand followers.
+  // BEFORE THE FIRST DEPLOY: `npx wrangler queues create himmih-feed-events`.
+  // See docs/runbooks/feed-db-events.md.
   "queues": {
     "producers": [
       { "queue": "chatbot-historico", "binding": "CHATBOT_HISTORICO" },
       { "queue": "moderacao", "binding": "MODERACAO" },
-      { "queue": "himmih-engagement", "binding": "ENGAGEMENT_QUEUE" }
+      { "queue": "himmih-engagement", "binding": "ENGAGEMENT_QUEUE" },
+      { "queue": "himmih-feed-events", "binding": "FEED_QUEUE" }
     ],
     "consumers": [
       {
@@ -149,6 +163,15 @@
         "max_concurrency": 10,
         "retry_delay": 30,
         "dead_letter_queue": "himmih-engagement-dlq"
+      },
+      {
+        "queue": "himmih-feed-events",
+        "max_batch_size": 20,
+        "max_batch_timeout": 5,
+        "max_retries": 5,
+        "max_concurrency": 5,
+        "retry_delay": 60,
+        "dead_letter_queue": "himmih-feed-events-dlq"
       }
     ]
   },
@@ -201,6 +224,14 @@
     // its functions are absent the route answers 404 and the Feed keeps today's path anyway.
     "HOME_AGGREGATOR": "off",
     "HOME_AGGREGATOR_PERCENT": "5",
+    // The aggregator's Redis structures (the viewer's following list and seen set,
+    // worker/cache/redisStructures.ts): "off" | "on". Needs the Upstash secrets
+    // (UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN) AND a measured round trip from the
+    // Worker before "on" — see docs/runbooks/feed-db-events.md. Fail-open either way.
+    "FEED_FOLLOWING_LIST": "off",
+    // The database → edge webhook (/api/internal/db-event, worker/events/dbEvents.ts) is
+    // configured by the secret DB_EVENT_SECRET (`wrangler secret put`), the same value the
+    // trigger reads from Vault (supabase/migrations/20261007121000). Absent = route is 404.
     // How an access token is confirmed against Supabase Auth (worker/index.ts getUserId):
     // "always" = today (per isolate, per minute), "shared" = one confirmation per token per
     // minute platform-wide (KV), "local" = the ES256 signature alone, except on routes that

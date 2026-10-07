@@ -19,8 +19,9 @@
  * KNOWN DIFFERENCES FROM THE SQL (documented, not hidden):
  *   - rec_feed_posts also unions the followed businesses' and followed users' posts from the
  *     WHOLE table (100 each). The pool is the newest N approved posts; a followed author whose
- *     latest post is older than the pool is not a candidate here. The pool is sized so this is
- *     rare, and the gap closes with the "following" leaf (fan-out on write, next step).
+ *     latest post is older than the pool is not a candidate here unless it arrives through the
+ *     `extra` candidates — the viewer's own "following" list, filled on write
+ *     (worker/events/fanout.ts) and read by the aggregator when FEED_FOLLOWING_LIST is on.
  *   - Exploration jitter uses a different hash (it is randomness either way).
  *   - already_seen reads the viewer's recent exposures (bounded) rather than every exposure.
  *
@@ -242,9 +243,10 @@ export interface RankContext {
 
 /**
  * Every pool post the viewer may see, best first. The caller pages the result; nothing here
- * depends on the page.
+ * depends on the page. `extra` are the viewer's own candidates (the following list): they join
+ * after the pool's newest-N cut, as the SQL's two follow-based UNION branches do.
  */
-export function rankPosts(pool: readonly PoolPost[], vector: ViewerVector, settings: RankerSettings, ctx: RankContext): RankedItem[] {
+export function rankPosts(pool: readonly PoolPost[], vector: ViewerVector, settings: RankerSettings, ctx: RankContext, extra: readonly PoolPost[] = []): RankedItem[] {
   const w = settings.weights?.home_feed ?? {};
   const lim = settings.limits ?? {};
   const halfLife = knob(w, 'freshness_half_life_hours', 30, 1, 100_000);
@@ -255,10 +257,12 @@ export function rankPosts(pool: readonly PoolPost[], vector: ViewerVector, setti
   const sets = viewerSets(vector);
 
   // The SQL takes the newest `candidate_pool` posts; the pool may hold more.
-  const candidates = [...pool].sort((a, b) => byDate(a.created_at, b.created_at)).slice(0, poolSize);
+  const newest = [...pool].sort((a, b) => byDate(a.created_at, b.created_at)).slice(0, poolSize);
+  const known = new Set(newest.map((post) => post.id));
+  const candidates = extra.length === 0 ? newest : [...newest, ...extra.filter((post) => !known.has(post.id))];
 
   if (!personalized) {
-    return candidates.map((post) => ({ id: post.id, score: 0, reason: 'recent' }));
+    return [...candidates].sort((a, b) => byDate(a.created_at, b.created_at)).map((post) => ({ id: post.id, score: 0, reason: 'recent' }));
   }
 
   const wInterest = knob(w, 'w_interest', 3.0, 0, 20);
