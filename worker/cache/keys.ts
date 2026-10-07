@@ -191,6 +191,13 @@ export const cacheKeys = {
   feedSeen: (viewerId: string): string => key('feed', 'seen', viewerId),
   counter: (kind: string, id: string): string => key('counter', kind, id),
 
+  /**
+   * The engagement consumer's health flag (worker/events/consumer.ts): present for two minutes
+   * after PostgREST refused the batch function for a configuration reason, read by the ingest
+   * route to answer PIPELINE_OFF meanwhile. Global; holds a status code and a time, nothing else.
+   */
+  engagementHealth: (): string => key('engagement', 'health'),
+
   /** Anti-stampede lock companion for any key. Never holds a value, only presence. */
   lock: (forKey: string): string => `${forKey}:lock`,
 } as const;

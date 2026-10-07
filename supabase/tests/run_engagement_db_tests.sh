@@ -24,6 +24,7 @@ PSQL=(psql -X -q -v ON_ERROR_STOP=1)
 MIGRATIONS=(
   20261007100000_engagement_pipeline.sql
   20261007100500_engagement_first_time_once.sql
+  20261007122000_engagement_pipeline_hardening.sql
 )
 
 "${PSQL[@]}" "$ADMIN_URL" -c "drop database if exists ${DB_NAME}" -c "create database ${DB_NAME}"

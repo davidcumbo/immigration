@@ -123,11 +123,16 @@ export function parseShortEngagementBody(body: unknown): ParsedEngagement {
   if (raw.items.length > ENGAGEMENT_LIMITS.maxItems) return { ok: false, error: `At most ${ENGAGEMENT_LIMITS.maxItems} items.` };
 
   const items: ShortEngagementItem[] = [];
+  const seenShorts = new Set<string>();
   let eventCount = 0;
   for (const candidate of raw.items) {
     if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return { ok: false, error: 'Each item must be an object.' };
     const item = candidate as Record<string, unknown>;
     if (!isUuid(item.shortId)) return { ok: false, error: 'shortId must be a UUID.' };
+    // One Short at most once per request: the budget is charged per Short, and a message that
+    // named the same Short eight times would be eight times the direct call's impressions.
+    if (seenShorts.has(item.shortId.toLowerCase())) return { ok: false, error: 'Duplicate shortId.' };
+    seenShorts.add(item.shortId.toLowerCase());
     if (!Array.isArray(item.events)) return { ok: false, error: 'events must be an array.' };
 
     const surface = typeof item.surface === 'string' && SURFACES.has(item.surface) ? (item.surface as ShortSurface) : 'for_you';

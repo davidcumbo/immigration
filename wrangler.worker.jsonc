@@ -129,23 +129,32 @@
   // streams; handleCommentCreate publishes to the latter after a comment/journey-comment
   // insert succeeds.
   //
-  // himmih-engagement (architecture plan 2026-10-06, phase 3) is the one queue this Worker both
+  // himmih-engagement (architecture plan 2026-10-06, phase 3) is a queue this Worker both
   // produces to and consumes: POST /api/events/shorts enqueues a viewer's engagement batch, the
-  // consumer applies up to 100 of them per database call (worker/events/consumer.ts).
-  //   max_batch_size 100     one database call per 100 messages instead of 100 calls
+  // consumer applies up to 25 of them per database call (worker/events/consumer.ts).
+  //   max_batch_size 25      one database call per 25 messages — sized so a call finishes well
+  //                          inside PostgREST's 8 s statement timeout (the function also stops
+  //                          starting messages after ~4 s and the rest are retried)
   //   max_batch_timeout 5    a quiet hour still flushes within seconds
   //   max_concurrency 10     the most batches ever in flight against Postgres at once — the
-  //                          backpressure valve; the queue holds the rest (25 GB, 14 days)
-  //   max_retries 5          then the dead letter queue, never an endless loop
+  //                          backpressure valve; the queue holds the rest (25 GB)
+  //   max_retries 20         with the consumer's jittered delays (15 s … 10 min) the queue itself
+  //                          absorbs roughly three hours of database outage before the dead
+  //                          letter queue — never an endless loop
   //   retry_delay 30         default; the consumer sets its own jittered delay per message
-  // BEFORE THE FIRST DEPLOY with this block: `npx wrangler queues create himmih-engagement`
-  // (the dead letter queue is created on first use). See docs/runbooks/engagement-pipeline.md.
+  // BEFORE THE FIRST DEPLOY with this block, create BOTH queues with a 7-day retention — the
+  // lifetime of the idempotency receipts, so a dead-letter replay can never be counted twice:
+  //   npx wrangler queues create himmih-engagement     --message-retention-period-secs 604800
+  //   npx wrangler queues create himmih-engagement-dlq --message-retention-period-secs 604800
+  // See docs/runbooks/engagement-pipeline.md.
   //
   // himmih-feed-events (fan-out on write, worker/events/feedConsumer.ts): one message per post
   // that just became visible, produced by the database-event route; the consumer writes the
   // post into each follower's list (Redis). Smaller batches and lower concurrency than the
   // engagement queue — one message can be ten pages of a thousand followers.
-  // BEFORE THE FIRST DEPLOY: `npx wrangler queues create himmih-feed-events`.
+  // BEFORE THE FIRST DEPLOY (same 7-day retention, same reason — ZADD is idempotent anyway):
+  //   npx wrangler queues create himmih-feed-events     --message-retention-period-secs 604800
+  //   npx wrangler queues create himmih-feed-events-dlq --message-retention-period-secs 604800
   // See docs/runbooks/feed-db-events.md.
   "queues": {
     "producers": [
@@ -157,9 +166,9 @@
     "consumers": [
       {
         "queue": "himmih-engagement",
-        "max_batch_size": 100,
+        "max_batch_size": 25,
         "max_batch_timeout": 5,
-        "max_retries": 5,
+        "max_retries": 20,
         "max_concurrency": 10,
         "retry_delay": 30,
         "dead_letter_queue": "himmih-engagement-dlq"
@@ -168,7 +177,7 @@
         "queue": "himmih-feed-events",
         "max_batch_size": 20,
         "max_batch_timeout": 5,
-        "max_retries": 5,
+        "max_retries": 20,
         "max_concurrency": 5,
         "retry_delay": 60,
         "dead_letter_queue": "himmih-feed-events-dlq"
@@ -188,10 +197,11 @@
 
   // Cloudflare's rate-limit binding: per location, settles asynchronously, free of storage
   // writes — right for a coarse flood cap on telemetry, wrong for anything that spends money
-  // (those stay on the RATE_LIMITER Durable Object). 30 engagement batches a minute per account
-  // is ~15× what the player sends while someone swipes continuously.
+  // (those stay on the RATE_LIMITER Durable Object). 12 engagement batches a minute per account
+  // matches the database's own 600/hour budget with some slack; the player sends ~2–10 while
+  // someone swipes continuously.
   "ratelimits": [
-    { "name": "ENGAGEMENT_RATE_LIMIT", "namespace_id": "7301", "simple": { "limit": 30, "period": 60 } },
+    { "name": "ENGAGEMENT_RATE_LIMIT", "namespace_id": "7301", "simple": { "limit": 12, "period": 60 } },
     // The Home aggregator: a page every second for a minute is already far beyond a reader.
     { "name": "HOME_RATE_LIMIT", "namespace_id": "7302", "simple": { "limit": 60, "period": 60 } }
   ],
@@ -212,9 +222,11 @@
     // Rollback: set "off" and deploy; the journey chat falls back to /api/chat on the 404.
     "AI_ASSISTANT_V2": "on",
     // Shorts engagement through the queue: "off" (today's direct RPC for everyone) | "on" |
-    // "drain" (route off, consumer + fold keep running until the backlog is empty — the
+    // "drain" (route off, consumer + maintenance keep running until the backlog is empty — the
     // rollback step). ENGAGEMENT_PIPELINE_PERCENT is the share of accounts routed while "on";
     // raise it one step at a time (5 → 25 → 50 → 100), watching docs/runbooks/engagement-pipeline.md.
+    // A blank or mistyped percent means 0 (off), never everyone. The route also needs the
+    // SUPABASE_SERVICE_ROLE_KEY secret (the consumer's credential) to answer anything but 404.
     "ENGAGEMENT_PIPELINE": "off",
     "ENGAGEMENT_PIPELINE_PERCENT": "5",
     // Share of /api requests written to the himmih_api dataset (0–1). 1 while traffic is small.

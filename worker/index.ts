@@ -6319,14 +6319,13 @@ const handlers = {
    * a slow tick overlapping the next one converges rather than corrupts.
    */
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
-    // The counter fold has its own schedule (minutes 3, 8, 13 …), away from the database's own
-    // pg_cron minutes and from the search drain below — see worker/events/fold.ts.
+    // The engagement maintenance (fold → rescore → prune, in bounded loops) has its own schedule
+    // (minutes 3, 8, 13 …), away from the database's own pg_cron minutes and from the search
+    // drain below — see worker/events/fold.ts. One payload-free line per tick, always.
     if (event.cron === FOLD_CRON) {
       ctx.waitUntil(
         foldEngagementCounters(env).then((outcome) => {
-          if (outcome.ran || outcome.reason === "upstream") {
-            console.log(JSON.stringify({ msg: "engagement_fold", ...outcome }));
-          }
+          console.log(JSON.stringify({ msg: "engagement_maintenance", ...outcome }));
         }),
       );
       return;

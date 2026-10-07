@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ENGAGEMENT_LIMITS,
   buildEngagementMessage,
@@ -7,10 +7,28 @@ import {
   parseShortEngagementBody,
   type EngagementMessageV1,
 } from './shortsEngagement';
-import { engagementPipelineServes, handleShortsEngagementIngest, parseEngagementMode, type EngagementDeps } from './api';
-import { INGEST_RPC, consumeEngagementBatch, retryDelaySeconds } from './consumer';
-import { FOLD_BATCH_ROWS, FOLD_RPC, foldEngagementCounters } from './fold';
+import { HEALTH_RECHECK_MS, engagementPipelineServes, handleShortsEngagementIngest, parseEngagementMode, resetEngagementHealthMemo, type EngagementDeps } from './api';
+import { INGEST_CHUNK_SIZE, INGEST_RPC, consumeEngagementBatch, isEngagementHealthFlag, retryDelaySeconds } from './consumer';
+import { FOLD_BATCH_ROWS, FOLD_RPC, PRUNE_BATCH_ROWS, PRUNE_RPC, RESCORE_BATCH, RESCORE_RPC, foldEngagementCounters } from './fold';
 import { rolloutBucket } from '../platform/rollout';
+import { cacheKeys } from '../cache/keys';
+
+/** An in-memory KV namespace holding cache.ts envelopes; `withPlaybackFact` seeds a playable Short. */
+function fakeKv() {
+  const store = new Map<string, string>();
+  const kv = {
+    store,
+    get: vi.fn(async (key: string) => { const raw = store.get(key); return raw ? JSON.parse(raw) : null; }),
+    put: vi.fn(async (key: string, value: string) => { store.set(key, value); }),
+    delete: vi.fn(async (key: string) => { store.delete(key); }),
+    withPlaybackFact(shortId: string) {
+      store.set(cacheKeys.shortPlayback(shortId), JSON.stringify({ value: { playable: true, author: OTHER_USER }, expiresAt: Date.now() + 600_000 }));
+      return kv;
+    },
+    stored(key: string): unknown { const raw = store.get(key); return raw ? JSON.parse(raw).value : null; },
+  };
+  return kv;
+}
 
 const SHORT = '0b9c7f4e-1d2a-4c3b-9e8f-7a6b5c4d3e2f';
 const SHORT_2 = '1c8d6e5f-2e3b-4d4c-8f9a-6b7c8d9e0f1a';
@@ -65,9 +83,10 @@ describe('parseShortEngagementBody', () => {
   });
 
   it('bounds a request to 8 Shorts, which keeps it under Analytics Engine’s 250 points', () => {
-    const items = Array.from({ length: ENGAGEMENT_LIMITS.maxItems + 1 }, () => ({ shortId: SHORT, events: [{ type: 'impression' }] }));
+    const shortId = (i: number) => `${String(i + 1).padStart(8, '0')}-0000-4000-8000-000000000000`; // distinct: a repeat is refused on its own
+    const items = Array.from({ length: ENGAGEMENT_LIMITS.maxItems + 1 }, (_u, i) => ({ shortId: shortId(i), events: [{ type: 'impression' }] }));
     expect(parseShortEngagementBody(body(items)).ok).toBe(false);
-    const full = Array.from({ length: ENGAGEMENT_LIMITS.maxItems }, () => ({ shortId: SHORT, events: Array.from({ length: 25 }, () => ({ type: 'impression' })) }));
+    const full = Array.from({ length: ENGAGEMENT_LIMITS.maxItems }, (_u, i) => ({ shortId: shortId(i), events: Array.from({ length: 25 }, () => ({ type: 'impression' })) }));
     const parsed = parseShortEngagementBody(body(full));
     expect(parsed.ok && parsed.eventCount).toBe(ENGAGEMENT_LIMITS.maxEventsPerRequest);
     expect(ENGAGEMENT_LIMITS.maxEventsPerRequest).toBeLessThan(250);
@@ -144,38 +163,62 @@ function post(body: unknown, token: string | null = 'jwt') {
 function onEnv(overrides: Record<string, unknown> = {}) {
   const sent: unknown[] = [];
   const points: unknown[] = [];
+  const kv = fakeKv().withPlaybackFact(SHORT);
   const env = {
     ENGAGEMENT_PIPELINE: 'on',
     ENGAGEMENT_PIPELINE_PERCENT: '100',
+    SUPABASE_SERVICE_ROLE_KEY: 'service-key',
+    CACHE_KV: kv,
     ENGAGEMENT_QUEUE: { send: vi.fn(async (body: unknown) => { sent.push(body); }) },
     ENGAGEMENT_EVENTS: { writeDataPoint: (point: unknown) => { points.push(point); } },
     ENGAGEMENT_RATE_LIMIT: { limit: vi.fn(async () => ({ success: true })) },
     ...overrides,
   };
-  return { env: env as any, sent, points };
+  return { env: env as any, sent, points, kv };
 }
 
 const FLUSH = { id: CLIENT_ID, items: [{ shortId: SHORT, surface: 'for_you', events: [{ type: 'impression' }, { type: 'view', watch_ms: 3000 }] }] };
 
 describe('POST /api/events/shorts', () => {
+  beforeEach(() => resetEngagementHealthMemo());
+
   it('refuses a caller with no valid session', async () => {
     const { env } = onEnv();
     expect((await handleShortsEngagementIngest(post(FLUSH, null), env, deps())).status).toBe(401);
     expect((await handleShortsEngagementIngest(post(FLUSH), env, deps(null))).status).toBe(401);
   });
 
-  it('answers 404 PIPELINE_OFF while the switch is off, draining, unset, or the queue is unbound', async () => {
+  it('answers 404 PIPELINE_OFF while the switch is off, draining, unset, the queue is unbound, the consumer has no key, or the percent is blank', async () => {
     for (const env of [
       onEnv({ ENGAGEMENT_PIPELINE: 'off' }).env,
       onEnv({ ENGAGEMENT_PIPELINE: 'drain' }).env,
       onEnv({ ENGAGEMENT_PIPELINE: undefined }).env,
       onEnv({ ENGAGEMENT_PIPELINE: 'ON-ish' }).env,
       onEnv({ ENGAGEMENT_QUEUE: undefined }).env,
+      // A 202 promises the consumer can apply the message: without its credential it cannot.
+      onEnv({ SUPABASE_SERVICE_ROLE_KEY: undefined }).env,
+      // A blank or mistyped share switches the feature OFF, never on for everyone.
+      onEnv({ ENGAGEMENT_PIPELINE_PERCENT: '' }).env,
+      onEnv({ ENGAGEMENT_PIPELINE_PERCENT: undefined }).env,
+      onEnv({ ENGAGEMENT_PIPELINE_PERCENT: 'all' }).env,
     ]) {
       const response = await handleShortsEngagementIngest(post(FLUSH), env, deps());
       expect(response.status).toBe(404);
       expect(await response.json()).toMatchObject({ code: 'PIPELINE_OFF' });
     }
+  });
+
+  it('answers 404 PIPELINE_OFF while the consumer reports it cannot apply messages (flag in KV), re-reading the flag once a minute', async () => {
+    const { env, kv, sent } = onEnv();
+    kv.store.set(cacheKeys.engagementHealth(), JSON.stringify({ value: { unhealthy: true, status: 404, at: Date.now() }, expiresAt: Date.now() + 120_000 }));
+    expect((await handleShortsEngagementIngest(post(FLUSH), env, deps())).status).toBe(404);
+    expect(sent).toHaveLength(0);
+    // The flag is gone, but this isolate remembers it for a minute…
+    kv.store.delete(cacheKeys.engagementHealth());
+    expect((await handleShortsEngagementIngest(post(FLUSH), env, deps())).status).toBe(404);
+    // …and serves again once that minute has passed.
+    const later = { ...deps(), now: () => new Date(Date.now() + HEALTH_RECHECK_MS + 1) };
+    expect((await handleShortsEngagementIngest(post(FLUSH), env, later)).status).toBe(202);
   });
 
   it('routes only the accounts inside the rollout share', async () => {
@@ -195,6 +238,31 @@ describe('POST /api/events/shorts', () => {
     expect(sent).toHaveLength(1);
     expect(isEngagementMessageV1(sent[0])).toBe(true);
     expect(points).toHaveLength(2);
+  });
+
+  it('writes telemetry only for Shorts the viewer could play (their facts are cached), and only after the queue accepted', async () => {
+    // SHORT_2 has no cached playback fact: a made-up id leaves no point. The message still carries it
+    // (the database decides visibility there).
+    const { env, sent, points } = onEnv();
+    const two = { id: CLIENT_ID, items: [FLUSH.items[0], { shortId: SHORT_2, surface: 'for_you', events: [{ type: 'completed' }] }] };
+    expect((await handleShortsEngagementIngest(post(two), env, deps())).status).toBe(202);
+    expect((sent[0] as EngagementMessageV1).items).toHaveLength(2);
+    expect(points).toHaveLength(2);
+    expect(JSON.stringify(points)).not.toContain(SHORT_2);
+
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const refused = onEnv({ ENGAGEMENT_QUEUE: { send: async () => { throw new Error('Too Many Requests'); } } });
+    expect((await handleShortsEngagementIngest(post(FLUSH), refused.env, deps())).status).toBe(503);
+    expect(refused.points).toHaveLength(0); // a retried batch is never written twice
+  });
+
+  it('refuses a request naming the same Short twice (one budget hit per Short)', async () => {
+    const { env, sent } = onEnv();
+    const twice = { id: CLIENT_ID, items: [FLUSH.items[0], { ...FLUSH.items[0], shortId: SHORT.toUpperCase() }] };
+    const response = await handleShortsEngagementIngest(post(twice), env, deps());
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: 'Duplicate shortId.' });
+    expect(sent).toHaveLength(0);
   });
 
   it('takes the account id from the token, never from the body', async () => {
@@ -278,7 +346,49 @@ describe('consumeEngagementBatch', () => {
     expect(summary.poison).toBe(1);
   });
 
-  it('sends the whole delivery in ONE call, as service_role, and acks each applied/duplicate/rate-limited/skipped message', async () => {
+  it('splits a delivery into chunks of 25 database calls, acknowledging per chunk, and retries what a chunk left unanswered', async () => {
+    quiet();
+    const ids = Array.from({ length: 60 }, (_u, i) => `${String(i + 1).padStart(8, '0')}-0000-4000-8000-000000000000`);
+    const messages = ids.map((id) => message(validBody(id)));
+    const doFetch = vi.fn(async (_url: string, init: RequestInit) => {
+      const batch = JSON.parse(String(init.body)).p_batch as EngagementMessageV1[];
+      // The function ran out of time budget: the last message of every chunk gets no answer.
+      return Response.json({ results: batch.slice(0, -1).map((m) => ({ id: m.id, status: 'applied' })), processed: batch.length - 1, total: batch.length });
+    });
+    const summary = await consumeEngagementBatch(batchOf(...messages), env, { fetch: doFetch as any, random: () => 0.5 });
+    expect(doFetch).toHaveBeenCalledTimes(3);
+    expect(JSON.parse(String((doFetch.mock.calls[0] as unknown as [string, RequestInit])[1].body)).p_batch).toHaveLength(INGEST_CHUNK_SIZE);
+    expect(JSON.parse(String((doFetch.mock.calls[2] as unknown as [string, RequestInit])[1].body)).p_batch).toHaveLength(10);
+    expect(summary).toMatchObject({ received: 60, chunks: 3, acked: 57, retried: 3, unanswered: 3, upstreamFailures: 0 });
+    for (const index of [24, 49, 59]) {
+      expect(messages[index].ack).not.toHaveBeenCalled();
+      expect(messages[index].retry).toHaveBeenCalledWith({ delaySeconds: expect.any(Number) });
+    }
+  });
+
+  it('tallies the SQLSTATEs the function reports and flags a configuration failure (401/404) in KV for the route', async () => {
+    quiet();
+    const kv = fakeKv();
+    const a = message(validBody('11111111-1111-4111-8111-111111111111'));
+    const b = message(validBody('22222222-2222-4222-8222-222222222222'));
+    const doFetch = vi.fn(async () => Response.json({ results: [
+      { id: '11111111-1111-4111-8111-111111111111', status: 'skipped', sqlstate: '22P02' },
+      { id: '22222222-2222-4222-8222-222222222222', status: 'applied', bridge_sqlstate: '40P01' },
+    ] }));
+    const summary = await consumeEngagementBatch(batchOf(a, b), { ...env, CACHE_KV: kv as any }, { fetch: doFetch as any });
+    expect(summary.sqlstates).toEqual({ '22P02': 1 });
+    expect(summary.bridgeFailures).toBe(1);
+    expect(kv.store.has(cacheKeys.engagementHealth())).toBe(false);
+
+    const missing = vi.fn(async () => Response.json({ code: 'PGRST202', message: 'Could not find the function' }, { status: 404 }));
+    const c = message(validBody('33333333-3333-4333-8333-333333333333'));
+    const unhealthy = await consumeEngagementBatch(batchOf(c), { ...env, CACHE_KV: kv as any }, { fetch: missing as any });
+    expect(unhealthy).toMatchObject({ upstreamFailures: 1, upstreamStatus: 404, upstreamCode: 'PGRST202', retried: 1 });
+    expect(isEngagementHealthFlag(kv.stored(cacheKeys.engagementHealth()))).toBe(true);
+    expect(c.retry).toHaveBeenCalled();
+  });
+
+  it('sends a small delivery in ONE call, as service_role, and acks each applied/duplicate/rate-limited/skipped message', async () => {
     quiet();
     const ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333', '44444444-4444-4444-8444-444444444444'];
     const messages = ids.map((id) => message(validBody(id)));
@@ -335,25 +445,67 @@ describe('consumeEngagementBatch', () => {
 // ════════════════════════════════════════════════════════════════════════════════════════
 // The fold
 // ════════════════════════════════════════════════════════════════════════════════════════
-describe('foldEngagementCounters', () => {
-  it('does nothing while the pipeline is off', async () => {
-    const doFetch = vi.fn();
-    expect(await foldEngagementCounters({ SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'k', ENGAGEMENT_PIPELINE: 'off' }, doFetch as any)).toEqual({ ran: false, reason: 'off' });
-    expect(doFetch).not.toHaveBeenCalled();
-  });
+describe('foldEngagementCounters (the maintenance tick)', () => {
+  const env = { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'k', ENGAGEMENT_PIPELINE: 'drain' };
 
-  it('keeps folding while draining, so nothing accepted before a rollback is lost', async () => {
-    const doFetch = vi.fn(async () => Response.json({ rows: 3 }));
-    const outcome = await foldEngagementCounters({ SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'k', ENGAGEMENT_PIPELINE: 'drain' }, doFetch as any);
-    expect(outcome).toMatchObject({ ran: true, result: { rows: 3 } });
+  /** A database whose fold has a backlog of two pages, two Shorts to rescore and a few receipts to prune. */
+  function database() {
+    const calls: string[] = [];
+    let folds = 0;
+    const doFetch = vi.fn(async (url: string, init: RequestInit) => {
+      const fn = url.split('/rpc/')[1];
+      calls.push(`${fn}:${JSON.stringify(JSON.parse(String(init.body)))}`);
+      if (fn === FOLD_RPC) {
+        folds += 1;
+        return Response.json(folds === 1
+          ? { rows: FOLD_BATCH_ROWS, shorts: 10, rescore_queued: 2, remaining_at_least: 1000 }
+          : { rows: 1000, shorts: 4, rescore_queued: 0, remaining_at_least: 0 });
+      }
+      if (fn === RESCORE_RPC) return Response.json({ rescored: 2, remaining_at_least: 0 });
+      if (fn === PRUNE_RPC) return Response.json({ receipts_pruned: 5, rate_limit_windows_pruned: 1, receipts_remaining_at_least: 0 });
+      return new Response('unknown', { status: 404 });
+    });
+    return { calls, doFetch };
+  }
+
+  it('folds until nothing is pending, then rescores what the folds queued, then prunes — small bounded calls in order', async () => {
+    const { calls, doFetch } = database();
+    const outcome = await foldEngagementCounters(env, doFetch as any);
+    expect(calls).toEqual([
+      `${FOLD_RPC}:{"p_limit":${FOLD_BATCH_ROWS}}`,
+      `${FOLD_RPC}:{"p_limit":${FOLD_BATCH_ROWS}}`,
+      `${RESCORE_RPC}:{"p_limit":${RESCORE_BATCH}}`,
+      `${PRUNE_RPC}:{"p_limit":${PRUNE_BATCH_ROWS}}`,
+    ]);
+    expect(outcome).toMatchObject({
+      ran: true, mode: 'drain', folds: 2, rows: FOLD_BATCH_ROWS + 1000, shorts: 14, rescoreQueued: 2, rescored: 2,
+      receiptsPruned: 5, windowsPruned: 1, backlogRemaining: 0, offWithBacklog: false,
+    });
     const [url, init] = doFetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(`https://db.test/rest/v1/rpc/${FOLD_RPC}`);
-    expect(JSON.parse(String(init.body))).toEqual({ p_limit: FOLD_BATCH_ROWS });
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer k');
+  });
+
+  it('runs in every mode — "off" included — and says so when a backlog was still arriving', async () => {
+    const { doFetch } = database();
+    const outcome = await foldEngagementCounters({ ...env, ENGAGEMENT_PIPELINE: 'off' }, doFetch as any);
+    expect(outcome).toMatchObject({ ran: true, mode: 'off', rows: FOLD_BATCH_ROWS + 1000, offWithBacklog: true });
+  });
+
+  it('stops at the wall-time budget and leaves the rest to the next tick', async () => {
+    let t = 0;
+    const doFetch = vi.fn(async () => { t += 20_000; return Response.json({ rows: FOLD_BATCH_ROWS, shorts: 1, rescore_queued: 0, remaining_at_least: 5000 }); });
+    const outcome = await foldEngagementCounters(env, doFetch as any, { now: () => t });
+    // 45 s budget, 20 s per call: the third fold is not started, nor the rescore and prune loops.
+    expect(doFetch).toHaveBeenCalledTimes(3);
+    expect(outcome).toMatchObject({ folds: 3, backlogRemaining: 5000 });
   });
 
   it('reports, never throws, when the database is unavailable or the key is missing', async () => {
-    expect(await foldEngagementCounters({ SUPABASE_URL: 'https://db.test', ENGAGEMENT_PIPELINE: 'on' })).toEqual({ ran: false, reason: 'no_service_role_key' });
+    expect(await foldEngagementCounters({ SUPABASE_URL: 'https://db.test', ENGAGEMENT_PIPELINE: 'on' })).toMatchObject({ ran: false, reason: 'no_service_role_key' });
     const failing = vi.fn(async () => { throw new Error('network'); });
-    expect(await foldEngagementCounters({ SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'k', ENGAGEMENT_PIPELINE: 'on' }, failing as any)).toEqual({ ran: false, reason: 'upstream' });
+    expect(await foldEngagementCounters(env, failing as any)).toMatchObject({ ran: false, reason: 'upstream' });
+    const timeout = vi.fn(async () => new Response('canceling statement due to statement timeout', { status: 500 }));
+    expect(await foldEngagementCounters(env, timeout as any)).toMatchObject({ ran: false, reason: 'upstream', status: 500 });
   });
 });

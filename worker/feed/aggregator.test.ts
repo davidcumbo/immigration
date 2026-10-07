@@ -1,5 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { assembleHomePage, HOME_PAGE_SIZE, HOME_SESSION_MAX_IDS } from './aggregator';
+
+/** The viewer's Redis structures, controllable per test; off (never called) unless FEED_FOLLOWING_LIST is "on". */
+const redis = {
+  following: [] as string[],
+  seen: new Set<string>(),
+  followingList: vi.fn(async () => redis.following),
+  seenAmong: vi.fn(async (_env: unknown, _viewer: string, ids: readonly string[]) => new Set(ids.filter((id) => redis.seen.has(id)))),
+  markSeen: vi.fn(async () => true),
+};
+vi.mock('../cache/redisStructures', () => ({
+  followingList: (...args: unknown[]) => redis.followingList(...(args as [])),
+  seenAmong: (...args: [unknown, string, readonly string[]]) => redis.seenAmong(...args),
+  markSeen: (...args: unknown[]) => redis.markSeen(...(args as [])),
+}));
+
+import { assembleHomePage, FOLLOWING_MERGE_MAX, HOME_PAGE_SIZE, HOME_SESSION_MAX_IDS } from './aggregator';
 import { handleHomePage, homeAggregatorServes } from './api';
 import { LeafUnavailable, invalidateViewerVector, refreshFeedPools } from './leaves';
 import { encodeCursor } from './ranker';
@@ -79,8 +94,93 @@ function makeEnv(kv = fakeKv()) {
   } as any;
 }
 
-beforeEach(() => { vi.spyOn(console, 'log').mockImplementation(() => {}); });
+beforeEach(() => {
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  redis.following = []; redis.seen = new Set();
+  redis.followingList.mockClear(); redis.seenAmong.mockClear(); redis.markSeen.mockClear();
+});
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe('the viewer’s own structures (FEED_FOLLOWING_LIST)', () => {
+  const FOLLOWED_AUTHOR = uuid(7777);
+  const OLD_FOLLOWED_POST = uuid(8001); // not in the pool: older than its newest 45
+  // No topic interests, so the social weight is what decides: a followed author's post out-ranks the pool.
+  const vectorFollowing = { ...VECTOR, topic: {}, followedUsers: [FOLLOWED_AUTHOR] };
+
+  it('off by default: Redis is never consulted', async () => {
+    const { fetchMock } = fakeSupabase({ feed_viewer_vector: () => vectorFollowing });
+    vi.stubGlobal('fetch', fetchMock);
+    redis.following = [OLD_FOLLOWED_POST];
+    const payload = await assembleHomePage({ env: makeEnv(), token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW });
+    expect(redis.followingList).not.toHaveBeenCalled();
+    expect(redis.seenAmong).not.toHaveBeenCalled();
+    expect(redis.markSeen).not.toHaveBeenCalled();
+    expect(payload.page.posts.map((c) => c.id)).not.toContain(OLD_FOLLOWED_POST);
+  });
+
+  it('on: a followed author’s post the pool aged out joins the candidates (hydrated by id) and ranks as "followed"', async () => {
+    const hydrated: string[][] = [];
+    const { calls, fetchMock } = fakeSupabase({
+      feed_viewer_vector: () => vectorFollowing,
+      feed_hydrate_posts: (body) => { hydrated.push(body.p_ids); return body.p_ids.map((id: string) => ({ id, created_at: hoursAgo(id === OLD_FOLLOWED_POST ? 200 : 1), author_id: id === OLD_FOLLOWED_POST ? FOLLOWED_AUTHOR : uuid(1), likes_count: 3, comments_count: 0, reposts_count: 0 })); },
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    redis.following = [OLD_FOLLOWED_POST, uuid(1)]; // uuid(1) is already in the pool: not hydrated twice
+    const env = { ...makeEnv(), FEED_FOLLOWING_LIST: 'on' };
+    const payload = await assembleHomePage({ env, token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(42) });
+    expect(redis.followingList).toHaveBeenCalledWith(env, USER, FOLLOWING_MERGE_MAX);
+    expect(hydrated[0]).toEqual([OLD_FOLLOWED_POST]); // only what the pool lacks, before ranking
+    expect(payload.page.posts[0].id).toBe(OLD_FOLLOWED_POST);
+    expect(payload.reasons[OLD_FOLLOWED_POST]).toBe('social'); // rec_reason's code for a followed author
+    expect(calls.filter((c) => c === 'feed_hydrate_posts')).toHaveLength(2); // the merge, then the page
+  });
+
+  it('on: what this viewer was already shown is demoted like a database exposure, and the page is remembered after the response', async () => {
+    const { fetchMock } = fakeSupabase();
+    vi.stubGlobal('fetch', fetchMock);
+    const env = { ...makeEnv(), FEED_FOLLOWING_LIST: 'on' };
+    const first = await assembleHomePage({ env, token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(42) });
+    const top = first.page.posts[0].id;
+    const after: Promise<unknown>[] = [];
+    // Mark the top post as seen and rank again in a fresh session (another viewer-visible refresh).
+    redis.seen = new Set([top]);
+    const second = await assembleHomePage({ env: { ...env, CACHE_KV: makeEnv().CACHE_KV }, token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(43), waitUntil: (p) => { after.push(p); } });
+    expect(second.page.posts[0].id).not.toBe(top);
+    // Demoted: later on the first page, or off it altogether.
+    const position = second.page.posts.map((c) => c.id).indexOf(top);
+    expect(position === -1 || position > 0).toBe(true);
+    expect(after).toHaveLength(1);
+    await Promise.all(after);
+    expect(redis.markSeen).toHaveBeenCalledWith(expect.anything(), USER, second.page.posts.map((c) => c.id));
+  });
+
+  it('on, but Redis empty or down: the page is exactly the page without it', async () => {
+    const { fetchMock } = fakeSupabase();
+    vi.stubGlobal('fetch', fetchMock);
+    const off = await assembleHomePage({ env: makeEnv(), token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(42) });
+    const on = await assembleHomePage({ env: { ...makeEnv(), FEED_FOLLOWING_LIST: 'on' }, token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(42) });
+    expect(on.page.posts.map((c) => c.id)).toEqual(off.page.posts.map((c) => c.id));
+  });
+});
+
+describe('live counters', () => {
+  it('lays feed_page_overlay’s counters over the cached card; without the function the card’s own numbers stay', async () => {
+    const { calls, fetchMock } = fakeSupabase({
+      feed_page_overlay: (body) => ({ stamped: [], reposted: [], saved: [], blocked: [], counts: body.p_post_ids.map((id: string) => ({ id, likes_count: 123, comments_count: 4, reposts_count: 5 })) }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const payload = await assembleHomePage({ env: makeEnv(), token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(42) });
+    expect(payload.page.posts.every((card) => card.likes_count === 123 && card.comments_count === 4 && card.reposts_count === 5)).toBe(true);
+    expect(calls.filter((c) => c === 'feed_page_overlay')).toHaveLength(1);
+    expect(calls.filter((c) => c === 'feed_viewer_overlay')).toHaveLength(0);
+
+    const { calls: legacyCalls, fetchMock: legacy } = fakeSupabase(); // no feed_page_overlay → 404 → the legacy function
+    vi.stubGlobal('fetch', legacy);
+    const fallback = await assembleHomePage({ env: makeEnv(), token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(42) });
+    expect(fallback.page.posts[0].likes_count).toBeUndefined();
+    expect(legacyCalls.filter((c) => c === 'feed_viewer_overlay')).toHaveLength(1);
+  });
+});
 
 describe('assembleHomePage', () => {
   it('builds a first page: ranked posts, hydrated, with the viewer overlay, stories and Shorts — one overlay call to the database', async () => {
