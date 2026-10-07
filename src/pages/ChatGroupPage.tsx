@@ -76,6 +76,9 @@ import { useAuth } from '../lib/AuthContext';
 import { useRefreshOnVisible } from '../hooks/useRefreshOnVisible';
 import { appendInOrder, createSenderNameCache, isUsableRealtimeRow } from '../lib/groupChatRealtime';
 import { fetchTopicMessageCounts } from '../lib/groupTopicCountsClient';
+import { openConversationChannel } from '../lib/chatHub/transport';
+import { groupRowFromEvent } from '../lib/chatHub/rows';
+import type { ChatMessageEvent } from '../lib/chatHub/protocol';
 
 /** Unique channel names: a re-subscribe must never be handed the channel still closing. */
 let groupChannelSerial = 0;
@@ -659,43 +662,71 @@ export function ChatGroupPage() {
     };
     document.addEventListener('click', handleGlobalClick);
 
-    // One channel for the group. Both subscriptions are filtered to it, so the database
-    // only authorises this reader for changes that happen in this group.
-    const channel = supabase
-      .channel(`group_${id}_${(groupChannelSerial += 1)}`)
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'messages',
-        filter: `group_id=eq.${id}`
-      }, (payload) => {
-        const topicKey = payload.new.topic_id || 'general';
-        setTopicMessageCounts(prev => ({
-          ...prev,
-          [topicKey]: (prev[topicKey] || 0) + 1
-        }));
+    // An arriving message, from either transport: the topic's count, and the bubble when the
+    // reader is looking at that topic.
+    const onArrival = (row: any, payloadWasTruncated: boolean) => {
+      const topicKey = row.topic_id || 'general';
+      setTopicMessageCounts(prev => ({
+        ...prev,
+        [topicKey]: (prev[topicKey] || 0) + 1
+      }));
+      if (topicKey === (currentTopicIdRef.current || 'general')) {
+        // Draws the row the payload already carries — see appendGroupMessage.
+        void groupLoadersRef.current?.appendGroupMessage(row, payloadWasTruncated);
+      }
+    };
 
-        if (topicKey === (currentTopicIdRef.current || 'general')) {
-          // Draws the row the payload already carries — see appendGroupMessage.
+    // One channel for the group. Both subscriptions are filtered to it, so the database
+    // only authorises this reader for changes that happen in this group. Opened when the
+    // chat hub does not serve this reader (today), or beside the hub in its compare stage.
+    let legacy: ReturnType<typeof supabase.channel> | null = null;
+    const openLegacy = () => {
+      if (legacy) return;
+      legacy = supabase
+        .channel(`group_${id}_${(groupChannelSerial += 1)}`)
+        .on('postgres_changes', {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'messages',
+          filter: `group_id=eq.${id}`
+        }, (payload) => {
           const payloadWasTruncated = Boolean((payload as { errors?: unknown[] | null }).errors?.length);
-          void groupLoadersRef.current?.appendGroupMessage(payload.new, payloadWasTruncated);
-        }
-      })
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'group_topics',
-        filter: `group_id=eq.${id}`
-      }, () => {
-        void groupLoadersRef.current?.fetchTopics();
-      })
-      .subscribe();
+          onArrival(payload.new, payloadWasTruncated);
+        })
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: 'group_topics',
+          filter: `group_id=eq.${id}`
+        }, () => {
+          void groupLoadersRef.current?.fetchTopics();
+        })
+        .subscribe();
+    };
+
+    // The chat hub (lib/chatHub/transport.ts): a WebSocket to a Durable Object shard, fed by the
+    // Worker after each accepted send. The ticket route decides per reader whether it serves;
+    // "legacy" keeps exactly today's channel, "dual" runs both into the same reducer.
+    const viewerId = viewerIdRef.current;
+    const hub = viewerId
+      ? openConversationChannel({ kind: 'group', groupId: id, viewerId }, {
+          onMode: (mode) => { if (mode !== 'hub') openLegacy(); },
+          onEvent: (event: ChatMessageEvent) => {
+            if (!('anon' in event.from)) senderNames.remember(event.from.id, event.from.name);
+            const row = groupRowFromEvent(event);
+            onArrival(row, row.__truncated === true);
+          },
+          onTopics: () => { void groupLoadersRef.current?.fetchTopics(); },
+        })
+      : null;
+    if (!hub) openLegacy();
 
     return () => {
+      hub?.close();
       // removeChannel rather than unsubscribe(): unsubscribe closes the topic
       // but leaves the channel registered on the client, so re-entering a
       // group accumulated dead channel objects.
-      void supabase.removeChannel(channel);
+      if (legacy) void supabase.removeChannel(legacy);
       document.removeEventListener('click', handleGlobalClick);
     };
   }, [id]);

@@ -78,6 +78,9 @@ import {
   type MessageTable,
 } from '../lib/messageInbox';
 import { patchSessionPulse, refreshSessionPulse } from '../lib/sessionPulse';
+import { openConversationChannel } from '../lib/chatHub/transport';
+import { pairRowFromEvent } from '../lib/chatHub/rows';
+import type { ChatMessageEvent } from '../lib/chatHub/protocol';
 import { fetchSupportContactId } from '../lib/supportContact';
 import { fetchInboxSummary } from '../lib/inboxSummaryClient';
 
@@ -964,23 +967,40 @@ export function MessagesPage({
       }
     };
 
-    const channel = supabase.channel(`inbox_${userId}_${(inboxChannelSerial += 1)}`);
-    for (const binding of inboxRealtimeBindings(userId)) {
-      channel.on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: binding.table, filter: binding.filter },
-        onInsert(binding.table),
-      );
-    }
-    channel.subscribe();
+    // Today's four filtered subscriptions — opened when the chat hub does not serve this
+    // account, or beside it in the hub's compare stage (both feed onInsert; it dedupes by id).
+    let legacy: ReturnType<typeof supabase.channel> | null = null;
+    const openLegacy = () => {
+      if (legacy) return;
+      legacy = supabase.channel(`inbox_${userId}_${(inboxChannelSerial += 1)}`);
+      for (const binding of inboxRealtimeBindings(userId)) {
+        legacy.on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: binding.table, filter: binding.filter },
+          onInsert(binding.table),
+        );
+      }
+      legacy.subscribe();
+    };
+
+    // The chat hub (lib/chatHub/transport.ts): the account's mailbox object receives both pair
+    // tables' events as the Worker publishes them. Decided per account by the ticket route.
+    const hub = openConversationChannel({ kind: 'inbox', userId }, {
+      onMode: (mode) => { if (mode !== 'hub') openLegacy(); },
+      onEvent: (event: ChatMessageEvent) => {
+        const table: MessageTable = event.table === 'admin_user_messages' ? 'admin_user_messages' : 'direct_messages';
+        onInsert(table)({ new: pairRowFromEvent(event) });
+      },
+    });
 
     return () => {
       if (listRefetchTimer) clearTimeout(listRefetchTimer);
+      hub.close();
       // removeChannel, not unsubscribe: unsubscribe() closes the socket topic but leaves
       // the channel object registered on the Supabase client. removeChannel deregisters it
       // as well — and, with no channel left, closes the socket itself, so leaving the inbox
       // really does leave Realtime.
-      void supabase.removeChannel(channel);
+      if (legacy) void supabase.removeChannel(legacy);
     };
   }, [userId, queryClient]);
 

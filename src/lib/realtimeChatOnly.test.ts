@@ -142,3 +142,43 @@ describe('Realtime is for chats only', () => {
     }
   });
 });
+
+/**
+ * The chat hub (lib/chatHub/): the WebSocket that replaces Realtime for served accounts is
+ * budgeted the same way — one place constructs it, one place decides hub vs legacy, and the
+ * hub's routes are called from nowhere else.
+ */
+describe('the chat hub is one socket in one place', () => {
+  const HUB_CLIENT = 'src/lib/chatHub/hubClient.ts';
+  const HUB_TRANSPORT = 'src/lib/chatHub/transport.ts';
+  const HUB_API = 'src/lib/socialApi.ts';
+
+  it('only hubClient.ts constructs a WebSocket', () => {
+    const constructors = files
+      .filter((file) => /new\s+(Impl|WebSocket)\s*\(/.test(readSource(file)))
+      .map(relative)
+      .filter((file) => file !== HUB_CLIENT);
+    expect(constructors, 'new WebSocket( outside the hub client').toEqual([]);
+    expect(readSource(path.join(process.cwd(), HUB_CLIENT))).toMatch(/new Impl\(options\.url, protocols\)/);
+  });
+
+  it('the hub routes are called only from the API module, and the transport is opened only by the chat screens', () => {
+    const routeCallers = files
+      .filter((file) => /['"`]\/api\/realtime\//.test(readSource(file)))
+      .map(relative)
+      .filter((file) => file !== HUB_API);
+    expect(routeCallers, '/api/realtime/ outside socialApi.ts').toEqual([]);
+    const transportUsers = files
+      .filter((file) => /openConversationChannel\(/.test(readSource(file)))
+      .map(relative)
+      .filter((file) => file !== HUB_TRANSPORT && !CHAT_SCREENS.has(file));
+    expect(transportUsers, 'openConversationChannel outside the chat screens').toEqual([]);
+  });
+
+  it('the ticket travels in the subprotocol list, never in the socket URL', () => {
+    const client = readSource(path.join(process.cwd(), HUB_CLIENT));
+    expect(client).toMatch(/TICKET_PROTOCOL_PREFIX/);
+    expect(client).not.toMatch(/[?&]ticket=/);
+    expect(readSource(path.join(process.cwd(), HUB_TRANSPORT))).not.toMatch(/[?&]ticket=/);
+  });
+});
