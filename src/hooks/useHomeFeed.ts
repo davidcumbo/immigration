@@ -16,6 +16,9 @@ import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { mapReferencedArticle, POST_REFERENCE_SELECT } from '../lib/postReference';
 import { fetchFeedOverlay } from '../lib/feedOverlayClient';
 import { mergeFeedOverlay, rankingForGeneration, uncoveredFeedIds, type FeedOverlay } from '../lib/feedOverlay';
+import { fetchHomePage, homeAggregatorState, overlayAnswerOf, type HomePagePayload } from '../lib/homeAggregatorClient';
+import { primePlaybackTokens } from '../lib/shortsClient';
+import { HOME_STRIP_LIMIT } from '../lib/homeStrips';
 import {
   EMPTY_FEED_VIEW,
   MAX_SHOWN_PAGES,
@@ -101,6 +104,27 @@ function overlayIdsOf(page: HomeFeedPage): { postIds: string[]; authorIds: strin
 }
 
 type FeedData = InfiniteData<HomeFeedPage, FeedPageParam>;
+
+/**
+ * Hands the strips around the feed what the aggregator already answered for them: the stories
+ * strip (its rows, its order, its block check) and the Shorts row (its rows and their playback
+ * tokens). Each query is written under the exact key its component reads, so the component
+ * finds its data and asks for nothing (lib/homeAggregatorClient.ts gates their own fetches).
+ */
+function seedHomeStrips(queryClient: ReturnType<typeof useQueryClient>, viewerId: string, payload: HomePagePayload): void {
+  const stories = payload.stories;
+  queryClient.setQueryData(['turismo-stories-strip'], stories);
+  queryClient.setQueryData(queryKeys.recommendations.surface(viewerId, 'stories', HOME_STRIP_LIMIT), {
+    surface: 'stories',
+    personalized: payload.personalized,
+    items: payload.overlay.story_order.map((id) => ({ id, score: 0, reason: 'popular' })),
+  });
+  const active = filterActiveStories(stories as unknown as Array<{ user_id: string; expires_at?: string | null }>);
+  const authorIds = Array.from(new Set(active.map((story) => story.user_id))).sort();
+  queryClient.setQueryData(queryKeys.recommendations.blockedAmong(viewerId, 'stories', authorIds), new Set(payload.overlay.blocked));
+  queryClient.setQueryData(['shorts-viral-row'], payload.shorts.rows);
+  primePlaybackTokens(payload.shorts.tokens);
+}
 
 export type HomeFeedStatus = 'anonymous' | 'loading' | 'error' | 'ready';
 
@@ -202,7 +226,7 @@ export function useHomeFeed({
   const loadFeedPage = async (rawParam: unknown, { withOverlay }: { withOverlay: boolean }): Promise<HomeFeedPage> => {
     // Normalised rather than destructured directly: a page param can come back from the
     // persisted cache in an older shape. See normalizeFeedPageParam.
-    const { page, turismoCursor, generation: continuedGeneration } = normalizeFeedPageParam(rawParam);
+    const { page, turismoCursor, generation: continuedGeneration, aggregatorCursor } = normalizeFeedPageParam(rawParam);
     const fetchedAt = nextFetchStamp();
     const generation = page === 0 ? fetchedAt : (continuedGeneration ?? fetchedAt);
 
@@ -265,7 +289,33 @@ export function useHomeFeed({
       // THIS mount — falls through below, same as a disabled rollout would.
     }
 
-    if (WORKER_READ_ROUTES_ENABLED && session?.access_token) {
+    // The Home aggregator (lib/homeAggregatorClient.ts, worker/feed/): one request answers the
+    // whole page — the posts already in this viewer's order, hydrated, with the personal layer,
+    // plus the stories strip and the Shorts row the surfaces around the feed are seeded with.
+    // The server decides who it serves; a 404 means today's requests below, for this load and
+    // the next ten minutes. A later page is only asked of it with the cursor the previous page
+    // returned; a page of a feed it did not start loads the old way.
+    let aggregated: HomePagePayload | null = null;
+    if (!isAnonymous && session?.access_token && !postsFromSession && homeAggregatorState() !== 'off'
+        && (page === 0 || typeof aggregatorCursor === 'string')) {
+      const outcome = await fetchHomePage(
+        session.access_token,
+        page === 0 ? null : aggregatorCursor ?? null,
+        [],
+        { fetch: (...args: Parameters<typeof fetch>) => fetch(...args), now: Date.now },
+      );
+      if (outcome.kind === 'served') {
+        aggregated = outcome.payload;
+        postsData = aggregated.page.posts;
+        turismoData = aggregated.page.turismo;
+        journeysData = aggregated.page.journeys;
+        eventsData = aggregated.page.events;
+        helpData = aggregated.page.help;
+        if (page === 0 && viewerId) seedHomeStrips(queryClient, viewerId, aggregated);
+      }
+    }
+
+    if (!aggregated && WORKER_READ_ROUTES_ENABLED && session?.access_token) {
       try {
         const params = new URLSearchParams({ page: String(page) });
         if (turismoCursor) params.set('turismoCursor', turismoCursor);
@@ -472,14 +522,28 @@ export function useHomeFeed({
 
     const feedPage: HomeFeedPage = {
       items,
-      nextPage: (postsData?.length || 0) === PAGE_SIZE_POSTS ? page + 1 : undefined,
+      nextPage: aggregated
+        ? (aggregated.cursor ? page + 1 : undefined)
+        : (postsData?.length || 0) === PAGE_SIZE_POSTS ? page + 1 : undefined,
       nextTurismoCursor,
       fetchedAt,
       generation,
       ranked: postsFromSession,
+      nextAggregatorCursor: aggregated ? aggregated.cursor : undefined,
     };
 
-    if (withOverlay) {
+    if (aggregated && viewerId) {
+      // The personal layer came with the page: no second request. The post order is kept
+      // cumulative across the generation's pages, so composeHomeFeed ranks each page within
+      // its own slots exactly as it does for a ranking fetched the old way.
+      const ids = overlayIdsOf(feedPage);
+      const answer = overlayAnswerOf(aggregated);
+      const previous = rankingForGeneration(queryClient.getQueryData<FeedOverlay>(overlayKey), generation);
+      const order = page === 0 ? answer.order : [...(previous?.order ?? []), ...(answer.order ?? [])];
+      const storyOrder = page === 0 ? answer.storyOrder : previous?.storyOrder ?? null;
+      queryClient.setQueryData<FeedOverlay>(overlayKey, (current) =>
+        mergeFeedOverlay(current, { ...answer, order, storyOrder }, { ...ids, generation, authoritative: page === 0 }));
+    } else if (withOverlay) {
       // A first page asks again about everything on it (and for the rankings); a later page
       // only about what is new. Session-ranked posts are never re-ranked on the device.
       await attachOverlay(feedPage, { authoritative: page === 0, rank: page === 0 && !postsFromSession, storyRank: page === 0 });
@@ -500,7 +564,12 @@ export function useHomeFeed({
     getNextPageParam: (lastPage: HomeFeedPage): FeedPageParam | undefined =>
       lastPage.nextPage === undefined
         ? undefined
-        : { page: lastPage.nextPage, turismoCursor: lastPage.nextTurismoCursor, generation: lastPage.generation },
+        : {
+          page: lastPage.nextPage,
+          turismoCursor: lastPage.nextTurismoCursor,
+          generation: lastPage.generation,
+          ...(lastPage.nextAggregatorCursor ? { aggregatorCursor: lastPage.nextAggregatorCursor } : {}),
+        },
     // Bounds what the cache retains (and persists): the same ceiling as the view's
     // MAX_SHOWN_PAGES, so the cache never lets go of a page the reader can still see.
     maxPages: INFINITE_QUERY_MAX_PAGES.feed,

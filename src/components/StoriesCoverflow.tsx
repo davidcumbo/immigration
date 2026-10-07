@@ -16,13 +16,18 @@ import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { fetchRecommendations } from '../lib/recommendations/client';
 import { fetchBlockedAmong } from '../lib/recommendations/blocking';
+import { homeAggregatorFeedsStrips } from '../lib/homeAggregatorClient';
+import { HOME_STRIP_LIMIT } from '../lib/homeStrips';
 import { useReadyGate } from '../hooks/useReadyGate';
 
 /** Row shape of `get_paginated_turismo_posts` — the platform's story feed. */
 type TurismoStoryRow = LightboxStory;
 
-/** Enough to fill the coverflow several swipes deep without paging it. */
-const STRIP_LIMIT = 12;
+/**
+ * Enough to fill the coverflow several swipes deep without paging it. Shared with the Home
+ * aggregator, which seeds this strip's queries (hooks/useHomeFeed.ts seedHomeStrips).
+ */
+const STRIP_LIMIT = HOME_STRIP_LIMIT;
 
 /** The longest the strip holds its skeleton waiting for the ranking and the block check. */
 const STRIP_READY_DEADLINE_MS = 1200;
@@ -73,8 +78,9 @@ export function StoriesCoverflow() {
     initialDataUpdatedAt: 0,
     // Stories are not part of the public surface (anon holds no grant on turismo_posts, and
     // this RPC is one of the ones 20260827104942 explicitly revoked PUBLIC's default grant
-    // from). Only fetch once there is a session to fetch it with.
-    enabled: Boolean(session),
+    // from). Only fetch once there is a session to fetch it with — and not at all while the
+    // Home aggregator answers for this strip (its page seeds this very query).
+    enabled: Boolean(session) && !homeAggregatorFeedsStrips(),
     // Same overrides, for the same reason, as the feed's own query — see the
     // header comment in feedQuery.ts. The global defaults switch every automatic
     // refetch off and the client persists to localStorage, so without these the
@@ -117,7 +123,7 @@ export function StoriesCoverflow() {
     ...sensitiveQueryOptions(),
     queryKey: queryKeys.recommendations.surface(session?.user?.id, 'stories', STRIP_LIMIT),
     queryFn: () => fetchRecommendations('stories', STRIP_LIMIT),
-    enabled: Boolean(session?.user?.id),
+    enabled: Boolean(session?.user?.id) && !homeAggregatorFeedsStrips(),
   });
 
   // Independent of the ranking query above ON PURPOSE. The ranker (rec_surface_stories)
@@ -136,7 +142,7 @@ export function StoriesCoverflow() {
     ...sensitiveQueryOptions(),
     queryKey: queryKeys.recommendations.blockedAmong(session?.user?.id, 'stories', storyAuthorIds),
     queryFn: () => fetchBlockedAmong(storyAuthorIds),
-    enabled: Boolean(session?.user?.id) && storyAuthorIds.length > 0,
+    enabled: Boolean(session?.user?.id) && storyAuthorIds.length > 0 && !homeAggregatorFeedsStrips(),
   });
 
   /**

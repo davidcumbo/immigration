@@ -139,6 +139,31 @@ export const TTL = {
   PANFILO_CATALOG: 10 * 60,
 
   /**
+   * The Home aggregator's candidate pools (worker/feed/leaves.ts). Refreshed by the Worker's
+   * cron every 5 minutes, so an entry is normally replaced before it expires; the TTL is the
+   * bound for a cron that did not run. A new approved post reaches every viewer's candidate
+   * list within one cron tick — about the FEED_PAGE freshness the shared page already has.
+   */
+  FEED_POOL: 10 * 60,
+  /** The ranking knobs. An operator's change applies within five minutes. */
+  FEED_RANKER_SETTINGS: 5 * 60,
+  /**
+   * One hydrated feed card. Content changes rarely (an edit, a moderation decision); the
+   * counters it carries are display values the client already tolerates minutes of staleness
+   * on, and a card removed from the approved set stops being LISTED within a cron tick (it is
+   * never listed from this cache — the pool decides what is shown, this only says what it is).
+   */
+  FEED_POST: 2 * 60 * 60,
+  /**
+   * The viewer's interest vector. Ten minutes between re-reads of the viewer's own likes,
+   * follows, blocks and preferences; the Worker refreshes it at once on the toggles it
+   * handles itself (Short like/save, business follow).
+   */
+  FEED_VIEWER_VECTOR: 10 * 60,
+  /** One ranked Home session: the reader pages through a list frozen when they opened Home. */
+  FEED_SESSION: 30 * 60,
+
+  /**
    * Anti-stampede lock. Must be short enough that an abandoned lock (a Worker isolate
    * killed mid-flight) cannot block refreshes for long, and long enough to cover a slow
    * Postgres read.

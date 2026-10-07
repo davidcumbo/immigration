@@ -165,8 +165,10 @@ import { ENGAGEMENT_ROUTE, handleShortsEngagementIngest, type EngagementEnv } fr
 import { consumeEngagementBatch } from './events/consumer';
 import { FOLD_CRON, foldEngagementCounters } from './events/fold';
 import { withRequestMetrics, type ApiMetricsEnv } from './platform/metrics';
+import { HOME_PAGE_ROUTE, handleHomePage, type HomeApiEnv } from './feed/api';
+import { invalidateViewerVector, refreshFeedPools } from './feed/leaves';
 
-export interface Env extends EngagementEnv, ApiMetricsEnv {
+export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv {
   ASSETS: Fetcher;
   MEDIA: R2Bucket;
   /**
@@ -246,6 +248,8 @@ export interface Env extends EngagementEnv, ApiMetricsEnv {
   TURNSTILE_SECRET_KEY?: string;
   /** Comma-separated origins allowed to call /api/auth/*. Defaults to https://immitrip.com and www. */
   AUTH_ALLOWED_ORIGINS?: string;
+  /** How a token is confirmed against Supabase Auth: "always" (default) | "shared" | "local" — see getUserId. */
+  AUTH_REMOTE_CHECK?: string;
 }
 
 export type ModerationContentType = "comment" | "journey_comment";
@@ -355,6 +359,7 @@ const GET_API_PATHS = new Set([
   "/api/search/suggestions",
   "/api/reference/geo",
   "/api/home/sidebar",
+  HOME_PAGE_ROUTE,
   "/api/feed/page",
   "/api/profile/view",
   "/api/social/story-comments",
@@ -617,15 +622,41 @@ function getBearerToken(request: Request): string | null {
 //
 // Two deliberate choices:
 //   * The algorithm is PINNED to ES256 and never read from the token to pick a verifier — that
-//     is the classic algorithm-confusion bug. A token declaring anything else is not trusted
-//     locally; it falls through to the remote check rather than being accepted here.
+//     is the classic algorithm-confusion bug. A token declaring anything else is rejected here
+//     outright: this project issues ES256 tokens only (its JWKS holds EC keys), so a token that
+//     says otherwise was not issued by it.
 //   * `iss` is not asserted, because tokens are issued with the project's original
 //     <ref>.supabase.co issuer while the app now calls the himmih.supabase.co vanity host. The
 //     signature already proves the issuer, so asserting the string would only break on rename.
+//
+// THE REMOTE CHECK AT SCALE (architecture plan 2026-10-07). The confirmation against
+// /auth/v1/user ran once per token per minute PER ISOLATE, from a 500-entry cache. For 5 M
+// people over hundreds of isolates that is one Auth request per API request in the worst case
+// — Supabase Auth is one service in front of one database, and it is the hard ceiling long
+// before anything else. AUTH_REMOTE_CHECK chooses how the confirmation is made:
+//   "always"  today's behaviour: every isolate confirms every token every minute (default).
+//   "shared"  the verdict for a token is shared across isolates in KV for the same minute
+//             (keyed by the token's SHA-256, never the token): one Auth call per active token
+//             per minute platform-wide. Same security semantics as "always" — a revoked or
+//             banned account is still refused within a minute.
+//   "local"   a token whose ES256 signature and expiry verify is trusted without a remote call;
+//             bans take effect at the next token refresh (≤ 1 h, Supabase's access-token
+//             lifetime), which is already the platform's exposure for the browser's own direct
+//             PostgREST reads, where no such check exists. Routes that spend money or storage
+//             keep the remote check in every mode (getUserIdFresh).
+// A verdict is only ever cached when it is DEFINITIVE — Auth answered. A timeout or a 5xx is
+// not remembered, so a struggling Auth service cannot lock a valid account out for a minute.
 const JWKS_MIN_REFETCH_MS = 60_000;      // floor between JWKS fetches, so an unknown kid cannot be used to hammer the JWKS endpoint
 const JWKS_MAX_AGE_MS = 10 * 60_000;
 const AUTH_CACHE_TTL_MS = 60_000;        // revocation/ban is detected within this window
-const AUTH_CACHE_MAX_ENTRIES = 500;      // bounded: a flood of distinct valid tokens must not grow memory without limit
+const AUTH_CACHE_MAX_ENTRIES = 5_000;    // bounded: a flood of distinct valid tokens must not grow memory without limit
+const AUTH_KV_PREFIX = "auth:v1:";
+
+type AuthRemoteCheckMode = "always" | "shared" | "local";
+function authRemoteCheckMode(env: Env): AuthRemoteCheckMode {
+  const raw = env.AUTH_REMOTE_CHECK?.trim().toLowerCase();
+  return raw === "shared" || raw === "local" ? raw : "always";
+}
 
 let jwksKeys: Map<string, CryptoKey> | null = null;
 let jwksFetchedAt = 0;
@@ -747,20 +778,58 @@ async function verifyAccessTokenLocally(
   return { state: "valid", sub: payload.sub };
 }
 
-/** Confirms the token against Supabase Auth (catches revoked/banned/deleted users). */
-async function fetchUserIdRemotely(token: string, env: Env): Promise<string | null> {
+/**
+ * Confirms the token against Supabase Auth (catches revoked/banned/deleted users).
+ * `definitive` says whether Auth actually answered: only a definitive verdict may be cached.
+ */
+async function fetchUserIdRemotely(token: string, env: Env): Promise<{ userId: string | null; definitive: boolean }> {
   try {
     const r = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
       headers: { Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY },
       signal: AbortSignal.timeout(FETCH_TIMEOUT.AUTH_MS),
     });
-    if (!r.ok) return null;
+    if (r.status === 401 || r.status === 403) return { userId: null, definitive: true };
+    if (!r.ok) return { userId: null, definitive: false };
     const user = (await r.json()) as { id?: string };
-    return user?.id ?? null;
+    return { userId: typeof user?.id === "string" && user.id ? user.id : null, definitive: true };
   } catch {
     // Timeout or network failure — treat exactly like "not authenticated" rather
     // than letting every route this gates (every authenticated endpoint) hang.
-    return null;
+    return { userId: null, definitive: false };
+  }
+}
+
+function rememberAuthVerdict(token: string, userId: string | null): void {
+  // Simple bounded cache: drop the oldest entry once full (insertion-ordered Map).
+  if (authCache.size >= AUTH_CACHE_MAX_ENTRIES) {
+    const oldest = authCache.keys().next();
+    if (!oldest.done) authCache.delete(oldest.value);
+  }
+  authCache.set(token, { userId, expiresAt: Date.now() + AUTH_CACHE_TTL_MS });
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** The shared verdict for a token ("shared" mode): KV, keyed by the token's digest, one minute. */
+async function sharedAuthVerdict(token: string, env: Env): Promise<string | null | undefined> {
+  if (!env.CACHE_KV) return undefined;
+  try {
+    const value = await env.CACHE_KV.get<{ u?: unknown }>(`${AUTH_KV_PREFIX}${await sha256Hex(token)}`, { type: "json", cacheTtl: 60 });
+    return value && typeof value.u === "string" ? value.u : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function shareAuthVerdict(token: string, userId: string, env: Env): Promise<void> {
+  if (!env.CACHE_KV) return;
+  try {
+    await env.CACHE_KV.put(`${AUTH_KV_PREFIX}${await sha256Hex(token)}`, JSON.stringify({ u: userId }), { expirationTtl: 60 });
+  } catch {
+    // A verdict that fails to share is confirmed again by the next isolate. Never an error.
   }
 }
 
@@ -774,19 +843,46 @@ async function getUserId(token: string | null, env: Env): Promise<string | null>
   const cached = authCache.get(token);
   if (cached && cached.expiresAt > Date.now()) return cached.userId;
 
-  const userId = await fetchUserIdRemotely(token, env);
-
-  // Only a locally-verified token is worth remembering. Caching an "unknown" result would let a
-  // caller pin an answer for a token we could not authenticate ourselves.
+  const mode = authRemoteCheckMode(env);
   if (local.state === "valid") {
-    // Simple bounded cache: drop the oldest entry once full (insertion-ordered Map).
-    if (authCache.size >= AUTH_CACHE_MAX_ENTRIES) {
-      const oldest = authCache.keys().next();
-      if (!oldest.done) authCache.delete(oldest.value);
+    // The signature and expiry verified here; `sub` is the account. In "local" mode that is the
+    // whole decision; in "shared" mode another isolate's confirmation this minute is reused.
+    if (mode === "local") return local.sub;
+    if (mode === "shared") {
+      const shared = await sharedAuthVerdict(token, env);
+      if (shared === local.sub) {
+        rememberAuthVerdict(token, shared);
+        return shared;
+      }
     }
-    authCache.set(token, { userId, expiresAt: Date.now() + AUTH_CACHE_TTL_MS });
   }
-  return userId;
+
+  const remote = await fetchUserIdRemotely(token, env);
+
+  // Only a locally-verified token is worth remembering, and only a verdict Auth actually gave.
+  // Caching an "unknown" token's answer would let a caller pin a result for a token we could not
+  // authenticate ourselves; caching a timeout would lock a valid account out for a minute.
+  if (local.state === "valid" && remote.definitive) {
+    rememberAuthVerdict(token, remote.userId);
+    if (mode === "shared" && remote.userId === local.sub) await shareAuthVerdict(token, remote.userId, env);
+  }
+  return remote.userId;
+}
+
+/**
+ * The confirmation that never trusts the signature alone, for routes that spend money or
+ * storage: the credits checkout, uploads, the AI turns. Honours the per-isolate cache (a minute),
+ * so a burst of uploads is one Auth call, but ignores AUTH_REMOTE_CHECK's "local" shortcut.
+ */
+async function getUserIdFresh(token: string | null, env: Env): Promise<string | null> {
+  if (!token) return null;
+  const local = await verifyAccessTokenLocally(token, env);
+  if (local.state === "invalid") return null;
+  const cached = authCache.get(token);
+  if (cached && cached.expiresAt > Date.now()) return cached.userId;
+  const remote = await fetchUserIdRemotely(token, env);
+  if (local.state === "valid" && remote.definitive) rememberAuthVerdict(token, remote.userId);
+  return remote.userId;
 }
 
 const SHARED_READ_RPC_MAX_CONCURRENCY = 3;
@@ -1155,6 +1251,13 @@ async function handleSocialToggle(request: Request, env: Env, kind: SocialToggle
       console.error(`social ${kind} delete failed:`, r.status, await r.text().catch(() => ""));
       return json({ error: "Could not complete the action.", code: "SERVER_ERROR" }, 502);
     }
+  }
+
+  // The Home aggregator ranks from a cached copy of the viewer's likes, saves and follows
+  // (worker/feed/leaves.ts). The toggles this Worker handles itself refresh that copy at once,
+  // so a Short liked a second ago is shown liked on the next Home page.
+  if (kind === "shortLike" || kind === "shortSave" || kind === "follow") {
+    await invalidateViewerVector(env, userId).catch(() => undefined);
   }
 
   return json({ success: true, state: desiredState });
@@ -2517,7 +2620,7 @@ export async function publishChatHistory(env: Env, userId: string, question: str
 
 async function handleChat(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
   if (!chatProviderConfigured(env)) {
     console.error("chat_provider_configuration_missing");
@@ -2675,7 +2778,8 @@ async function aiAssistantAccess(request: Request, env: Env): Promise<{ userId: 
   if (mode !== "on" && mode !== "staff") return json({ error: "Not found." }, 404);
 
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  // The assistant spends AI credits: the signature alone is never enough here.
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
   if (!env.AI_ASSISTANT || !isUuid(userId)) {
     console.error("ai_assistant_unavailable");
@@ -3146,7 +3250,7 @@ function isVisionRequest(contents: any[]): boolean {
 
 async function handleGenerate(request: Request, env: Env): Promise<Response> {
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
   if (await hasPendingCompliance(token, env)) {
@@ -3316,7 +3420,8 @@ async function callServiceRoleRpc(
 // --- Uploads: multipart form { file, bucket, visibility? } → R2 → { key, url } ---
 async function handleUpload(request: Request, env: Env, origin: string): Promise<Response> {
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  // Storage is spent here: confirmed with Auth whatever AUTH_REMOTE_CHECK says.
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
   // Multipart overhead is small, but allow it in addition to the exact file cap.
@@ -4205,7 +4310,7 @@ async function handlePublicSeoDetail(entity: SeoEntity, url: URL, env: Env): Pro
 // the client only ever sends a package_id, never an amount.
 async function handleCreditsCheckout(request: Request, env: Env, origin: string): Promise<Response> {
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
   if (!env.STRIPE_SECRET_KEY) {
@@ -4414,7 +4519,7 @@ async function loadUploadSession(uploadId: string, token: string, env: Env): Pro
 
 async function handleShortsUploadInit(request: Request, env: Env): Promise<Response> {
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
   if (!(await allowRateLimit(userId, "shorts-init", 3600, SHORTS_INIT_RATE_LIMIT_MAX, env))) {
@@ -4515,7 +4620,7 @@ function shortsRpcError(result: { ok: boolean; status: number; data: any }): Res
 
 async function handleShortsUploadPart(request: Request, env: Env, url: URL): Promise<Response> {
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
   const uploadId = url.searchParams.get("upload_id") || "";
@@ -4576,7 +4681,7 @@ async function handleShortsUploadPart(request: Request, env: Env, url: URL): Pro
 
 async function handleShortsUploadComplete(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
   let body: { upload_id?: string };
@@ -5173,7 +5278,7 @@ function storyRpcError(result: { ok: boolean; status: number; data: any }): Resp
 
 async function handleStoryUploadInit(request: Request, env: Env): Promise<Response> {
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
   if (!(await allowRateLimit(userId, "story-init", 3600, STORY_INIT_RATE_LIMIT_MAX, env))) {
@@ -5242,7 +5347,7 @@ async function handleStoryUploadInit(request: Request, env: Env): Promise<Respon
 
 async function handleStoryUploadPart(request: Request, env: Env, url: URL): Promise<Response> {
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
   const uploadId = url.searchParams.get("upload_id") || "";
@@ -5301,7 +5406,7 @@ async function handleStoryUploadPart(request: Request, env: Env, url: URL): Prom
 
 async function handleStoryUploadComplete(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
   let body: { upload_id?: string };
@@ -6089,6 +6194,15 @@ const handlers = {
       if (pathname === "/api/home/sidebar" && request.method === "GET") {
         return await handleHomeSidebar(request, env);
       }
+      // The Home aggregator (worker/feed/): one request for the whole Home page, ranked at the
+      // edge. 404 AGGREGATOR_OFF while the HOME_AGGREGATOR switch excludes the caller.
+      if (pathname === HOME_PAGE_ROUTE && request.method === "GET") {
+        return await handleHomePage(request, env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          json,
+        });
+      }
       if (pathname === "/api/feed/page" && request.method === "GET") {
         return await handleFeedPage(request, url, env);
       }
@@ -6198,6 +6312,16 @@ const handlers = {
         }),
       );
       return;
+    }
+    // The Home aggregator's shared pools (worker/feed/leaves.ts): rebuilt in the background so a
+    // request almost never has to. A no-op while HOME_AGGREGATOR is "off".
+    if ((env.HOME_AGGREGATOR ?? "off").trim().toLowerCase() !== "off") {
+      ctx.waitUntil(
+        refreshFeedPools(env).then(
+          (outcome) => console.log(JSON.stringify({ msg: "feed_pools_refresh", ...outcome })),
+          (error) => console.error("Feed pools refresh failed:", (error as Error)?.message),
+        ),
+      );
     }
     ctx.waitUntil(
       drainSearchIndex(env as SearchIndexerEnv).then(

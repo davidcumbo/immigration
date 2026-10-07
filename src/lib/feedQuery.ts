@@ -78,6 +78,12 @@ export interface FeedPageParam {
    * Absent on the first page, which starts a generation of its own.
    */
   generation?: number;
+  /**
+   * The Home aggregator's opaque cursor for this page (lib/homeAggregatorClient.ts), when the
+   * previous page was served by it. Absent on the first page and on any page of a feed the
+   * aggregator did not serve, which then loads the way it always did.
+   */
+  aggregatorCursor?: string | null;
 }
 
 export const INITIAL_FEED_PAGE_PARAM: FeedPageParam = { page: 0, turismoCursor: null };
@@ -98,12 +104,15 @@ export function normalizeFeedPageParam(raw: unknown): FeedPageParam {
     return { page: raw, turismoCursor: null };
   }
   if (raw && typeof raw === 'object') {
-    const { page, turismoCursor, generation } = raw as Partial<FeedPageParam>;
+    const { page, turismoCursor, generation, aggregatorCursor } = raw as Partial<FeedPageParam>;
     const normalized: FeedPageParam = {
       page: typeof page === 'number' && Number.isFinite(page) ? page : 0,
       turismoCursor: typeof turismoCursor === 'string' ? turismoCursor : null,
     };
     if (typeof generation === 'number' && Number.isFinite(generation)) normalized.generation = generation;
+    if (typeof aggregatorCursor === 'string' && aggregatorCursor.length > 0 && aggregatorCursor.length <= 512) {
+      normalized.aggregatorCursor = aggregatorCursor;
+    }
     return normalized;
   }
   return { ...INITIAL_FEED_PAGE_PARAM };

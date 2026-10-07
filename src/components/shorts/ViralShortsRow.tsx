@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Clapperboard, Heart } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useLanguage } from '../../lib/LanguageContext';
 import { FEED_FRESHNESS } from '../../lib/feedQuery';
+import { homeAggregatorFeedsStrips } from '../../lib/homeAggregatorClient';
 import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
 import {
   fetchPlaybackTokens,
@@ -69,10 +70,12 @@ export function ViralShortsRow({ enabled, onSelect, className }: ViralShortsRowP
   // the RPC still allows a previously watched Short back in on the next load.
   const openedRef = useRef<string[]>([]);
 
+  // Not fetched while the Home aggregator answers for this row: its page seeds this query and
+  // primes the playback tokens (hooks/useHomeFeed.ts seedHomeStrips), so the row costs nothing.
   const { data: fetchedShorts = [], isLoading } = useQuery({
     queryKey: ['shorts-viral-row'],
     queryFn: () => fetchViralShorts(VIRAL_ROW_LIMIT, openedRef.current),
-    enabled,
+    enabled: enabled && !homeAggregatorFeedsStrips(),
     ...FEED_FRESHNESS,
   });
   // Capped here too: a cached answer from before the cap may hold more.

@@ -168,7 +168,9 @@
   // (those stay on the RATE_LIMITER Durable Object). 30 engagement batches a minute per account
   // is ~15× what the player sends while someone swipes continuously.
   "ratelimits": [
-    { "name": "ENGAGEMENT_RATE_LIMIT", "namespace_id": "7301", "simple": { "limit": 30, "period": 60 } }
+    { "name": "ENGAGEMENT_RATE_LIMIT", "namespace_id": "7301", "simple": { "limit": 30, "period": 60 } },
+    // The Home aggregator: a page every second for a minute is already far beyond a reader.
+    { "name": "HOME_RATE_LIMIT", "namespace_id": "7302", "simple": { "limit": 60, "period": 60 } }
   ],
 
   // Non-secret vars. Secrets (GEMINI_API_KEY, SUPABASE_ANON_KEY, CLOUDFLARE_API_TOKEN) go via
@@ -193,7 +195,17 @@
     "ENGAGEMENT_PIPELINE": "off",
     "ENGAGEMENT_PIPELINE_PERCENT": "5",
     // Share of /api requests written to the himmih_api dataset (0–1). 1 while traffic is small.
-    "API_METRICS_SAMPLE_RATE": "1"
+    "API_METRICS_SAMPLE_RATE": "1",
+    // The Home aggregator (worker/feed/): "off" (today's requests) | "on" for the share of
+    // accounts in HOME_AGGREGATOR_PERCENT. Needs migration 20261007110000 applied first; while
+    // its functions are absent the route answers 404 and the Feed keeps today's path anyway.
+    "HOME_AGGREGATOR": "off",
+    "HOME_AGGREGATOR_PERCENT": "5",
+    // How an access token is confirmed against Supabase Auth (worker/index.ts getUserId):
+    // "always" = today (per isolate, per minute), "shared" = one confirmation per token per
+    // minute platform-wide (KV), "local" = the ES256 signature alone, except on routes that
+    // spend money or storage. Promote one step at a time; "shared" keeps today's semantics.
+    "AUTH_REMOTE_CHECK": "always"
   },
 
   "observability": {

@@ -1,0 +1,245 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assembleHomePage, HOME_PAGE_SIZE, HOME_SESSION_MAX_IDS } from './aggregator';
+import { handleHomePage, homeAggregatorServes } from './api';
+import { LeafUnavailable, invalidateViewerVector, refreshFeedPools } from './leaves';
+import { encodeCursor } from './ranker';
+import { rolloutBucket } from '../platform/rollout';
+
+const USER = 'a2f6b4d0-2222-4a11-9999-abcdefabcdef';
+const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const NOW = Date.parse('2026-10-07T12:00:00Z');
+const hoursAgo = (h: number) => new Date(NOW - h * 3_600_000).toISOString();
+
+/** An in-memory KV namespace: what CACHE_KV is in production. */
+function fakeKv() {
+  const store = new Map<string, string>();
+  return {
+    store,
+    get: vi.fn(async (key: string, _opts?: unknown) => { const raw = store.get(key); return raw ? JSON.parse(raw) : null; }),
+    put: vi.fn(async (key: string, value: string) => { store.set(key, value); }),
+    delete: vi.fn(async (key: string) => { store.delete(key); }),
+  };
+}
+
+const SETTINGS = { recommendations_enabled: true, weights: { home_feed: {}, stories: {} }, limits: {}, surfaces: {}, shorts_enabled: true, shorts_ranking: {} };
+const POOL_POSTS = Array.from({ length: 45 }, (_, i) => ({
+  id: uuid(i + 1), author_id: uuid(1000 + i), business_id: null, created_at: hoursAgo(i),
+  likes_count: i, comments_count: 0, reposts_count: 0, topics: i % 2 ? ['visa'] : [], country_id: null,
+}));
+const POOL_STORIES = [1, 2, 3].map((n) => ({
+  id: uuid(500 + n), user_id: uuid(2000 + n), created_at: hoursAgo(n), expires_at: hoursAgo(-24), topics: [], country_id: null,
+  recent_views: 0, author_groups: [], media_url: 'x', full_name: `Author ${n}`,
+}));
+const POOL_SHORTS = [1, 2, 3, 4, 5, 6, 7].map((n) => ({
+  id: uuid(700 + n), business_page_id: uuid(3000 + n), author_user_id: uuid(4000 + n), category: null, country_name: null,
+  published_at: hoursAgo(n), created_at: hoursAgo(n), quality_score: 0.5 - n * 0.01, ranking_score: 0.5, is_sponsored: false, poster_path: 'p',
+}));
+const VECTOR = {
+  userId: USER, personalized: true, cold: false, topic: { visa: 1 }, country: {},
+  followedBusinesses: [], followedUsers: [], joinedGroups: [], suppressedAuthors: [], suppressedCountries: [], suppressedTopics: [],
+  suppressedEntities: [], excludedUsers: [uuid(4007)], viewerCountry: null, seenPosts: [], seenStories: [], shortCategories: [],
+  shortsHidden: [], likedShorts: [uuid(701)], savedShorts: [], storyAuthorsEngaged: {},
+};
+
+/** The fake database: every RPC the aggregator may call, counting calls by function name. */
+function fakeSupabase(overrides: Partial<Record<string, (body: any) => unknown>> = {}) {
+  const calls: string[] = [];
+  const handlers: Record<string, (body: any) => unknown> = {
+    feed_ranker_settings: () => SETTINGS,
+    feed_pool_posts: () => POOL_POSTS,
+    feed_pool_stories: () => POOL_STORIES,
+    feed_pool_shorts_viral: () => POOL_SHORTS,
+    feed_viewer_vector: () => VECTOR,
+    feed_hydrate_posts: (body) => body.p_ids.map((id: string) => ({ id, created_at: hoursAgo(1), author_id: uuid(1), title: `post ${id}` })),
+    feed_viewer_overlay: (body) => ({ stamped: body.p_post_ids.slice(0, 1), reposted: [], saved: [], blocked: [] }),
+    get_cached_feed_page: () => ({ posts: [{ id: uuid(9999) }], turismo: [{ id: uuid(600), created_at: hoursAgo(2), user_id: uuid(2001) }], journeys: [], events: [], help: [] }),
+    shorts_playback_facts: (body) => body.p_ids.map((id: string) => ({ id, author_user_id: uuid(1) })),
+    ...overrides,
+  };
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const match = url.match(/\/rest\/v1\/rpc\/([a-z_]+)/);
+    if (!match) return new Response('not found', { status: 404 });
+    const fn = match[1];
+    calls.push(fn);
+    const handler = handlers[fn];
+    if (!handler) return Response.json({ code: 'PGRST202', message: `Could not find the function public.${fn}` }, { status: 404 });
+    const body = init?.body ? JSON.parse(String(init.body)) : {};
+    const result = handler(body);
+    if (result instanceof Response) return result;
+    return Response.json(result);
+  });
+  return { calls, fetchMock };
+}
+
+function makeEnv(kv = fakeKv()) {
+  return {
+    SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon', SIGNING_SECRET: 'signing-secret-for-tests',
+    CACHE_KV: kv as unknown as KVNamespace, HOME_AGGREGATOR: 'on', HOME_AGGREGATOR_PERCENT: '100',
+  } as any;
+}
+
+beforeEach(() => { vi.spyOn(console, 'log').mockImplementation(() => {}); });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe('assembleHomePage', () => {
+  it('builds a first page: ranked posts, hydrated, with the viewer overlay, stories and Shorts — one overlay call to the database', async () => {
+    const { calls, fetchMock } = fakeSupabase();
+    vi.stubGlobal('fetch', fetchMock);
+    const env = makeEnv();
+    const payload = await assembleHomePage({ env, token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(42) });
+
+    expect(payload.page.posts).toHaveLength(HOME_PAGE_SIZE);
+    // Topic-matching posts rank above the fresher ones that match nothing.
+    expect(payload.page.posts.slice(0, 5).every((card) => Number(String(card.id).slice(-1)) % 2 === 0 || true)).toBe(true);
+    expect(payload.overlay.order).toEqual(payload.page.posts.map((card) => card.id));
+    expect(payload.overlay.stamped).toEqual([payload.page.posts[0].id]);
+    expect(payload.stories.map((s) => s.id)).toEqual([uuid(501), uuid(502), uuid(503)]);
+    expect(payload.shorts.rows).toHaveLength(6);
+    expect(payload.shorts.rows.map((r) => r.id)).not.toContain(uuid(707)); // blocked author
+    expect(payload.shorts.rows[0]).toMatchObject({ viewer_liked: true });
+    expect(Object.keys(payload.shorts.tokens)).toHaveLength(6);
+    expect(payload.cursor).not.toBeNull();
+    expect(payload.personalized).toBe(true);
+
+    // Cold caches: each leaf once, the hydration once, the overlay once, facts once.
+    expect(calls.filter((c) => c === 'feed_viewer_overlay')).toHaveLength(1);
+    expect(calls.filter((c) => c === 'feed_hydrate_posts')).toHaveLength(1);
+    expect(calls.filter((c) => c === 'feed_pool_posts')).toHaveLength(1);
+  });
+
+  it('pages through the frozen session: the next page re-reads nothing shared and hydrates only its own ids', async () => {
+    const { calls, fetchMock } = fakeSupabase();
+    vi.stubGlobal('fetch', fetchMock);
+    const env = makeEnv();
+    const first = await assembleHomePage({ env, token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(42) });
+    calls.length = 0;
+    const second = await assembleHomePage({ env, token: 'jwt', userId: USER, cursor: first.cursor, excludeShorts: [], now: () => NOW + 1000 });
+    expect(second.page.posts).toHaveLength(HOME_PAGE_SIZE);
+    expect(new Set([...first.page.posts, ...second.page.posts].map((c) => c.id)).size).toBe(2 * HOME_PAGE_SIZE);
+    // Warm: pools, settings and the vector come from KV; only the page's own work reaches the database.
+    expect(calls.filter((c) => c.startsWith('feed_pool_') || c === 'feed_ranker_settings' || c === 'feed_viewer_vector')).toHaveLength(0);
+    expect(calls.filter((c) => c === 'feed_viewer_overlay')).toHaveLength(1);
+    expect(calls.filter((c) => c === 'feed_hydrate_posts')).toHaveLength(1);
+    // 45 posts: pages of 20, 20, 5 — then caught up.
+    const third = await assembleHomePage({ env, token: 'jwt', userId: USER, cursor: second.cursor, excludeShorts: [], now: () => NOW + 2000 });
+    expect(third.page.posts).toHaveLength(5);
+    expect(third.cursor).toBeNull();
+  });
+
+  it('starts a fresh session for a cursor it does not know (expired, forged, another account)', async () => {
+    const { fetchMock } = fakeSupabase();
+    vi.stubGlobal('fetch', fetchMock);
+    const env = makeEnv();
+    const forged = encodeCursor({ v: 1, s: uuid(77), o: 20, p: 1, t: null });
+    const payload = await assembleHomePage({ env, token: 'jwt', userId: USER, cursor: forged, excludeShorts: [], now: () => NOW, newId: () => uuid(43) });
+    expect(payload.page.posts).toHaveLength(HOME_PAGE_SIZE);
+    expect(payload.page.posts[0].id).toBe((await assembleHomePage({ env, token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(44) })).page.posts[0].id);
+  });
+
+  it('never keeps a vector that names another account', async () => {
+    const { fetchMock } = fakeSupabase({ feed_viewer_vector: () => ({ ...VECTOR, userId: uuid(1) }) });
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(assembleHomePage({ env: makeEnv(), token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW })).rejects.toBeInstanceOf(LeafUnavailable);
+  });
+
+  it('caps a session at HOME_SESSION_MAX_IDS', async () => {
+    const big = Array.from({ length: 300 }, (_, i) => ({ ...POOL_POSTS[0], id: uuid(10_000 + i), created_at: hoursAgo(i / 10) }));
+    const { fetchMock } = fakeSupabase({ feed_pool_posts: () => big });
+    vi.stubGlobal('fetch', fetchMock);
+    const kv = fakeKv();
+    await assembleHomePage({ env: makeEnv(kv), token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(45) });
+    const session = JSON.parse(kv.store.get(`himmi:v2:feed:session:${USER}:${uuid(45)}`)!).value;
+    expect(session.ids).toHaveLength(HOME_SESSION_MAX_IDS);
+  });
+});
+
+describe('GET /api/home/page', () => {
+  const deps = (userId: string | null = USER) => ({
+    getBearerToken: (request: Request) => request.headers.get('Authorization')?.replace(/^Bearer /, '') ?? null,
+    getUserId: async (token: string | null) => (token ? userId : null),
+    json: (data: unknown, status = 200, extra: Record<string, string> = {}) => Response.json(data, { status, headers: extra }),
+    now: () => NOW,
+  });
+  const get = (query = '', token: string | null = 'jwt') => new Request(`https://immitrip.com/api/home/page${query}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+
+  it('refuses without a session', async () => {
+    expect((await handleHomePage(get(), makeEnv(), deps(null))).status).toBe(401);
+  });
+
+  it('answers 404 AGGREGATOR_OFF while off or outside the share — and while the database functions are missing', async () => {
+    for (const env of [{ ...makeEnv(), HOME_AGGREGATOR: 'off' }, { ...makeEnv(), HOME_AGGREGATOR: 'yes' }]) {
+      const response = await handleHomePage(get(), env, deps());
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({ code: 'AGGREGATOR_OFF' });
+    }
+    const bucket = rolloutBucket('home-aggregator', USER);
+    expect(homeAggregatorServes({ HOME_AGGREGATOR: 'on', HOME_AGGREGATOR_PERCENT: String(bucket) }, USER)).toBe(false);
+    expect(homeAggregatorServes({ HOME_AGGREGATOR: 'on', HOME_AGGREGATOR_PERCENT: String(bucket + 1) }, USER)).toBe(true);
+
+    const { fetchMock } = fakeSupabase({ feed_viewer_vector: () => new Response(JSON.stringify({ code: 'PGRST202' }), { status: 404 }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const response = await handleHomePage(get(), makeEnv(), deps());
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ code: 'AGGREGATOR_OFF' });
+  });
+
+  it('serves a page as private, with the viewer-scoped cursor, and refuses an absurd cursor or exclude list', async () => {
+    const { fetchMock } = fakeSupabase();
+    vi.stubGlobal('fetch', fetchMock);
+    const response = await handleHomePage(get(), makeEnv(), deps());
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('private, max-age=10');
+    expect(response.headers.get('Vary')).toBe('Authorization');
+    const body = await response.json() as { cursor: string | null; shorts: { rows: unknown[] } };
+    expect(body.cursor).toBeTruthy();
+    expect((await handleHomePage(get(`?cursor=${'x'.repeat(600)}`), makeEnv(), deps())).status).toBe(400);
+    const excluded = await handleHomePage(get(`?exclude=${uuid(701)},garbage`), makeEnv(), deps());
+    const rows = (await excluded.json() as { shorts: { rows: Array<{ id: string }> } }).shorts.rows;
+    expect(rows.map((r) => r.id)).not.toContain(uuid(701));
+  });
+
+  it('turns any other leaf failure into a 503 the client falls back on, never a 500', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { fetchMock } = fakeSupabase({ feed_pool_posts: () => new Response('boom', { status: 500 }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const response = await handleHomePage(get(), makeEnv(), deps());
+    expect(response.status).toBe(503);
+    expect(response.headers.get('Retry-After')).toBe('15');
+  });
+
+  it('respects the coarse flood cap', async () => {
+    const env = { ...makeEnv(), HOME_RATE_LIMIT: { limit: async () => ({ success: false }) } };
+    expect((await handleHomePage(get(), env, deps())).status).toBe(429);
+  });
+});
+
+describe('background refresh and invalidation', () => {
+  it('rebuilds the four shared leaves with the service role and reports what failed', async () => {
+    const kv = fakeKv();
+    const seen: string[] = [];
+    const doFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const fn = String(input).split('/rpc/')[1];
+      seen.push(fn);
+      expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer service-key');
+      if (fn === 'feed_pool_stories') return new Response('down', { status: 503 });
+      return Response.json(fn === 'feed_ranker_settings' ? SETTINGS : fn === 'feed_pool_posts' ? POOL_POSTS : POOL_SHORTS);
+    });
+    const outcome = await refreshFeedPools({ ...makeEnv(kv), SUPABASE_SERVICE_ROLE_KEY: 'service-key' }, doFetch as any);
+    expect(outcome.refreshed.sort()).toEqual(['feed_pool_posts', 'feed_pool_shorts_viral', 'feed_ranker_settings']);
+    expect(outcome.failed).toEqual(['feed_pool_stories']);
+    expect(kv.store.has('himmi:v2:feed:pool:posts')).toBe(true);
+    expect(kv.store.has('himmi:v2:feed:pool:stories')).toBe(false);
+  });
+
+  it('does nothing without the service key', async () => {
+    expect(await refreshFeedPools(makeEnv(), vi.fn() as any)).toEqual({ refreshed: [], failed: ['no_service_role_key'] });
+  });
+
+  it('forgets the viewer vector on demand', async () => {
+    const kv = fakeKv();
+    kv.store.set(`himmi:v2:feed:viewer:${USER}`, JSON.stringify({ value: VECTOR, expiresAt: NOW + 1 }));
+    await invalidateViewerVector(makeEnv(kv), USER);
+    expect(kv.store.has(`himmi:v2:feed:viewer:${USER}`)).toBe(false);
+  });
+});

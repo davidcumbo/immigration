@@ -231,6 +231,23 @@ export function invalidatePlaybackToken(shortId: string): void {
 }
 
 /**
+ * Tokens minted by the Home aggregator together with the row they belong to
+ * (lib/homeAggregatorClient.ts): the row then asks this cache and finds them, so showing the
+ * row costs no second request. A token that is not usable (malformed, already expiring) is
+ * ignored rather than trusted.
+ */
+export function primePlaybackTokens(tokens: Record<string, ShortPlaybackToken>): number {
+  let primed = 0;
+  for (const [id, token] of Object.entries(tokens)) {
+    if (isPlaybackTokenUsable(token)) {
+      playbackTokenCache.set(id, token);
+      primed += 1;
+    }
+  }
+  return primed;
+}
+
+/**
  * Drops every cached token. Called on sign-out and on an account switch: a token is
  * authorization minted for the account that asked for it, and leaving it in memory would
  * let whoever signs in next keep watching Shorts the previous session was cleared for

@@ -159,6 +159,28 @@ export const cacheKeys = {
   panfiloJobs: (country: string | null): string => key('panfilo', 'jobs', country ?? 'all'),
   panfiloEvents: (day: string): string => key('panfilo', 'events', day),
 
+  /**
+   * The Home aggregator's leaves (worker/feed/). The pools and the ranker settings are
+   * GLOBAL: every function behind them is viewer-independent by construction (explicit public
+   * filters, no auth.uid() — see supabase/migrations/20261007110000). `pool` is a compile-time
+   * constant, never caller input.
+   */
+  feedPool: (pool: 'posts' | 'stories' | 'shorts_viral'): string => key('feed', 'pool', pool),
+  feedRankerSettings: (): string => key('feed', 'ranker-settings'),
+  /**
+   * One hydrated feed card, by post id. Safe to share: feed_hydrate_posts forces the approved
+   * subset regardless of who warms it, exactly like feedPage above.
+   */
+  feedPost: (postId: string): string => key('feed', 'post', postId),
+  /**
+   * PER-VIEWER entries, keyed by the verified account id (an opaque uuid, allowed by rule 2):
+   * the viewer's own interest vector, and one ranked session (a list of post ids) the viewer
+   * pages through. Nothing in either is about anyone else, and nothing reads them under
+   * another viewer's id — the Worker builds the key from the token it verified.
+   */
+  feedViewer: (userId: string): string => key('feed', 'viewer', userId),
+  feedSession: (userId: string, sessionId: string): string => key('feed', 'session', userId, sessionId),
+
   /** Anti-stampede lock companion for any key. Never holds a value, only presence. */
   lock: (forKey: string): string => `${forKey}:lock`,
 } as const;
