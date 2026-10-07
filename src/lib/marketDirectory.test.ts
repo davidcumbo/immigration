@@ -56,7 +56,32 @@ describe('the sub-category filter, in the database', () => {
     await fetchMarketPage({ from: 24, to: 47 }, 'moda_feminina', 'f.png');
     expect(calls).toContainEqual(['eq', ['status', 'active']]);
     expect(calls).toContainEqual(['or', ['description.like.*[cat_moda_feminina]*,and(category.eq.services,description.not.like.*[cat_*)']]);
+    expect(calls).toContainEqual(['order', ['created_at', { ascending: false }]]);
     expect(calls).toContainEqual(['range', [24, 47]]);
+  });
+  it('the sort, condition and kind chosen are applied by the database, id last for a stable page edge', async () => {
+    await fetchMarketPage({ from: 0, to: 23 }, { subcategory: 'all', sort: 'price_asc', condition: 'used', kind: 'physical' }, 'f.png');
+    expect(calls).toContainEqual(['eq', ['condition', 'used']]);
+    expect(calls).toContainEqual(['eq', ['is_digital', false]]);
+    const orders = calls.filter(([method]) => method === 'order').map(([, args]) => args);
+    expect(orders).toEqual([['price', { ascending: true }], ['id', { ascending: true }]]);
+    expect(calls.some(([method]) => method === 'or')).toBe(false);
+  });
+  it('reads the listing details the sell form writes', () => {
+    const row = {
+      id: 'm1', name: 'Ténis', price: '125', category: 'apparel', description: 'Novos.\n\n[cat:tenis_sapatilhas][cur:EUR]', image: null, seller_id: 'u1',
+      rating: null, sales_count: 0, is_digital: false, condition: 'like_new', brand: 'Nike', is_imported: true, imported_from: 'PT',
+      location_country: 'AO', location_city: 'Luanda', pickup_available: true, local_contact: false,
+      shipping_options: [{ to: 'PT', price: 125, days: 7 }, { to: 'bad' }],
+      seller: null,
+    };
+    expect(toMarketItem(row, 'f.png')).toMatchObject({
+      currency: 'EUR', condition: 'like_new', brand: 'Nike', isImported: true, importedFrom: 'PT', locationCountry: 'AO', locationCity: 'Luanda',
+      pickupAvailable: true, localContact: false, shipping: [{ to: 'PT', price: 125, days: 7 }], seller: { name: 'Emigrante' },
+    });
+    // A row from before the migration (no detail columns) still reads.
+    expect(toMarketItem({ ...row, condition: undefined, shipping_options: undefined, imported_from: 'Portugal' }, 'f.png'))
+      .toMatchObject({ condition: 'new', shipping: [], importedFrom: null });
   });
   it('the same rule applies to what a search found', () => {
     expect(matchesSubcategory({ displayCategory: 'moda_feminina', category: 'services' }, 'moda_feminina')).toBe(true);
@@ -66,6 +91,8 @@ describe('the sub-category filter, in the database', () => {
 
 describe('the market page', () => {
   const PAGE = readSource('src/pages/MarketPage.tsx');
+  const FACTS = readSource('src/components/market/MarketListingFacts.tsx');
+  const FORM = readSource('src/components/market/MarketSellForm.tsx');
   it('reads a page at a time and searches on the server', () => {
     expect(PAGE).toContain("searchType: 'market_item',");
     expect(PAGE).not.toMatch(/\bmarketItems\b/);
@@ -75,8 +102,27 @@ describe('the market page', () => {
   it('a listing\'s page reads it by its id', () => {
     expect(PAGE).toContain('queryFn: () => fetchMarketItem(itemId!, fallbackImage),');
   });
-  it('the rating only when there is one; no white text on blue (AGENTS.md)', () => {
+  it('the rating only when there is one, drawn in one place; no raw blue (AGENTS.md)', () => {
     expect(PAGE).not.toContain('bg-blue-600');
-    expect((PAGE.match(/item\.rating !== null &&/g) ?? []).length).toBe(3);
+    expect(PAGE).not.toMatch(/item\.rating/);
+    expect((FACTS.match(/item\.rating !== null &&/g) ?? []).length).toBe(1);
+  });
+  it('stays light: the sell form is a lazy chunk, and the wallet is read only while a purchase is confirmed', () => {
+    expect(PAGE).toMatch(/lazy\(\(\) => import\('\.\.\/components\/market\/MarketSellForm'\)/);
+    expect(PAGE).toContain('enabled: Boolean(myId) && Boolean(checkoutItem),');
+    expect(PAGE).not.toMatch(/useEffect\(/);
+  });
+  it('the cart in the bar opens the cart collection; saving goes through the one RPC', () => {
+    expect(PAGE).toContain('to={CART_COLLECTION_ROUTE}');
+    expect(PAGE).toContain("cartName: t('savedCartName')");
+    expect(readSource('src/lib/savedCollections.ts')).toContain("supabase.rpc('save_market_item', { p_item_id: itemId, p_cart_name: cartName })");
+  });
+  it('the sell form writes every detail the migration added and nothing the database would refuse', () => {
+    for (const column of ['condition', 'brand', 'is_imported', 'imported_from', 'location_country', 'location_city', 'pickup_available', 'local_contact', 'shipping_options']) {
+      expect(FORM, column).toMatch(new RegExp(`^\\s+${column}[,:]`, 'm'));
+    }
+    expect(FORM).toContain('normalizeUserText(name, MARKET_TEXT_LIMITS.name)');
+    expect(FORM).toContain("uploadToR2('market', cropped)");
+    expect(FORM).not.toMatch(/supabase\.storage|\/api\/upload/);
   });
 });

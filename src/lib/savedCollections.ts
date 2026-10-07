@@ -25,14 +25,25 @@ export const MAX_SAVED_COLLECTIONS = 20;
 export const COLLECTION_NAME_MAX = 40;
 export const SAVED_PAGE_SIZE = 30;
 
+/** 'cart' is the one collection the market fills by itself (migration 20261007160000). */
+export type SavedCollectionKind = 'custom' | 'cart';
+
 export interface SavedCollection {
   id: string;
   name: string;
+  kind: SavedCollectionKind;
   coverSavedItemId: string | null;
   itemCount: number;
   /** The four most recent items, newest first — the tile's mosaic. */
   previewIds: string[];
   createdAt: string;
+}
+
+/** The route the market's cart button opens; SavedCollectionPage resolves it to the cart. */
+export const CART_COLLECTION_ROUTE = '/saved/cart';
+
+export function findCartCollection<T extends Pick<SavedCollection, 'kind'>>(collections: readonly T[] | undefined): T | null {
+  return collections?.find((c) => c.kind === 'cart') ?? null;
 }
 
 export interface SavedSummary {
@@ -151,11 +162,25 @@ export async function fetchSavedCollections(): Promise<SavedCollection[]> {
   return (data ?? []).map((row) => ({
     id: row.id,
     name: row.name,
+    kind: row.kind === 'cart' ? 'cart' as const : 'custom' as const,
     coverSavedItemId: row.cover_saved_item_id ?? null,
     itemCount: Number(row.item_count) || 0,
     previewIds: Array.isArray(row.preview_saved_item_ids) ? row.preview_saved_item_ids : [],
     createdAt: row.created_at,
   }));
+}
+
+/** The market products the viewer saved, by product id — one bounded read for a whole grid. */
+export async function fetchSavedMarketItemIds(viewerId: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('saved_items')
+    .select('market_item_id')
+    .eq('user_id', viewerId)
+    .eq('item_type', 'market_item')
+    .order('created_at', { ascending: false })
+    .limit(500);
+  if (error) throw error;
+  return (data ?? []).map((row) => row.market_item_id).filter((id): id is string => typeof id === 'string');
 }
 
 export async function fetchSavedSummary(viewerId: string): Promise<SavedSummary> {
@@ -296,11 +321,36 @@ export async function createCollection(name: string): Promise<SavedCollection> {
   return {
     id: data.id,
     name: data.name,
+    kind: 'custom',
     coverSavedItemId: data.cover_saved_item_id,
     itemCount: 0,
     previewIds: [],
     createdAt: data.created_at,
   };
+}
+
+/**
+ * Saves a market product and puts it in the cart — one round trip (`save_market_item`). The
+ * cart is created on the first product, named `cartName` in the viewer's language; when the
+ * person already has 20 collections the product is saved and `collectionId` comes back null.
+ */
+export async function saveMarketItem(itemId: string, cartName: string): Promise<{ savedItemId: string; collectionId: string | null }> {
+  const { data, error } = await supabase.rpc('save_market_item', { p_item_id: itemId, p_cart_name: cartName });
+  if (error) throw toSavedCollectionError(error);
+  const result = (data ?? {}) as { saved_item_id?: string; collection_id?: string | null };
+  if (!result.saved_item_id) throw new SavedCollectionError('UNKNOWN');
+  return { savedItemId: result.saved_item_id, collectionId: result.collection_id ?? null };
+}
+
+/** Un-saves a market product: the row goes, and with it its place in the cart (FK cascade). */
+export async function unsaveMarketItem(viewerId: string, itemId: string): Promise<void> {
+  const { error } = await supabase
+    .from('saved_items')
+    .delete()
+    .eq('user_id', viewerId)
+    .eq('item_type', 'market_item')
+    .eq('market_item_id', itemId);
+  if (error) throw toSavedCollectionError(error);
 }
 
 export async function renameCollection(collectionId: string, name: string): Promise<void> {

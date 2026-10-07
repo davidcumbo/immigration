@@ -6296,47 +6296,74 @@ export type Database = {
       }
       market_items: {
         Row: {
+          brand: string | null
           category: string
+          condition: string
           created_at: string
           description: string
           id: string
           image: string
+          imported_from: string | null
           is_digital: boolean
+          is_imported: boolean
+          local_contact: boolean
+          location_city: string | null
+          location_country: string | null
           name: string
+          pickup_available: boolean
           price: number
           rating: number | null
           sales_count: number
           seller_id: string
+          shipping_options: Json
           status: string
           updated_at: string
         }
         Insert: {
+          brand?: string | null
           category: string
+          condition?: string
           created_at?: string
           description: string
           id?: string
           image: string
+          imported_from?: string | null
           is_digital?: boolean
+          is_imported?: boolean
+          local_contact?: boolean
+          location_city?: string | null
+          location_country?: string | null
           name: string
+          pickup_available?: boolean
           price: number
           rating?: number | null
           sales_count?: number
           seller_id: string
+          shipping_options?: Json
           status?: string
           updated_at?: string
         }
         Update: {
+          brand?: string | null
           category?: string
+          condition?: string
           created_at?: string
           description?: string
           id?: string
           image?: string
+          imported_from?: string | null
           is_digital?: boolean
+          is_imported?: boolean
+          local_contact?: boolean
+          location_city?: string | null
+          location_country?: string | null
           name?: string
+          pickup_available?: boolean
           price?: number
           rating?: number | null
           sales_count?: number
           seller_id?: string
+          shipping_options?: Json
           status?: string
           updated_at?: string
         }
@@ -8685,6 +8712,7 @@ export type Database = {
           cover_saved_item_id: string | null
           created_at: string
           id: string
+          kind: string
           name: string
           updated_at: string
           user_id: string
@@ -8693,6 +8721,7 @@ export type Database = {
           cover_saved_item_id?: string | null
           created_at?: string
           id?: string
+          kind?: string
           name: string
           updated_at?: string
           user_id?: string
@@ -8701,6 +8730,7 @@ export type Database = {
           cover_saved_item_id?: string | null
           created_at?: string
           id?: string
+          kind?: string
           name?: string
           updated_at?: string
           user_id?: string
@@ -8724,6 +8754,7 @@ export type Database = {
           item_type: string
           job_id: string | null
           journey_id: string | null
+          market_item_id: string | null
           message_id: string | null
           post_id: string | null
           short_id: string | null
@@ -8737,6 +8768,7 @@ export type Database = {
           item_type: string
           job_id?: string | null
           journey_id?: string | null
+          market_item_id?: string | null
           message_id?: string | null
           post_id?: string | null
           short_id?: string | null
@@ -8750,6 +8782,7 @@ export type Database = {
           item_type?: string
           job_id?: string | null
           journey_id?: string | null
+          market_item_id?: string | null
           message_id?: string | null
           post_id?: string | null
           short_id?: string | null
@@ -8803,6 +8836,13 @@ export type Database = {
             columns: ["short_id"]
             isOneToOne: false
             referencedRelation: "shorts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "saved_items_market_item_id_fkey"
+            columns: ["market_item_id"]
+            isOneToOne: false
+            referencedRelation: "market_items"
             referencedColumns: ["id"]
           },
         ]
@@ -13144,6 +13184,7 @@ export type Database = {
           created_at: string
           id: string
           item_count: number
+          kind: string
           name: string
           preview_saved_item_ids: string[]
           updated_at: string
@@ -13313,6 +13354,10 @@ export type Database = {
       queue_event_rejection_notification: {
         Args: { p_registration_id: string }
         Returns: undefined
+      }
+      save_market_item: {
+        Args: { p_cart_name: string; p_item_id: string }
+        Returns: Json
       }
       rec_accompany_status: { Args: { p_user_id: string }; Returns: Json }
       rec_accompany_status_batch: {

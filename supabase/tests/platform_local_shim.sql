@@ -238,12 +238,78 @@ alter table public.services
   add column if not exists name text, add column if not exists description text,
   add column if not exists duration text, add column if not exists created_at timestamptz default now(),
   add column if not exists moderated_at timestamptz;
+-- market_items as production has it (20260711000000 + what pg_policies and
+-- information_schema.role_table_grants showed on 2026-10-07), so
+-- 20261007160000_market_listing_details_and_cart.sql is proven against the real starting point.
+-- `price` and `image` are nullable here only so the search suite's four-column insert still
+-- works; nothing under test depends on those two being required.
 create table public.market_items (
   id uuid primary key default gen_random_uuid(),
-  seller_id uuid references public.profiles(id),
-  name text, description text, category text, image text,
-  status text default 'active', created_at timestamptz default now(), updated_at timestamptz
+  seller_id uuid not null references public.profiles(id) on delete cascade,
+  name text not null, description text not null, category text not null, image text,
+  price numeric(10, 2) default 1.00,
+  rating numeric(3, 2) default 5.00,
+  sales_count integer not null default 0,
+  is_digital boolean not null default false,
+  status text not null default 'active' check (status in ('active', 'inactive', 'sold_out')),
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
+alter table public.market_items enable row level security;
+grant select, insert, update, delete on public.market_items to authenticated;
+create policy "Anyone authenticated can view active listings" on public.market_items for select to authenticated
+  using (status = 'active' or (select auth.uid()) = seller_id);
+create policy "Users can create their own listings" on public.market_items for insert to authenticated
+  with check ((select auth.uid()) = seller_id);
+create policy "Sellers can update their own listings" on public.market_items for update to authenticated
+  using ((select auth.uid()) = seller_id) with check ((select auth.uid()) = seller_id);
+create policy "Sellers can delete their own listings" on public.market_items for delete to authenticated
+  using ((select auth.uid()) = seller_id);
+create policy compliance_gate_insert_market_items on public.market_items as restrictive for insert to authenticated
+  with check (not (select public.has_pending_compliance()));
+
+-- saved_items as production has it (20240408 … 20261004220000, read from pg_constraint and
+-- pg_policies on 2026-10-07). The target columns are plain uuids here: their foreign keys point
+-- at tables this shim does not carry (posts, shorts, talent_jobs, …) and nothing under test
+-- depends on them. market_item_id, and its foreign key, are added by the migration under test.
+create table public.saved_items (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  item_type text not null,
+  post_id uuid, job_id uuid, accommodation_id uuid, message_id uuid, direct_message_id uuid,
+  short_id uuid, journey_id uuid,
+  created_at timestamptz not null default now(),
+  constraint saved_items_item_type_check
+    check (item_type in ('post', 'job', 'accommodation', 'message', 'direct_message', 'short', 'journey')),
+  constraint single_item_check check (
+    (post_id is not null)::int + (job_id is not null)::int + (accommodation_id is not null)::int
+    + (message_id is not null)::int + (direct_message_id is not null)::int + (short_id is not null)::int
+    + (journey_id is not null)::int = 1
+    and case item_type
+      when 'post' then post_id is not null
+      when 'job' then job_id is not null
+      when 'accommodation' then accommodation_id is not null
+      when 'message' then message_id is not null
+      when 'direct_message' then direct_message_id is not null
+      when 'short' then short_id is not null
+      when 'journey' then journey_id is not null
+      else false
+    end
+  ),
+  constraint unique_user_post unique (user_id, post_id),
+  constraint unique_user_job unique (user_id, job_id),
+  constraint unique_user_short unique (user_id, short_id)
+);
+create unique index idx_unique_user_journey on public.saved_items (user_id, journey_id) where journey_id is not null;
+alter table public.saved_items enable row level security;
+grant select, insert, update, delete on public.saved_items to authenticated;
+create policy "Users can view own saved items" on public.saved_items for select to authenticated
+  using ((select auth.uid()) = user_id);
+create policy "Users can insert own saved items" on public.saved_items for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+create policy "Users can delete own saved items" on public.saved_items for delete to authenticated
+  using ((select auth.uid()) = user_id);
+create policy compliance_gate_insert_saved_items on public.saved_items as restrictive for insert to authenticated
+  with check (not (select public.has_pending_compliance()));
 create table public.search_projection_log (
   id bigint generated always as identity primary key,
   entity_type text, entity_id uuid, title text, summary text, extra text, category text, removed boolean
