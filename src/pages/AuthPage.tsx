@@ -7,7 +7,12 @@ import {
 import { motion, AnimatePresence, LayoutGroup, useReducedMotion, type Variants } from 'motion/react';
 import { supabase } from '../lib/supabase';
 import { fetchContinents as fetchContinentsReference, fetchCountriesByContinent } from '../lib/referenceGeo';
-import { uploadToR2 } from '../lib/storage';
+import { checkPickedImage, type PickedImageProblem } from '../lib/storage';
+import {
+  authErrorMessage, callAuthGateway, validateAuthForm,
+  type AuthAction, type AuthField, type AuthGatewayError, type AuthSession,
+} from '../lib/authGateway';
+import { normalizePersonName, PERSON_NAME_MAX_LENGTH } from '../lib/personName';
 import { useImageCropper } from '../components/useImageCropper';
 import { savePendingAvatar } from '../lib/pendingAvatar';
 import { useLanguage } from '../lib/LanguageContext';
@@ -33,6 +38,25 @@ const MODE_RANK: Record<AuthMode, number> = { signin: 0, signup: 1, forgot: 1 };
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 const EASE_IN = [0.4, 0, 1, 1] as const;
 const TURNSTILE_ENABLED = !!import.meta.env.VITE_TURNSTILE_SITE_KEY;
+/** Which Turnstile action (and gateway route) each screen uses; the Worker refuses a mismatch. */
+const ACTION_FOR_MODE: Record<AuthMode, AuthAction> = { signin: 'signin', signup: 'signup', forgot: 'recover' };
+/** The order the fields appear in, so the first problem gets the focus. */
+const FIELD_ORDER: AuthField[] = ['name', 'email', 'password', 'continent', 'country'];
+const AVATAR_ERROR_KEYS: Record<PickedImageProblem, string> = {
+  not_image: 'authErrPhotoNotImage',
+  unsupported: 'authErrPhotoUnsupported',
+  too_large: 'authErrPhotoTooLarge',
+  corrupt: 'authErrPhotoCorrupt',
+};
+
+/** "0:28", "4:05", "1:02:00" — the live wait on the button. */
+function clock(seconds: number): string {
+  const s = Math.max(0, Math.ceil(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rest = String(s % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${rest}` : `${m}:${rest}`;
+}
 
 /**
  * Animates its own height to whatever its content measures, so the card grows and shrinks
@@ -62,6 +86,18 @@ function AutoHeight({ children, instant }: { children: React.ReactNode; instant:
     >
       <div ref={innerRef} className="auth-stage-inner">{children}</div>
     </motion.div>
+  );
+}
+
+/** A field's own problem, right under it, in the platform's error red. */
+function FieldError({ id, message, instant }: { id: string; message?: string; instant: boolean }) {
+  return (
+    <Reveal show={!!message} instant={instant}>
+      <p id={id} className="auth-field-error">
+        <CircleAlert size={14} aria-hidden="true" />
+        <span>{message}</span>
+      </p>
+    </Reveal>
   );
 }
 
@@ -110,8 +146,17 @@ export function AuthPage() {
   const { theme } = useTheme();
   const [resetEmailSent, setResetEmailSent] = useState(false);
   const { addToast } = useToast();
-  const [captchaToken, setCaptchaToken] = useState('');
   const turnstileRef = useRef<TurnstileWidgetHandle>(null);
+  // Each field's own problem, shown under it (client courtesy first, then whatever the Worker says).
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<AuthField, string>>>({});
+  // A wait the server imposed (wrong passwords, daily recovery limit), counted down live.
+  const [lock, setLock] = useState<{ mode: AuthMode; until: number; total: number; error: AuthGatewayError } | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  // True only while Cloudflare asks this visitor to interact; the check is invisible otherwise.
+  const [captchaInteractive, setCaptchaInteractive] = useState(false);
+  // A field no person can see. Anything in it means a script filled the form; the Worker refuses it.
+  const [honeypot, setHoneypot] = useState('');
+  const [avatarError, setAvatarError] = useState<string | null>(null);
   const tabRefs = useRef<Partial<Record<AuthMode, HTMLButtonElement | null>>>({});
   const reduceMotion = !!useReducedMotion();
   const uid = useId();
@@ -143,6 +188,21 @@ export function AuthPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
+
+  // The server's wait, counted down once a second; the form opens again by itself when it ends.
+  useEffect(() => {
+    if (!lock) return;
+    const tick = () => {
+      const now = Date.now();
+      setNowMs(now);
+      if (now >= lock.until) setLock(null);
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [lock]);
+  const activeLock = lock && lock.mode === mode ? lock : null;
+  const lockRemaining = activeLock ? Math.max(0, Math.ceil((activeLock.until - nowMs) / 1000)) : 0;
 
   // Signup runs with no session, so these cannot query Supabase directly — anonymous database
   // access was revoked platform-wide. Both go through the public Worker route instead, which
@@ -183,6 +243,7 @@ export function AuthPage() {
     setDirection(Math.sign(MODE_RANK[next] - MODE_RANK[mode]) || 1);
     setMode(next);
     setError(null);
+    setFieldErrors({});
   };
 
   const backToSignIn = () => {
@@ -191,6 +252,42 @@ export function AuthPage() {
     setDirection(-1);
     setMode('signin');
     setError(null);
+    setFieldErrors({});
+  };
+
+  /** A short horizontal shake of the field's box — skipped when the system asks for less motion. */
+  const shakeField = (field: AuthField) => {
+    if (reduceMotion) return;
+    const control = document.getElementById(fieldId(field))?.closest('.auth-control') as HTMLElement | null;
+    control?.animate?.(
+      [
+        { transform: 'translateX(0)' },
+        { transform: 'translateX(-6px)' },
+        { transform: 'translateX(5px)' },
+        { transform: 'translateX(-3px)' },
+        { transform: 'translateX(2px)' },
+        { transform: 'translateX(0)' },
+      ],
+      { duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    );
+  };
+
+  /** Shows each field's problem under it and moves the focus to the first one. */
+  const showFieldProblems = (problems: Partial<Record<AuthField, AuthGatewayError['code']>>) => {
+    const messages: Partial<Record<AuthField, string>> = {};
+    for (const [field, code] of Object.entries(problems) as Array<[AuthField, AuthGatewayError['code']]>) {
+      messages[field] = authErrorMessage({ code }, t, language);
+    }
+    setFieldErrors(messages);
+    const first = FIELD_ORDER.find((field) => messages[field]);
+    if (first) {
+      document.getElementById(fieldId(first))?.focus();
+      shakeField(first);
+    }
+  };
+
+  const clearFieldError = (field: AuthField) => {
+    if (fieldErrors[field]) setFieldErrors((current) => ({ ...current, [field]: undefined }));
   };
 
   const handleGoogleLogin = async () => {
@@ -211,80 +308,98 @@ export function AuthPage() {
     }
   };
 
+  /**
+   * Sign in, create the account or ask for a recovery e-mail — always through the Worker's
+   * gateway (src/lib/authGateway.ts), which checks every field, the Turnstile token, the per-account
+   * waits and the daily recovery limit before Supabase is asked anything. What runs here first is
+   * only a courtesy that explains a problem before the round trip.
+   */
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading || lockRemaining > 0) return;
+    const action = ACTION_FOR_MODE[mode];
+    const values = { ...formData, name: action === 'signup' ? normalizePersonName(formData.name) : formData.name };
+    if (values.name !== formData.name) setFormData((current) => ({ ...current, name: values.name }));
+
+    const problems = validateAuthForm(action, values);
+    if (Object.keys(problems).length > 0) {
+      setError(null);
+      showFieldProblems(problems);
+      return;
+    }
+
     setLoading(true);
     setError(null);
-
+    setFieldErrors({});
     try {
-      if (isForgotPassword) {
-        const { error } = await supabase.auth.resetPasswordForEmail(formData.email, {
-          redirectTo: `${window.location.origin}/reset-password`,
-          captchaToken: captchaToken || undefined,
-        });
-        if (error) throw error;
-        setResetEmailSent(true);
-        addToast(t('resetEmailSent'), 'info');
-      } else if (isLogin) {
-        // signInWithPassword takes either {email,password} or {phone,password} —
-        // a phone number sent under `email` fails Supabase Auth's email format
-        // check, so the phone-login toggle never actually worked.
-        const { error } = await supabase.auth.signInWithPassword(
-          usePhone
-            ? { phone: formData.phone, password: formData.password, options: { captchaToken: captchaToken || undefined } }
-            : { email: formData.email, password: formData.password, options: { captchaToken: captchaToken || undefined } }
-        );
-        if (error) throw error;
-      } else {
-        const { data, error } = await supabase.auth.signUp({
-          email: formData.email,
-          password: formData.password,
-          options: {
-            emailRedirectTo: `${window.location.origin}/`,
-            captchaToken: captchaToken || undefined,
-            data: {
-              full_name: formData.name,
-              phone: formData.phone,
-              avatar_url: formData.avatar_url,
-              continent: formData.continent,
-              country: formData.country,
-            },
-          },
-        });
-        if (error) throw error;
+      let turnstileToken = '';
+      try {
+        turnstileToken = TURNSTILE_ENABLED ? (await turnstileRef.current?.getToken()) ?? '' : '';
+      } catch {
+        turnstileRef.current?.reset();
+        setError(authErrorMessage({ code: 'captcha_failed' }, t, language));
+        return;
+      }
 
-        // Supabase hides email enumeration: signing up with an address that is
-        // already registered returns 200 with an obfuscated user and NO email
-        // sent. The only marker is an empty `identities` array.
-        if (data.user && data.user.identities?.length === 0) {
-          setError(t('emailAlreadyRegistered'));
+      const email = values.email.trim().toLowerCase();
+      const body =
+        action === 'signin'
+          ? { email, password: values.password }
+          : action === 'recover'
+            ? { email }
+            : { name: values.name, email, password: values.password, continent: values.continent, country: values.country };
+      const result = await callAuthGateway<{ session?: AuthSession; weakPassword?: string[] }>(action, {
+        ...body,
+        turnstileToken,
+        website: honeypot,
+      });
+      // The server spent the token whatever the outcome; earn the next one in the background.
+      turnstileRef.current?.reset();
+
+      if (!result.ok) {
+        const failure = result.error;
+        if (failure.retryAfterSeconds && (failure.code === 'too_many_attempts' || failure.code === 'invalid_credentials' || failure.code === 'recovery_already_sent')) {
+          setLock({ mode, until: Date.now() + failure.retryAfterSeconds * 1000, total: failure.retryAfterSeconds, error: failure });
+        }
+        const fieldOwned = failure.field && failure.field !== 'captcha' && FIELD_ORDER.includes(failure.field);
+        if (fieldOwned) {
+          showFieldProblems({ [failure.field as AuthField]: failure.code });
+        } else {
+          setError(authErrorMessage(failure, t, language));
+          if (failure.code === 'invalid_credentials') shakeField('password');
+        }
+        return;
+      }
+
+      if (action === 'signin') {
+        const session = result.data.session;
+        if (!session?.access_token || !session.refresh_token) {
+          setError(authErrorMessage({ code: 'auth_unavailable' }, t, language));
           return;
         }
-
-        if (data.user) {
-          if (data.session && avatarFile) {
-            // Email confirmation is off and we already have a session: upload now.
-            try {
-              const { url } = await uploadToR2('avatars', avatarFile);
-              await supabase.from('profiles').update({ avatar_url: url }).eq('id', data.user.id);
-            } catch (avatarErr) {
-              console.warn('Could not upload avatar at signup:', avatarErr);
-            }
-          } else if (avatarFile) {
-            // Email confirmation is on: there is no session yet to authorize the
-            // upload. Park the picture and AuthContext claims it once the user
-            // confirms and logs in (see src/lib/pendingAvatar.ts).
-            await savePendingAvatar(avatarFile, formData.email);
-          }
-          setSignUpSuccess(true);
-          addToast(t('checkEmailConfirmation'), 'info');
+        const { error: sessionError } = await supabase.auth.setSession({
+          access_token: session.access_token,
+          refresh_token: session.refresh_token,
+        });
+        if (sessionError) {
+          setError(authErrorMessage({ code: 'auth_unavailable' }, t, language));
+          return;
         }
+        if (result.data.weakPassword?.includes('pwned')) addToast(t('authWeakPasswordNotice'), 'info');
+        // AuthContext hears SIGNED_IN and the route takes the member in.
+      } else if (action === 'signup') {
+        // Email confirmation is on, so there is no session yet: the picture waits in the browser and
+        // AuthContext uploads it through the platform upload path after the first sign-in
+        // (src/lib/pendingAvatar.ts → uploadToR2 → the Worker's image checks).
+        if (avatarFile) await savePendingAvatar(avatarFile, email);
+        setSignUpSuccess(true);
+        addToast(t('checkEmailConfirmation'), 'info');
+      } else {
+        setResetEmailSent(true);
+        addToast(t('resetEmailSent'), 'info');
       }
-    } catch (err: any) {
-      setError(err.message || t('authError'));
     } finally {
       setLoading(false);
-      turnstileRef.current?.reset();
     }
   };
 
@@ -292,6 +407,14 @@ export function AuthPage() {
     const picked = e.target.files?.[0];
     e.target.value = '';
     if (!picked) return;
+    // The platform's own check on the bytes before anything opens the file; the Worker measures
+    // them again when the photo is uploaded after the first sign-in.
+    const problem = await checkPickedImage(picked);
+    if (problem) {
+      setAvatarError(t(AVATAR_ERROR_KEYS[problem]));
+      return;
+    }
+    setAvatarError(null);
     // Framed square here rather than after signup: the file is
     // parked in pendingAvatar.ts and claimed by AuthContext once
     // a session exists, so this is the only moment the person
@@ -368,17 +491,24 @@ export function AuthPage() {
             type="email"
             name="email"
             required
+            maxLength={254}
             autoComplete="email"
             inputMode="email"
             autoCapitalize="none"
             spellCheck={false}
             className="auth-input"
             placeholder={t('authEmailPlaceholder')}
+            aria-invalid={!!fieldErrors.email || undefined}
+            aria-describedby={fieldErrors.email ? fieldId('email-error') : undefined}
             value={formData.email}
-            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+            onChange={(e) => {
+              clearFieldError('email');
+              setFormData({ ...formData, email: e.target.value });
+            }}
           />
         )}
       </div>
+      <FieldError id={fieldId('email-error')} message={fieldErrors.email} instant={reduceMotion} />
     </div>
   );
 
@@ -399,11 +529,17 @@ export function AuthPage() {
           type={showPassword ? 'text' : 'password'}
           name="password"
           required
+          maxLength={72}
           autoComplete={isLogin ? 'current-password' : 'new-password'}
           className="auth-input"
           placeholder="••••••••"
+          aria-invalid={!!fieldErrors.password || undefined}
+          aria-describedby={fieldErrors.password ? fieldId('password-error') : !isLogin ? fieldId('password-hint') : undefined}
           value={formData.password}
-          onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+          onChange={(e) => {
+            clearFieldError('password');
+            setFormData({ ...formData, password: e.target.value });
+          }}
         />
         <button
           type="button"
@@ -415,15 +551,36 @@ export function AuthPage() {
           {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>
       </div>
+      {!isLogin && !fieldErrors.password && (
+        <p id={fieldId('password-hint')} className="auth-field-hint">{t('authPasswordHint')}</p>
+      )}
+      <FieldError id={fieldId('password-error')} message={fieldErrors.password} instant={reduceMotion} />
     </div>
   );
 
   const renderSocial = () => (
     <>
-      <button type="button" className="auth-google" onClick={handleGoogleLogin} disabled={loading}>
+      <button
+        type="button"
+        className="auth-google"
+        onClick={handleGoogleLogin}
+        disabled={loading}
+        aria-describedby={fieldId('google-hint')}
+      >
         <GoogleMark />
         <span>{t('authContinueWithGoogle')}</span>
+        <motion.span
+          className="auth-google-badge"
+          initial={reduceMotion ? false : { opacity: 0, scale: 0.85 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ type: 'spring', stiffness: 420, damping: 26, delay: reduceMotion ? 0 : 0.18 }}
+        >
+          {t('authGoogleRecommended')}
+        </motion.span>
       </button>
+      <p id={fieldId('google-hint')} className="auth-google-hint">
+        {mode === 'signup' ? t('authGoogleHintSignUp') : t('authGoogleHintSignIn')}
+      </p>
       <div className="auth-divider" role="separator">{t('authOrDivider')}</div>
     </>
   );
@@ -469,9 +626,16 @@ export function AuthPage() {
               <label className="auth-photo-btn">
                 <Camera size={15} />
                 <span className="auth-photo-btn-label">{avatarPreview ? t('authPhotoChange') : t('authPhotoChoose')}</span>
-                <input type="file" accept="image/*" className="sr-only" onChange={handleAvatarPick} />
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic"
+                  className="sr-only"
+                  onChange={handleAvatarPick}
+                  aria-describedby={avatarError ? fieldId('photo-error') : undefined}
+                />
               </label>
             </div>
+            <FieldError id={fieldId('photo-error')} message={avatarError ?? undefined} instant={reduceMotion} />
 
             <div className="auth-field">
               <label className="auth-label" htmlFor={fieldId('name')}>{t('authNameLabel')}</label>
@@ -482,12 +646,23 @@ export function AuthPage() {
                   type="text"
                   name="name"
                   required
+                  maxLength={PERSON_NAME_MAX_LENGTH}
                   autoComplete="name"
+                  autoCapitalize="words"
                   className="auth-input"
+                  aria-invalid={!!fieldErrors.name || undefined}
+                  aria-describedby={fieldErrors.name ? fieldId('name-error') : undefined}
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  onChange={(e) => {
+                    clearFieldError('name');
+                    setFormData({ ...formData, name: e.target.value });
+                  }}
+                  // Written the way names are written as soon as the member leaves the field:
+                  // "JOÃO SILVA" and "joão silva" both become "João Silva" (the server does the same).
+                  onBlur={() => setFormData((current) => ({ ...current, name: normalizePersonName(current.name) }))}
                 />
               </div>
+              <FieldError id={fieldId('name-error')} message={fieldErrors.name} instant={reduceMotion} />
             </div>
 
             {renderEmailField()}
@@ -502,8 +677,14 @@ export function AuthPage() {
                     id={fieldId('continent')}
                     required
                     className="auth-input"
+                    aria-invalid={!!fieldErrors.continent || undefined}
+                    aria-describedby={fieldErrors.continent ? fieldId('continent-error') : undefined}
                     value={formData.continent}
-                    onChange={handleContinentChange}
+                    onChange={(e) => {
+                      clearFieldError('continent');
+                      clearFieldError('country');
+                      handleContinentChange(e);
+                    }}
                   >
                     <option value="">{t('authSelectPlaceholder')}</option>
                     {continents.map(c => (
@@ -512,6 +693,7 @@ export function AuthPage() {
                   </select>
                   <ChevronDown size={16} className="auth-chevron" />
                 </div>
+                <FieldError id={fieldId('continent-error')} message={fieldErrors.continent} instant={reduceMotion} />
               </div>
 
               <div className="auth-field">
@@ -523,8 +705,13 @@ export function AuthPage() {
                     required
                     disabled={!formData.continent || loadingLocations}
                     className="auth-input"
+                    aria-invalid={!!fieldErrors.country || undefined}
+                    aria-describedby={fieldErrors.country ? fieldId('country-error') : undefined}
                     value={formData.country}
-                    onChange={(e) => setFormData({ ...formData, country: e.target.value })}
+                    onChange={(e) => {
+                      clearFieldError('country');
+                      setFormData({ ...formData, country: e.target.value });
+                    }}
                   >
                     <option value="">{t('authSelectPlaceholder')}</option>
                     {countries.map(c => (
@@ -535,6 +722,7 @@ export function AuthPage() {
                     ? <Loader2 size={16} className="auth-chevron animate-spin" />
                     : <ChevronDown size={16} className="auth-chevron" />}
                 </div>
+                <FieldError id={fieldId('country-error')} message={fieldErrors.country} instant={reduceMotion} />
               </div>
             </div>
           </div>
@@ -663,7 +851,28 @@ export function AuthPage() {
                   </div>
                 </LayoutGroup>
 
-                <form onSubmit={handleSubmit}>
+                <form
+                  onSubmit={handleSubmit}
+                  noValidate
+                  // The check starts at the first touch of the form, invisibly, so the token is
+                  // usually ready before the member presses the button.
+                  onFocusCapture={() => turnstileRef.current?.prime()}
+                  onPointerDownCapture={() => turnstileRef.current?.prime()}
+                >
+                  {/* Honeypot: off-screen, unfocusable, unlabelled for assistive tech. People never
+                      fill it; form-filling scripts do, and the Worker refuses those requests. */}
+                  <div className="auth-hp" aria-hidden="true">
+                    <label htmlFor={fieldId('website')}>Website</label>
+                    <input
+                      id={fieldId('website')}
+                      type="text"
+                      name="website"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={honeypot}
+                      onChange={(e) => setHoneypot(e.target.value)}
+                    />
+                  </div>
                   <AutoHeight instant={reduceMotion}>
                     <AnimatePresence mode="popLayout" initial={false} custom={direction}>
                       <motion.div
@@ -679,43 +888,61 @@ export function AuthPage() {
                     </AnimatePresence>
                   </AutoHeight>
 
-                  <Reveal show={!!error} instant={reduceMotion}>
+                  <Reveal show={!!(activeLock || error)} instant={reduceMotion}>
                     <div className="auth-error" role="alert">
                       <CircleAlert size={16} />
-                      <span>{error}</span>
+                      <span>{activeLock ? authErrorMessage(activeLock.error, t, language, lockRemaining) : error}</span>
                     </div>
                   </Reveal>
 
+                  {/* Always mounted (Cloudflare must be able to show its check at any moment) but
+                      folded to nothing unless this visitor is asked to interact. */}
                   {TURNSTILE_ENABLED && (
-                    <div className="auth-captcha">
+                    <motion.div
+                      className="auth-captcha"
+                      initial={false}
+                      animate={captchaInteractive ? { height: 'auto', opacity: 1, marginTop: 16 } : { height: 0, opacity: 0, marginTop: 0 }}
+                      transition={reduceMotion ? { duration: 0 } : { duration: 0.34, ease: EASE_OUT }}
+                      aria-hidden={!captchaInteractive}
+                    >
+                      <p className="auth-captcha-prompt" aria-live="polite">{captchaInteractive ? t('authCaptchaPrompt') : ''}</p>
                       <TurnstileWidget
                         ref={turnstileRef}
-                        onToken={setCaptchaToken}
+                        action={ACTION_FOR_MODE[mode]}
                         size="flexible"
                         theme={theme}
                         language={language}
+                        onInteractiveChange={setCaptchaInteractive}
                       />
-                    </div>
+                    </motion.div>
                   )}
 
                   <button
                     type="submit"
                     className="auth-submit"
-                    disabled={loading || (TURNSTILE_ENABLED && !captchaToken)}
+                    disabled={loading || lockRemaining > 0}
+                    aria-busy={loading || undefined}
                   >
+                    {activeLock && lockRemaining > 0 && (
+                      <span
+                        className="auth-submit-progress"
+                        aria-hidden="true"
+                        style={{ transform: `scaleX(${Math.min(1, lockRemaining / Math.max(1, activeLock.total))})` }}
+                      />
+                    )}
                     {loading ? (
                       <Loader2 size={20} className="animate-spin" />
                     ) : (
                       <AnimatePresence mode="popLayout" initial={false}>
                         <motion.span
-                          key={submitLabel}
+                          key={lockRemaining > 0 ? 'wait' : submitLabel}
                           className="auth-submit-label"
                           initial={{ opacity: 0, y: reduceMotion ? 0 : 14 }}
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: reduceMotion ? 0 : -14 }}
                           transition={{ duration: 0.24, ease: EASE_OUT }}
                         >
-                          {submitLabel}
+                          {lockRemaining > 0 ? t('authWaitButton').replace('{time}', clock(lockRemaining)) : submitLabel}
                         </motion.span>
                       </AnimatePresence>
                     )}

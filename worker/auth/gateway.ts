@@ -78,35 +78,40 @@ export const AUTH_LIMITS = {
   ipLock: { freeFailures: 20, lockSeconds: [900, 1800, 3600], decaySeconds: 3600 },
 } as const satisfies Record<string, unknown>;
 
-/** What the browser is told. `code` drives the translated message; nothing here is free text. */
-export type AuthErrorCode =
-  | 'invalid_request'
-  | 'origin_not_allowed'
-  | 'captcha_required'
-  | 'captcha_failed'
-  | 'captcha_unavailable'
-  | 'email_required'
-  | 'email_invalid'
-  | 'password_required'
-  | 'password_too_short'
-  | 'password_too_long'
-  | 'password_same_as_email'
-  | 'name_required'
-  | 'name_too_short'
-  | 'name_too_long'
-  | 'name_invalid_characters'
-  | 'continent_required'
-  | 'country_required'
-  | 'location_invalid'
-  | 'invalid_credentials'
-  | 'too_many_attempts'
-  | 'email_not_confirmed'
-  | 'account_suspended'
-  | 'weak_password'
-  | 'email_taken'
-  | 'recovery_already_sent'
-  | 'email_send_limited'
-  | 'auth_unavailable';
+/**
+ * What the browser is told. `code` drives the translated message; nothing here is free text.
+ * src/lib/authGateway.ts mirrors this list (its test fails if the two drift apart).
+ */
+export const AUTH_ERROR_CODES = [
+  'invalid_request',
+  'origin_not_allowed',
+  'captcha_required',
+  'captcha_failed',
+  'captcha_unavailable',
+  'email_required',
+  'email_invalid',
+  'password_required',
+  'password_too_short',
+  'password_too_long',
+  'password_same_as_email',
+  'name_required',
+  'name_too_short',
+  'name_too_long',
+  'name_invalid_characters',
+  'continent_required',
+  'country_required',
+  'location_invalid',
+  'invalid_credentials',
+  'too_many_attempts',
+  'email_not_confirmed',
+  'account_suspended',
+  'weak_password',
+  'email_taken',
+  'recovery_already_sent',
+  'email_send_limited',
+  'auth_unavailable',
+] as const;
+export type AuthErrorCode = (typeof AUTH_ERROR_CODES)[number];
 
 export type AuthField = 'name' | 'email' | 'password' | 'continent' | 'country' | 'captcha';
 
