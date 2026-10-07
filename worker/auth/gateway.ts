@@ -161,7 +161,8 @@ export function validatePassword(raw: unknown, email: string, forNewAccount: boo
 
 export function validateName(raw: unknown): string {
   const result = validatePersonName(typeof raw === 'string' ? raw : '');
-  if (result.ok) return result.value;
+  // Narrowed with `in` so this also typechecks under the app's non-strict tsconfig (tests import it).
+  if (!('problem' in result)) return result.value;
   const code = ({
     required: 'name_required',
     too_short: 'name_too_short',

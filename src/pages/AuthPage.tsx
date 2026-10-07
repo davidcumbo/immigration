@@ -356,7 +356,7 @@ export function AuthPage() {
       // The server spent the token whatever the outcome; earn the next one in the background.
       turnstileRef.current?.reset();
 
-      if (!result.ok) {
+      if ('error' in result) {
         const failure = result.error;
         if (failure.retryAfterSeconds && (failure.code === 'too_many_attempts' || failure.code === 'invalid_credentials' || failure.code === 'recovery_already_sent')) {
           setLock({ mode, until: Date.now() + failure.retryAfterSeconds * 1000, total: failure.retryAfterSeconds, error: failure });

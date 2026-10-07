@@ -114,7 +114,8 @@ export function validateAuthForm(action: AuthAction, values: AuthFormValues): Pa
   const problems: Partial<Record<AuthField, AuthErrorCode>> = {};
   if (action === 'signup') {
     const name = validatePersonName(values.name);
-    if (!name.ok) {
+    // Narrowed with `in`: the app's tsconfig is not strict, where `!name.ok` does not narrow.
+    if ('problem' in name) {
       problems.name = ({
         required: 'name_required',
         too_short: 'name_too_short',
