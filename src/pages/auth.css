@@ -100,8 +100,20 @@
     padding: 24px 24px 64px;
   }
   :is(#root, body) .auth-page .auth-card { grid-column: 1; grid-row: 1; justify-self: start; }
-  :is(#root, body) .auth-page .auth-hero { grid-column: 2; grid-row: 1; padding: 0; }
-  :is(#root, body) .auth-page .auth-logo { width: min(100%, 540px); }
+  /* The logo holds still while the form scrolls (the account form is taller than most screens):
+     its column sticks with its top at the middle of the viewport, and the image is lifted by half
+     its own height so it stays centred. The lift is on the <img>, because the column itself
+     carries Framer Motion's entrance transform. */
+  :is(#root, body) .auth-page .auth-hero {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    position: sticky;
+    top: 50vh;
+    top: 50dvh;
+    padding: 0;
+  }
+  :is(#root, body) .auth-page .auth-logo { width: min(100%, 540px); transform: translateY(-50%); }
 }
 
 /* ── Sign in / Create account switch ───────────────────────────────────── */
@@ -185,13 +197,16 @@
 }
 :is(#root, body) .auth-page .auth-back:hover { color: var(--color-foreground); }
 
-/* Google */
+/* Google — the recommended way in: easier for the member, and the account inherits Google's own
+   protections. The two buttons share one width, narrower than the fields and centred under them. */
 :is(#root, body) .auth-page .auth-google {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 12px;
-  width: 100%;
+  width: min(100%, 288px);
+  margin-inline: auto;
   height: 48px;
   padding: 0 16px;
   border: 1px solid var(--color-border);
@@ -206,6 +221,32 @@
 }
 :is(#root, body) .auth-page .auth-google:hover { background: var(--color-surface-2); }
 :is(#root, body) .auth-page .auth-google:disabled { opacity: 0.5; cursor: not-allowed; }
+/* RECOMMENDED: a small tag sitting on the button's top edge, so the button keeps its width.
+   Accent blue with black bold lettering (AGENTS.md contrast rule), no glow. */
+:is(#root, body) .auth-page .auth-google-badge {
+  position: absolute;
+  top: -10px;
+  right: 16px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: #000000;
+  background: var(--color-accent);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+:is(#root, body) .auth-page .auth-google-hint {
+  margin: 10px auto 0;
+  max-width: 320px;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: center;
+}
 
 :is(#root, body) .auth-page .auth-divider {
   display: flex;
@@ -277,6 +318,31 @@
   box-shadow: inset 0 0 0 1px var(--color-accent);
 }
 :is(#root, body) .auth-page .auth-control[data-disabled="true"] { opacity: 0.5; }
+/* A field with a problem: its box turns error red (owner's rule: errors are always red). */
+:is(#root, body) .auth-page .auth-control:has(> .auth-input[aria-invalid="true"]) { border-color: var(--color-error); }
+:is(#root, body) .auth-page .auth-control:has(> .auth-input[aria-invalid="true"]):focus-within {
+  box-shadow: inset 0 0 0 1px var(--color-error);
+}
+:is(#root, body) .auth-page .auth-control:has(> .auth-input[aria-invalid="true"]) > .auth-icon { color: var(--color-error); }
+:is(#root, body) .auth-page .auth-field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding-top: 2px;
+  color: var(--color-error);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+:is(#root, body) .auth-page .auth-field-error svg { flex: none; margin-top: 2px; }
+:is(#root, body) .auth-page .auth-field-hint {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+}
 :is(#root, body) .auth-page .auth-control > .auth-icon {
   flex: none;
   margin-left: 14px;
@@ -411,8 +477,28 @@
 }
 :is(#root, body) .auth-page .auth-error svg { flex: none; margin-top: 1px; }
 
-/* Turnstile's box is 65px tall; reserving it keeps the button from jumping when it loads. */
-:is(#root, body) .auth-page .auth-captcha { min-height: 65px; margin-top: 20px; }
+/* Turnstile, folded to nothing (height 0, set by Framer Motion) unless Cloudflare asks this
+   visitor to interact; then it opens with a one-line prompt. Never display:none — the widget must
+   stay mounted and measurable for Cloudflare to show its check. */
+:is(#root, body) .auth-page .auth-captcha { overflow: hidden; }
+:is(#root, body) .auth-page .auth-captcha-prompt {
+  margin: 0 0 8px;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+:is(#root, body) .auth-page .auth-captcha-prompt:empty { display: none; }
+
+/* Honeypot: off-screen rather than display:none, which some form-filling scripts skip. */
+:is(#root, body) .auth-page .auth-hp {
+  position: absolute;
+  left: -10000px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
 
 /* ── Primary button: the platform's CTA token (white on black / black on white) ── */
 :is(#root, body) .auth-page .auth-submit {
@@ -421,9 +507,9 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  width: 100%;
+  width: min(100%, 288px);
   height: 48px;
-  margin-top: 20px;
+  margin: 20px auto 0;
   padding: 0 16px;
   overflow: hidden;
   border: 0;
@@ -439,7 +525,20 @@
 :is(#root, body) .auth-page .auth-submit:hover:not(:disabled) { background: var(--color-cta-hover); }
 :is(#root, body) .auth-page .auth-submit:active:not(:disabled) { transform: scale(0.985); }
 :is(#root, body) .auth-page .auth-submit:disabled { opacity: 0.45; cursor: not-allowed; }
-:is(#root, body) .auth-page .auth-submit-label { display: inline-block; }
+:is(#root, body) .auth-page .auth-submit-label { position: relative; display: inline-block; }
+/* A security wait: the button counts down and a band drains across it, one second at a time. */
+:is(#root, body) .auth-page .auth-submit-progress {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  background: var(--color-cta-hover);
+  opacity: 0.55;
+  transition: transform 1s linear;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(#root, body) .auth-page .auth-submit-progress { transition: none; }
+}
 
 :is(#root, body) .auth-page .auth-legal {
   margin: 16px 0 0;

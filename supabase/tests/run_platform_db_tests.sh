@@ -27,6 +27,7 @@ MIGRATIONS=(
   20261005312000_dating_privacy_b_close_direct_reads.sql
   20261006130000_search_directory_text.sql
   20261006140000_specialist_verification.sql
+  20261007150000_person_name_normalization.sql
 )
 
 "${PSQL[@]}" "$ADMIN_URL" -c "drop database if exists ${DB_NAME}" -c "create database ${DB_NAME}"
@@ -74,3 +75,4 @@ run_suite bookings_integrity.sql "ALL BOOKINGS INTEGRITY TESTS PASSED"
 run_suite dating_privacy.sql "ALL RELATIONSHIPS PRIVACY TESTS PASSED"
 run_suite specialist_verification.sql "ALL SPECIALIST VERIFICATION TESTS PASSED"
 run_suite search_directory_text.sql "ALL SEARCH DIRECTORY TEXT TESTS PASSED"
+run_suite person_name_normalization.sql "ALL PERSON NAME TESTS PASSED"
