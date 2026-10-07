@@ -109,11 +109,18 @@
   // FEED_REFRESHER (worker/feed/refresher.ts) is one global object that folds the database's
   // change events into at most one feed-pool rebuild per five seconds — the alternative,
   // deleting the cached pool on every post, would send every colo to Postgres at once.
+  //
+  // CHAT_SHARD / CHAT_COORDINATOR are the chat hub's objects (worker/realtime/), which live in
+  // the SEPARATE Worker `immigration-realtime` (wrangler.realtime.jsonc): a deploy of this Worker
+  // restarts its own objects and would drop every chat socket, so the sockets live elsewhere and
+  // this Worker only publishes to them. Deploy immigration-realtime BEFORE this block ships.
   "durable_objects": {
     "bindings": [
       { "name": "RATE_LIMITER", "class_name": "RateLimiter" },
       { "name": "AI_ASSISTANT", "class_name": "AiAssistant" },
-      { "name": "FEED_REFRESHER", "class_name": "FeedPoolRefresher" }
+      { "name": "FEED_REFRESHER", "class_name": "FeedPoolRefresher" },
+      { "name": "CHAT_SHARD", "class_name": "ChatShard", "script_name": "immigration-realtime" },
+      { "name": "CHAT_COORDINATOR", "class_name": "ChatCoordinator", "script_name": "immigration-realtime" }
     ]
   },
   "migrations": [
@@ -161,7 +168,9 @@
       { "queue": "chatbot-historico", "binding": "CHATBOT_HISTORICO" },
       { "queue": "moderacao", "binding": "MODERACAO" },
       { "queue": "himmih-engagement", "binding": "ENGAGEMENT_QUEUE" },
-      { "queue": "himmih-feed-events", "binding": "FEED_QUEUE" }
+      { "queue": "himmih-feed-events", "binding": "FEED_QUEUE" },
+      // Producer only: a chat publish that could not reach a shard; consumed by immigration-realtime.
+      { "queue": "himmih-chat-hub", "binding": "CHAT_HUB_RETRY" }
     ],
     "consumers": [
       {
@@ -244,6 +253,24 @@
     // The database → edge webhook (/api/internal/db-event, worker/events/dbEvents.ts) is
     // configured by the secret DB_EVENT_SECRET (`wrangler secret put`), the same value the
     // trigger reads from Vault (supabase/migrations/20261007121000). Absent = route is 404.
+    //
+    // The chat hub (worker/realtime/, docs/runbooks/chat-hub.md): "off" | "shadow" (every send
+    // is published to the shards, no ticket is issued — nobody depends on it yet) | "on" for
+    // CHAT_HUB_PERCENT of accounts (staff first while CHAT_HUB_STAFF_FIRST) and the channel
+    // kinds in CHAT_HUB_KINDS ("group", "inbox"). CHAT_HUB_DUAL "true" keeps the legacy channel
+    // open beside the socket and the client reports what each delivered (the compare stage).
+    // CHAT_HUB_EPOCH is baked into every ticket — bump it to invalidate them all at once; it must
+    // equal immigration-realtime's. Needs the secret CHAT_HUB_TICKET_SECRET (same value in both
+    // Workers) and migration 20261007200000 applied; without either the ticket route is 404.
+    "CHAT_HUB": "off",
+    "CHAT_HUB_PERCENT": "0",
+    "CHAT_HUB_KINDS": "group",
+    "CHAT_HUB_STAFF_FIRST": "true",
+    "CHAT_HUB_DUAL": "true",
+    "CHAT_HUB_EPOCH": "1",
+    "CHAT_TICKET_TTL_SECONDS": "900",
+    "CHAT_HUB_JURISDICTION": "eu",
+    "CHAT_HUB_SHARD_TARGET": "2000",
     // How an access token is confirmed against Supabase Auth (worker/index.ts getUserId):
     // "always" = today (per isolate, per minute), "shared" = one confirmation per token per
     // minute platform-wide (KV), "local" = the ES256 signature alone, except on routes that

@@ -27,9 +27,14 @@
 interface Env {
   /** Service binding to the backend Worker (see wrangler.jsonc). */
   API: Fetcher;
+  /** Service binding to the chat hub Worker; only the WebSocket upgrade goes there (optional until it is deployed). */
+  REALTIME?: Fetcher;
   /** Cross-script binding to the Worker's RateLimiter DO (optional — limiter fails open without it). */
   RATE_LIMITER?: DurableObjectNamespace;
 }
+
+/** The one path served by the realtime Worker: the chat socket upgrade (worker/realtime/index.ts). */
+const REALTIME_CONNECT_PATH = '/api/realtime/connect';
 
 // Generous by design: a real user (or a whole CGNAT sharing one IP) never approaches this on the
 // low-frequency /api surface, while a single-source flood blows past it in seconds.
@@ -64,7 +69,10 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       ? false
       : pathname.startsWith(EVENTS_PREFIX)
         ? await ipFloodBlocked(request, env, 'ip-events', EVENTS_PER_IP_MAX)
-        : await ipFloodBlocked(request, env, 'ip', PER_IP_MAX);
+        : pathname === REALTIME_CONNECT_PATH
+          // A reconnect wave from one office IP is normal; a bounded window of its own, never an exemption.
+          ? await ipFloodBlocked(request, env, 'ip-ws', EVENTS_PER_IP_MAX)
+          : await ipFloodBlocked(request, env, 'ip', PER_IP_MAX);
     if (blocked) {
       return new Response(JSON.stringify({ error: 'Too many requests. Please slow down.' }), {
         status: 429,
@@ -74,5 +82,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
   } catch {
     // Fail open: a limiter fault must never break the API.
   }
+  // The chat socket upgrade is served by the realtime Worker; the 101 passes through the binding.
+  if (new URL(request.url).pathname === REALTIME_CONNECT_PATH && env.REALTIME) return env.REALTIME.fetch(request);
   return env.API.fetch(request);
 };

@@ -128,7 +128,7 @@ for (const relative of sourceFiles) {
       if (callee === 'window.open' && relative !== 'src/lib/safeUrl.ts') {
         fail(`${location(node, sourceFile, relative)}: window.open must go through openSafeExternalUrl`);
       }
-      if (relative === 'worker/index.ts' && callee === 'request.json') {
+      if ((relative === 'worker/index.ts' || relative.startsWith('worker/realtime/')) && callee === 'request.json') {
         fail(`${location(node, sourceFile, relative)}: request.json must use readBoundedJson`);
       }
     }
@@ -511,6 +511,46 @@ requireText('supabase/migrations/20261007121000_feed_db_events.sql', [
 // The route is exempt from bot defence by path (pg_net is not a browser) — only because the
 // signature check above is what authenticates it. Keep the two in step.
 requireText('worker/botDefense.ts', ['if (pathname === "/api/internal/db-event") return true;']);
+
+// ---------------------------------------------------------------------------
+// The chat hub (worker/realtime/).
+//
+// The Durable Objects hold sockets and durable heads and NOTHING that could reach the database:
+// no Supabase import, URL or credential. The socket is opened only through a ticket the main
+// Worker signed with a dedicated secret (never SIGNING_SECRET), carried in the subprotocol list
+// (never the URL), and the object is derived from that ticket, never from a client-named id.
+// Sockets are accepted with the Hibernation API only.
+// ---------------------------------------------------------------------------
+{
+  for (const file of ['worker/realtime/shard.ts', 'worker/realtime/coordinator.ts']) {
+    const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    if (/@supabase|SUPABASE_URL|SERVICE_ROLE|rest\/v1|supabaseRpc/.test(text)) {
+      fail(`${file}: a chat hub object must never reach the database or hold a database credential`);
+    }
+    if (/\.accept\(\)/.test(text)) fail(`${file}: sockets must be accepted with acceptWebSocket (hibernation), never .accept()`);
+  }
+  requireText('worker/realtime/shard.ts', ['this.state.acceptWebSocket(server, tags)', "setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))"]);
+  const connect = fs.readFileSync(path.join(ROOT, 'worker/realtime/index.ts'), 'utf8');
+  if (!/verifyTicket\(ticket, ticketSecrets\(env\)/.test(connect) || !/parseSubprotocols\(request\.headers\.get\('Sec-WebSocket-Protocol'\)\)/.test(connect)) {
+    fail('worker/realtime/index.ts: the upgrade must verify a ticket taken from Sec-WebSocket-Protocol');
+  }
+  if (/searchParams\.get\(['"]ticket['"]\)/.test(connect)) fail('worker/realtime/index.ts: a ticket must never be read from the URL');
+  if (!/shardObjectName\(claims\.ch, claims\.s\)/.test(connect)) fail('worker/realtime/index.ts: the object must be derived from the verified ticket');
+  for (const file of ['worker/realtime/ticket.ts', 'worker/realtime/api.ts', 'worker/realtime/index.ts']) {
+    if (/SIGNING_SECRET/.test(fs.readFileSync(path.join(ROOT, file), 'utf8'))) fail(`${file}: chat tickets must not reuse SIGNING_SECRET`);
+  }
+  requireText('wrangler.realtime.jsonc', ['"workers_dev": false', '"CHAT_HUB_TICKET_SECRET"', '"new_sqlite_classes": ["ChatShard", "ChatCoordinator"]']);
+  for (const relative of sourceFiles) {
+    if (relative.startsWith('src/') && /CHAT_HUB_TICKET_SECRET/.test(fs.readFileSync(path.join(ROOT, relative), 'utf8'))) {
+      fail(`${relative}: the chat ticket secret must never be referenced in the browser bundle`);
+    }
+  }
+  // Both CSP copies name the same-site wss origins (additive) — a silent fallback must not mask a miss.
+  for (const file of ['worker/index.ts', 'public/_headers']) {
+    const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    if (!/wss:\/\/immitrip\.com wss:\/\/www\.immitrip\.com wss:\/\/immi7\.pages\.dev/.test(text)) fail(`${file}: connect-src must name the chat hub's wss origins`);
+  }
+}
 
 if (failures.length) {
   console.error('Security gate failed:');

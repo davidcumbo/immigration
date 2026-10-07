@@ -1,0 +1,99 @@
+{
+  // The chat hub's own Worker: the Durable Objects that hold chat WebSockets (worker/realtime/).
+  // Deploy: npm run cf:deploy:realtime   — RARELY, off-peak: a code deploy restarts every object
+  // and drops every socket it holds. The main Worker (wrangler.worker.jsonc) deploys several
+  // times a day and only HOLDS BINDINGS to these classes (script_name), so its deploys do not
+  // touch a single socket. docs/runbooks/chat-hub.md has the order of operations.
+  //
+  //   browser ── wss /api/realtime/connect ──▶ Pages (REALTIME service binding) ──▶ this Worker
+  //   main Worker ── publish ──▶ CHAT_SHARD / CHAT_COORDINATOR (cross-script bindings) ──▶ here
+  "name": "immigration-realtime",
+  "main": "worker/realtime/index.ts",
+  "compatibility_date": "2026-08-31",
+  "compatibility_flags": ["nodejs_compat"],
+  "account_id": "17c5b1e08e1e88ce1d6490ab28ddc4a3",
+  "keep_vars": true,
+
+  // No public *.workers.dev URL: reachable through the Pages service binding only. This Worker
+  // holds NO Supabase credential — who may listen was decided by the main Worker when it signed
+  // the ticket. CHAT_HUB_TICKET_SECRET is the one secret, and it must equal the main Worker's.
+  "workers_dev": false,
+  "preview_urls": false,
+  "secrets": {
+    "required": ["CHAT_HUB_TICKET_SECRET"]
+  },
+
+  // One object per shard of a room (and one per mailbox), one coordinator per room. SQLite-backed:
+  // the shards store only durable heads (conversation → newest sequence) and their owner pin —
+  // never message bodies. EU jurisdiction is applied in code (CHAT_HUB_JURISDICTION).
+  "durable_objects": {
+    "bindings": [
+      { "name": "CHAT_SHARD", "class_name": "ChatShard" },
+      { "name": "CHAT_COORDINATOR", "class_name": "ChatCoordinator" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1-chat-hub", "new_sqlite_classes": ["ChatShard", "ChatCoordinator"] }
+  ],
+
+  // The same KV namespace as the main Worker: the room plans the coordinators mirror and the
+  // publishers read live here, under worker/cache/keys.ts's chat keys.
+  "kv_namespaces": [
+    { "binding": "CACHE_KV", "id": "b9d5f2e5a954497d983bb394b06c7255" }
+  ],
+
+  // Payload-free hub telemetry (worker/realtime/publish.ts recordPublish): never an account id.
+  "analytics_engine_datasets": [
+    { "binding": "CHAT_METRICS", "dataset": "himmih_chat" }
+  ],
+
+  // A publish that could not reach a shard is retried from here (worker/realtime/retry.ts);
+  // shards dedupe by message id, so a retry never shows a frame twice.
+  // BEFORE THE FIRST DEPLOY:
+  //   npx wrangler queues create himmih-chat-hub     --message-retention-period-secs 86400
+  //   npx wrangler queues create himmih-chat-hub-dlq --message-retention-period-secs 86400
+  "queues": {
+    "producers": [
+      { "queue": "himmih-chat-hub", "binding": "CHAT_HUB_RETRY" }
+    ],
+    "consumers": [
+      {
+        "queue": "himmih-chat-hub",
+        "max_batch_size": 50,
+        "max_batch_timeout": 2,
+        "max_retries": 5,
+        "max_concurrency": 20,
+        "retry_delay": 10,
+        "dead_letter_queue": "himmih-chat-hub-dlq"
+      }
+    ]
+  },
+
+  "vars": {
+    // Baked into every ticket; bumping it invalidates them all at once (the kill switch). Must
+    // equal the main Worker's CHAT_HUB_EPOCH.
+    "CHAT_HUB_EPOCH": "1",
+    "CHAT_HUB_JURISDICTION": "eu",
+    // Sockets a shard refuses beyond (1013 + Retry-After); the coordinator grows a room past
+    // CHAT_HUB_SHARD_TARGET sockets per shard, long before this.
+    "CHAT_HUB_SHARD_HARD_MAX": "6000",
+    "CHAT_HUB_SHARD_TARGET": "2000",
+    "CHAT_HUB_MAX_SHARDS": "256",
+    // Frames each shard keeps in memory per conversation for reconnect replay.
+    "CHAT_HUB_RING": "512",
+    // Publishing from here (the retry consumer) must not be switched off by the main Worker's
+    // CHAT_HUB var: this Worker only ever retries what the main Worker already decided to publish.
+    "CHAT_HUB": "on"
+  },
+
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": false,
+      "persist": true
+    },
+    "traces": { "enabled": false }
+  }
+}

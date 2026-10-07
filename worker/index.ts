@@ -93,7 +93,7 @@ import { beginTurn as beginAiTurn, releaseTurn as releaseAiTurn, settleTurn as s
 import { isPanfiloLanguage } from '../src/lib/panfiloDiscovery';
 import { isInterviewMode, isInterviewRole } from '../src/lib/panfiloInterview';
 import { formatPromptNow } from '../src/lib/panfiloText';
-import { callUserRpc } from './supabaseRpc';
+import { callUserRpc, callUserSelect } from './supabaseRpc';
 import { botDefenseResponse } from './botDefense';
 import { handleAuthRequest, type AuthGatewayDeps } from './auth/gateway';
 import { applyAuthGuard, parseAuthGuardOp, type AuthGuardOp, type AuthGuardResult, type AuthGuardState } from './auth/guard';
@@ -169,8 +169,14 @@ import { HOME_PAGE_ROUTE, handleHomePage, type HomeApiEnv } from './feed/api';
 import { invalidateViewerVector, refreshFeedPools } from './feed/leaves';
 import { DB_EVENT_ROUTE, handleDbEvent, type DbEventsEnv } from './events/dbEvents';
 import { FEED_QUEUE_NAME, consumeFeedEventBatch } from './events/feedConsumer';
+import {
+  CHAT_HISTORY_ROUTE, CHAT_REVOKE_ROUTE, CHAT_TICKET_ROUTE, handleChatHistory, handleChatRevoke, handleChatTicket,
+  type ChatHubDeps, type ChatHubEnv,
+} from './realtime/api';
+import { chatEventFromRow, chatHubMode, publishChatEvent, senderDisplayName } from './realtime/publish';
+import type { ChatTable } from '../src/lib/chatHub/protocol';
 
-export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsEnv {
+export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsEnv, ChatHubEnv {
   ASSETS: Fetcher;
   MEDIA: R2Bucket;
   /**
@@ -359,6 +365,8 @@ const POST_API_PATHS = new Set([
   "/api/auth/recover",
   ENGAGEMENT_ROUTE,
   DB_EVENT_ROUTE,
+  CHAT_TICKET_ROUTE,
+  CHAT_REVOKE_ROUTE,
 ]);
 
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
@@ -368,6 +376,7 @@ const GET_API_PATHS = new Set([
   "/api/reference/geo",
   "/api/home/sidebar",
   HOME_PAGE_ROUTE,
+  CHAT_HISTORY_ROUTE,
   "/api/feed/page",
   "/api/profile/view",
   "/api/social/story-comments",
@@ -562,7 +571,9 @@ const CONTENT_SECURITY_POLICY = [
   "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://picsum.photos https://img.youtube.com https://i.ytimg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://flagcdn.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com",
+  // The chat hub's WebSocket is same-site, but not every browser extends 'self' to wss:, so the
+  // three hosts the app is served from are named. Additive — nothing else in the policy moves.
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://immitrip.com wss://www.immitrip.com wss://immi7.pages.dev https://challenges.cloudflare.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com",
   "frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com",
   "object-src 'none'",
   "base-uri 'self'",
@@ -1749,7 +1760,67 @@ const MESSAGE_TABLES: Record<"direct" | "admin", MessageTableConfig> = {
 
 const STORY_PREVIEW_URL_MAX_LENGTH = 2048;
 
-async function handleMessageCreate(request: Request, env: Env, kind: "direct" | "admin"): Promise<Response> {
+// --- The chat hub's side of a send ----------------------------------------------------------
+//
+// A message is announced to the hub only AFTER the database accepted it and after the HTTP
+// response (ctx.waitUntil): the insert asks PostgREST for the row back (return=representation —
+// the sender can always read their own row under every SELECT policy), takes the sequence the
+// trigger assigned (migration 20261007200000), and publishes a frame built from THAT row, never
+// from the client's body. A retried send that meets 23505 reads the existing row back and
+// publishes it too: the first attempt may have died after commit without announcing it, and the
+// shards dedupe by message id. Nothing about validation, limits, compliance or RLS changes.
+function chatHubDeps(env: Env): ChatHubDeps {
+  return {
+    getBearerToken,
+    getUserId: (token) => getUserId(token, env),
+    readBoundedJson: (req, maxBytes) => readBoundedJson(req, maxBytes),
+    json,
+    allowRateLimit: (userId, bucket, windowSeconds, max) => allowRateLimit(userId, bucket, windowSeconds, max, env),
+    isStaff: (token) => isChatStaff(token, env),
+  };
+}
+
+/** Staff for the chat hub: platform admin or the `messages` permission, as the caller. */
+async function isChatStaff(token: string, env: Env): Promise<boolean> {
+  const admin = await callUserRpc("is_admin", {}, token, env).catch(() => null);
+  if (admin?.ok && admin.data === true) return true;
+  const worker = await callUserRpc("worker_has_permission", { p_permission: "messages" }, token, env).catch(() => null);
+  return Boolean(worker?.ok && worker.data === true);
+}
+
+/** The inserted row's frame to the hub, after the response. Never throws into the route. */
+async function announceChatRow(env: Env, token: string, table: ChatTable, row: Record<string, unknown>, groupId: string | null): Promise<void> {
+  try {
+    const anonymous = table === "messages" && row.is_anonymous === true;
+    const senderId = typeof row.sender_id === "string" ? row.sender_id : null;
+    const senderName = table === "messages" && !anonymous && senderId ? await senderDisplayName(env, token, senderId) : null;
+    const event = chatEventFromRow(table, row, { senderName, groupId });
+    if (!event) {
+      console.log(JSON.stringify({ msg: "chat_hub_no_sequence", table }));
+      return;
+    }
+    const outcome = await publishChatEvent(env, event);
+    console.log(JSON.stringify({ msg: "chat_hub_publish", table, ...outcome }));
+  } catch (error) {
+    console.error(JSON.stringify({ msg: "chat_hub_publish_failed", table, reason: (error as Error)?.name ?? "unknown" }));
+  }
+}
+
+/** The row an insert returned (return=representation), or null. */
+async function insertedRow(response: Response): Promise<Record<string, unknown> | null> {
+  const body = await response.json().catch(() => null) as unknown;
+  const row = Array.isArray(body) ? body[0] : body;
+  return row && typeof row === "object" ? (row as Record<string, unknown>) : null;
+}
+
+/** The existing row of a retried send (23505), read as the user — the sender always sees it. */
+async function existingRow(table: ChatTable, id: string, token: string, env: Env): Promise<Record<string, unknown> | null> {
+  const result = await callUserSelect(`${table}?id=eq.${id}&select=*&limit=1`, token, env).catch(() => null);
+  const row = Array.isArray(result?.data) ? result!.data[0] : null;
+  return row && typeof row === "object" ? (row as Record<string, unknown>) : null;
+}
+
+async function handleMessageCreate(request: Request, env: Env, kind: "direct" | "admin", ctx: ExecutionContext): Promise<Response> {
   const token = getBearerToken(request);
   const userId = await getUserId(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
@@ -1830,13 +1901,15 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
   if (storyId !== undefined) payload.story_id = storyId;
   if (storyPreviewUrl !== undefined) payload.story_preview_url = storyPreviewUrl;
 
+  const hub = chatHubMode(env) !== "off";
   const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${cfg.table}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
       apikey: env.SUPABASE_ANON_KEY,
-      Prefer: "return=minimal",
+      // The row back, so the trigger-assigned sequence can be returned and announced.
+      Prefer: hub ? "return=representation" : "return=minimal",
     },
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
@@ -1845,7 +1918,13 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
   if (!r.ok) {
     const errBody = (await r.json().catch(() => ({}))) as { code?: string };
     if (errBody?.code === "23505") {
-      // Retried send of the same client-generated id — the message already exists.
+      // Retried send of the same client-generated id — the message already exists. The first
+      // attempt may have died after commit without announcing it: announce it now (deduped).
+      if (hub) {
+        const row = await existingRow(cfg.table as ChatTable, messageId, token, env);
+        if (row) ctx.waitUntil(announceChatRow(env, token, cfg.table as ChatTable, row, null));
+        return json({ success: true, id: messageId, sequence: typeof row?.sequence === "number" ? row.sequence : null });
+      }
       return json({ success: true, id: messageId });
     }
     if (errBody?.code === "23503") {
@@ -1867,11 +1946,17 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
     );
   }
 
+  if (hub) {
+    const row = await insertedRow(r);
+    if (row) ctx.waitUntil(announceChatRow(env, token, cfg.table as ChatTable, row, null));
+    return json({ success: true, id: messageId, sequence: typeof row?.sequence === "number" ? row.sequence : null });
+  }
+  await r.body?.cancel().catch(() => undefined);
   return json({ success: true, id: messageId });
 }
 
-const handleDirectMessage = (request: Request, env: Env) => handleMessageCreate(request, env, "direct");
-const handleAdminMessage = (request: Request, env: Env) => handleMessageCreate(request, env, "admin");
+const handleDirectMessage = (request: Request, env: Env, ctx: ExecutionContext) => handleMessageCreate(request, env, "direct", ctx);
+const handleAdminMessage = (request: Request, env: Env, ctx: ExecutionContext) => handleMessageCreate(request, env, "admin", ctx);
 
 // =====================================================================================
 // Production hardening — community/group chat message writes (public.messages).
@@ -1905,7 +1990,7 @@ async function allowGroupMessageCreate(userId: string, env: Env): Promise<{ allo
   return { allowed: true, retryAfterSeconds: 0 };
 }
 
-async function handleGroupMessageCreate(request: Request, env: Env): Promise<Response> {
+async function handleGroupMessageCreate(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const token = getBearerToken(request);
   const userId = await getUserId(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
@@ -1977,13 +2062,14 @@ async function handleGroupMessageCreate(request: Request, env: Env): Promise<Res
   if (mediaUrl !== undefined) payload.media_url = mediaUrl;
   if (typeof replyTo === "string") payload.reply_to = replyTo;
 
+  const hub = chatHubMode(env) !== "off";
   const r = await fetch(`${env.SUPABASE_URL}/rest/v1/messages`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
       apikey: env.SUPABASE_ANON_KEY,
-      Prefer: "return=minimal",
+      Prefer: hub ? "return=representation" : "return=minimal",
     },
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
@@ -1992,6 +2078,11 @@ async function handleGroupMessageCreate(request: Request, env: Env): Promise<Res
   if (!r.ok) {
     const errBody = (await r.json().catch(() => ({}))) as { code?: string };
     if (errBody?.code === "23505") {
+      if (hub) {
+        const row = await existingRow("messages", messageId, token, env);
+        if (row) ctx.waitUntil(announceChatRow(env, token, "messages", row, groupId));
+        return json({ success: true, id: messageId, sequence: typeof row?.sequence === "number" ? row.sequence : null });
+      }
       return json({ success: true, id: messageId });
     }
     console.error("group message insert failed:", r.status, errBody);
@@ -2003,6 +2094,12 @@ async function handleGroupMessageCreate(request: Request, env: Env): Promise<Res
     );
   }
 
+  if (hub) {
+    const row = await insertedRow(r);
+    if (row) ctx.waitUntil(announceChatRow(env, token, "messages", row, groupId));
+    return json({ success: true, id: messageId, sequence: typeof row?.sequence === "number" ? row.sequence : null });
+  }
+  await r.body?.cancel().catch(() => undefined);
   return json({ success: true, id: messageId });
 }
 
@@ -6191,13 +6288,13 @@ const handlers = {
         return await handleJourneyCommentDeleteRoute(request, env, ctx);
       }
       if (pathname === "/api/social/message" && request.method === "POST") {
-        return await handleDirectMessage(request, env);
+        return await handleDirectMessage(request, env, ctx);
       }
       if (pathname === "/api/social/admin-message" && request.method === "POST") {
-        return await handleAdminMessage(request, env);
+        return await handleAdminMessage(request, env, ctx);
       }
       if (pathname === "/api/social/group-message" && request.method === "POST") {
-        return await handleGroupMessageCreate(request, env);
+        return await handleGroupMessageCreate(request, env, ctx);
       }
       if (pathname === "/api/search" && request.method === "GET") {
         return await handleSearch(request, url, env);
@@ -6220,6 +6317,17 @@ const handlers = {
           json,
           waitUntil: (promise) => ctx.waitUntil(promise),
         });
+      }
+      // The chat hub (worker/realtime/): who may listen is decided here and signed into a ticket;
+      // the socket itself is opened on the realtime Worker. 404 HUB_OFF keeps today's channel.
+      if (pathname === CHAT_TICKET_ROUTE && request.method === "POST") {
+        return await handleChatTicket(request, env, chatHubDeps(env));
+      }
+      if (pathname === CHAT_HISTORY_ROUTE && request.method === "GET") {
+        return await handleChatHistory(request, env, chatHubDeps(env));
+      }
+      if (pathname === CHAT_REVOKE_ROUTE && request.method === "POST") {
+        return await handleChatRevoke(request, env, chatHubDeps(env));
       }
       if (pathname === "/api/feed/page" && request.method === "GET") {
         return await handleFeedPage(request, url, env);

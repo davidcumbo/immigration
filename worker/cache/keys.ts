@@ -192,6 +192,18 @@ export const cacheKeys = {
   counter: (kind: string, id: string): string => key('counter', kind, id),
 
   /**
+   * The realtime hub (worker/realtime/). `chatRoomPlan` is configuration, not cache: the shard
+   * count of one group room, mirrored from its coordinator object, no TTL, only grows.
+   * `chatCatchup` is one page of a group's messages up to a head sequence — identical for every
+   * member (messages_select_authenticated is membership-gated and chat_group_messages_after masks
+   * anonymous authors), and served only behind a verified ticket that proves membership.
+   * `chatSenderName` is a display name every member sees anyway. Opaque uuids only (rule 2).
+   */
+  chatRoomPlan: (groupId: string): string => key('chat', 'plan', groupId),
+  chatCatchup: (groupId: string, untilSeq: number): string => key('chat', 'catchup', groupId, String(untilSeq)),
+  chatSenderName: (userId: string): string => key('chat', 'sender', userId),
+
+  /**
    * The engagement consumer's health flag (worker/events/consumer.ts): present for two minutes
    * after PostgREST refused the batch function for a configuration reason, read by the ingest
    * route to answer PIPELINE_OFF meanwhile. Global; holds a status code and a time, nothing else.

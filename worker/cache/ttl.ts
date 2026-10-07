@@ -164,6 +164,15 @@ export const TTL = {
   FEED_SESSION: 30 * 60,
 
   /**
+   * The realtime hub (worker/realtime/). A group's catch-up page up to a given head sequence
+   * is immutable once written — the head only grows — so five minutes only bounds how long a
+   * reconnect wave keeps reusing one read. A sender's display name on chat events changes on a
+   * human timescale.
+   */
+  CHAT_CATCHUP: 5 * 60,
+  CHAT_SENDER_NAME: 10 * 60,
+
+  /**
    * Anti-stampede lock. Must be short enough that an abandoned lock (a Worker isolate
    * killed mid-flight) cannot block refreshes for long, and long enough to cover a slow
    * Postgres read.
