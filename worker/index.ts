@@ -95,6 +95,8 @@ import { isInterviewMode, isInterviewRole } from '../src/lib/panfiloInterview';
 import { formatPromptNow } from '../src/lib/panfiloText';
 import { callUserRpc } from './supabaseRpc';
 import { botDefenseResponse } from './botDefense';
+import { handleAuthRequest, type AuthGatewayDeps } from './auth/gateway';
+import { applyAuthGuard, parseAuthGuardOp, type AuthGuardOp, type AuthGuardResult, type AuthGuardState } from './auth/guard';
 import { adsServiceRpc, handleAdsRequest, handleAdsStripeEvent, type AdsDeps } from './ads/api';
 import { handleBusinessRequest } from './business/api';
 import { loadReferenceGeo } from './cache/referenceGeo';
@@ -231,6 +233,15 @@ export interface Env {
   AI_ASSISTANT_V2?: string;
   /** HMAC key for document verdicts; the same value lives in Vault as journey_ai_review_signing_key. */
   AI_REVIEW_SIGNING_KEY?: string;
+  // --- Password sign-in, registration and recovery (worker/auth/gateway.ts) -----------
+  /**
+   * The Turnstile widget's secret. Lives ONLY here: Supabase Auth's own captcha secret is set to a
+   * value no widget can satisfy, so the gateway is the only way to sign in by password. Absent →
+   * the auth routes answer 503 (never skip the check).
+   */
+  TURNSTILE_SECRET_KEY?: string;
+  /** Comma-separated origins allowed to call /api/auth/*. Defaults to https://immitrip.com and www. */
+  AUTH_ALLOWED_ORIGINS?: string;
 }
 
 export type ModerationContentType = "comment" | "journey_comment";
@@ -327,6 +338,10 @@ const POST_API_PATHS = new Set([
   "/api/ai/data/delete",
   "/api/ai/turn",
   "/api/ai/document-review",
+  // No session by definition — see worker/auth/gateway.ts for the checks that stand in for one.
+  "/api/auth/signin",
+  "/api/auth/signup",
+  "/api/auth/recover",
 ]);
 
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
@@ -861,6 +876,19 @@ export class RateLimiter implements DurableObject {
   async fetch(request: Request): Promise<Response> {
     if (new URL(request.url).pathname === "/shared-read-rpc") {
       return this.proxySharedReadRpc(request);
+    }
+    if (new URL(request.url).pathname === "/auth-guard") {
+      // Sign-in locks and the daily recovery limit (worker/auth/guard.ts), one key per instance,
+      // applied one request at a time so two parallel wrong passwords both count.
+      let op: AuthGuardOp | null;
+      try { op = parseAuthGuardOp(await readBoundedJson<unknown>(request, 1024)); } catch { op = null; }
+      if (!op) return Response.json({ error: "Invalid guard request." }, { status: 400 });
+      const guardOp = op;
+      return this.state.blockConcurrencyWhile(async () => {
+        const { state, result } = applyAuthGuard(await this.state.storage.get<AuthGuardState>("auth-guard"), guardOp, Date.now());
+        await this.state.storage.put("auth-guard", state);
+        return Response.json(result);
+      });
     }
 
     let input: { windowSeconds?: unknown; max?: unknown; cost?: unknown };
@@ -5827,6 +5855,29 @@ function adsDeps(env: Env): AdsDeps {
   };
 }
 
+/** Calls one step of worker/auth/guard.ts on the Durable Object for `key`. Throws when unreachable. */
+async function authGuard(env: Env, key: string, op: AuthGuardOp): Promise<AuthGuardResult> {
+  const response = await env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(key)).fetch("https://rate-limit/auth-guard", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(op),
+  });
+  if (!response.ok) throw new Error(`auth guard ${response.status}`);
+  return await response.json() as AuthGuardResult;
+}
+
+function authGatewayDeps(env: Env): AuthGatewayDeps {
+  return {
+    securityHeaders: SECURITY_HEADERS,
+    readBoundedJson: (request, maxBytes) => readBoundedJson(request, maxBytes),
+    guard: (key, op) => authGuard(env, key, op),
+    quota: (key, kind, windowSeconds, max) => allowRateLimit(key, kind, windowSeconds, max, env),
+    loadGeo: () => loadPublicReferenceGeo(env),
+    fetch: (input, init) => fetch(input, init),
+    log: (event, data) => console.log(JSON.stringify({ msg: event, ...data })),
+  };
+}
+
 const handlers = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -5854,6 +5905,11 @@ const handlers = {
       // Same reviewed helpers as Ads (see worker/business/api.ts).
       const businessResponse = await handleBusinessRequest(request, url, env, adsDeps(env));
       if (businessResponse) return businessResponse;
+
+      // --- Password sign-in, registration and recovery -------------------------------
+      // After the Ads/Business host isolation on purpose: those hosts never reach these routes.
+      const authResponse = await handleAuthRequest(request, url, env, authGatewayDeps(env));
+      if (authResponse) return authResponse;
 
       // --- Shorts ---------------------------------------------------------------
       if (pathname === "/api/shorts/upload/init" && request.method === "POST") {
