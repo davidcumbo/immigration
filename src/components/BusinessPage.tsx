@@ -47,6 +47,7 @@ import { PostCard } from './PostCard';
 import { useAuth } from '../lib/AuthContext';
 import { fetchFeedOverlay } from '../lib/feedOverlayClient';
 import { mergeAnsweredIds } from '../lib/feedOverlay';
+import { VerifiedBadge } from './VerifiedBadge';
 
 /** Posts per page on a business's grid; "Ver mais" asks for the next. */
 const BUSINESS_POSTS_PAGE_SIZE = 30;
@@ -1354,6 +1355,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 avatar={profile.avatar}
                 backgroundImage={(coverCanvasEntry && resolveCanvasUrl(coverCanvasEntry, 'preview')) || profile.cover || profile.avatar}
                 verified={profile.isVerified}
+                verifiedLabel={t('verified') || 'Verificado'}
                 subtitle={translateValue(profile.categories[0]) || t('specialist')}
                 backLabel={t('back') || 'Voltar'}
                 optionsLabel={t('userOptions') || 'Opções'}
@@ -1904,9 +1906,9 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         <Avatar src={spec.logo_url || spec.avatar} className="w-full h-full" />
                       </div>
                       <div className="min-w-0">
-                        <p className="ui-row-title">
-                          {spec.business_name || spec.name}
-                          {spec.is_verified && <CheckCircle size={10} className="text-accent fill-current" />}
+                        <p className="ui-row-title flex items-center gap-1.5">
+                          <span className="truncate">{spec.business_name || spec.name}</span>
+                          {spec.is_verified && <VerifiedBadge size={15} label={t('verified') || 'Verificado'} />}
                         </p>
                         <p className="text-xs text-muted-foreground truncate font-bold mt-0.5">
                           {spec.categories?.[0] ? translateValue(spec.categories[0]) : 'Especialista'}

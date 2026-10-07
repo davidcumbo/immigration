@@ -25,6 +25,8 @@ MIGRATIONS=(
   20261005310000_bookings_integrity.sql
   20261005311000_dating_privacy_a_server_side_discovery.sql
   20261005312000_dating_privacy_b_close_direct_reads.sql
+  20261006130000_search_directory_text.sql
+  20261006140000_specialist_verification.sql
 )
 
 "${PSQL[@]}" "$ADMIN_URL" -c "drop database if exists ${DB_NAME}" -c "create database ${DB_NAME}"
@@ -36,9 +38,27 @@ sed -n '/^create or replace function public.enforce_write_rate_limit/,/^\$\$;/p'
   "$MIG/20260903130000_rate_limit_direct_writes.sql" > "$WORK/rate_limit.sql"
 test -s "$WORK/rate_limit.sql" || { echo "Could not extract enforce_write_rate_limit()." >&2; exit 2; }
 
+# The real functions the specialist verification migration calls, verbatim from their migrations.
+: > "$WORK/real_functions.sql"
+extract() { # extract <migration> <first-line pattern> <last-line pattern>
+  sed -n "/$2/,/$3/p" "$MIG/$1" > "$WORK/one.sql"
+  test -s "$WORK/one.sql" || { echo "Could not extract /$2/ from $1." >&2; exit 2; }
+  cat "$WORK/one.sql" >> "$WORK/real_functions.sql"
+}
+for fn in business_account_blocked business_normalize_tax_id business_tax_id_valid business_mask_tax_id; do
+  extract 20261004200000_himmih_business_core.sql "^create or replace function public.$fn(" '^\$\$;'
+done
+extract 20261005260000_himmih_business_review_policies.sql '^create or replace function public.business_website_valid(' '^\$\$;'
+extract 20260813140000_workers_rbac.sql '^create or replace function public.worker_has_permission(' '^\$\$;'
+extract 20260813140000_workers_rbac.sql '^create or replace function public.worker_log_action(' '^\$\$;'
+# The moderation guard and its trigger, as production runs them next to the new one.
+extract 20260724000003_security_hardening.sql '^CREATE OR REPLACE FUNCTION public.enforce_business_moderation' \
+  '^  FOR EACH ROW EXECUTE FUNCTION public.enforce_business_moderation();'
+
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/ads_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/platform_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$WORK/rate_limit.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$WORK/real_functions.sql" >/dev/null
 for migration in "${MIGRATIONS[@]}"; do
   echo "applying $migration"
   "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/$migration" >/dev/null
@@ -52,3 +72,5 @@ run_suite() {
 
 run_suite bookings_integrity.sql "ALL BOOKINGS INTEGRITY TESTS PASSED"
 run_suite dating_privacy.sql "ALL RELATIONSHIPS PRIVACY TESTS PASSED"
+run_suite specialist_verification.sql "ALL SPECIALIST VERIFICATION TESTS PASSED"
+run_suite search_directory_text.sql "ALL SEARCH DIRECTORY TEXT TESTS PASSED"

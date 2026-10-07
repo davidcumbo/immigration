@@ -99,15 +99,41 @@ export async function fetchReviewSummaries(businessIds: readonly string[]): Prom
   return summarizeReviews((rows ?? []) as Array<{ business_id: string; rating: number }>);
 }
 
-/** The directory: every active specialist, with their rating where they have one. */
-export async function fetchSpecialistsDirectory(): Promise<Specialist[]> {
+export interface SpecialistFilters {
+  /** A category key (`lawyer`, ...): in the specialist's categories, or their legacy single one. */
+  category: string | null;
+  /** The specialist's address, as listed. */
+  location: string | null;
+}
+
+async function withRatings(rows: SpecialistRow[]): Promise<Specialist[]> {
+  const summaries = await fetchReviewSummaries(rows.map((row) => row.id));
+  return rows.map((row) => toSpecialist(row, summaries.get(row.id)));
+}
+
+/**
+ * One page of the directory (hooks/useDirectoryList.ts): active specialists, alphabetical, the
+ * category and location chosen applied by the database, each with their rating.
+ */
+export async function fetchSpecialistsPage(range: { from: number; to: number }, filters: SpecialistFilters): Promise<Specialist[]> {
+  let query = supabase.from('business_profiles').select(SPECIALIST_COLUMNS).eq('status', 'active');
+  if (filters.category) query = query.or(`categories.cs.{"${filters.category}"},category.eq."${filters.category}"`);
+  if (filters.location) query = query.eq('address', filters.location);
+  const { data, error } = await query
+    .order('business_name', { ascending: true })
+    .order('id', { ascending: true })
+    .range(range.from, range.to);
+  if (error) throw error;
+  return withRatings((data ?? []) as SpecialistRow[]);
+}
+
+/** The specialists a search ranked, read in full (the directory restores the search's order). */
+export async function fetchSpecialistsByIds(ids: string[]): Promise<Specialist[]> {
   const { data, error } = await supabase
     .from('business_profiles')
     .select(SPECIALIST_COLUMNS)
     .eq('status', 'active')
-    .order('business_name', { ascending: true });
+    .in('id', ids);
   if (error) throw error;
-  const rows = (data ?? []) as SpecialistRow[];
-  const summaries = await fetchReviewSummaries(rows.map((row) => row.id));
-  return rows.map((row) => toSpecialist(row, summaries.get(row.id)));
+  return withRatings((data ?? []) as SpecialistRow[]);
 }

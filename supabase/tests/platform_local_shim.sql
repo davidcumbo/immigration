@@ -160,3 +160,102 @@ create policy dating_likes_insert on public.dating_likes for insert to authentic
   with check (liker_id = (select auth.uid()));
 create policy dating_likes_delete on public.dating_likes for delete to authenticated
   using (liker_id = (select auth.uid()));
+
+-- ---------------------------------------------------------------------------
+-- Specialist verification (20261006140000) — the columns and tables it reads, as production has
+-- them (information_schema on 2026-10-06). The functions it calls (business_* tax ID and website
+-- helpers, business_account_blocked, worker_has_permission, worker_log_action and the
+-- enforce_business_moderation guard) are extracted verbatim from their migrations by the runner.
+-- ---------------------------------------------------------------------------
+alter table public.profiles
+  add column if not exists username text, add column if not exists avatar_url text,
+  add column if not exists country text, add column if not exists current_city text,
+  add column if not exists preferred_language text;
+alter table public.business_profiles
+  add column if not exists business_name text, add column if not exists logo_url text,
+  add column if not exists categories text[], add column if not exists category text,
+  add column if not exists address text, add column if not exists bio text,
+  add column if not exists email text, add column if not exists phone text,
+  add column if not exists public_id text, add column if not exists admin_message text,
+  add column if not exists moderated_at timestamptz, add column if not exists moderated_by uuid,
+  add column if not exists deactivated_until timestamptz,
+  add column if not exists created_at timestamptz default now(),
+  add column if not exists updated_at timestamptz default now();
+
+create table public.platform_settings (
+  key text primary key,
+  bool_value boolean not null default false,
+  updated_at timestamptz not null default now(),
+  updated_by uuid
+);
+alter table public.platform_settings enable row level security;
+create policy platform_settings_select on public.platform_settings for select to anon, authenticated using (true);
+revoke all on public.platform_settings from anon, authenticated;
+grant select on public.platform_settings to anon, authenticated;
+insert into public.platform_settings (key, bool_value) values ('post_moderation_enabled', false);
+
+create table public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid, business_id uuid, booking_id uuid,
+  type text, title text, content text, status text, scheduled_for timestamptz,
+  is_read boolean default false, dedupe_key text, created_at timestamptz default now(),
+  email_status text default 'pending', email_sent_at timestamptz, email_params jsonb, link_path text
+);
+
+create table public.workers (
+  id uuid primary key references public.profiles(id) on delete cascade,
+  permissions jsonb not null default '[]'::jsonb,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create table public.worker_action_log (
+  id bigint generated always as identity primary key,
+  worker_id uuid not null references public.workers(id) on delete cascade,
+  permission text not null,
+  action text not null,
+  entity_type text,
+  entity_id uuid,
+  created_at timestamptz not null default now()
+);
+
+-- moderate_business() calls these two from the financial system; the verification suite only
+-- needs them to answer, not to bill.
+create function public.fin_can_moderate() returns boolean language sql stable as $$
+  select coalesce(public.is_admin(), false) or exists (
+    select 1 from public.workers w where w.id = auth.uid() and w.is_active and w.permissions ? 'approvals');
+$$;
+create function public.fin_record(
+  p_kind text, p_category_code text, p_idempotency_key text, p_entity_type text, p_entity_id uuid,
+  p_subject_user_id uuid, p_business_id uuid, p_employee_id uuid, p_approval_action text, p_description text
+) returns void language plpgsql as $$ begin end $$;
+
+-- ---------------------------------------------------------------------------
+-- Search directory text (20261006130000) — what search_project_entity reads for the business,
+-- service and market_item branches. The projection's writers are stood in for by a recorder:
+-- the suite asserts on the text a document WOULD be indexed with, not on the index itself.
+-- ---------------------------------------------------------------------------
+alter table public.services
+  add column if not exists name text, add column if not exists description text,
+  add column if not exists duration text, add column if not exists created_at timestamptz default now(),
+  add column if not exists moderated_at timestamptz;
+create table public.market_items (
+  id uuid primary key default gen_random_uuid(),
+  seller_id uuid references public.profiles(id),
+  name text, description text, category text, image text,
+  status text default 'active', created_at timestamptz default now(), updated_at timestamptz
+);
+create table public.search_projection_log (
+  id bigint generated always as identity primary key,
+  entity_type text, entity_id uuid, title text, summary text, extra text, category text, removed boolean
+);
+create function public.search_doc_upsert(
+  p_entity_type text, p_entity_id uuid, p_owner_id uuid, p_title text, p_summary text, p_extra text,
+  p_category text, p_country text, p_city text, p_language text, p_visibility text, p_thumbnail text,
+  p_link_path text, p_created_at timestamptz, p_updated_at timestamptz
+) returns void language sql as $$
+  insert into public.search_projection_log (entity_type, entity_id, title, summary, extra, category, removed)
+  values (p_entity_type, p_entity_id, p_title, p_summary, p_extra, p_category, false);
+$$;
+create function public.search_doc_remove(p_entity_type text, p_entity_id uuid) returns void language sql as $$
+  insert into public.search_projection_log (entity_type, entity_id, removed) values (p_entity_type, p_entity_id, true);
+$$;

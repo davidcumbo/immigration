@@ -111,10 +111,10 @@ export function OverviewSection({
               <div className="flex flex-wrap items-center gap-3 p-3">
                 <BadgeCheck size={16} className="text-muted-foreground shrink-0" />
                 <p className="text-sm font-semibold text-foreground min-w-0 flex-1">
-                  {t('hubVerificationPendingMsg') || 'A sua página ainda não está verificada.'}
+                  {t('verifyOverviewPrompt') || 'A sua página não está verificada. Peça a verificação para mostrar o selo.'}
                 </p>
                 <HubButton onClick={() => onNavigate('mypage')}>
-                  {t('hubOpenMyPage') || 'Abrir a minha página'}
+                  {t('verifyOverviewAction') || 'Ver verificação'}
                 </HubButton>
               </div>
             )}

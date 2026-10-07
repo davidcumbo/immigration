@@ -204,18 +204,26 @@
   fill: #ffffff;
   stroke-width: 0;
 }
+/*
+ * The verification seal on the avatar. The avatar is a circle as wide as its box (190–260px, so
+ * a fixed corner offset put the seal on the edge on a phone and ~9px off it on a computer). Its
+ * centre now sits ON the circle at 45° — 50% + 50%·cos 45° = 85.355% along both axes — and it is
+ * 16% of the avatar wide, so it keeps the same place and proportion at every width.
+ */
 .contact-profile-verified {
   position: absolute;
-  right: 13px;
-  bottom: 13px;
-  width: 32px;
-  height: 32px;
+  left: 85.355%;
+  top: 85.355%;
+  width: 16%;
+  height: 16%;
   display: grid;
   place-items: center;
-  border: 3px solid rgba(18, 18, 18, 0.88);
-  border-radius: 50%;
-  background: #1d9bf0;
-  color: #000000;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.contact-profile-verified .verified-badge {
+  width: 100%;
+  height: 100%;
 }
 #root .contact-profile-identity h1 {
   max-width: 100%;

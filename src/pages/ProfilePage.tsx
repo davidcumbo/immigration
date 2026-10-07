@@ -1322,6 +1322,7 @@ export function ProfilePage() {
               avatar={profile.avatar_url}
               backgroundImage={(posterCanvasEntry && resolveCanvasUrl(posterCanvasEntry, 'preview')) || profile.poster_url || profile.avatar_url}
               verified={profile.role === 'admin'}
+              verifiedLabel={t('verified') || 'Verificado'}
               backLabel={t('back') || 'Voltar'}
               optionsLabel={t('userOptions') || 'Opções'}
               onBack={() => navigate(-1)}

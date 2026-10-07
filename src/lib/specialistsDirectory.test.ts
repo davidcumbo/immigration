@@ -70,6 +70,18 @@ describe('what /specialists reads', () => {
     expect(MODULE).toContain(".in('business_id', [...businessIds])");
   });
 
+  it('a page of the directory at a time, searched by the platform search index', () => {
+    expect(PAGE).toContain("searchType: 'business',");
+    expect(PAGE).toContain('browse: (range) => fetchSpecialistsPage(range, filters),');
+    expect(MODULE).toContain('.range(range.from, range.to);');
+    // The category and location are applied by the database while browsing.
+    expect(MODULE).toContain("if (filters.location) query = query.eq('address', filters.location);");
+  });
+
+  it('a later page never reorders the cards already shown (the personal order is per page)', () => {
+    expect(PAGE).toContain('return directory.pages.flatMap((page) => {');
+  });
+
   it('the rating badge is drawn only when there are reviews, black on the blue accent', () => {
     expect(PAGE).toContain('{specialist.rating !== null && (');
     expect(PAGE).toContain('bg-accent text-black');

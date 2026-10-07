@@ -14089,6 +14089,38 @@ export type Database = {
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      specialist_admin_review_verification: {
+        Args: { p_approve: boolean; p_note?: string; p_verification_id: string }
+        Returns: Json
+      }
+      specialist_admin_revoke_verification: {
+        Args: { p_reason: string; p_verification_id: string }
+        Returns: Json
+      }
+      specialist_admin_set_verification_policy: {
+        Args: { p_key: string; p_value: boolean }
+        Returns: Json
+      }
+      specialist_admin_verification_detail: {
+        Args: { p_verification_id: string }
+        Returns: Json
+      }
+      specialist_admin_verification_queue: { Args: never; Returns: Json }
+      specialist_request_verification: {
+        Args: {
+          p_accuracy_m?: number
+          p_business_id: string
+          p_country_code: string
+          p_latitude?: number
+          p_legal_name: string
+          p_located_at?: string
+          p_longitude?: number
+          p_registration_number?: string
+          p_tax_id: string
+          p_website_url?: string
+        }
+        Returns: Json
+      }
       specialist_review_summaries: {
         Args: { p_business_ids: string[] }
         Returns: {
@@ -14096,6 +14128,11 @@ export type Database = {
           rating: number
           reviews: number
         }[]
+      }
+      specialist_verification_is_staff: { Args: never; Returns: boolean }
+      specialist_verification_state: {
+        Args: { p_business_id: string }
+        Returns: Json
       }
       story_video_abort_upload: {
         Args: { p_reason?: string; p_upload_id: string }

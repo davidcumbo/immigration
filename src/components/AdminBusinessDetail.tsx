@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft, Mail, Phone, MapPin, Calendar, Hash, FileText, Star, Heart,
   CalendarCheck, Users, Briefcase, MessageSquare, CheckCircle2, XCircle, Plus,
-  ShieldCheck, AlertCircle, Globe, Tag, User as UserIcon, Trash2, Loader2
+  AlertCircle, Globe, Tag, User as UserIcon, Trash2, Loader2
 } from 'lucide-react';
 import { Avatar } from './Avatar';
+import { VerifiedBadge } from './VerifiedBadge';
 import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -290,8 +291,8 @@ export function AdminBusinessDetail({
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
               <span className={statusClass(business.status)}>{t(business.status) || business.status}</span>
               {business.is_verified && (
-                <span className="px-3 py-1 rounded-sm text-xs font-semibold border bg-accent/10 text-accent border-accent/20 inline-flex items-center gap-1">
-                  <ShieldCheck size={12} /> {t('verified')}
+                <span className="px-3 py-1 rounded-sm text-xs font-semibold border border-border text-foreground inline-flex items-center gap-1.5">
+                  <VerifiedBadge size={14} /> {t('verified')}
                 </span>
               )}
             </div>

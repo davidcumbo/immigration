@@ -39,6 +39,11 @@ export const INFINITE_QUERY_MAX_PAGES = Object.freeze({
    * the rest of the policy rather than being reinvented later.
    */
   messages: 6,
+  /**
+   * The directories (lib/directoryList.ts): 10 pages of 24 is 240 rows held at most —
+   * far more than anyone scrolls through a directory before searching it instead.
+   */
+  directory: 10,
 });
 
 /**

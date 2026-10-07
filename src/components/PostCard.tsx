@@ -28,6 +28,7 @@ import { useCanvasEntry } from '../hooks/useCanvasCatalog';
 import { resolveCanvasUrl } from '../lib/canvas/catalog';
 import type { Poll } from '../lib/pollDraft';
 import type { ReferencedArticle } from '../lib/postReference';
+import { VerifiedBadge } from './VerifiedBadge';
 
 // Interaction panels are sizeable and closed for almost every feed render.
 // Download each one only after its action is selected.
@@ -853,11 +854,6 @@ const PostCardImpl: React.FC<{
                   iconClassName="w-3 h-3 text-muted-foreground"
                 />
               </div>
-              {post.author.isVerified && (
-                <div className="absolute -bottom-0.5 -right-0.5 bg-surface rounded-full p-0.5">
-                  <CheckCircle2 className="w-3 h-3 text-accent fill-accent stroke-surface stroke-1" />
-                </div>
-              )}
             </div>
             <div className="flex h-6 min-w-0 items-center gap-1.5 leading-none">
               <span
@@ -866,6 +862,7 @@ const PostCardImpl: React.FC<{
               >
                 {post.author.name}
               </span>
+              {post.author.isVerified && <VerifiedBadge size={15} label={t('verified') || 'Verificado'} />}
               <span className="text-muted-foreground text-xs shrink-0">•</span>
               <span className="text-xs font-medium text-muted-foreground shrink-0">
                 {formatTime(post.timestamp)}

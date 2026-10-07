@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Search, Filter, MapPin, Star, CheckCircle2, Check, ArrowRight, Loader2, User, X } from 'lucide-react';
+import { Search, Filter, MapPin, Star, Check, ArrowRight, User, X } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
@@ -10,37 +10,43 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 import { queryKeys } from '../lib/queryKeys';
-import { publicContentQueryOptions, sensitiveQueryOptions } from '../lib/queryOptions';
+import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { useAuth } from '../lib/AuthContext';
 import { fetchRecommendedOrder } from '../lib/recommendations/client';
 import { recordImpressions, recordRecEvent } from '../lib/recommendations/signals';
-import { fetchSpecialistsDirectory, type Specialist } from '../lib/specialistsDirectory';
+import { fetchSpecialistsByIds, fetchSpecialistsPage, type Specialist, type SpecialistFilters } from '../lib/specialistsDirectory';
+import { useDirectoryList } from '../hooks/useDirectoryList';
+import { DirectoryFooter } from '../components/ui/DirectoryFooter';
+import { VerifiedBadge } from '../components/VerifiedBadge';
 
 export function SpecialistsPage() {
   const { t } = useLanguage();
   const { user } = useAuth();
-  const { openBooking } = useBooking();
-  const { data: specialists = [], isLoading: loading } = useQuery({
-    ...publicContentQueryOptions(),
-    queryKey: queryKeys.catalog.specialists(),
-    // Only the columns a card draws, and the ratings of the specialists listed — see
-    // lib/specialistsDirectory.ts for what this used to download, and what it used to invent.
-    queryFn: fetchSpecialistsDirectory,
-  });
   const [searchTerm, setSearchTerm] = useState('');
   const [filterCategory, setFilterCategory] = useState('all');
   const [filterLocation, setFilterLocation] = useState('all');
+  const filters = useMemo<SpecialistFilters>(() => ({
+    category: filterCategory === 'all' ? null : filterCategory,
+    location: filterLocation === 'all' ? null : filterLocation,
+  }), [filterCategory, filterLocation]);
 
-  const filteredSpecialists = specialists.filter(s => {
-    const matchSearch = searchTerm.trim() === '' || 
-      s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      s.categories.some(c => t(c).toLowerCase().includes(searchTerm.toLowerCase()));
-
-    const matchCategory = filterCategory === 'all' || s.categories.includes(filterCategory);
-    const matchLocation = filterLocation === 'all' || s.location === filterLocation;
-
-    return matchSearch && matchCategory && matchLocation;
+  // A page at a time, searched on the server (hooks/useDirectoryList.ts). Only the columns a
+  // card draws, and the ratings of the specialists listed — see lib/specialistsDirectory.ts for
+  // what this used to download, and what it used to invent.
+  const directory = useDirectoryList<Specialist>({
+    queryKey: [...queryKeys.catalog.specialists(), filters],
+    search: searchTerm,
+    searchType: 'business',
+    browse: (range) => fetchSpecialistsPage(range, filters),
+    hydrate: fetchSpecialistsByIds,
   });
+  const loading = directory.isLoading;
+
+  // Browsing, the database applies the category and location; a search answers for the text,
+  // and the category and location chosen still apply to what it found.
+  const matchesFilters = useCallback((s: Specialist) =>
+    (!filters.category || s.categories.includes(filters.category))
+    && (!filters.location || s.location === filters.location), [filters]);
 
   /**
    * Personalized ORDERING, layered on top of the shared catalogue query above.
@@ -61,15 +67,19 @@ export function SpecialistsPage() {
   });
 
   const orderedSpecialists = useMemo(() => {
-    if (recommendedOrder.length === 0) return filteredSpecialists;
     const rank = new Map(recommendedOrder.map((id, index) => [id, index]));
-    // Anything the ranker did not return keeps its existing relative position behind the
-    // ranked items, rather than being dropped. A recommender that silently removes rows
-    // from a directory is a bug, not a feature.
-    return [...filteredSpecialists].sort(
-      (a, b) => (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER)
-    );
-  }, [filteredSpecialists, recommendedOrder]);
+    // Within each page, as it arrived: a page that loads later never reorders the cards
+    // already on screen. A search keeps the index's own relevance order. Anything the ranker
+    // did not return keeps its relative position behind the ranked ones, rather than being
+    // dropped — a recommender that silently removes rows from a directory is a bug.
+    return directory.pages.flatMap((page) => {
+      const visible = page.filter(matchesFilters);
+      if (rank.size === 0 || directory.searching) return visible;
+      return [...visible].sort(
+        (a, b) => (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER)
+      );
+    });
+  }, [directory.pages, directory.searching, matchesFilters, recommendedOrder]);
 
   // Impressions drive fatigue control (§23): without them the same specialists keep
   // resurfacing for someone who has scrolled past them repeatedly. Deduped per session
@@ -78,8 +88,30 @@ export function SpecialistsPage() {
     recordImpressions('specialist', orderedSpecialists.slice(0, 20).map(s => s.id), 'specialists');
   }, [orderedSpecialists]);
 
-  const categories = Array.from(new Set(specialists.flatMap(s => s.categories)));
-  const locations = Array.from(new Set(specialists.map(s => s.location).filter(Boolean)));
+  // The filter options: every category and location seen while browsing without a filter (a
+  // filtered list would otherwise shrink its own options to the one chosen). Today the first
+  // page holds the whole directory; at thousands of specialists this wants a facets read.
+  const [facets, setFacets] = useState<{ categories: string[]; locations: string[] }>({ categories: [], locations: [] });
+  useEffect(() => {
+    if (filters.category || filters.location || directory.searching) return;
+    setFacets((current) => {
+      const categories = new Set(current.categories);
+      const locations = new Set(current.locations);
+      for (const s of directory.items) {
+        s.categories.forEach((category) => categories.add(category));
+        if (s.location) locations.add(s.location);
+      }
+      return categories.size === current.categories.length && locations.size === current.locations.length
+        ? current
+        : { categories: [...categories], locations: [...locations] };
+    });
+  }, [directory.items, directory.searching, filters]);
+  const categories = filters.category && !facets.categories.includes(filters.category)
+    ? [...facets.categories, filters.category]
+    : facets.categories;
+  const locations = filters.location && !facets.locations.includes(filters.location)
+    ? [...facets.locations, filters.location]
+    : facets.locations;
 
   return (
     <div className="ui-page min-h-screen bg-background" data-loading={loading}>
@@ -122,8 +154,9 @@ export function SpecialistsPage() {
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {orderedSpecialists.length === 0 ? (
+          // Dimmed while the answer for new text or filters is on its way; the cards stay put.
+          <div aria-busy={directory.isUpdating} className={`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 transition-opacity ${directory.isUpdating ? 'opacity-60' : ''}`}>
+            {orderedSpecialists.length === 0 && !directory.isError ? (
               <div className="col-span-full py-32 text-center flex flex-col items-center justify-center bg-surface rounded-sm border border-dashed border-border">
                 <div className="w-24 h-24 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-muted-foreground mb-8 opacity-40">
                   <User size={64} />
@@ -138,6 +171,7 @@ export function SpecialistsPage() {
             )}
           </div>
         )}
+        <DirectoryFooter {...directory} />
       </div>
     </div>
   );
@@ -166,8 +200,8 @@ function SpecialistCard({ specialist, index }: { specialist: Specialist, index: 
         {/* Top corner tags */}
         <div className="absolute top-3 left-3 flex flex-col gap-1.5 items-start">
           {specialist.isVerified && (
-            <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-black/60 backdrop-blur-md border border-border text-accent flex items-center gap-1">
-              <CheckCircle2 size={10} /> {t('verified')}
+            <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-black/60 backdrop-blur-md border border-border text-white flex items-center gap-1.5">
+              <VerifiedBadge size={14} /> {t('verified')}
             </span>
           )}
           {specialist.location && (
