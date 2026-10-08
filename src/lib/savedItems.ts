@@ -1,3 +1,4 @@
+import { COIN_SYMBOL } from './panfiloCoins';
 import { safeHref } from './safeUrl';
 import { normalizeUserText } from './textSecurity';
 import { getYouTubeId } from './utils';
@@ -6,16 +7,16 @@ import { getYouTubeId } from './utils';
  * What a row of `saved_items` is, and how to show it.
  *
  * One table holds every kind of thing a person can bookmark — a post, a Short, a job, a stay,
- * a journey, a group message, a direct message — with exactly one target column set per row
- * (the `single_item_check` constraint). The Guardados page, its collections and the
- * "Guardar em" sheet all read it through this module, so the joined select and the way a row
- * becomes a tile exist once (they used to live inline in ProfilePage).
+ * a journey, a group message, a direct message, a market product — with exactly one target
+ * column set per row (the `single_item_check` constraint). The Guardados page, its collections
+ * and the "Guardar em" sheet all read it through this module, so the joined select and the way
+ * a row becomes a tile exist once (they used to live inline in ProfilePage).
  */
 
-export type SavedItemType = 'post' | 'short' | 'job' | 'accommodation' | 'journey' | 'message' | 'direct_message';
+export type SavedItemType = 'post' | 'short' | 'job' | 'accommodation' | 'journey' | 'message' | 'direct_message' | 'market_item';
 
 export const SAVED_ITEM_TYPES: readonly SavedItemType[] = [
-  'post', 'short', 'job', 'accommodation', 'journey', 'message', 'direct_message',
+  'post', 'short', 'job', 'accommodation', 'journey', 'message', 'direct_message', 'market_item',
 ];
 
 export function isSavedItemType(value: unknown): value is SavedItemType {
@@ -31,6 +32,7 @@ export const SAVED_TARGET_COLUMN: Record<SavedItemType, string> = {
   journey: 'journey_id',
   message: 'message_id',
   direct_message: 'direct_message_id',
+  market_item: 'market_item_id',
 };
 
 /** A thing that can be saved, named by what it is rather than by its saved_items row. */
@@ -40,12 +42,13 @@ export interface SavedItemRef {
 }
 
 /** The filter chips on the Guardados grid. A chip is a group of types, not always one. */
-export const SAVED_FILTERS = ['all', 'posts', 'videos', 'jobs', 'stays', 'journeys', 'messages'] as const;
+export const SAVED_FILTERS = ['all', 'posts', 'videos', 'products', 'jobs', 'stays', 'journeys', 'messages'] as const;
 export type SavedFilter = (typeof SAVED_FILTERS)[number];
 
 export const SAVED_FILTER_TYPES: Record<Exclude<SavedFilter, 'all'>, SavedItemType[]> = {
   posts: ['post'],
   videos: ['short'],
+  products: ['market_item'],
   jobs: ['job'],
   stays: ['accommodation'],
   journeys: ['journey'],
@@ -66,7 +69,7 @@ export function isSavedFilter(value: unknown): value is SavedFilter {
  */
 export const SAVED_ITEM_SELECT = `
   id, item_type, created_at,
-  post_id, short_id, job_id, accommodation_id, journey_id, message_id, direct_message_id,
+  post_id, short_id, job_id, accommodation_id, journey_id, message_id, direct_message_id, market_item_id,
   post:posts(id, title, content, image_url, youtube_url, background_id,
     author:profiles!posts_author_id_fkey(full_name),
     business:business_profiles!posts_business_id_fkey(business_name)),
@@ -77,7 +80,8 @@ export const SAVED_ITEM_SELECT = `
   message:messages(id, group_id, body, text, image_url, media_url, type,
     sender:profiles!messages_sender_id_fkey(full_name)),
   direct_message:direct_messages(id, content, sender_id, receiver_id,
-    sender:profiles!direct_messages_sender_id_fkey(full_name))
+    sender:profiles!direct_messages_sender_id_fkey(full_name)),
+  market_item:market_items(id, name, price, image, is_digital)
 `;
 
 /** The shape SAVED_ITEM_SELECT returns. Loose on purpose: embeds can be null or missing. */
@@ -92,6 +96,7 @@ export interface SavedItemRow {
   journey_id?: string | null;
   message_id?: string | null;
   direct_message_id?: string | null;
+  market_item_id?: string | null;
   post?: any;
   short?: any;
   job?: any;
@@ -99,6 +104,7 @@ export interface SavedItemRow {
   journey?: any;
   message?: any;
   direct_message?: any;
+  market_item?: any;
 }
 
 /** A saved item ready to draw. */
@@ -277,6 +283,24 @@ export function presentSavedItem(row: SavedItemRow, viewerId?: string | null): S
         context: '',
         image: '',
         destination: other ? `/messages?type=user&id=${other}` : '/messages',
+      };
+    }
+    case 'market_item': {
+      // A market product (the "Carrinho" collection). RLS returns an active listing only, so a
+      // sold or withdrawn one reads as unavailable. The tile shows the price in coins — what a
+      // purchase debits — so the embed needs no description (the listing's currency lives in its
+      // suffix) and this chunk, loaded by every signed-in session, carries no market vocabulary.
+      const item = row.market_item;
+      const price = Number(item?.price);
+      const coins = item && Number.isFinite(price) ? `${COIN_SYMBOL} ${price.toFixed(1)}` : '';
+      return {
+        ...base,
+        available: !!item,
+        title: first(item?.name),
+        text: coins,
+        context: coins,
+        image: safeImage(item?.image),
+        destination: targetId ? `/market/${targetId}` : null,
       };
     }
   }

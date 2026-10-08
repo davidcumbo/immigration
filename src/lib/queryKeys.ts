@@ -437,6 +437,8 @@ export const queryKeys = {
     /** One saved thing, by what it is: its saved_items row and which collections hold it. */
     entry: (viewerId: ViewerId, type: string, targetId: string) =>
       [...viewerScoped(['saved-items'], viewerId), 'entry', type, targetId] as const,
+    /** The ids of every market product the viewer saved — the grid's bookmark state in one read. */
+    marketIds: (viewerId: ViewerId) => [...viewerScoped(['saved-items'], viewerId), 'market-ids'] as const,
   },
 
   admin: {

@@ -1,0 +1,333 @@
+/* Mercado de Emigrantes — the category strip, the product grid, the buy box and the sell form's
+   destination editor. Every size, radius and colour comes from the surface language
+   (surface.css); nothing here introduces a new one. Unlayered, like surface.css, so no Tailwind
+   utility is ever placed on these elements for a property this file sets (the layering trap). */
+
+/* ── the cart in the bar ──────────────────────────────────────────────────────────────── */
+.market-cart { position: relative; }
+.market-cart-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  color: #000000;
+  background: #1d9bf0;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* ── "shop by category": one sliding row of chips ─────────────────────────────────────── */
+.market-categories {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding-bottom: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.market-categories::-webkit-scrollbar { display: none; }
+.market-categories > .ui-chip { flex-shrink: 0; white-space: nowrap; }
+
+/* ── the grid: Amazon's product field, two across on a phone, four on a wide screen ─────
+   1px gaps over the border colour: the cells are separated by hairlines and the card is the
+   only frame — never a card inside a card. */
+.market-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--color-border);
+}
+@media (min-width: 640px) { .market-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .market-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.market-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--color-surface);
+}
+body .market-cell-media {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-surface-2);
+  cursor: pointer;
+}
+.market-cell-media > img,
+.market-hero > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 300ms;
+}
+@media (hover: hover) {
+  .market-cell-media:hover > img { transform: scale(1.03); }
+}
+.market-cell-tags {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: calc(100% - 56px);
+  pointer-events: none;
+}
+.market-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  color: #ffffff;
+  background: rgba(0, 0, 0, 0.62);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* The save control sits on the picture's corner, as Amazon's heart does. */
+.market-cell-save { position: absolute; top: 6px; right: 6px; z-index: 1; }
+body .market-cell-save[aria-pressed="true"] { color: #1d9bf0; }
+
+.market-cell-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px 12px;
+}
+body .market-cell-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  color: var(--color-foreground);
+  background: none;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.market-rating {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.market-rating > svg { flex-shrink: 0; color: #1d9bf0; }
+.market-rating-value { color: var(--color-foreground); }
+
+/* The price is the information; the symbol is a unit label and stays quiet. */
+.market-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 6px;
+  margin-top: 2px;
+  color: var(--color-foreground);
+  line-height: 1;
+}
+.market-price-symbol { font-size: 13px; font-weight: 600; }
+.market-price-amount {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.market-price--large .market-price-amount { font-size: 30px; }
+.market-price--large .market-price-symbol { font-size: 15px; }
+.market-price-coins {
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+.market-cell-meta {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.market-cell-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+.market-cell-actions > .ui-pill,
+.market-cell-actions > .ui-chip { flex: 1 1 0; min-width: 0; justify-content: center; }
+
+/* ── the listing page: the picture beside the buy box from a tablet up ─────────────────── */
+.market-detail { display: grid; gap: 0; }
+@media (min-width: 1024px) {
+  .market-detail {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 14px;
+    align-items: start;
+  }
+  .market-detail > .ui-card { margin-bottom: 14px; }
+}
+.market-hero {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--color-surface-2);
+}
+.market-hero > img { transition: none; }
+.market-hero .market-cell-tags { top: 12px; left: 12px; }
+/* A row's control may be a pill the width of the row: the buy box's two actions. */
+.market-buy-actions { display: grid; gap: 8px; padding: 13px 16px; }
+.market-buy-actions > .ui-pill { width: 100%; }
+/* These blocks interleave with `.ui-field`/`.ui-row` rows inside one card and take the same
+   hairline from adjacency (surface.css draws it only between those two classes). */
+body .ui-card > :where(.ui-field, .ui-row, .market-ship-editor, .market-buy-actions) + :where(.market-ship-editor, .market-buy-actions),
+body .ui-card > :where(.market-ship-editor, .market-buy-actions) + :where(.ui-field, .ui-row) {
+  border-top: 1px solid var(--color-border);
+}
+.market-description {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* ── the sell form: the destination editor and the picture choices ───────────────────── */
+.market-ship-editor {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 13px 16px;
+}
+.market-ship-editor > .market-ship-editor-wide { grid-column: 1 / -1; }
+body .market-ship-editor .ui-pill { width: 100%; }
+/* The editor's hint line under a card's rows (same voice as `.ui-card-hint`). */
+.market-hint {
+  margin: 0;
+  padding: 0 16px 13px;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+/* The error line under a field, in red (owner's rule). */
+.market-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 16px 13px;
+  color: var(--color-error);
+  font-size: 13px;
+  font-weight: 600;
+}
+.market-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (min-width: 640px) { .market-presets { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+body .market-preset {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: var(--color-surface-2);
+  cursor: pointer;
+}
+body .market-preset[aria-pressed="true"] { border-color: #1d9bf0; }
+.market-preset > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.market-preset-check {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #1d9bf0;
+  background: rgba(0, 0, 0, 0.4);
+}
+body .market-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 160px;
+  padding: 24px;
+  border: 2px dashed var(--color-border);
+  border-radius: var(--ui-radius);
+  color: var(--color-muted-foreground);
+  background: var(--color-surface-2);
+  text-align: center;
+  cursor: pointer;
+}
+body .market-dropzone[data-active="true"] { border-color: #1d9bf0; }
+.market-dropzone-title { color: var(--color-foreground); font-size: 15px; font-weight: 600; }
+.market-dropzone-hint { font-size: 12px; font-weight: 500; }
+.market-cover {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--color-surface-2);
+}
+.market-cover > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.market-cover > .ui-control { position: absolute; top: 8px; right: 8px; }
+
+/* The toggle switch, as Settings draws it. */
+body .market-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 48px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-border);
+  transition: background-color 150ms;
+  cursor: pointer;
+}
+body .market-switch[aria-checked="true"] { background: #1d9bf0; }
+body .market-switch:disabled { opacity: 0.5; cursor: default; }
+.market-switch::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #ffffff;
+  transition: transform 150ms;
+}
+.market-switch[aria-checked="true"]::after { transform: translateX(24px); }

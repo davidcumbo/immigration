@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { readSource } from '../test/readSource';
 import {
+  CART_COLLECTION_ROUTE,
   COLLECTION_NAME_MAX,
   MAX_SAVED_COLLECTIONS,
   SavedCollectionError,
   canCreateCollection,
   decodeCursor,
   encodeCursor,
+  findCartCollection,
   keysetFilter,
   normalizeCollectionName,
   toSavedCollectionError,
@@ -15,7 +17,30 @@ import {
 import { queryKeys } from './queryKeys';
 
 const MIGRATION = readSource('supabase/migrations/20260930090000_saved_collections.sql');
+const CART_MIGRATION = readSource('supabase/migrations/20261007160000_market_listing_details_and_cart.sql');
 const ID = '0f3c8a52-5a51-4d0e-9d5c-2a0b7d6c1e11';
+
+describe('the cart', () => {
+  it('is the one collection of kind cart, reached as /saved/cart', () => {
+    expect(CART_COLLECTION_ROUTE).toBe('/saved/cart');
+    const cart = { id: 'c2', name: 'Carrinho', kind: 'cart' as const };
+    expect(findCartCollection([{ id: 'c1', name: 'Viagens', kind: 'custom' as const }, cart])).toBe(cart);
+    expect(findCartCollection([{ id: 'c1', name: 'Carrinho', kind: 'custom' as const }])).toBeNull();
+    expect(findCartCollection(undefined)).toBeNull();
+  });
+
+  it("is listed first by the read model and cannot be changed through the API role's UPDATE grant", () => {
+    expect(CART_MIGRATION).toContain("order by (c.kind = 'cart') desc, c.created_at asc, c.id asc;");
+    expect(CART_MIGRATION).toContain("check (kind in ('custom', 'cart'))");
+    // The original grant (name, cover) stands: `kind` is deliberately not added to it.
+    expect(CART_MIGRATION).not.toMatch(/grant update \([^)]*kind/);
+  });
+
+  it('is filled by an RPC that still catches the 20-collection cap', () => {
+    expect(CART_MIGRATION).toContain("raise exception 'SAVED_COLLECTION_FORBIDDEN' using errcode = '42501';");
+    expect(CART_MIGRATION).toContain("when sqlstate 'P0001' then");
+  });
+});
 
 describe('the 20-collection cap', () => {
   it('is the owner number, and the database enforces the same one', () => {
@@ -118,6 +143,7 @@ describe('query keys', () => {
       queryKeys.savedItems.byIds('u1', ['b', 'a']),
       queryKeys.savedItems.members('u1', 'c1'),
       queryKeys.savedItems.entry('u1', 'post', 'p1'),
+      queryKeys.savedItems.marketIds('u1'),
     ]) {
       expect(key.slice(0, prefix.length)).toEqual([...prefix]);
     }
