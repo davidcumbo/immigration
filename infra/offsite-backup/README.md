@@ -72,6 +72,17 @@ o script de novo. Pode correr o script as vezes que quiser sem estragar nada.
 | "ALARM: himmih-backup-stale" | Não há cópia nova há mais de 30 horas, ou o servidor parou. Mostre o email ao Claude. |
 | "OK: himmih-backup-stale" | O alarme voltou ao normal. |
 
+## Uma verificação sua, uma vez por mês (1 minuto)
+
+Os emails e o alarme vêm do próprio servidor de cópias. Se alguém tomasse conta dele, podia
+calá-los. Por isso, uma vez por mês, abra a consola AWS → **S3** → o bucket `himmih-db-backup-…` →
+pasta `daily/` → o mês atual. Deve ver um ficheiro por dia, com a data de hoje ou de ontem. Se
+não vir, diga ao Claude.
+
+De três em três meses, peça ao Claude um "treino de restauro". O Claude descarrega uma cópia,
+abre-a com a chave privada e confirma que todas as tabelas estão lá. É a única verificação que
+prova que as cópias abrem mesmo.
+
 ## Quando precisar de uma cópia
 
 Diga ao Claude o que aconteceu, por exemplo "apagaram umas mensagens ontem" ou "perdemos o

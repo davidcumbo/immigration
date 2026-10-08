@@ -9,7 +9,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   EXCLUDE_TABLE_DATA, HOST_FILES, INFRA, RESTORE_SKIP_EXTENSIONS, RESTORE_SKIP_SCHEMAS,
-  adminCidr, answersFor, credentialsFor, parseHandoff, renderAwsSetup, shred, validateSshPublicKey,
+  adminCidr, answersFor, credentialsFor, parseHandoff, pinHostKeys, renderAwsSetup, shred, validateSshPublicKey,
 } from './offsite-backup.mjs';
 
 const BASH = process.platform === 'win32' ? (process.env.BASH_EXE ?? 'C:\\Program Files\\Git\\bin\\bash.exe') : 'bash';
@@ -81,7 +81,7 @@ async function cloudshell({ input = 'owner@example.test\n\n', env = {}, dir } = 
   fs.writeFileSync(script, renderAwsSetup(fs.readFileSync(path.join(INFRA, 'aws-setup.sh'), 'utf8'),
     { account: '550054567263', cidr: '83.223.233.176', sshPublicKey: SSH_KEY }));
   const before = fs.existsSync(path.join(fake, 'calls.log')) ? fs.readFileSync(path.join(fake, 'calls.log'), 'utf8').split('\n').length - 1 : 0;
-  const r = await bash(`PATH="${pathEntry(bin)}:$PATH" HOME="${posix(home)}" bash "${posix(script)}"`, { input, env: { FAKE_DIR: posix(fake), ...env } });
+  const r = await bash(`PATH="${pathEntry(bin)}:$PATH" HOME="${posix(home)}" bash "${posix(script)}"`, { input, env: { FAKE_DIR: posix(fake), HIMMIH_SETUP_POLL_SECONDS: '0', ...env } });
   const calls = fs.existsSync(path.join(fake, 'calls.log')) ? fs.readFileSync(path.join(fake, 'calls.log'), 'utf8').split('\n').slice(before).filter(Boolean) : [];
   const read = (f) => fs.readFileSync(path.join(fake, f), 'utf8');
   return { r, calls, read, dir: fake };
@@ -133,6 +133,12 @@ describe('aws-setup.sh (CloudShell)', { timeout: 180_000 }, () => {
 
     const handoff = parseHandoff(read('handoff-copy.json'));
     expect(handoff.hasKey).toBe(true);
+    // Host keys as Lightsail recorded them, the algorithm prefix stripped where it was repeated.
+    expect(handoff.hostKeys).toEqual([
+      'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeHostKeyFakeHostKeyFakeHostKey01',
+      'ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYFakeHostKey02==']);
+    // The temporary private key that call also returns is never asked for.
+    expect(calls.filter((c) => c.includes('get-instance-access-details')).every((c) => c.includes("--query accessDetails.hostKeys[].[algorithm,publicKey]"))).toBe(true);
     expect(handoff).toMatchObject({ bucket, staticIp: '15.236.10.20', alarmName: 'himmih-backup-stale', account: '550054567263' });
     // The hand-off held the secret: once "downloaded" (Enter) it is gone from CloudShell's home.
     expect(fs.existsSync(path.join(dir, 'home', 'himmih-backup-handoff.json'))).toBe(false);
@@ -175,6 +181,20 @@ describe('aws-setup.sh (CloudShell)', { timeout: 180_000 }, () => {
     expect(r.status, r.stderr).toBe(0);
     expect(calls.some((c) => c.includes('create-bucket --bucket himmih-db-backup-550054567263-eu-west-3 --create-bucket-configuration'))).toBe(true);
     expect(calls.some((c) => c.includes('--bucket-namespace'))).toBe(false);
+  });
+
+  it('without host keys from Lightsail yet, it still finishes and says the first SSH will trust', async () => {
+    const { r, read } = await cloudshell({ env: { FAKE_FAIL: 'no-host-keys' } });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toMatch(/ainda não publicou as chaves SSH/);
+    expect(parseHandoff(read('handoff-copy.json')).hostKeys).toEqual([]);
+  });
+
+  it('a run that ends at the download prompt (tab closed, EOF) still shreds the hand-off', async () => {
+    const { r, dir } = await cloudshell({ input: 'owner@example.test\n' });
+    expect(r.status).not.toBe(0);
+    expect(fs.existsSync(path.join(dir, 'home', 'himmih-backup-handoff.json'))).toBe(false);
+    expect(fs.existsSync(path.join(dir, 'handoff-copy.json'))).toBe(true);
   });
 });
 
@@ -226,6 +246,17 @@ describe('hand-off and the host answers', () => {
       expect(fs.existsSync(path.join(INFRA, 'host', f)), f).toBe(true);
       if (f !== 'install.sh') expect(install, f).toContain(f);
     }
+  });
+
+  it('pins host keys for one address and keeps the other addresses', async () => {
+    const dir = tmp('known-');
+    const file = path.join(dir, 'known_hosts');
+    fs.writeFileSync(file, '1.2.3.4 ssh-ed25519 OLDKEY\n9.9.9.9 ssh-ed25519 OTHER\n');
+    pinHostKeys('1.2.3.4', ['ssh-ed25519 NEWKEY', 'ecdsa-sha2-nistp256 NEWKEY2'], file);
+    expect(fs.readFileSync(file, 'utf8')).toBe('9.9.9.9 ssh-ed25519 OTHER\n1.2.3.4 ssh-ed25519 NEWKEY\n1.2.3.4 ecdsa-sha2-nistp256 NEWKEY2\n');
+    expect(() => parseHandoff(JSON.stringify({ ...base, hostKeys: ['ssh-ed25519 AAA; rm -rf /'] }))).toThrow(/hostKeys/);
+    expect(() => parseHandoff(JSON.stringify({ ...base, hostKeys: ['ssh-dss AAAA'] }))).toThrow(/hostKeys/);
+    expect(parseHandoff(JSON.stringify(base)).hostKeys).toEqual([]);
   });
 
   it('shred overwrites and removes a file', async () => {

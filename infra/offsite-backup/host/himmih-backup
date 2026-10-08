@@ -146,6 +146,13 @@ validate_config() {
 
 pgbin() { printf '%s/%s' "${CFG[PG_BINDIR]}" "$1"; }
 
+# Every connection to production: host, port, user, TLS and password come from the PG*
+# environment; this adds TCP keepalives, so a pooler connection that silently drops mid-dump
+# fails within minutes instead of hanging until the service's 90-minute limit.
+prod_dsn() {
+  printf 'dbname=%s keepalives=1 keepalives_idle=30 keepalives_interval=10 keepalives_count=6' "${CFG[PGDATABASE]}"
+}
+
 # ── Small helpers ───────────────────────────────────────────────────────────────────────────
 now_epoch() { printf '%s' "${HIMMIH_BACKUP_NOW:-$(date -u +%s)}"; }
 utc_hour() { date -u -d "@$(now_epoch)" +%H | sed 's/^0//'; }
@@ -258,7 +265,7 @@ is_auth_failure() { # is_auth_failure <stderr file>
 # One connection. A rejected password disarms the host: Supabase bans an address after two.
 probe_db() {
   local out="$WORK_PROBE"
-  if "$(pgbin psql)" -X -q -A -t -v ON_ERROR_STOP=1 -c \
+  if "$(pgbin psql)" -X -q -A -t -v ON_ERROR_STOP=1 -d "$(prod_dsn)" -c \
     "select current_user || ' | ' || current_setting('server_version') || ' | ssl=' || coalesce((select ssl::text || ' ' || version from pg_stat_ssl where pid = pg_backend_pid()), 'unknown') || ' | read_only=' || current_setting('transaction_read_only')" \
     >"$out.out" 2>"$out.err"; then
     PROBE_RESULT="$(tr -d '\r' <"$out.out")"
@@ -275,7 +282,7 @@ probe_db() {
 
 server_major() {
   local v
-  v="$("$(pgbin psql)" -X -q -A -t -c "show server_version_num" 2>/dev/null | tr -d '\r')"
+  v="$("$(pgbin psql)" -X -q -A -t -d "$(prod_dsn)" -c "show server_version_num" 2>/dev/null | tr -d '\r')"
   printf '%s' $((v / 10000))
 }
 
@@ -285,7 +292,7 @@ server_major() {
 # throwaway cluster is therefore initialised with the same bootstrap name.
 bootstrap_superuser() {
   local name
-  name="$("$(pgbin psql)" -X -q -A -t -c "select rolname from pg_roles where oid = 10" 2>/dev/null | tr -d '\r')"
+  name="$("$(pgbin psql)" -X -q -A -t -d "$(prod_dsn)" -c "select rolname from pg_roles where oid = 10" 2>/dev/null | tr -d '\r')"
   [[ "$name" =~ ^[a-z_][a-z0-9_]{0,62}$ ]] || return 1
   printf '%s' "$name"
 }
@@ -383,8 +390,10 @@ start_restore_cluster() { # start_restore_cluster <dir> — bootstrap superuser 
     --lc-collate="${CFG[RESTORE_LC]}" --lc-ctype="${CFG[RESTORE_LC]}" --lc-messages=C \
     --no-sync >>"$RUN_LOG" 2>&1 || { rm -f "$dir.pw"; die restore-test "initdb failed (see the log)"; return 1; }
   rm -f "$dir.pw"
+  # 9>&-: the postmaster outlives pg_ctl; it must not inherit the run lock (flock on fd 9), or a
+  # SIGKILLed run would leave it holding the lock and block every later tick.
   "$(pgbin pg_ctl)" -D "$dir" -l "$dir.log" -w -t 120 -o "-c port=${CFG[RESTORE_PORT]} -c listen_addresses=127.0.0.1 -c unix_socket_directories= -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c shared_buffers=32MB -c max_connections=10 -c autovacuum=off -c jit=off -c wal_level=minimal -c max_wal_senders=0 -c max_wal_size=1GB -c maintenance_work_mem=64MB" \
-    start >>"$RUN_LOG" 2>&1 || { die restore-test "the throwaway Postgres did not start: $(tail -n 5 "$dir.log" 2>/dev/null | tr '\n' ' ')"; return 1; }
+    start >>"$RUN_LOG" 2>&1 9>&- || { die restore-test "the throwaway Postgres did not start: $(tail -n 5 "$dir.log" 2>/dev/null | tr '\n' ' ')"; return 1; }
   RESTORE_RUNNING=1
 }
 
@@ -427,17 +436,32 @@ restore_and_compare() {
     RESTORE_REPORT="pg_restore reported errors: $(grep -m 5 'error:' "$WORK/pg_restore.log" | tr '\n' ' ')"
     return 1
   fi
-  # Count every restored table in one query: "<line number>\t<count>" back.
+  # Count every restored table in one query: "<line number>\t<count>" back. An extension's
+  # configuration table (PostGIS's spatial_ref_sys, …) is dumped only for the rows its
+  # pg_extension_config_dump condition selects, while CREATE EXTENSION in the throwaway cluster
+  # inserts the extension's own rows — so it is counted through that same condition.
   local sql="$WORK/count.sql" line=0 name rows
-  : >"$sql"
+  cat >"$sql" <<'SQL'
+create function pg_temp.dumped_rows(t regclass) returns bigint language plpgsql as $f$
+declare cond text; n bigint;
+begin
+  select e.extcondition[array_position(e.extconfig, t::oid)] into cond
+    from pg_catalog.pg_extension e where t::oid = any (e.extconfig);
+  execute format('select count(*) from %s %s', t, coalesce(cond, '')) into n;
+  return n;
+end $f$;
+SQL
   : >"$WORK/compared.tsv"
+  local compared_any=0
   while IFS=$'\t' read -r name rows; do
     line=$((line + 1))
     if skipped_schema "$name"; then continue; fi
+    case "$name" in *'$hb$'*) RESTORE_REPORT="a table name the count query cannot quote: $name"; return 1 ;; esac
     printf '%s\t%s\t%s\n' "$line" "$name" "$rows" >>"$WORK/compared.tsv"
-    printf 'select %d, count(*) from %s\nunion all\n' "$line" "$name" >>"$sql"
+    printf 'select %d, pg_temp.dumped_rows($hb$%s$hb$::regclass)\nunion all\n' "$line" "$name" >>"$sql"
+    compared_any=1
   done <"$counts"
-  if [ ! -s "$sql" ]; then RESTORE_REPORT="nothing to compare"; return 1; fi
+  if [ "$compared_any" = 0 ]; then RESTORE_REPORT="nothing to compare"; return 1; fi
   printf 'select 0, 0;\n' >>"$sql"
   if ! restore_env "$(pgbin psql)" -X -q -A -t -F $'\t' -d restore_test -v ON_ERROR_STOP=1 -f "$sql" \
     >"$WORK/restored.tsv" 2>"$WORK/restored.err"; then
@@ -490,7 +514,12 @@ watch_report() {
   for t in "${SPLIT[@]}"; do
     now_n="$(awk -F'\t' -v t="$t" '$1 == t { print $2 }' "$WORK/counts.tsv")"
     prev_n="$(awk -F'\t' -v t="$t" '$1 == t { print $2 }' "$prev")"
-    [ -n "$now_n" ] && [ -n "$prev_n" ] || continue
+    [ -n "$prev_n" ] || continue
+    if [ -z "$now_n" ]; then
+      # Dropped or renamed: the worst drop of all, and the next night would have no baseline.
+      out="$out $t: $prev_n -> table gone;"
+      continue
+    fi
     if [ "$prev_n" -ge 10 ] && [ $((now_n * 100)) -lt $((prev_n * (100 - CFG[WATCH_DROP_PERCENT]))) ]; then
       out="$out $t: $prev_n -> $now_n;"
     fi
@@ -546,6 +575,7 @@ do_backup() {
     return 1
   fi
 
+  CURRENT_STEP=probe
   probe_db || return 1
   log "connected: $PROBE_RESULT"
   local major
@@ -557,10 +587,12 @@ do_backup() {
   BOOTSTRAP_ROLE="$(bootstrap_superuser)" || { die preflight "could not read the source's bootstrap superuser"; return 1; }
 
   log "roles: pg_dumpall --roles-only --no-role-passwords"
-  "$(pgbin pg_dumpall)" --roles-only --no-role-passwords -f "$WORK/pkg/roles.sql" >>"$RUN_LOG" 2>&1 ||
+  CURRENT_STEP=roles
+  "$(pgbin pg_dumpall)" --dbname="$(prod_dsn)" --roles-only --no-role-passwords -f "$WORK/pkg/roles.sql" >>"$RUN_LOG" 2>&1 ||
     { die roles "pg_dumpall failed: $(tail -n 3 "$RUN_LOG" | tr '\n' ' ')"; return 1; }
 
-  local -a dump_args=(--format=custom --no-subscriptions "--lock-wait-timeout=${CFG[LOCK_WAIT_TIMEOUT]}" --file="$WORK/pkg/db.pgdump")
+  CURRENT_STEP=dump
+  local -a dump_args=(--dbname="$(prod_dsn)" --format=custom --no-subscriptions "--lock-wait-timeout=${CFG[LOCK_WAIT_TIMEOUT]}" --file="$WORK/pkg/db.pgdump")
   local p
   if [ -n "${CFG[EXCLUDE_TABLE_DATA]}" ]; then
     split_csv "${CFG[EXCLUDE_TABLE_DATA]}"
@@ -574,7 +606,8 @@ do_backup() {
   log "dump done in $(($(date -u +%s) - t0)) s, $(du -k "$WORK/pkg/db.pgdump" | cut -f1) KiB"
 
   # What should be in it, read right after the dump.
-  "$(pgbin psql)" -X -q -A -t -v ON_ERROR_STOP=1 -c "$(live_tables_sql)" 2>>"$RUN_LOG" | tr -d '\r' >"$WORK/live_tables.tsv" ||
+  CURRENT_STEP=verify
+  "$(pgbin psql)" -X -q -A -t -v ON_ERROR_STOP=1 -d "$(prod_dsn)" -c "$(live_tables_sql)" 2>>"$RUN_LOG" | tr -d '\r' >"$WORK/live_tables.tsv" ||
     { die verify "could not list the live tables"; return 1; }
 
   DEGRADED=''
@@ -588,6 +621,7 @@ do_backup() {
   RESTORE_RESULT=skipped
   RESTORE_TABLES=0
   if [ "${CFG[RESTORE_TEST]}" = on ]; then
+    CURRENT_STEP=restore-test
     log "restore test: a throwaway PostgreSQL ${CFG[PG_MAJOR]} on 127.0.0.1:${CFG[RESTORE_PORT]}"
     if restore_and_compare "$WORK/pkg" "$WORK/counts.tsv" "$BOOTSTRAP_ROLE"; then
       RESTORE_RESULT=passed
@@ -610,6 +644,7 @@ do_backup() {
   cp "${HIMMIH_BACKUP_ARCHIVE_README:-/usr/local/lib/himmih-backup/ARCHIVE-README.txt}" "$WORK/pkg/README.txt" 2>/dev/null ||
     printf 'himmih-backup archive (%s). See docs/runbooks/offsite-backup.md.\n' "$ARCHIVE_FORMAT" >"$WORK/pkg/README.txt"
 
+  CURRENT_STEP=encrypt
   log "encrypt: tar | age -R ${CFG[AGE_RECIPIENTS_FILE]}"
   local out="$WORK/himmih-db-$run_id.tar.age"
   tar -C "$WORK/pkg" -cf - README.txt manifest.json roles.sql db.pgdump |
@@ -621,6 +656,7 @@ do_backup() {
   sha="$(sha256sum "$out" | cut -d' ' -f1)"
   [[ "$sha" =~ ^[0-9a-f]{64}$ && "$size" -gt 0 ]] || { die encrypt "the encrypted file is missing or empty"; return 1; }
 
+  CURRENT_STEP=upload
   key_daily="${CFG[S3_PREFIX]}daily/$(date -u -d "@$start" +%Y/%m)/himmih-db-$run_id.tar.age"
   upload "$out" "$key_daily" "$sha" "$run_id" || return 1
   month="$(date -u -d "@$start" +%Y-%m)"
@@ -635,7 +671,10 @@ do_backup() {
   had_failure="$(read_state last_failure)"
   first=''
   [ -n "$(read_state last_success)" ] || first=1
-  write_state last_success "$(now_epoch)"
+  # The run's START, not its end: the schedule then stays on the same tick however long the run
+  # takes (stamping the end made every run longer than 30 min push the next one an hour later,
+  # walking out of the 03–06 UTC window). It is also the moment the data in this copy is from.
+  write_state last_success "$start"
   write_state last_object "s3://${CFG[S3_BUCKET]}/$key_daily"
   write_state last_size "$size"
   write_state last_sha256 "$sha"
@@ -653,9 +692,10 @@ do_backup() {
   elif [ -n "$had_failure" ]; then
     notify recovered "HIMMIH backup: working again ($run_id)" "$(printf 'As cópias de segurança voltaram a funcionar.\n\n%s\n' "$summary")"
   fi
-  if [ -n "$DEGRADED" ] || [ -n "$watch" ]; then
-    notify warning "HIMMIH backup: copy made, but check it ($run_id)" "$(printf 'A cópia foi feita e enviada, mas uma verificação não passou. Mostre esta mensagem ao Claude.\n\n%s\n%s\n%s\n\nRegisto: %s no servidor %s\n' \
-      "$summary" "${DEGRADED:+Verificação: $DEGRADED}" "${watch:+Tabelas que perderam muitas linhas desde a última cópia:$watch}" "$RUN_LOG" "${CFG[HOST_LABEL]}")"
+  if [ -n "$DEGRADED" ] || [ -n "$watch" ] || [ -n "${ALARM_WARNING:-}" ]; then
+    notify warning "HIMMIH backup: copy made, but check it ($run_id)" "$(printf 'A cópia foi feita e enviada, mas uma verificação não passou. Mostre esta mensagem ao Claude.\n\n%s\n%s\n%s\n%s\n\nRegisto: %s no servidor %s\n' \
+      "$summary" "${DEGRADED:+Verificação: $DEGRADED}" "${watch:+Tabelas que perderam muitas linhas desde a última cópia:$watch}" \
+      "${ALARM_WARNING:+Alarme: $ALARM_WARNING}" "$RUN_LOG" "${CFG[HOST_LABEL]}")"
   fi
   return 0
 }
@@ -685,12 +725,16 @@ upload() { # upload <file> <key> <sha256 hex> <run id>
 
 # The stale-backup alarm is created with its actions OFF, so it cannot email while the host
 # is being set up; the first good backup turns them on (and every later one keeps them on).
+# A failure here means the one alert that does not depend on this host running is off: it is
+# retried after every good backup, and reported in the "check it" email meanwhile.
 enable_alarm_actions() {
+  ALARM_WARNING=''
   [ -n "${CFG[ALARM_NAME]}" ] || return 0
   if aws_cmd cloudwatch enable-alarm-actions --alarm-names "${CFG[ALARM_NAME]}" >>"$RUN_LOG" 2>&1; then
     log "alarm ${CFG[ALARM_NAME]}: actions enabled"
   else
-    log "WARNING: could not enable the actions of alarm ${CFG[ALARM_NAME]}"
+    ALARM_WARNING="o alarme ${CFG[ALARM_NAME]} não pôde ser ligado (se as cópias pararem, não chega email do alarme): $(tail -n 1 "$RUN_LOG")"
+    log "WARNING: $ALARM_WARNING"
   fi
 }
 
@@ -762,8 +806,21 @@ is_due() { # sets DUE_REASON
 }
 
 # A stop request (systemd's SIGTERM, Ctrl-C) still runs the EXIT trap: no plaintext is left.
+# systemd (KillMode=control-group) signals the runner AND its children together, so the
+# foreground pg_dump/pg_restore ends at once and the trap runs right away — bash defers a trap
+# until its foreground child returns. A stop, a shutdown or the service's 90-minute limit in
+# the middle of a backup is a recorded, emailed failure; then the EXIT trap cleans up.
 on_exit() { cleanup_run; }
-trap 'exit 143' TERM
+on_term() {
+  trap - TERM
+  if [ "${BACKUP_RUNNING:-0}" = 1 ]; then
+    FAIL_STEP=interrupted
+    FAIL_MESSAGE="the run was stopped by a signal (systemctl stop, a shutdown, or the service's 90-minute limit) during: ${CURRENT_STEP:-the backup}"
+    record_failure || true
+  fi
+  exit 143
+}
+trap on_term TERM
 trap 'exit 130' INT
 
 cmd_tick() {
@@ -775,7 +832,9 @@ cmd_tick() {
     log "not armed: no connection is attempted (himmih-backup arm, after the password and the allowlist are set)"
   elif is_due; then
     log "tick: $DUE_REASON"
+    BACKUP_RUNNING=1
     if ! do_backup; then record_failure; rc=1; fi
+    BACKUP_RUNNING=0
     cleanup_run
   else
     log "tick: $DUE_REASON"
@@ -795,7 +854,9 @@ cmd_run() {
     return 1
   fi
   local rc=0
+  BACKUP_RUNNING=1
   if ! do_backup; then record_failure; rc=1; fi
+  BACKUP_RUNNING=0
   cleanup_run
   publish_metric
   release_lock
@@ -917,6 +978,18 @@ cmd_restore_test() {
     return 1
   fi
   printf 'ok   per-table counts match the manifest\n'
+  # What the host left out of its own restore test travels in the manifest: a drill anywhere
+  # uses the same lists, unless they are given explicitly in the environment.
+  local listed
+  if [ -z "${RESTORE_SKIP_SCHEMAS+set}" ]; then
+    listed="$(grep -o '"skipped_schemas": "[a-z0-9_,]*"' "$pkg/manifest.json" | sed 's/.*: "//; s/"$//' || true)"
+    if [[ "$listed" =~ ^[a-z_][a-z0-9_]*(,[a-z_][a-z0-9_]*)*$ ]]; then CFG[RESTORE_SKIP_SCHEMAS]="$listed"; fi
+  fi
+  if [ -z "${RESTORE_SKIP_EXTENSIONS+set}" ]; then
+    listed="$(grep -o '"skipped_extensions": "[a-z0-9_,]*"' "$pkg/manifest.json" | sed 's/.*: "//; s/"$//' || true)"
+    if [[ "$listed" =~ ^[a-z_][a-z0-9_]*(,[a-z_][a-z0-9_]*)*$ ]]; then CFG[RESTORE_SKIP_EXTENSIONS]="$listed"; fi
+  fi
+  printf 'ok   left out of the restore (as the host did): schemas %s; extensions %s\n' "${CFG[RESTORE_SKIP_SCHEMAS]:-none}" "${CFG[RESTORE_SKIP_EXTENSIONS]:-none}"
   local bootstrap
   bootstrap="$(grep -o '"bootstrap_superuser": "[a-z_][a-z0-9_]*"' "$pkg/manifest.json" | sed 's/.*: "//; s/"$//')"
   if restore_and_compare "$pkg" "$WORK/counts.tsv" "${bootstrap:-postgres}"; then
@@ -928,14 +1001,45 @@ cmd_restore_test() {
   printf 'RESTORE TEST PASSED (%s)\n' "$(grep -o '"run_id": "[^"]*"' "$pkg/manifest.json")"
 }
 
+# A drill on any machine (the owner's PC included) needs no host configuration: only the
+# PostgreSQL 17 tools and age, from the environment or their defaults.
+load_drill_settings() {
+  CFG[PG_BINDIR]="${PG_BINDIR:-/usr/lib/postgresql/17/bin}"
+  CFG[AGE_BIN]="${AGE_BIN:-age}"
+  CFG[RESTORE_PORT]="${RESTORE_PORT:-55432}"
+  CFG[RESTORE_LC]="${RESTORE_LC:-C.UTF-8}"
+  CFG[RESTORE_SKIP_SCHEMAS]="${RESTORE_SKIP_SCHEMAS:-cron,net,vault}"
+  CFG[RESTORE_SKIP_EXTENSIONS]="${RESTORE_SKIP_EXTENSIONS:-pg_cron,pg_net,supabase_vault}"
+  [[ "${CFG[RESTORE_PORT]}" =~ ^[0-9]{1,5}$ && "${CFG[RESTORE_LC]}" =~ ^[A-Za-z0-9_.@-]+$ ]] || { printf 'himmih-backup: bad RESTORE_PORT/RESTORE_LC\n' >&2; exit 2; }
+  [[ "${CFG[RESTORE_SKIP_SCHEMAS]}" =~ ^[a-z_][a-z0-9_]*(,[a-z_][a-z0-9_]*)*$ && "${CFG[RESTORE_SKIP_EXTENSIONS]}" =~ ^[a-z_][a-z0-9_]*(,[a-z_][a-z0-9_]*)*$ ]] ||
+    { printf 'himmih-backup: bad RESTORE_SKIP_SCHEMAS/RESTORE_SKIP_EXTENSIONS\n' >&2; exit 2; }
+  [ -x "${CFG[PG_BINDIR]}/pg_restore" ] || [ -x "${CFG[PG_BINDIR]}/pg_restore.exe" ] ||
+    { printf 'himmih-backup: no pg_restore in %s (set PG_BINDIR to a PostgreSQL 17 bin directory)\n' "${CFG[PG_BINDIR]}" >&2; exit 2; }
+  STATE="${TMPDIR:-/tmp}"
+}
+
 main() {
   local command="${1:-}"
   shift || true
   case "$command" in
     version | --version) printf 'himmih-backup %s\n' "$HIMMIH_BACKUP_VERSION"; return 0 ;;
     '' | help | --help | -h) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; return 0 ;;
+    restore-test)
+      if [ -r "$CONFIG_FILE" ]; then load_config; else load_drill_settings; fi
+      cmd_restore_test "$@"
+      return
+      ;;
   esac
   load_config
+  # State written by root would be unwritable for the service user afterwards.
+  case "$command" in
+    tick | run | arm | disarm)
+      if [ "$(id -u)" = 0 ]; then
+        printf 'himmih-backup: run this as the service user: sudo runuser -u himmihbackup -- himmih-backup %s\n' "$command" >&2
+        return 2
+      fi
+      ;;
+  esac
   case "$command" in
     tick) cmd_tick ;;
     run) cmd_run ;;
@@ -944,7 +1048,6 @@ main() {
     disarm) cmd_disarm ;;
     status) cmd_status ;;
     selftest) cmd_selftest ;;
-    restore-test) cmd_restore_test "$@" ;;
     *) printf 'unknown command %s (try --help)\n' "$command" >&2; return 2 ;;
   esac
 }

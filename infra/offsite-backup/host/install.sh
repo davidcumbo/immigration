@@ -55,9 +55,11 @@ done
 
 # ── 1. Packages ─────────────────────────────────────────────────────────────────────────────
 export DEBIAN_FRONTEND=noninteractive
+# DPkg::Lock::Timeout: a freshly booted instance may still be running apt-daily or
+# unattended-upgrades; apt-get then waits (up to 10 min) instead of failing on the dpkg lock.
 say "packages: Ubuntu's own (age, python3, ufw, postgresql-common …)"
-apt-get update -q
-apt-get install -y -q ca-certificates curl gnupg unzip age python3 ufw openssl postgresql-common unattended-upgrades
+apt-get -o DPkg::Lock::Timeout=600 update -q
+apt-get -o DPkg::Lock::Timeout=600 install -y -q ca-certificates curl gnupg unzip age python3 ufw openssl postgresql-common unattended-upgrades
 
 # No Postgres server may run on this host except the runner's throwaway one: the Debian wrapper
 # must not create (and start) a "main" cluster when postgresql-17 is installed.
@@ -69,7 +71,7 @@ say "packages: PostgreSQL 17 client and server tools + PostGIS, from apt.postgre
 if [ ! -e /etc/apt/sources.list.d/pgdg.sources ] && [ ! -e /etc/apt/sources.list.d/pgdg.list ]; then
   /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
 fi
-apt-get install -y -q postgresql-client-17 postgresql-17 postgresql-17-postgis-3
+apt-get -o DPkg::Lock::Timeout=600 install -y -q postgresql-client-17 postgresql-17 postgresql-17-postgis-3
 if command -v pg_lsclusters >/dev/null && [ -n "$(pg_lsclusters -h 2>/dev/null)" ]; then
   fail "a PostgreSQL cluster exists on this host ($(pg_lsclusters -h | head -n 1)); this installer expected none"
 fi
@@ -150,7 +152,8 @@ render_config() {
   out="$(cat "$HERE/backup.env.template")"
   local key
   for key in PGHOST PGUSER S3_BUCKET S3_REGION SNS_TOPIC_ARN ALARM_NAME BUCKET_OWNER EXCLUDE_TABLE_DATA RESTORE_SKIP_SCHEMAS RESTORE_SKIP_EXTENSIONS; do
-    out="${out//@@$key@@/${A[$key]}}"
+    # Quoted replacement: bash 5.2 (patsub_replacement) would otherwise expand '&'.
+    out="${out//@@$key@@/"${A[$key]}"}"
   done
   if printf '%s' "$out" | grep -q '@@'; then fail "backup.env.template has an unfilled placeholder"; fi
   printf '%s\n' "$out"

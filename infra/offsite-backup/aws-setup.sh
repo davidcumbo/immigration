@@ -37,6 +37,8 @@ readonly KEY_PAIR=himmih-backup-key
 readonly INSTANCE=himmih-backup
 readonly STATIC_IP=himmih-backup-ip
 readonly HANDOFF="$HOME/himmih-backup-handoff.json"
+POLL="${HIMMIH_SETUP_POLL_SECONDS:-10}"   # seconds between polls (tests set 0)
+[[ "$POLL" =~ ^[0-9]{1,3}$ ]] || POLL=10
 
 say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 ok() { printf '   ok  %s\n' "$*"; }
@@ -169,7 +171,7 @@ for _ in $(seq 1 60); do
   state="$(aws_ lightsail get-instance-state --instance-name "$INSTANCE" --query state.name --output text 2>/dev/null || echo unknown)"
   [ "$state" = running ] && break
   if [ "$state" = stopped ]; then aws_ lightsail start-instance --instance-name "$INSTANCE" >/dev/null; fi
-  sleep 10
+  sleep "$POLL"
 done
 [ "$state" = running ] || fail "o servidor não arrancou em 10 minutos (estado: $state)"
 ok "$INSTANCE está a correr"
@@ -184,6 +186,25 @@ fi
 HOST_IP="$(aws_ lightsail get-static-ip --static-ip-name "$STATIC_IP" --query staticIp.ipAddress --output text)"
 [[ "$HOST_IP" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || fail "não consegui ler o IP fixo"
 ok "IP fixo $HOST_IP"
+# The host's SSH keys, as Lightsail itself recorded them: the admin's first SSH connection is
+# then verified, not trusted on first use. --query keeps ONLY the host keys: the same call also
+# returns a temporary private key, which must never be printed. Lightsail records the keys a
+# little after boot, hence the retries; without them the admin falls back to trust-on-first-use.
+HOST_KEYS=()
+for _ in $(seq 1 18); do
+  raw="$(aws_ lightsail get-instance-access-details --instance-name "$INSTANCE" --protocol ssh \
+    --query 'accessDetails.hostKeys[].[algorithm,publicKey]' --output text 2>/dev/null || true)"
+  while IFS=$'\t' read -r alg key; do
+    key="${key#"$alg "}"
+    if [[ "$alg" =~ ^(ssh-ed25519|ecdsa-sha2-nistp(256|384|521)|ssh-rsa)$ && "$key" =~ ^[A-Za-z0-9+/]+=*$ ]]; then
+      HOST_KEYS+=("$alg $key")
+    fi
+  done <<<"$raw"
+  [ "${#HOST_KEYS[@]}" -gt 0 ] && break
+  sleep "$POLL"
+done
+if [ "${#HOST_KEYS[@]}" -gt 0 ]; then ok "chaves SSH do servidor registadas pelo Lightsail: ${#HOST_KEYS[@]}"
+else printf '   (o Lightsail ainda não publicou as chaves SSH do servidor; a primeira ligação do Claude confia nelas)\n'; fi
 # The whole firewall in one call (it REPLACES every rule, which also closes the default HTTP).
 aws_ lightsail put-instance-public-ports --instance-name "$INSTANCE" \
   --port-infos "[{\"fromPort\":22,\"toPort\":22,\"protocol\":\"tcp\",\"cidrs\":[\"$ADMIN_SSH_CIDR\"],\"cidrListAliases\":[\"lightsail-connect\"]}]" >/dev/null
@@ -247,6 +268,9 @@ say "Entrega"
   printf '  "account": "%s",\n  "region": "%s",\n  "bucket": "%s",\n' "$ACCOUNT" "$REGION" "$BUCKET"
   printf '  "topicArn": "%s",\n  "alarmName": "%s",\n  "metricNamespace": "%s",\n  "metricName": "%s",\n' "$TOPIC_ARN" "$ALARM" "$NAMESPACE" "$METRIC"
   printf '  "instanceName": "%s",\n  "staticIp": "%s",\n  "runnerUser": "%s",\n' "$INSTANCE" "$HOST_IP" "$RUNNER_USER"
+  printf '  "hostKeys": ['
+  for i in "${!HOST_KEYS[@]}"; do [ "$i" = 0 ] || printf ', '; printf '"%s"' "${HOST_KEYS[$i]}"; done
+  printf '],\n'
   if [ -n "$NEW_KEY_ID" ]; then
     printf '  "runnerAccessKeyId": "%s",\n  "runnerSecretAccessKey": "%s"\n' "$NEW_KEY_ID" "$NEW_KEY_SECRET"
   else
@@ -256,6 +280,12 @@ say "Entrega"
 } >"$HANDOFF"
 chmod 600 "$HANDOFF"
 unset NEW_KEY_SECRET
+# From here on, however this script ends — Enter, Ctrl-C, the tab closed, the session timing
+# out — the hand-off (it holds the host's AWS secret) is shredded from CloudShell's home.
+trap 'shred -u "$HANDOFF" 2>/dev/null || rm -f "$HANDOFF"; rm -rf "$work"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 cat <<TXT
 
    Falta UM passo seu:

@@ -26,8 +26,23 @@ T="$(mktemp -d)"
 TW="$(win "$T")"
 SRC="$T/src-pg"
 pass=0
+# A test extension with a configuration table dumped through a CONDITION — the pattern of
+# PostGIS's spatial_ref_sys: CREATE EXTENSION inserts its own rows, pg_dump keeps only the rows
+# the condition selects. Installed into this PostgreSQL's share dir for the run, removed after.
+EXTDIR="$("$PG_BINDIR/pg_config" --sharedir | tr -d '\r')/extension"
+cat >"$EXTDIR/himmih_cfgtest.control" <<'CTL'
+comment = 'test only: a configuration table dumped through a condition, like PostGIS spatial_ref_sys'
+default_version = '1.0'
+relocatable = true
+CTL
+cat >"$EXTDIR/himmih_cfgtest--1.0.sql" <<'SQL'
+create table cfg_ref (id integer primary key, label text);
+insert into cfg_ref select g, 'system ' || g from generate_series(1, 50) g;
+select pg_catalog.pg_extension_config_dump('cfg_ref', 'WHERE id > 1000');
+SQL
 cleanup() {
   local rc=$?
+  rm -f "$EXTDIR/himmih_cfgtest.control" "$EXTDIR/himmih_cfgtest--1.0.sql"
   "$PG_BINDIR/pg_ctl" -D "$SRC" -m immediate -w stop >/dev/null 2>&1 || true
   if [ "$rc" != 0 ] && [ "${KEEP_ON_FAIL:-}" = 1 ]; then echo "kept for inspection: $T" >&2; else rm -rf "$T"; fi
 }
@@ -54,6 +69,9 @@ create extension pgcrypto with schema extensions;
 create extension pg_trgm with schema public;
 -- stands in for pg_cron: an extension the restore test cannot host, in a schema it skips
 create extension hstore with schema cron;
+-- stands in for PostGIS: 50 rows of its own, plus 2 the "users" added (only those are dumped)
+create extension himmih_cfgtest with schema extensions;
+insert into extensions.cfg_ref values (1001, 'user one'), (1002, 'user two');
 
 create table auth.users (id uuid primary key default extensions.gen_random_uuid(), email text unique, encrypted_password text);
 create table auth.sessions (id uuid primary key default extensions.gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade);
@@ -154,7 +172,7 @@ RESTORE_SKIP_SCHEMAS=cron,net,vault
 RESTORE_SKIP_EXTENSIONS=hstore
 RESTORE_PORT=$RESTORE_PORT
 RESTORE_LC=C
-WATCH_TABLES=auth.users,public.profiles
+WATCH_TABLES=auth.users,public.profiles,public.events
 MIN_FREE_MB=10
 ENV
 export HIMMIH_BACKUP_CONFIG="$TW/etc/backup.env" HIMMIH_BACKUP_ALLOW_INSECURE=1 FAKE_AWS_DIR="$TW/fakeaws"
@@ -197,6 +215,9 @@ grep -q 'himmih-backup-stale' "$FAKE_AWS_DIR/alarm.log" || die "the alarm's acti
 [ ! -d "$T/state/work" ] || [ -z "$(ls -A "$T/state/work")" ] || die "the work directory was left behind"
 [ -z "$(find "$T/state" -name 'db.pgdump' -o -name 'roles.sql' | head -n 1)" ] || die "a plaintext dump was left on disk"
 head -c 21 "$daily" | grep -q 'age-encryption.org/v1' || die "the object is not age-encrypted"
+# The success is stamped with the run's START (the run id), so long runs never shift the schedule.
+run_id="$(basename "$daily" .tar.age)"; run_id="${run_id#himmih-db-}"
+[ "$(date -u -d "@$(cat "$T/state/state/last_success")" +%Y%m%dT%H%M%SZ)" = "$run_id" ] || die "last_success is not the run's start"
 ok "first backup: restore test passed, daily + monthly uploaded, alarm armed, first-copy email, no plaintext left"
 
 # ── What is in it ──────────────────────────────────────────────────────────────────────────
@@ -206,6 +227,7 @@ for f in README.txt manifest.json roles.sql db.pgdump; do [ -s "$T/x/$f" ] || di
 grep -q '"public.profiles": 40' "$T/x/manifest.json" || die "manifest: public.profiles should hold 40 rows"
 grep -q '"public.\\"Mixed Case\\"": 3' "$T/x/manifest.json" || die "manifest: the quoted table is missing"
 grep -q '"cron.job": 1' "$T/x/manifest.json" || die "manifest: cron.job rows should be in the backup"
+grep -q '"extensions.cfg_ref": 2' "$T/x/manifest.json" || die "manifest: the extension config table should hold exactly the 2 user rows"
 grep -q '"auth.sessions"' "$T/x/manifest.json" && die "manifest: auth.sessions rows should NOT be in the backup"
 grep -q '"realtime.messages_2026_10_08"' "$T/x/manifest.json" && die "manifest: realtime messages should NOT be in the backup"
 grep -q 'CREATE TABLE auth.sessions' <("$PG_BINDIR/pg_restore" --schema-only -f - "$(win "$T/x/db.pgdump")") || die "the auth.sessions TABLE must still be in the dump"
@@ -221,6 +243,11 @@ cp "$daily" "$T/tampered.tar.age"
 printf 'X' | dd of="$T/tampered.tar.age" bs=1 seek=300 conv=notrunc 2>/dev/null
 "${HB[@]}" restore-test "$(win "$T/tampered.tar.age")" --identity "$TW/test-identity.txt" >"$T/tamper.out" 2>&1 && die "a tampered archive passed"
 ok "drill: the uploaded object decrypts and restores; a one-byte change is refused"
+# The same drill on a machine with no host configuration at all (the owner's PC).
+HIMMIH_BACKUP_CONFIG="$TW/no-such-config.env" PG_BINDIR="$(win "$PG_BINDIR")" AGE_BIN="$AGE_BIN" RESTORE_LC=C RESTORE_PORT=55503 \
+  "${HB[@]}" restore-test "$(win "$daily")" --identity "$TW/test-identity.txt" >"$T/drill2.out" 2>&1 || { cat "$T/drill2.out"; die "the config-less drill failed"; }
+grep -q 'RESTORE TEST PASSED' "$T/drill2.out" || die "the config-less drill did not pass"
+ok "drill without any host configuration (PG_BINDIR + AGE_BIN only) passes too"
 
 # ── Schedule: not due right after a backup; due the next day in the window ─────────────────
 "${HB[@]}" tick >"$T/tick1.out" 2>&1 || die "tick right after a backup failed"
@@ -240,11 +267,13 @@ ok "schedule: not due after a backup or 21 h later; due 24 h later inside the wi
 
 # ── A watched table loses most of its rows → the copy is made, and an email says so ────────
 su_psql -c "delete from public.profiles where full_name !~ ' 1\$'" >/dev/null   # ASCII only: Windows argv is not UTF-8
+su_psql -c "drop table public.events" >/dev/null                               # a watched table that disappears
 later=$(( $(cat "$T/state/state/last_success") + 86400 ))
 HIMMIH_BACKUP_NOW="$later" "${HB[@]}" tick >"$T/tick3.out" 2>&1 || { cat "$T/tick3.out"; die "the watched-drop backup failed"; }
 grep -l 'copy made, but check it' "$FAKE_AWS_DIR/emails/"*.txt >/dev/null || die "no warning email for the drop"
 grep -q 'public.profiles: 40 -> ' "$FAKE_AWS_DIR/emails/"*.txt || die "the warning does not name the table"
-ok "a watched table dropping >50% still gets backed up, and an email names it"
+grep -q 'public.events: 5000 -> table gone' "$FAKE_AWS_DIR/emails/"*.txt || die "the warning does not report the dropped table"
+ok "a watched table dropping >50% or disappearing still gets backed up, and an email names it"
 
 # ── Failures: S3 refuses → failure email, no success recorded, plaintext gone ──────────────
 before="$(cat "$T/state/state/last_success")"

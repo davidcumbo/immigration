@@ -13,9 +13,12 @@ Environment=HIMMIH_BACKUP_CONFIG=/etc/himmih-backup/backup.env
 Environment=TMPDIR=/var/lib/himmih-backup/tmp
 # A dump, a restore test and an upload of an ~100 MB database take minutes; this is a ceiling.
 TimeoutStartSec=90min
-# SIGTERM lets the runner's EXIT trap delete the plaintext; whatever is left in the unit's
-# cgroup (the throwaway Postgres) is then killed with it.
-KillMode=mixed
+# control-group: SIGTERM reaches the runner AND its children (pg_dump, pg_restore, the
+# throwaway Postgres) at once. Bash defers its own trap until the foreground child returns, so
+# with KillMode=mixed a long pg_dump would hold the trap until the SIGKILL 60 s later and the
+# plaintext would stay on disk; here the child ends, the runner records the interruption as a
+# failure (email) and its EXIT trap deletes the plaintext.
+KillMode=control-group
 TimeoutStopSec=60s
 Nice=10
 IOSchedulingClass=best-effort

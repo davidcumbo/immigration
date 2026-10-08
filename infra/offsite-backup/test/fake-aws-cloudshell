@@ -82,6 +82,13 @@ case "$service $op" in
       staticIp.ipAddress) echo 15.236.10.20 ;;
     esac
     ;;
+  'lightsail get-instance-access-details')
+    # Answers only the projection aws-setup.sh asks for (host keys, never the temporary key);
+    # FAKE_FAIL=no-host-keys: Lightsail has not recorded them yet.
+    if failing no-host-keys; then echo None; else
+      printf 'ssh-ed25519\tAAAAC3NzaC1lZDI1NTE5AAAAIFakeHostKeyFakeHostKeyFakeHostKey01\necdsa-sha2-nistp256\tecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYFakeHostKey02==\n'
+    fi
+    ;;
   'lightsail allocate-static-ip') : >"$S/static-ip" ;;
   'lightsail attach-static-ip') opt --instance-name >"$S/static-ip-attached" ;;
   'lightsail put-instance-public-ports') opt --port-infos | record ports.json ;;

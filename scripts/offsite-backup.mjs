@@ -111,7 +111,24 @@ export function parseHandoff(text) {
   if (hasKey && (!/^AKIA[A-Z0-9]{16}$/.test(h.runnerAccessKeyId) || !/^[A-Za-z0-9/+]{40}$/.test(h.runnerSecretAccessKey ?? ''))) {
     throw new Error('hand-off: the runner access key is malformed');
   }
-  return { ...h, hasKey };
+  const hostKeys = h.hostKeys ?? [];
+  if (!Array.isArray(hostKeys) || hostKeys.some((k) => typeof k !== 'string' || !HOST_KEY.test(k))) {
+    throw new Error('hand-off: hostKeys must be "algorithm base64" SSH host keys');
+  }
+  return { ...h, hasKey, hostKeys };
+}
+
+const HOST_KEY = /^(ssh-ed25519|ecdsa-sha2-nistp(256|384|521)|ssh-rsa) [A-Za-z0-9+/]+=*$/;
+
+// The host keys Lightsail recorded, written into the dedicated known_hosts for that address
+// (replacing what was there): from then on every connection is checked strictly.
+export function pinHostKeys(ip, hostKeys, file = KNOWN_HOSTS) {
+  const others = fs.existsSync(file)
+    ? fs.readFileSync(file, 'utf8').split('\n').filter((l) => l && !l.startsWith(`${ip} `))
+    : [];
+  const lines = [...others, ...hostKeys.map((k) => `${ip} ${k}`)];
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${lines.join('\n')}\n`, { mode: 0o600 });
 }
 
 export function answersFor(handoff) {
@@ -148,9 +165,11 @@ export function shred(file) {
   }
 }
 
-function sshArgs(key) {
+// strict: the host key must already be in KNOWN_HOSTS (pinned by provision). Trust on first use
+// only for a provision whose hand-off carried no host keys.
+function sshArgs(key, { strict = true } = {}) {
   return ['-i', key, '-o', 'IdentitiesOnly=yes', '-o', `UserKnownHostsFile=${KNOWN_HOSTS}`,
-    '-o', 'StrictHostKeyChecking=accept-new', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20'];
+    '-o', `StrictHostKeyChecking=${strict ? 'yes' : 'accept-new'}`, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20'];
 }
 
 function run(cmd, args, io, { capture = false } = {}) {
@@ -176,15 +195,23 @@ export function provision({ handoffFile, sshKey = DEFAULT_SSH_KEY, keepHandoff =
     if (creds) fs.writeFileSync(path.join(stage, 'aws-credentials'), creds, { mode: 0o600 });
 
     const remote = '/tmp/himmih-backup-install';
+    const pinned = handoff.hostKeys.length > 0;
+    if (pinned) {
+      pinHostKeys(handoff.staticIp, handoff.hostKeys, io.knownHosts ?? KNOWN_HOSTS);
+      out(`== host keys pinned from Lightsail (${handoff.hostKeys.length}); SSH is strict`);
+    } else {
+      out('== WARNING: the hand-off carries no host keys; this first connection trusts the key it sees');
+    }
+    const ssh = sshArgs(sshKey, { strict: pinned });
     out(`== ${host}: staging ${HOST_FILES.length} files${creds ? ' + the AWS key' : ''}`);
-    let r = run('ssh', [...sshArgs(sshKey), host, `rm -rf ${remote} && mkdir -m 700 ${remote}`], io);
-    if (r.status !== 0) throw new Error(`ssh to ${host} failed (exit ${r.status}) — is the Lightsail firewall open to this PC's IP?`);
+    let r = run('ssh', [...ssh, host, `rm -rf ${remote} && mkdir -m 700 ${remote}`], io);
+    if (r.status !== 0) throw new Error(`ssh to ${host} failed (exit ${r.status}) — is the Lightsail firewall open to this PC's IP? (a host-key mismatch also ends here)`);
     const files = fs.readdirSync(stage).map((f) => path.join(stage, f));
-    r = run('scp', [...sshArgs(sshKey), '-q', ...files, `${host}:${remote}/`], io);
+    r = run('scp', [...ssh, '-q', ...files, `${host}:${remote}/`], io);
     if (r.status !== 0) throw new Error(`scp failed (exit ${r.status})`);
     out('== install.sh (output follows)');
     const installCmd = `sudo bash ${remote}/install.sh --answers ${remote}/answers.env${creds ? ` --aws-credentials ${remote}/aws-credentials` : ''}; rc=$?; sudo rm -rf ${remote}; exit $rc`;
-    r = run('ssh', [...sshArgs(sshKey), host, installCmd], io, { capture: true });
+    r = run('ssh', [...ssh, host, installCmd], io, { capture: true });
     process.stdout.write(r.stdout ?? '');
     process.stderr.write(r.stderr ?? '');
     if (r.status !== 0) throw new Error(`install.sh failed (exit ${r.status})`);

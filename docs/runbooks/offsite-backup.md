@@ -96,9 +96,12 @@ dead or silent → alarm within ~2–3 h).
 2. **Owner, AWS CloudShell** (console → CloudShell; **"Open in new browser tab"**, otherwise
    "Download file" is missing), region any (the script pins eu-west-3): Actions → Upload file →
    the script; `bash himmih-backup-aws.sh`; type the alert email; when asked, Actions → Download
-   file → `himmih-backup-handoff.json` → Downloads; Enter (the script shreds its copy). Confirm the
-   SNS subscription email. Safe to re-run; `--rotate-key` creates a second host key; `--forget`
-   deletes a leftover hand-off.
+   file → `himmih-backup-handoff.json` → Downloads; Enter. The script shreds its copy however it
+   ends (Enter, Ctrl-C, the tab closed); closing the tab before downloading means running it again
+   with `--rotate-key`. The hand-off also carries the instance's SSH host keys as Lightsail
+   recorded them (`get-instance-access-details`, host keys only), so the admin's first SSH is
+   verified, not trusted on first use. Confirm the SNS subscription email. Safe to re-run;
+   `--rotate-key` creates a second host key; `--forget` deletes a leftover hand-off.
 3. **Provision** (PC): `node scripts/offsite-backup.mjs provision --handoff %USERPROFILE%\Downloads\himmih-backup-handoff.json`.
    Copies `infra/offsite-backup/host/` over SSH, runs `install.sh` (packages from Ubuntu + PGDG,
    AWS CLI v2 verified against the AWS CLI team key `FB5D B77F … 475C`, user `himmihbackup`,
@@ -112,7 +115,8 @@ dead or silent → alarm within ~2–3 h).
      production logs DDL);
    - allowlist: the apply endpoint REPLACES the list, so pass every current entry plus the host:
      `node scripts/supabase-network-restrictions.mjs apply --allow 54.195.241.231/32 --allow 2a05:d018:1c39:8800:b40c:f6d0:c5d9:aaf9/128 --allow <host ip>/32`
-     (the edge-db tool; `get` first — whatever is there now must be kept).
+     (the edge-db tool — on branch `arch/hyperdrive-edge` until it merges; `get` first — whatever
+     is there now must be kept; it refuses more than 4 entries and anything wider than a host).
 5. **Arm and run**: `node scripts/offsite-backup.mjs arm --host <ip>` (one probe; refuses on a
    rejected password), then `run --host <ip>` and read the log; `status --host <ip>`.
 6. The first good backup turns the alarm's actions on and emails "first copy done".
@@ -124,6 +128,12 @@ dead or silent → alarm within ~2–3 h).
 - Logs on the host: `/var/lib/himmih-backup/logs/<run>.log` (14 days), `journalctl -u himmih-backup`.
 - S3 console: `daily/<year>/<month>/` gets one object a day.
 - No email is the normal state; the alarm emails when backups stop for 30 h or the host goes quiet.
+- **What the host cannot vouch for itself.** The metric, the emails and the alarm's arming all come
+  from the host's own key: a compromised host can keep reporting "fresh" while making nothing. The
+  backups it already made stay safe (no read, no delete, no overwrite), but noticing that it
+  stopped needs a check outside it: the owner glances at `daily/` in the S3 console monthly (one
+  object per day), and the quarterly drill (Restore C) is the only check of the content — the
+  host holds the public key, so it could upload well-formed garbage; only the private key tells.
 
 ## Restore
 
@@ -165,8 +175,15 @@ free project before it is needed. Following the Supabase CLI's own procedure
    secret the dump contained.
 
 **C. The drill** (quarterly; also after any change here): download one daily object from the S3
-console, then on the PC `himmih-backup restore-test <file> --identity …` (Git Bash with the EDB
-PostgreSQL 17 binaries and age; `RESTORE_LC=C` on Windows). Record the date in this file.
+console, then on the PC, in Git Bash, with the EDB PostgreSQL 17 binaries and age (no host
+configuration needed):
+
+```sh
+PG_BINDIR=<PostgreSQL 17 bin> AGE_BIN=<age.exe> RESTORE_LC=C \
+  bash infra/offsite-backup/host/himmih-backup restore-test <himmih-db-….tar.age> --identity "$USERPROFILE/.himmih-backup/age-identity.txt"
+```
+
+It must end with `RESTORE TEST PASSED`. Record the date here. Drills done: (none yet).
 
 ## Rotation and expiry
 
@@ -203,8 +220,9 @@ expires (or empty it deliberately) — and keep the age private key until then.
 
 ## Cost (AWS list prices, 2026-10)
 
-Lightsail micro (1 GB, IPv4, static IP free while attached) USD 7/month; S3 ~1–2 GB under a cent;
-CloudWatch 1 alarm + 1 metric ~USD 0.40; SNS email free tier. ≈ USD 7.5/month.
+Lightsail micro (1 GB, IPv4, static IP free while attached) USD 7/month; S3 Standard ~1–2 GB a
+few cents (~USD 0.024/GB-month in eu-west-3, uploads free); CloudWatch 1 alarm + 1 custom metric
+~USD 0.40 (+ <1 cent of PutMetricData calls); SNS email within the free tier. ≈ USD 7.5/month.
 
 ## Files
 
