@@ -1,10 +1,12 @@
 /* The stories carousel — the owner's "Glassy Carousel" reference video (2026-10-08), measured
-   frame by frame (720 px wide frame): centre card 184×258 (radius 14), neighbours at 0.86 and
-   0.74 scale, projected 141 and 242 px from the centre, turned ~22° about Y with the INNER edge
-   receding (outer edge taller by ~8 %), a frosted panel over the lower 40 % of the active card
-   with title / counter / teaser / two meta lines, an "Expand" chip and a "…" disc on the active
-   card only, and a 240×30 glass pill of controls 32 px below the cards. The move between cards
-   is a critically damped spring (~0.3 s to 90 %).
+   frame by frame (720 px wide frame): centre card 184×258 (radius 14), neighbours at 0.83 and
+   0.66 scale (outer edges 219 and 174 px tall), projected 141 and 242 px from the centre,
+   turned 26° about Y with the INNER edge receding, a sliver of a third card where the strip is
+   wide enough, a frosted panel over the lower part of the active card with title / counter /
+   teaser / two meta lines, an "Expand" chip and a "…" disc on the active card only, and a
+   glass pill of controls 30 px below the cards. The move between cards is a critically damped
+   spring (~0.3 s to 90 %). The text is 12 px at the least (the platform's floor), so the
+   panel's lines are fewer and larger than the video's 9 px ones.
 
    Every rule is `:is(#root, body) .cf…`: the strip sits inside `main.ui-page`, whose
    compatibility layer (surface.css) would otherwise turn every padded button into a 38 px pill
@@ -13,13 +15,22 @@
 
    Performance: nothing here blurs the page behind the cards. The frosted panel blurs a second
    copy of the card's OWN photo (`filter`, rasterised once per card, moved as a layer), not a
-   `backdrop-filter` re-sampled on every frame of a drag; the only backdrop blur is the static
-   control pill. Cards animate `transform` and `opacity` only. */
+   `backdrop-filter` re-sampled on every frame of a drag; the only backdrop blurs are the static
+   control pill and, with a mouse, the two arrows. Cards animate `transform` and `opacity` only
+   (the side cards' dimming IS their opacity over the black band — no veil element), and a card
+   past the third position stops being written to at all. */
 
 :is(#root, body) .cf {
   --cf-w: 184px;
   --cf-h: 258px;
   --cf-r: 14px;
+  /* The band under the strip is black in both themes, so its glass is always the DARK glass
+     (the light theme's pale glass under white lettering was unreadable). Same values as
+     surface.css's dark :root. */
+  --ui-glass-bg: rgba(28, 28, 30, 0.72);
+  --ui-glass-border: rgba(255, 255, 255, 0.13);
+  --ui-glass-highlight: inset 0 1px 0.5px rgba(255, 255, 255, 0.28), inset 0 -1px 0.5px rgba(255, 255, 255, 0.06);
+  --ui-glass-lift-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
   position: relative;
   /* Its own stacking context: the cards' z-indexes stay inside the strip, under the fixed
      header and bottom bar (z-50) and the feed's sticky mode bar (z-20). */
@@ -59,8 +70,6 @@
   overflow: hidden;
   border-radius: var(--cf-r);
   background: #000000;
-  /* The hairline that reads as the card's glass edge in the reference. */
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
   transform-origin: center center;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
@@ -68,6 +77,17 @@
   cursor: pointer;
 }
 :is(#root, body) .cf-card--active { cursor: pointer; }
+/* The glass edge: a light hairline all round, brighter along the top, as the reference's
+   cards catch the light. Drawn ABOVE the photo (an inset shadow on the card itself would be
+   painted under it and never show). */
+:is(#root, body) .cf-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
 
 :is(#root, body) .cf-photo {
   position: absolute;
@@ -77,7 +97,11 @@
   object-fit: cover;
   -webkit-user-drag: none;
   user-select: none;
+  /* A photo shows once it has decoded (CoverflowGallery marks it), never half-drawn. */
+  opacity: 0;
+  transition: opacity 180ms ease-out;
 }
+:is(#root, body) .cf-photo[data-loaded="true"] { opacity: 1; }
 
 /* ── The frosted panel ──────────────────────────────────────────────────────────────────────
    Three layers over the lower part of the card: the photo again, blurred and darkened and
@@ -138,7 +162,7 @@
 }
 :is(#root, body) .cf-counter {
   flex: none;
-  color: rgba(255, 255, 255, 0.55);
+  color: rgba(255, 255, 255, 0.5);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.25;
@@ -147,7 +171,7 @@
 :is(#root, body) .cf-subtitle {
   margin: 0;
   overflow: hidden;
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.5);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.3;
@@ -167,7 +191,7 @@
   -webkit-line-clamp: 2;
   margin: 2px 0 0;
   overflow: hidden;
-  color: rgba(255, 255, 255, 0.78);
+  color: rgba(255, 255, 255, 0.68);
   font-size: 12px;
   font-weight: 400;
   line-height: 1.3;
@@ -185,7 +209,7 @@
   margin: 0;
   min-width: 0;
   overflow: hidden;
-  color: rgba(255, 255, 255, 0.8);
+  color: rgba(255, 255, 255, 0.68);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.2;
@@ -279,9 +303,12 @@
 :is(#root, body) .cf-arrow:active { transform: translateY(-50%) scale(0.94); }
 @media (hover: hover) and (pointer: fine) {
   :is(#root, body) .cf-arrow { display: grid; }
+  /* Over the strip, or while the KEYBOARD is in it (CoverflowGallery marks the root
+     data-keyboard) — never because a mouse click left focus in it (the owner: they appear only
+     while the mouse is over the carousel). Not `.cf:has(:focus-visible)`: a :has() on the root
+     re-styles the whole strip each time a card mounts or drops its photo mid-swipe. */
   :is(#root, body) .cf:hover .cf-arrow,
-  :is(#root, body) .cf:focus-within .cf-arrow,
-  :is(#root, body) .cf-arrow:focus-visible {
+  :is(#root, body) .cf[data-keyboard] .cf-arrow {
     opacity: 1;
     visibility: visible;
     transition: opacity 160ms ease-out, visibility 0s, background-color 150ms;
@@ -290,13 +317,9 @@
 }
 :is(#root, body) .cf-arrow:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
 
-/* Darkens cards away from the centre; its opacity is driven per frame. */
-:is(#root, body) .cf-dim {
-  position: absolute;
-  inset: 0;
-  background: #000000;
-  pointer-events: none;
-}
+/* On a phone the first neighbours reach past the strip's edges: their names start further in,
+   by exactly that overhang (CoverflowGallery sets --cf-side-pad; 12 px where nothing overhangs). */
+:is(#root, body) .cf-card:not(.cf-card--active) .cf-panel { padding-left: var(--cf-side-pad, 12px); }
 
 /* ── The control pill under the cards ─────────────────────────────────────────────────────── */
 :is(#root, body) .cf-bar {
@@ -305,11 +328,12 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  width: min(100%, 272px);
+  /* The reference's pill: ~248 × 31, small discs with air around them, 30–32 px under the cards.
+     Wider here because its text is 12 px (the platform's floor), not the video's ~9 px. */
+  width: min(100%, 280px);
   height: 32px;
-  /* The reference's pill sits 32 px under the cards. */
   margin-top: 30px;
-  padding: 3px;
+  padding: 4px 5px;
   border: 1px solid var(--ui-glass-border);
   border-radius: 999px;
   background: var(--ui-glass-bg);
@@ -321,8 +345,8 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -330,22 +354,22 @@
   color: #ffffff;
   background: rgba(255, 255, 255, 0.08);
   cursor: pointer;
-  transition: background-color 150ms, transform 120ms;
+  transition: background-color 150ms, color 150ms, transform 120ms;
 }
 :is(#root, body) .cf-bar-btn:hover { background: rgba(255, 255, 255, 0.16); }
 :is(#root, body) .cf-bar-btn:active { transform: scale(0.92); }
 :is(#root, body) .cf-bar-btn:disabled { opacity: 0.35; cursor: default; }
-:is(#root, body) .cf-bar-btn svg { width: 13px; height: 13px; }
+:is(#root, body) .cf-bar-btn svg { width: 12px; height: 12px; }
 :is(#root, body) .cf-bar-btn:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 1px; }
-/* Liked: the platform accent with black lettering (AGENTS.md: black on blue). */
-:is(#root, body) .cf-bar-btn--on { color: #000000; background: #1d9bf0; }
-:is(#root, body) .cf-bar-btn--on:hover { background: #1a8cd8; }
+/* Liked: a filled heart in the platform accent on the same dark disc — the reference's own
+   treatment (a coloured glyph, not a coloured disc). */
+:is(#root, body) .cf-bar-btn--on { color: #1d9bf0; }
 :is(#root, body) .cf-bar-btn--on svg { fill: currentColor; }
 
 :is(#root, body) .cf-bar-avatar {
   flex: none;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   margin-left: 2px;
   overflow: hidden;
   border-radius: 999px;
@@ -381,25 +405,25 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* Reactions next to the name: black on the accent (AGENTS.md), 12 px like all metadata. */
 :is(#root, body) .cf-bar-badge {
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  height: 14px;
-  padding: 0 5px;
+  height: 15px;
+  padding: 0 6px;
   border-radius: 999px;
   color: #000000;
   background: #1d9bf0;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
   line-height: 1;
-  letter-spacing: 0.01em;
 }
-:is(#root, body) .cf-bar-badge svg { width: 9px; height: 9px; fill: currentColor; }
+:is(#root, body) .cf-bar-badge svg { width: 10px; height: 10px; fill: currentColor; }
 :is(#root, body) .cf-bar-sub {
   overflow: hidden;
-  color: rgba(255, 255, 255, 0.55);
+  color: rgba(255, 255, 255, 0.5);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.15;
@@ -408,15 +432,27 @@
 }
 :is(#root, body) .cf-bar-text:focus-visible { outline: 2px solid #1d9bf0; outline-offset: -2px; border-radius: 999px; }
 
-/* The skeleton (HomeFeedShell) draws the same five cards, still, until the stories are known —
-   the rest positions of the live strip, so nothing moves when the stories arrive. */
-:is(#root, body) .cf-skeleton .cf-card { cursor: default; box-shadow: none; background: rgba(255, 255, 255, 0.08); }
+/* The skeleton (HomeFeedShell) draws the same cards, still, until the stories are known — the
+   rest positions of the live strip (CoverflowGallery's SPREAD/SCALE/TILT; keep them in step),
+   so nothing moves when the stories arrive. */
+:is(#root, body) .cf-skeleton .cf-card { cursor: default; background: rgba(255, 255, 255, 0.08); }
+:is(#root, body) .cf-skeleton .cf-card::after { box-shadow: none; }
 :is(#root, body) .cf-skeleton .cf-bar { background: rgba(255, 255, 255, 0.06); border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 :is(#root, body) .cf-card--s0 { transform: translate(-50%, -50%); z-index: 50; }
-:is(#root, body) .cf-card--s1l { transform: translate(-50%, -50%) translateX(calc(var(--cf-w) * -0.766)) perspective(900px) rotateY(26deg) scale(0.86); opacity: 0.7; z-index: 40; }
-:is(#root, body) .cf-card--s1r { transform: translate(-50%, -50%) translateX(calc(var(--cf-w) * 0.766)) perspective(900px) rotateY(-26deg) scale(0.86); opacity: 0.7; z-index: 40; }
-:is(#root, body) .cf-card--s2l { transform: translate(-50%, -50%) translateX(calc(var(--cf-w) * -1.315)) perspective(900px) rotateY(26deg) scale(0.74); opacity: 0.4; z-index: 30; }
-:is(#root, body) .cf-card--s2r { transform: translate(-50%, -50%) translateX(calc(var(--cf-w) * 1.315)) perspective(900px) rotateY(-26deg) scale(0.74); opacity: 0.4; z-index: 30; }
+:is(#root, body) .cf-card--s1l { transform: translate(-50%, -50%) translateX(calc(var(--cf-w) * -0.766)) perspective(900px) rotateY(26deg) scale(0.83); opacity: 0.75; z-index: 40; }
+:is(#root, body) .cf-card--s1r { transform: translate(-50%, -50%) translateX(calc(var(--cf-w) * 0.766)) perspective(900px) rotateY(-26deg) scale(0.83); opacity: 0.75; z-index: 40; }
+:is(#root, body) .cf-card--s2l { transform: translate(-50%, -50%) translateX(calc(var(--cf-w) * -1.315)) perspective(900px) rotateY(26deg) scale(0.66); opacity: 0.46; z-index: 30; }
+:is(#root, body) .cf-card--s2r { transform: translate(-50%, -50%) translateX(calc(var(--cf-w) * 1.315)) perspective(900px) rotateY(-26deg) scale(0.66); opacity: 0.46; z-index: 30; }
+:is(#root, body) .cf-card--s3l { transform: translate(-50%, -50%) translateX(calc(var(--cf-w) * -1.76)) perspective(900px) rotateY(26deg) scale(0.56); opacity: 0.2; z-index: 20; }
+:is(#root, body) .cf-card--s3r { transform: translate(-50%, -50%) translateX(calc(var(--cf-w) * 1.76)) perspective(900px) rotateY(-26deg) scale(0.56); opacity: 0.2; z-index: 20; }
+
+/* The column the strip sits in (HomeFeedShell's StoriesStripFrame): the cards are clipped at
+   its edges (never under the side rail or past the screen), and it is the size container the
+   skeleton's card width is measured from (47cqw = the live strip's 47 % of the same width). */
+:is(#root, body) .cf-column {
+  overflow-x: clip;
+  container-type: inline-size;
+}
 
 @keyframes cf-fade {
   from { opacity: 0; }
@@ -429,4 +465,5 @@
 @media (prefers-reduced-motion: reduce) {
   :is(#root, body) .cf-more,
   :is(#root, body) .cf-chips { animation: none; }
+  :is(#root, body) .cf-photo { transition: none; }
 }
