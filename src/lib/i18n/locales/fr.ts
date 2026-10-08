@@ -4763,7 +4763,14 @@ const fr: Record<string, string> = {
   "authCaptchaPrompt": "Confirmez que vous êtes une personne pour continuer.",
   "authWaitButton": "Patientez {time}",
   "authPasswordHint": "Au moins 8 caractères. Évitez les mots de passe que vous utilisez ailleurs.",
-  "authWeakPasswordNotice": "Votre mot de passe figure dans une fuite de données publique. Par sécurité, modifiez-le dans les paramètres du compte."
+  "authWeakPasswordNotice": "Votre mot de passe figure dans une fuite de données publique. Par sécurité, modifiez-le dans les paramètres du compte.",
+  "storiesPostedStory": "A publié une story",
+  "storiesVideoStory": "Story vidéo",
+  "storiesViewsLabel": "vues",
+  "storiesExpiresIn": "Expire dans {time}",
+  "storiesAutoplayPlay": "Lecture automatique",
+  "storiesAutoplayPause": "Arrêter la lecture automatique",
+  "storiesCounter": "Story {current} sur {total}"
 };
 
 export default fr;

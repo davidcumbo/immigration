@@ -4763,7 +4763,14 @@ const pt: Record<string, string> = {
   "authCaptchaPrompt": "Confirme que é uma pessoa para continuar.",
   "authWaitButton": "Aguarde {time}",
   "authPasswordHint": "Pelo menos 8 caracteres. Evite senhas que já usa noutros sites.",
-  "authWeakPasswordNotice": "A sua senha apareceu numa fuga de dados pública. Por segurança, altere-a nas definições da conta."
+  "authWeakPasswordNotice": "A sua senha apareceu numa fuga de dados pública. Por segurança, altere-a nas definições da conta.",
+  "storiesPostedStory": "Publicou uma história",
+  "storiesVideoStory": "História em vídeo",
+  "storiesViewsLabel": "visualizações",
+  "storiesExpiresIn": "Expira em {time}",
+  "storiesAutoplayPlay": "Reprodução automática",
+  "storiesAutoplayPause": "Parar a reprodução automática",
+  "storiesCounter": "História {current} de {total}"
 };
 
 export default pt;
