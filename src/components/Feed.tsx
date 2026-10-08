@@ -409,10 +409,9 @@ export function Feed() {
       >
       <div className={HOME_FEED_LAYOUT.grid}>
 
-        {/* Left Column: Feed — pulled up with a negative margin so the first post overlaps
-            the stories gallery's bottom edge instead of sitting below it with a gap (the
-            gallery reserves that edge with its own bottom padding, so no story card is ever
-            covered). Fills the full grid column so the feed sits flush against the sidebar. */}
+        {/* Left Column: Feed — starts below the stories band (the band ends in the carousel's
+            control pill, which nothing may cover). Fills the full grid column so the feed sits
+            flush against the sidebar. */}
         <div className={HOME_FEED_LAYOUT.column}>
           <div className={HOME_FEED_LAYOUT.columnInner}>
             {/* Mode bar. The same box as a post card's header row: same surface, border and
@@ -737,9 +736,9 @@ export function Feed() {
         </div>
 
         {/* Right Column: News, Jobs, Accommodations, Blog Articles & Specialists.
-            The negative margin lifts it over the full-bleed stories gallery above, the same
-            trick the feed column uses with -mt-12. It is exactly the gallery's own height
-            (StoriesCoverflow: sm:h-[260px], and this column only renders at lg), which lands
+            The negative margin lifts it over the full-bleed stories gallery above. It is
+            exactly the gallery's own height (StoriesStripFrame: sm:h-[364px], and this column
+            only renders at lg), which lands
             the first card at the wrapper's own py-4 — so `top-4` below matches its resting
             position and the column does not jump when it starts sticking. Keep the three in
             step. `self-start` keeps it from stretching, which is what `sticky` needs.

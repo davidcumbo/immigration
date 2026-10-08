@@ -2,8 +2,9 @@ import React from 'react';
 import { ChevronRight, FileText, Youtube } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { cn } from '../lib/utils';
-import { FeedListSkeleton, RailRowsSkeleton, Skeleton } from './ui/Skeleton';
+import { FeedListSkeleton, RailRowsSkeleton } from './ui/Skeleton';
 import { UiSectionLabel } from './ui/Surface';
+import './ui/coverflowGallery.css';
 
 /**
  * The Home Feed's shape before any of its data exists — and the single source of the layout
@@ -29,16 +30,16 @@ import { UiSectionLabel } from './ui/Surface';
 export const HOME_FEED_LAYOUT = Object.freeze({
   page: 'max-w-6xl mx-auto px-1 sm:px-4 lg:px-8 py-4 relative min-h-screen',
   grid: 'grid grid-cols-1 lg:grid-cols-12 gap-6 relative min-h-screen',
-  // -mt-12: the feed column overlaps the stories gallery's bottom edge, which the gallery
-  // reserves with its own pb-12.
-  column: 'lg:col-span-8 space-y-6 w-full -mt-12 relative z-10',
+  // The column starts below the stories band (it used to be pulled up over the band's bottom
+  // edge; the band now ends in the carousel's control pill, which nothing may cover).
+  column: 'lg:col-span-8 space-y-6 w-full relative z-10',
   columnInner: 'relative z-10',
   modeBar: 'ui-card ui-glass-float ui-glass-float--liquid sticky z-20 lg:max-w-[480px] lg:mx-auto overflow-hidden transition-[top] duration-300',
   modeBarRow: 'p-2 flex items-center gap-1.5',
   list: '-mx-1 flex min-w-0 flex-col gap-[14px] relative overflow-hidden sm:mx-0 lg:max-w-[480px] lg:mx-auto',
   listInner: 'relative z-10 flex flex-col gap-[14px]',
-  // -mt-[260px]: exactly the gallery's own height at `lg` (StoriesStripFrame: sm:h-[260px]).
-  rail: 'ui-rail lg:col-span-4 w-full max-w-[340px] ml-auto space-y-4 hidden lg:flex flex-col self-start sticky top-4 -mt-[260px] z-20 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain custom-scrollbar',
+  // -mt-[364px]: exactly the gallery's own height at `lg` (StoriesStripFrame: sm:h-[364px]).
+  rail: 'ui-rail lg:col-span-4 w-full max-w-[340px] ml-auto space-y-4 hidden lg:flex flex-col self-start sticky top-4 -mt-[364px] z-20 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain custom-scrollbar',
   railCard: 'ui-card ui-card--padded ui-card--flush',
 });
 
@@ -62,16 +63,18 @@ export const HOME_RAIL_SECTIONS = Object.freeze([
 /**
  * The stories gallery's frame: the full-width black band, and the column the cards sit in.
  *
- * The band keeps its height while loading and while empty on purpose: the feed column below
- * is pulled up over its bottom edge with a negative margin, so a band that collapsed would
- * drag the whole feed under the header.
+ * The band keeps its height while loading and while empty on purpose: it is part of the
+ * Home layout (the rail's negative top margin is this height), so a band that collapsed
+ * would drag the whole feed under the header.
+ *
+ * Height = the carousel at rest: a 258 px card (184 px wide, the reference video's own size),
+ * 30 px, the 32 px control pill, and the band's padding — 10/12 on a phone, 24/16 from `sm`.
+ * On a phone narrower than ~390 px the card measures itself smaller and sits centred in the
+ * same band. Keep HOME_FEED_LAYOUT.rail's -mt in step with the `sm` height.
  */
 export function StoriesStripFrame({ children }: { children: React.ReactNode }) {
   return (
-    // Mobile-only reduction (owner's request), 220px -> 190px; sm:h-[260px] is untouched.
-    // The strip's own pt-1/pb-12 are fixed regardless of this height, so the centre card just
-    // comes out smaller — Feed's -mt-12 overlap depends on pb-12, not on the overall height.
-    <div className="relative w-full h-[190px] sm:h-[260px]">
+    <div className="relative w-full h-[342px] sm:h-[364px] overflow-x-clip">
       {/* The band, painted as its own layer so it can reach further left than this component
           sits: <main> pads its content clear of the fixed left rail (md:pl-[296px]
           lg:pl-[392px], see Layout in App.tsx). It overflows leftwards only — in a
@@ -84,12 +87,7 @@ export function StoriesStripFrame({ children }: { children: React.ReactNode }) {
           cards line up with the Texto/Vídeos bar rather than with the viewport's centre. */}
       <div className="relative max-w-6xl mx-auto px-1 sm:px-4 lg:px-8 h-full">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
-          {/* `pb-12` reserves the band's bottom edge for the feed column pulled up over it. */}
-          <div className="lg:col-span-8 w-full h-full relative pt-1 pb-12">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute bottom-7 left-1/2 z-0 h-14 w-[min(72%,520px)] -translate-x-1/2 rounded-full bg-black opacity-95 blur-2xl"
-            />
+          <div className="lg:col-span-8 w-full h-full relative pt-[10px] pb-[12px] sm:pt-6 sm:pb-4">
             {children}
           </div>
         </div>
@@ -98,13 +96,31 @@ export function StoriesStripFrame({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** The three cards the gallery shows while its stories are on the way. */
+/**
+ * The gallery's shape while its stories are on the way: the five cards at their rest
+ * positions and the control pill, drawn with the carousel's own classes (coverflowGallery.css)
+ * so the loaded strip lands exactly on top of them. The card width mirrors the gallery's own
+ * rule (nearly half the strip's width on a phone, the reference's 184 px where there is room).
+ */
 export function StoriesStripSkeletonCards() {
   return (
-    <div aria-hidden="true" className="w-full h-full flex items-center justify-center gap-3">
-      <Skeleton className="w-[74px] h-[103px] sm:w-[116px] sm:h-[161px] bg-white/10" />
-      <Skeleton className="w-[88px] h-[122px] sm:w-[138px] sm:h-[192px] bg-white/10" />
-      <Skeleton className="w-[74px] h-[103px] sm:w-[116px] sm:h-[161px] bg-white/10" />
+    <div
+      aria-hidden="true"
+      className="cf cf-skeleton"
+      style={{
+        '--cf-w': 'clamp(150px, calc(47vw - 4px), 184px)',
+        '--cf-h': 'calc(clamp(150px, calc(47vw - 4px), 184px) / 0.7132)',
+        '--cf-r': '14px',
+      } as React.CSSProperties}
+    >
+      <div className="cf-stage">
+        <div className="cf-card cf-card--s2l" />
+        <div className="cf-card cf-card--s1l" />
+        <div className="cf-card cf-card--s0" />
+        <div className="cf-card cf-card--s1r" />
+        <div className="cf-card cf-card--s2r" />
+      </div>
+      <div className="cf-bar" />
     </div>
   );
 }

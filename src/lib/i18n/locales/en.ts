@@ -4763,7 +4763,14 @@ const en: Record<string, string> = {
   "authCaptchaPrompt": "Confirm you're a person to continue.",
   "authWaitButton": "Wait {time}",
   "authPasswordHint": "At least 8 characters. Avoid passwords you use on other sites.",
-  "authWeakPasswordNotice": "Your password has appeared in a public data breach. For your security, change it in your account settings."
+  "authWeakPasswordNotice": "Your password has appeared in a public data breach. For your security, change it in your account settings.",
+  "storiesPostedStory": "Posted a story",
+  "storiesVideoStory": "Video story",
+  "storiesViewsLabel": "views",
+  "storiesExpiresIn": "Expires in {time}",
+  "storiesAutoplayPlay": "Autoplay",
+  "storiesAutoplayPause": "Stop autoplay",
+  "storiesCounter": "Story {current} of {total}"
 };
 
 export default en;
