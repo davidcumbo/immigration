@@ -183,10 +183,15 @@ export function StoriesCoverflow() {
   const ready = useReadyGate(storiesCurrent && rankingSettled && blockedSettled, STRIP_READY_DEADLINE_MS)
     && storiesHeld;
 
+  // Authors muted or blocked from this strip's own "…" menu leave it at once, without waiting
+  // for the ranking and block queries to be read again (with the Home aggregator answering
+  // for the strip, those queries are off and an invalidation alone would not re-read them).
+  const [hiddenAuthors, setHiddenAuthors] = useState<ReadonlySet<string>>(() => new Set());
+
   const activeStories = useMemo(() => {
     const blocked = blockedAuthorIds ?? new Set<string>();
-    const notBlocked = blocked.size > 0
-      ? expiredFiltered.filter((story) => !blocked.has(story.user_id))
+    const notBlocked = blocked.size > 0 || hiddenAuthors.size > 0
+      ? expiredFiltered.filter((story) => !blocked.has(story.user_id) && !hiddenAuthors.has(story.user_id))
       : expiredFiltered;
 
     const items = storyRanking?.items ?? [];
@@ -205,7 +210,7 @@ export function StoriesCoverflow() {
       (a, b) =>
         (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER)
     );
-  }, [expiredFiltered, storyRanking, blockedAuthorIds]);
+  }, [expiredFiltered, storyRanking, blockedAuthorIds, hiddenAuthors]);
 
   // What each card says. The reference card carries a title, a counter, a teaser and two
   // meta lines; a story has an author, a caption (or none), a posting time, a view count and
@@ -318,6 +323,21 @@ export function StoriesCoverflow() {
     recordRecEvent({ type: 'story_reaction', kind: 'story', id: story.id }, 'stories');
   }, [addToast, bumpReactions, byId, reacted, t, user]);
 
+  // Stable handlers: the gallery's cards are memoised, and a new function on every render
+  // would re-render all of them on every midpoint the strip crosses.
+  const openSlide = useCallback((slide: CoverflowSlide, _index: number, rect: DOMRect | null) => {
+    setOriginRect(rect);
+    setOpenId(slide.id);
+  }, []);
+  const openMenu = useCallback((slide: CoverflowSlide) => {
+    const story = byId.get(slide.id);
+    if (story) setMenuTarget(story);
+  }, [byId]);
+  const isLiked = useCallback((slide: CoverflowSlide) => !!reacted[slide.id], [reacted]);
+  const renderAvatar = useCallback((slide: CoverflowSlide) => (
+    <Avatar src={byId.get(slide.id)?.avatar_url} className="rounded-full" />
+  ), [byId]);
+
   return (
     <>
       {/* The frame — the full-width band and the column the cards sit in — is shared with
@@ -350,19 +370,11 @@ export function StoriesCoverflow() {
             labels={labels}
             activeIndex={activeIndex}
             onIndexChange={setActiveIndex}
-            onSelect={(slide, _index, rect) => {
-              setOriginRect(rect);
-              setOpenId(slide.id);
-            }}
-            onMore={(slide) => {
-              const story = byId.get(slide.id);
-              if (story) setMenuTarget(story);
-            }}
+            onSelect={openSlide}
+            onMore={openMenu}
             onLike={react}
-            isLiked={(slide) => !!reacted[slide.id]}
-            renderAvatar={(slide) => (
-              <Avatar src={byId.get(slide.id)?.avatar_url} className="rounded-full" />
-            )}
+            isLiked={isLiked}
+            renderAvatar={renderAvatar}
           />
         )}
       </StoriesStripFrame>
@@ -382,13 +394,17 @@ export function StoriesCoverflow() {
       {menuTarget && (
         <UserActionMenu
           userId={menuTarget.user_id}
-          userName={menuTarget.full_name || t('anonymous')}
+          // The same name the card shows (`t('user')` for an author without one).
+          userName={menuTarget.full_name || t('user')}
           open={!!menuTarget}
           onClose={() => setMenuTarget(null)}
           onRelationshipChange={(kind) => {
-            // A mute or block from the strip takes effect at once: the ranking and the
-            // block check are re-read, and the author's cards leave the strip.
-            if (kind !== 'none') queryClient.invalidateQueries({ queryKey: queryKeys.recommendations.all });
+            // A mute or block from the strip takes effect at once: the author's cards leave
+            // it now, and the ranking and the block check are re-read where they are on.
+            if (kind === 'none') return;
+            const authorId = menuTarget.user_id;
+            setHiddenAuthors((prev) => new Set(prev).add(authorId));
+            queryClient.invalidateQueries({ queryKey: queryKeys.recommendations.all });
           }}
         />
       )}
