@@ -353,5 +353,41 @@ select pg_temp.expect_error('delete from public.market_order_events where true',
 select pg_temp.check(public.market_db_category('livros_ebooks') = 'guides' and public.market_db_category('outros') = 'apparel', 'sub-category map');
 select pg_temp.check(public.market_subcategory_valid('outros') and not public.market_subcategory_valid('weapons'), 'sub-category list');
 
+-- ── 11. The form's preset covers (20261008140000) ──────────────────────────────────────
+select pg_temp.check(array_length(public.market_preset_images(), 1) = 6, 'six presets, the form''s six');
+select pg_temp.check(public.market_image_allowed(pg_temp.id('OA'), 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=600')
+                 and public.market_image_allowed(pg_temp.id('OA'), '/media/market-listings/' || pg_temp.id('OA')::text || '/' || gen_random_uuid()::text || '.webp')
+                 and not public.market_image_allowed(pg_temp.id('OA'), '/media/market-listings/' || pg_temp.id('OX')::text || '/' || gen_random_uuid()::text || '.webp')
+                 and not public.market_image_allowed(pg_temp.id('OA'), 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=601')
+                 and not public.market_image_allowed(pg_temp.id('OA'), 'https://images.unsplash.com/')
+                 and not public.market_image_allowed(pg_temp.id('OA'), null), 'a cover is the organization''s own upload or one of the presets, nothing else');
+select pg_temp.act('S'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.business_market_save_listing(%L, null, pg_temp.product('Phone', 'OA', '{"image": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=1200"}'))$q$, pg_temp.id('OA')), 'upload the photo again');
+select set_config('test.P5', (public.business_market_save_listing(pg_temp.id('OA'), null, pg_temp.product('Preset Phone', 'OA', '{"image": "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?q=80&w=600"}')) ->> 'id'), false);
+select public.business_market_set_listing_status(pg_temp.id('OA'), pg_temp.id('P5'), 'active');
+-- Another preset, or back to an upload, is accepted on an edit too; the upload rule is unchanged.
+select public.business_market_save_listing(pg_temp.id('OA'), pg_temp.id('P5'), pg_temp.product('Preset Phone', 'OA', '{"image": "https://images.unsplash.com/photo-1549298916-b41d501d3772?q=80&w=600"}'));
+select pg_temp.check((public.business_market_get_listing(pg_temp.id('OA'), pg_temp.id('P5')) ->> 'image') = 'https://images.unsplash.com/photo-1549298916-b41d501d3772?q=80&w=600', 'preset cover stored as sent');
+select pg_temp.expect_error(format($q$select public.business_market_save_listing(%L, %L, pg_temp.product('Preset Phone', 'OX'))$q$, pg_temp.id('OA'), pg_temp.id('P5')), 'upload the photo again');
+select public.business_market_save_listing(pg_temp.id('OA'), pg_temp.id('P5'), pg_temp.product('Preset Phone', 'OA'));
+select pg_temp.check((public.business_market_get_listing(pg_temp.id('OA'), pg_temp.id('P5')) ->> 'image') like '/media/market-listings/%', 'back to an uploaded photo');
+reset role;
+select pg_temp.act('B'); set local role authenticated;
+select pg_temp.check((select o ->> 'image' from jsonb_array_elements(public.market_browse() -> 'items') o where o ->> 'id' = pg_temp.id('P5')::text) like '/media/market-listings/%', 'the catalogue shows the product with its cover');
+reset role;
+-- The helpers are the RPC's alone: no API role may call them.
+select pg_temp.check(not has_function_privilege('authenticated', 'public.market_image_allowed(uuid, text)', 'EXECUTE')
+                 and not has_function_privilege('anon', 'public.market_preset_images()', 'EXECUTE'), 'the cover helpers are not executable by the API roles');
+-- A picture the old form stored (neither an upload nor a preset) survives an edit that keeps it,
+-- and is the only such value the edit may send.
+insert into public.market_items (id, organization_id, created_by, seller_id, name, description, category, subcategory, currency, price, stock, image, status, condition, location_country, pickup_available)
+values ('0d000000-0000-4000-8000-00000000000d', pg_temp.id('OA'), pg_temp.id('A'), pg_temp.id('A'), 'Legacy Phone', 'A product the old form listed, with the picture it had.',
+        'art', 'telemoveis_tecnologia', 'E', 20, 3, 'https://legacy.example/x.jpg', 'active', 'new', 'PT', true);
+select pg_temp.act('S'); set local role authenticated;
+select public.business_market_save_listing(pg_temp.id('OA'), '0d000000-0000-4000-8000-00000000000d', pg_temp.product('Legacy Phone', 'OA', '{"image": "https://legacy.example/x.jpg"}'));
+select pg_temp.check((public.business_market_get_listing(pg_temp.id('OA'), '0d000000-0000-4000-8000-00000000000d') ->> 'image') = 'https://legacy.example/x.jpg', 'the old picture survives an edit that keeps it');
+select pg_temp.expect_error(format($q$select public.business_market_save_listing(%L, '0d000000-0000-4000-8000-00000000000d', pg_temp.product('Legacy Phone', 'OA', '{"image": "https://legacy.example/y.jpg"}'))$q$, pg_temp.id('OA')), 'upload the photo again');
+reset role;
+
 do $$ begin raise notice 'ALL MARKET TESTS PASSED'; end $$;
 rollback;
