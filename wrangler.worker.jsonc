@@ -98,6 +98,22 @@
     { "binding": "CACHE_KV", "id": "b9d5f2e5a954497d983bb394b06c7255" }
   ],
 
+  // Hyperdrive: the Worker's pooled Postgres connection for the service-role batch paths ONLY
+  // (worker/db/hyperdrive.ts is the single module that reads this binding; docs/runbooks/edge-db.md).
+  // The config is created with --caching-disabled: every call is `select public.fn(...)` on a
+  // volatile function, which Hyperdrive's cache cannot recognise as a write. The origin password
+  // lives in the Hyperdrive config on Cloudflare, never in this file, a secret or git.
+  // Local dev: WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgres://… (a PGlite/
+  // disposable DB), or leave unset — every edge path falls back to PostgREST when unbound.
+  //
+  // COMMENTED TEMPLATE until the enablement release: a placeholder id would break `wrangler deploy`.
+  // That release uncomments the block with the real id (`wrangler hyperdrive create … --caching-disabled`,
+  // see the runbook). The security gate requires the binding — named exactly HYPERDRIVE, with a real
+  // id — whenever EDGE_DB below is not "off".
+  // "hyperdrive": [
+  //   { "binding": "HYPERDRIVE", "id": "<HYPERDRIVE_CONFIG_ID>" }
+  // ],
+
   // Durable Objects serialize each counter increment. This is required for limits
   // which protect paid AI and storage resources; KV reads/writes are eventually consistent.
   //
@@ -199,9 +215,12 @@
   //                      shortsEngagement.ts documents the columns)
   //   himmih_api         one data point per /api request: route label, status, latency, colo
   //                      (worker/platform/metrics.ts). Datasets are created on first write.
+  //   himmih_db          one data point per service call to the database — function, transport,
+  //                      outcome, SQLSTATE class, latency, units; no ids (worker/platform/dbMetrics.ts)
   "analytics_engine_datasets": [
     { "binding": "ENGAGEMENT_EVENTS", "dataset": "himmih_engagement" },
-    { "binding": "API_METRICS", "dataset": "himmih_api" }
+    { "binding": "API_METRICS", "dataset": "himmih_api" },
+    { "binding": "DB_METRICS", "dataset": "himmih_db" }
   ],
 
   // Cloudflare's rate-limit binding: per location, settles asynchronously, free of storage
@@ -275,7 +294,23 @@
     // "always" = today (per isolate, per minute), "shared" = one confirmation per token per
     // minute platform-wide (KV), "local" = the ES256 signature alone, except on routes that
     // spend money or storage. Promote one step at a time; "shared" keeps today's semantics.
-    "AUTH_REMOTE_CHECK": "always"
+    "AUTH_REMOTE_CHECK": "always",
+    // The edge database transport (worker/db/transport.ts, docs/runbooks/edge-db.md):
+    // "off" (default: every service-role call goes to PostgREST as today) | "shadow" (the
+    // 'pools' refresh runs both transports and compares; writes are never shadowed) | "on"
+    // for the paths in EDGE_DB_PATHS. Paths: "pools" (refreshFeedPools), "maintenance" (fold/
+    // rescore/prune), "fanout" (follower pages), "engagement" (the queue consumer; also gated
+    // by EDGE_DB_PERCENT, share of chunks by message id — a blank or mistyped value means 0).
+    // Needs the hyperdrive binding above (uncommented, real id) before any value but "off".
+    // Rollback without a deploy:
+    //   npx wrangler kv key put --binding CACHE_KV --config wrangler.worker.jsonc --remote himmi:v2:edge-db:kill 1
+    // (`--remote` is required: wrangler 4 writes to the LOCAL dev store without it). The flag
+    // covers "shadow" too. Allow 2–3 minutes for the last isolate to follow — KV propagation, the
+    // key's 60 s edge cache and the per-isolate memo of 60 s — and look for `edge_db_circuit` log
+    // lines with reason "kill" as the confirmation — or set "off" and deploy.
+    "EDGE_DB": "off",
+    "EDGE_DB_PATHS": "",
+    "EDGE_DB_PERCENT": "0"
   },
 
   "observability": {

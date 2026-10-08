@@ -1,0 +1,28 @@
+{
+  // The edge-db PROBE: a throwaway Worker that answers "who am I on the other end of Hyperdrive?"
+  // before any production path is switched (docs/runbooks/edge-db.md, "Probe"). It is NOT part of
+  // the main Worker: no route, no service binding, deleted once the checklist is green.
+  //
+  //   npx wrangler secret put PROBE_KEY --config infra/edge-db/probe/wrangler.probe.jsonc
+  //   npx wrangler deploy --config infra/edge-db/probe/wrangler.probe.jsonc
+  //   curl -s -H "x-probe-key: $PROBE_KEY" https://himmih-edge-db-probe.<account>.workers.dev/
+  //   npx wrangler delete --config infra/edge-db/probe/wrangler.probe.jsonc
+  "name": "himmih-edge-db-probe",
+  "main": "probe.ts",
+  "compatibility_date": "2026-08-31",
+  "compatibility_flags": ["nodejs_compat"],
+  "account_id": "17c5b1e08e1e88ce1d6490ab28ddc4a3",
+  // A *.workers.dev URL is the whole point here (there is no route); the x-probe-key header is the
+  // door, and the Worker is deleted after the check.
+  "workers_dev": true,
+  "preview_urls": false,
+  // The SAME Hyperdrive config the main Worker will bind (`wrangler hyperdrive create … --caching-disabled`,
+  // see the runbook) — replace the placeholder with its id before deploying.
+  "hyperdrive": [
+    { "binding": "HYPERDRIVE", "id": "<HYPERDRIVE_CONFIG_ID>" }
+  ],
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false }
+  }
+}

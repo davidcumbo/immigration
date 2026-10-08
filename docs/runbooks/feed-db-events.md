@@ -11,6 +11,17 @@ Code: `worker/events/dbEvents.ts`, `worker/feed/refresher.ts`, `worker/events/fa
 Migration: `20261007121000_feed_db_events.sql`. Tests: `worker/events/dbEvents.test.ts`,
 `worker/events/fanout.test.ts`, `worker/feed/refresher.test.ts`, `worker/cache/redisStructures.test.ts`.
 
+**Two transports (2026-10-08).** The fan-out's follower reads are two SQL functions,
+`feed_follower_count` (an exact count, bounded one past the celebrity ceiling) and
+`feed_follower_page` (one keyset page of ≤ 1 000 ids), created by migration
+`20261008160000_edge_db_role.sql` — apply it BEFORE deploying a Worker with this fan-out: PostgREST
+answers `404 PGRST202` for a missing function, and every fan-out message would be retried to the
+dead letter queue until it exists. Both run as `service_role` over PostgREST or, when `EDGE_DB` is
+`on` and `EDGE_DB_PATHS` lists `fanout`, as `himmih_edge` over the pooled edge connection (one
+transport per event, PostgREST as the fallback). The refresher's alarm takes the same `pools`
+switch as the cron's `refreshFeedPools` (in `shadow` both transports run and a difference is logged
+as `feed_pools_shadow_mismatch`). Switches, kill flag, rollout and rollback: `docs/runbooks/edge-db.md`.
+
 ## Setup (the trigger is inert until every step is done)
 
 1. Apply `20261007121000_feed_db_events.sql` (rehearsed on production in `begin … rollback` on

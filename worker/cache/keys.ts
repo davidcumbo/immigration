@@ -210,6 +210,17 @@ export const cacheKeys = {
    */
   engagementHealth: (): string => key('engagement', 'health'),
 
+  /**
+   * The edge database transport's two switches (worker/db/transport.ts). `edgeDbHealth` is the
+   * automatic circuit: written by the Worker for two minutes after a configuration failure or
+   * three consecutive transient ones, re-read once a minute per isolate. `edgeDbKill` is the
+   * operator's switch, written by hand (`wrangler kv key put … 1`, any value) for a rollback
+   * without a deploy — read raw, never through the cache envelope, so a plain value counts.
+   * Global; neither holds anything but a failure kind and a time.
+   */
+  edgeDbHealth: (): string => key('edge-db', 'health'),
+  edgeDbKill: (): string => key('edge-db', 'kill'),
+
   /** Anti-stampede lock companion for any key. Never holds a value, only presence. */
   lock: (forKey: string): string => `${forKey}:lock`,
 } as const;

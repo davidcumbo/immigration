@@ -21,11 +21,15 @@ import { cacheGet, cacheSet, cacheDelete } from '../cache/cache';
 import { cacheKeys } from '../cache/keys';
 import type { RedisEnv } from '../cache/redis';
 import { TTL } from '../cache/ttl';
+import { edgeDbCall, type EdgeAnswer } from '../db/hyperdrive';
+import { edgeShadowFor, edgeTransportFor, noteEdgeAnswer, type EdgeTransportEnv, type Transport } from '../db/transport';
+import { recordDbCall, type DbOutcome } from '../platform/dbMetrics';
 import { callUserRpc, type SupabaseRpcEnv } from '../supabaseRpc';
 import { coloGet, coloPut } from './edgeCache';
 import type { PoolPost, PoolShort, PoolStory, RankedItem, RankerSettings, ViewerVector } from './ranker';
 
-export type LeavesEnv = RedisEnv & SupabaseRpcEnv & { SUPABASE_SERVICE_ROLE_KEY?: string };
+/** The edge transport fields ride along for the background refresh only; the request path never uses them. */
+export type LeavesEnv = RedisEnv & SupabaseRpcEnv & EdgeTransportEnv & { SUPABASE_SERVICE_ROLE_KEY?: string };
 
 export class LeafUnavailable extends Error {
   constructor(readonly reason: 'missing' | 'failed', readonly leaf: string) {
@@ -235,43 +239,190 @@ export async function invalidatePost(env: LeavesEnv, postId: string): Promise<vo
 
 // ── Background refresh (cron) ───────────────────────────────────────────────────────────────
 
+type PoolFn = 'feed_ranker_settings' | 'feed_pool_posts' | 'feed_pool_stories' | 'feed_pool_shorts_viral';
+
+interface PoolSpec {
+  name: string;
+  pool: FeedPool | null;
+  key: string;
+  ttl: number;
+  fn: PoolFn;
+  args: Record<string, unknown>;
+  validate: (value: unknown) => boolean;
+}
+
+export interface PoolRefreshOutcome {
+  refreshed: string[];
+  failed: string[];
+  /** The transport the refresh ran on. Shadow runs on postgrest and compares the edge beside it. */
+  transport: Transport;
+  /**
+   * Shadow only: specs whose edge payload did not validate, or whose stable projection still
+   * differed from PostgREST's on a second read of both transports. Must be 0 before stage 2.
+   */
+  shadowMismatches?: number;
+  /**
+   * Shadow only: specs whose first pair of reads differed and whose second pair agreed — the data
+   * moved between two snapshots (a post approved, a story posted), not the transport. Expected
+   * on a live platform, informative, never a gate.
+   */
+  shadowDrift?: number;
+}
+
+type PoolAnswer = { ok: true; value: unknown } | { ok: false };
+
+/**
+ * What the shadow comparison looks at. The two transports read the database on two connections,
+ * tens of milliseconds apart, and a live platform changes between them: counters (`likes_count`,
+ * `views_count`, `recent_views` …) move with every view and like, scores (`quality_score`,
+ * `ranking_score`) with every rescore tick. Compared byte for byte, the two snapshots would differ
+ * on most ticks with no transport bug anywhere, and stage 1's "0 mismatches" could never be met.
+ * So each record keeps its identity and its stable fields — the id, the author, the timestamps,
+ * the topics, the media paths — and loses the fields whose NAME says they move; the settings leaf
+ * is compared whole. Key order needs no care: both sides parse the same canonical jsonb text.
+ */
+const SHADOW_VOLATILE_FIELD = /(?:_count|_score)$|^recent_views$/;
+
+export function shadowProjection(value: unknown): string {
+  if (!Array.isArray(value)) return JSON.stringify(value);
+  return JSON.stringify(value.map((item) => (isRecord(item)
+    ? Object.fromEntries(Object.entries(item).filter(([field]) => !SHADOW_VOLATILE_FIELD.test(field)))
+    : item)));
+}
+
+/** AbortSignal.timeout fires a DOMException named TimeoutError; anything else thrown by fetch is the network. */
+function isTimeout(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'TimeoutError';
+}
+
+/** One pool function over PostgREST, as service_role, with its metrics point. */
+async function fetchPoolViaPostgrest(env: LeavesEnv, key: string, doFetch: typeof fetch, spec: PoolSpec): Promise<PoolAnswer> {
+  const startedAt = Date.now();
+  const record = (outcome: DbOutcome, code: string | null): void =>
+    recordDbCall(env, { fn: spec.fn, transport: 'postgrest', outcome, code, ms: Date.now() - startedAt, units: 1 });
+  let response: Response;
+  try {
+    response = await doFetch(`${env.SUPABASE_URL}/rest/v1/rpc/${spec.fn}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}` },
+      body: JSON.stringify(spec.args),
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (error) {
+    record(isTimeout(error) ? 'timeout' : 'transient', null);
+    return { ok: false };
+  }
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined);
+    record('http', String(response.status));
+    return { ok: false };
+  }
+  try {
+    const value: unknown = await response.json();
+    record('ok', null);
+    return { ok: true, value };
+  } catch {
+    record('statement', null);
+    return { ok: false };
+  }
+}
+
 /**
  * Rebuilds the shared pools from the database so that a request almost never has to. Runs
- * with the service role because there is no viewer here — and the four functions it calls are
- * viewer-independent public reads, which is what makes that safe. One call each per tick.
+ * without a viewer — as service_role over PostgREST, or as himmih_edge over the edge connection
+ * (worker/db/hyperdrive.ts) — and the four functions it calls are viewer-independent public
+ * reads, which is what makes that safe. One call each per tick, the same validator and the
+ * same cache write whichever transport answered.
+ *
+ * The transport is chosen here and only here (worker/db/transport.ts: EDGE_DB "on", path
+ * "pools", the binding, the kill flag, the circuit) — no caller can force one past those gates.
+ * In shadow mode (EDGE_DB "shadow") PostgREST stays the source of truth and the edge runs beside
+ * it, under the same kill flag and circuit: its payload is never cached, only compared. The
+ * comparison is of the stable projection (shadowProjection above), and a difference is read once
+ * more on BOTH transports before it counts: if the second pair agrees the data moved between the
+ * snapshots (`feed_pools_shadow_drift`); if it still differs — or the edge payload does not
+ * validate, or the re-read fails — it is a mismatch (`feed_pools_shadow_mismatch`), logged by
+ * spec name only. In "on" mode an edge failure or an invalid edge payload reports the spec as
+ * failed and writes nothing: the cached copy keeps serving, the next tick (or the refresher's
+ * next alarm) tries again, and a configuration error has opened the circuit by then.
  *
  * `only` restricts a run to the named pools: the FeedPoolRefresher Durable Object
  * (worker/feed/refresher.ts) rebuilds just the pool a database event touched, while the cron
  * rebuilds everything, settings included.
  */
-export async function refreshFeedPools(env: LeavesEnv, doFetch: typeof fetch = fetch, only?: readonly FeedPool[]): Promise<{ refreshed: string[]; failed: string[] }> {
+export async function refreshFeedPools(env: LeavesEnv, doFetch: typeof fetch = fetch, only?: readonly FeedPool[]): Promise<PoolRefreshOutcome> {
   const key = env.SUPABASE_SERVICE_ROLE_KEY;
   const refreshed: string[] = [];
   const failed: string[] = [];
-  if (!key) return { refreshed, failed: ['no_service_role_key'] };
-  const specs: Array<{ name: string; pool: FeedPool | null; key: string; ttl: number; fn: string; args: Record<string, unknown>; validate: (value: unknown) => boolean }> = [
+  // The key is the fallback's credential as much as PostgREST's: without it nothing runs.
+  if (!key) return { refreshed, failed: ['no_service_role_key'], transport: 'postgrest' };
+  const via: Transport = await edgeTransportFor(env, 'pools');
+  const shadow = via === 'postgrest' && (await edgeShadowFor(env, 'pools'));
+  let shadowMismatches = 0;
+  let shadowDrift = 0;
+  const specs: PoolSpec[] = [
     { name: 'feed_ranker_settings', pool: null, key: cacheKeys.feedRankerSettings(), ttl: TTL.FEED_RANKER_SETTINGS, fn: 'feed_ranker_settings', args: {}, validate: isRankerSettings },
     { name: 'feed_pool_posts', pool: 'posts', key: cacheKeys.feedPool('posts'), ttl: TTL.FEED_POOL, fn: 'feed_pool_posts', args: { p_limit: POOL_SIZES.posts }, validate: isPostPool },
     { name: 'feed_pool_stories', pool: 'stories', key: cacheKeys.feedPool('stories'), ttl: TTL.FEED_POOL, fn: 'feed_pool_stories', args: { p_limit: POOL_SIZES.stories }, validate: isStoryPool },
     { name: 'feed_pool_shorts_viral', pool: 'shorts_viral', key: cacheKeys.feedPool('shorts_viral'), ttl: TTL.FEED_POOL, fn: 'feed_pool_shorts_viral', args: { p_limit: POOL_SIZES.shorts_viral }, validate: isShortPool },
   ];
   const chosen = only ? specs.filter((spec) => spec.pool !== null && only.includes(spec.pool)) : specs;
+  // Payload-free: the path, the kind and the code; the spec's name and why it counted.
+  const logEdgeFailure = (answer: { kind: string; code: string | null }): void =>
+    console.log(JSON.stringify({ msg: 'edge_db_failure', path: 'pools', kind: answer.kind, code: answer.code }));
+  const mismatch = (spec: PoolSpec, reason: 'invalid' | 'reread_failed' | 'persistent'): void => {
+    shadowMismatches += 1;
+    console.log(JSON.stringify({ msg: 'feed_pools_shadow_mismatch', spec: spec.name, reason }));
+  };
+
+  /** Both transports at once, as the shadow comparison needs them; the edge answer is always noted. */
+  const readBoth = async (spec: PoolSpec): Promise<[PoolAnswer, EdgeAnswer]> => {
+    const [primary, beside] = await Promise.all([fetchPoolViaPostgrest(env, key, doFetch, spec), edgeDbCall(env, spec.fn, spec.args, { units: 1 })]);
+    await noteEdgeAnswer(env, beside);
+    return [primary, beside];
+  };
+
   await Promise.all(chosen.map(async (spec) => {
     try {
-      const response = await doFetch(`${env.SUPABASE_URL}/rest/v1/rpc/${spec.fn}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}` },
-        body: JSON.stringify(spec.args),
-        signal: AbortSignal.timeout(15_000),
-      });
-      if (!response.ok) { await response.body?.cancel().catch(() => undefined); failed.push(spec.name); return; }
-      const value = await response.json();
-      if (!spec.validate(value)) { failed.push(spec.name); return; }
-      await cacheSet(env, spec.key, value, spec.ttl, spec.name);
+      if (via === 'edge') {
+        const answer = await edgeDbCall(env, spec.fn, spec.args, { units: 1 });
+        await noteEdgeAnswer(env, answer);
+        if (!answer.ok) { logEdgeFailure(answer); failed.push(spec.name); return; }
+        if (!spec.validate(answer.data)) { failed.push(spec.name); return; }
+        await cacheSet(env, spec.key, answer.data, spec.ttl, spec.name);
+        refreshed.push(spec.name);
+        return;
+      }
+      const [primary, beside]: [PoolAnswer, EdgeAnswer | null] = shadow
+        ? await readBoth(spec)
+        : [await fetchPoolViaPostgrest(env, key, doFetch, spec), null];
+      if (!primary.ok || !spec.validate(primary.value)) { failed.push(spec.name); return; }
+      await cacheSet(env, spec.key, primary.value, spec.ttl, spec.name);
       refreshed.push(spec.name);
+      if (beside === null) return;
+      if (!beside.ok) { logEdgeFailure(beside); return; }
+      if (!spec.validate(beside.data)) { mismatch(spec, 'invalid'); return; }
+      if (shadowProjection(beside.data) === shadowProjection(primary.value)) return;
+      // The two snapshots differ. One more pair tells drift from a transport bug: a second
+      // agreeing pair means the data moved between the first two reads; a second disagreeing
+      // pair — two data changes landing in both windows is not something a live site produces,
+      // a transport bug reproduces — is a mismatch. A failed re-read decides nothing and is
+      // counted as a mismatch rather than hidden.
+      const [again, besideAgain] = await readBoth(spec);
+      if (!again.ok || !spec.validate(again.value) || !besideAgain.ok || !spec.validate(besideAgain.data)) {
+        if (!besideAgain.ok) logEdgeFailure(besideAgain);
+        mismatch(spec, 'reread_failed');
+        return;
+      }
+      if (shadowProjection(besideAgain.data) === shadowProjection(again.value)) {
+        shadowDrift += 1;
+        console.log(JSON.stringify({ msg: 'feed_pools_shadow_drift', spec: spec.name }));
+        return;
+      }
+      mismatch(spec, 'persistent');
     } catch {
       failed.push(spec.name);
     }
   }));
-  return { refreshed, failed };
+  return { refreshed, failed, transport: via, ...(shadow ? { shadowMismatches, shadowDrift } : {}) };
 }

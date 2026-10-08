@@ -54,6 +54,20 @@ describe('FeedPoolRefresher', () => {
     expect(refreshFeedPools).toHaveBeenCalledTimes(1);
   });
 
+  it('hands its env to the refresh unchanged, so the edge transport switches reach the alarm as they reach the cron', async () => {
+    const { state } = fakeState();
+    const env = { SUPABASE_URL: 'https://db.test', EDGE_DB: 'on', EDGE_DB_PATHS: 'pools' };
+    const object = new FeedPoolRefresher(state, env as never);
+    refreshFeedPools.mockResolvedValueOnce({ refreshed: ['feed_pool_posts'], failed: [], transport: 'edge' } as never);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await schedule(object, 'posts');
+    await object.alarm();
+    expect(refreshFeedPools).toHaveBeenCalledTimes(1);
+    expect(refreshFeedPools.mock.calls[0][0]).toBe(env); // the same object: nothing added, nothing stripped
+    expect(refreshFeedPools.mock.calls[0]).toHaveLength(3); // no transport argument: the switch decides
+    expect(log).toHaveBeenCalledWith(JSON.stringify({ msg: 'feed_pools_refresh', trigger: 'db_event', refreshed: ['feed_pool_posts'], failed: [], transport: 'edge' }));
+  });
+
   it('a failed refresh is logged, never rethrown (the cron is the retry)', async () => {
     const { state } = fakeState();
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});

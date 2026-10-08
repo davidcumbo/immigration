@@ -14,10 +14,26 @@ vi.mock('../cache/redisStructures', () => ({
   markSeen: (...args: unknown[]) => redis.markSeen(...(args as [])),
 }));
 
+/**
+ * The edge driver module (worker/db/hyperdrive.ts) is mocked — never the driver; the transport
+ * chooser and the circuit (worker/db/transport.ts) are real and driven through env vars and the
+ * fake KV. Only the background refresh can reach it: the request path runs as the caller. The
+ * answer type is taken from the circuit's signature rather than imported: the security gate keeps
+ * every import of the driver module to the transport and the four call sites, tests included.
+ */
+type EdgeAnswer = Parameters<typeof noteEdgeAnswer>[1];
+const edgeDbCall = vi.fn<(env: unknown, fn: string, args: Record<string, unknown>, options?: { units?: number }) => Promise<EdgeAnswer>>();
+vi.mock('../db/hyperdrive', () => ({
+  edgeDbAvailable: (env: { HYPERDRIVE?: unknown }) => Boolean(env.HYPERDRIVE),
+  edgeDbCall: (...args: Parameters<typeof edgeDbCall>) => edgeDbCall(...args),
+}));
+
 import { assembleHomePage, FOLLOWING_MERGE_MAX, HOME_PAGE_SIZE, HOME_SESSION_MAX_IDS } from './aggregator';
 import { handleHomePage, homeAggregatorServes } from './api';
-import { LeafUnavailable, invalidateViewerVector, refreshFeedPools } from './leaves';
+import { LeafUnavailable, POOL_SIZES, invalidateViewerVector, refreshFeedPools } from './leaves';
 import { encodeCursor } from './ranker';
+import { isEdgeHealthFlag, noteEdgeAnswer, resetEdgeTransportForTests } from '../db/transport';
+import { cacheKeys } from '../cache/keys';
 import { rolloutBucket } from '../platform/rollout';
 
 const USER = 'a2f6b4d0-2222-4a11-9999-abcdefabcdef';
@@ -98,6 +114,10 @@ beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation(() => {});
   redis.following = []; redis.seen = new Set();
   redis.followingList.mockClear(); redis.seenAmong.mockClear(); redis.markSeen.mockClear();
+  resetEdgeTransportForTests();
+  edgeDbCall.mockReset();
+  // The request path and the PostgREST refresh must never reach the edge: fail loudly if they do.
+  edgeDbCall.mockImplementation(async () => { throw new Error('edgeDbCall reached on a PostgREST path'); });
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -333,7 +353,152 @@ describe('background refresh and invalidation', () => {
   });
 
   it('does nothing without the service key', async () => {
-    expect(await refreshFeedPools(makeEnv(), vi.fn() as any)).toEqual({ refreshed: [], failed: ['no_service_role_key'] });
+    expect(await refreshFeedPools(makeEnv(), vi.fn() as any)).toEqual({ refreshed: [], failed: ['no_service_role_key'], transport: 'postgrest' });
+  });
+
+  const FOUR = ['feed_pool_posts', 'feed_pool_shorts_viral', 'feed_pool_stories', 'feed_ranker_settings'];
+  const edgeCall = (fn: string, limit?: number) => `${fn}:${JSON.stringify(limit === undefined ? {} : { p_limit: limit })}:1`;
+  const EDGE_CALLS = [edgeCall('feed_pool_posts', POOL_SIZES.posts), edgeCall('feed_pool_shorts_viral', POOL_SIZES.shorts_viral), edgeCall('feed_pool_stories', POOL_SIZES.stories), edgeCall('feed_ranker_settings')];
+
+  /** The four pool functions as both transports answer them; `edge` replaces what the edge says for a function. */
+  function poolSources(edge: Partial<Record<string, EdgeAnswer>> = {}) {
+    const truth: Record<string, unknown> = { feed_ranker_settings: SETTINGS, feed_pool_posts: POOL_POSTS, feed_pool_stories: POOL_STORIES, feed_pool_shorts_viral: POOL_SHORTS };
+    const fetched: string[] = [];
+    const doFetch = vi.fn(async (input: RequestInfo | URL) => { const fn = String(input).split('/rpc/')[1]; fetched.push(fn); return Response.json(truth[fn]); });
+    const edged: string[] = [];
+    edgeDbCall.mockImplementation(async (_env, fn, args, options) => {
+      edged.push(`${fn}:${JSON.stringify(args)}:${options?.units}`);
+      return edge[fn] ?? { ok: true, data: truth[fn], ms: 1 };
+    });
+    return { doFetch: doFetch as unknown as typeof fetch, fetched, edged };
+  }
+  const refreshEnv = (kv: ReturnType<typeof fakeKv>, overrides: Record<string, unknown> = {}) => ({
+    ...makeEnv(kv), SUPABASE_SERVICE_ROLE_KEY: 'service-key', EDGE_DB: 'on', EDGE_DB_PATHS: 'pools', HYPERDRIVE: { bound: true }, ...overrides,
+  });
+  const cached = (kv: ReturnType<typeof fakeKv>, key: string): unknown => { const raw = kv.store.get(key); return raw === undefined ? undefined : JSON.parse(raw).value; };
+  const lines = () => (console.log as unknown as { mock: { calls: unknown[][] } }).mock.calls.map((call) => JSON.parse(String(call[0])) as Record<string, unknown>);
+
+  it('shadow: both transports run, PostgREST’s value is what is cached, and a persisting difference or an invalid edge payload is counted and logged by name only', async () => {
+    const kv = fakeKv();
+    const env = refreshEnv(kv, { EDGE_DB: 'shadow' });
+    const { doFetch, fetched, edged } = poolSources({
+      feed_pool_posts: { ok: true, data: POOL_POSTS.slice(1), ms: 1 }, // differs from PostgREST's, on every read
+      feed_pool_stories: { ok: true, data: [{ nope: true }], ms: 1 }, // does not validate
+    });
+    const outcome = await refreshFeedPools(env, doFetch);
+    expect(outcome.refreshed.sort()).toEqual(FOUR);
+    expect(outcome).toMatchObject({ failed: [], transport: 'postgrest', shadowMismatches: 2, shadowDrift: 0 });
+    // The differing spec was read once more on BOTH transports before it counted; the others once.
+    expect(fetched.sort()).toEqual([...FOUR, 'feed_pool_posts'].sort());
+    expect(edged.sort()).toEqual([...EDGE_CALLS, edgeCall('feed_pool_posts', POOL_SIZES.posts)].sort());
+    // PostgREST's payloads are what got cached — never the edge's.
+    expect(cached(kv, cacheKeys.feedPool('posts'))).toEqual(POOL_POSTS);
+    expect(cached(kv, cacheKeys.feedPool('stories'))).toEqual(POOL_STORIES);
+    expect(cached(kv, cacheKeys.feedRankerSettings())).toEqual(SETTINGS);
+    const mismatches = lines().filter((line) => line.msg === 'feed_pools_shadow_mismatch').map((line) => `${line.spec}:${line.reason}`).sort();
+    expect(mismatches).toEqual(['feed_pool_posts:persistent', 'feed_pool_stories:invalid']);
+    expect(JSON.stringify((console.log as unknown as { mock: { calls: unknown[][] } }).mock.calls)).not.toContain(uuid(1)); // the name, never a payload
+
+    // An edge failure beside a healthy PostgREST is not a mismatch: it is logged as a failure and counted for the circuit.
+    const failing = poolSources({ feed_pool_posts: { ok: false, kind: 'transient', code: 'ECONNREF', ms: 1 } });
+    expect(await refreshFeedPools(env, failing.doFetch, ['posts'])).toEqual({ refreshed: ['feed_pool_posts'], failed: [], transport: 'postgrest', shadowMismatches: 0, shadowDrift: 0 });
+    expect(lines()).toContainEqual({ msg: 'edge_db_failure', path: 'pools', kind: 'transient', code: 'ECONNREF' });
+    expect(kv.store.has(cacheKeys.edgeDbHealth())).toBe(false);
+  });
+
+  it('shadow: counters and scores that moved between the two snapshots are no mismatch; an id difference a second pair of reads resolves is drift; a failed re-read counts, never hides', async () => {
+    const kv = fakeKv();
+    const env = refreshEnv(kv, { EDGE_DB: 'shadow' });
+    // The same stories, posts and Shorts — viewed, liked and rescored between the two reads.
+    const moved = poolSources({
+      feed_pool_stories: { ok: true, data: POOL_STORIES.map((story) => ({ ...story, recent_views: story.recent_views + 7 })), ms: 1 },
+      feed_pool_posts: { ok: true, data: POOL_POSTS.map((post) => ({ ...post, likes_count: post.likes_count + 1, comments_count: 9 })), ms: 1 },
+      feed_pool_shorts_viral: { ok: true, data: POOL_SHORTS.map((short) => ({ ...short, quality_score: short.quality_score + 0.1, ranking_score: 0.9, likes_count: 3 })), ms: 1 },
+    });
+    expect(await refreshFeedPools(env, moved.doFetch)).toMatchObject({ failed: [], transport: 'postgrest', shadowMismatches: 0, shadowDrift: 0 });
+    expect(moved.edged).toHaveLength(4); // nothing was read twice
+    expect(moved.fetched).toHaveLength(4);
+    expect(cached(kv, cacheKeys.feedPool('stories'))).toEqual(POOL_STORIES);
+
+    // A post approved between the first two reads: the ids differ once, then both transports agree.
+    const drift = poolSources();
+    edgeDbCall.mockClear();
+    edgeDbCall.mockImplementationOnce(async () => ({ ok: true, data: POOL_POSTS.slice(1), ms: 1 }));
+    expect(await refreshFeedPools(env, drift.doFetch, ['posts'])).toEqual({ refreshed: ['feed_pool_posts'], failed: [], transport: 'postgrest', shadowMismatches: 0, shadowDrift: 1 });
+    expect(drift.fetched).toEqual(['feed_pool_posts', 'feed_pool_posts']);
+    expect(edgeDbCall).toHaveBeenCalledTimes(2);
+    expect(lines()).toContainEqual({ msg: 'feed_pools_shadow_drift', spec: 'feed_pool_posts' });
+    expect(lines().filter((line) => line.msg === 'feed_pools_shadow_mismatch')).toEqual([]);
+    expect(cached(kv, cacheKeys.feedPool('posts'))).toEqual(POOL_POSTS);
+
+    // The re-read fails: nothing is decided, so it is a mismatch — with its reason — rather than a silent pass.
+    const undecided = poolSources();
+    edgeDbCall.mockClear();
+    edgeDbCall
+      .mockImplementationOnce(async () => ({ ok: true, data: POOL_POSTS.slice(1), ms: 1 }))
+      .mockImplementationOnce(async () => ({ ok: false, kind: 'transient', code: 'ECONNREF', ms: 1 }));
+    expect(await refreshFeedPools(env, undecided.doFetch, ['posts'])).toMatchObject({ refreshed: ['feed_pool_posts'], shadowMismatches: 1, shadowDrift: 0 });
+    expect(lines()).toContainEqual({ msg: 'feed_pools_shadow_mismatch', spec: 'feed_pool_posts', reason: 'reread_failed' });
+  });
+
+  it('shadow honours the kill flag and the circuit: no edge read while either says PostgREST', async () => {
+    const kv = fakeKv();
+    const env = refreshEnv(kv, { EDGE_DB: 'shadow' });
+    kv.store.set(cacheKeys.edgeDbKill(), '1');
+    const killed = poolSources();
+    const outcome = await refreshFeedPools(env, killed.doFetch);
+    expect(outcome.refreshed.sort()).toEqual(FOUR);
+    expect(outcome).toEqual({ refreshed: expect.any(Array), failed: [], transport: 'postgrest' }); // no shadow fields: nothing was shadowed
+    expect(killed.edged).toEqual([]);
+    expect(lines()).toContainEqual({ msg: 'edge_db_circuit', state: 'open', reason: 'kill', at: expect.any(Number) });
+
+    // Lifted — and then a configuration answer from a shadow read opens the circuit: the next refresh shadows nothing.
+    kv.store.delete(cacheKeys.edgeDbKill());
+    resetEdgeTransportForTests();
+    const config = poolSources({ feed_pool_posts: { ok: false, kind: 'config', code: '42501', ms: 1 } });
+    expect(await refreshFeedPools(env, config.doFetch, ['posts'])).toEqual({ refreshed: ['feed_pool_posts'], failed: [], transport: 'postgrest', shadowMismatches: 0, shadowDrift: 0 });
+    expect(config.edged).toHaveLength(1);
+    expect(isEdgeHealthFlag(cached(kv, cacheKeys.edgeDbHealth()))).toBe(true);
+    const next = poolSources();
+    expect(await refreshFeedPools(env, next.doFetch, ['posts'])).toEqual({ refreshed: ['feed_pool_posts'], failed: [], transport: 'postgrest' });
+    expect(next.edged).toEqual([]);
+  });
+
+  it('on: only the edge runs; an invalid or failed edge payload is reported failed without a cache write, and a configuration failure opens the circuit', async () => {
+    const kv = fakeKv();
+    const env = refreshEnv(kv);
+    const { doFetch, fetched, edged } = poolSources({ feed_pool_stories: { ok: true, data: [{ nope: true }], ms: 1 } });
+    const outcome = await refreshFeedPools(env, doFetch);
+    expect(fetched).toEqual([]);
+    expect(edged.sort()).toEqual(EDGE_CALLS);
+    expect(outcome.refreshed.sort()).toEqual(['feed_pool_posts', 'feed_pool_shorts_viral', 'feed_ranker_settings']);
+    expect(outcome).toMatchObject({ failed: ['feed_pool_stories'], transport: 'edge' });
+    expect(outcome).not.toHaveProperty('shadowMismatches');
+    expect(cached(kv, cacheKeys.feedPool('posts'))).toEqual(POOL_POSTS);
+    expect(kv.store.has(cacheKeys.feedPool('stories'))).toBe(false);
+
+    // A configuration failure: failed, nothing written, the circuit opens — the next refresh goes to PostgREST on its own.
+    kv.store.delete(cacheKeys.feedPool('posts'));
+    const config = poolSources({ feed_pool_posts: { ok: false, kind: 'config', code: '42501', ms: 1 } });
+    expect(await refreshFeedPools(env, config.doFetch, ['posts'])).toEqual({ refreshed: [], failed: ['feed_pool_posts'], transport: 'edge' });
+    expect(kv.store.has(cacheKeys.feedPool('posts'))).toBe(false);
+    expect(isEdgeHealthFlag(cached(kv, cacheKeys.edgeDbHealth()))).toBe(true);
+    const next = poolSources();
+    expect(await refreshFeedPools(env, next.doFetch, ['posts'])).toEqual({ refreshed: ['feed_pool_posts'], failed: [], transport: 'postgrest' });
+    expect(next.fetched).toEqual(['feed_pool_posts']);
+    expect(next.edged).toEqual([]);
+    expect(cached(kv, cacheKeys.feedPool('posts'))).toEqual(POOL_POSTS);
+  });
+
+  it('`only` narrows the refresh to the named pools on either transport — and no caller can force a transport past the switch', async () => {
+    const sources = poolSources();
+    expect(await refreshFeedPools(refreshEnv(fakeKv(), { EDGE_DB: 'off' }), sources.doFetch, ['shorts_viral'])).toEqual({ refreshed: ['feed_pool_shorts_viral'], failed: [], transport: 'postgrest' });
+    expect(sources.fetched).toEqual(['feed_pool_shorts_viral']);
+    expect(sources.edged).toEqual([]);
+    expect(await refreshFeedPools(refreshEnv(fakeKv()), sources.doFetch, ['shorts_viral'])).toEqual({ refreshed: ['feed_pool_shorts_viral'], failed: [], transport: 'edge' });
+    expect(sources.edged).toEqual([edgeCall('feed_pool_shorts_viral', POOL_SIZES.shorts_viral)]);
+    // (env, doFetch, only): there is no fourth, transport-forcing argument any more.
+    expect(refreshFeedPools.length).toBeLessThanOrEqual(3);
   });
 
   it('forgets the viewer vector on demand', async () => {

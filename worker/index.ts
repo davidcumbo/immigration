@@ -263,6 +263,19 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   AUTH_ALLOWED_ORIGINS?: string;
   /** How a token is confirmed against Supabase Auth: "always" (default) | "shared" | "local" — see getUserId. */
   AUTH_REMOTE_CHECK?: string;
+  // --- The edge database transport (worker/db/, docs/runbooks/edge-db.md) ------------------
+  /**
+   * Hyperdrive: the pooled Postgres connection for the service-role batch paths, logged in as a
+   * role that can execute ten functions and read no table. Read ONLY by worker/db/hyperdrive.ts.
+   * Absent (local dev, or before the enablement release) every path keeps going through PostgREST.
+   */
+  HYPERDRIVE?: Hyperdrive;
+  /** "off" (default) | "shadow" | "on", the paths it applies to, and the engagement share (worker/db/transport.ts). */
+  EDGE_DB?: string;
+  EDGE_DB_PATHS?: string;
+  EDGE_DB_PERCENT?: string;
+  /** Analytics Engine dataset `himmih_db`: one point per service call, no ids (worker/platform/dbMetrics.ts). */
+  DB_METRICS?: AnalyticsEngineDataset;
 }
 
 export type ModerationContentType = "comment" | "journey_comment";
