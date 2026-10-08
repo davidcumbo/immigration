@@ -255,15 +255,17 @@
     // raise it one step at a time (5 → 25 → 50 → 100), watching docs/runbooks/engagement-pipeline.md.
     // A blank or mistyped percent means 0 (off), never everyone. The route also needs the
     // SUPABASE_SERVICE_ROLE_KEY secret (the consumer's credential) to answer anything but 404.
-    "ENGAGEMENT_PIPELINE": "off",
-    "ENGAGEMENT_PIPELINE_PERCENT": "5",
+    // 2026-10-08: "on" for everyone on the owner's instruction ("liga tudo já").
+    "ENGAGEMENT_PIPELINE": "on",
+    "ENGAGEMENT_PIPELINE_PERCENT": "100",
     // Share of /api requests written to the himmih_api dataset (0–1). 1 while traffic is small.
     "API_METRICS_SAMPLE_RATE": "1",
     // The Home aggregator (worker/feed/): "off" (today's requests) | "on" for the share of
     // accounts in HOME_AGGREGATOR_PERCENT. Needs migration 20261007110000 applied first; while
     // its functions are absent the route answers 404 and the Feed keeps today's path anyway.
-    "HOME_AGGREGATOR": "off",
-    "HOME_AGGREGATOR_PERCENT": "5",
+    // 2026-10-08: "on" for everyone on the owner's instruction ("liga tudo já").
+    "HOME_AGGREGATOR": "on",
+    "HOME_AGGREGATOR_PERCENT": "100",
     // The aggregator's Redis structures (the viewer's following list and seen set,
     // worker/cache/redisStructures.ts): "off" | "on". Needs the Upstash secrets
     // (UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN) AND a measured round trip from the
@@ -281,7 +283,8 @@
     // CHAT_HUB_EPOCH is baked into every ticket — bump it to invalidate them all at once; it must
     // equal immigration-realtime's. Needs the secret CHAT_HUB_TICKET_SECRET (same value in both
     // Workers) and migration 20261007200000 applied; without either the ticket route is 404.
-    "CHAT_HUB": "off",
+    // 2026-10-08: "shadow" first (publish to the shards, no tickets), then "on" — owner's "liga tudo já".
+    "CHAT_HUB": "shadow",
     "CHAT_HUB_PERCENT": "0",
     "CHAT_HUB_KINDS": "group",
     "CHAT_HUB_STAFF_FIRST": "true",
@@ -294,7 +297,9 @@
     // "always" = today (per isolate, per minute), "shared" = one confirmation per token per
     // minute platform-wide (KV), "local" = the ES256 signature alone, except on routes that
     // spend money or storage. Promote one step at a time; "shared" keeps today's semantics.
-    "AUTH_REMOTE_CHECK": "always",
+    // 2026-10-08: "shared" (same semantics as "always", one confirmation per token per minute
+    // platform-wide instead of per isolate) — owner's "liga tudo já".
+    "AUTH_REMOTE_CHECK": "shared",
     // The edge database transport (worker/db/transport.ts, docs/runbooks/edge-db.md):
     // "off" (default: every service-role call goes to PostgREST as today) | "shadow" (the
     // 'pools' refresh runs both transports and compares; writes are never shadowed) | "on"
@@ -308,8 +313,10 @@
     // covers "shadow" too. Allow 2–3 minutes for the last isolate to follow — KV propagation, the
     // key's 60 s edge cache and the per-isolate memo of 60 s — and look for `edge_db_circuit` log
     // lines with reason "kill" as the confirmation — or set "off" and deploy.
-    "EDGE_DB": "off",
-    "EDGE_DB_PATHS": "",
+    // 2026-10-08: stage 1 — shadow reads of the pools beside PostgREST (owner's "liga tudo já":
+    // the stages run minutes apart, each verified, instead of days).
+    "EDGE_DB": "shadow",
+    "EDGE_DB_PATHS": "pools",
     "EDGE_DB_PERCENT": "0"
   },
 
