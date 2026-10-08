@@ -283,10 +283,12 @@
     // CHAT_HUB_EPOCH is baked into every ticket — bump it to invalidate them all at once; it must
     // equal immigration-realtime's. Needs the secret CHAT_HUB_TICKET_SECRET (same value in both
     // Workers) and migration 20261007200000 applied; without either the ticket route is 404.
-    // 2026-10-08: "shadow" first (publish to the shards, no tickets), then "on" — owner's "liga tudo já".
-    "CHAT_HUB": "shadow",
-    "CHAT_HUB_PERCENT": "0",
-    "CHAT_HUB_KINDS": "group",
+    // 2026-10-08: "on" for everyone, group and inbox channels, with the legacy Realtime channel kept
+    // open beside the socket (CHAT_HUB_DUAL "true": both feed the same reducer, so a hub problem
+    // costs nothing but duplicate delivery work) — owner's "liga tudo já". Rollback: "off".
+    "CHAT_HUB": "on",
+    "CHAT_HUB_PERCENT": "100",
+    "CHAT_HUB_KINDS": "group,inbox",
     "CHAT_HUB_STAFF_FIRST": "true",
     "CHAT_HUB_DUAL": "true",
     "CHAT_HUB_EPOCH": "1",
@@ -313,11 +315,13 @@
     // covers "shadow" too. Allow 2–3 minutes for the last isolate to follow — KV propagation, the
     // key's 60 s edge cache and the per-isolate memo of 60 s — and look for `edge_db_circuit` log
     // lines with reason "kill" as the confirmation — or set "off" and deploy.
-    // 2026-10-08: stage 1 — shadow reads of the pools beside PostgREST (owner's "liga tudo já":
-    // the stages run minutes apart, each verified, instead of days).
-    "EDGE_DB": "shadow",
-    "EDGE_DB_PATHS": "pools",
-    "EDGE_DB_PERCENT": "0"
+    // 2026-10-08: "on" for the four paths at 100 % after the shadow stage showed three cron ticks
+    // with shadowMismatches 0 / shadowDrift 0 / no edge failure (owner's "liga tudo já": the stages
+    // ran minutes apart, each verified, instead of days). Every edge failure still falls back to
+    // PostgREST; the kill flag above takes the whole platform back without a deploy.
+    "EDGE_DB": "on",
+    "EDGE_DB_PATHS": "pools,maintenance,fanout,engagement",
+    "EDGE_DB_PERCENT": "100"
   },
 
   "observability": {
