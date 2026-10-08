@@ -4764,12 +4764,6 @@ const es: Record<string, string> = {
   "authWaitButton": "Espere {time}",
   "authPasswordHint": "Al menos 8 caracteres. Evite contraseñas que ya use en otros sitios.",
   "authWeakPasswordNotice": "Su contraseña apareció en una filtración de datos pública. Por seguridad, cámbiela en la configuración de la cuenta.",
-  "storiesPostedStory": "Publicó una historia",
-  "storiesVideoStory": "Historia en vídeo",
-  "storiesViewsLabel": "visualizaciones",
-  "storiesExpiresIn": "Caduca en {time}",
-  "storiesAutoplayPlay": "Reproducción automática",
-  "storiesAutoplayPause": "Detener la reproducción automática",
   "storiesCounter": "Historia {current} de {total}"
 };
 
