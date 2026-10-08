@@ -90,6 +90,18 @@ export const PATHS = {
   sso: ['/api/ads/sso/start', '/api/ads/sso/exchange', '/api/biz/sso/start', '/api/biz/sso/exchange'],
 } as const;
 
+export const HOSTS = {
+  /**
+   * The Cloudflare Tunnel hostname Hyperdrive dials to reach Postgres (docs/runbooks/edge-db.md).
+   * It serves no page: the tunnel's only route is a TCP service to the database, and a Cloudflare
+   * Access application in front of it admits one service token (Hyperdrive's) and answers 403 to
+   * everything else. Access is evaluated AFTER the bot and WAF phases, so without an exemption Super
+   * Bot Fight Mode challenges Hyperdrive's machine requests and the database path never opens
+   * (measured 2026-10-08: every request got `cf-mitigated: challenge`).
+   */
+  edgeDbTunnel: 'db-edge.immitrip.com',
+} as const;
+
 export const POLICY = {
   managed: {
     /** Cloudflare's dashboard default: paranoia level 1, "Medium" threshold (score ≥ 40). */
