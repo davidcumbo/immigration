@@ -37,6 +37,8 @@ import { formatMs, formatNumber, formatPercent, formatRatio, markdownTable } fro
  * @property {number | null} workerCeilingRps  null = not modelled (Cloudflare scales the Worker)
  * @property {number} shortsPerTokenMint       ids per playback-token request (one feed window)
  * @property {boolean} includeAuth             count GET /auth/v1/user confirmations as database load
+ * @property {boolean} aggregator              Home served by the aggregator (/api/home/page, worker/feed/):
+ *                                             feed pages cost what the home-page scenario measured
  */
 
 /** @type {Assumptions} */
@@ -55,6 +57,7 @@ export const DEFAULT_ASSUMPTIONS = Object.freeze({
   workerCeilingRps: null,
   shortsPerTokenMint: 12,
   includeAuth: true,
+  aggregator: false,
 });
 
 /**
@@ -101,11 +104,16 @@ export const ASSUMED_AFTER = Object.freeze({
   shortWatched: { db: 0.01, auth: 1.0, latencyMs: null, source: 'assumed: 1 shorts_ingest_engagement_batch per 100 queued messages (worker/events/consumer.ts); 1 auth confirmation' },
   tokenMint: { db: 1.0, auth: 1.0, latencyMs: null, source: 'assumed: 1 rec_blocked_among per mint on a playback-facts cache hit (handleShortsPlaybackToken); 1 auth confirmation' },
   inbox: { db: 1.0, auth: 0.0, latencyMs: null, source: 'assumed: messages_inbox() is one direct browser RPC — not a Worker route, not measurable here' },
+  // Only used when --aggregator: a Home page served by /api/home/page. The overlay (lists + live
+  // counters) per page plus the viewer's vector once per 10 minutes; the pools, settings and cards
+  // are shared by everyone and refreshed in the background.
+  homePage: { db: 1.5, auth: 0.5, latencyMs: null, source: 'assumed: feed_page_overlay per page + feed_viewer_vector per new viewer, over 2 pages (worker/feed/aggregator.ts)' },
 });
 
 /** Which measured scenario calibrates which action. */
 export const SCENARIO_TO_ACTION = Object.freeze({
   'feed-browse': 'feedPage',
+  'home-page': 'homePage',
   'home-sidebar': 'sidebar',
   'profile-view': 'profile',
   'shorts-engagement': 'shortWatched',
@@ -114,6 +122,7 @@ export const SCENARIO_TO_ACTION = Object.freeze({
 
 export const ACTION_LABELS = Object.freeze({
   feedPage: 'feed page',
+  homePage: 'Home page (aggregator)',
   sidebar: 'Home sidebar',
   profile: 'profile view',
   shortWatched: 'Short watched',
@@ -162,6 +171,8 @@ export function computeModel(input = {}) {
   /** @type {BeforeCosts} */
   const before = { ...DEFAULT_BEFORE, ...(input.before ?? {}) };
   const after = { ...ASSUMED_AFTER, ...(input.after ?? {}) };
+  // The aggregator replaces the feed-page route for Home: its measured cost stands in for every feed page.
+  if (a.aggregator) after.feedPage = { ...after.homePage, source: `${after.homePage.source} — the aggregator serves Home` };
 
   const tokenMints = Math.ceil(a.shortsPerSession / a.shortsPerTokenMint);
   const sessionsPerDay = a.activeUsers * a.sessionsPerUserPerDay;
@@ -213,7 +224,7 @@ export function computeModel(input = {}) {
 
   const perAction = Object.keys(perSession).map((action) => ({
     action,
-    label: ACTION_LABELS[action],
+    label: action === 'feedPage' && a.aggregator ? 'feed page (aggregator)' : ACTION_LABELS[action],
     perSession: perSession[action],
     beforeReadsPerUnit: action === 'feedPage' ? before.extraFeedPageReads : beforePerUnit[action],
     beforeNote: action === 'feedPage' ? `first page inside Home open (${before.homeOpenReads}); ${before.extraFeedPageReads} per further page` : '',
@@ -345,6 +356,7 @@ const SPEC = {
   'worker-ceiling': { type: 'number', default: null, description: 'Worker ceiling, req/s (default: not modelled)' },
   'shorts-per-mint': { type: 'number', default: DEFAULT_ASSUMPTIONS.shortsPerTokenMint, description: 'Short ids per playback-token request' },
   'include-auth': { type: 'boolean', default: DEFAULT_ASSUMPTIONS.includeAuth, description: 'count GET /auth/v1/user as database load (--no-include-auth to exclude)' },
+  aggregator: { type: 'boolean', default: DEFAULT_ASSUMPTIONS.aggregator, description: 'Home served by the aggregator: feed pages cost what home-page.json measured' },
   json: { type: 'boolean', default: false, description: 'print the model as JSON instead of Markdown' },
   help: { type: 'boolean', default: false, description: 'show this help' },
 };
@@ -375,6 +387,7 @@ function main() {
       workerCeilingRps: values.workerCeiling,
       shortsPerTokenMint: values.shortsPerMint,
       includeAuth: values.includeAuth,
+      aggregator: values.aggregator,
     },
     before,
     after,

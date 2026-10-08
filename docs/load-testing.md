@@ -92,11 +92,22 @@ npx wrangler dev --config wrangler.worker.jsonc --port 8787 \
   --var ENGAGEMENT_PIPELINE:on --var ENGAGEMENT_PIPELINE_PERCENT:100
 ```
 
-Two gotchas met on 2026-10-07 while bringing this up on Windows:
+Three gotchas met on 2026-10-07 while bringing this up on Windows:
+
+0. **Secrets.** With `--var` flags on the command line, the secrets in `.dev.vars` did NOT reach the
+   Worker (wrangler printed "Using secrets defined in .dev.vars", yet `/api/events/shorts` answered
+   `PIPELINE_OFF` and `/api/internal/db-event` 404 — both gate on a secret). Pass the throwaway
+   secrets as `--var` too: `--var SUPABASE_SERVICE_ROLE_KEY:local-service-role-key
+   --var DB_EVENT_SECRET:load-test-db-event-secret-0123456789abcdef --var SUPABASE_ANON_KEY:local-anon-key
+   --var SIGNING_SECRET:<32+ chars>`. Probe before a sweep: a 202 from the engagement route and a
+   200 from a signed db-event (scripts/load/scenarios/db-event.mjs exports `signEvent`).
 
 1. **Compatibility date.** If workerd says *"This Worker requires compatibility date 2026-08-31, but the newest
    date supported by this server binary is 2026-08-27"*, the installed wrangler's workerd is older than the
-   config. Add `--compatibility-date 2026-08-27` (the date it names) for the local run only.
+   config. Add `--compatibility-date 2026-08-27` (the date it names) for the local run only. The override
+   applies to the PRIMARY config only: `-c wrangler.realtime.jsonc` as a second config fails on the same
+   error, so run the main Worker alone (the chat hub's objects show as `[not connected]`; no load scenario
+   reaches them).
 2. **Durable Object state path.** If **every** DO-backed route fails — `/api/feed/page` and `/api/profile/view`
    500 with *"internal error; reference = …"*, `/api/shorts/playback-token` 429 ("Rate limiter unavailable") —
    while `/api/home/sidebar` works, the DO SQLite storage could not be opened. Seen with `--persist-to` under a
@@ -210,7 +221,8 @@ Worker's 10 s RPC/auth timeouts) so the Worker's own timeout path is what you me
 node scripts/load/model.mjs \
   --results scripts/load/out/feed-browse-….json --results scripts/load/out/home-sidebar-….json \
   --results scripts/load/out/profile-view-….json --results scripts/load/out/shorts-token-….json \
-  --results scripts/load/out/shorts-engagement-….json
+  --results scripts/load/out/shorts-engagement-….json --results scripts/load/out/home-page-….json \
+  [--aggregator]
 ```
 
 Inputs: one report per action you measured (missing ones fall back to **assumed** costs documented in
@@ -219,6 +231,12 @@ default: `--active-users 5000000 --sessions-per-user 4 --feed-pages 3 --shorts 1
 --sidebar-opens 1 --peak-share 0.15 --pg-ceiling 250 --shorts-per-mint 12 --include-auth` (and `--before
 before.json` to override today's direct-read counts: Home open 7, each further feed page 5, a Short watched 1
 RPC, a token mint 1 RPC per 12 Shorts, a profile 6 reads, the inbox 4 reads).
+
+`--aggregator` models Home served by the aggregator (`/api/home/page`, `worker/feed/`) instead of
+`/api/feed/page`: the three feed pages of a session then cost what the `home-page` report measured —
+`feed_page_overlay` once per page plus `feed_viewer_vector` once per viewer per 10 minutes, while the pools,
+the ranker settings and the cards are shared by everyone and refreshed in the background. Without a `home-page`
+report the flag uses the assumed 1.5 PostgREST + 0.5 Auth per page, and the table says so.
 
 Output: edge requests/s and Postgres requests/s at the peak hour, BEFORE (direct reads) and AFTER (measured),
 the share of Worker requests answered without PostgREST, the edge : Postgres ratio, and the **headroom
@@ -258,9 +276,31 @@ PostgREST req/s plus ~13 750 Auth confirmations/s — against ~33 300 direct rea
 `rec_blocked_among` is the next PostgREST cost to look at. Those are planning numbers from a contended laptop,
 not production facts; repeat the ramps on a quiet machine before quoting latency.
 
+## Sample run — 2026-10-08, same laptop, pipelines on
+
+Ramps c = 1 → 8 × 6 s (`home-page` and `mixed-aggregator`: 1 → 4 × 10 s), with `ENGAGEMENT_PIPELINE` and
+`HOME_AGGREGATOR` on at 100 % and the throwaway secrets passed as `--var` (gotcha 0). Another session's build froze
+the machine for ~650 s during the `mixed` c = 8 step and `wrangler dev` died with "The operation was aborted due to
+timeout" — so again: **counts exact, latency meaningless**.
+
+| Scenario | PostgREST per unit | Auth per unit | What the counters showed |
+| --- | --- | --- | --- |
+| `shorts-engagement` | 0.053 / Short | 1.00 | 190 Shorts → 4 `shorts_ingest_engagement_batch` in the 81-Short last step: one RPC per queue batch of ≤ 25 messages |
+| `db-event` | 0.083 / event | 0 | 72 signed webhooks, 0 errors; the only database calls were `feed_pool_posts` refreshes coalesced by the DO alarm (2 in a 6 s step) |
+| `home-page` | 1.48 / Home page | 0.50 | `feed_page_overlay` 1.00/page, `feed_viewer_vector` 0.42/page (once per viewer, 10 min TTL), `get_cached_feed_page` 0.06 (the shared sections entry the aggregator reuses, viewer-independent); zero `feed_pool_*` per viewer |
+| `mixed` | 1.42 / action | 1.00 | c = 1, 2, 4 inside the SLO; c = 8 lost to the frozen machine (80 % network errors) |
+| `mixed-aggregator` | 2.17 / action | 1.00 | overlay 1.03 + viewer vector 0.52 + `rec_blocked_among` 0.14 (token mint) + `users_are_blocked` 0.10 (profile) + hydrate / playback facts / ingest 0.03 each |
+
+Fed to `model.mjs` together with the 2026-10-07 `feed-browse`, `home-sidebar`, `shorts-token` and `profile-view`
+reports: 15 000 edge req/s at the peak hour, 5 966 PostgREST + 13 750 Auth = 19 716 Postgres req/s (1.7× below
+today's 33 333; 78.9× the Micro knee); with `--aggregator`, 7 156 PostgREST + 13 750 Auth = 20 906 (83.6×), and
+PostgREST alone 28.6×. The aggregator costs about half a PostgREST call more per page than today's cached feed page
+— it buys ranking, the viewer's own lists and live counters in one call instead of a stale global page — and the
+auth confirmation stays the largest remaining cost.
+
 ## 6. Tests
 
-`npx vitest run scripts/load/load.test.mjs` — 32 tests: token signatures verify with `node:crypto` against the
+`npx vitest run scripts/load/load.test.mjs` — 35 tests: token signatures verify with `node:crypto` against the
 public JWK (raw 64-byte signature), fixtures pass `isFeedPagePayload` / `isHomeSidebarData` /
 `isProfileViewPayload` / `isPlaybackFact` imported from the Worker, the fake counts, verifies, injects and
 answers 404 `PGRST202`/`PGRST205`, the scenarios send what the Worker's parsers accept, the aggregation and the
