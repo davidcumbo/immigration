@@ -1,15 +1,17 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { Bookmark, Loader2, Trash2 } from 'lucide-react';
+import { Loader2, ShoppingCart } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import type { MarketItem } from '../../lib/marketDirectory';
 import { MarketPrice, MarketRating, MarketTags, useMarketText } from './MarketListingFacts';
 import './market.css';
 
 /**
- * One cell of the market grid, shaped like Amazon's: the picture, the title, the rating and
- * sales, the price large, one line on delivery, then "Comprar". The bookmark on the picture is
- * the platform's save: a saved product goes to the "Carrinho" collection in Guardados.
+ * One cell of the market grid, compact as Amazon's and eBay's product tiles (owner's rule,
+ * 2026-10-08): the picture, two lines of title, the rating and sales, the price, one line on
+ * delivery — and nothing else. The whole tile opens the listing, where the buy box is. The cart
+ * control on the picture is the platform's save: a saved product goes to the "Carrinho"
+ * collection in Guardados, and the symbol fills when it is there.
  */
 export function MarketProductCard({
   item,
@@ -18,26 +20,24 @@ export function MarketProductCard({
   canSave,
   saving,
   onToggleSave,
-  onBuy,
-  onRemove,
 }: {
   item: MarketItem;
   isOwn: boolean;
   saved: boolean;
-  /** Signed in: the bookmark is drawn. */
+  /** Signed in: the cart control is drawn. */
   canSave: boolean;
   saving: boolean;
-  onToggleSave: (item: MarketItem) => void;
-  onBuy: (item: MarketItem) => void;
-  onRemove: (item: MarketItem) => void;
+  /** `source` is the picture the "fly to cart" animation starts from. */
+  onToggleSave: (item: MarketItem, source: HTMLElement | null) => void;
 }) {
   const { t } = useLanguage();
   const text = useMarketText();
   const href = `/market/${item.id}`;
+  const media = useRef<HTMLAnchorElement>(null);
 
   return (
     <article className="market-cell">
-      <Link to={href} className="market-cell-media" aria-label={item.name}>
+      <Link ref={media} to={href} className="market-cell-media" aria-label={item.name}>
         <img src={item.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
         <MarketTags item={item} />
       </Link>
@@ -49,32 +49,17 @@ export function MarketProductCard({
           aria-label={saved ? t('marketInCart') : t('marketSaveToCart')}
           title={saved ? t('marketInCart') : t('marketSaveToCart')}
           disabled={saving}
-          onClick={() => onToggleSave(item)}
+          onClick={() => onToggleSave(item, media.current)}
         >
-          {saving ? <Loader2 size={18} className="animate-spin" /> : <Bookmark size={18} fill={saved ? 'currentColor' : 'none'} />}
+          {saving ? <Loader2 size={18} className="animate-spin" /> : <ShoppingCart size={18} fill={saved ? 'currentColor' : 'none'} />}
         </button>
       )}
-      <div className="market-cell-body">
-        <Link to={href} className="market-cell-title">{item.name}</Link>
+      <Link to={href} className="market-cell-body">
+        <span className="market-cell-title">{item.name}</span>
         <MarketRating item={item} />
         <MarketPrice item={item} />
-        <p className="market-cell-meta">{text.deliverySummary(item)}</p>
-        <p className="market-cell-meta">{t('byLabel')} {item.seller.name}</p>
-        <div className="market-cell-actions">
-          {isOwn ? (
-            <>
-              <span className="ui-chip">{t('yourItem')}</span>
-              <button type="button" className="ui-control" onClick={() => onRemove(item)} aria-label={t('removeAdvertisedProduct')} title={t('removeAdvertisedProduct')}>
-                <Trash2 size={16} />
-              </button>
-            </>
-          ) : (
-            <button type="button" className="ui-pill ui-pill--primary ui-pill--keep-label" onClick={() => onBuy(item)}>
-              {t('marketBuyNow')}
-            </button>
-          )}
-        </div>
-      </div>
+        <span className="market-cell-meta">{isOwn ? t('yourItem') : text.deliverySummary(item)}</span>
+      </Link>
     </article>
   );
 }
