@@ -49,3 +49,142 @@ $$;
 alter table public.profiles add column if not exists theme text not null default 'dark';
 alter table public.profiles add column if not exists preferred_language varchar(2) default 'en';
 alter table public.business_profiles add column if not exists logo_url text;
+
+-- ---------------------------------------------------------------------------
+-- HIMMIH BUY (20261008120000_himmih_business_market.sql) starts from the market the social app
+-- built: market_wallets, market_items and market_purchases as production had them on 2026-10-08
+-- (20260711000000 + 20260724000003 + 20260726000002 + 20260911160000 + 20261007160000, read from
+-- pg_constraint, pg_policies, information_schema.role_table_grants and pg_trigger), plus the
+-- compliance lock the purchase checks (a switch here, a table lookup in production).
+-- ---------------------------------------------------------------------------
+create or replace function public.has_pending_compliance() returns boolean language sql stable security definer as $$
+  select coalesce(nullif(current_setting('test.pending_compliance', true), '')::boolean, false);
+$$;
+create or replace function public.set_current_timestamp_updated_at() returns trigger language plpgsql as $$
+begin new.updated_at = now(); return new; end;
+$$;
+create table public.market_wallets (
+  id uuid primary key references public.profiles(id) on delete cascade,
+  balance numeric(12, 2) not null default 0 check (balance >= 0),
+  total_spent numeric(12, 2) not null default 0 check (total_spent >= 0),
+  total_earned numeric(12, 2) not null default 0 check (total_earned >= 0),
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+  free_coins_claimed_at timestamptz
+);
+alter table public.market_wallets enable row level security;
+grant select on public.market_wallets to authenticated;
+create policy "Users can view their own wallet" on public.market_wallets for select to authenticated using ((select auth.uid()) = id);
+create trigger set_updated_at_market_wallets before update on public.market_wallets for each row execute function public.set_current_timestamp_updated_at();
+create or replace function public.handle_new_profile_wallet() returns trigger language plpgsql security definer set search_path = pg_catalog, public as $$
+begin insert into public.market_wallets (id, balance) values (new.id, 0) on conflict (id) do nothing; return new; end;
+$$;
+create trigger on_profile_created_create_wallet after insert on public.profiles for each row execute function public.handle_new_profile_wallet();
+
+create or replace function public.market_shipping_options_valid(p jsonb) returns boolean language sql immutable set search_path = '' as $$
+  select case
+    when p is null or jsonb_typeof(p) <> 'array' then false
+    when jsonb_array_length(p) > 12 then false
+    else
+      not exists (
+        select 1 from jsonb_array_elements(p) as o
+        where jsonb_typeof(o) <> 'object'
+           or (case when jsonb_typeof(o) = 'object' then (select count(*) from jsonb_object_keys(o)) else 0 end) <> 3
+           or coalesce(o ->> 'to', '') !~ '^[A-Z]{2}$'
+           or jsonb_typeof(o -> 'to') is distinct from 'string'
+           or jsonb_typeof(o -> 'price') is distinct from 'number'
+           or (case when jsonb_typeof(o -> 'price') = 'number' then (o ->> 'price')::numeric else -1 end) < 0
+           or (case when jsonb_typeof(o -> 'price') = 'number' then (o ->> 'price')::numeric else 0 end) > 1000000
+           or jsonb_typeof(o -> 'days') is distinct from 'number'
+           or (case when jsonb_typeof(o -> 'days') = 'number' then (o ->> 'days')::numeric else 0 end) not between 1 and 180
+           or (case when jsonb_typeof(o -> 'days') = 'number' then (o ->> 'days')::numeric <> floor((o ->> 'days')::numeric) else true end)
+      )
+      and (select count(distinct e ->> 'to') from jsonb_array_elements(p) as e) = jsonb_array_length(p)
+  end;
+$$;
+revoke all on function public.market_shipping_options_valid(jsonb) from public, anon;
+grant execute on function public.market_shipping_options_valid(jsonb) to authenticated;
+
+create table public.market_items (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) >= 3 and char_length(name) <= 150),
+  price numeric(10, 2) not null check (price >= 0.10),
+  category text not null check (category in ('apparel', 'guides', 'services', 'gastronomy', 'art')),
+  description text not null check (char_length(description) >= 10),
+  image text not null,
+  seller_id uuid not null references public.profiles(id) on delete cascade,
+  rating numeric(3, 2) default 5.00 check (rating >= 1.00 and rating <= 5.00),
+  sales_count integer not null default 0 check (sales_count >= 0),
+  is_digital boolean not null default false,
+  status text not null default 'active' check (status in ('active', 'inactive', 'sold_out')),
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+  condition text not null default 'new' check (condition in ('new', 'like_new', 'used', 'refurbished')),
+  brand text check (brand is null or char_length(brand) between 1 and 60),
+  is_imported boolean not null default false,
+  imported_from text check (imported_from is null or (is_imported and imported_from ~ '^[A-Z]{2}$')),
+  location_country text check (location_country is null or location_country ~ '^[A-Z]{2}$'),
+  location_city text check (location_city is null or char_length(location_city) between 1 and 80),
+  pickup_available boolean not null default false,
+  local_contact boolean not null default false,
+  shipping_options jsonb not null default '[]'::jsonb check (public.market_shipping_options_valid(shipping_options)),
+  constraint market_items_digital_delivery_check
+    check (not is_digital or (shipping_options = '[]'::jsonb and not pickup_available and not local_contact))
+);
+create index idx_market_items_status_category on public.market_items (status, category);
+create index idx_market_items_seller on public.market_items (seller_id);
+alter table public.market_items enable row level security;
+grant select, insert, update, delete on public.market_items to authenticated;
+create policy "Anyone authenticated can view active listings" on public.market_items for select to authenticated
+  using (status = 'active' or (select auth.uid()) = seller_id);
+create policy "Users can create their own listings" on public.market_items for insert to authenticated
+  with check ((select auth.uid()) = seller_id);
+create policy "Sellers can update their own listings" on public.market_items for update to authenticated
+  using ((select auth.uid()) = seller_id) with check ((select auth.uid()) = seller_id);
+create policy "Sellers can delete their own listings" on public.market_items for delete to authenticated
+  using ((select auth.uid()) = seller_id);
+create policy compliance_gate_insert_market_items on public.market_items as restrictive for insert to authenticated
+  with check (not (select public.has_pending_compliance()));
+create policy compliance_gate_update_market_items on public.market_items as restrictive for update to authenticated
+  using (not (select public.has_pending_compliance()));
+create policy market_items_select_public on public.market_items for select to anon using (status = 'active');
+create trigger set_updated_at_market_items before update on public.market_items for each row execute function public.set_current_timestamp_updated_at();
+
+create table public.market_purchases (
+  id uuid primary key default gen_random_uuid(),
+  item_id uuid references public.market_items(id) on delete set null,
+  item_name text not null,
+  price_paid numeric(10, 2) not null check (price_paid >= 0),
+  buyer_id uuid not null references public.profiles(id) on delete cascade,
+  seller_id uuid not null references public.profiles(id) on delete cascade,
+  is_digital boolean not null default false,
+  shipping_address text, contact_phone text,
+  status text not null default 'completed' check (status in ('pending', 'processing', 'completed', 'cancelled')),
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+create index idx_market_purchases_buyer on public.market_purchases (buyer_id);
+create index idx_market_purchases_seller on public.market_purchases (seller_id);
+alter table public.market_purchases enable row level security;
+grant select on public.market_purchases to authenticated;
+create policy "Buyers and Sellers can view their related purchases" on public.market_purchases for select to authenticated
+  using ((select auth.uid()) = buyer_id or (select auth.uid()) = seller_id);
+create policy compliance_gate_insert_market_purchases on public.market_purchases as restrictive for insert to authenticated
+  with check (not (select public.has_pending_compliance()));
+create policy compliance_gate_update_market_purchases on public.market_purchases as restrictive for update to authenticated
+  using (not (select public.has_pending_compliance()));
+create trigger set_updated_at_market_purchases before update on public.market_purchases for each row execute function public.set_current_timestamp_updated_at();
+
+-- The cart's target column (20261007160000), which the new read policy on market_items looks at.
+alter table public.saved_items add column if not exists market_item_id uuid references public.market_items(id) on delete cascade;
+create unique index if not exists idx_unique_user_market_item on public.saved_items (user_id, market_item_id) where market_item_id is not null;
+
+-- What the old form left behind, for the migration's data move to be proven: a hidden listing by a
+-- seller with no organization (its sub-category and currency in the description's suffix), and one
+-- completed purchase of it. Fixed ids, so business_market_authorization.sql can look at them.
+insert into auth.users (id, email) values ('0a000000-0000-4000-8000-00000000000a', 'legacy-seller@market-shim.invalid');
+insert into public.profiles (id, full_name) values ('0a000000-0000-4000-8000-00000000000a', 'Legacy Seller');
+insert into public.market_items (id, name, price, category, description, image, seller_id, status, sales_count)
+values ('0b000000-0000-4000-8000-00000000000b', 'Ténis antigos', 125, 'apparel',
+        E'Ténis novos, nunca usados.\n\n[cat:tenis_sapatilhas][cur:USD]', 'https://immitrip.com/t.jpg',
+        '0a000000-0000-4000-8000-00000000000a', 'inactive', 1);
+insert into public.market_purchases (id, item_id, item_name, price_paid, buyer_id, seller_id, is_digital, shipping_address, status)
+values ('0c000000-0000-4000-8000-00000000000c', '0b000000-0000-4000-8000-00000000000b', 'Ténis antigos', 125,
+        '0a000000-0000-4000-8000-00000000000a', '0a000000-0000-4000-8000-00000000000a', false, 'Rua Antiga, 1', 'completed');

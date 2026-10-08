@@ -110,11 +110,12 @@ describe('presentSavedItem', () => {
     const view = presentSavedItem(row({
       item_type: 'market_item',
       market_item_id: STAY,
-      market_item: { id: STAY, name: 'Ténis', price: '125', image: 'https://immitrip.com/t.jpg', is_digital: false },
+      market_item: { id: STAY, name: 'Ténis', price: '125', image: 'https://immitrip.com/t.jpg', is_digital: false, status: 'active' },
     }));
     expect(view).toMatchObject({ type: 'market_item', available: true, title: 'Ténis', context: 'PpC 125.0', image: 'https://immitrip.com/t.jpg', destination: `/market/${STAY}` });
-    // A listing RLS no longer returns (sold, withdrawn) reads as unavailable.
+    // A listing RLS no longer returns, or one that is not on sale (paused, sold out, archived), reads as unavailable.
     expect(presentSavedItem(row({ item_type: 'market_item', market_item_id: STAY, market_item: null })).available).toBe(false);
+    expect(presentSavedItem(row({ item_type: 'market_item', market_item_id: STAY, market_item: { id: STAY, name: 'Ténis', price: '125', image: null, is_digital: false, status: 'sold_out' } })).available).toBe(false);
   });
 });
 
@@ -128,7 +129,7 @@ describe('SAVED_ITEM_SELECT', () => {
 
   it('reads the product embed, with the columns the tile needs and neither the seller nor the description', () => {
     expect(SAVED_ITEM_SELECT).toContain('market_item_id,');
-    expect(SAVED_ITEM_SELECT).toMatch(/market_item:market_items\([^)]*\bimage\b[^)]*\)/);
-    expect(SAVED_ITEM_SELECT).not.toMatch(/market_items\([^)]*(seller|description)/);
+    expect(SAVED_ITEM_SELECT).toMatch(/market_item:market_items\([^)]*\bimage\b[^)]*\bstatus\b[^)]*\)/);
+    expect(SAVED_ITEM_SELECT).not.toMatch(/market_items\([^)]*(seller|description|organization)/);
   });
 });

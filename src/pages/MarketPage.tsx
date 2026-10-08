@@ -1,7 +1,7 @@
-import React, { Suspense, lazy, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { CircleAlert, Download, Loader2, Package, Plus, ShoppingBag, ShoppingCart, Store, Trash2, TrendingUp, X } from 'lucide-react';
+import { Building2, CircleAlert, Download, Loader2, Package, ShoppingBag, ShoppingCart, Store, X } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
@@ -13,18 +13,17 @@ import { UiEmptyState, UiField, UiSectionLabel, UiTabStrip } from '../components
 import { Skeleton } from '../components/ui/Skeleton';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 import { DirectoryFooter } from '../components/ui/DirectoryFooter';
+import { VerifiedBadge } from '../components/VerifiedBadge';
 import { queryKeys } from '../lib/queryKeys';
 import { publicContentQueryOptions, sensitiveQueryOptions } from '../lib/queryOptions';
 import { useDirectoryList } from '../hooks/useDirectoryList';
 import { useRouteUiState } from '../hooks/useRouteUiState';
+import { businessOrigin, navigateToTrustedBusinessOrigin } from '../lib/businessHandoff';
+import { fetchMarketItem, fetchMarketItemsByIds, fetchMarketPage, fetchMarketWallet, fetchMyPurchases, type MarketItem } from '../lib/marketDirectory';
 import {
-  countMyMarketItems, fetchMarketItem, fetchMarketItemsByIds, fetchMarketPage, fetchMarketWallet,
-  fetchMyMarketItems, fetchMyPurchases, fetchMySales, type MarketItem,
-} from '../lib/marketDirectory';
-import {
-  CONDITION_LABEL_KEY, DEFAULT_MARKET_FILTERS, MARKET_CATEGORIES, MARKET_CONDITIONS, MARKET_FALLBACK_IMAGE,
-  MARKET_KINDS, MARKET_SORTS, SORT_LABEL_KEY, formatListingPrice, isMarketCondition, isMarketKind, isMarketSort,
-  matchesMarketFilters, stripLeadingEmoji, type MarketBrowseFilters,
+  CONDITION_LABEL_KEY, DEFAULT_MARKET_FILTERS, MARKET_CATEGORIES, MARKET_CONDITIONS, MARKET_FALLBACK_IMAGE, MARKET_KINDS,
+  MARKET_ORDER_QUANTITY_MAX, MARKET_SORTS, ORDER_STATUS_LABEL_KEY, SORT_LABEL_KEY, formatListingPrice, isMarketCondition, isMarketKind,
+  isMarketSort, matchesMarketFilters, stripLeadingEmoji, type MarketBrowseFilters,
 } from '../lib/marketListing';
 import { CART_COLLECTION_ROUTE, toSavedCollectionError } from '../lib/savedCollections';
 import { useSavedMarketItemIds, useToggleMarketSaved } from '../hooks/useSavedCollections';
@@ -34,11 +33,14 @@ import { MARKET_CART_CONTROL_ID, flyToCart } from '../components/market/flyToCar
 import { MarketDeliveryRows, MarketDetailRows, MarketPrice, MarketRating, MarketTags, useMarketText } from '../components/market/MarketListingFacts';
 import '../components/market/market.css';
 
-// The listing form is the heaviest part of the page and most visits never open it.
-const MarketSellForm = lazy(() => import('../components/market/MarketSellForm').then((m) => ({ default: m.MarketSellForm })));
-
-type MarketTab = 'browse' | 'sell' | 'my-shop' | 'purchases';
-const MARKET_TABS: readonly MarketTab[] = ['browse', 'sell', 'my-shop', 'purchases'];
+/**
+ * HIMMIH BUY on immitrip.com: the catalogue and the buying. Every product is sold by an
+ * organization on HIMMIH Business — listing, stock and orders are managed there
+ * (business.immitrip.com/market), so this page carries no form and no shop: one call per page
+ * of the catalogue, one for a product, one for the buyer's own orders, and the purchase.
+ */
+type MarketTab = 'browse' | 'purchases';
+const MARKET_TABS: readonly MarketTab[] = ['browse', 'purchases'];
 const isMarketTab = (value: unknown): value is MarketTab => typeof value === 'string' && (MARKET_TABS as readonly string[]).includes(value);
 
 const fallbackImage = MARKET_FALLBACK_IMAGE;
@@ -111,6 +113,30 @@ function CartControl({ count }: { count: number }) {
   );
 }
 
+/** Selling happens in HIMMIH Business: the shop opens there, with its own sign-in handoff. */
+function SellControl() {
+  const { t } = useLanguage();
+  return (
+    <button type="button" className="ui-control" aria-label={t('marketSellOnBusiness')} title={t('marketSellOnBusiness')}
+      onClick={() => navigateToTrustedBusinessOrigin(`${businessOrigin()}/market`)}>
+      <Store size={20} />
+    </button>
+  );
+}
+
+/** The organization behind a product: its name and whether HIMMIH verified it. */
+function OrganizationLine({ item }: { item: MarketItem }) {
+  const { t } = useLanguage();
+  if (!item.organization) return null;
+  return (
+    <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+      <Building2 size={14} className="text-accent" aria-hidden="true" />
+      <span className="truncate">{item.organization.name}</span>
+      {item.organization.verified && <VerifiedBadge size={15} label={t('marketVerifiedOrg')} />}
+    </p>
+  );
+}
+
 export function MarketPage() {
   const { t, language } = useLanguage();
   const { session } = useAuth();
@@ -132,7 +158,7 @@ export function MarketPage() {
 
   const saving = useMarketSaving();
 
-  // The market, a page at a time and searched on the server (hooks/useDirectoryList.ts): the
+  // The catalogue, a page at a time and searched on the server (hooks/useDirectoryList.ts): the
   // filters chosen are applied by the database while browsing, and to what a search found.
   const directory = useDirectoryList<MarketItem>({
     queryKey: [...queryKeys.market.list(), filters.subcategory, filters.sort, filters.condition, filters.kind],
@@ -142,32 +168,10 @@ export function MarketPage() {
     hydrate: (ids) => fetchMarketItemsByIds(ids, fallbackImage),
     enabled: !itemId && activeTab === 'browse',
   });
-  // The seller's own shop: every listing of theirs, every status, a page at a time.
-  const myShopOpen = Boolean(myId) && activeTab === 'my-shop' && !itemId;
-  const myShop = useDirectoryList<MarketItem>({
-    queryKey: [...queryKeys.market.list(), 'mine', myId],
-    search: '',
-    searchType: 'market_item',
-    browse: (range) => fetchMyMarketItems(range, myId!, fallbackImage),
-    hydrate: (ids) => fetchMarketItemsByIds(ids, fallbackImage),
-    enabled: myShopOpen,
-  });
-  const myCount = useQuery({
-    ...sensitiveQueryOptions(),
-    queryKey: [...queryKeys.market.list(), 'mine-count', myId],
-    queryFn: () => countMyMarketItems(myId!),
-    enabled: myShopOpen,
-  });
-  const sales = useQuery({
-    ...sensitiveQueryOptions(),
-    queryKey: [...queryKeys.market.list(), 'sales', myId],
-    queryFn: () => fetchMySales(myId!),
-    enabled: myShopOpen,
-  });
   const purchases = useQuery({
     ...sensitiveQueryOptions(),
     queryKey: [...queryKeys.market.list(), 'purchases', myId],
-    queryFn: () => fetchMyPurchases(myId!, fallbackImage),
+    queryFn: () => fetchMyPurchases(fallbackImage),
     enabled: Boolean(myId) && activeTab === 'purchases' && !itemId,
   });
   // One listing's page, read by its id — whatever page of the market was loaded.
@@ -181,6 +185,7 @@ export function MarketPage() {
 
   // Checkout: the wallet is read only when a purchase is being confirmed, not on every visit.
   const [checkoutItem, setCheckoutItem] = useState<MarketItem | null>(null);
+  const [quantity, setQuantity] = useState(1);
   const [deliveryChoice, setDeliveryChoice] = useState('');
   const [shippingAddress, setShippingAddress] = useState('');
   const [contactPhone, setContactPhone] = useState('');
@@ -194,31 +199,23 @@ export function MarketPage() {
   // null = not known (still loading, or the read failed): a purchase is never confirmed on an
   // unknown balance. A person whose wallet row does not exist yet has nothing to spend.
   const walletBalance = wallet.data ? wallet.data.balance : wallet.isSuccess ? 0 : null;
+  const total = checkoutItem ? Math.round(checkoutItem.price * quantity * 100) / 100 : 0;
+  const maxQuantity = (item: MarketItem) => (item.isDigital ? 1 : Math.max(1, Math.min(MARKET_ORDER_QUANTITY_MAX, item.stock ?? MARKET_ORDER_QUANTITY_MAX)));
 
   const openCheckout = (item: MarketItem) => {
     if (!session) {
       addToast(t('toastLoginToBuy'), 'error');
       return;
     }
-    if (item.seller.id === session.user.id) {
+    if (item.isMine) {
       addToast(t('toastCannotBuyOwnProduct'), 'error');
       return;
     }
     setCheckoutItem(item);
+    setQuantity(1);
     setDeliveryChoice(item.shipping[0] ? `ship:${item.shipping[0].to}` : item.pickupAvailable ? 'pickup' : item.localContact ? 'local' : '');
     setShippingAddress('');
     setContactPhone('');
-  };
-
-  /** The delivery the buyer chose, as one line the seller reads in the order. */
-  const deliveryLine = (item: MarketItem): string => {
-    if (deliveryChoice.startsWith('ship:')) {
-      const option = item.shipping.find((o) => `ship:${o.to}` === deliveryChoice);
-      if (option) return `${t('marketShipsTo')} ${text.country(option.to)} · ${text.shippingCost(option, item.currency)} · ${text.days(option.days)}`;
-    }
-    if (deliveryChoice === 'pickup') return t('marketPickup');
-    if (deliveryChoice === 'local') return t('marketLocalContactShort');
-    return '';
   };
 
   const processPurchase = async () => {
@@ -231,17 +228,18 @@ export function MarketPage() {
       addToast(t('toastErrConnection'), 'error');
       return;
     }
-    if (walletBalance < checkoutItem.price) {
+    if (walletBalance < total) {
       addToast(t('toastInsufficientCoins'), 'error');
       return;
     }
     setProcessing(true);
     try {
-      const line = deliveryLine(checkoutItem);
       const { error } = await supabase.rpc('process_market_purchase', {
         item_id_param: checkoutItem.id,
-        shipping_address_param: checkoutItem.isDigital ? undefined : (line ? `${line}\n${shippingAddress.trim()}` : shippingAddress.trim()),
+        shipping_address_param: checkoutItem.isDigital ? undefined : shippingAddress.trim(),
         contact_phone_param: checkoutItem.isDigital ? undefined : contactPhone.trim() || undefined,
+        quantity_param: checkoutItem.isDigital ? 1 : quantity,
+        delivery_param: checkoutItem.isDigital ? undefined : deliveryChoice || undefined,
       });
       if (error) {
         console.error('Erro no RPC process_market_purchase:', error);
@@ -261,23 +259,8 @@ export function MarketPage() {
     }
   };
 
-  // Remove own listing directly in market_items (governed by RLS).
-  const removeListing = async (item: MarketItem) => {
-    if (!session) return;
-    if (!window.confirm(t('confirmRemoveListing'))) return;
-    const { error } = await supabase.from('market_items').delete().eq('id', item.id).eq('seller_id', session.user.id);
-    if (error) {
-      console.error('Erro ao excluir item:', error);
-      addToast(t('errRemoveListingPrefix') + error.message, 'error');
-      return;
-    }
-    addToast(t('toastListingRemoved'), 'success');
-    void refreshMarket();
-  };
-
   // A search answers for the text; the filters chosen still apply to what it found.
   const items = directory.items.filter((item) => matchesMarketFilters(item, filters));
-  const totalSales = (sales.data ?? []).reduce((sum, sale) => sum + sale.price, 0);
 
   const deliveryOptions = (item: MarketItem) => [
     ...item.shipping.map((option) => ({
@@ -323,13 +306,22 @@ export function MarketPage() {
                 <span className="ui-row-thumb"><img src={checkoutItem.image} alt="" /></span>
                 <div className="min-w-0">
                   <p className="ui-row-title truncate">{checkoutItem.name}</p>
-                  <p className="ui-row-desc">{t('byLabel')} {checkoutItem.seller.name}</p>
+                  {checkoutItem.organization && <p className="ui-row-desc">{t('marketSoldBy')} {checkoutItem.organization.name}</p>}
                 </div>
                 <span />
               </div>
 
               {!checkoutItem.isDigital ? (
                 <>
+                  {maxQuantity(checkoutItem) > 1 && (
+                    <UiField label={t('marketQuantity')}>
+                      <select value={quantity} onChange={(event) => setQuantity(Number(event.target.value) || 1)}>
+                        {Array.from({ length: maxQuantity(checkoutItem) }, (_, index) => index + 1).map((value) => (
+                          <option key={value} value={value}>{value}</option>
+                        ))}
+                      </select>
+                    </UiField>
+                  )}
                   {deliveryOptions(checkoutItem).length > 0 && (
                     <UiField label={t('marketDeliveryOption')}>
                       <select value={deliveryChoice} onChange={(event) => setDeliveryChoice(event.target.value)}>
@@ -372,7 +364,7 @@ export function MarketPage() {
 
               <div className="ui-row">
                 <p className="ui-row-title">{t('productPrice')}</p>
-                <span className="ui-row-title tabular-nums">{formatListingPrice(checkoutItem.price, checkoutItem.currency)}</span>
+                <span className="ui-row-title tabular-nums">{formatListingPrice(checkoutItem.price, checkoutItem.currency)}{quantity > 1 ? ` × ${quantity}` : ''}</span>
               </div>
               <div className="ui-row">
                 <p className="ui-row-title">{t('networkFeePanfilo')}</p>
@@ -380,7 +372,7 @@ export function MarketPage() {
               </div>
               <div className="ui-row">
                 <p className="ui-row-title">{t('totalToDebit')}</p>
-                <span className="ui-row-title"><CoinAmount value={checkoutItem.price} decimals={1} className="font-semibold text-accent" /></span>
+                <span className="ui-row-title"><CoinAmount value={total} decimals={1} className="font-semibold text-accent" /></span>
               </div>
               <div className="ui-row">
                 <p className="ui-row-title">{t('yourCurrentBalance')}</p>
@@ -388,11 +380,11 @@ export function MarketPage() {
                   <Loader2 size={16} className="animate-spin text-muted-foreground" aria-hidden="true" />
                 ) : (
                   <span className="ui-row-title">
-                    <CoinAmount value={walletBalance ?? 0} className={cn(walletBalance !== null && walletBalance < checkoutItem.price && 'text-error')} />
+                    <CoinAmount value={walletBalance ?? 0} className={cn(walletBalance !== null && walletBalance < total && 'text-error')} />
                   </span>
                 )}
               </div>
-              {walletBalance !== null && walletBalance < checkoutItem.price && (
+              {walletBalance !== null && walletBalance < total && (
                 <p className="market-error" role="alert">
                   <CircleAlert size={14} aria-hidden="true" />
                   {t('toastInsufficientCoins')}
@@ -411,7 +403,7 @@ export function MarketPage() {
               <button
                 type="button"
                 onClick={() => void processPurchase()}
-                disabled={processing || walletBalance === null || walletBalance < checkoutItem.price}
+                disabled={processing || walletBalance === null || walletBalance < total}
                 className="ui-pill ui-pill--primary ui-pill--keep-label"
               >
                 {processing && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
@@ -424,15 +416,16 @@ export function MarketPage() {
     </AnimatePresence>
   );
 
+  const bar = <><SellControl /><CartControl count={saving.savedCount} /></>;
+
   // ── the listing page (/market/:id) — Amazon's shape: picture, buy box, delivery, details ──
   if (itemId) {
     const item = listing.data ?? null;
-    const cart = <CartControl count={saving.savedCount} />;
 
     if (!item) {
       return (
         <div className="ui-shell ui-shell--wide">
-          <PageHeader backTo="/market" title={t('migrantMarketTitle')} right={cart} />
+          <PageHeader backTo="/market" title={t('migrantMarketTitle')} right={bar} />
           {listing.isLoading ? (
             <div className="market-detail" aria-busy="true">
               <section className="ui-card"><Skeleton className="aspect-square w-full rounded-none" /></section>
@@ -457,12 +450,12 @@ export function MarketPage() {
       );
     }
 
-    const isOwn = item.seller.id === session?.user?.id;
     const isSaved = saving.savedIds.has(item.id);
+    const stockLine = text.stockLine(item);
 
     return (
       <div className="ui-shell ui-shell--wide">
-        <PageHeader backTo="/market" title={t('migrantMarketTitle')} right={cart} />
+        <PageHeader backTo="/market" title={t('migrantMarketTitle')} right={bar} />
 
         <div className="market-detail">
           <section className="ui-card">
@@ -485,9 +478,17 @@ export function MarketPage() {
                 <MarketPrice item={item} large />
                 <span />
               </div>
+              {stockLine && (
+                <div className="ui-row">
+                  <p className={cn('ui-row-desc', !item.available && 'market-unavailable')}>{stockLine}</p>
+                  <span />
+                </div>
+              )}
               <div className="market-buy-actions">
-                {isOwn ? (
-                  <span className="ui-pill ui-pill--keep-label cursor-default">{t('yourListing')}</span>
+                {item.isMine ? (
+                  <span className="ui-pill ui-pill--keep-label cursor-default">{t('marketOwnOrganization')}</span>
+                ) : !item.available ? (
+                  <span className="ui-pill ui-pill--keep-label cursor-default">{t('marketUnavailable')}</span>
                 ) : (
                   <>
                     <button type="button" onClick={() => openCheckout(item)} className="ui-pill ui-pill--primary ui-pill--keep-label">
@@ -522,19 +523,21 @@ export function MarketPage() {
             <UiSectionLabel>{t('marketDetails')}</UiSectionLabel>
             <section className="ui-card"><MarketDetailRows item={item} /></section>
 
-            <UiSectionLabel>{t('sellerInformation')}</UiSectionLabel>
-            <section className="ui-card">
-              <Link to={`/profile/${item.seller.id}`} className="ui-row ui-row--media">
-                <span className="ui-row-thumb ui-row-thumb--round">
-                  {item.seller.avatar ? <img src={item.seller.avatar} alt="" /> : item.seller.name.charAt(0)}
-                </span>
-                <div className="min-w-0">
-                  <p className="ui-row-title truncate">{item.seller.name}</p>
-                  <p className="ui-row-desc">{t('registeredSeller')}</p>
-                </div>
-                <span />
-              </Link>
-            </section>
+            {item.organization && (
+              <>
+                <UiSectionLabel>{t('marketSoldBy')}</UiSectionLabel>
+                <section className="ui-card">
+                  <div className="ui-row ui-row--media">
+                    <span className="ui-row-thumb ui-row-thumb--round"><Building2 size={18} /></span>
+                    <div className="min-w-0">
+                      <OrganizationLine item={item} />
+                      <p className="ui-row-desc">{item.organization.verified ? t('marketVerifiedOrg') : t('marketOrgOnBusiness')}</p>
+                    </div>
+                    <span />
+                  </div>
+                </section>
+              </>
+            )}
           </div>
         </div>
 
@@ -557,7 +560,7 @@ export function MarketPage() {
 
   return (
     <div className="ui-shell ui-shell--wide">
-      <PageHeader backTo="/" title={t('migrantMarketTitle')} right={<CartControl count={saving.savedCount} />} />
+      <PageHeader backTo="/" title={t('migrantMarketTitle')} right={bar} />
 
       <UiTabStrip<MarketTab>
         className="mb-[14px]"
@@ -566,8 +569,6 @@ export function MarketPage() {
         onChange={setActiveTab}
         tabs={[
           { id: 'browse', label: t('exploreMarket'), icon: Store },
-          { id: 'sell', label: t('publishListing'), icon: Plus },
-          { id: 'my-shop', label: t('mySellerPanel'), icon: TrendingUp },
           { id: 'purchases', label: t('myPurchases'), icon: Package },
         ]}
       />
@@ -668,8 +669,8 @@ export function MarketPage() {
               title={t('noProductFound')}
               desc={t('noResultsForFilter')}
               action={
-                <button type="button" onClick={() => setActiveTab('sell')} className="ui-pill ui-pill--primary ui-pill--keep-label">
-                  {t('beFirstToPost')}
+                <button type="button" onClick={() => navigateToTrustedBusinessOrigin(`${businessOrigin()}/market`)} className="ui-pill ui-pill--primary ui-pill--keep-label">
+                  {t('marketSellOnBusiness')}
                 </button>
               }
             />
@@ -680,7 +681,7 @@ export function MarketPage() {
                   <MarketProductCard
                     key={item.id}
                     item={item}
-                    isOwn={item.seller.id === myId}
+                    isOwn={item.isMine}
                     saved={saving.savedIds.has(item.id)}
                     canSave={saving.canSave}
                     saving={saving.pendingId === item.id}
@@ -692,118 +693,6 @@ export function MarketPage() {
           )}
           <DirectoryFooter {...directory} />
         </>
-      )}
-
-      {activeTab === 'sell' && (
-        <Suspense
-          fallback={
-            <section className="ui-card ui-card--padded space-y-3" aria-busy="true">
-              {Array.from({ length: 5 }, (_, index) => <Skeleton key={index} className="h-11 w-full" />)}
-            </section>
-          }
-        >
-          <MarketSellForm onPublished={() => setActiveTab('browse')} onCancel={() => setActiveTab('browse')} />
-        </Suspense>
-      )}
-
-      {activeTab === 'my-shop' && (
-        !myId ? (
-          <UiEmptyState icon={<Store size={26} />} title={t('toastLoginToCreateAds')} />
-        ) : (
-          <>
-            <UiSectionLabel>{t('mySellerPanel')}</UiSectionLabel>
-            <section className="ui-card">
-              <div className="ui-row">
-                <div className="min-w-0">
-                  <p className="ui-row-title">{t('totalAdvertised')}</p>
-                  <p className="ui-row-desc">{t('activeMarketListings')}</p>
-                </div>
-                <span className="ui-row-title tabular-nums">{myCount.data ?? myShop.items.length}</span>
-              </div>
-              <div className="ui-row">
-                <div className="min-w-0">
-                  <p className="ui-row-title">{t('salesMade')}</p>
-                  <p className="ui-row-desc">{t('salesHistory')}</p>
-                </div>
-                <span className="ui-row-title tabular-nums">{sales.data?.length ?? 0}</span>
-              </div>
-              <div className="ui-row">
-                <div className="min-w-0">
-                  <p className="ui-row-title">{t('storeEarnings')}</p>
-                  <p className="ui-row-desc">{t('volumeInEmigrantCoins')}</p>
-                </div>
-                <span className="ui-row-title"><CoinAmount value={totalSales} decimals={1} className="text-accent" /></span>
-              </div>
-            </section>
-
-            <UiSectionLabel>{t('myActiveListings')}</UiSectionLabel>
-            <section className="ui-card">
-              {myShop.isLoading ? (
-                <div aria-busy="true">
-                  {Array.from({ length: 3 }, (_, index) => (
-                    <div key={index} className="ui-row ui-row--media" aria-hidden="true">
-                      <Skeleton className="h-11 w-11 rounded-[10px]" />
-                      <div className="space-y-2"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-3 w-1/3" /></div>
-                      <span />
-                    </div>
-                  ))}
-                </div>
-              ) : myShop.items.length === 0 ? (
-                <div className="ui-row">
-                  <div className="min-w-0">
-                    <p className="ui-row-title">{t('noItemsListedYet')}</p>
-                    <p className="ui-row-desc">{t('publishToAppearHere')}</p>
-                  </div>
-                  <button type="button" onClick={() => setActiveTab('sell')} className="ui-chip">
-                    <Plus size={14} aria-hidden="true" />
-                    {t('newItem')}
-                  </button>
-                </div>
-              ) : (
-                myShop.items.map((item) => (
-                  <div key={item.id} className="ui-row ui-row--media">
-                    <Link to={`/market/${item.id}`} className="ui-row-thumb"><img src={item.image} alt="" loading="lazy" /></Link>
-                    <div className="min-w-0">
-                      <Link to={`/market/${item.id}`} className="ui-row-title block truncate">{item.name}</Link>
-                      <p className="ui-row-desc">
-                        {formatListingPrice(item.price, item.currency)} · {text.sales(item.salesCount)} · {item.isDigital ? t('marketKindDigital') : text.condition(item.condition)}
-                      </p>
-                    </div>
-                    <button type="button" onClick={() => void removeListing(item)} className="ui-control" aria-label={t('removeItem')} title={t('removeItem')}>
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                ))
-              )}
-            </section>
-            <DirectoryFooter {...myShop} />
-
-            <UiSectionLabel>{t('salesHistory')}</UiSectionLabel>
-            <section className="ui-card">
-              {sales.isLoading ? (
-                <div className="ui-row" aria-busy="true"><Skeleton className="h-4 w-1/2" /><span /></div>
-              ) : (sales.data ?? []).length === 0 ? (
-                <div className="ui-row">
-                  <div className="min-w-0">
-                    <p className="ui-row-title">{t('noSalesYet')}</p>
-                    <p className="ui-row-desc">{t('communitySimulatesPurchase')}</p>
-                  </div>
-                  <span />
-                </div>
-              ) : (
-                (sales.data ?? []).map((sale) => (
-                  <div key={sale.id} className="ui-row">
-                    <div className="min-w-0">
-                      <p className="ui-row-title truncate">{sale.itemName}</p>
-                      <p className="ui-row-desc">{sale.buyerName ? `${t('byLabel')} ${sale.buyerName} · ` : ''}{formatDate(sale.createdAt, language)}</p>
-                    </div>
-                    <span className="ui-row-title"><CoinAmount value={sale.price} decimals={1} className="text-accent" /></span>
-                  </div>
-                ))
-              )}
-            </section>
-          </>
-        )
       )}
 
       {activeTab === 'purchases' && (
@@ -843,12 +732,13 @@ export function MarketPage() {
                       <span className="ui-row-thumb"><img src={record.image} alt="" loading="lazy" /></span>
                     )}
                     <div className="min-w-0">
-                      <p className="ui-row-title truncate">{record.itemName}</p>
+                      <p className="ui-row-title truncate">{record.itemName}{record.quantity > 1 ? ` × ${record.quantity}` : ''}</p>
                       <p className="ui-row-desc">
-                        {record.sellerName ? `${t('sellerLabel')} ${record.sellerName} · ` : ''}{formatDate(record.createdAt, language)} · <CoinAmount value={record.price} decimals={1} />
+                        {record.organizationName ? `${t('marketSoldBy')} ${record.organizationName} · ` : ''}{formatDate(record.createdAt, language)} · <CoinAmount value={record.price} decimals={1} />
+                        {record.trackingCode ? ` · ${t('marketTracking')} ${record.trackingCode}` : ''}
                       </p>
                     </div>
-                    {record.isDigital ? (
+                    {record.isDigital && record.status === 'delivered' ? (
                       <button
                         type="button"
                         onClick={() => addToast(t('toastGuideDownloaded'), 'success')}
@@ -860,7 +750,7 @@ export function MarketPage() {
                         <span className="ui-pill-label">{t('downloadGuide')}</span>
                       </button>
                     ) : (
-                      <span className="ui-chip ui-chip--sm">{t('inTransit')}</span>
+                      <span className={cn('ui-chip ui-chip--sm', record.status === 'delivered' && 'ui-chip--accent')}>{t(ORDER_STATUS_LABEL_KEY[record.status])}</span>
                     )}
                   </div>
                 ))}

@@ -1,22 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { readSource } from '../test/readSource';
+import { countryName, formatListingPrice, listingPriceParts, matchesMarketFilters, parseListingMeta, parseShippingOptions, stripLeadingEmoji } from './marketListing';
 import {
-  MARKET_COUNTRY_CODES,
-  SHIPPING_LIMITS,
-  countryName,
-  countryOptions,
-  formatListingPrice,
-  listingPriceParts,
-  matchesMarketFilters,
-  parseListingMeta,
-  parseShippingOptions,
-  shippingOptionsFromDrafts,
-  stripLeadingEmoji,
-  validateShippingOptions,
-  withListingMeta,
-} from './marketListing';
+  MARKET_CATEGORIES, MARKET_COUNTRY_CODES, MARKET_LISTING_TRANSITIONS, MARKET_ORDER_TRANSITIONS, SHIPPING_LIMITS,
+  countryOptions, shippingOptionsFromDrafts, validateShippingOptions,
+} from '../market/vocabulary';
 
 const MIGRATION = readSource('supabase/migrations/20261007160000_market_listing_details_and_cart.sql');
+const BUSINESS_MIGRATION = readSource('supabase/migrations/20261008120000_himmih_business_market.sql');
 
 describe('shipping destinations', () => {
   it('mirror the limits the database enforces', () => {
@@ -56,10 +47,38 @@ describe('shipping destinations', () => {
   });
 });
 
-describe('the listing description suffix', () => {
-  it('round-trips the sub-category and currency', () => {
-    const stored = withListingMeta('Ténis novos.', 'tenis_sapatilhas', 'EUR');
-    expect(parseListingMeta(stored, 'apparel')).toEqual({ description: 'Ténis novos.', displayCategory: 'tenis_sapatilhas', currency: 'EUR' });
+describe('the listing description suffix the old form wrote', () => {
+  it('is still read, for any text that carries it', () => {
+    expect(parseListingMeta('Ténis novos.\n\n[cat:tenis_sapatilhas][cur:EUR]', 'apparel')).toEqual({ description: 'Ténis novos.', displayCategory: 'tenis_sapatilhas', currency: 'EUR' });
+  });
+});
+
+describe('the vocabulary both sites share mirrors the database (20261008120000)', () => {
+  it('every sub-category the client offers is one the database accepts, mapped to the same coarse category', () => {
+    for (const { id, dbCategory } of MARKET_CATEGORIES) {
+      expect(BUSINESS_MIGRATION, id).toContain(`'${id}'`);
+      // "outros" is the map's `else` branch; every other sub-category has its own `when`.
+      if (id === 'outros') expect(BUSINESS_MIGRATION).toMatch(new RegExp(`else '${dbCategory}'\\s+end;`));
+      else expect(BUSINESS_MIGRATION, `${id} → ${dbCategory}`).toMatch(new RegExp(`when '${id}' then '${dbCategory}'`));
+    }
+    expect((BUSINESS_MIGRATION.match(/when '[a-z_]+' then '(apparel|art|guides|services|gastronomy)'/g) ?? []).length).toBe(MARKET_CATEGORIES.length - 1);
+  });
+  it('the product and order transitions are the ones the RPCs accept', () => {
+    expect(MARKET_LISTING_TRANSITIONS.draft).toEqual(['active', 'archived']);
+    expect(MARKET_LISTING_TRANSITIONS.archived).toEqual([]);
+    expect(BUSINESS_MIGRATION).toContain("(p_status = 'active' and v_item.status in ('draft', 'paused', 'sold_out'))");
+    expect(BUSINESS_MIGRATION).toContain("(p_status = 'archived' and v_item.status <> 'archived')");
+    expect(MARKET_ORDER_TRANSITIONS.paid).toEqual(['processing', 'shipped', 'cancelled']);
+    expect(MARKET_ORDER_TRANSITIONS.shipped).toEqual(['delivered']);
+    expect(BUSINESS_MIGRATION).toContain("(v_order.status = 'paid' and p_status in ('processing', 'shipped', 'cancelled'))");
+    expect(BUSINESS_MIGRATION).toContain("(v_order.status = 'shipped' and p_status = 'delivered')");
+  });
+  it('the API role no longer writes products; every write is a Business function that checks the role', () => {
+    expect(BUSINESS_MIGRATION).toContain('revoke insert, update, delete on public.market_items from authenticated;');
+    for (const fn of ['business_market_save_listing', 'business_market_set_listing_status', 'business_market_set_order_status', 'business_market_add_order_note']) {
+      expect(BUSINESS_MIGRATION, fn).toMatch(new RegExp(`function public\\.${fn}\\([\\s\\S]*?business_market_require\\(p_org_id, 'market\\.manage'\\)`));
+    }
+    expect(BUSINESS_MIGRATION).toContain("revoke all on public.market_order_events from public, anon, authenticated;");
   });
 });
 

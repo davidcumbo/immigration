@@ -478,8 +478,10 @@ const ALLOWED_UPLOAD_TYPES = [
 //
 // `message-images` is the group chat's OLD prefix, kept readable for photos already posted
 // there; new group photos go to `group-images`, which carries the 30-day rule.
+// `market` left this list on 2026-10-08: product photos are uploaded by the organization's shop in
+// HIMMIH Business (worker/business/api.ts, market-listings/<org>/…), never from the social app.
 const ALLOWED_UPLOAD_BUCKETS = new Set([
-  "avatars", "publicity-screens", "journey", "chat_images", "market", "publicity",
+  "avatars", "publicity-screens", "journey", "chat_images", "publicity",
   "accommodation-photos", "message-images", "audios", "business_profile_images",
   "stories", "group-images", "talent-cv", "talent-photos",
 ]);

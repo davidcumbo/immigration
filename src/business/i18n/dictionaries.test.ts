@@ -11,6 +11,9 @@ import fr from './fr';
 import pt from './pt';
 import { BUSINESS_NAV } from '../nav';
 import { INVITABLE_ROLES, ORG_ROLES, ORG_TYPES } from '../types';
+import {
+  MARKET_CATEGORIES, MARKET_CONDITIONS, MARKET_DELIVERY_METHODS, MARKET_LISTING_STATUSES, MARKET_ORDER_STATUSES,
+} from '../../market/vocabulary';
 
 const DICTIONARIES = { en, pt, es, fr } as const;
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -56,10 +59,20 @@ describe('Business dictionaries', () => {
       ...ORG_TYPES.map((type) => `orgType.${type}`),
       ...['UNVERIFIED', 'PENDING', 'VERIFIED', 'REJECTED'].map((s) => `verification.${s}`),
       'orgStatus.suspended', 'orgStatus.closed',
-      ...['organizations', 'team', 'talent', 'partners'].flatMap((k) => [`landing.feature.${k}.title`, `landing.feature.${k}.body`]),
+      ...['organizations', 'team', 'talent', 'market', 'partners'].flatMap((k) => [`landing.feature.${k}.title`, `landing.feature.${k}.body`]),
       ...['identity', 'verified', 'private'].flatMap((k) => [`landing.principle.${k}.title`, `landing.principle.${k}.body`]),
       ...['verify', 'invite', 'page'].flatMap((k) => [`overview.step.${k}.title`, `overview.step.${k}.body`]),
-      ...['talent', 'partners', 'ads'].flatMap((k) => [`product.${k}.title`, `product.${k}.body`, `product.${k}.soon`]),
+      ...['talent', 'market', 'partners', 'ads'].flatMap((k) => [`product.${k}.title`, `product.${k}.body`, `product.${k}.soon`]),
+      // HIMMIH BUY (src/business/market/*): statuses, categories and the words built from a value.
+      ...MARKET_LISTING_STATUSES.map((s) => `market.status.${s}`),
+      ...MARKET_LISTING_STATUSES.filter((s) => s !== 'draft' && s !== 'sold_out').map((s) => `market.action.${s}`),
+      ...MARKET_ORDER_STATUSES.map((s) => `market.orderStatus.${s}`),
+      ...MARKET_ORDER_STATUSES.filter((s) => s !== 'paid').map((s) => `market.orderAction.${s}`),
+      ...MARKET_CATEGORIES.map((c) => `market.category.${c.id}`),
+      ...MARKET_CONDITIONS.map((c) => `market.condition.${c}`),
+      ...MARKET_DELIVERY_METHODS.map((m) => `market.deliveryMethod.${m}`),
+      ...['tooMany', 'invalid', 'duplicate'].map((k) => `market.shipping.${k}`),
+      'settings.business.market.enabled',
       ...['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER', 'HIRED', 'REJECTED', 'WITHDRAWN'].map((s) => `talent.stage.${s}`),
       ...['APPLIED', 'STAGE_CHANGED', 'NOTE_ADDED', 'INTERVIEW_SCHEDULED', 'INTERVIEW_CANCELLED', 'CV_VIEWED', 'WITHDRAWN'].map((k) => `talent.event.${k}`),
       ...['DRAFT', 'OPEN', 'PAUSED', 'CLOSED'].map((s) => `talent.status.${s}`),

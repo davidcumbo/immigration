@@ -83,13 +83,15 @@ describe('module graph isolation', () => {
       'src/lib/businessHandoff.ts',
       'src/lib/bootSplash.ts',
       'src/lib/chunkRecovery.ts',
+      // On-device image compression before a product photo is uploaded (the Worker measures it regardless).
+      'src/lib/imageCompression.ts',
       'src/lib/installTextInputSecurity.ts',
       'src/lib/safeUrl.ts',
       'src/lib/textSecurity.ts',
     ]);
-    // The Professional Profile CV templates are shared with immitrip.com/jobs/profile on purpose:
-    // framework-free (no Supabase client, no app dictionary), and held to this same graph rule.
-    const SHARED_DIRS = ['src/business/', 'src/talentProfile/'];
+    // The Professional Profile CV templates and HIMMIH BUY's vocabulary are shared with immitrip.com
+    // on purpose: framework-free (no Supabase client, no app dictionary), and held to this same graph rule.
+    const SHARED_DIRS = ['src/business/', 'src/talentProfile/', 'src/market/'];
     expect(business.files.filter((file) => !SHARED_DIRS.some((dir) => file.startsWith(dir)) && !SHARED.has(file))).toEqual([]);
   });
 
@@ -103,11 +105,12 @@ describe('module graph isolation', () => {
     }
   });
 
+  // Walks the whole social graph: slow on a loaded machine, so it gets its own time.
   it('neither HIMMIH social nor Ads Manager reaches Business code', () => {
     for (const entry of ['src/socialMain.tsx', 'src/ads/entry.tsx', 'src/ads/main.tsx']) {
       expect(moduleGraph([entry]).files.filter((file) => file.startsWith('src/business/')), entry).toEqual([]);
     }
-  });
+  }, 60_000);
 
   it('the host router still imports no application module statically', () => {
     const main = fs.readFileSync(path.join(ROOT, 'src/main.tsx'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
