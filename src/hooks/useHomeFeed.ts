@@ -289,51 +289,56 @@ export function useHomeFeed({
       // THIS mount — falls through below, same as a disabled rollout would.
     }
 
-    // The Home aggregator (lib/homeAggregatorClient.ts, worker/feed/): one request answers the
-    // whole page — the posts already in this viewer's order, hydrated, with the personal layer,
-    // plus the stories strip and the Shorts row the surfaces around the feed are seeded with.
-    // The server decides who it serves; a 404 means today's requests below, for this load and
-    // the next ten minutes. A later page is only asked of it with the cursor the previous page
-    // returned; a page of a feed it did not start loads the old way.
+    // Both Worker read routes below sit behind the same measured kill switch
+    // (lib/workerReadRoutes.ts): with it off, this page loads from the direct Supabase reads
+    // further down, exactly as before either route existed.
     let aggregated: HomePagePayload | null = null;
-    if (!isAnonymous && session?.access_token && !postsFromSession && homeAggregatorState() !== 'off'
-        && (page === 0 || typeof aggregatorCursor === 'string')) {
-      const outcome = await fetchHomePage(
-        session.access_token,
-        page === 0 ? null : aggregatorCursor ?? null,
-        [],
-        { fetch: (...args: Parameters<typeof fetch>) => fetch(...args), now: Date.now },
-      );
-      if (outcome.kind === 'served') {
-        aggregated = outcome.payload;
-        postsData = aggregated.page.posts;
-        turismoData = aggregated.page.turismo;
-        journeysData = aggregated.page.journeys;
-        eventsData = aggregated.page.events;
-        helpData = aggregated.page.help;
-        if (page === 0 && viewerId) seedHomeStrips(queryClient, viewerId, aggregated);
-      }
-    }
-
-    if (!aggregated && WORKER_READ_ROUTES_ENABLED && session?.access_token) {
-      try {
-        const params = new URLSearchParams({ page: String(page) });
-        if (turismoCursor) params.set('turismoCursor', turismoCursor);
-        const response = await fetch(`/api/feed/page?${params.toString()}`, {
-          headers: { Authorization: `Bearer ${session.access_token}` },
-        });
-        if (response.ok) {
-          const cached = await response.json();
-          // Session-derived posts already carry the ranked order; the worker cache's posts
-          // are plain chronological and must not overwrite them.
-          if (!postsFromSession) postsData = cached.posts;
-          turismoData = cached.turismo;
-          journeysData = cached.journeys;
-          eventsData = cached.events;
-          helpData = cached.help;
+    if (WORKER_READ_ROUTES_ENABLED && session?.access_token) {
+      // The Home aggregator (lib/homeAggregatorClient.ts, worker/feed/): one request answers the
+      // whole page — the posts already in this viewer's order, hydrated, with the personal layer,
+      // plus the stories strip and the Shorts row the surfaces around the feed are seeded with.
+      // The server decides who it serves; a 404 means today's requests below, for this load and
+      // the next ten minutes. A later page is only asked of it with the cursor the previous page
+      // returned; a page of a feed it did not start loads the old way.
+      if (!isAnonymous && !postsFromSession && homeAggregatorState() !== 'off'
+          && (page === 0 || typeof aggregatorCursor === 'string')) {
+        const outcome = await fetchHomePage(
+          session.access_token,
+          page === 0 ? null : aggregatorCursor ?? null,
+          [],
+          { fetch: (...args: Parameters<typeof fetch>) => fetch(...args), now: Date.now },
+        );
+        if (outcome.kind === 'served') {
+          aggregated = outcome.payload;
+          postsData = aggregated.page.posts;
+          turismoData = aggregated.page.turismo;
+          journeysData = aggregated.page.journeys;
+          eventsData = aggregated.page.events;
+          helpData = aggregated.page.help;
+          if (page === 0 && viewerId) seedHomeStrips(queryClient, viewerId, aggregated);
         }
-      } catch {
-        // Falls through to the direct Supabase reads below.
+      }
+
+      if (!aggregated) {
+        try {
+          const params = new URLSearchParams({ page: String(page) });
+          if (turismoCursor) params.set('turismoCursor', turismoCursor);
+          const response = await fetch(`/api/feed/page?${params.toString()}`, {
+            headers: { Authorization: `Bearer ${session.access_token}` },
+          });
+          if (response.ok) {
+            const cached = await response.json();
+            // Session-derived posts already carry the ranked order; the worker cache's posts
+            // are plain chronological and must not overwrite them.
+            if (!postsFromSession) postsData = cached.posts;
+            turismoData = cached.turismo;
+            journeysData = cached.journeys;
+            eventsData = cached.events;
+            helpData = cached.help;
+          }
+        } catch {
+          // Falls through to the direct Supabase reads below.
+        }
       }
     }
 
