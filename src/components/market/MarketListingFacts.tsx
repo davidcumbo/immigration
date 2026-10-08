@@ -62,10 +62,14 @@ export function useMarketText() {
   }, [t, language]);
 }
 
-/** The price, in the listing's currency, with its coin equivalent when that is not coins. */
-export function MarketPrice({ item, large = false, className }: {
+/**
+ * The price, in the listing's currency, with its coin equivalent when that is not coins. The grid
+ * card passes `coins={false}`: there it is only the title and the price (owner's rule, 2026-10-08).
+ */
+export function MarketPrice({ item, large = false, coins = true, className }: {
   item: Pick<MarketItem, 'price' | 'currency'>;
   large?: boolean;
+  coins?: boolean;
   className?: string;
 }) {
   const { symbol, amount } = listingPriceParts(item.price, item.currency);
@@ -73,7 +77,7 @@ export function MarketPrice({ item, large = false, className }: {
     <div className={cn('market-price', large && 'market-price--large', className)}>
       <span className="market-price-symbol">{symbol}</span>
       <span className="market-price-amount">{amount}</span>
-      {!isCoins(item.currency) && <span className="market-price-coins">{formatCoins(item.price)}</span>}
+      {coins && !isCoins(item.currency) && <span className="market-price-coins">{formatCoins(item.price)}</span>}
     </div>
   );
 }

@@ -10,6 +10,18 @@ Code: `worker/events/` (api, consumer, fold, shortsEngagement), `src/lib/engagem
 Migrations: `20261007100000`, `20261007100500`, `20261007122000` (apply in this order).
 Tests: `supabase/tests/engagement_pipeline.sql` (disposable DB / PGlite), `worker/events/events.test.ts`.
 
+**Two transports (2026-10-08).** The consumer's batch call and the maintenance tick's three
+functions can run over the pooled edge connection (Cloudflare Hyperdrive, role `himmih_edge`)
+instead of PostgREST, chosen per delivery / per tick by `EDGE_DB` + `EDGE_DB_PATHS` (`engagement`,
+`maintenance`) and, for the consumer, `EDGE_DB_PERCENT` (the share of deliveries, by the first
+message id). Over the edge a chunk is 100 messages with the function's 7 s start budget (25 and 4 s
+over PostgREST) and the fold takes 10 000 rows per call (2 000); an edge failure is retried over
+PostgREST in the same delivery / tick (`edgeFallbacks`), the receipts keeping a chunk the edge had
+already committed from counting twice. `engagement_batch` gains `transport`, `edgeMs`,
+`edgeFallbacks`; `engagement_maintenance` gains `transport`, `edgeFallbacks`. Switches, kill flag,
+rollout, rollback and what to watch: `docs/runbooks/edge-db.md`. Nothing in this runbook changes
+while `EDGE_DB` is `off` (the default).
+
 ## Before the first "on"
 
 1. **Migrations** — rehearse each on production inside `begin … rollback`, then apply, in order:

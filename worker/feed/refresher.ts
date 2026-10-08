@@ -15,6 +15,10 @@
  * One global instance (`idFromName('global')`): the work is bounded by the write rate, not the
  * number of viewers, and a single object handles far more schedule calls than posts will ever
  * arrive. Storage holds only the set of pending pool names.
+ *
+ * The refresh runs on whichever transport refreshFeedPools chooses (worker/db/transport.ts, path
+ * `pools`): this object hands its env through unchanged, so the switch, the shadow comparison and
+ * the circuit apply to the alarm exactly as they apply to the cron.
  */
 
 import { refreshFeedPools, FEED_POOLS, type FeedPool, type LeavesEnv } from './leaves';

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fnv1a32, inRollout, parseRolloutMode, parseRolloutPercent, rolloutBucket } from './rollout';
 import { apiDataPoint, parseSampleRate, statusClass, withRequestMetrics } from './metrics';
+import { codeClass, dbDataPoint, recordDbCall } from './dbMetrics';
 
 describe('rollout', () => {
   const ids = Array.from({ length: 2_000 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`);
@@ -112,5 +113,54 @@ describe('request metrics', () => {
     const response = await withRequestMetrics(failing, new Request('https://immitrip.com/api/x'), async () => new Response('ok'));
     expect(response.status).toBe(200);
     expect((await withRequestMetrics({}, new Request('https://immitrip.com/api/x'), async () => new Response('ok'))).status).toBe(200);
+  });
+});
+
+describe('database call metrics', () => {
+  it('writes function, transport, outcome, code class and colo, with ms, units and a weight of 1', () => {
+    expect(dbDataPoint({ fn: 'shorts_fold_counter_deltas', transport: 'edge', outcome: 'ok', code: null, colo: 'LIS', ms: 83.4, units: 10_000 })).toEqual({
+      indexes: ['shorts_fold_counter_deltas'],
+      blobs: ['shorts_fold_counter_deltas', 'edge', 'ok', '', 'LIS'],
+      doubles: [83.4, 10_000, 1],
+    });
+    expect(dbDataPoint({ fn: 'feed_pool_posts', transport: 'postgrest', outcome: 'http', code: '503', ms: 12 })).toEqual({
+      indexes: ['feed_pool_posts'],
+      blobs: ['feed_pool_posts', 'postgrest', 'http', 'http5xx', 'XXX'],
+      doubles: [12, 0, 1],
+    });
+  });
+
+  it('reduces a code to its class and nothing else', () => {
+    expect(codeClass('42501')).toBe('42');
+    expect(codeClass('08006')).toBe('08');
+    expect(codeClass('57014')).toBe('57');
+    expect(codeClass('404')).toBe('http4xx');
+    expect(codeClass('http2xx')).toBe('http2xx');
+    for (const code of ['CONNECT_', 'ECONNREF', 'PGRST202', 'TIMEOUT', '', null, undefined, '0b9c7f4e']) {
+      expect(codeClass(code), String(code)).toBe('');
+    }
+  });
+
+  it('never carries an identifier: an id where a name or a colo should be is written as other/XXX', () => {
+    const point = dbDataPoint({
+      fn: '0b9c7f4e-1d2a-4c3b-9e8f-7a6b5c4d3e2f',
+      transport: 'tunnel' as never,
+      outcome: 'exploded' as never,
+      code: 'a2f6b4d0-2222-4a11-9999-abcdefabcdef',
+      colo: 'lisbon',
+      ms: -5,
+      units: Number.NaN,
+    });
+    expect(point).toEqual({ indexes: ['other'], blobs: ['other', 'other', 'other', '', 'XXX'], doubles: [0, 0, 1] });
+    expect(JSON.stringify(point)).not.toContain('0b9c7f4e');
+  });
+
+  it('records one point per call and swallows a dataset that throws or is absent', () => {
+    const points: AnalyticsEngineDataPoint[] = [];
+    recordDbCall({ DB_METRICS: { writeDataPoint: (p?: AnalyticsEngineDataPoint) => { if (p) points.push(p); } } }, { fn: 'engagement_prune', transport: 'edge', outcome: 'transient', code: '53300', ms: 10_040, units: 0 });
+    expect(points).toHaveLength(1);
+    expect(points[0].blobs).toEqual(['engagement_prune', 'edge', 'transient', '53', 'XXX']);
+    expect(() => recordDbCall({ DB_METRICS: { writeDataPoint: () => { throw new Error('AE down'); } } }, { fn: 'engagement_prune', transport: 'edge', outcome: 'ok', ms: 1 })).not.toThrow();
+    expect(() => recordDbCall({}, { fn: 'engagement_prune', transport: 'edge', outcome: 'ok', ms: 1 })).not.toThrow();
   });
 });

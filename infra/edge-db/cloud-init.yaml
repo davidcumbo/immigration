@@ -1,0 +1,112 @@
+#cloud-config
+# The edge-db tunnel host (docs/runbooks/edge-db.md): one small Ubuntu 24.04 LTS machine with a
+# static IP whose only job is to run cloudflared and forward the Cloudflare Tunnel's TCP stream to
+# Supabase's Postgres endpoint. Written for AWS Lightsail (Ireland, dual-stack); also valid as
+# Hetzner / DigitalOcean user-data.
+#
+# NEVER paste this file as-is: `node scripts/edge-db-setup.mjs render-cloud-init --out <file>` fetches
+# the tunnel token and replaces the token placeholder (the only one, on the `cloudflared service
+# install` line) in a copy OUTSIDE the repository. The rendered copy is a secret: paste it into the
+# instance's launch script, then delete it.
+#
+# What the host ends up with: cloudflared from Cloudflare's apt repository, installed as a systemd
+# service with the token (the service's config is REMOTELY managed — the ingress lives in the tunnel's
+# Cloudflare-side configuration, so nothing on this host ever needs editing); unattended security
+# upgrades with a 04:30 reboot; ufw denying every inbound packet (the tunnel is outbound-only), SSH
+# key-only and root login off. There is no inbound rule at all unless the operator renders with
+# `--ssh-from <ip>` (see infra/edge-db/README.md); without it the host is sealed and is re-created,
+# not repaired.
+
+package_update: true
+package_upgrade: true
+packages:
+  - ca-certificates
+  - curl
+  - ufw
+  - unattended-upgrades
+
+# No password login, no root login. (cloud-init's own switch plus an sshd drop-in below, so the
+# setting survives an image that ships a different sshd_config.)
+ssh_pwauth: false
+disable_root: true
+
+write_files:
+  # cloudflared's apt source — the line from https://pkg.cloudflare.com (read 2026-10-08), with the
+  # Ubuntu 24.04 codename the page lists for it; the page's distribution-independent form is the
+  # same line with `any main`, and the host is pinned to noble on purpose:
+  #   deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared noble main
+  # The keyring itself is fetched in runcmd (it is a binary .gpg, not armored text) — which is why
+  # this file is DEFERRED: cloud-init writes deferred files in the final stage, after
+  # package_update_upgrade_install (the `apt-get update` behind `package_update: true`) and before
+  # the runcmd script executes. Written in the init stage instead, that first `apt-get update`
+  # would meet the source with no keyring behind its signed-by, apt would refuse the repository
+  # (NO_PUBKEY, exit 100), and cloud-init would end every first boot in `status: error` — on a
+  # sealed host, indistinguishable from a real failure.
+  - path: /etc/apt/sources.list.d/cloudflared.list
+    permissions: '0644'
+    defer: true
+    content: |
+      deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared noble main
+
+  # Unattended upgrades: Ubuntu's security origins plus Cloudflare's repository (so cloudflared
+  # itself is kept current), reboot when a kernel or libc update asks for it, at 04:30 UTC — the
+  # Worker falls back to PostgREST for the minute the tunnel is down (transient → circuit, runbook).
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    permissions: '0644'
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+      APT::Periodic::AutocleanInterval "7";
+  - path: /etc/apt/apt.conf.d/52himmih-unattended-upgrades
+    permissions: '0644'
+    content: |
+      Unattended-Upgrade::Origins-Pattern {
+        "origin=Ubuntu,archive=${distro_codename}-security";
+        "origin=UbuntuESMApps,archive=${distro_codename}-apps-security";
+        "origin=UbuntuESM,archive=${distro_codename}-infra-security";
+        "site=pkg.cloudflare.com";
+      };
+      Unattended-Upgrade::Remove-Unused-Dependencies "true";
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "04:30";
+
+  # sshd: keys only, never root. Ubuntu 24.04 includes /etc/ssh/sshd_config.d/*.conf.
+  - path: /etc/ssh/sshd_config.d/60-himmih.conf
+    permissions: '0644'
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+
+  # cloudflared must come back whatever happens (a crash, an OOM kill, a failed upgrade), 5 s apart.
+  # `cloudflared service install` writes /etc/systemd/system/cloudflared.service; this drop-in
+  # overrides its Restart= without touching that file.
+  - path: /etc/systemd/system/cloudflared.service.d/override.conf
+    permissions: '0644'
+    content: |
+      [Service]
+      Restart=always
+      RestartSec=5
+
+runcmd:
+  # Firewall first: nothing inbound, everything outbound (the tunnel, apt, DNS).
+  - ufw default deny incoming
+  - ufw default allow outgoing
+  # __SSH_FROM__ — render-cloud-init --ssh-from <ip> replaces this line with `ufw allow proto tcp from <ip>/32 to any port 22`; without it there is no inbound rule.
+  - ufw --force enable
+  - systemctl restart ssh
+  # cloudflared, exactly as Cloudflare's package page says (keyring, then the source written above).
+  # The lock timeout: Ubuntu's apt-daily timer may hold the dpkg lock on first boot; without it
+  # apt gives up at once and cloudflared is never installed.
+  - curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg -o /usr/share/keyrings/cloudflare-main.gpg
+  - apt-get -o DPkg::Lock::Timeout=300 update
+  - apt-get -o DPkg::Lock::Timeout=300 install -y cloudflared
+  # The token identifies THIS tunnel (account id + tunnel id + tunnel secret, base64). It is the one
+  # secret on the host and lives in the unit file `service install` writes.
+  - cloudflared service install __TUNNEL_TOKEN__
+  - systemctl daemon-reload
+  - systemctl enable cloudflared
+  - systemctl restart cloudflared
+  - systemctl --no-pager --lines=0 status cloudflared
+
+final_message: "edge-db tunnel host ready after $UPTIME s — the tunnel should report healthy within a minute (node scripts/edge-db-setup.mjs verify)"

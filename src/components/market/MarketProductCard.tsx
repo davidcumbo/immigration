@@ -3,15 +3,14 @@ import { Link } from 'react-router-dom';
 import { Loader2, ShoppingCart } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import type { MarketItem } from '../../lib/marketDirectory';
-import { MarketPrice, MarketRating, MarketTags, useMarketText } from './MarketListingFacts';
+import { MarketPrice } from './MarketListingFacts';
 import './market.css';
 
 /**
- * One cell of the market grid, compact as Amazon's and eBay's product tiles (owner's rule,
- * 2026-10-08): the picture, two lines of title, the rating and sales, the price, one line on
- * delivery — and nothing else. The whole tile opens the listing, where the buy box is. The cart
- * control on the picture is the platform's save: a saved product goes to the "Carrinho"
- * collection in Guardados, and the symbol fills when it is there.
+ * One card of the market grid, in eBay's format (owner's rule, 2026-10-08): the picture in a rounded
+ * square box with the cart control on its corner, then only the title and the price. The whole card
+ * opens the listing, where everything else is. The cart control is the platform's save: a saved
+ * product goes to the "Carrinho" collection in Guardados, and the symbol fills when it is there.
  */
 export function MarketProductCard({
   item,
@@ -31,7 +30,6 @@ export function MarketProductCard({
   onToggleSave: (item: MarketItem, source: HTMLElement | null) => void;
 }) {
   const { t } = useLanguage();
-  const text = useMarketText();
   const href = `/market/${item.id}`;
   const media = useRef<HTMLAnchorElement>(null);
 
@@ -39,7 +37,6 @@ export function MarketProductCard({
     <article className="market-cell">
       <Link ref={media} to={href} className="market-cell-media" aria-label={item.name}>
         <img src={item.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
-        <MarketTags item={item} />
       </Link>
       {canSave && !isOwn && (
         <button
@@ -56,9 +53,7 @@ export function MarketProductCard({
       )}
       <Link to={href} className="market-cell-body">
         <span className="market-cell-title">{item.name}</span>
-        <MarketRating item={item} />
-        <MarketPrice item={item} />
-        <span className="market-cell-meta">{isOwn ? t('yourItem') : text.deliverySummary(item)}</span>
+        <MarketPrice item={item} coins={false} />
       </Link>
     </article>
   );

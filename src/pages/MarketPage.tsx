@@ -29,6 +29,7 @@ import { CART_COLLECTION_ROUTE, toSavedCollectionError } from '../lib/savedColle
 import { useSavedMarketItemIds, useToggleMarketSaved } from '../hooks/useSavedCollections';
 import { CoinAmount } from '../components/CoinAmount';
 import { MarketProductCard } from '../components/market/MarketProductCard';
+import { MarketCategoryStrip } from '../components/market/MarketCategoryStrip';
 import { MARKET_CART_CONTROL_ID, flyToCart } from '../components/market/flyToCart';
 import { MarketDeliveryRows, MarketDetailRows, MarketPrice, MarketRating, MarketTags, useMarketText } from '../components/market/MarketListingFacts';
 import '../components/market/market.css';
@@ -623,46 +624,23 @@ export function MarketPage() {
             </select>
           </PageFilterBar>
 
-          {/* Shop by category: one sliding row of chips, as Amazon's department strip. */}
-          <div className="market-categories" role="toolbar" aria-label={t('marketCategories')}>
-            <button
-              type="button"
-              className={cn('ui-chip', filters.subcategory === 'all' && 'ui-chip--on')}
-              aria-pressed={filters.subcategory === 'all'}
-              onClick={() => setFilter('subcategory', 'all')}
-            >
-              {t('allProducts')}
-            </button>
-            {MARKET_CATEGORIES.map((category) => (
-              <button
-                key={category.id}
-                type="button"
-                className={cn('ui-chip', filters.subcategory === category.id && 'ui-chip--on')}
-                aria-pressed={filters.subcategory === category.id}
-                onClick={() => setFilter('subcategory', filters.subcategory === category.id ? 'all' : category.id)}
-              >
-                {stripLeadingEmoji(t(category.labelKey))}
-              </button>
-            ))}
-          </div>
+          {/* Shop by category: the Apple Store's strip — a picture and a name per category. */}
+          <MarketCategoryStrip value={filters.subcategory} onChange={(subcategory) => setFilter('subcategory', subcategory)} />
 
           <UiSectionLabel>{sectionLabel}</UiSectionLabel>
           {directory.isLoading ? (
-            <section className="ui-card" aria-busy="true" aria-label={t('searchingRealAds')}>
-              <div className="market-grid">
-                {Array.from({ length: 8 }, (_, index) => (
-                  <div key={index} className="market-cell" aria-hidden="true">
-                    <Skeleton className="aspect-square w-full rounded-none" />
-                    <div className="market-cell-body">
-                      <Skeleton className="h-3 w-5/6" />
-                      <Skeleton className="h-3 w-1/2" />
-                      <Skeleton className="h-4 w-2/5" />
-                      <Skeleton className="h-3 w-2/3" />
-                    </div>
+            <div className="market-grid" aria-busy="true" aria-label={t('searchingRealAds')}>
+              {Array.from({ length: 8 }, (_, index) => (
+                <div key={index} className="market-cell" aria-hidden="true">
+                  <Skeleton className="aspect-square w-full rounded-2xl" />
+                  <div className="market-cell-body">
+                    <Skeleton className="h-3.5 w-5/6" />
+                    <Skeleton className="h-3.5 w-1/2" />
+                    <Skeleton className="h-5 w-2/5" />
                   </div>
-                ))}
-              </div>
-            </section>
+                </div>
+              ))}
+            </div>
           ) : items.length === 0 && !directory.isError ? (
             <UiEmptyState
               icon={<ShoppingBag size={26} />}
@@ -675,21 +653,19 @@ export function MarketPage() {
               }
             />
           ) : (
-            <section className={cn('ui-card transition-opacity', directory.isUpdating && 'opacity-60')} aria-busy={directory.isUpdating}>
-              <div className="market-grid">
-                {items.map((item) => (
-                  <MarketProductCard
-                    key={item.id}
-                    item={item}
-                    isOwn={item.isMine}
-                    saved={saving.savedIds.has(item.id)}
-                    canSave={saving.canSave}
-                    saving={saving.pendingId === item.id}
-                    onToggleSave={(target, source) => void saving.toggleSaved(target, source)}
-                  />
-                ))}
-              </div>
-            </section>
+            <div className={cn('market-grid transition-opacity', directory.isUpdating && 'opacity-60')} aria-busy={directory.isUpdating}>
+              {items.map((item) => (
+                <MarketProductCard
+                  key={item.id}
+                  item={item}
+                  isOwn={item.isMine}
+                  saved={saving.savedIds.has(item.id)}
+                  canSave={saving.canSave}
+                  saving={saving.pendingId === item.id}
+                  onToggleSave={(target, source) => void saving.toggleSaved(target, source)}
+                />
+              ))}
+            </div>
           )}
           <DirectoryFooter {...directory} />
         </>

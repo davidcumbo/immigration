@@ -352,6 +352,13 @@ describe('key policy', () => {
       expect(key).not.toContain(forbidden);
     }
   });
+
+  it('names the edge database transport’s two switches, global and operator-writable', () => {
+    // The kill key is what the runbook tells an operator to `wrangler kv key put`; it must stay exactly this.
+    expect(cacheKeys.edgeDbKill()).toBe(`${CACHE_NAMESPACE_PREFIX}edge-db:kill`);
+    expect(cacheKeys.edgeDbHealth()).toBe(`${CACHE_NAMESPACE_PREFIX}edge-db:health`);
+    expect(cacheKeys.edgeDbHealth()).not.toBe(cacheKeys.engagementHealth());
+  });
 });
 
 describe('TTL policy', () => {

@@ -98,6 +98,22 @@
     { "binding": "CACHE_KV", "id": "b9d5f2e5a954497d983bb394b06c7255" }
   ],
 
+  // Hyperdrive: the Worker's pooled Postgres connection for the service-role batch paths ONLY
+  // (worker/db/hyperdrive.ts is the single module that reads this binding; docs/runbooks/edge-db.md).
+  // The config is created with --caching-disabled: every call is `select public.fn(...)` on a
+  // volatile function, which Hyperdrive's cache cannot recognise as a write. The origin password
+  // lives in the Hyperdrive config on Cloudflare, never in this file, a secret or git.
+  // Local dev: WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgres://… (a PGlite/
+  // disposable DB), or leave unset — every edge path falls back to PostgREST when unbound.
+  //
+  // Config `himmih-edge-db`, created 2026-10-08 with `wrangler hyperdrive create … --caching-disabled
+  // --sslmode verify-ca --origin-connection-limit 8` over the Access-gated tunnel hostname (see the
+  // runbook). The security gate requires this binding — named exactly HYPERDRIVE, with a real id —
+  // whenever EDGE_DB below is not "off"; with "off" it is bound but unused (every path on PostgREST).
+  "hyperdrive": [
+    { "binding": "HYPERDRIVE", "id": "238796b940fa4dcdadd6b5995153e476" }
+  ],
+
   // Durable Objects serialize each counter increment. This is required for limits
   // which protect paid AI and storage resources; KV reads/writes are eventually consistent.
   //
@@ -199,9 +215,12 @@
   //                      shortsEngagement.ts documents the columns)
   //   himmih_api         one data point per /api request: route label, status, latency, colo
   //                      (worker/platform/metrics.ts). Datasets are created on first write.
+  //   himmih_db          one data point per service call to the database — function, transport,
+  //                      outcome, SQLSTATE class, latency, units; no ids (worker/platform/dbMetrics.ts)
   "analytics_engine_datasets": [
     { "binding": "ENGAGEMENT_EVENTS", "dataset": "himmih_engagement" },
-    { "binding": "API_METRICS", "dataset": "himmih_api" }
+    { "binding": "API_METRICS", "dataset": "himmih_api" },
+    { "binding": "DB_METRICS", "dataset": "himmih_db" }
   ],
 
   // Cloudflare's rate-limit binding: per location, settles asynchronously, free of storage
@@ -236,15 +255,17 @@
     // raise it one step at a time (5 → 25 → 50 → 100), watching docs/runbooks/engagement-pipeline.md.
     // A blank or mistyped percent means 0 (off), never everyone. The route also needs the
     // SUPABASE_SERVICE_ROLE_KEY secret (the consumer's credential) to answer anything but 404.
-    "ENGAGEMENT_PIPELINE": "off",
-    "ENGAGEMENT_PIPELINE_PERCENT": "5",
+    // 2026-10-08: "on" for everyone on the owner's instruction ("liga tudo já").
+    "ENGAGEMENT_PIPELINE": "on",
+    "ENGAGEMENT_PIPELINE_PERCENT": "100",
     // Share of /api requests written to the himmih_api dataset (0–1). 1 while traffic is small.
     "API_METRICS_SAMPLE_RATE": "1",
     // The Home aggregator (worker/feed/): "off" (today's requests) | "on" for the share of
     // accounts in HOME_AGGREGATOR_PERCENT. Needs migration 20261007110000 applied first; while
     // its functions are absent the route answers 404 and the Feed keeps today's path anyway.
-    "HOME_AGGREGATOR": "off",
-    "HOME_AGGREGATOR_PERCENT": "5",
+    // 2026-10-08: "on" for everyone on the owner's instruction ("liga tudo já").
+    "HOME_AGGREGATOR": "on",
+    "HOME_AGGREGATOR_PERCENT": "100",
     // The aggregator's Redis structures (the viewer's following list and seen set,
     // worker/cache/redisStructures.ts): "off" | "on". Needs the Upstash secrets
     // (UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN) AND a measured round trip from the
@@ -262,9 +283,12 @@
     // CHAT_HUB_EPOCH is baked into every ticket — bump it to invalidate them all at once; it must
     // equal immigration-realtime's. Needs the secret CHAT_HUB_TICKET_SECRET (same value in both
     // Workers) and migration 20261007200000 applied; without either the ticket route is 404.
-    "CHAT_HUB": "off",
-    "CHAT_HUB_PERCENT": "0",
-    "CHAT_HUB_KINDS": "group",
+    // 2026-10-08: "on" for everyone, group and inbox channels, with the legacy Realtime channel kept
+    // open beside the socket (CHAT_HUB_DUAL "true": both feed the same reducer, so a hub problem
+    // costs nothing but duplicate delivery work) — owner's "liga tudo já". Rollback: "off".
+    "CHAT_HUB": "on",
+    "CHAT_HUB_PERCENT": "100",
+    "CHAT_HUB_KINDS": "group,inbox",
     "CHAT_HUB_STAFF_FIRST": "true",
     "CHAT_HUB_DUAL": "true",
     "CHAT_HUB_EPOCH": "1",
@@ -275,7 +299,29 @@
     // "always" = today (per isolate, per minute), "shared" = one confirmation per token per
     // minute platform-wide (KV), "local" = the ES256 signature alone, except on routes that
     // spend money or storage. Promote one step at a time; "shared" keeps today's semantics.
-    "AUTH_REMOTE_CHECK": "always"
+    // 2026-10-08: "shared" (same semantics as "always", one confirmation per token per minute
+    // platform-wide instead of per isolate) — owner's "liga tudo já".
+    "AUTH_REMOTE_CHECK": "shared",
+    // The edge database transport (worker/db/transport.ts, docs/runbooks/edge-db.md):
+    // "off" (default: every service-role call goes to PostgREST as today) | "shadow" (the
+    // 'pools' refresh runs both transports and compares; writes are never shadowed) | "on"
+    // for the paths in EDGE_DB_PATHS. Paths: "pools" (refreshFeedPools), "maintenance" (fold/
+    // rescore/prune), "fanout" (follower pages), "engagement" (the queue consumer; also gated
+    // by EDGE_DB_PERCENT, share of chunks by message id — a blank or mistyped value means 0).
+    // Needs the hyperdrive binding above (uncommented, real id) before any value but "off".
+    // Rollback without a deploy:
+    //   npx wrangler kv key put --binding CACHE_KV --config wrangler.worker.jsonc --remote himmi:v2:edge-db:kill 1
+    // (`--remote` is required: wrangler 4 writes to the LOCAL dev store without it). The flag
+    // covers "shadow" too. Allow 2–3 minutes for the last isolate to follow — KV propagation, the
+    // key's 60 s edge cache and the per-isolate memo of 60 s — and look for `edge_db_circuit` log
+    // lines with reason "kill" as the confirmation — or set "off" and deploy.
+    // 2026-10-08: "on" for the four paths at 100 % after the shadow stage showed three cron ticks
+    // with shadowMismatches 0 / shadowDrift 0 / no edge failure (owner's "liga tudo já": the stages
+    // ran minutes apart, each verified, instead of days). Every edge failure still falls back to
+    // PostgREST; the kill flag above takes the whole platform back without a deploy.
+    "EDGE_DB": "on",
+    "EDGE_DB_PATHS": "pools,maintenance,fanout,engagement",
+    "EDGE_DB_PERCENT": "100"
   },
 
   "observability": {

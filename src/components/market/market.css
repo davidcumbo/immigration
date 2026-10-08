@@ -23,41 +23,102 @@
   line-height: 1;
 }
 
-/* ── "shop by category": one sliding row of chips ─────────────────────────────────────── */
+/* ── "shop by category": the Apple Store's strip (owner's rule, 2026-10-08) — a picture and a
+   name per category in one row that slides sideways; a round arrow pages it where there is a
+   pointer. The pictures are the platform's own files (public/market-categories/v1: transparent
+   224px WebP, ~10 KB each, cached for a year), loaded lazily beyond the sixth. */
+.market-categories-wrap { position: relative; margin: 0 0 14px; }
 .market-categories {
   display: flex;
-  gap: 8px;
-  margin: 0 0 14px;
-  padding-bottom: 2px;
+  gap: 2px;
+  padding: 2px 0 4px;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
   scrollbar-width: none;
 }
 .market-categories::-webkit-scrollbar { display: none; }
-.market-categories > .ui-chip { flex-shrink: 0; white-space: nowrap; }
+body .market-category {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 96px;
+  padding: 8px 4px 10px;
+  border: 0;
+  border-radius: 14px;
+  color: var(--color-foreground);
+  background: transparent;
+  scroll-snap-align: start;
+  cursor: pointer;
+}
+.market-category-media {
+  display: grid;
+  width: 72px;
+  height: 72px;
+  place-items: center;
+}
+.market-category-media > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: transform 200ms;
+}
+@media (hover: hover) {
+  .market-category:hover .market-category-media > img { transform: scale(1.06); }
+}
+.market-category-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--color-foreground);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+/* The chosen category: the card surface under it and its name in the accent. */
+body .market-category[aria-pressed="true"] { background: var(--color-surface); box-shadow: inset 0 0 0 1px var(--color-border); }
+body .market-category[aria-pressed="true"] .market-category-label { color: #1d9bf0; }
+/* The arrows sit on the row's edges, centred on the pictures (8px padding + half the picture).
+   `.market-categories-wrap >` out-ranks `body .ui-control`, whose display would otherwise keep the
+   arrow on a touch screen, where a finger slides the row. */
+.market-categories-wrap > .market-categories-arrow { position: absolute; top: 25px; z-index: 1; }
+.market-categories-wrap > .market-categories-arrow--prev { left: 0; }
+.market-categories-wrap > .market-categories-arrow--next { right: 0; }
+@media (hover: none) { .market-categories-wrap > .market-categories-arrow { display: none; } }
+@media (min-width: 640px) {
+  body .market-category { width: 128px; gap: 10px; }
+  .market-category-media { width: 100px; height: 100px; }
+  .market-category-label { font-size: 14px; }
+  .market-categories-wrap > .market-categories-arrow { top: 39px; }
+}
 
-/* ── the grid: Amazon's and eBay's product field — small tiles, two across on a phone, five
-   on a wide screen. Each cell draws its top and left hairline and the grid is pulled 1px up and
-   left under the card's own border, so neighbours share one line, the card is the only frame
-   (never a card inside a card), and an empty slot in the last row paints nothing. */
+/* ── the grid: eBay's product field (owner's rule, 2026-10-08) — cards without a frame, two
+   across on a phone, three on a tablet, four on a desktop. Each card is a rounded square picture
+   box with the cart control on its corner, then the title and the price, nothing else. */
 .market-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0;
-  margin: -1px 0 0 -1px;
+  gap: 20px 12px;
+  margin: 0 0 14px;
 }
-@media (min-width: 640px) { .market-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (min-width: 900px) { .market-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (min-width: 1120px) { .market-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (min-width: 640px) { .market-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 16px; } }
+@media (min-width: 900px) { .market-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 20px; } }
 
 .market-cell {
   position: relative;
   display: flex;
   flex-direction: column;
+  gap: 10px;
   min-width: 0;
-  border-top: 1px solid var(--color-border);
-  border-left: 1px solid var(--color-border);
-  background: var(--color-surface);
 }
+/* The picture box: a rounded square on the recessed surface. The product shows whole (contain),
+   as eBay draws it, whatever shape the photo has. */
 body .market-cell-media {
   position: relative;
   display: block;
@@ -66,7 +127,7 @@ body .market-cell-media {
   overflow: hidden;
   padding: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: 16px;
   background: var(--color-surface-2);
   cursor: pointer;
 }
@@ -79,6 +140,7 @@ body .market-cell-media {
   object-fit: cover;
   transition: transform 300ms;
 }
+.market-cell-media > img { object-fit: contain; }
 @media (hover: hover) {
   .market-cell-media:hover > img { transform: scale(1.03); }
 }
@@ -104,18 +166,18 @@ body .market-cell-media {
   font-weight: 600;
   white-space: nowrap;
 }
-/* The save control sits on the picture's corner, as Amazon's heart does. */
-.market-cell-save { position: absolute; top: 6px; right: 6px; z-index: 1; }
+/* The cart control sits on the picture's corner, as eBay's heart does. */
+.market-cell-save { position: absolute; top: 10px; right: 10px; z-index: 1; }
 body .market-cell-save[aria-pressed="true"] { color: #1d9bf0; }
 
-/* The words under the picture, as one link: compact, the price the loudest line. */
+/* The words under the picture, as one link: the title, then the price. */
 body .market-cell-body {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 3px;
+  gap: 6px;
   min-width: 0;
-  padding: 8px 10px 10px;
+  padding: 0 2px;
   color: inherit;
   text-decoration: none;
 }
@@ -125,9 +187,9 @@ body .market-cell-body {
   -webkit-line-clamp: 2;
   overflow: hidden;
   color: var(--color-foreground);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.3;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 .market-rating {
@@ -153,9 +215,9 @@ body .market-cell-body {
   color: var(--color-foreground);
   line-height: 1;
 }
-.market-price-symbol { font-size: 12px; font-weight: 600; }
+.market-price-symbol { font-size: 14px; font-weight: 700; }
 .market-price-amount {
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
