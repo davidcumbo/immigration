@@ -34,23 +34,27 @@
 .market-categories::-webkit-scrollbar { display: none; }
 .market-categories > .ui-chip { flex-shrink: 0; white-space: nowrap; }
 
-/* ── the grid: Amazon's product field, two across on a phone, four on a wide screen ─────
-   1px gaps over the border colour: the cells are separated by hairlines and the card is the
-   only frame — never a card inside a card. */
+/* ── the grid: Amazon's and eBay's product field — small tiles, two across on a phone, five
+   on a wide screen. Each cell draws its top and left hairline and the grid is pulled 1px up and
+   left under the card's own border, so neighbours share one line, the card is the only frame
+   (never a card inside a card), and an empty slot in the last row paints nothing. */
 .market-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  background: var(--color-border);
+  gap: 0;
+  margin: -1px 0 0 -1px;
 }
 @media (min-width: 640px) { .market-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (min-width: 1024px) { .market-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .market-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1120px) { .market-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 
 .market-cell {
   position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
+  border-top: 1px solid var(--color-border);
+  border-left: 1px solid var(--color-border);
   background: var(--color-surface);
 }
 body .market-cell-media {
@@ -103,29 +107,27 @@ body .market-cell-media {
 .market-cell-save { position: absolute; top: 6px; right: 6px; z-index: 1; }
 body .market-cell-save[aria-pressed="true"] { color: #1d9bf0; }
 
-.market-cell-body {
+/* The words under the picture, as one link: compact, the price the loudest line. */
+body .market-cell-body {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
-  padding: 10px 12px 12px;
+  padding: 8px 10px 10px;
+  color: inherit;
+  text-decoration: none;
 }
-body .market-cell-title {
+.market-cell-title {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  padding: 0;
-  border: 0;
   color: var(--color-foreground);
-  background: none;
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.3;
-  text-align: left;
   overflow-wrap: anywhere;
-  cursor: pointer;
 }
 .market-rating {
   display: flex;
@@ -150,9 +152,9 @@ body .market-cell-title {
   color: var(--color-foreground);
   line-height: 1;
 }
-.market-price-symbol { font-size: 13px; font-weight: 600; }
+.market-price-symbol { font-size: 12px; font-weight: 600; }
 .market-price-amount {
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -175,15 +177,6 @@ body .market-cell-title {
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-.market-cell-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 8px;
-}
-.market-cell-actions > .ui-pill,
-.market-cell-actions > .ui-chip { flex: 1 1 0; min-width: 0; justify-content: center; }
-
 /* ── the listing page: the picture beside the buy box from a tablet up ─────────────────── */
 .market-detail { display: grid; gap: 0; }
 @media (min-width: 1024px) {

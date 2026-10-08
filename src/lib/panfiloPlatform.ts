@@ -96,7 +96,7 @@ export const PLATFORM_SECTIONS: readonly PlatformSection[] = Object.freeze([
   { path: '/blog', name: 'Centro de Notícias', what: 'artigos e notícias sobre imigração e viagens' },
   { path: '/countries', name: 'Destinos', what: 'guias por país: custo de vida, clima, vistos' },
   { path: '/process', name: 'Processo de Emigração', what: 'o plano do processo do utilizador, passo a passo' },
-  { path: '/market', name: 'Mercado de Emigrantes', what: 'comprar e vender entre emigrantes' },
+  { path: '/market', name: 'HIMMIH BUY', what: 'comprar e vender entre emigrantes' },
 ]) as readonly PlatformSection[];
 
 const SECTION_PATHS: ReadonlySet<string> = new Set(PLATFORM_SECTIONS.map((section) => section.path));
