@@ -209,7 +209,9 @@ export function MarketSellForm({ onPublished, onCancel }: { onPublished: () => v
       addToast(t('toastFillRequiredFields'), 'error');
       return;
     }
-    if (!Number.isFinite(priceInCoins) || priceInCoins <= 0) {
+    // The table accepts 0.10 to 99,999,999.99 coins: a weak currency's small price is refused
+    // here, with the form's own words, instead of by the database after the upload.
+    if (!Number.isFinite(priceInCoins) || priceInCoins < 0.1 || priceInCoins > 99_999_999.99) {
       addToast(t('toastEnterValidPrice'), 'error');
       return;
     }

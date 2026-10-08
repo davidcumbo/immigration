@@ -61,7 +61,10 @@ as $$
   end;
 $$;
 
-revoke all on function public.market_shipping_options_valid(jsonb) from public, anon, authenticated;
+-- A CHECK constraint runs with the privileges of whoever writes the row, so the API role that
+-- inserts and updates listings must be able to run the validator (it is pure and immutable).
+revoke all on function public.market_shipping_options_valid(jsonb) from public, anon;
+grant execute on function public.market_shipping_options_valid(jsonb) to authenticated;
 
 alter table public.market_items
   add column if not exists condition text not null default 'new',
@@ -73,6 +76,16 @@ alter table public.market_items
   add column if not exists pickup_available boolean not null default false,
   add column if not exists local_contact boolean not null default false,
   add column if not exists shipping_options jsonb not null default '[]'::jsonb;
+
+-- Re-runnable: each constraint is dropped first, as the saved_items block below does.
+alter table public.market_items
+  drop constraint if exists market_items_condition_check,
+  drop constraint if exists market_items_brand_check,
+  drop constraint if exists market_items_imported_from_check,
+  drop constraint if exists market_items_location_country_check,
+  drop constraint if exists market_items_location_city_check,
+  drop constraint if exists market_items_shipping_options_check,
+  drop constraint if exists market_items_digital_delivery_check;
 
 alter table public.market_items
   add constraint market_items_condition_check
@@ -135,6 +148,7 @@ alter table public.saved_items
 alter table public.saved_collections
   add column if not exists kind text not null default 'custom';
 
+alter table public.saved_collections drop constraint if exists saved_collections_kind_check;
 alter table public.saved_collections
   add constraint saved_collections_kind_check check (kind in ('custom', 'cart'));
 
@@ -192,8 +206,9 @@ grant execute on function public.list_saved_collections() to authenticated;
 --
 -- `p_cart_name` is what the caller's language calls the cart ("Carrinho", "Cart", …); it is
 -- used only when the cart does not exist yet. A name the person already gave a collection of
--- their own gets " 2" so the cart can still be created; the cap raises SAVED_COLLECTIONS_LIMIT,
--- which is caught: the product is saved either way, and the answer says whether a cart holds it.
+-- their own gets the first free " N" so the cart can still be created; the cap raises
+-- SAVED_COLLECTIONS_LIMIT, which is caught: the product is saved either way, and the answer says
+-- whether a cart holds it (`collection_id` is null only at the cap).
 create or replace function public.save_market_item(p_item_id uuid, p_cart_name text)
 returns jsonb
 language plpgsql
@@ -205,6 +220,7 @@ declare
   v_saved uuid;
   v_cart uuid;
   v_name text := btrim(regexp_replace(coalesce(p_cart_name, ''), '\s+', ' ', 'g'));
+  v_candidate text;
 begin
   if v_user is null then
     raise exception 'SAVED_COLLECTION_FORBIDDEN' using errcode = '42501';
@@ -232,22 +248,30 @@ begin
    where c.user_id = v_user and c.kind = 'cart';
 
   if v_cart is null then
-    if exists (
-      select 1 from public.saved_collections c
-       where c.user_id = v_user and lower(c.name) = lower(v_name)
-    ) then
-      v_name := left(v_name, 38) || ' 2';
-    end if;
+    -- The caller's word, or the first free "<word> N": a person holds at most 20 collections,
+    -- so one of these 21 candidates is always free (37 + 1 + 2 characters stays within 40).
+    v_candidate := v_name;
+    for i in 2 .. 21 loop
+      exit when not exists (
+        select 1 from public.saved_collections c
+         where c.user_id = v_user and lower(c.name) = lower(v_candidate)
+      );
+      v_candidate := left(v_name, 37) || ' ' || i;
+    end loop;
     begin
       insert into public.saved_collections (user_id, name, kind)
-      values (v_user, v_name, 'cart')
+      values (v_user, v_candidate, 'cart')
       returning id into v_cart;
     exception
       when unique_violation then
-        -- Another request of the same person created the cart first: use theirs.
+        -- Another request of the same person created the cart first: use theirs. Anything
+        -- else is a real collision and is reported, never swallowed.
         select c.id into v_cart
           from public.saved_collections c
          where c.user_id = v_user and c.kind = 'cart';
+        if v_cart is null then
+          raise;
+        end if;
       when sqlstate 'P0001' then
         -- The 20-collection cap: the product stays saved, the cart is not created.
         v_cart := null;

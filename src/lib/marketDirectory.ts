@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { safeHref } from './safeUrl';
 import {
   DEFAULT_MARKET_FILTERS,
   isCountryCode,
@@ -84,6 +85,11 @@ interface MarketRow {
   seller: { id: string; full_name: string | null; username: string | null; avatar_url: string | null } | null;
 }
 
+/** A stored picture URL reaches an <img> only through the platform's URL check (AGENTS.md). */
+export function safeListingImage(value: unknown, fallbackImage: string): string {
+  return (typeof value === 'string' && safeHref(value, { allowRelative: true })) || fallbackImage;
+}
+
 export function toMarketItem(row: MarketRow, fallbackImage: string): MarketItem {
   const meta = parseListingMeta(row.description, row.category);
   return {
@@ -94,7 +100,7 @@ export function toMarketItem(row: MarketRow, fallbackImage: string): MarketItem 
     displayCategory: meta.displayCategory,
     currency: meta.currency,
     description: meta.description,
-    image: row.image || fallbackImage,
+    image: safeListingImage(row.image, fallbackImage),
     seller: {
       id: row.seller_id,
       name: row.seller?.full_name || row.seller?.username || 'Emigrante',
@@ -242,7 +248,7 @@ export async function fetchMyPurchases(buyerId: string, fallbackImage: string): 
     price: Number(d.price_paid),
     createdAt: d.created_at,
     sellerName: d.seller?.full_name || d.seller?.username || '',
-    image: d.item?.image || fallbackImage,
+    image: safeListingImage(d.item?.image, fallbackImage),
     isDigital: Boolean(d.is_digital),
   }));
 }

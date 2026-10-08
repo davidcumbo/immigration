@@ -146,6 +146,8 @@ const fr: Record<string, string> = {
   "savedFilterProducts": "Produits",
   "savedTypeProduct": "Produit",
   "savedCartName": "Panier",
+  "listingNotFound": "Annonce introuvable",
+  "listingNotFoundDesc": "Cette annonce n'est plus disponible.",
   // Marché des émigrants — le marché façon Amazon, son panier et le formulaire d'annonce.
   "marketCartOpen": "Voir le panier",
   "marketCartEmptyTitle": "Votre panier est vide",

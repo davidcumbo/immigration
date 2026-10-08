@@ -110,9 +110,9 @@ describe('presentSavedItem', () => {
     const view = presentSavedItem(row({
       item_type: 'market_item',
       market_item_id: STAY,
-      market_item: { id: STAY, name: 'Ténis', price: '125', category: 'apparel', description: 'Novos.\n\n[cat:tenis_sapatilhas][cur:EUR]', image: 'https://immitrip.com/t.jpg', is_digital: false },
+      market_item: { id: STAY, name: 'Ténis', price: '125', image: 'https://immitrip.com/t.jpg', is_digital: false },
     }));
-    expect(view).toMatchObject({ type: 'market_item', available: true, title: 'Ténis', context: '€ 12.50', image: 'https://immitrip.com/t.jpg', destination: `/market/${STAY}` });
+    expect(view).toMatchObject({ type: 'market_item', available: true, title: 'Ténis', context: 'PpC 125.0', image: 'https://immitrip.com/t.jpg', destination: `/market/${STAY}` });
     // A listing RLS no longer returns (sold, withdrawn) reads as unavailable.
     expect(presentSavedItem(row({ item_type: 'market_item', market_item_id: STAY, market_item: null })).available).toBe(false);
   });
@@ -126,9 +126,9 @@ describe('SAVED_ITEM_SELECT', () => {
     expect(SAVED_ITEM_SELECT).toContain('profiles!posts_author_id_fkey');
   });
 
-  it('reads the product embed, with the columns the tile needs and nothing of the seller', () => {
+  it('reads the product embed, with the columns the tile needs and neither the seller nor the description', () => {
     expect(SAVED_ITEM_SELECT).toContain('market_item_id,');
     expect(SAVED_ITEM_SELECT).toMatch(/market_item:market_items\([^)]*\bimage\b[^)]*\)/);
-    expect(SAVED_ITEM_SELECT).not.toMatch(/market_items\([^)]*seller/);
+    expect(SAVED_ITEM_SELECT).not.toMatch(/market_items\([^)]*(seller|description)/);
   });
 });

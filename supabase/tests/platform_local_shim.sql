@@ -70,7 +70,10 @@ create table public.community_rate_limits (
 alter table public.community_rate_limits enable row level security;
 revoke all on public.community_rate_limits from anon, authenticated;
 
-create function public.has_pending_compliance() returns boolean language sql stable as $$ select false $$;
+-- A suite flips the compliance lock with `set local test.pending_compliance = 'true'`.
+create function public.has_pending_compliance() returns boolean language sql stable as $$
+  select coalesce(nullif(current_setting('test.pending_compliance', true), '')::boolean, false)
+$$;
 create function public.worker_has_permission(p_permission text) returns boolean language sql stable as $$ select false $$;
 
 create table public.bookings (

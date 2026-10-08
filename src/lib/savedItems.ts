@@ -1,4 +1,4 @@
-import { formatListingPrice, parseListingMeta } from './marketListing';
+import { COIN_SYMBOL } from './panfiloCoins';
 import { safeHref } from './safeUrl';
 import { normalizeUserText } from './textSecurity';
 import { getYouTubeId } from './utils';
@@ -81,7 +81,7 @@ export const SAVED_ITEM_SELECT = `
     sender:profiles!messages_sender_id_fkey(full_name)),
   direct_message:direct_messages(id, content, sender_id, receiver_id,
     sender:profiles!direct_messages_sender_id_fkey(full_name)),
-  market_item:market_items(id, name, price, category, description, image, is_digital)
+  market_item:market_items(id, name, price, image, is_digital)
 `;
 
 /** The shape SAVED_ITEM_SELECT returns. Loose on purpose: embeds can be null or missing. */
@@ -287,17 +287,18 @@ export function presentSavedItem(row: SavedItemRow, viewerId?: string | null): S
     }
     case 'market_item': {
       // A market product (the "Carrinho" collection). RLS returns an active listing only, so a
-      // sold or withdrawn one reads as unavailable. The price is shown in the listing's own
-      // currency, which lives in the description suffix with the sub-category.
+      // sold or withdrawn one reads as unavailable. The tile shows the price in coins — what a
+      // purchase debits — so the embed needs no description (the listing's currency lives in its
+      // suffix) and this chunk, loaded by every signed-in session, carries no market vocabulary.
       const item = row.market_item;
       const price = Number(item?.price);
-      const meta = item ? parseListingMeta(typeof item.description === 'string' ? item.description : '', String(item.category ?? '')) : null;
+      const coins = item && Number.isFinite(price) ? `${COIN_SYMBOL} ${price.toFixed(1)}` : '';
       return {
         ...base,
         available: !!item,
         title: first(item?.name),
-        text: item && Number.isFinite(price) ? formatListingPrice(price, meta?.currency) : '',
-        context: item && Number.isFinite(price) ? formatListingPrice(price, meta?.currency) : '',
+        text: coins,
+        context: coins,
         image: safeImage(item?.image),
         destination: targetId ? `/market/${targetId}` : null,
       };

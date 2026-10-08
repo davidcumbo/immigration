@@ -125,6 +125,17 @@ describe('the migration', () => {
     expect(MIGRATION).toContain("when sqlstate 'P0001' then");
   });
 
+  it('lets the API role run the CHECK validator (a CHECK runs with the writer\'s privileges), never anon', () => {
+    expect(MIGRATION).toContain('revoke all on function public.market_shipping_options_valid(jsonb) from public, anon;');
+    expect(MIGRATION).toContain('grant execute on function public.market_shipping_options_valid(jsonb) to authenticated;');
+  });
+
+  it('can be run twice: every constraint it adds is dropped first', () => {
+    for (const name of ['market_items_condition_check', 'market_items_shipping_options_check', 'market_items_digital_delivery_check', 'saved_collections_kind_check', 'single_item_check']) {
+      expect(MIGRATION, name).toContain(`drop constraint if exists ${name}`);
+    }
+  });
+
   it('never touches the purchase RPC: shipping is information, the coins debited stay the price', () => {
     expect(MIGRATION).not.toContain('process_market_purchase');
   });

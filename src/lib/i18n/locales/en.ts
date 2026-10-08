@@ -146,6 +146,8 @@ const en: Record<string, string> = {
   "savedFilterProducts": "Products",
   "savedTypeProduct": "Product",
   "savedCartName": "Cart",
+  "listingNotFound": "Listing not found",
+  "listingNotFoundDesc": "This listing is no longer available.",
   // Migrant Market — the Amazon-shaped market, its cart and the listing form.
   "marketCartOpen": "View cart",
   "marketCartEmptyTitle": "Your cart is empty",

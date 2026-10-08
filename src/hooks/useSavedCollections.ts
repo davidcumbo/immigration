@@ -241,7 +241,7 @@ export function useUnsaveItems() {
   });
 }
 
-/** Which market products the viewer saved — the bookmark state of a whole grid in one read. */
+/** Which market products are in the viewer's cart — the bookmark state of a whole grid in one read. */
 export function useSavedMarketItemIds() {
   const viewerId = useViewerId();
   const query = useQuery({
@@ -272,9 +272,10 @@ export function useToggleMarketSaved() {
       return { saved: true, collectionId: result.collectionId };
     },
     onSuccess: (result, { itemId }) => {
+      // The ids are what the cart holds: a save at the 20-collection cap (no cart) adds nothing.
       queryClient.setQueryData<string[]>(queryKeys.savedItems.marketIds(viewerId), (current) => {
         const rest = (current ?? []).filter((id) => id !== itemId);
-        return result.saved ? [itemId, ...rest] : rest;
+        return result.saved && result.collectionId ? [itemId, ...rest] : rest;
       });
       if (result.saved) promptSaveToCollection({ type: 'market_item', targetId: itemId });
       else dismissSavePrompt({ type: 'market_item', targetId: itemId });

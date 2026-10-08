@@ -185,7 +185,9 @@ export function MarketPage() {
     queryFn: () => fetchMarketWallet(myId!),
     enabled: Boolean(myId) && Boolean(checkoutItem),
   });
-  const walletBalance = wallet.data?.balance ?? null;
+  // null = not known (still loading, or the read failed): a purchase is never confirmed on an
+  // unknown balance. A person whose wallet row does not exist yet has nothing to spend.
+  const walletBalance = wallet.data ? wallet.data.balance : wallet.isSuccess ? 0 : null;
 
   const openCheckout = (item: MarketItem) => {
     if (!session) {
@@ -219,7 +221,11 @@ export function MarketPage() {
       addToast(t('toastFillShippingAddress'), 'error');
       return;
     }
-    if (walletBalance !== null && walletBalance < checkoutItem.price) {
+    if (walletBalance === null) {
+      addToast(t('toastErrConnection'), 'error');
+      return;
+    }
+    if (walletBalance < checkoutItem.price) {
       addToast(t('toastInsufficientCoins'), 'error');
       return;
     }
@@ -386,6 +392,12 @@ export function MarketPage() {
                   {t('toastInsufficientCoins')}
                 </p>
               )}
+              {wallet.isError && (
+                <p className="market-error" role="alert">
+                  <CircleAlert size={14} aria-hidden="true" />
+                  {t('toastErrConnection')}
+                </p>
+              )}
             </div>
 
             <div className="flex justify-end gap-2 border-t border-border p-4">
@@ -393,7 +405,7 @@ export function MarketPage() {
               <button
                 type="button"
                 onClick={() => void processPurchase()}
-                disabled={processing || wallet.isLoading || (walletBalance !== null && walletBalance < checkoutItem.price)}
+                disabled={processing || walletBalance === null || walletBalance < checkoutItem.price}
                 className="ui-pill ui-pill--primary ui-pill--keep-label"
               >
                 {processing && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}

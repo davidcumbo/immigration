@@ -170,17 +170,26 @@ export async function fetchSavedCollections(): Promise<SavedCollection[]> {
   }));
 }
 
-/** The market products the viewer saved, by product id — one bounded read for a whole grid. */
+/** The market products in the viewer's cart, by product id — one bounded read for a whole grid. */
 export async function fetchSavedMarketItemIds(viewerId: string): Promise<string[]> {
   const { data, error } = await supabase
     .from('saved_items')
-    .select('market_item_id')
+    .select('market_item_id, saved_collection_items(collection:saved_collections(kind))')
     .eq('user_id', viewerId)
     .eq('item_type', 'market_item')
     .order('created_at', { ascending: false })
     .limit(500);
   if (error) throw error;
-  return (data ?? []).map((row) => row.market_item_id).filter((id): id is string => typeof id === 'string');
+  // What the cart holds, not every saved product: a product taken out of the cart (but kept
+  // saved) or saved at the 20-collection cap is not "no carrinho", and the badge says so.
+  const rows = (data ?? []) as unknown as Array<{
+    market_item_id: string | null;
+    saved_collection_items?: Array<{ collection?: { kind?: string | null } | null }> | null;
+  }>;
+  return rows
+    .filter((row) => typeof row.market_item_id === 'string'
+      && (row.saved_collection_items ?? []).some((membership) => membership.collection?.kind === 'cart'))
+    .map((row) => row.market_item_id as string);
 }
 
 export async function fetchSavedSummary(viewerId: string): Promise<SavedSummary> {

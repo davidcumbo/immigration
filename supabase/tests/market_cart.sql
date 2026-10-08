@@ -100,12 +100,15 @@ begin
 end;
 $$;
 
--- The validator is not part of the API surface.
+-- The validator runs inside a CHECK, i.e. with the writer's privileges: the API role must be able
+-- to run it (anon has no business with it); the RPC is for signed-in people only.
 do $$
 begin
-  if has_function_privilege('anon', 'public.market_shipping_options_valid(jsonb)', 'execute')
-     or has_function_privilege('authenticated', 'public.market_shipping_options_valid(jsonb)', 'execute') then
-    raise exception 'market_shipping_options_valid must not be executable by API roles';
+  if has_function_privilege('anon', 'public.market_shipping_options_valid(jsonb)', 'execute') then
+    raise exception 'market_shipping_options_valid must not be executable by anon';
+  end if;
+  if not has_function_privilege('authenticated', 'public.market_shipping_options_valid(jsonb)', 'execute') then
+    raise exception 'authenticated must be able to run the validator, or no listing can be written';
   end if;
   if has_function_privilege('anon', 'public.save_market_item(uuid, text)', 'execute') then
     raise exception 'anon must not run save_market_item';
@@ -118,6 +121,42 @@ begin
   end if;
 end;
 $$;
+
+-- ── 1b. the seller writes through the API role: the CHECK runs with their privileges ─────
+set local role authenticated;
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+do $$
+declare
+  v_old uuid;
+  v_new uuid;
+begin
+  -- The sell form deployed before this migration (its column set) still inserts.
+  insert into public.market_items (name, price, category, description, image, seller_id, is_digital, status)
+  values ('Guia antigo', 12.5, 'guides', E'Guia em PDF.\n\n[cat:livros_ebooks][cur:E]', 'https://immitrip.com/g.jpg',
+          '00000000-0000-0000-0000-0000000000b1', true, 'active')
+  returning id into v_old;
+  -- The new sell form inserts every detail, shipping included.
+  insert into public.market_items (name, price, category, description, image, seller_id, is_digital, status,
+    condition, brand, is_imported, imported_from, location_country, location_city, pickup_available, local_contact, shipping_options)
+  values ('Sapatilhas', 450, 'apparel', E'Novas.\n\n[cat:tenis_sapatilhas][cur:EUR]', 'https://immitrip.com/s.jpg',
+          '00000000-0000-0000-0000-0000000000b1', false, 'active',
+          'new', 'Nike', true, 'PT', 'AO', 'Luanda', true, false, '[{"to":"AO","price":50,"days":10}]'::jsonb)
+  returning id into v_new;
+  -- Their own listing can still be updated.
+  update public.market_items set status = 'inactive' where id = v_new;
+  if (select status from public.market_items where id = v_new) <> 'inactive' then
+    raise exception 'the seller could not update their own listing';
+  end if;
+  -- A bad shipping list is refused as a check violation, not as a missing privilege.
+  begin
+    update public.market_items set shipping_options = '[{"to":"ao","price":1,"days":3}]'::jsonb where id = v_new;
+    raise exception 'a bad shipping list was accepted through the API role';
+  exception when check_violation then null; end;
+  delete from public.market_items where id in (v_old, v_new);
+end;
+$$;
+reset role;
 
 -- ── 2. a product in Guardados ─────────────────────────────────────────────────────────────
 do $$
@@ -153,6 +192,9 @@ declare
   v_cart uuid;
   v_saved uuid;
 begin
+  -- An older custom collection exists, so "the cart is listed first" is a real assertion below.
+  insert into public.saved_collections (name) values ('Viagens');
+
   -- The first product saved creates the cart, named in the caller's language, and holds it.
   r := public.save_market_item('00000000-0000-0000-0000-00000000c001', '  Carrinho  ');
   v_saved := (r ->> 'saved_item_id')::uuid;
@@ -188,8 +230,9 @@ begin
     raise exception 'the cart should hold two products';
   end if;
 
-  -- The grid read model lists the cart first and says what it is.
-  if (select kind from public.list_saved_collections() limit 1) <> 'cart' then
+  -- The grid read model lists the cart first (ahead of the older "Viagens") and says what it is.
+  if (select count(*) from public.list_saved_collections()) <> 2
+     or (select kind from public.list_saved_collections() limit 1) <> 'cart' then
     raise exception 'list_saved_collections must list the cart first';
   end if;
   if (select item_count from public.list_saved_collections() where id = v_cart) <> 2 then
@@ -223,7 +266,16 @@ begin
   if v_cart is null or (select name from public.saved_collections where id = v_cart) <> 'Carrinho 2' then
     raise exception 'a taken name should give the cart the name with " 2"';
   end if;
-  delete from public.saved_collections where kind = 'cart' or name = 'Carrinho';
+  delete from public.saved_collections;
+
+  -- Both "Carrinho" and "carrinho 2" taken: the cart becomes "Carrinho 3", never silently skipped.
+  insert into public.saved_collections (name) values ('Carrinho'), ('carrinho 2');
+  r := public.save_market_item('00000000-0000-0000-0000-00000000c001', 'Carrinho');
+  v_cart := (r ->> 'collection_id')::uuid;
+  if v_cart is null or (select name from public.saved_collections where id = v_cart) <> 'Carrinho 3' then
+    raise exception 'two taken names should give the cart the name with " 3": %', r;
+  end if;
+  delete from public.saved_collections;
 
   -- At the 20-collection cap the product is still saved; the cart is simply not created.
   delete from public.saved_items where item_type = 'market_item';
@@ -239,6 +291,19 @@ begin
   end if;
 end;
 $$;
+
+-- A pending compliance demand locks the save: the restrictive policies refuse the very first
+-- insert, as they do for every other write of a locked account.
+set local test.pending_compliance = 'true';
+do $$
+begin
+  begin
+    perform public.save_market_item('00000000-0000-0000-0000-00000000c002', 'Carrinho');
+    raise exception 'a locked account could save a product';
+  exception when insufficient_privilege then null; end;
+end;
+$$;
+set local test.pending_compliance = '';
 
 -- ── 4. isolation: another person sees none of it ──────────────────────────────────────────
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';

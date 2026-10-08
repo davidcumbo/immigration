@@ -146,6 +146,8 @@ const es: Record<string, string> = {
   "savedFilterProducts": "Productos",
   "savedTypeProduct": "Producto",
   "savedCartName": "Carrito",
+  "listingNotFound": "Anuncio no encontrado",
+  "listingNotFoundDesc": "Este anuncio ya no está disponible.",
   // Mercado de Emigrantes — el mercado al estilo Amazon, su carrito y el formulario de anuncio.
   "marketCartOpen": "Ver el carrito",
   "marketCartEmptyTitle": "Tu carrito está vacío",

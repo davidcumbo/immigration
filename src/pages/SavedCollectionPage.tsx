@@ -355,6 +355,18 @@ export function SavedCollectionPage() {
             </button>
           }
         />
+      ) : isCart && collectionsQuery.isError ? (
+        // The cart is found through the collections list; when that read fails there is nothing
+        // to show but the failure and a retry (the grid is not even asked yet).
+        <UiEmptyState
+          icon={<Bookmark size={26} />}
+          title={t('savedLoadFailed')}
+          action={
+            <button type="button" className="ui-pill ui-pill--keep-label" onClick={() => void collectionsQuery.refetch()}>
+              {t('retry')}
+            </button>
+          }
+        />
       ) : (
         <>
           <div className="saved-filters" role="toolbar" aria-label={t('savedFilterAll')}>
