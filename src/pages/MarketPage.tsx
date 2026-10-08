@@ -1,7 +1,7 @@
-import React, { Suspense, lazy, useState } from 'react';
+import React, { Suspense, lazy, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bookmark, CircleAlert, Download, Loader2, Package, Plus, ShoppingBag, ShoppingCart, Store, Trash2, TrendingUp, X } from 'lucide-react';
+import { CircleAlert, Download, Loader2, Package, Plus, ShoppingBag, ShoppingCart, Store, Trash2, TrendingUp, X } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
@@ -30,6 +30,7 @@ import { CART_COLLECTION_ROUTE, toSavedCollectionError } from '../lib/savedColle
 import { useSavedMarketItemIds, useToggleMarketSaved } from '../hooks/useSavedCollections';
 import { CoinAmount } from '../components/CoinAmount';
 import { MarketProductCard } from '../components/market/MarketProductCard';
+import { MARKET_CART_CONTROL_ID, flyToCart } from '../components/market/flyToCart';
 import { MarketDeliveryRows, MarketDetailRows, MarketPrice, MarketRating, MarketTags, useMarketText } from '../components/market/MarketListingFacts';
 import '../components/market/market.css';
 
@@ -64,7 +65,7 @@ function useSaveErrorText() {
 }
 
 /**
- * The market's bookmark state and toggle, shared by the grid and the listing page. Signed-out
+ * The market's cart state and toggle (the save, drawn as a cart), shared by the grid and the listing page. Signed-out
  * readers get `canSave = false` and no request is made.
  */
 function useMarketSaving() {
@@ -76,15 +77,18 @@ function useMarketSaving() {
   const toggle = useToggleMarketSaved();
   const [pendingId, setPendingId] = useState<string | null>(null);
 
-  const toggleSaved = async (item: MarketItem) => {
+  /** `source` is the product's picture: adding to the cart makes it leap to the bar's cart. */
+  const toggleSaved = async (item: MarketItem, source?: HTMLElement | null) => {
     if (!session) {
       addToast(t('toastLoginToBuy'), 'error');
       return;
     }
     if (pendingId) return;
+    const saved = savedIds.ids.has(item.id);
+    if (!saved) flyToCart(source);
     setPendingId(item.id);
     try {
-      const result = await toggle.mutateAsync({ itemId: item.id, saved: savedIds.ids.has(item.id), cartName: t('savedCartName') });
+      const result = await toggle.mutateAsync({ itemId: item.id, saved, cartName: t('savedCartName') });
       if (result.saved && !result.collectionId) addToast(t('savedLimitReached'), 'error');
     } catch (error) {
       addToast(errorText(error), 'error');
@@ -100,7 +104,7 @@ function useMarketSaving() {
 function CartControl({ count }: { count: number }) {
   const { t } = useLanguage();
   return (
-    <Link to={CART_COLLECTION_ROUTE} className="ui-control market-cart" aria-label={t('marketCartOpen')} title={t('marketCartOpen')}>
+    <Link id={MARKET_CART_CONTROL_ID} to={CART_COLLECTION_ROUTE} className="ui-control market-cart" aria-label={t('marketCartOpen')} title={t('marketCartOpen')}>
       <ShoppingCart size={20} />
       {count > 0 && <span className="market-cart-count" aria-hidden="true">{count > 99 ? '99+' : count}</span>}
     </Link>
@@ -116,6 +120,8 @@ export function MarketPage() {
   const text = useMarketText();
   // `/market/:id` is the listing page (the itemId branch below); `/market` alone is the market.
   const { id: itemId } = useParams<{ id?: string }>();
+  // The listing page's picture: where "fly to cart" starts from there.
+  const hero = useRef<HTMLDivElement>(null);
   const myId = session?.user?.id ?? null;
 
   const [activeTab, setActiveTab] = useRouteUiState<MarketTab>(myId, '/market', 'tab', 'browse', isMarketTab);
@@ -460,7 +466,7 @@ export function MarketPage() {
 
         <div className="market-detail">
           <section className="ui-card">
-            <div className="market-hero">
+            <div ref={hero} className="market-hero">
               <img src={item.image} alt={item.name} decoding="async" referrerPolicy="no-referrer" />
               <MarketTags item={item} />
             </div>
@@ -490,14 +496,14 @@ export function MarketPage() {
                     {saving.canSave && (
                       <button
                         type="button"
-                        onClick={() => void saving.toggleSaved(item)}
+                        onClick={() => void saving.toggleSaved(item, hero.current)}
                         disabled={saving.pendingId === item.id}
                         aria-pressed={isSaved}
                         className="ui-pill ui-pill--keep-label"
                       >
                         {saving.pendingId === item.id
                           ? <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-                          : <Bookmark size={16} aria-hidden="true" fill={isSaved ? 'currentColor' : 'none'} />}
+                          : <ShoppingCart size={16} aria-hidden="true" fill={isSaved ? 'currentColor' : 'none'} />}
                         {isSaved ? t('marketInCart') : t('marketSaveToCart')}
                       </button>
                     )}
@@ -647,10 +653,10 @@ export function MarketPage() {
                   <div key={index} className="market-cell" aria-hidden="true">
                     <Skeleton className="aspect-square w-full rounded-none" />
                     <div className="market-cell-body">
-                      <Skeleton className="h-4 w-5/6" />
+                      <Skeleton className="h-3 w-5/6" />
                       <Skeleton className="h-3 w-1/2" />
-                      <Skeleton className="h-6 w-2/3" />
-                      <Skeleton className="mt-2 h-[38px] w-full rounded-full" />
+                      <Skeleton className="h-4 w-2/5" />
+                      <Skeleton className="h-3 w-2/3" />
                     </div>
                   </div>
                 ))}
@@ -678,9 +684,7 @@ export function MarketPage() {
                     saved={saving.savedIds.has(item.id)}
                     canSave={saving.canSave}
                     saving={saving.pendingId === item.id}
-                    onToggleSave={(target) => void saving.toggleSaved(target)}
-                    onBuy={openCheckout}
-                    onRemove={(target) => void removeListing(target)}
+                    onToggleSave={(target, source) => void saving.toggleSaved(target, source)}
                   />
                 ))}
               </div>

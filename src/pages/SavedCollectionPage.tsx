@@ -181,14 +181,18 @@ export function SavedCollectionPage() {
       : collections.find((c) => c.id === routeId) ?? null;
   const collectionId = collection?.id ?? (isCart ? undefined : routeId);
   const missing = !isAll && collectionsQuery.isSuccess && !collection;
+  // The cart holds products only (owner's rule): no type chips, and the grid is always the
+  // products filter — whichever route reached it, /saved/cart or /saved/<its id>.
+  const isCartCollection = isCart || collection?.kind === 'cart';
 
   // `?filter=jobs` opens straight on one kind (HIMMIH Talent's "Saved jobs" links here).
   const [filter, setFilter] = useState<SavedFilter>(() => {
     const requested = new URLSearchParams(location.search).get('filter');
     return isSavedFilter(requested) ? requested : 'all';
   });
+  const activeFilter: SavedFilter = isCartCollection ? 'products' : filter;
   // The cart's id is known only once the collections are: until then the grid waits ('').
-  const { query, views, tokens } = useSavedGrid(missing ? '' : isCart ? collection?.id ?? '' : collectionId ?? 'all', filter);
+  const { query, views, tokens } = useSavedGrid(missing ? '' : isCart ? collection?.id ?? '' : collectionId ?? 'all', activeFilter);
 
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -296,7 +300,8 @@ export function SavedCollectionPage() {
           onSelect: () => setDialog('create'),
         }]
       : [
-          { id: 'add', label: t('savedAddItems'), onSelect: () => setDialog('add-items') },
+          // The cart is filled by the market, never by hand: no "Adicionar itens" there.
+          ...(isCartCollection ? [] : [{ id: 'add', label: t('savedAddItems'), onSelect: () => setDialog('add-items') }]),
           { id: 'edit', label: t('savedEditCollection'), onSelect: () => setDialog('edit') },
           { id: 'delete', label: t('savedDeleteCollection'), onSelect: () => setDialog('delete') },
         ]),
@@ -306,7 +311,7 @@ export function SavedCollectionPage() {
 
   // The group's label, iOS-style: how many things are in it, or which kind is being shown.
   const total = isAll ? summaryQuery.data?.count : collection?.itemCount;
-  const sectionLabel = filter !== 'all'
+  const sectionLabel = !isCartCollection && filter !== 'all'
     ? t(FILTER_LABEL_KEY[filter])
     : total !== undefined
       ? formatSavedCount(t, total)
@@ -369,19 +374,21 @@ export function SavedCollectionPage() {
         />
       ) : (
         <>
-          <div className="saved-filters" role="toolbar" aria-label={t('savedFilterAll')}>
-            {SAVED_FILTERS.map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={filter === value}
-                onClick={() => setFilter(value)}
-                className={filter === value ? 'ui-chip ui-chip--on' : 'ui-chip'}
-              >
-                {t(FILTER_LABEL_KEY[value])}
-              </button>
-            ))}
-          </div>
+          {!isCartCollection && (
+            <div className="saved-filters" role="toolbar" aria-label={t('savedFilterAll')}>
+              {SAVED_FILTERS.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={filter === value}
+                  onClick={() => setFilter(value)}
+                  className={filter === value ? 'ui-chip ui-chip--on' : 'ui-chip'}
+                >
+                  {t(FILTER_LABEL_KEY[value])}
+                </button>
+              ))}
+            </div>
+          )}
 
           {query.isError ? (
             <UiEmptyState
@@ -399,7 +406,18 @@ export function SavedCollectionPage() {
               <section className="ui-card"><SavedGridSkeleton /></section>
             </>
           ) : views.length === 0 ? (
-            filter !== 'all' ? (
+            isCartCollection ? (
+              <UiEmptyState
+                icon={<ShoppingCart size={26} />}
+                title={t('marketCartEmptyTitle')}
+                desc={t('marketCartEmptyDesc')}
+                action={
+                  <button type="button" className="ui-pill ui-pill--primary ui-pill--keep-label" onClick={() => navigate('/market')}>
+                    {t('goToMarket')}
+                  </button>
+                }
+              />
+            ) : filter !== 'all' ? (
               <UiEmptyState icon={<Bookmark size={26} />} title={t('savedFilterEmpty')} />
             ) : isAll ? (
               <UiEmptyState icon={<Bookmark size={26} />} title={t('savedEmptyTitle')} desc={t('savedEmptyDesc')} />
