@@ -3,6 +3,7 @@ import { MapPin, Package, PackageCheck, Plane, Star, Truck, UserCheck, Zap } fro
 import { useLanguage } from '../../lib/LanguageContext';
 import {
   CONDITION_LABEL_KEY,
+  MARKET_LOW_STOCK,
   categoryLabelKey,
   countryName,
   formatCoins,
@@ -50,7 +51,14 @@ export function useMarketText() {
       if (item.localContact) return t('marketLocalContactShort');
       return t('marketDeliveryToArrange');
     };
-    return { country, condition, category, sales, days, shippingCost, place, deliverySummary };
+    /** "Últimas 2" / "Esgotado" / "Indisponível de momento" — or nothing, when there is nothing to say. */
+    const stockLine = (item: Pick<MarketItem, 'stock' | 'status' | 'available' | 'isDigital'>) => {
+      if (!item.available) return item.status === 'sold_out' || item.stock === 0 ? t('marketOutOfStock') : t('marketUnavailable');
+      if (item.isDigital || item.stock === null) return '';
+      if (item.stock <= MARKET_LOW_STOCK) return t('marketLowStock').replace('{count}', String(item.stock));
+      return '';
+    };
+    return { country, condition, category, sales, days, shippingCost, place, deliverySummary, stockLine };
   }, [t, language]);
 }
 

@@ -29,6 +29,29 @@ describe('the cached Worker read routes are gated behind a measured kill switch'
     expect(FEED_SOURCE).toContain('if (WORKER_READ_ROUTES_ENABLED && session?.access_token)');
   });
 
+  it('keeps EVERY Worker read of the Home page inside that one switch — the aggregator too', () => {
+    // The aggregator (/api/home/page) and the cached page (/api/feed/page) are both Worker read
+    // routes: with the switch off, neither may run and the direct Supabase reads below take over.
+    // Regression of 2026-10-08: the aggregator call was added outside the guard and nothing noticed.
+    const GUARD = 'if (WORKER_READ_ROUTES_ENABLED && session?.access_token) {';
+    const guard = FEED_SOURCE.indexOf(GUARD);
+    const aggregator = FEED_SOURCE.indexOf('await fetchHomePage(');
+    const cachedPage = FEED_SOURCE.indexOf('fetch(`/api/feed/page?');
+    const directReads = FEED_SOURCE.indexOf("supabase.rpc('get_paginated_turismo_posts'");
+    expect(guard).toBeGreaterThan(-1);
+    expect(aggregator).toBeGreaterThan(guard);
+    expect(cachedPage).toBeGreaterThan(guard);
+    expect(aggregator).toBeLessThan(directReads);
+    expect(cachedPage).toBeLessThan(directReads);
+    // Exactly one guard and exactly one aggregator call: a second call site would be ungated.
+    expect(FEED_SOURCE.match(/if \(WORKER_READ_ROUTES_ENABLED && session\?\.access_token\) \{/g)).toHaveLength(1);
+    expect(FEED_SOURCE.match(/await fetchHomePage\(/g)).toHaveLength(1);
+    expect(FEED_SOURCE.match(/fetch\(`\/api\/feed\/page\?/g)).toHaveLength(1);
+    // The guard's block closes before the direct reads begin: between the guard and the direct
+    // reads there is no second `WORKER_READ_ROUTES_ENABLED` test — the switch is read once.
+    expect(FEED_SOURCE.slice(guard + GUARD.length, directReads)).not.toContain('WORKER_READ_ROUTES_ENABLED');
+  });
+
   it('gates every profile fetch on the same flag', () => {
     const profileSource = readSource('src/pages/ProfilePage.tsx');
     const gated = profileSource.match(/if \(WORKER_READ_ROUTES_ENABLED && !isOwnProfile/g) ?? [];

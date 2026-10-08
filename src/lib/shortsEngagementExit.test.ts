@@ -11,6 +11,7 @@ vi.mock('./supabase', () => ({ AUTH_STORAGE_KEY: 'edx-immigration-auth-token', s
 vi.mock('./socialApi', () => ({ socialApi: {} }));
 
 import { recordShortEngagementOnExit } from './shortsClient';
+import { resetEngagementPipeline, sendToPipeline } from './engagementPipeline';
 
 const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
 
@@ -52,5 +53,25 @@ describe('recordShortEngagementOnExit', () => {
     recordShortEngagementOnExit('short-1', [], 'for_you');
     expect(fetchMock).not.toHaveBeenCalled();
     expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('uses the engagement queue on exit only once it has accepted a batch in this tab', async () => {
+    window.localStorage.setItem('edx-immigration-auth-token', JSON.stringify({ access_token: 'jwt-1' }));
+    // The queue answered 202 earlier in this tab (lib/engagementPipeline.ts learns from it).
+    await sendToPipeline(
+      { shortId: 'short-0', surface: 'for_you', events: [{ type: 'impression' }] },
+      'jwt-1',
+      'id-0',
+      { fetch: (async () => new Response(null, { status: 202 })) as unknown as typeof fetch, now: Date.now },
+    );
+    recordShortEngagementOnExit('short-1', [{ type: 'impression' }], 'for_you');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/events/shorts');
+    expect(init.keepalive).toBe(true);
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer jwt-1');
+    expect(JSON.parse(String(init.body)).items).toEqual([{ shortId: 'short-1', surface: 'for_you', events: [{ type: 'impression' }] }]);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    resetEngagementPipeline();
   });
 });

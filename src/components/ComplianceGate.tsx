@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useScrollLock } from '../lib/scrollLock';
 import { Camera, MapPin, Loader2, RefreshCw, ShieldAlert, CheckCircle2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
@@ -88,19 +89,17 @@ export function ComplianceGate() {
   // Photo first when both are pending — one demand at a time, no skipping.
   const active = demands.find((d) => d.demand_type === 'photo') || demands[0];
 
-  // Escape, Tab-out and background scrolling are all disabled while locked.
+  // Escape, Tab-out and background scrolling are all disabled while locked. The scroll part is the
+  // platform's counted lock (lib/scrollLock.ts): this gate appears asynchronously over whatever is
+  // open, and a counted token makes that overlap harmless.
+  useScrollLock(Boolean(active), 'ComplianceGate');
   useEffect(() => {
     if (!active) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     const swallow = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); }
     };
     window.addEventListener('keydown', swallow, true);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', swallow, true);
-    };
+    return () => window.removeEventListener('keydown', swallow, true);
   }, [active]);
 
   if (!ready || !active) return null;

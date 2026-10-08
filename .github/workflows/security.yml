@@ -44,6 +44,11 @@ jobs:
       - name: Type check
         run: npm run lint
 
+      # The root tsconfig excludes worker/, so until 2026-10-07 nothing type-checked the code
+      # that runs on every API request.
+      - name: Type check (Worker)
+        run: npm run lint:worker
+
       - name: Test
         run: npm test
 
@@ -193,3 +198,12 @@ jobs:
           PLATFORM_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/platform_test
           PGPASSWORD: postgres
         run: bash supabase/tests/run_platform_db_tests.sh
+
+      # The Shorts engagement pipeline (migrations 20261007100000/100500): the new direct path
+      # leaves exactly the state the previous one did; the queued path counts the same; delivery
+      # is idempotent and poison is contained per message. Same disposable database, new name.
+      - name: Shorts engagement pipeline
+        env:
+          ENGAGEMENT_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/engagement_test
+          PGPASSWORD: postgres
+        run: bash supabase/tests/run_engagement_db_tests.sh

@@ -81,7 +81,7 @@ export const SAVED_ITEM_SELECT = `
     sender:profiles!messages_sender_id_fkey(full_name)),
   direct_message:direct_messages(id, content, sender_id, receiver_id,
     sender:profiles!direct_messages_sender_id_fkey(full_name)),
-  market_item:market_items(id, name, price, image, is_digital)
+  market_item:market_items(id, name, price, image, is_digital, status)
 `;
 
 /** The shape SAVED_ITEM_SELECT returns. Loose on purpose: embeds can be null or missing. */
@@ -286,16 +286,16 @@ export function presentSavedItem(row: SavedItemRow, viewerId?: string | null): S
       };
     }
     case 'market_item': {
-      // A market product (the "Carrinho" collection). RLS returns an active listing only, so a
-      // sold or withdrawn one reads as unavailable. The tile shows the price in coins — what a
-      // purchase debits — so the embed needs no description (the listing's currency lives in its
-      // suffix) and this chunk, loaded by every signed-in session, carries no market vocabulary.
+      // A market product (the "Carrinho" collection). RLS returns every product that was ever on
+      // sale, so one that is paused, sold out or archived reads as unavailable by its status. The
+      // tile shows the price in coins — what a purchase debits — so the embed needs no description
+      // and this chunk, loaded by every signed-in session, carries no market vocabulary.
       const item = row.market_item;
       const price = Number(item?.price);
       const coins = item && Number.isFinite(price) ? `${COIN_SYMBOL} ${price.toFixed(1)}` : '';
       return {
         ...base,
-        available: !!item,
+        available: !!item && (item.status ?? 'active') === 'active',
         title: first(item?.name),
         text: coins,
         context: coins,

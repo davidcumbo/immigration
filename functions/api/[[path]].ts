@@ -27,24 +27,35 @@
 interface Env {
   /** Service binding to the backend Worker (see wrangler.jsonc). */
   API: Fetcher;
+  /** Service binding to the chat hub Worker; only the WebSocket upgrade goes there (optional until it is deployed). */
+  REALTIME?: Fetcher;
   /** Cross-script binding to the Worker's RateLimiter DO (optional — limiter fails open without it). */
   RATE_LIMITER?: DurableObjectNamespace;
 }
+
+/** The one path served by the realtime Worker: the chat socket upgrade (worker/realtime/index.ts). */
+const REALTIME_CONNECT_PATH = '/api/realtime/connect';
 
 // Generous by design: a real user (or a whole CGNAT sharing one IP) never approaches this on the
 // low-frequency /api surface, while a single-source flood blows past it in seconds.
 const PER_IP_WINDOW_SECONDS = 60;
 const PER_IP_MAX = 600;
+// Telemetry (/api/events/*) is NOT low-frequency: one Shorts viewer flushes up to ~10 times a
+// minute, so sixty viewers behind one office or mobile-carrier IP would exhaust the bucket above
+// and lose their feed and chat with it. It gets its own, larger bucket; the Worker still applies
+// its per-account limit, a 16 KB bound and a verified session behind it.
+const EVENTS_PREFIX = '/api/events/';
+const EVENTS_PER_IP_MAX = 3000;
 
-async function ipFloodBlocked(request: Request, env: Env): Promise<boolean> {
+async function ipFloodBlocked(request: Request, env: Env, bucket: string, max: number): Promise<boolean> {
   if (!env.RATE_LIMITER) return false;
   const ip = request.headers.get('CF-Connecting-IP');
   if (!ip) return false; // no trustworthy client IP -> do not risk a false block
-  const id = env.RATE_LIMITER.idFromName(`ip:${ip}`);
+  const id = env.RATE_LIMITER.idFromName(`${bucket}:${ip}`);
   const res = await env.RATE_LIMITER.get(id).fetch('https://rate-limiter/', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ windowSeconds: PER_IP_WINDOW_SECONDS, max: PER_IP_MAX }),
+    body: JSON.stringify({ windowSeconds: PER_IP_WINDOW_SECONDS, max }),
   });
   if (res.status !== 200) return false; // DO refused/misbehaved -> fail open
   const body = (await res.json()) as { allowed?: boolean };
@@ -54,7 +65,15 @@ async function ipFloodBlocked(request: Request, env: Env): Promise<boolean> {
 export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
   try {
     const { pathname } = new URL(request.url);
-    if (!pathname.startsWith('/api/public/') && (await ipFloodBlocked(request, env))) {
+    const blocked = pathname.startsWith('/api/public/')
+      ? false
+      : pathname.startsWith(EVENTS_PREFIX)
+        ? await ipFloodBlocked(request, env, 'ip-events', EVENTS_PER_IP_MAX)
+        : pathname === REALTIME_CONNECT_PATH
+          // A reconnect wave from one office IP is normal; a bounded window of its own, never an exemption.
+          ? await ipFloodBlocked(request, env, 'ip-ws', EVENTS_PER_IP_MAX)
+          : await ipFloodBlocked(request, env, 'ip', PER_IP_MAX);
+    if (blocked) {
       return new Response(JSON.stringify({ error: 'Too many requests. Please slow down.' }), {
         status: 429,
         headers: { 'Content-Type': 'application/json', 'Retry-After': String(PER_IP_WINDOW_SECONDS) },
@@ -63,5 +82,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
   } catch {
     // Fail open: a limiter fault must never break the API.
   }
+  // The chat socket upgrade is served by the realtime Worker; the 101 passes through the binding.
+  if (new URL(request.url).pathname === REALTIME_CONNECT_PATH && env.REALTIME) return env.REALTIME.fetch(request);
   return env.API.fetch(request);
 };

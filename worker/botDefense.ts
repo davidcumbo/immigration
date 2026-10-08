@@ -70,6 +70,9 @@ function isExemptPath(pathname: string): boolean {
   // Stripe delivers over a plain HTTPS POST with a non-browser UA; index.ts verifies the
   // signature before doing any work, so authenticity does not depend on this layer.
   if (pathname === "/api/credits/webhook") return true;
+  // The database's change events arrive from pg_net (User-Agent himmih-db-events/1), signed
+  // with a shared secret the route verifies before anything else (worker/events/dbEvents.ts).
+  if (pathname === "/api/internal/db-event") return true;
   // ACME challenges, security.txt, app-association files — infrastructure, never a browser.
   if (pathname.startsWith("/.well-known/")) return true;
   return false;

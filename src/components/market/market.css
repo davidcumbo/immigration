@@ -1,7 +1,8 @@
-/* Mercado de Emigrantes — the category strip, the product grid, the buy box and the sell form's
-   destination editor. Every size, radius and colour comes from the surface language
-   (surface.css); nothing here introduces a new one. Unlayered, like surface.css, so no Tailwind
-   utility is ever placed on these elements for a property this file sets (the layering trap). */
+/* HIMMIH BUY — the category strip, the product grid, the listing page and the buy box. Every
+   size, radius and colour comes from the surface language (surface.css); nothing here introduces
+   a new one. Unlayered, like surface.css, so no Tailwind utility is ever placed on these elements
+   for a property this file sets (the layering trap). Selling has no form here: the shop lives in
+   HIMMIH Business. */
 
 /* ── the cart in the bar ──────────────────────────────────────────────────────────────── */
 .market-cart { position: relative; }
@@ -198,10 +199,10 @@ body .market-cell-body {
 /* A row's control may be a pill the width of the row: the buy box's two actions. */
 .market-buy-actions { display: grid; gap: 8px; padding: 13px 16px; }
 .market-buy-actions > .ui-pill { width: 100%; }
-/* These blocks interleave with `.ui-field`/`.ui-row` rows inside one card and take the same
+/* The buy box interleaves with `.ui-field`/`.ui-row` rows inside one card and takes the same
    hairline from adjacency (surface.css draws it only between those two classes). */
-body .ui-card > :where(.ui-field, .ui-row, .market-ship-editor, .market-buy-actions) + :where(.market-ship-editor, .market-buy-actions),
-body .ui-card > :where(.market-ship-editor, .market-buy-actions) + :where(.ui-field, .ui-row) {
+body .ui-card > :where(.ui-field, .ui-row, .market-buy-actions) + .market-buy-actions,
+body .ui-card > .market-buy-actions + :where(.ui-field, .ui-row) {
   border-top: 1px solid var(--color-border);
 }
 .market-description {
@@ -214,16 +215,8 @@ body .ui-card > :where(.market-ship-editor, .market-buy-actions) + :where(.ui-fi
   overflow-wrap: anywhere;
 }
 
-/* ── the sell form: the destination editor and the picture choices ───────────────────── */
-.market-ship-editor {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  padding: 13px 16px;
-}
-.market-ship-editor > .market-ship-editor-wide { grid-column: 1 / -1; }
-body .market-ship-editor .ui-pill { width: 100%; }
-/* The editor's hint line under a card's rows (same voice as `.ui-card-hint`). */
+/* ── the checkout's notes ─────────────────────────────────────────────────────────────── */
+/* A hint line under a card's rows (same voice as `.ui-card-hint`). */
 .market-hint {
   margin: 0;
   padding: 0 16px 13px;
@@ -231,6 +224,8 @@ body .market-ship-editor .ui-pill { width: 100%; }
   font-size: 12px;
   font-weight: 500;
 }
+/* "Esgotado" / "Indisponível" under the price: a row's note, in red (owner's rule). */
+body .ui-row-desc.market-unavailable { color: var(--color-error); }
 /* The error line under a field, in red (owner's rule). */
 .market-error {
   display: flex;
@@ -242,85 +237,3 @@ body .market-ship-editor .ui-pill { width: 100%; }
   font-size: 13px;
   font-weight: 600;
 }
-.market-presets {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-@media (min-width: 640px) { .market-presets { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-body .market-preset {
-  position: relative;
-  aspect-ratio: 1;
-  overflow: hidden;
-  padding: 0;
-  border: 2px solid transparent;
-  border-radius: 10px;
-  background: var(--color-surface-2);
-  cursor: pointer;
-}
-body .market-preset[aria-pressed="true"] { border-color: #1d9bf0; }
-.market-preset > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.market-preset-check {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: #1d9bf0;
-  background: rgba(0, 0, 0, 0.4);
-}
-body .market-dropzone {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 160px;
-  padding: 24px;
-  border: 2px dashed var(--color-border);
-  border-radius: var(--ui-radius);
-  color: var(--color-muted-foreground);
-  background: var(--color-surface-2);
-  text-align: center;
-  cursor: pointer;
-}
-body .market-dropzone[data-active="true"] { border-color: #1d9bf0; }
-.market-dropzone-title { color: var(--color-foreground); font-size: 15px; font-weight: 600; }
-.market-dropzone-hint { font-size: 12px; font-weight: 500; }
-.market-cover {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  border-radius: 10px;
-  background: var(--color-surface-2);
-}
-.market-cover > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.market-cover > .ui-control { position: absolute; top: 8px; right: 8px; }
-
-/* The toggle switch, as Settings draws it. */
-body .market-switch {
-  position: relative;
-  flex-shrink: 0;
-  width: 48px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: var(--color-border);
-  transition: background-color 150ms;
-  cursor: pointer;
-}
-body .market-switch[aria-checked="true"] { background: #1d9bf0; }
-body .market-switch:disabled { opacity: 0.5; cursor: default; }
-.market-switch::after {
-  content: "";
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  width: 16px;
-  height: 16px;
-  border-radius: 999px;
-  background: #ffffff;
-  transition: transform 150ms;
-}
-.market-switch[aria-checked="true"]::after { transform: translateX(24px); }

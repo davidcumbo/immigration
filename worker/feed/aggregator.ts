@@ -1,0 +1,318 @@
+/**
+ * The Home aggregator: one request assembles one Home page from the leaves.
+ *
+ *   browser ── GET /api/home/page?cursor= ──▶ aggregator
+ *                                              │ in parallel: ranker settings, the viewer's
+ *                                              │ vector, the three pools, the shared page
+ *                                              │ (stories/journeys/events/help — KV), and on a
+ *                                              │ new session the viewer's following list (Redis)
+ *                                              ├─ rank the candidates for THIS viewer, in memory
+ *                                              │  (page 0 freezes the order into a session the
+ *                                              │  reader then pages through)
+ *                                              ├─ hydrate the page's cards by id (colo → KV → one RPC)
+ *                                              ├─ the viewer's likes/saves/blocks for those cards
+ *                                              │  AND the cards' live counters
+ *                                              │  (ONE database call — the only one on a warm open)
+ *                                              ├─ order the stories and pick the viral Shorts for
+ *                                              │  this viewer, mint their playback tokens
+ *                                              └─ blend → one JSON payload the Feed draws from
+ *
+ * WHAT IT REPLACES. A Home open today is 7–8 browser→database requests: the shared page,
+ * the overlay WITH a database ranking (rec_recommend, 74 ms), the stories strip, the stories
+ * ranking (rec_surface_stories, 400 candidates × 3 counts), the stories block check, the viral
+ * Shorts (shorts_viral_feed) and a token mint. With warm caches this is ONE database call per
+ * page (the overlay), and every scroll page is one more. Nothing here is work proportional to
+ * the number of viewers except that one bounded call.
+ *
+ * COUNTERS TRAVEL SEPARATELY. A hydrated card is cached for hours; its like/comment/repost
+ * counters are not — they come back with the overlay call (feed_page_overlay) and are laid over
+ * the card. Nobody invalidates a card because someone liked it.
+ *
+ * THE VIEWER'S OWN STRUCTURES (Redis, FEED_FOLLOWING_LIST "on"). The following list — posts by
+ * accounts the viewer follows, placed there ON WRITE by worker/events/fanout.ts — adds what the
+ * shared pool may have aged out of; the seen set demotes what this viewer was already shown.
+ * Both are read fail-open and only on a new session; markSeen runs after the response.
+ *
+ * WHAT STAYS AUTHORITATIVE IN POSTGRES. Everything: what is approved, who liked what, who
+ * blocked whom, the viewer's preferences. The caches hold copies with short, declared
+ * lifetimes (worker/cache/ttl.ts) and the rankings are recomputed from them; a wrong cache
+ * entry can only ever mis-order or briefly show a stale counter, never grant access.
+ */
+
+import { loadFeedPage, type FeedPagePayload } from '../cache/feed';
+import { loadPlaybackFacts, type PlaybackFact } from '../cache/playback';
+import { cacheKeys } from '../cache/keys';
+import { followingList, markSeen, seenAmong } from '../cache/redisStructures';
+import { callUserRpc } from '../supabaseRpc';
+import { mintPlaybackToken, SHORTS_HARD_LIMITS } from '../shorts';
+import {
+  hydratePosts, loadPostPool, loadRankerSettings, loadSession, loadShortPool, loadStoryPool, loadViewerVector,
+  storeSession, type FeedCard, type FeedSession, type LeavesEnv,
+} from './leaves';
+import {
+  decodeCursor, encodeCursor, rankPosts, rankStories, rankViralShorts,
+  type HomeCursor, type PoolPost, type PoolStory, type RankedShort,
+} from './ranker';
+
+export const HOME_PAGE_SIZE = 20;
+export const HOME_STORIES_LIMIT = 12;
+export const HOME_SHORTS_LIMIT = 6;
+/** How many ranked ids one session holds: five pages of twenty is where the Feed says "caught up". */
+export const HOME_SESSION_MAX_IDS = 200;
+/** How many posts from the viewer's own following list may join the candidates on a new session. */
+export const FOLLOWING_MERGE_MAX = 50;
+
+export type AggregatorEnv = LeavesEnv & { SIGNING_SECRET: string; FEED_FOLLOWING_LIST?: string };
+
+/**
+ * FEED_FOLLOWING_LIST "on": the viewer's Redis structures (following list, seen set) take part.
+ * Off by default — Upstash over REST measured 400–700 ms from a Worker against the previous
+ * database (worker/cache/cache.ts); the eu-west-1 Global database has to be measured before this
+ * is switched on. Every call behind it is fail-open: the page is never worse than without it.
+ */
+export function followingListEnabled(env: Pick<AggregatorEnv, 'FEED_FOLLOWING_LIST'>): boolean {
+  return (env.FEED_FOLLOWING_LIST ?? 'off').trim().toLowerCase() === 'on';
+}
+
+export interface HomeOverlay {
+  stamped: string[];
+  reposted: string[];
+  saved: string[];
+  blocked: string[];
+  /** The page's post ids in rank order — the client applies it within the page's slots. */
+  order: string[];
+  /** The strip's story ids in rank order. */
+  story_order: string[];
+}
+
+export interface HomePagePayload {
+  cursor: string | null;
+  page: FeedPagePayload;
+  overlay: HomeOverlay;
+  /** The strip, already in this viewer's order and without blocked authors. */
+  stories: PoolStory[];
+  shorts: { rows: RankedShort[]; tokens: Record<string, { exp: number; sig: string }>; ttl: number };
+  /** Why each post is here (the ranker's reason codes), for the client's labels. */
+  reasons: Record<string, string>;
+  personalized: boolean;
+  generatedAt: string;
+}
+
+export interface AssembleInput {
+  env: AggregatorEnv;
+  token: string;
+  userId: string;
+  cursor: string | null;
+  /** Shorts already shown this session (the client's dedup list), bounded. */
+  excludeShorts: readonly string[];
+  /** Work to finish after the response is sent (ctx.waitUntil). Without it, best effort inline. */
+  waitUntil?: (promise: Promise<unknown>) => void;
+  now?: () => number;
+  newId?: () => string;
+}
+
+const EMPTY_PAGE: FeedPagePayload = { posts: [], turismo: [], journeys: [], events: [], help: [] };
+
+function isStringList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
+interface PostCounts { likes_count: number; comments_count: number; reposts_count: number }
+type OverlayLists = Omit<HomeOverlay, 'order' | 'story_order'>;
+
+async function viewerOverlay(env: AggregatorEnv, token: string, postIds: string[], authorIds: string[]): Promise<OverlayLists & { counts: Map<string, PostCounts> }> {
+  const empty = { stamped: [], reposted: [], saved: [], blocked: [], counts: new Map<string, PostCounts>() };
+  if (postIds.length === 0 && authorIds.length === 0) return empty;
+  const failed = { ok: false, status: 0, data: null as unknown };
+  // feed_page_overlay (20261007120000) answers the lists AND the posts' live counters. While it
+  // is absent (404) the function the Feed already calls per page answers the lists alone — rank
+  // limits 0, because the ranking is the Worker's now.
+  let result = await callUserRpc('feed_page_overlay', { p_post_ids: postIds, p_author_ids: authorIds }, token, env).catch(() => failed);
+  if (result.status === 404) {
+    result = await callUserRpc('feed_viewer_overlay', {
+      p_post_ids: postIds, p_author_ids: authorIds, p_rank_limit: 0, p_story_rank_limit: 0,
+    }, token, env).catch(() => failed);
+  }
+  if (!result.ok || !result.data || typeof result.data !== 'object') return empty;
+  const row = result.data as Record<string, unknown>;
+  const counts = new Map<string, PostCounts>();
+  if (Array.isArray(row.counts)) {
+    for (const entry of row.counts) {
+      if (!entry || typeof entry !== 'object') continue;
+      const { id, likes_count, comments_count, reposts_count } = entry as Record<string, unknown>;
+      if (typeof id === 'string' && typeof likes_count === 'number' && typeof comments_count === 'number' && typeof reposts_count === 'number') {
+        counts.set(id, { likes_count, comments_count, reposts_count });
+      }
+    }
+  }
+  return {
+    stamped: isStringList(row.stamped) ? row.stamped : [],
+    reposted: isStringList(row.reposted) ? row.reposted : [],
+    saved: isStringList(row.saved) ? row.saved : [],
+    blocked: isStringList(row.blocked) ? row.blocked : [],
+    counts,
+  };
+}
+
+/** Playback tokens for the row, from the shared playback facts; a Short the facts refuse gets none. */
+async function shortTokens(env: AggregatorEnv, token: string, shorts: readonly RankedShort[]): Promise<Record<string, { exp: number; sig: string }>> {
+  const tokens: Record<string, { exp: number; sig: string }> = {};
+  if (shorts.length === 0) return tokens;
+  let facts: Map<string, PlaybackFact>;
+  try {
+    facts = await loadPlaybackFacts(env, shorts.map((short) => short.id), {
+      resource: 'short_playback',
+      keyFor: cacheKeys.shortPlayback,
+      loadMissing: async (missing) => {
+        const result = await callUserRpc('shorts_playback_facts', { p_ids: missing }, token, env);
+        if (!result.ok || !Array.isArray(result.data)) throw new Error('shorts_playback_facts');
+        const loaded = new Map<string, PlaybackFact>();
+        for (const row of result.data as Array<{ id?: unknown; author_user_id?: unknown }>) {
+          if (typeof row.id === 'string' && typeof row.author_user_id === 'string') loaded.set(row.id, { playable: true, author: row.author_user_id });
+        }
+        return loaded;
+      },
+    });
+  } catch {
+    return tokens; // the row renders its placeholder tiles; the Shorts page mints on its own
+  }
+  await Promise.all(shorts.map(async (short) => {
+    const fact = facts.get(short.id);
+    // The pool holds only public Shorts and the ranker already removed blocked authors, so a
+    // playable fact is the whole authorization here — the same decision the token route makes.
+    if (fact?.playable) tokens[short.id] = await mintPlaybackToken(short.id, env as unknown as Parameters<typeof mintPlaybackToken>[1]);
+  }));
+  return tokens;
+}
+
+/** A hydrated card as a ranking candidate: its counters, no topics — the social weight is what lifts it. */
+function candidateFromCard(card: FeedCard): PoolPost {
+  const count = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
+  return {
+    id: card.id,
+    author_id: card.author_id ?? null,
+    business_id: typeof card.business_id === 'string' ? card.business_id : null,
+    created_at: card.created_at,
+    likes_count: count(card.likes_count),
+    comments_count: count(card.comments_count),
+    reposts_count: count(card.reposts_count),
+    topics: [],
+    country_id: null,
+  };
+}
+
+/**
+ * The viewer's following list minus what the pool already holds, hydrated (colo → KV → one
+ * RPC, and the cards stay cached for the page that will show them). Fail-open: the list is a
+ * bonus, never a dependency.
+ */
+async function followingCandidates(env: AggregatorEnv, token: string, pool: readonly PoolPost[], following: readonly string[]): Promise<PoolPost[]> {
+  if (following.length === 0) return [];
+  const inPool = new Set(pool.map((post) => post.id));
+  const missing = following.filter((id) => !inPool.has(id)).slice(0, FOLLOWING_MERGE_MAX);
+  if (missing.length === 0) return [];
+  let cards: Map<string, FeedCard>;
+  try {
+    cards = await hydratePosts(env, token, missing);
+  } catch {
+    return [];
+  }
+  return missing.map((id) => cards.get(id)).filter((card): card is FeedCard => Boolean(card)).map(candidateFromCard);
+}
+
+export async function assembleHomePage(input: AssembleInput): Promise<HomePagePayload> {
+  const { env, token, userId } = input;
+  const now = input.now ?? Date.now;
+  const newId = input.newId ?? (() => crypto.randomUUID());
+  const nowMs = now();
+
+  const decoded = decodeCursor(input.cursor);
+  const sharedPage = decoded?.p ?? 0;
+  const turismoCursor = decoded?.t ?? null;
+  const withRedis = followingListEnabled(env);
+
+  const [settings, vector, postPool, storyPool, shortPool, shared, following] = await Promise.all([
+    loadRankerSettings(env, token),
+    loadViewerVector(env, token, userId),
+    loadPostPool(env, token),
+    loadStoryPool(env, token),
+    loadShortPool(env, token),
+    loadFeedPage(env, token, sharedPage, turismoCursor).catch(() => EMPTY_PAGE),
+    // Only a new session ranks, so only page 0 reads the viewer's following list.
+    withRedis && !decoded ? followingList(env, userId, FOLLOWING_MERGE_MAX) : Promise.resolve<string[]>([]),
+  ]);
+
+  // The session: page 0 (or an unknown/expired cursor) ranks and freezes; later pages read.
+  let session: FeedSession | null = decoded ? await loadSession(env, userId, decoded.s) : null;
+  let sessionId = decoded?.s ?? null;
+  let offset = decoded?.o ?? 0;
+  if (!session) {
+    const extra = await followingCandidates(env, token, postPool, following);
+    // What this viewer was already shown (Redis, when on) demotes a candidate exactly like a
+    // database exposure does — the same penalty_seen, applied sooner.
+    const shown = withRedis
+      ? await seenAmong(env, userId, [...postPool.map((post) => post.id), ...extra.map((post) => post.id)])
+      : new Set<string>();
+    const rankingVector = shown.size > 0 ? { ...vector, seenPosts: Array.from(new Set([...vector.seenPosts, ...shown])) } : vector;
+    const ranked = rankPosts(postPool, rankingVector, settings, { nowMs }, extra).slice(0, HOME_SESSION_MAX_IDS);
+    sessionId = newId();
+    offset = 0;
+    session = await storeSession(env, userId, sessionId, ranked, vector.personalized === true, nowMs);
+  }
+
+  const pageIds = session.ids.slice(offset, offset + HOME_PAGE_SIZE);
+  const cards = await hydratePosts(env, token, pageIds);
+  let posts = pageIds.map((id) => cards.get(id)).filter((card): card is FeedCard => Boolean(card));
+
+  const authorIds = Array.from(new Set([
+    ...posts.map((card) => card.author_id).filter((id): id is string => typeof id === 'string'),
+    ...storyPool.map((story) => story.user_id),
+  ]));
+  const [overlay, storyOrder] = await Promise.all([
+    viewerOverlay(env, token, posts.map((card) => card.id), authorIds),
+    Promise.resolve(rankStories(storyPool, vector, settings, { nowMs })),
+  ]);
+  // Live counters over the cached card: the card may be hours old, its numbers are from now.
+  if (overlay.counts.size > 0) {
+    posts = posts.map((card) => { const fresh = overlay.counts.get(card.id); return fresh ? { ...card, ...fresh } : card; });
+  }
+
+  const blocked = new Set([...overlay.blocked, ...vector.excludedUsers]);
+  const storyById = new Map(storyPool.map((story) => [story.id, story]));
+  const stories = storyOrder
+    .map((item) => storyById.get(item.id))
+    .filter((story): story is PoolStory => Boolean(story) && !blocked.has(story!.user_id))
+    .slice(0, HOME_STORIES_LIMIT);
+
+  const shorts = rankViralShorts(shortPool, vector, settings, { nowMs, exclude: input.excludeShorts, limit: HOME_SHORTS_LIMIT })
+    .filter((short) => !short.author_user_id || !blocked.has(short.author_user_id));
+  const tokens = await shortTokens(env, token, shorts);
+
+  // Remember what was shown — after the response, fail-open, Redis only.
+  if (withRedis && pageIds.length > 0) {
+    const remember = markSeen(env, userId, pageIds).then(() => undefined, () => undefined);
+    if (input.waitUntil) input.waitUntil(remember); else void remember;
+  }
+
+  const nextOffset = offset + HOME_PAGE_SIZE;
+  const nextTurismoCursor = shared.turismo.length > 0
+    ? String((shared.turismo[shared.turismo.length - 1] as { created_at?: unknown }).created_at ?? turismoCursor ?? '') || null
+    : turismoCursor;
+  const cursor: HomeCursor | null = nextOffset < session.ids.length
+    ? { v: 1, s: sessionId!, o: nextOffset, p: sharedPage + 1, t: nextTurismoCursor }
+    : null;
+
+  return {
+    cursor: cursor ? encodeCursor(cursor) : null,
+    page: { ...shared, posts },
+    overlay: {
+      stamped: overlay.stamped, reposted: overlay.reposted, saved: overlay.saved, blocked: overlay.blocked,
+      order: posts.map((card) => card.id), story_order: stories.map((story) => story.id),
+    },
+    stories,
+    shorts: { rows: shorts, tokens, ttl: SHORTS_HARD_LIMITS.PLAYBACK_TOKEN_TTL },
+    reasons: Object.fromEntries(posts.map((card) => [card.id, session!.reasons[card.id] ?? 'recent'])),
+    personalized: session.personalized,
+    generatedAt: new Date(nowMs).toISOString(),
+  };
+}

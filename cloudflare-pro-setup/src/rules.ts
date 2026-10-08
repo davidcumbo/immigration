@@ -12,7 +12,7 @@
  * be safe in first position: skips, or rules that exempt verified crawlers.
  */
 import { LINK_PREVIEW } from '../../scripts/link-preview-agents.mjs';
-import { MARKER, PATHS, POLICY } from './config.ts';
+import { HOSTS, MARKER, PATHS, POLICY } from './config.ts';
 
 export interface Rule {
   id?: string;
@@ -50,11 +50,15 @@ export function stripServerFields(rule: Rule): Rule {
 
 const TERMINATING = new Set(['block', 'managed_challenge', 'challenge', 'js_challenge']);
 const WEBHOOK_POST = `(http.request.uri.path eq ${quote(PATHS.stripeWebhook)} and http.request.method eq "POST")`;
+const FEED_WEBHOOK_POST = `(http.request.uri.path eq ${quote(PATHS.feedWebhook)} and http.request.method eq "POST")`;
+const EDGE_DB_TUNNEL_HOST = `(http.host eq ${quote(HOSTS.edgeDbTunnel)})`;
 
 // --- Custom rules (phase http_request_firewall_custom) ------------------------------------------
 
 export const CUSTOM = {
   webhook: `${MARKER} 1 Stripe webhook: skip bot checks, managed rules and rate limits (signature-verified)`,
+  feedWebhook: `${MARKER} 1b Feed webhook (pg_net, HMAC-verified in the Worker): skip bot checks, managed rules and rate limits`,
+  edgeDbTunnel: `${MARKER} 1c Edge-db tunnel hostname (Hyperdrive, Access service token in front): skip bot checks, managed rules and rate limits`,
   previews: `${MARKER} 2 Link previews: skip Super Bot Fight Mode on pages and images (never /api/)`,
   countries: `${MARKER} 3 Block unwanted countries (verified crawlers exempt)`,
   admin: `${MARKER} 4 Challenge direct loads of the admin area`,
@@ -76,6 +80,50 @@ export function stripeWebhookRule(): Rule {
       products: ['bic', 'securityLevel'],
     },
     expression: WEBHOOK_POST,
+    enabled: true,
+    logging: { enabled: true },
+  };
+}
+
+/**
+ * The database tells the edge about posts through pg_net (worker/events/dbEvents.ts). Same shape
+ * as the Stripe rule and for the same reason: the request proves itself by HMAC signature inside a
+ * 300 s window, checked in the Worker before anything else, and a bot heuristic misfiring would
+ * only drop invalidations silently. Only POST, only that path; anything else there is still checked.
+ */
+export function feedWebhookRule(): Rule {
+  return {
+    description: CUSTOM.feedWebhook,
+    action: 'skip',
+    action_parameters: {
+      ruleset: 'current',
+      phases: ['http_ratelimit', 'http_request_firewall_managed', 'http_request_sbfm'],
+      products: ['bic', 'securityLevel'],
+    },
+    expression: FEED_WEBHOOK_POST,
+    enabled: true,
+    logging: { enabled: true },
+  };
+}
+
+/**
+ * The whole hostname, not a path: it serves nothing but Hyperdrive's TCP-over-WebSocket stream to
+ * the database, authenticated by a Cloudflare Access service token that Access checks AFTER these
+ * phases. A bot heuristic cannot add protection to a request that carries a 64-character secret
+ * and reaches only a Postgres login prompt behind Access — but Super Bot Fight Mode's managed
+ * challenge does stop it (measured 2026-10-08), which would silently close the edge database path.
+ * Anything without the token still gets Access's 403; the tunnel has no other route.
+ */
+export function edgeDbTunnelRule(): Rule {
+  return {
+    description: CUSTOM.edgeDbTunnel,
+    action: 'skip',
+    action_parameters: {
+      ruleset: 'current',
+      phases: ['http_ratelimit', 'http_request_firewall_managed', 'http_request_sbfm'],
+      products: ['bic', 'securityLevel'],
+    },
+    expression: EDGE_DB_TUNNEL_HOST,
     enabled: true,
     logging: { enabled: true },
   };
@@ -153,7 +201,7 @@ export function emptyUserAgentCoveredBy(live: Rule[]): Rule | undefined {
 }
 
 export function desiredCustomRules(live: Rule[]): { rules: Rule[]; coveredBy?: Rule } {
-  const rules = [stripeWebhookRule(), linkPreviewRule(), countryRule(), adminRule()].filter(
+  const rules = [stripeWebhookRule(), feedWebhookRule(), edgeDbTunnelRule(), linkPreviewRule(), countryRule(), adminRule()].filter(
     (r): r is Rule => r !== null,
   );
   const coveredBy = emptyUserAgentCoveredBy(live);
@@ -228,6 +276,8 @@ type ManagedPolicy = {
 
 export const MANAGED = {
   exception: `${MARKER} Exception: Stripe webhook (signature-verified) skips managed rules`,
+  feedException: `${MARKER} Exception: feed webhook (pg_net, HMAC-verified) skips managed rules`,
+  edgeDbException: `${MARKER} Exception: edge-db tunnel hostname (Access service token in front) skips managed rules`,
   cloudflare: `${MARKER} Cloudflare Managed Ruleset`,
   owasp: `${MARKER} Cloudflare OWASP Core Ruleset`,
   exposedCredentials: `${MARKER} Cloudflare Exposed Credentials Check (legacy)`,
@@ -246,6 +296,22 @@ export function desiredManagedRules(ids: ManagedIds, policy: ManagedPolicy = POL
       action: 'skip',
       action_parameters: { ruleset: 'current' },
       expression: WEBHOOK_POST,
+      enabled: true,
+      logging: { enabled: true },
+    },
+    {
+      description: MANAGED.feedException,
+      action: 'skip',
+      action_parameters: { ruleset: 'current' },
+      expression: FEED_WEBHOOK_POST,
+      enabled: true,
+      logging: { enabled: true },
+    },
+    {
+      description: MANAGED.edgeDbException,
+      action: 'skip',
+      action_parameters: { ruleset: 'current' },
+      expression: EDGE_DB_TUNNEL_HOST,
       enabled: true,
       logging: { enabled: true },
     },

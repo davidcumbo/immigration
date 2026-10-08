@@ -93,7 +93,7 @@ import { beginTurn as beginAiTurn, releaseTurn as releaseAiTurn, settleTurn as s
 import { isPanfiloLanguage } from '../src/lib/panfiloDiscovery';
 import { isInterviewMode, isInterviewRole } from '../src/lib/panfiloInterview';
 import { formatPromptNow } from '../src/lib/panfiloText';
-import { callUserRpc } from './supabaseRpc';
+import { callUserRpc, callUserSelect } from './supabaseRpc';
 import { botDefenseResponse } from './botDefense';
 import { handleAuthRequest, type AuthGatewayDeps } from './auth/gateway';
 import { applyAuthGuard, parseAuthGuardOp, type AuthGuardOp, type AuthGuardResult, type AuthGuardState } from './auth/guard';
@@ -161,8 +161,22 @@ import {
 import { aiSearchAvailable, type AiSearchInstance } from './search/retrieval';
 import { drainSearchIndex, type SearchIndexerEnv } from './search/indexer';
 import { observeRequest } from './requestLog';
+import { ENGAGEMENT_ROUTE, handleShortsEngagementIngest, type EngagementEnv } from './events/api';
+import { consumeEngagementBatch } from './events/consumer';
+import { FOLD_CRON, foldEngagementCounters } from './events/fold';
+import { withRequestMetrics, type ApiMetricsEnv } from './platform/metrics';
+import { HOME_PAGE_ROUTE, handleHomePage, type HomeApiEnv } from './feed/api';
+import { invalidateViewerVector, refreshFeedPools } from './feed/leaves';
+import { DB_EVENT_ROUTE, handleDbEvent, type DbEventsEnv } from './events/dbEvents';
+import { FEED_QUEUE_NAME, consumeFeedEventBatch } from './events/feedConsumer';
+import {
+  CHAT_HISTORY_ROUTE, CHAT_REVOKE_ROUTE, CHAT_TICKET_ROUTE, handleChatHistory, handleChatRevoke, handleChatTicket,
+  type ChatHubDeps, type ChatHubEnv,
+} from './realtime/api';
+import { chatEventFromRow, chatHubMode, publishChatEvent, senderDisplayName } from './realtime/publish';
+import type { ChatTable } from '../src/lib/chatHub/protocol';
 
-export interface Env {
+export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsEnv, ChatHubEnv {
   ASSETS: Fetcher;
   MEDIA: R2Bucket;
   /**
@@ -204,6 +218,11 @@ export interface Env {
   UPSTASH_REDIS_REST_TOKEN?: string;
   /** Kill switch: set to the string "false" to bypass Redis without a code deploy. */
   REDIS_CACHE_ENABLED?: string;
+  /**
+   * "on": the Home aggregator reads the viewer's Redis structures (following list, seen set —
+   * worker/cache/redisStructures.ts). Off until the new database's latency is measured.
+   */
+  FEED_FOLLOWING_LIST?: string;
   // Producer binding only — this Worker never consumes it. The immigration-chatbot Worker
   // (deployed separately, source under worker-chatbot/) is the sole consumer and persists
   // the job to Supabase. Optional: local `wrangler dev` has no queue backend by default.
@@ -242,6 +261,8 @@ export interface Env {
   TURNSTILE_SECRET_KEY?: string;
   /** Comma-separated origins allowed to call /api/auth/*. Defaults to https://immitrip.com and www. */
   AUTH_ALLOWED_ORIGINS?: string;
+  /** How a token is confirmed against Supabase Auth: "always" (default) | "shared" | "local" — see getUserId. */
+  AUTH_REMOTE_CHECK?: string;
 }
 
 export type ModerationContentType = "comment" | "journey_comment";
@@ -342,6 +363,10 @@ const POST_API_PATHS = new Set([
   "/api/auth/signin",
   "/api/auth/signup",
   "/api/auth/recover",
+  ENGAGEMENT_ROUTE,
+  DB_EVENT_ROUTE,
+  CHAT_TICKET_ROUTE,
+  CHAT_REVOKE_ROUTE,
 ]);
 
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
@@ -350,6 +375,8 @@ const GET_API_PATHS = new Set([
   "/api/search/suggestions",
   "/api/reference/geo",
   "/api/home/sidebar",
+  HOME_PAGE_ROUTE,
+  CHAT_HISTORY_ROUTE,
   "/api/feed/page",
   "/api/profile/view",
   "/api/social/story-comments",
@@ -418,6 +445,13 @@ const STORY_MAX_TOKEN_IDS = 30;          // ids accepted per playback-token requ
 // The default chat prompt now lives in the versioned registry (worker/ai/prompts.ts).
 const DEFAULT_CHAT_SYSTEM_PROMPT = ASSISTANT_PROMPTS.general.system;
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MB per file
+/** Voice notes only (see handleUpload): ~2 min at 32 kbps is well under 1 MB; 2 MB leaves room for AAC. */
+const AUDIO_UPLOAD_MAX_BYTES = 2 * 1024 * 1024;
+/** `audio/webm;codecs=opus` → `audio/webm`; empty → octet-stream (refused by the allow-list). */
+function normalizeUploadType(declared: string | null | undefined): string {
+  const bare = (declared ?? "").split(";")[0].trim().toLowerCase();
+  return bare || "application/octet-stream";
+}
 const SIGNED_URL_TTL = 3600; // private signed URLs valid for 1 hour
 const PRIVATE_PREFIX = "private/";
 const ALLOWED_UPLOAD_TYPES = [
@@ -451,8 +485,10 @@ const ALLOWED_UPLOAD_TYPES = [
 //
 // `message-images` is the group chat's OLD prefix, kept readable for photos already posted
 // there; new group photos go to `group-images`, which carries the 30-day rule.
+// `market` left this list on 2026-10-08: product photos are uploaded by the organization's shop in
+// HIMMIH Business (worker/business/api.ts, market-listings/<org>/…), never from the social app.
 const ALLOWED_UPLOAD_BUCKETS = new Set([
-  "avatars", "publicity-screens", "journey", "chat_images", "market", "publicity",
+  "avatars", "publicity-screens", "journey", "chat_images", "publicity",
   "accommodation-photos", "message-images", "audios", "business_profile_images",
   "stories", "group-images", "talent-cv", "talent-photos",
 ]);
@@ -544,7 +580,9 @@ const CONTENT_SECURITY_POLICY = [
   "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://picsum.photos https://img.youtube.com https://i.ytimg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://flagcdn.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com",
+  // The chat hub's WebSocket is same-site, but not every browser extends 'self' to wss:, so the
+  // three hosts the app is served from are named. Additive — nothing else in the policy moves.
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://immitrip.com wss://www.immitrip.com wss://immi7.pages.dev https://challenges.cloudflare.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com",
   "frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com",
   "object-src 'none'",
   "base-uri 'self'",
@@ -612,15 +650,41 @@ function getBearerToken(request: Request): string | null {
 //
 // Two deliberate choices:
 //   * The algorithm is PINNED to ES256 and never read from the token to pick a verifier — that
-//     is the classic algorithm-confusion bug. A token declaring anything else is not trusted
-//     locally; it falls through to the remote check rather than being accepted here.
+//     is the classic algorithm-confusion bug. A token declaring anything else is rejected here
+//     outright: this project issues ES256 tokens only (its JWKS holds EC keys), so a token that
+//     says otherwise was not issued by it.
 //   * `iss` is not asserted, because tokens are issued with the project's original
 //     <ref>.supabase.co issuer while the app now calls the himmih.supabase.co vanity host. The
 //     signature already proves the issuer, so asserting the string would only break on rename.
+//
+// THE REMOTE CHECK AT SCALE (architecture plan 2026-10-07). The confirmation against
+// /auth/v1/user ran once per token per minute PER ISOLATE, from a 500-entry cache. For 5 M
+// people over hundreds of isolates that is one Auth request per API request in the worst case
+// — Supabase Auth is one service in front of one database, and it is the hard ceiling long
+// before anything else. AUTH_REMOTE_CHECK chooses how the confirmation is made:
+//   "always"  today's behaviour: every isolate confirms every token every minute (default).
+//   "shared"  the verdict for a token is shared across isolates in KV for the same minute
+//             (keyed by the token's SHA-256, never the token): one Auth call per active token
+//             per minute platform-wide. Same security semantics as "always" — a revoked or
+//             banned account is still refused within a minute.
+//   "local"   a token whose ES256 signature and expiry verify is trusted without a remote call;
+//             bans take effect at the next token refresh (≤ 1 h, Supabase's access-token
+//             lifetime), which is already the platform's exposure for the browser's own direct
+//             PostgREST reads, where no such check exists. Routes that spend money or storage
+//             keep the remote check in every mode (getUserIdFresh).
+// A verdict is only ever cached when it is DEFINITIVE — Auth answered. A timeout or a 5xx is
+// not remembered, so a struggling Auth service cannot lock a valid account out for a minute.
 const JWKS_MIN_REFETCH_MS = 60_000;      // floor between JWKS fetches, so an unknown kid cannot be used to hammer the JWKS endpoint
 const JWKS_MAX_AGE_MS = 10 * 60_000;
 const AUTH_CACHE_TTL_MS = 60_000;        // revocation/ban is detected within this window
-const AUTH_CACHE_MAX_ENTRIES = 500;      // bounded: a flood of distinct valid tokens must not grow memory without limit
+const AUTH_CACHE_MAX_ENTRIES = 5_000;    // bounded: a flood of distinct valid tokens must not grow memory without limit
+const AUTH_KV_PREFIX = "auth:v1:";
+
+type AuthRemoteCheckMode = "always" | "shared" | "local";
+function authRemoteCheckMode(env: Env): AuthRemoteCheckMode {
+  const raw = env.AUTH_REMOTE_CHECK?.trim().toLowerCase();
+  return raw === "shared" || raw === "local" ? raw : "always";
+}
 
 let jwksKeys: Map<string, CryptoKey> | null = null;
 let jwksFetchedAt = 0;
@@ -742,20 +806,58 @@ async function verifyAccessTokenLocally(
   return { state: "valid", sub: payload.sub };
 }
 
-/** Confirms the token against Supabase Auth (catches revoked/banned/deleted users). */
-async function fetchUserIdRemotely(token: string, env: Env): Promise<string | null> {
+/**
+ * Confirms the token against Supabase Auth (catches revoked/banned/deleted users).
+ * `definitive` says whether Auth actually answered: only a definitive verdict may be cached.
+ */
+async function fetchUserIdRemotely(token: string, env: Env): Promise<{ userId: string | null; definitive: boolean }> {
   try {
     const r = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
       headers: { Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY },
       signal: AbortSignal.timeout(FETCH_TIMEOUT.AUTH_MS),
     });
-    if (!r.ok) return null;
+    if (r.status === 401 || r.status === 403) return { userId: null, definitive: true };
+    if (!r.ok) return { userId: null, definitive: false };
     const user = (await r.json()) as { id?: string };
-    return user?.id ?? null;
+    return { userId: typeof user?.id === "string" && user.id ? user.id : null, definitive: true };
   } catch {
     // Timeout or network failure — treat exactly like "not authenticated" rather
     // than letting every route this gates (every authenticated endpoint) hang.
-    return null;
+    return { userId: null, definitive: false };
+  }
+}
+
+function rememberAuthVerdict(token: string, userId: string | null): void {
+  // Simple bounded cache: drop the oldest entry once full (insertion-ordered Map).
+  if (authCache.size >= AUTH_CACHE_MAX_ENTRIES) {
+    const oldest = authCache.keys().next();
+    if (!oldest.done) authCache.delete(oldest.value);
+  }
+  authCache.set(token, { userId, expiresAt: Date.now() + AUTH_CACHE_TTL_MS });
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** The shared verdict for a token ("shared" mode): KV, keyed by the token's digest, one minute. */
+async function sharedAuthVerdict(token: string, env: Env): Promise<string | null | undefined> {
+  if (!env.CACHE_KV) return undefined;
+  try {
+    const value = await env.CACHE_KV.get<{ u?: unknown }>(`${AUTH_KV_PREFIX}${await sha256Hex(token)}`, { type: "json", cacheTtl: 60 });
+    return value && typeof value.u === "string" ? value.u : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function shareAuthVerdict(token: string, userId: string, env: Env): Promise<void> {
+  if (!env.CACHE_KV) return;
+  try {
+    await env.CACHE_KV.put(`${AUTH_KV_PREFIX}${await sha256Hex(token)}`, JSON.stringify({ u: userId }), { expirationTtl: 60 });
+  } catch {
+    // A verdict that fails to share is confirmed again by the next isolate. Never an error.
   }
 }
 
@@ -769,19 +871,46 @@ async function getUserId(token: string | null, env: Env): Promise<string | null>
   const cached = authCache.get(token);
   if (cached && cached.expiresAt > Date.now()) return cached.userId;
 
-  const userId = await fetchUserIdRemotely(token, env);
-
-  // Only a locally-verified token is worth remembering. Caching an "unknown" result would let a
-  // caller pin an answer for a token we could not authenticate ourselves.
+  const mode = authRemoteCheckMode(env);
   if (local.state === "valid") {
-    // Simple bounded cache: drop the oldest entry once full (insertion-ordered Map).
-    if (authCache.size >= AUTH_CACHE_MAX_ENTRIES) {
-      const oldest = authCache.keys().next();
-      if (!oldest.done) authCache.delete(oldest.value);
+    // The signature and expiry verified here; `sub` is the account. In "local" mode that is the
+    // whole decision; in "shared" mode another isolate's confirmation this minute is reused.
+    if (mode === "local") return local.sub;
+    if (mode === "shared") {
+      const shared = await sharedAuthVerdict(token, env);
+      if (shared === local.sub) {
+        rememberAuthVerdict(token, shared);
+        return shared;
+      }
     }
-    authCache.set(token, { userId, expiresAt: Date.now() + AUTH_CACHE_TTL_MS });
   }
-  return userId;
+
+  const remote = await fetchUserIdRemotely(token, env);
+
+  // Only a locally-verified token is worth remembering, and only a verdict Auth actually gave.
+  // Caching an "unknown" token's answer would let a caller pin a result for a token we could not
+  // authenticate ourselves; caching a timeout would lock a valid account out for a minute.
+  if (local.state === "valid" && remote.definitive) {
+    rememberAuthVerdict(token, remote.userId);
+    if (mode === "shared" && remote.userId === local.sub) await shareAuthVerdict(token, remote.userId, env);
+  }
+  return remote.userId;
+}
+
+/**
+ * The confirmation that never trusts the signature alone, for routes that spend money or
+ * storage: the credits checkout, uploads, the AI turns. Honours the per-isolate cache (a minute),
+ * so a burst of uploads is one Auth call, but ignores AUTH_REMOTE_CHECK's "local" shortcut.
+ */
+async function getUserIdFresh(token: string | null, env: Env): Promise<string | null> {
+  if (!token) return null;
+  const local = await verifyAccessTokenLocally(token, env);
+  if (local.state === "invalid") return null;
+  const cached = authCache.get(token);
+  if (cached && cached.expiresAt > Date.now()) return cached.userId;
+  const remote = await fetchUserIdRemotely(token, env);
+  if (local.state === "valid" && remote.definitive) rememberAuthVerdict(token, remote.userId);
+  return remote.userId;
 }
 
 const SHARED_READ_RPC_MAX_CONCURRENCY = 3;
@@ -799,6 +928,9 @@ const SHARED_READ_RPC_FUNCTIONS = new Set([
 // The AI assistant's per-user conversation store. Durable Object classes must be exported
 // from the Worker's main module; the implementation lives in worker/ai/assistant.ts.
 export { AiAssistant } from './ai/assistant';
+// The feed pool refresher: folds database change events into one pool rebuild per five
+// seconds (worker/feed/refresher.ts). One global instance.
+export { FeedPoolRefresher } from './feed/refresher';
 
 export class RateLimiter implements DurableObject {
   private sharedRpcActive = 0;
@@ -1150,6 +1282,13 @@ async function handleSocialToggle(request: Request, env: Env, kind: SocialToggle
       console.error(`social ${kind} delete failed:`, r.status, await r.text().catch(() => ""));
       return json({ error: "Could not complete the action.", code: "SERVER_ERROR" }, 502);
     }
+  }
+
+  // The Home aggregator ranks from a cached copy of the viewer's likes, saves and follows
+  // (worker/feed/leaves.ts). The toggles this Worker handles itself refresh that copy at once,
+  // so a Short liked a second ago is shown liked on the next Home page.
+  if (kind === "shortLike" || kind === "shortSave" || kind === "follow") {
+    await invalidateViewerVector(env, userId).catch(() => undefined);
   }
 
   return json({ success: true, state: desiredState });
@@ -1630,7 +1769,67 @@ const MESSAGE_TABLES: Record<"direct" | "admin", MessageTableConfig> = {
 
 const STORY_PREVIEW_URL_MAX_LENGTH = 2048;
 
-async function handleMessageCreate(request: Request, env: Env, kind: "direct" | "admin"): Promise<Response> {
+// --- The chat hub's side of a send ----------------------------------------------------------
+//
+// A message is announced to the hub only AFTER the database accepted it and after the HTTP
+// response (ctx.waitUntil): the insert asks PostgREST for the row back (return=representation —
+// the sender can always read their own row under every SELECT policy), takes the sequence the
+// trigger assigned (migration 20261007200000), and publishes a frame built from THAT row, never
+// from the client's body. A retried send that meets 23505 reads the existing row back and
+// publishes it too: the first attempt may have died after commit without announcing it, and the
+// shards dedupe by message id. Nothing about validation, limits, compliance or RLS changes.
+function chatHubDeps(env: Env): ChatHubDeps {
+  return {
+    getBearerToken,
+    getUserId: (token) => getUserId(token, env),
+    readBoundedJson: (req, maxBytes) => readBoundedJson(req, maxBytes),
+    json,
+    allowRateLimit: (userId, bucket, windowSeconds, max) => allowRateLimit(userId, bucket, windowSeconds, max, env),
+    isStaff: (token) => isChatStaff(token, env),
+  };
+}
+
+/** Staff for the chat hub: platform admin or the `messages` permission, as the caller. */
+async function isChatStaff(token: string, env: Env): Promise<boolean> {
+  const admin = await callUserRpc("is_admin", {}, token, env).catch(() => null);
+  if (admin?.ok && admin.data === true) return true;
+  const worker = await callUserRpc("worker_has_permission", { p_permission: "messages" }, token, env).catch(() => null);
+  return Boolean(worker?.ok && worker.data === true);
+}
+
+/** The inserted row's frame to the hub, after the response. Never throws into the route. */
+async function announceChatRow(env: Env, token: string, table: ChatTable, row: Record<string, unknown>, groupId: string | null): Promise<void> {
+  try {
+    const anonymous = table === "messages" && row.is_anonymous === true;
+    const senderId = typeof row.sender_id === "string" ? row.sender_id : null;
+    const senderName = table === "messages" && !anonymous && senderId ? await senderDisplayName(env, token, senderId) : null;
+    const event = chatEventFromRow(table, row, { senderName, groupId });
+    if (!event) {
+      console.log(JSON.stringify({ msg: "chat_hub_no_sequence", table }));
+      return;
+    }
+    const outcome = await publishChatEvent(env, event);
+    console.log(JSON.stringify({ msg: "chat_hub_publish", table, ...outcome }));
+  } catch (error) {
+    console.error(JSON.stringify({ msg: "chat_hub_publish_failed", table, reason: (error as Error)?.name ?? "unknown" }));
+  }
+}
+
+/** The row an insert returned (return=representation), or null. */
+async function insertedRow(response: Response): Promise<Record<string, unknown> | null> {
+  const body = await response.json().catch(() => null) as unknown;
+  const row = Array.isArray(body) ? body[0] : body;
+  return row && typeof row === "object" ? (row as Record<string, unknown>) : null;
+}
+
+/** The existing row of a retried send (23505), read as the user — the sender always sees it. */
+async function existingRow(table: ChatTable, id: string, token: string, env: Env): Promise<Record<string, unknown> | null> {
+  const result = await callUserSelect(`${table}?id=eq.${id}&select=*&limit=1`, token, env).catch(() => null);
+  const row = Array.isArray(result?.data) ? result!.data[0] : null;
+  return row && typeof row === "object" ? (row as Record<string, unknown>) : null;
+}
+
+async function handleMessageCreate(request: Request, env: Env, kind: "direct" | "admin", ctx: ExecutionContext): Promise<Response> {
   const token = getBearerToken(request);
   const userId = await getUserId(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
@@ -1711,13 +1910,15 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
   if (storyId !== undefined) payload.story_id = storyId;
   if (storyPreviewUrl !== undefined) payload.story_preview_url = storyPreviewUrl;
 
+  const hub = chatHubMode(env) !== "off";
   const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${cfg.table}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
       apikey: env.SUPABASE_ANON_KEY,
-      Prefer: "return=minimal",
+      // The row back, so the trigger-assigned sequence can be returned and announced.
+      Prefer: hub ? "return=representation" : "return=minimal",
     },
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
@@ -1726,7 +1927,13 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
   if (!r.ok) {
     const errBody = (await r.json().catch(() => ({}))) as { code?: string };
     if (errBody?.code === "23505") {
-      // Retried send of the same client-generated id — the message already exists.
+      // Retried send of the same client-generated id — the message already exists. The first
+      // attempt may have died after commit without announcing it: announce it now (deduped).
+      if (hub) {
+        const row = await existingRow(cfg.table as ChatTable, messageId, token, env);
+        if (row) ctx.waitUntil(announceChatRow(env, token, cfg.table as ChatTable, row, null));
+        return json({ success: true, id: messageId, sequence: typeof row?.sequence === "number" ? row.sequence : null });
+      }
       return json({ success: true, id: messageId });
     }
     if (errBody?.code === "23503") {
@@ -1748,11 +1955,17 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
     );
   }
 
+  if (hub) {
+    const row = await insertedRow(r);
+    if (row) ctx.waitUntil(announceChatRow(env, token, cfg.table as ChatTable, row, null));
+    return json({ success: true, id: messageId, sequence: typeof row?.sequence === "number" ? row.sequence : null });
+  }
+  await r.body?.cancel().catch(() => undefined);
   return json({ success: true, id: messageId });
 }
 
-const handleDirectMessage = (request: Request, env: Env) => handleMessageCreate(request, env, "direct");
-const handleAdminMessage = (request: Request, env: Env) => handleMessageCreate(request, env, "admin");
+const handleDirectMessage = (request: Request, env: Env, ctx: ExecutionContext) => handleMessageCreate(request, env, "direct", ctx);
+const handleAdminMessage = (request: Request, env: Env, ctx: ExecutionContext) => handleMessageCreate(request, env, "admin", ctx);
 
 // =====================================================================================
 // Production hardening — community/group chat message writes (public.messages).
@@ -1786,7 +1999,7 @@ async function allowGroupMessageCreate(userId: string, env: Env): Promise<{ allo
   return { allowed: true, retryAfterSeconds: 0 };
 }
 
-async function handleGroupMessageCreate(request: Request, env: Env): Promise<Response> {
+async function handleGroupMessageCreate(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const token = getBearerToken(request);
   const userId = await getUserId(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
@@ -1858,13 +2071,14 @@ async function handleGroupMessageCreate(request: Request, env: Env): Promise<Res
   if (mediaUrl !== undefined) payload.media_url = mediaUrl;
   if (typeof replyTo === "string") payload.reply_to = replyTo;
 
+  const hub = chatHubMode(env) !== "off";
   const r = await fetch(`${env.SUPABASE_URL}/rest/v1/messages`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
       apikey: env.SUPABASE_ANON_KEY,
-      Prefer: "return=minimal",
+      Prefer: hub ? "return=representation" : "return=minimal",
     },
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
@@ -1873,6 +2087,11 @@ async function handleGroupMessageCreate(request: Request, env: Env): Promise<Res
   if (!r.ok) {
     const errBody = (await r.json().catch(() => ({}))) as { code?: string };
     if (errBody?.code === "23505") {
+      if (hub) {
+        const row = await existingRow("messages", messageId, token, env);
+        if (row) ctx.waitUntil(announceChatRow(env, token, "messages", row, groupId));
+        return json({ success: true, id: messageId, sequence: typeof row?.sequence === "number" ? row.sequence : null });
+      }
       return json({ success: true, id: messageId });
     }
     console.error("group message insert failed:", r.status, errBody);
@@ -1884,6 +2103,12 @@ async function handleGroupMessageCreate(request: Request, env: Env): Promise<Res
     );
   }
 
+  if (hub) {
+    const row = await insertedRow(r);
+    if (row) ctx.waitUntil(announceChatRow(env, token, "messages", row, groupId));
+    return json({ success: true, id: messageId, sequence: typeof row?.sequence === "number" ? row.sequence : null });
+  }
+  await r.body?.cancel().catch(() => undefined);
   return json({ success: true, id: messageId });
 }
 
@@ -2512,7 +2737,7 @@ export async function publishChatHistory(env: Env, userId: string, question: str
 
 async function handleChat(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
   if (!chatProviderConfigured(env)) {
     console.error("chat_provider_configuration_missing");
@@ -2670,7 +2895,8 @@ async function aiAssistantAccess(request: Request, env: Env): Promise<{ userId: 
   if (mode !== "on" && mode !== "staff") return json({ error: "Not found." }, 404);
 
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  // The assistant spends AI credits: the signature alone is never enough here.
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
   if (!env.AI_ASSISTANT || !isUuid(userId)) {
     console.error("ai_assistant_unavailable");
@@ -3141,7 +3367,7 @@ function isVisionRequest(contents: any[]): boolean {
 
 async function handleGenerate(request: Request, env: Env): Promise<Response> {
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
   if (await hasPendingCompliance(token, env)) {
@@ -3311,7 +3537,8 @@ async function callServiceRoleRpc(
 // --- Uploads: multipart form { file, bucket, visibility? } → R2 → { key, url } ---
 async function handleUpload(request: Request, env: Env, origin: string): Promise<Response> {
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  // Storage is spent here: confirmed with Auth whatever AUTH_REMOTE_CHECK says.
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
   // Multipart overhead is small, but allow it in addition to the exact file cap.
@@ -3341,9 +3568,19 @@ async function handleUpload(request: Request, env: Env, origin: string): Promise
   if (!(file instanceof File)) return json({ error: "Missing file." }, 400);
   if (!ALLOWED_UPLOAD_BUCKETS.has(bucket)) return json({ error: "Unsupported upload bucket." }, 400);
   if (file.size > MAX_UPLOAD_BYTES) return json({ error: "File too large (max 25MB)." }, 413);
-  const contentType = file.type || "application/octet-stream";
+  // The declared type is matched WITHOUT its parameters: a browser's MediaRecorder reports
+  // `audio/mp4` on iOS and `audio/webm;codecs=opus` on Chrome, and the allow-list names
+  // media types, not codec strings. What is stored is the bare type; the bytes are still
+  // measured against it below (hasExpectedFileSignature), so the parameter carries no trust.
+  const contentType = normalizeUploadType(file.type);
   if (!ALLOWED_UPLOAD_TYPES.includes(contentType)) {
     return json({ error: `Unsupported file type: ${contentType}` }, 415);
+  }
+  // Voice notes are the only audio the platform accepts, and a voice note is small: the
+  // recorder caps them at two minutes near 32 kbps (ChatGroupPage), so anything larger is
+  // not a voice note. Keeps a single chat from carrying megabytes of audio per message.
+  if (contentType.startsWith("audio/") && file.size > AUDIO_UPLOAD_MAX_BYTES) {
+    return json({ error: "Voice notes must be 2 MB or less." }, 413);
   }
   if (bucket === TALENT_CV_BUCKET && (!isPrivate || contentType !== "application/pdf" || file.size > TALENT_CV_MAX_BYTES)) {
     return json({ error: "CVs must be private PDF files of 5 MB or less." }, 415);
@@ -4200,7 +4437,7 @@ async function handlePublicSeoDetail(entity: SeoEntity, url: URL, env: Env): Pro
 // the client only ever sends a package_id, never an amount.
 async function handleCreditsCheckout(request: Request, env: Env, origin: string): Promise<Response> {
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
   if (!env.STRIPE_SECRET_KEY) {
@@ -4409,7 +4646,7 @@ async function loadUploadSession(uploadId: string, token: string, env: Env): Pro
 
 async function handleShortsUploadInit(request: Request, env: Env): Promise<Response> {
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
   if (!(await allowRateLimit(userId, "shorts-init", 3600, SHORTS_INIT_RATE_LIMIT_MAX, env))) {
@@ -4510,7 +4747,7 @@ function shortsRpcError(result: { ok: boolean; status: number; data: any }): Res
 
 async function handleShortsUploadPart(request: Request, env: Env, url: URL): Promise<Response> {
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
   const uploadId = url.searchParams.get("upload_id") || "";
@@ -4571,7 +4808,7 @@ async function handleShortsUploadPart(request: Request, env: Env, url: URL): Pro
 
 async function handleShortsUploadComplete(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
   let body: { upload_id?: string };
@@ -5168,7 +5405,7 @@ function storyRpcError(result: { ok: boolean; status: number; data: any }): Resp
 
 async function handleStoryUploadInit(request: Request, env: Env): Promise<Response> {
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
   if (!(await allowRateLimit(userId, "story-init", 3600, STORY_INIT_RATE_LIMIT_MAX, env))) {
@@ -5237,7 +5474,7 @@ async function handleStoryUploadInit(request: Request, env: Env): Promise<Respon
 
 async function handleStoryUploadPart(request: Request, env: Env, url: URL): Promise<Response> {
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
   const uploadId = url.searchParams.get("upload_id") || "";
@@ -5296,7 +5533,7 @@ async function handleStoryUploadPart(request: Request, env: Env, url: URL): Prom
 
 async function handleStoryUploadComplete(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
+  const userId = await getUserIdFresh(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
   let body: { upload_id?: string };
@@ -5936,6 +6173,22 @@ const handlers = {
       if (pathname.startsWith("/shorts-media/") && request.method === "GET") {
         return await serveShortsMedia(request, url, env, ctx);
       }
+      // Shorts engagement through the queue (worker/events/). 404 PIPELINE_OFF while the
+      // ENGAGEMENT_PIPELINE switch excludes the caller — the player then uses the direct RPC.
+      if (pathname === ENGAGEMENT_ROUTE && request.method === "POST") {
+        return await handleShortsEngagementIngest(request, env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          readBoundedJson: (req, maxBytes) => readBoundedJson(req, maxBytes),
+          json,
+        });
+      }
+      // The database's own change events (worker/events/dbEvents.ts): no user session — the
+      // trigger's HMAC signature is verified before anything else. 404 while DB_EVENT_SECRET
+      // is not configured, so the route does not exist until the owner turns it on.
+      if (pathname === DB_EVENT_ROUTE && request.method === "POST") {
+        return await handleDbEvent(request, env, { readBoundedBody, json });
+      }
 
       // --- Story video ----------------------------------------------------------
       if (pathname === "/api/stories/upload/init" && request.method === "POST") {
@@ -6054,13 +6307,13 @@ const handlers = {
         return await handleJourneyCommentDeleteRoute(request, env, ctx);
       }
       if (pathname === "/api/social/message" && request.method === "POST") {
-        return await handleDirectMessage(request, env);
+        return await handleDirectMessage(request, env, ctx);
       }
       if (pathname === "/api/social/admin-message" && request.method === "POST") {
-        return await handleAdminMessage(request, env);
+        return await handleAdminMessage(request, env, ctx);
       }
       if (pathname === "/api/social/group-message" && request.method === "POST") {
-        return await handleGroupMessageCreate(request, env);
+        return await handleGroupMessageCreate(request, env, ctx);
       }
       if (pathname === "/api/search" && request.method === "GET") {
         return await handleSearch(request, url, env);
@@ -6073,6 +6326,27 @@ const handlers = {
       }
       if (pathname === "/api/home/sidebar" && request.method === "GET") {
         return await handleHomeSidebar(request, env);
+      }
+      // The Home aggregator (worker/feed/): one request for the whole Home page, ranked at the
+      // edge. 404 AGGREGATOR_OFF while the HOME_AGGREGATOR switch excludes the caller.
+      if (pathname === HOME_PAGE_ROUTE && request.method === "GET") {
+        return await handleHomePage(request, env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          json,
+          waitUntil: (promise) => ctx.waitUntil(promise),
+        });
+      }
+      // The chat hub (worker/realtime/): who may listen is decided here and signed into a ticket;
+      // the socket itself is opened on the realtime Worker. 404 HUB_OFF keeps today's channel.
+      if (pathname === CHAT_TICKET_ROUTE && request.method === "POST") {
+        return await handleChatTicket(request, env, chatHubDeps(env));
+      }
+      if (pathname === CHAT_HISTORY_ROUTE && request.method === "GET") {
+        return await handleChatHistory(request, env, chatHubDeps(env));
+      }
+      if (pathname === CHAT_REVOKE_ROUTE && request.method === "POST") {
+        return await handleChatRevoke(request, env, chatHubDeps(env));
       }
       if (pathname === "/api/feed/page" && request.method === "GET") {
         return await handleFeedPage(request, url, env);
@@ -6171,7 +6445,28 @@ const handlers = {
    * `drainSearchIndex` is bounded (INDEX_BATCH_SIZE documents per tick) and idempotent, so
    * a slow tick overlapping the next one converges rather than corrupts.
    */
-  async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+  async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+    // The engagement maintenance (fold → rescore → prune, in bounded loops) has its own schedule
+    // (minutes 3, 8, 13 …), away from the database's own pg_cron minutes and from the search
+    // drain below — see worker/events/fold.ts. One payload-free line per tick, always.
+    if (event.cron === FOLD_CRON) {
+      ctx.waitUntil(
+        foldEngagementCounters(env).then((outcome) => {
+          console.log(JSON.stringify({ msg: "engagement_maintenance", ...outcome }));
+        }),
+      );
+      return;
+    }
+    // The Home aggregator's shared pools (worker/feed/leaves.ts): rebuilt in the background so a
+    // request almost never has to. A no-op while HOME_AGGREGATOR is "off".
+    if ((env.HOME_AGGREGATOR ?? "off").trim().toLowerCase() !== "off") {
+      ctx.waitUntil(
+        refreshFeedPools(env).then(
+          (outcome) => console.log(JSON.stringify({ msg: "feed_pools_refresh", ...outcome })),
+          (error) => console.error("Feed pools refresh failed:", (error as Error)?.message),
+        ),
+      );
+    }
     ctx.waitUntil(
       drainSearchIndex(env as SearchIndexerEnv).then(
         (result) => {
@@ -6187,7 +6482,30 @@ const handlers = {
       ),
     );
   },
+
+  /**
+   * Queue consumer. Two queues: `himmih-engagement` (worker/events/consumer.ts) applies Shorts
+   * engagement batches; `himmih-feed-events` (worker/events/feedConsumer.ts) fans a newly
+   * published post out to its followers' lists. A delivery from any other queue means a
+   * configuration mistake; it is retried with a delay rather than acknowledged, so after
+   * max_retries it lands in that queue's dead letter queue instead of vanishing.
+   */
+  async queue(batch: MessageBatch<unknown>, env: Env): Promise<void> {
+    if (batch.queue === ENGAGEMENT_QUEUE_NAME) {
+      await consumeEngagementBatch(batch, env);
+      return;
+    }
+    if (batch.queue === FEED_QUEUE_NAME) {
+      await consumeFeedEventBatch(batch, env);
+      return;
+    }
+    console.error(JSON.stringify({ msg: "queue_unknown", queue: batch.queue, size: batch.messages.length }));
+    batch.retryAll({ delaySeconds: 300 });
+  },
 };
+
+/** Must match the consumer entry in wrangler.worker.jsonc. */
+const ENGAGEMENT_QUEUE_NAME = "himmih-engagement";
 
 export default {
   ...handlers,
@@ -6198,6 +6516,8 @@ export default {
    * line may contain, and why it is never the URL.
    */
   fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    return observeRequest(request, () => handlers.fetch(request, env, ctx));
+    // Outside the request log, so the log keeps its narrow, gated contract: the metrics module
+    // (worker/platform/metrics.ts) writes one Analytics Engine data point per /api request.
+    return withRequestMetrics(env, request, () => observeRequest(request, () => handlers.fetch(request, env, ctx)));
   },
 };

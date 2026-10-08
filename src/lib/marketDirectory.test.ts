@@ -1,103 +1,125 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const calls: Array<[string, unknown[]]> = [];
-let rows: unknown[] = [];
-const builder: Record<string, unknown> = {};
-for (const method of ['select', 'eq', 'in', 'or', 'order', 'range']) {
-  builder[method] = (...args: unknown[]) => { calls.push([method, args]); return builder; };
-}
-builder.then = (resolve: (value: unknown) => unknown) => resolve({ data: rows, error: null });
-vi.mock('./supabase', () => ({ supabase: { from: (table: string) => { calls.push(['from', [table]]); return builder; } } }));
+const calls: Array<[string, unknown]> = [];
+let answer: unknown = null;
+vi.mock('./supabase', () => ({
+  supabase: {
+    rpc: (name: string, args?: unknown) => { calls.push([name, args]); return Promise.resolve({ data: answer, error: null }); },
+    from: (table: string) => { throw new Error(`the market reads no table directly (asked for ${table})`); },
+  },
+}));
 
-import { fetchMarketPage, matchesSubcategory, parseListingMeta, subcategoryFilter, toMarketItem } from './marketDirectory';
+import { fetchMarketItem, fetchMarketItemsByIds, fetchMarketPage, fetchMyPurchases, parseListingMeta, toMarketItem } from './marketDirectory';
 import { readSource } from '../test/readSource';
 
-beforeEach(() => { calls.length = 0; rows = []; });
+beforeEach(() => { calls.length = 0; answer = null; });
 
-describe('what a listing\'s description carries', () => {
+const ORG = { id: 'o1', name: 'A Tech', verified: true, country_code: 'PT' };
+const row = {
+  id: 'm1', name: 'Guia', price: '12.5', currency: 'EUR', category: 'guides', subcategory: 'livros_ebooks', description: 'Um guia.',
+  image: null, rating: null, sales_count: null, is_digital: true, status: 'active', stock: null, organization: ORG, is_mine: false,
+};
+
+describe('what a listing\'s description used to carry', () => {
   it('the sub-category and the currency, and the text without them', () => {
     expect(parseListingMeta('Ténis novos.\n\n[cat:tenis_sapatilhas][cur:USD]', 'apparel'))
       .toEqual({ description: 'Ténis novos.', displayCategory: 'tenis_sapatilhas', currency: 'USD' });
   });
-  it('a currency on its own is read (it used to be lost: the code read capture group 2 of 1)', () => {
-    expect(parseListingMeta('Livro.\n\n[cur:AOA]', 'guides')).toMatchObject({ description: 'Livro.', currency: 'AOA', displayCategory: 'moda_masculina' });
-  });
   it('without a suffix, the sub-category comes from the database category', () => {
     expect(parseListingMeta('Relógio.', 'gastronomy')).toEqual({ description: 'Relógio.', displayCategory: 'relogios_acessorios', currency: 'E' });
-    expect(parseListingMeta(null, 'other').displayCategory).toBe('other');
   });
 });
 
-describe('a listing shows nothing that does not exist', () => {
-  const row = { id: 'm1', name: 'Guia', price: '12.5', category: 'guides', description: 'x', image: null, seller_id: 'u1', rating: null, sales_count: null, is_digital: true, seller: { id: 'u1', full_name: 'Maria', username: null, avatar_url: null } };
-  it('no rating when nobody rated it (it used to print 5.0)', () => {
-    expect(toMarketItem(row, 'fallback.png')).toMatchObject({ rating: null, salesCount: 0, price: 12.5, seller: { name: 'Maria' } });
-    expect(toMarketItem({ ...row, rating: '4.2' }, 'fallback.png').rating).toBe(4.2);
-  });
-});
-
-describe('the sub-category filter, in the database', () => {
-  it('a sub-category a database category maps to also finds the listings without a suffix', () => {
-    expect(subcategoryFilter('tenis_sapatilhas')).toBe('description.like.*[cat_tenis_sapatilhas]*,and(category.eq.apparel,description.not.like.*[cat_*)');
-  });
-  it('any other sub-category: its suffix only', () => {
-    expect(subcategoryFilter('perfumes_cosmeticos')).toBe('description.like.*[cat_perfumes_cosmeticos]*');
-  });
-  it('only a lowercase key reaches the filter, and never a character the grammar reserves', () => {
-    expect(subcategoryFilter('x),or(id.neq.0')).toBeNull();
-    expect(subcategoryFilter('Tenis')).toBeNull();
-    expect(subcategoryFilter('tenis_sapatilhas')).not.toMatch(/:/);
-  });
-  it('an unknown value reads nothing at all', async () => {
-    expect(await fetchMarketPage({ from: 0, to: 23 }, 'x;drop', 'f.png')).toEqual([]);
-    expect(calls).toEqual([['from', ['market_items']], ['select', [expect.any(String)]], ['eq', ['status', 'active']]]);
-  });
-  it('browsing: active listings, the filter, newest first, by range', async () => {
-    await fetchMarketPage({ from: 24, to: 47 }, 'moda_feminina', 'f.png');
-    expect(calls).toContainEqual(['eq', ['status', 'active']]);
-    expect(calls).toContainEqual(['or', ['description.like.*[cat_moda_feminina]*,and(category.eq.services,description.not.like.*[cat_*)']]);
-    expect(calls).toContainEqual(['order', ['created_at', { ascending: false }]]);
-    expect(calls).toContainEqual(['range', [24, 47]]);
-  });
-  it('the sort, condition and kind chosen are applied by the database, id last for a stable page edge', async () => {
-    await fetchMarketPage({ from: 0, to: 23 }, { subcategory: 'all', sort: 'price_asc', condition: 'used', kind: 'physical' }, 'f.png');
-    expect(calls).toContainEqual(['eq', ['condition', 'used']]);
-    expect(calls).toContainEqual(['eq', ['is_digital', false]]);
-    const orders = calls.filter(([method]) => method === 'order').map(([, args]) => args);
-    expect(orders).toEqual([['price', { ascending: true }], ['id', { ascending: true }]]);
-    expect(calls.some(([method]) => method === 'or')).toBe(false);
-  });
-  it('reads the listing details the sell form writes', () => {
-    const row = {
-      id: 'm1', name: 'Ténis', price: '125', category: 'apparel', description: 'Novos.\n\n[cat:tenis_sapatilhas][cur:EUR]', image: null, seller_id: 'u1',
-      rating: null, sales_count: 0, is_digital: false, condition: 'like_new', brand: 'Nike', is_imported: true, imported_from: 'PT',
-      location_country: 'AO', location_city: 'Luanda', pickup_available: true, local_contact: false,
-      shipping_options: [{ to: 'PT', price: 125, days: 7 }, { to: 'bad' }],
-      seller: null,
-    };
-    expect(toMarketItem(row, 'f.png')).toMatchObject({
-      currency: 'EUR', condition: 'like_new', brand: 'Nike', isImported: true, importedFrom: 'PT', locationCountry: 'AO', locationCity: 'Luanda',
-      pickupAvailable: true, localContact: false, shipping: [{ to: 'PT', price: 125, days: 7 }], seller: { name: 'Emigrante' },
+describe('a listing as the catalogue returns it', () => {
+  it('carries its organization, its own columns for sub-category and currency, and no seller', () => {
+    const item = toMarketItem(row, 'fallback.png');
+    expect(item).toMatchObject({
+      price: 12.5, currency: 'EUR', displayCategory: 'livros_ebooks', description: 'Um guia.', image: 'fallback.png',
+      organization: { id: 'o1', name: 'A Tech', verified: true, countryCode: 'PT' }, isMine: false, rating: null, salesCount: 0,
+      stock: null, status: 'active', available: true,
     });
-    // A row from before the migration (no detail columns) still reads.
-    expect(toMarketItem({ ...row, condition: undefined, shipping_options: undefined, imported_from: 'Portugal' }, 'f.png'))
-      .toMatchObject({ condition: 'new', shipping: [], importedFrom: null });
+    expect('seller' in item).toBe(false);
   });
-  it('the same rule applies to what a search found', () => {
-    expect(matchesSubcategory({ displayCategory: 'moda_feminina', category: 'services' }, 'moda_feminina')).toBe(true);
-    expect(matchesSubcategory({ displayCategory: 'tenis_sapatilhas', category: 'apparel' }, 'moda_feminina')).toBe(false);
+  it('no rating when nobody rated it (it used to print 5.0); the server\'s word on availability wins', () => {
+    expect(toMarketItem({ ...row, rating: '4.2', available: false, stock: 0, status: 'sold_out' }, 'f.png')).toMatchObject({ rating: 4.2, available: false, stock: 0, status: 'sold_out' });
+    expect(toMarketItem({ ...row, status: 'paused' }, 'f.png').available).toBe(false);
+  });
+  it('reads the listing details and drops what is malformed', () => {
+    const physical = {
+      ...row, is_digital: false, condition: 'like_new', brand: 'Nike', is_imported: true, imported_from: 'PT', location_country: 'AO', location_city: 'Luanda',
+      pickup_available: true, local_contact: false, shipping_options: [{ to: 'PT', price: 125, days: 7 }, { to: 'bad' }], stock: 3, organization: null,
+    };
+    expect(toMarketItem(physical, 'f.png')).toMatchObject({
+      condition: 'like_new', brand: 'Nike', isImported: true, importedFrom: 'PT', locationCountry: 'AO', locationCity: 'Luanda',
+      pickupAvailable: true, localContact: false, shipping: [{ to: 'PT', price: 125, days: 7 }], stock: 3, organization: null,
+    });
+    expect(toMarketItem({ ...physical, condition: 'broken', imported_from: 'Portugal', shipping_options: 'x', stock: 'many' as unknown as number }, 'f.png'))
+      .toMatchObject({ condition: 'new', importedFrom: null, shipping: [], stock: null });
+  });
+  it('only a listing\'s own picture or a safe URL reaches an <img>', () => {
+    expect(toMarketItem({ ...row, image: '/media/market-listings/o1/x.jpg' }, 'f.png').image).toBe('/media/market-listings/o1/x.jpg');
+    expect(toMarketItem({ ...row, image: 'javascript:alert(1)' }, 'f.png').image).toBe('f.png');
+  });
+});
+
+describe('the catalogue is one call per page, filtered and sorted by the database', () => {
+  it('browsing: the filters chosen, offset and limit from the range', async () => {
+    answer = { enabled: true, items: [row] };
+    const items = await fetchMarketPage({ from: 24, to: 47 }, { subcategory: 'moda_feminina', sort: 'price_asc', condition: 'used', kind: 'physical' }, 'f.png');
+    expect(calls).toEqual([['market_browse', { p_subcategory: 'moda_feminina', p_condition: 'used', p_kind: 'physical', p_sort: 'price_asc', p_offset: 24, p_limit: 24 }]]);
+    expect(items).toHaveLength(1);
+  });
+  it('a sub-category alone still works; "all" sends nulls', async () => {
+    answer = { enabled: true, items: [] };
+    await fetchMarketPage({ from: 0, to: 23 }, 'all', 'f.png');
+    expect(calls[0]).toEqual(['market_browse', { p_subcategory: null, p_condition: null, p_kind: null, p_sort: 'newest', p_offset: 0, p_limit: 24 }]);
+  });
+  it('an unknown sub-category reads nothing at all', async () => {
+    expect(await fetchMarketPage({ from: 0, to: 23 }, 'x;drop', 'f.png')).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+  it('a closed catalogue (switch off) is an empty page, not an error', async () => {
+    answer = { enabled: false, items: [] };
+    expect(await fetchMarketPage({ from: 0, to: 23 }, 'all', 'f.png')).toEqual([]);
+  });
+  it('search results are hydrated by id, at most 50 at a time, and nothing is asked for nothing', async () => {
+    expect(await fetchMarketItemsByIds([], 'f.png')).toEqual([]);
+    expect(calls).toEqual([]);
+    answer = [row];
+    await fetchMarketItemsByIds(Array.from({ length: 60 }, (_, i) => `id${i}`), 'f.png');
+    expect((calls[0][1] as { p_ids: string[] }).p_ids).toHaveLength(50);
+  });
+  it('one product by its id, or null', async () => {
+    answer = { ...row, description: 'Um guia completo.', available: true };
+    expect((await fetchMarketItem('m1', 'f.png'))?.description).toBe('Um guia completo.');
+    expect(calls[0]).toEqual(['market_get_item', { p_item_id: 'm1' }]);
+    answer = null;
+    expect(await fetchMarketItem('m2', 'f.png')).toBeNull();
+  });
+});
+
+describe('the buyer\'s orders', () => {
+  it('come from one call, with where each one stands', async () => {
+    answer = [{
+      id: 'p1', item_id: 'm1', item_name: 'Guia', quantity: 2, price_paid: '25', unit_price: '12.5', created_at: '2026-10-08T10:00:00Z',
+      status_changed_at: '2026-10-08T11:00:00Z', status: 'shipped', tracking_code: 'RR1', delivery_method: 'ship', organization: { name: 'A Tech' },
+      seller_name: 'Ana', image: null, is_digital: false,
+    }];
+    const [record] = await fetchMyPurchases('f.png');
+    expect(calls).toEqual([['market_my_purchases', undefined]]);
+    expect(record).toMatchObject({ quantity: 2, price: 25, unitPrice: 12.5, status: 'shipped', trackingCode: 'RR1', deliveryMethod: 'ship', organizationName: 'A Tech', image: 'f.png' });
+    answer = [{ id: 'p2', item_id: null, item_name: 'X', price_paid: '1', created_at: '2026-10-08T10:00:00Z', status: 'weird' }];
+    expect((await fetchMyPurchases('f.png'))[0]).toMatchObject({ status: 'paid', quantity: 1, deliveryMethod: null, organizationName: '' });
   });
 });
 
 describe('the market page', () => {
   const PAGE = readSource('src/pages/MarketPage.tsx');
   const FACTS = readSource('src/components/market/MarketListingFacts.tsx');
-  const FORM = readSource('src/components/market/MarketSellForm.tsx');
   it('reads a page at a time and searches on the server', () => {
     expect(PAGE).toContain("searchType: 'market_item',");
     expect(PAGE).not.toMatch(/\bmarketItems\b/);
     expect(PAGE).toContain('<DirectoryFooter {...directory} />');
-    expect(PAGE).toContain('<DirectoryFooter {...myShop} />');
   });
   it('a listing\'s page reads it by its id', () => {
     expect(PAGE).toContain('queryFn: () => fetchMarketItem(itemId!, fallbackImage),');
@@ -107,8 +129,9 @@ describe('the market page', () => {
     expect(PAGE).not.toMatch(/item\.rating/);
     expect((FACTS.match(/item\.rating !== null &&/g) ?? []).length).toBe(1);
   });
-  it('stays light: the sell form is a lazy chunk, and the wallet is read only while a purchase is confirmed', () => {
-    expect(PAGE).toMatch(/lazy\(\(\) => import\('\.\.\/components\/market\/MarketSellForm'\)/);
+  it('stays light: no shop and no form here (selling lives in HIMMIH Business), the wallet is read only while a purchase is confirmed', () => {
+    expect(PAGE).not.toMatch(/MarketSellForm|fetchMySales|fetchMyMarketItems|from\('market_items'\)/);
+    expect(PAGE).toContain("navigateToTrustedBusinessOrigin(`${businessOrigin()}/market`)");
     expect(PAGE).toContain('enabled: Boolean(myId) && Boolean(checkoutItem),');
     expect(PAGE).not.toMatch(/useEffect\(/);
   });
@@ -117,12 +140,10 @@ describe('the market page', () => {
     expect(PAGE).toContain("cartName: t('savedCartName')");
     expect(readSource('src/lib/savedCollections.ts')).toContain("supabase.rpc('save_market_item', { p_item_id: itemId, p_cart_name: cartName })");
   });
-  it('the sell form writes every detail the migration added and nothing the database would refuse', () => {
-    for (const column of ['condition', 'brand', 'is_imported', 'imported_from', 'location_country', 'location_city', 'pickup_available', 'local_contact', 'shipping_options']) {
-      expect(FORM, column).toMatch(new RegExp(`^\\s+${column}[,:]`, 'm'));
-    }
-    expect(FORM).toContain('normalizeUserText(name, MARKET_TEXT_LIMITS.name)');
-    expect(FORM).toContain("uploadToR2('market', cropped)");
-    expect(FORM).not.toMatch(/supabase\.storage|\/api\/upload/);
+  it('the purchase sends the quantity and the delivery chosen; a product of the viewer\'s own organization is never bought', () => {
+    expect(PAGE).toContain('quantity_param: checkoutItem.isDigital ? 1 : quantity,');
+    expect(PAGE).toContain('delivery_param: checkoutItem.isDigital ? undefined : deliveryChoice || undefined,');
+    expect(PAGE).toContain('if (item.isMine) {');
+    expect(PAGE).toContain('disabled={processing || walletBalance === null || walletBalance < total}');
   });
 });

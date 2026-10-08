@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { NavigationType, useLocation, useNavigationType } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext';
 import { getRouteScroll, setRouteScroll } from '../lib/routeState';
+import { releaseOrphanScrollLocks } from '../lib/scrollLock';
 
 const LIST_ROUTES = new Set([
   '/', '/notifications', '/search', '/blog', '/market', '/eventos',
@@ -60,6 +61,12 @@ export function RouteScrollRestoration() {
   const shownPath = useRef<string | null>(null);
 
   useLayoutEffect(() => {
+    // A navigation is the one moment every surface of the previous page is gone: anything still
+    // freezing the document with no holder (lib/scrollLock.ts) is a leak, cleared before the
+    // new page paints. The page that opens must always scroll.
+    const orphans = releaseOrphanScrollLocks();
+    if (orphans.length > 0) console.warn('scroll_lock_orphan_cleared', orphans.join(','));
+
     const managed = isScrollManagedRoute(location.pathname);
     const pageChanged = shownPath.current !== location.pathname;
     shownPath.current = location.pathname;

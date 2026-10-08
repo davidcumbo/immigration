@@ -54,10 +54,55 @@ async function authedWorkerPost<T>(path: string, body: unknown): Promise<T> {
   return payload as T;
 }
 
+async function authedWorkerGet<T>(path: string, headers: Record<string, string> = {}): Promise<T> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new WorkerApiError('You must be signed in.', 401, 'UNAUTHORIZED');
+
+  const res = await fetch(path, { headers: { Authorization: `Bearer ${token}`, ...headers } });
+  const payload = await res.json().catch(() => ({}) as Record<string, unknown>);
+  if (!res.ok) {
+    throw new WorkerApiError(
+      typeof payload.error === 'string' ? payload.error : 'Request failed.',
+      res.status,
+      (typeof payload.code === 'string' ? payload.code : 'SERVER_ERROR') as WorkerErrorCode,
+      typeof payload.retryAfterSeconds === 'number' ? payload.retryAfterSeconds : undefined,
+    );
+  }
+  return payload as T;
+}
+
 export interface ToggleResult {
   success: true;
   state: boolean;
 }
+
+/** What POST /api/realtime/ticket answers (worker/realtime/api.ts). */
+export interface ChatTicketResponse {
+  ticket: string;
+  subprotocol: string;
+  connectPath: string;
+  channel: string;
+  shard: { index: number; count: number };
+  /** ms since epoch. */
+  expiresAt: number;
+  /** Keep the legacy channel too and let both feed the page (the compare stage). */
+  dual: boolean;
+  heartbeatMs: number;
+}
+
+/**
+ * The chat hub's routes (src/lib/chatHub/transport.ts is the only caller). A 404 HUB_OFF from
+ * the ticket route is the server saying "keep today's Realtime channel", not an error.
+ */
+export const realtimeApi = {
+  ticket: (channel: string) => authedWorkerPost<ChatTicketResponse>('/api/realtime/ticket', { channel }),
+  history: (ticket: string, params: { channel: string; after: number; until: number; other?: string }) => {
+    const query = new URLSearchParams({ channel: params.channel, after: String(params.after), until: String(params.until) });
+    if (params.other) query.set('other', params.other);
+    return authedWorkerGet<{ events: import('./chatHub/protocol').ChatMessageEvent[]; complete: boolean }>(`/api/realtime/history?${query}`, { 'x-chat-ticket': ticket });
+  },
+};
 
 /** Worker-mediated stamp/repost/save/follow — see worker/index.ts handleSocialToggle. */
 export const socialApi = {
@@ -108,6 +153,8 @@ export const commentApi = {
 export interface MessageSendResult {
   success: true;
   id: string;
+  /** The row's position in its conversation (migration 20261007200000); null before it, or when the hub is off. */
+  sequence?: number | null;
 }
 
 export interface MessageSendIntent {

@@ -109,30 +109,53 @@ describe('isRetryableKind / smartQueryRetry', () => {
 });
 
 describe('queryRetryDelay', () => {
+  const lowest = () => 0;
+  const highest = () => 0.999_999;
+
   it('grows exponentially and caps for ordinary server errors', () => {
-    const d0 = queryRetryDelay(0, httpError(500));
-    const d1 = queryRetryDelay(1, httpError(500));
-    expect(d1).toBeGreaterThan(d0);
-    expect(queryRetryDelay(10, httpError(500))).toBeLessThanOrEqual(15_000);
+    // Each window's floor is the previous window's ceiling, so growth holds for any draw.
+    expect(queryRetryDelay(1, httpError(500), lowest)).toBeGreaterThanOrEqual(queryRetryDelay(0, httpError(500), highest));
+    expect(queryRetryDelay(0, httpError(500), highest)).toBeLessThanOrEqual(1_000);
+    expect(queryRetryDelay(10, httpError(500), highest)).toBeLessThanOrEqual(15_000);
   });
 
-  it('honours Retry-After for a 429, capped', () => {
+  it('never waits longer than the old fixed schedule (1 s, 2 s, 4 s … 15 s)', () => {
+    for (let attemptIndex = 0; attemptIndex < 8; attemptIndex += 1) {
+      const oldDelay = Math.min(1_000 * 2 ** attemptIndex, 15_000);
+      expect(queryRetryDelay(attemptIndex, httpError(503), highest)).toBeLessThanOrEqual(oldDelay);
+      expect(queryRetryDelay(attemptIndex, httpError(503), lowest)).toBeGreaterThanOrEqual(oldDelay / 2);
+    }
+  });
+
+  it('spreads a crowd that failed together instead of retrying it in step', () => {
+    let seed = 7;
+    const lcg = () => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2 ** 31;
+      return seed / 2 ** 31;
+    };
+    const delays = new Set(Array.from({ length: 200 }, () => queryRetryDelay(2, httpError(503), lcg)));
+    // 200 clients, one outage: the old schedule sent all of them at exactly 4 000 ms.
+    expect(delays.size).toBeGreaterThan(150);
+  });
+
+  it('honours Retry-After for a 429 as a minimum, lengthened by at most a fifth, capped', () => {
     const withHeader = {
       status: 429,
       response: { headers: new Headers({ 'Retry-After': '3' }) },
     };
-    expect(queryRetryDelay(0, withHeader)).toBe(3000);
+    expect(queryRetryDelay(0, withHeader, lowest)).toBe(3000);
+    expect(queryRetryDelay(0, withHeader, highest)).toBeLessThanOrEqual(3600);
 
     const hostileHeader = {
       status: 429,
       response: { headers: new Headers({ 'Retry-After': '9999' }) },
     };
-    expect(queryRetryDelay(0, hostileHeader)).toBeLessThanOrEqual(30_000);
+    expect(queryRetryDelay(0, hostileHeader, highest)).toBeLessThanOrEqual(30_000);
   });
 
   it('backs off further for a 429 without Retry-After than for a plain 5xx', () => {
-    const rateLimitDelay = queryRetryDelay(0, httpError(429));
-    const serverDelay = queryRetryDelay(0, httpError(500));
+    const rateLimitDelay = queryRetryDelay(0, httpError(429), lowest);
+    const serverDelay = queryRetryDelay(0, httpError(500), highest);
     expect(rateLimitDelay).toBeGreaterThan(serverDelay);
   });
 });

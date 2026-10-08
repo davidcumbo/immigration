@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { acquireScrollLock } from '../lib/scrollLock';
 import {
   Ban, CalendarClock, CheckCircle2, CircleAlert, CircleDot, CircleSlash, Clock, Loader2, MoreHorizontal, PauseCircle, PencilLine, Play, X, XCircle,
 } from 'lucide-react';
@@ -241,11 +242,12 @@ export function Dialog({ open, title, onClose, children, footer, wide = false, s
       }
     };
     document.addEventListener('keydown', onKey);
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    // The page behind is held by the platform's counted scroll lock (lib/scrollLock.ts),
+    // released with this effect — never a saved-and-restored inline style.
+    const releaseScrollLock = acquireScrollLock('AdsModal');
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = overflow;
+      releaseScrollLock();
       previous?.focus?.();
     };
   }, [open]);

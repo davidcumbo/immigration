@@ -12,7 +12,9 @@ import {
   describeChanges,
   desiredCustomRules,
   desiredManagedRules,
+  edgeDbTunnelRule,
   emptyUserAgentRule,
+  feedWebhookRule,
   linkPreviewRule,
   matches,
   mergeManaged,
@@ -55,6 +57,32 @@ describe('custom rules', () => {
 
     const merged = mergeOursFirst(BOT_RULES, desiredCustomRules(BOT_RULES).rules);
     assert.equal(merged[0]?.description, CUSTOM.webhook, 'must precede [immi-bot] 1/5, which skips the rest for the same path');
+  });
+
+  test('the feed webhook rule is the Stripe rule for /api/internal/db-event, placed right after it', () => {
+    const rule = feedWebhookRule();
+    assert.equal(rule.action, 'skip');
+    assert.deepEqual(rule.action_parameters, stripeWebhookRule().action_parameters);
+    assert.equal(rule.expression, '(http.request.uri.path eq "/api/internal/db-event" and http.request.method eq "POST")');
+    assert.deepEqual(rule.logging, { enabled: true });
+
+    const merged = mergeOursFirst(BOT_RULES, desiredCustomRules(BOT_RULES).rules);
+    assert.equal(merged[1]?.description, CUSTOM.feedWebhook, 'before every [immi-bot] rule, like the Stripe exemption');
+    // Only the exact POST path is exempt: a GET there, or any other /api/internal/ path, keeps every check.
+    assert.doesNotMatch(rule.expression, /starts_with|contains/);
+  });
+
+  test('the edge-db tunnel hostname is exempt as a whole host, right after the webhooks — Access stays in front', () => {
+    const rule = edgeDbTunnelRule();
+    assert.equal(rule.action, 'skip');
+    assert.deepEqual(rule.action_parameters, stripeWebhookRule().action_parameters);
+    assert.equal(rule.expression, '(http.host eq "db-edge.immitrip.com")');
+    assert.deepEqual(rule.logging, { enabled: true });
+    // Exactly one hostname, by equality: never a wildcard, never the apex or the app hosts.
+    assert.doesNotMatch(rule.expression, /wildcard|contains|starts_with|ends_with|eq "immitrip\.com"|eq "business\.|eq "ads\./);
+
+    const merged = mergeOursFirst(BOT_RULES, desiredCustomRules(BOT_RULES).rules);
+    assert.equal(merged[2]?.description, CUSTOM.edgeDbTunnel, 'before every [immi-bot] rule, like the webhook exemptions');
   });
 
   test('merge keeps every rule it does not own, in order, and drops stale rules of ours', () => {
@@ -159,12 +187,18 @@ describe('rate limiting', () => {
 });
 
 describe('managed rules', () => {
-  test('exception first, then Cloudflare Managed and OWASP pinned to PL1 / 40 / block', () => {
+  test('exceptions first (Stripe, the feed webhook, the edge-db tunnel host), then Cloudflare Managed and OWASP pinned to PL1 / 40 / block', () => {
     const rules = desiredManagedRules(IDS);
     assert.equal(rules[0]?.description, MANAGED.exception);
     assert.deepEqual(rules[0]?.action_parameters, { ruleset: 'current' });
-    assert.deepEqual(rules[1]?.action_parameters, { id: 'cf-managed' });
-    assert.deepEqual(rules[2]?.action_parameters, {
+    assert.equal(rules[1]?.description, MANAGED.feedException);
+    assert.deepEqual(rules[1]?.action_parameters, { ruleset: 'current' });
+    assert.equal(rules[1]?.expression, '(http.request.uri.path eq "/api/internal/db-event" and http.request.method eq "POST")');
+    assert.equal(rules[2]?.description, MANAGED.edgeDbException);
+    assert.deepEqual(rules[2]?.action_parameters, { ruleset: 'current' });
+    assert.equal(rules[2]?.expression, '(http.host eq "db-edge.immitrip.com")');
+    assert.deepEqual(rules[3]?.action_parameters, { id: 'cf-managed' });
+    assert.deepEqual(rules[4]?.action_parameters, {
       id: 'owasp',
       overrides: {
         categories: [
@@ -175,14 +209,14 @@ describe('managed rules', () => {
         rules: [{ id: 'anomaly', score_threshold: 40, action: 'block' }],
       },
     });
-    assert.equal(rules.length, 3, 'the deprecated Exposed Credentials Check is off by default');
+    assert.equal(rules.length, 5, 'the deprecated Exposed Credentials Check is off by default');
   });
 
   test('the legacy Exposed Credentials Check is deployed only when asked for', () => {
     const policy = { owasp: { paranoiaLevel: 2, scoreThreshold: 60, action: 'managed_challenge' }, legacyExposedCredentialsCheck: true };
     const rules = desiredManagedRules(IDS, policy);
     assert.equal(rules.at(-1)?.description, MANAGED.exposedCredentials);
-    const owasp = rules[2]?.action_parameters as { overrides: { categories: unknown[] } };
+    const owasp = rules[4]?.action_parameters as { overrides: { categories: unknown[] } };
     assert.equal(owasp.overrides.categories.length, 2, 'PL2 keeps paranoia level 2 enabled');
   });
 
@@ -191,7 +225,7 @@ describe('managed rules', () => {
     const dashboardSkip = live({ description: 'skip /health', action: 'skip', action_parameters: { ruleset: 'current' }, expression: 'true' }, 2);
     const { rules, replaced } = mergeManaged([dashboardExecute, dashboardSkip], desiredManagedRules(IDS));
     assert.deepEqual(replaced.map((r) => r.description), ['dashboard']);
-    assert.deepEqual(rules.map((r) => r.description), [MANAGED.exception, 'skip /health', MANAGED.cloudflare, rules[3]?.description]);
+    assert.deepEqual(rules.map((r) => r.description), [MANAGED.exception, MANAGED.feedException, MANAGED.edgeDbException, 'skip /health', MANAGED.cloudflare, rules[5]?.description]);
   });
 });
 
@@ -221,7 +255,8 @@ describe('comparing with live', () => {
     const ours = desiredCustomRules(BOT_RULES).rules;
     const current = [live({ ...ours[0]!, expression: 'true' }, 1), live({ description: `${MARKER} 9 retired`, action: 'block', expression: 'true' }, 2), ...BOT_RULES];
     const marks = describeChanges(mergeOursFirst(current, ours), current).map((l) => l.mark);
-    assert.deepEqual(marks, ['change', 'add', 'add', 'add', 'keep', 'keep', 'keep', 'keep', 'keep', 'remove']);
+    // ours = Stripe (changed live), feed webhook, edge-db tunnel host, previews, countries, admin → 1 change + 5 adds.
+    assert.deepEqual(marks, ['change', 'add', 'add', 'add', 'add', 'add', 'keep', 'keep', 'keep', 'keep', 'keep', 'remove']);
   });
 });
 

@@ -15,6 +15,8 @@
  *     numeric status at all.
  */
 
+import { equalJitter, jitterAbove, type BackoffPolicy, type RandomSource } from './reconnectBackoff';
+
 /** Broad classes the retry decision actually depends on. */
 export type QueryErrorKind =
   | 'client'    // 4xx that will never succeed on retry
@@ -131,19 +133,30 @@ export function smartQueryRetry(failureCount: number, error: unknown): boolean {
  * turns throttling into a sustained overload. Retry-After is honoured when the
  * server sent one — capped, so a hostile or mistaken header cannot park a query
  * for minutes.
+ *
+ * Every delay carries jitter (reconnectBackoff.ts). Without it, every client that
+ * failed in the same outage retried at the same instant — 1 s, 2 s, 4 s later — and
+ * the recovering server met the whole crowd at once, again and again. The windows
+ * keep their old ceilings, so no retry waits longer than it used to; Retry-After is
+ * only ever lengthened (the server's number is a minimum), by up to a fifth.
  */
-export function queryRetryDelay(attemptIndex: number, error: unknown): number {
+export function queryRetryDelay(attemptIndex: number, error: unknown, random: RandomSource = Math.random): number {
   const kind = classifyQueryError(error);
+  // attemptIndex is 0-based for the first retry; the backoff helpers count attempts from 1.
+  const attempt = attemptIndex + 1;
 
   if (kind === 'rateLimit') {
     const retryAfter = readRetryAfterMs(error);
-    if (retryAfter !== null) return Math.min(retryAfter, 30_000);
-    return Math.min(5_000 * 2 ** attemptIndex, 30_000);
+    if (retryAfter !== null) return jitterAbove(Math.min(retryAfter, 30_000), 30_000, 0.2, random);
+    return equalJitter(attempt, RATE_LIMITED_RETRY_POLICY, random);
   }
 
-  // 1s, 2s, 4s … capped. attemptIndex is 0-based for the first retry.
-  return Math.min(1_000 * 2 ** attemptIndex, 15_000);
+  // Windows of 1 s, 2 s, 4 s … capped at 15 s.
+  return equalJitter(attempt, QUERY_RETRY_POLICY, random);
 }
+
+const QUERY_RETRY_POLICY: BackoffPolicy = Object.freeze({ baseMs: 1_000, capMs: 15_000 });
+const RATE_LIMITED_RETRY_POLICY: BackoffPolicy = Object.freeze({ baseMs: 5_000, capMs: 30_000 });
 
 /** Reads a Retry-After header value off an error, in milliseconds. */
 export function readRetryAfterMs(error: unknown): number | null {

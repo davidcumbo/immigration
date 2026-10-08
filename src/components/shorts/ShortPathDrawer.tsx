@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useScrollLock } from '../../lib/scrollLock';
 import { createPortal } from 'react-dom';
 import { animate, motion, useTransform, type MotionValue } from 'motion/react';
 import { Link } from 'react-router-dom';
@@ -106,22 +107,20 @@ export function ShortPathDrawer({
     return () => controls.stop();
   }, [open, dragging, x]);
 
-  // Escape closes; body scroll locked while open so the vertical feed underneath does not
-  // move when the reader flicks inside the panel. Gated on `open`, not on mount: the panel
-  // stays resident (parked off-screen) while its card is active.
+  // Escape closes; the document is held by the platform's counted scroll lock (lib/scrollLock.ts)
+  // while open so the vertical feed underneath does not move when the reader flicks inside the
+  // panel. Gated on `open`, not on mount: the panel stays resident (parked off-screen) while its
+  // card is active. The lock depends on `open` only — never on onClose — so a parent re-render
+  // cannot re-run it; the viewer around this drawer holds its own token.
+  useScrollLock(open, 'ShortPathDrawer');
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') onCloseRef.current();
     };
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open, onClose]);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open]);
 
   // --- Swipe right to close -------------------------------------------------------------
   // Same physics as the opening pull, mirrored: the first ~8px decide the axis; horizontal

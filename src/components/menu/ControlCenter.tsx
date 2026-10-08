@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useScrollLock } from '../../lib/scrollLock';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useIsPresent } from 'motion/react';
@@ -291,18 +292,17 @@ function Menu(props: ControlCenterProps) {
   const { variant, onClose, labels } = props;
   const shellRef = useRef<HTMLDivElement>(null);
 
+  // The page behind must not scroll under a full-screen menu: the platform's counted scroll lock
+  // (lib/scrollLock.ts) holds it while the phone menu is mounted, released with the exit animation.
+  useScrollLock(variant === 'phone', 'ControlCenter');
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     shellRef.current?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCloseRef.current(); };
     document.addEventListener('keydown', onKey);
-    // The page behind must not scroll under a full-screen menu.
-    const prevOverflow = document.body.style.overflow;
-    if (variant === 'phone') document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [onClose, variant]);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   // Transform only on the shell, never opacity: an ancestor with opacity < 1 (or a filter) would
   // become the glass tiles' backdrop root and they would stop blurring the page behind them.

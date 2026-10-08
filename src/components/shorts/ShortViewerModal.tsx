@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useScrollLock } from '../../lib/scrollLock';
 import { Loader2, Video, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { QUERY_TIMING } from '../../lib/queryPolicy';
@@ -43,16 +44,17 @@ export function ShortViewerModal({
   });
   const short = initialShort ?? fetchedShort;
 
+  // One counted scroll lock for the whole platform (lib/scrollLock.ts): the Path drawer that opens
+  // inside this viewer holds its own token, so closing them in any order — or both at once on a
+  // route change or Back — leaves the page scrollable. Escape goes through a ref: one listener.
+  useScrollLock(true, 'ShortViewerModal');
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const keydown = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
+    const keydown = (event: KeyboardEvent) => event.key === 'Escape' && onCloseRef.current();
     window.addEventListener('keydown', keydown);
-    return () => {
-      document.body.style.overflow = overflow;
-      window.removeEventListener('keydown', keydown);
-    };
-  }, [onClose]);
+    return () => window.removeEventListener('keydown', keydown);
+  }, []);
 
   if (typeof document === 'undefined') return null;
   return createPortal(

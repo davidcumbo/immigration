@@ -49,6 +49,8 @@ export interface HomeFeedPage {
   generation: number;
   /** Posts on this page came pre-ranked from a frozen server session: never re-ranked here. */
   ranked: boolean;
+  /** Set when the Home aggregator served this page: the cursor its next page is asked with. */
+  nextAggregatorCursor?: string | null;
 }
 
 /**

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useScrollLock } from '../lib/scrollLock';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { recordRecEvent } from '../lib/recommendations/signals';
@@ -76,6 +77,9 @@ import { useAuth } from '../lib/AuthContext';
 import { useRefreshOnVisible } from '../hooks/useRefreshOnVisible';
 import { appendInOrder, createSenderNameCache, isUsableRealtimeRow } from '../lib/groupChatRealtime';
 import { fetchTopicMessageCounts } from '../lib/groupTopicCountsClient';
+import { openConversationChannel } from '../lib/chatHub/transport';
+import { groupRowFromEvent } from '../lib/chatHub/rows';
+import type { ChatMessageEvent } from '../lib/chatHub/protocol';
 
 /** Unique channel names: a re-subscribe must never be handed the channel still closing. */
 let groupChannelSerial = 0;
@@ -172,6 +176,32 @@ const TOPIC_COLORS = [
 
 const emojis = ['😀', '😂', '😍', '🤔', '👍', '🔥', '❤️', '✨', '🌍', '✈️', '🏠', '💼'];
 
+/**
+ * Voice notes. The recorder is asked for a container the device can actually produce (iOS
+ * Safari records AAC in MP4; Chrome and Firefox record Opus in WebM or Ogg) and the Blob is
+ * labelled with the bare type the recorder REPORTS. Before this, every recording was stamped
+ * `audio/ogg; codecs=opus` whatever the bytes were, and the Worker's allow-list — bare media
+ * types, matched against the bytes — refused it on every iPhone ("Unsupported file type").
+ * Small by construction: ~32 kbps and two minutes at most keeps a note around half a megabyte,
+ * under the Worker's 2 MB audio cap, so a chat never carries heavy audio.
+ */
+const VOICE_NOTE_MAX_SECONDS = 120;
+const VOICE_NOTE_BITS_PER_SECOND = 32_000;
+const VOICE_NOTE_MAX_BYTES = 2 * 1024 * 1024;
+const VOICE_NOTE_CONTAINERS = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg'] as const;
+const VOICE_NOTE_EXTENSIONS: Record<string, string> = { 'audio/mp4': 'm4a', 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3' };
+
+function pickVoiceNoteMimeType(): string | undefined {
+  if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return undefined;
+  return VOICE_NOTE_CONTAINERS.find((type) => MediaRecorder.isTypeSupported(type));
+}
+
+/** The bare media type of a recording: what the recorder reports, without codec parameters. */
+function voiceNoteType(recorder: MediaRecorder, requested: string | undefined): string {
+  const reported = (recorder.mimeType || requested || '').split(';')[0].trim().toLowerCase();
+  return reported || 'audio/webm';
+}
+
 export function ChatGroupPage() {
   const queryClient = useQueryClient();
   const { id } = useParams();
@@ -199,10 +229,8 @@ export function ChatGroupPage() {
   const [inputText, setInputText] = useState('');
   const [isFullChat, setIsFullChat] = useState(false);
 
-  useEffect(() => {
-    document.body.style.overflow = isFullChat ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
-  }, [isFullChat]);
+  // Full-chat mode holds the platform's counted scroll lock (lib/scrollLock.ts).
+  useScrollLock(isFullChat, 'ChatGroupFullChat');
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
@@ -212,6 +240,8 @@ export function ChatGroupPage() {
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  /** Seconds recorded so far, outside React state so the cap can stop the recorder without a stale closure. */
+  const recordingSecondsRef = useRef(0);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const [isGlobalTranslationActive, setIsGlobalTranslationActive] = useState(false);
   const [showPinnedModal, setShowPinnedModal] = useState(false);
@@ -659,43 +689,71 @@ export function ChatGroupPage() {
     };
     document.addEventListener('click', handleGlobalClick);
 
-    // One channel for the group. Both subscriptions are filtered to it, so the database
-    // only authorises this reader for changes that happen in this group.
-    const channel = supabase
-      .channel(`group_${id}_${(groupChannelSerial += 1)}`)
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'messages',
-        filter: `group_id=eq.${id}`
-      }, (payload) => {
-        const topicKey = payload.new.topic_id || 'general';
-        setTopicMessageCounts(prev => ({
-          ...prev,
-          [topicKey]: (prev[topicKey] || 0) + 1
-        }));
+    // An arriving message, from either transport: the topic's count, and the bubble when the
+    // reader is looking at that topic.
+    const onArrival = (row: any, payloadWasTruncated: boolean) => {
+      const topicKey = row.topic_id || 'general';
+      setTopicMessageCounts(prev => ({
+        ...prev,
+        [topicKey]: (prev[topicKey] || 0) + 1
+      }));
+      if (topicKey === (currentTopicIdRef.current || 'general')) {
+        // Draws the row the payload already carries — see appendGroupMessage.
+        void groupLoadersRef.current?.appendGroupMessage(row, payloadWasTruncated);
+      }
+    };
 
-        if (topicKey === (currentTopicIdRef.current || 'general')) {
-          // Draws the row the payload already carries — see appendGroupMessage.
+    // One channel for the group. Both subscriptions are filtered to it, so the database
+    // only authorises this reader for changes that happen in this group. Opened when the
+    // chat hub does not serve this reader (today), or beside the hub in its compare stage.
+    let legacy: ReturnType<typeof supabase.channel> | null = null;
+    const openLegacy = () => {
+      if (legacy) return;
+      legacy = supabase
+        .channel(`group_${id}_${(groupChannelSerial += 1)}`)
+        .on('postgres_changes', {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'messages',
+          filter: `group_id=eq.${id}`
+        }, (payload) => {
           const payloadWasTruncated = Boolean((payload as { errors?: unknown[] | null }).errors?.length);
-          void groupLoadersRef.current?.appendGroupMessage(payload.new, payloadWasTruncated);
-        }
-      })
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'group_topics',
-        filter: `group_id=eq.${id}`
-      }, () => {
-        void groupLoadersRef.current?.fetchTopics();
-      })
-      .subscribe();
+          onArrival(payload.new, payloadWasTruncated);
+        })
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: 'group_topics',
+          filter: `group_id=eq.${id}`
+        }, () => {
+          void groupLoadersRef.current?.fetchTopics();
+        })
+        .subscribe();
+    };
+
+    // The chat hub (lib/chatHub/transport.ts): a WebSocket to a Durable Object shard, fed by the
+    // Worker after each accepted send. The ticket route decides per reader whether it serves;
+    // "legacy" keeps exactly today's channel, "dual" runs both into the same reducer.
+    const viewerId = viewerIdRef.current;
+    const hub = viewerId
+      ? openConversationChannel({ kind: 'group', groupId: id, viewerId }, {
+          onMode: (mode) => { if (mode !== 'hub') openLegacy(); },
+          onEvent: (event: ChatMessageEvent) => {
+            if (!('anon' in event.from)) senderNames.remember(event.from.id, event.from.name);
+            const row = groupRowFromEvent(event);
+            onArrival(row, row.__truncated === true);
+          },
+          onTopics: () => { void groupLoadersRef.current?.fetchTopics(); },
+        })
+      : null;
+    if (!hub) openLegacy();
 
     return () => {
+      hub?.close();
       // removeChannel rather than unsubscribe(): unsubscribe closes the topic
       // but leaves the channel registered on the client, so re-entering a
       // group accumulated dead channel objects.
-      void supabase.removeChannel(channel);
+      if (legacy) void supabase.removeChannel(legacy);
       document.removeEventListener('click', handleGlobalClick);
     };
   }, [id]);
@@ -1357,13 +1415,17 @@ export function ChatGroupPage() {
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
+      const mimeType = pickVoiceNoteMimeType();
+      const recorder = new MediaRecorder(stream, {
+        ...(mimeType ? { mimeType } : {}),
+        audioBitsPerSecond: VOICE_NOTE_BITS_PER_SECOND,
+      });
       mediaRecorderRef.current = recorder;
       const chunks: BlobPart[] = [];
 
-      recorder.ondataavailable = (e) => chunks.push(e.data);
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
       recorder.onstop = () => {
-        const blob = new Blob(chunks, { type: 'audio/ogg; codecs=opus' });
+        const blob = new Blob(chunks, { type: voiceNoteType(recorder, mimeType) });
         setAudioBlob(blob);
         setAudioUrl(URL.createObjectURL(blob));
       };
@@ -1372,9 +1434,8 @@ export function ChatGroupPage() {
       setIsRecording(true);
       setIsPaused(false);
       setRecordingTime(0);
-      timerRef.current = setInterval(() => {
-        setRecordingTime((prev) => prev + 1);
-      }, 1000);
+      recordingSecondsRef.current = 0;
+      timerRef.current = setInterval(tickRecording, 1000);
     } catch (err) {
       console.error('Error starting recording:', err);
       addToast(t('toastErrMicrophone'), 'error');
@@ -1393,21 +1454,28 @@ export function ChatGroupPage() {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'paused') {
       mediaRecorderRef.current.resume();
       setIsPaused(false);
-      timerRef.current = setInterval(() => {
-        setRecordingTime((prev) => prev + 1);
-      }, 1000);
+      timerRef.current = setInterval(tickRecording, 1000);
     }
   };
 
   const stopRecording = () => {
-    if (mediaRecorderRef.current) {
-      mediaRecorderRef.current.stop();
-      mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
+    const recorder = mediaRecorderRef.current;
+    if (recorder) {
+      // `stop()` on a recorder that already stopped (the two-minute cap and a tap can race) throws.
+      if (recorder.state !== 'inactive') recorder.stop();
+      recorder.stream.getTracks().forEach(track => track.stop());
       setIsRecording(false);
       setIsPaused(false);
       if (timerRef.current) clearInterval(timerRef.current);
     }
   };
+
+  /** One second of recording; the cap stops the recorder so a note can never grow past the limit. */
+  function tickRecording() {
+    recordingSecondsRef.current += 1;
+    setRecordingTime(recordingSecondsRef.current);
+    if (recordingSecondsRef.current >= VOICE_NOTE_MAX_SECONDS) stopRecording();
+  }
 
   const deleteRecording = () => {
     // Shared cleanup for both "cancel" and "sent successfully" (handleSendAudio
@@ -1439,9 +1507,15 @@ export function ChatGroupPage() {
 
     if (!userId) return;
 
+    if (audioBlob.size > VOICE_NOTE_MAX_BYTES) {
+      addToast(`${t('errSendAudioPrefix')} ${t('voiceNoteTooLarge')}`, 'error');
+      return;
+    }
+
     setIsUploading(true);
     try {
-      const { url: publicUrl } = await uploadToR2('audios', audioBlob, { filename: 'audio.ogg' });
+      const extension = VOICE_NOTE_EXTENSIONS[audioBlob.type] ?? 'webm';
+      const { url: publicUrl } = await uploadToR2('audios', audioBlob, { filename: `audio.${extension}` });
 
       await groupMessageApi.send({
         groupId: id!,

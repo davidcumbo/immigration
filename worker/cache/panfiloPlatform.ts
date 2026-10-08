@@ -193,5 +193,6 @@ export function loadPanfiloEvents(env: PanfiloPlatformEnv, token: string, day: s
 /** The countries (id + Portuguese name), from the geography the whole platform already caches. */
 export async function loadPanfiloCountries(env: PanfiloPlatformEnv, token: string): Promise<PlatformRow[]> {
   const { countries } = await loadReferenceGeo(env, token);
-  return countries.filter((row) => typeof row.id === 'string') as PlatformRow[];
+  // GeoRow is a narrower, closed shape; PlatformRow is an open record. Same objects, wider view.
+  return countries.filter((row) => typeof row.id === 'string') as unknown as PlatformRow[];
 }

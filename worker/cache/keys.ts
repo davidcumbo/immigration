@@ -159,6 +159,57 @@ export const cacheKeys = {
   panfiloJobs: (country: string | null): string => key('panfilo', 'jobs', country ?? 'all'),
   panfiloEvents: (day: string): string => key('panfilo', 'events', day),
 
+  /**
+   * The Home aggregator's leaves (worker/feed/). The pools and the ranker settings are
+   * GLOBAL: every function behind them is viewer-independent by construction (explicit public
+   * filters, no auth.uid() — see supabase/migrations/20261007110000). `pool` is a compile-time
+   * constant, never caller input.
+   */
+  feedPool: (pool: 'posts' | 'stories' | 'shorts_viral'): string => key('feed', 'pool', pool),
+  feedRankerSettings: (): string => key('feed', 'ranker-settings'),
+  /**
+   * One hydrated feed card, by post id. Safe to share: feed_hydrate_posts forces the approved
+   * subset regardless of who warms it, exactly like feedPage above.
+   */
+  feedPost: (postId: string): string => key('feed', 'post', postId),
+  /**
+   * PER-VIEWER entries, keyed by the verified account id (an opaque uuid, allowed by rule 2):
+   * the viewer's own interest vector, and one ranked session (a list of post ids) the viewer
+   * pages through. Nothing in either is about anyone else, and nothing reads them under
+   * another viewer's id — the Worker builds the key from the token it verified.
+   */
+  feedViewer: (userId: string): string => key('feed', 'viewer', userId),
+  feedSession: (userId: string, sessionId: string): string => key('feed', 'session', userId, sessionId),
+
+  /**
+   * Redis-only structures (worker/cache/redisStructures.ts) — the shapes KV cannot hold: the
+   * viewer's own "following" list (a sorted set of post ids, filled on write), the ids already
+   * shown to the viewer, and display counters by entity. The per-viewer keys carry the verified
+   * account id only (rule 2); `kind` is a compile-time constant the caller checks.
+   */
+  feedFollowing: (viewerId: string): string => key('feed', 'following', viewerId),
+  feedSeen: (viewerId: string): string => key('feed', 'seen', viewerId),
+  counter: (kind: string, id: string): string => key('counter', kind, id),
+
+  /**
+   * The realtime hub (worker/realtime/). `chatRoomPlan` is configuration, not cache: the shard
+   * count of one group room, mirrored from its coordinator object, no TTL, only grows.
+   * `chatCatchup` is one page of a group's messages up to a head sequence — identical for every
+   * member (messages_select_authenticated is membership-gated and chat_group_messages_after masks
+   * anonymous authors), and served only behind a verified ticket that proves membership.
+   * `chatSenderName` is a display name every member sees anyway. Opaque uuids only (rule 2).
+   */
+  chatRoomPlan: (groupId: string): string => key('chat', 'plan', groupId),
+  chatCatchup: (groupId: string, untilSeq: number): string => key('chat', 'catchup', groupId, String(untilSeq)),
+  chatSenderName: (userId: string): string => key('chat', 'sender', userId),
+
+  /**
+   * The engagement consumer's health flag (worker/events/consumer.ts): present for two minutes
+   * after PostgREST refused the batch function for a configuration reason, read by the ingest
+   * route to answer PIPELINE_OFF meanwhile. Global; holds a status code and a time, nothing else.
+   */
+  engagementHealth: (): string => key('engagement', 'health'),
+
   /** Anti-stampede lock companion for any key. Never holds a value, only presence. */
   lock: (forKey: string): string => `${forKey}:lock`,
 } as const;

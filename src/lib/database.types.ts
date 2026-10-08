@@ -6300,6 +6300,8 @@ export type Database = {
           category: string
           condition: string
           created_at: string
+          created_by: string | null
+          currency: string
           description: string
           id: string
           image: string
@@ -6310,13 +6312,17 @@ export type Database = {
           location_city: string | null
           location_country: string | null
           name: string
+          organization_id: string | null
           pickup_available: boolean
           price: number
+          published_at: string | null
           rating: number | null
           sales_count: number
           seller_id: string
           shipping_options: Json
           status: string
+          stock: number | null
+          subcategory: string
           updated_at: string
         }
         Insert: {
@@ -6324,6 +6330,8 @@ export type Database = {
           category: string
           condition?: string
           created_at?: string
+          created_by?: string | null
+          currency?: string
           description: string
           id?: string
           image: string
@@ -6334,13 +6342,17 @@ export type Database = {
           location_city?: string | null
           location_country?: string | null
           name: string
+          organization_id?: string | null
           pickup_available?: boolean
           price: number
+          published_at?: string | null
           rating?: number | null
           sales_count?: number
           seller_id: string
           shipping_options?: Json
           status?: string
+          stock?: number | null
+          subcategory: string
           updated_at?: string
         }
         Update: {
@@ -6348,6 +6360,8 @@ export type Database = {
           category?: string
           condition?: string
           created_at?: string
+          created_by?: string | null
+          currency?: string
           description?: string
           id?: string
           image?: string
@@ -6358,13 +6372,17 @@ export type Database = {
           location_city?: string | null
           location_country?: string | null
           name?: string
+          organization_id?: string | null
           pickup_available?: boolean
           price?: number
+          published_at?: string | null
           rating?: number | null
           sales_count?: number
           seller_id?: string
           shipping_options?: Json
           status?: string
+          stock?: number | null
+          subcategory?: string
           updated_at?: string
         }
         Relationships: [
@@ -6387,44 +6405,68 @@ export type Database = {
       market_purchases: {
         Row: {
           buyer_id: string
+          cancel_reason: string | null
           contact_phone: string | null
           created_at: string
+          delivery_country: string | null
+          delivery_method: string | null
           id: string
           is_digital: boolean
           item_id: string | null
           item_name: string
+          organization_id: string | null
           price_paid: number
+          quantity: number
           seller_id: string
           shipping_address: string | null
           status: string
+          status_changed_at: string
+          tracking_code: string | null
+          unit_price: number | null
           updated_at: string
         }
         Insert: {
           buyer_id: string
+          cancel_reason?: string | null
           contact_phone?: string | null
           created_at?: string
+          delivery_country?: string | null
+          delivery_method?: string | null
           id?: string
           is_digital?: boolean
           item_id?: string | null
           item_name: string
+          organization_id?: string | null
           price_paid: number
+          quantity?: number
           seller_id: string
           shipping_address?: string | null
           status?: string
+          status_changed_at?: string
+          tracking_code?: string | null
+          unit_price?: number | null
           updated_at?: string
         }
         Update: {
           buyer_id?: string
+          cancel_reason?: string | null
           contact_phone?: string | null
           created_at?: string
+          delivery_country?: string | null
+          delivery_method?: string | null
           id?: string
           is_digital?: boolean
           item_id?: string | null
           item_name?: string
+          organization_id?: string | null
           price_paid?: number
+          quantity?: number
           seller_id?: string
           shipping_address?: string | null
           status?: string
+          status_changed_at?: string
+          tracking_code?: string | null
+          unit_price?: number | null
           updated_at?: string
         }
         Relationships: [
@@ -13306,10 +13348,26 @@ export type Database = {
         Args: { column_name: string }
         Returns: number
       }
+      market_browse: {
+        Args: {
+          p_condition?: string | null
+          p_kind?: string | null
+          p_limit?: number
+          p_offset?: number
+          p_sort?: string
+          p_subcategory?: string | null
+        }
+        Returns: Json
+      }
+      market_get_item: { Args: { p_item_id: string }; Returns: Json }
+      market_items_by_ids: { Args: { p_ids: string[] }; Returns: Json }
+      market_my_purchases: { Args: never; Returns: Json }
       process_market_purchase: {
         Args: {
           contact_phone_param?: string
+          delivery_param?: string
           item_id_param: string
+          quantity_param?: number
           shipping_address_param?: string
         }
         Returns: Json

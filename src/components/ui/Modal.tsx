@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { X } from 'lucide-react';
+import { useScrollLock } from '../../lib/scrollLock';
 
 /**
  * Shared modal shell: fixed inset, dimmed and blurred page behind, bottom sheet on a phone /
@@ -27,18 +28,18 @@ export function Modal({
   /** Stacking layer. A dialog that can open over the Shorts viewer (z-[120]–[140]) needs more. */
   layer?: string;
 }) {
+  // The page behind is held by the platform's one scroll lock (lib/scrollLock.ts) for as long as
+  // the modal is mounted. Escape reads onClose through a ref so the listener is attached once.
+  useScrollLock(true, 'Modal');
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     document.addEventListener('keydown', onKeyDown);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [onClose]);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   return (
     // stopPropagation here, not on the backdrop: a click still reaches the

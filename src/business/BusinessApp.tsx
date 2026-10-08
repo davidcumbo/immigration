@@ -29,6 +29,11 @@ const TalentProfileView = lazy(() => import('./talents/TalentProfileView').then(
 const PartnersHome = lazy(() => import('./partners/PartnersHome').then((m) => ({ default: m.PartnersHome })));
 const OfferEditor = lazy(() => import('./partners/OfferEditor').then((m) => ({ default: m.OfferEditor })));
 const AdsHome = lazy(() => import('./adsProduct/AdsHome').then((m) => ({ default: m.AdsHome })));
+const MarketHome = lazy(() => import('./market/MarketHome').then((m) => ({ default: m.MarketHome })));
+const ListingEditor = lazy(() => import('./market/ListingEditor').then((m) => ({ default: m.ListingEditor })));
+const ListingView = lazy(() => import('./market/ListingView').then((m) => ({ default: m.ListingView })));
+const Orders = lazy(() => import('./market/Orders').then((m) => ({ default: m.Orders })));
+const OrderView = lazy(() => import('./market/OrderView').then((m) => ({ default: m.OrderView })));
 
 function Page({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Spinner />}>{children}</Suspense>;
@@ -75,6 +80,10 @@ function BusinessRoutes() {
   const partners = (element: ReactNode, permission: 'partners.read' | 'partners.manage' = 'partners.read') => withOrg(allowed(can(permission),
     partnersOpen ? <Page>{element}</Page> : <Page><ComingSoon product="partners" /></Page>));
   const adsOpen = bootstrap.flags['business.adsIntegration.enabled'] === true || isStaff;
+  // HIMMIH BUY: the organization's shop, behind its own switch like every product.
+  const marketOpen = bootstrap.flags['business.market.enabled'] === true || isStaff;
+  const market = (element: ReactNode, permission: 'market.read' | 'market.manage' = 'market.read') => withOrg(allowed(can(permission),
+    marketOpen ? <Page>{element}</Page> : <Page><ComingSoon product="market" /></Page>));
 
   return (
     <BusinessShell>
@@ -94,6 +103,12 @@ function BusinessRoutes() {
         <Route path="/talents/:id" element={talent(<TalentProfileView />)} />
         {/* The jobs area was "Talent" (/talent/…) before Talents existed: old links still land. */}
         <Route path="/talent/*" element={<LegacyTalentRedirect />} />
+        <Route path="/market" element={market(<MarketHome />)} />
+        <Route path="/market/new" element={market(<ListingEditor />, 'market.manage')} />
+        <Route path="/market/orders" element={market(<Orders />)} />
+        <Route path="/market/orders/:id" element={market(<OrderView />)} />
+        <Route path="/market/:id" element={market(<ListingView />)} />
+        <Route path="/market/:id/edit" element={market(<ListingEditor />, 'market.manage')} />
         <Route path="/partners" element={partners(<PartnersHome />)} />
         <Route path="/partners/offers/new" element={partners(<OfferEditor />, 'partners.manage')} />
         <Route path="/partners/offers/:id" element={partners(<OfferEditor />, 'partners.manage')} />

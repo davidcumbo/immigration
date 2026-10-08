@@ -76,11 +76,30 @@ export const PATHS = {
    */
   stripeWebhook: '/api/credits/webhook',
   /**
+   * The database → edge webhook (supabase/migrations/20261007121000_feed_db_events.sql → pg_net →
+   * worker/events/dbEvents.ts). Proven by an HMAC signature with a 300 s window in the Worker,
+   * body capped at 16 KiB, 404 while no secret is configured. pg_net cannot solve a challenge, so
+   * without this exemption Super Bot Fight Mode would silently drop every feed invalidation.
+   */
+  feedWebhook: '/api/internal/db-event',
+  /**
    * The Ads/Business single sign-on handoff: the only credential-adjacent endpoints this zone
    * serves. Members sign in on himmih.supabase.co (Supabase's own domain, behind Turnstile and
    * Supabase's limits), so the brief's /api/auth/login does not exist on immitrip.com.
    */
   sso: ['/api/ads/sso/start', '/api/ads/sso/exchange', '/api/biz/sso/start', '/api/biz/sso/exchange'],
+} as const;
+
+export const HOSTS = {
+  /**
+   * The Cloudflare Tunnel hostname Hyperdrive dials to reach Postgres (docs/runbooks/edge-db.md).
+   * It serves no page: the tunnel's only route is a TCP service to the database, and a Cloudflare
+   * Access application in front of it admits one service token (Hyperdrive's) and answers 403 to
+   * everything else. Access is evaluated AFTER the bot and WAF phases, so without an exemption Super
+   * Bot Fight Mode challenges Hyperdrive's machine requests and the database path never opens
+   * (measured 2026-10-08: every request got `cf-mitigated: challenge`).
+   */
+  edgeDbTunnel: 'db-edge.immitrip.com',
 } as const;
 
 export const POLICY = {

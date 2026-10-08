@@ -128,7 +128,7 @@ for (const relative of sourceFiles) {
       if (callee === 'window.open' && relative !== 'src/lib/safeUrl.ts') {
         fail(`${location(node, sourceFile, relative)}: window.open must go through openSafeExternalUrl`);
       }
-      if (relative === 'worker/index.ts' && callee === 'request.json') {
+      if ((relative === 'worker/index.ts' || relative.startsWith('worker/realtime/')) && callee === 'request.json') {
         fail(`${location(node, sourceFile, relative)}: request.json must use readBoundedJson`);
       }
     }
@@ -198,6 +198,25 @@ requireText('src/lib/sanitize.ts', ['DOMPurify.sanitize', 'ALLOWED_TAGS', 'ALLOW
 requireText('src/lib/safeUrl.ts', ['safeExternalHref', 'noopener,noreferrer']);
 requireText('worker/index.ts', ['readBoundedJson', 'sanitizeAiContents', 'hasExpectedFileSignature']);
 requireText('server.ts', ['express.json({ limit: MAX_JSON_BYTES })', 'sanitizeAiContents']);
+
+// --- Scroll lock: ONE implementation. Fourteen dialogs each saving and restoring the body's
+// inline overflow left the page frozen (clicks fine, no scrolling) until the app was reopened
+// (2026-10-08): with two open, "previous" was the other one's `hidden`. Every surface holds a
+// counted token from src/lib/scrollLock.ts instead; a raw write anywhere else is the bug coming back.
+for (const relative of sourceFiles) {
+  if (!relative.startsWith('src/') || relative === 'src/lib/scrollLock.ts') continue;
+  const text = fs.readFileSync(path.join(ROOT, relative), 'utf8');
+  if (/document\.(?:body|documentElement)\.style\.overflow\s*=/.test(text)) {
+    fail(`${relative}: never write the document's overflow directly — hold the lock with useScrollLock/acquireScrollLock (src/lib/scrollLock.ts)`);
+  }
+  if (/setAttribute\(\s*['"]data-scroll-locked['"]/.test(text)) {
+    fail(`${relative}: data-scroll-locked is written by src/lib/scrollLock.ts only`);
+  }
+}
+requireText('src/lib/scrollLock.ts', ['data-scroll-locked', 'export function releaseOrphanScrollLocks', 'export function installScrollLockGuard', 'export function useScrollLock']);
+requireText('src/components/RouteScrollRestoration.tsx', ['releaseOrphanScrollLocks()']);
+requireText('src/socialMain.tsx', ['installScrollLockGuard(']);
+requireText('src/index.css', ['html[data-scroll-locked]', 'body[data-scroll-locked]']);
 
 // --- Media uploads: compression on the device, and the server-side profile that enforces it.
 //
@@ -469,6 +488,86 @@ requireText('worker/requestLog.ts', ['route: routeLabel(input.pathname)', 'KNOWN
   const headerReads = text.match(/headers\.get\([^)]*\)/g) ?? [];
   if (headerReads.length !== 1 || headerReads[0] !== 'headers.get("cf-ray")') {
     fail('worker/requestLog.ts: the only request header the log may read is cf-ray');
+  }
+}
+// The request metrics (Analytics Engine) follow the same rule as the log: the bounded route
+// label only, never a query string, a header, a body, a credential or an address.
+requireText('worker/platform/metrics.ts', ['const route = routeLabel(pathname);']);
+{
+  const text = fs.readFileSync(path.join(ROOT, 'worker/platform/metrics.ts'), 'utf8');
+  if (/\.search\b|searchParams|\.href\b|headers\.get|\.text\(\)|\.json\(\)|\.formData\(\)|Authorization|CF-Connecting-IP/i.test(text)) {
+    fail('worker/platform/metrics.ts: request metrics must not read a query string, a header, a body, credentials or an IP address');
+  }
+}
+// Engagement telemetry in Analytics Engine never carries who watched: the data point builder
+// must not mention the account id field of the queued message.
+{
+  const text = fs.readFileSync(path.join(ROOT, 'worker/events/shortsEngagement.ts'), 'utf8');
+  const builder = text.slice(text.indexOf('export function engagementDataPoints'));
+  if (!builder || /\buid\b|user_?id|userId/.test(builder)) {
+    fail('worker/events/shortsEngagement.ts: engagementDataPoints must not write an account id to Analytics Engine');
+  }
+}
+// The database → edge webhook authenticates by HMAC signature with a replay window, never by
+// origin, user agent or a user session; it does not exist until its secret is configured; and
+// the trigger that signs reads its secret from Vault — a migration must never carry one.
+requireText('worker/events/dbEvents.ts', [
+  'verifyDbEventSignature(secret, request.headers.get(\'X-Himmih-Signature\'), body, nowSeconds)',
+  'DB_EVENT_MAX_SKEW_SECONDS',
+  "if (!secret || secret.length < DB_EVENT_MIN_SECRET_LENGTH) return deps.json({ error: 'Not found.' }, 404);",
+]);
+requireText('supabase/migrations/20261007121000_feed_db_events.sql', [
+  "from vault.decrypted_secrets where name = 'feed_webhook_secret'",
+  'exception when others then',
+]);
+{
+  const text = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261007121000_feed_db_events.sql'), 'utf8');
+  if (/[0-9a-f]{48,}/i.test(text)) fail('supabase/migrations/20261007121000_feed_db_events.sql: a migration must not contain a secret');
+  if (!/^\s*revoke all on function public\.feed_notify_edge\(\) from public, anon, authenticated;/m.test(text)) {
+    fail('supabase/migrations/20261007121000_feed_db_events.sql: the trigger function must not be executable by clients');
+  }
+}
+// The route is exempt from bot defence by path (pg_net is not a browser) — only because the
+// signature check above is what authenticates it. Keep the two in step.
+requireText('worker/botDefense.ts', ['if (pathname === "/api/internal/db-event") return true;']);
+
+// ---------------------------------------------------------------------------
+// The chat hub (worker/realtime/).
+//
+// The Durable Objects hold sockets and durable heads and NOTHING that could reach the database:
+// no Supabase import, URL or credential. The socket is opened only through a ticket the main
+// Worker signed with a dedicated secret (never SIGNING_SECRET), carried in the subprotocol list
+// (never the URL), and the object is derived from that ticket, never from a client-named id.
+// Sockets are accepted with the Hibernation API only.
+// ---------------------------------------------------------------------------
+{
+  for (const file of ['worker/realtime/shard.ts', 'worker/realtime/coordinator.ts']) {
+    const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    if (/@supabase|SUPABASE_URL|SERVICE_ROLE|rest\/v1|supabaseRpc/.test(text)) {
+      fail(`${file}: a chat hub object must never reach the database or hold a database credential`);
+    }
+    if (/\.accept\(\)/.test(text)) fail(`${file}: sockets must be accepted with acceptWebSocket (hibernation), never .accept()`);
+  }
+  requireText('worker/realtime/shard.ts', ['this.state.acceptWebSocket(server, tags)', "setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))"]);
+  const connect = fs.readFileSync(path.join(ROOT, 'worker/realtime/index.ts'), 'utf8');
+  if (!/verifyTicket\(ticket, ticketSecrets\(env\)/.test(connect) || !/parseSubprotocols\(request\.headers\.get\('Sec-WebSocket-Protocol'\)\)/.test(connect)) {
+    fail('worker/realtime/index.ts: the upgrade must verify a ticket taken from Sec-WebSocket-Protocol');
+  }
+  if (/searchParams\.get\(['"]ticket['"]\)/.test(connect)) fail('worker/realtime/index.ts: a ticket must never be read from the URL');
+  if (!/shardObjectName\(claims\.ch, claims\.s\)/.test(connect)) fail('worker/realtime/index.ts: the object must be derived from the verified ticket');
+  for (const file of ['worker/realtime/ticket.ts', 'worker/realtime/api.ts', 'worker/realtime/index.ts']) {
+    if (/SIGNING_SECRET/.test(fs.readFileSync(path.join(ROOT, file), 'utf8'))) fail(`${file}: chat tickets must not reuse SIGNING_SECRET`);
+  }
+  requireText('wrangler.realtime.jsonc', ['"workers_dev": false', '"CHAT_HUB_TICKET_SECRET"', '"new_sqlite_classes": ["ChatShard", "ChatCoordinator"]']);
+  for (const relative of sourceFiles) {
+    if (relative.startsWith('src/') && /CHAT_HUB_TICKET_SECRET/.test(fs.readFileSync(path.join(ROOT, relative), 'utf8'))) {
+      fail(`${relative}: the chat ticket secret must never be referenced in the browser bundle`);
+    }
+  }
+  // Both CSP copies name the same-site wss origins (additive) — a silent fallback must not mask a miss.
+  for (const file of ['worker/index.ts', 'public/_headers']) {
+    const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    if (!/wss:\/\/immitrip\.com wss:\/\/www\.immitrip\.com wss:\/\/immi7\.pages\.dev/.test(text)) fail(`${file}: connect-src must name the chat hub's wss origins`);
   }
 }
 

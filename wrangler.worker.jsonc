@@ -85,8 +85,12 @@
   // Drains the search-index outbox (search_documents.doc_version vs indexed_version) into
   // R2 for AI Search to pick up. A no-op until SEARCH_INDEX and the service-role secret
   // exist, so this is safe to deploy ahead of that configuration.
+  //
+  // The second schedule folds queued Shorts counter deltas into the Shorts' rows (worker/events/
+  // fold.ts) at minutes 3, 8, 13 … — away from the database's own pg_cron minutes (0/5, 2/7,
+  // 4/9). A no-op while ENGAGEMENT_PIPELINE is "off".
   "triggers": {
-    "crons": ["*/5 * * * *"]
+    "crons": ["*/5 * * * *", "3-59/5 * * * *"]
   },
 
   // Persistent, global fail-open fallback for reviewed cache-aside resources.
@@ -101,15 +105,28 @@
   // addressed as AI_ASSISTANT.jurisdiction("eu").idFromName(<verified user id>), so the data is
   // stored only in the EU and no request can reach another user's object. The jurisdiction is
   // part of the object id: changing it later would orphan every existing conversation.
+  //
+  // FEED_REFRESHER (worker/feed/refresher.ts) is one global object that folds the database's
+  // change events into at most one feed-pool rebuild per five seconds — the alternative,
+  // deleting the cached pool on every post, would send every colo to Postgres at once.
+  //
+  // CHAT_SHARD / CHAT_COORDINATOR are the chat hub's objects (worker/realtime/), which live in
+  // the SEPARATE Worker `immigration-realtime` (wrangler.realtime.jsonc): a deploy of this Worker
+  // restarts its own objects and would drop every chat socket, so the sockets live elsewhere and
+  // this Worker only publishes to them. Deploy immigration-realtime BEFORE this block ships.
   "durable_objects": {
     "bindings": [
       { "name": "RATE_LIMITER", "class_name": "RateLimiter" },
-      { "name": "AI_ASSISTANT", "class_name": "AiAssistant" }
+      { "name": "AI_ASSISTANT", "class_name": "AiAssistant" },
+      { "name": "FEED_REFRESHER", "class_name": "FeedPoolRefresher" },
+      { "name": "CHAT_SHARD", "class_name": "ChatShard", "script_name": "immigration-realtime" },
+      { "name": "CHAT_COORDINATOR", "class_name": "ChatCoordinator", "script_name": "immigration-realtime" }
     ]
   },
   "migrations": [
     { "tag": "v1-rate-limiter", "new_sqlite_classes": ["RateLimiter"] },
-    { "tag": "v2-ai-assistant", "new_sqlite_classes": ["AiAssistant"] }
+    { "tag": "v2-ai-assistant", "new_sqlite_classes": ["AiAssistant"] },
+    { "tag": "v3-feed-refresher", "new_sqlite_classes": ["FeedPoolRefresher"] }
   ],
 
   // Producer only — this Worker never consumes either queue. Both queues and their
@@ -118,12 +135,85 @@
   // (source in worker-social/). handleChat publishes to the former after a chat response
   // streams; handleCommentCreate publishes to the latter after a comment/journey-comment
   // insert succeeds.
+  //
+  // himmih-engagement (architecture plan 2026-10-06, phase 3) is a queue this Worker both
+  // produces to and consumes: POST /api/events/shorts enqueues a viewer's engagement batch, the
+  // consumer applies up to 25 of them per database call (worker/events/consumer.ts).
+  //   max_batch_size 25      one database call per 25 messages — sized so a call finishes well
+  //                          inside PostgREST's 8 s statement timeout (the function also stops
+  //                          starting messages after ~4 s and the rest are retried)
+  //   max_batch_timeout 5    a quiet hour still flushes within seconds
+  //   max_concurrency 10     the most batches ever in flight against Postgres at once — the
+  //                          backpressure valve; the queue holds the rest (25 GB)
+  //   max_retries 20         with the consumer's jittered delays (15 s … 10 min) the queue itself
+  //                          absorbs roughly three hours of database outage before the dead
+  //                          letter queue — never an endless loop
+  //   retry_delay 30         default; the consumer sets its own jittered delay per message
+  // BEFORE THE FIRST DEPLOY with this block, create BOTH queues with a 7-day retention — the
+  // lifetime of the idempotency receipts, so a dead-letter replay can never be counted twice:
+  //   npx wrangler queues create himmih-engagement     --message-retention-period-secs 604800
+  //   npx wrangler queues create himmih-engagement-dlq --message-retention-period-secs 604800
+  // See docs/runbooks/engagement-pipeline.md.
+  //
+  // himmih-feed-events (fan-out on write, worker/events/feedConsumer.ts): one message per post
+  // that just became visible, produced by the database-event route; the consumer writes the
+  // post into each follower's list (Redis). Smaller batches and lower concurrency than the
+  // engagement queue — one message can be ten pages of a thousand followers.
+  // BEFORE THE FIRST DEPLOY (same 7-day retention, same reason — ZADD is idempotent anyway):
+  //   npx wrangler queues create himmih-feed-events     --message-retention-period-secs 604800
+  //   npx wrangler queues create himmih-feed-events-dlq --message-retention-period-secs 604800
+  // See docs/runbooks/feed-db-events.md.
   "queues": {
     "producers": [
       { "queue": "chatbot-historico", "binding": "CHATBOT_HISTORICO" },
-      { "queue": "moderacao", "binding": "MODERACAO" }
+      { "queue": "moderacao", "binding": "MODERACAO" },
+      { "queue": "himmih-engagement", "binding": "ENGAGEMENT_QUEUE" },
+      { "queue": "himmih-feed-events", "binding": "FEED_QUEUE" },
+      // Producer only: a chat publish that could not reach a shard; consumed by immigration-realtime.
+      { "queue": "himmih-chat-hub", "binding": "CHAT_HUB_RETRY" }
+    ],
+    "consumers": [
+      {
+        "queue": "himmih-engagement",
+        "max_batch_size": 25,
+        "max_batch_timeout": 5,
+        "max_retries": 20,
+        "max_concurrency": 10,
+        "retry_delay": 30,
+        "dead_letter_queue": "himmih-engagement-dlq"
+      },
+      {
+        "queue": "himmih-feed-events",
+        "max_batch_size": 20,
+        "max_batch_timeout": 5,
+        "max_retries": 20,
+        "max_concurrency": 5,
+        "retry_delay": 60,
+        "dead_letter_queue": "himmih-feed-events-dlq"
+      }
     ]
   },
+
+  // Workers Analytics Engine — high-cardinality telemetry that must not live in Postgres.
+  //   himmih_engagement  one data point per Shorts event (no account id; worker/events/
+  //                      shortsEngagement.ts documents the columns)
+  //   himmih_api         one data point per /api request: route label, status, latency, colo
+  //                      (worker/platform/metrics.ts). Datasets are created on first write.
+  "analytics_engine_datasets": [
+    { "binding": "ENGAGEMENT_EVENTS", "dataset": "himmih_engagement" },
+    { "binding": "API_METRICS", "dataset": "himmih_api" }
+  ],
+
+  // Cloudflare's rate-limit binding: per location, settles asynchronously, free of storage
+  // writes — right for a coarse flood cap on telemetry, wrong for anything that spends money
+  // (those stay on the RATE_LIMITER Durable Object). 12 engagement batches a minute per account
+  // matches the database's own 600/hour budget with some slack; the player sends ~2–10 while
+  // someone swipes continuously.
+  "ratelimits": [
+    { "name": "ENGAGEMENT_RATE_LIMIT", "namespace_id": "7301", "simple": { "limit": 12, "period": 60 } },
+    // The Home aggregator: a page every second for a minute is already far beyond a reader.
+    { "name": "HOME_RATE_LIMIT", "namespace_id": "7302", "simple": { "limit": 60, "period": 60 } }
+  ],
 
   // Non-secret vars. Secrets (GEMINI_API_KEY, SUPABASE_ANON_KEY, CLOUDFLARE_API_TOKEN) go via
   // `wrangler secret put`. AI_GATEWAY_ID is optional: create an AI Gateway in the Cloudflare
@@ -139,7 +229,53 @@
     // (ai_can_manage()), "on" to everyone. Promote one step at a time.
     // 2026-10-04: "on" on the owner's instruction — every signed-in account uses v2.
     // Rollback: set "off" and deploy; the journey chat falls back to /api/chat on the 404.
-    "AI_ASSISTANT_V2": "on"
+    "AI_ASSISTANT_V2": "on",
+    // Shorts engagement through the queue: "off" (today's direct RPC for everyone) | "on" |
+    // "drain" (route off, consumer + maintenance keep running until the backlog is empty — the
+    // rollback step). ENGAGEMENT_PIPELINE_PERCENT is the share of accounts routed while "on";
+    // raise it one step at a time (5 → 25 → 50 → 100), watching docs/runbooks/engagement-pipeline.md.
+    // A blank or mistyped percent means 0 (off), never everyone. The route also needs the
+    // SUPABASE_SERVICE_ROLE_KEY secret (the consumer's credential) to answer anything but 404.
+    "ENGAGEMENT_PIPELINE": "off",
+    "ENGAGEMENT_PIPELINE_PERCENT": "5",
+    // Share of /api requests written to the himmih_api dataset (0–1). 1 while traffic is small.
+    "API_METRICS_SAMPLE_RATE": "1",
+    // The Home aggregator (worker/feed/): "off" (today's requests) | "on" for the share of
+    // accounts in HOME_AGGREGATOR_PERCENT. Needs migration 20261007110000 applied first; while
+    // its functions are absent the route answers 404 and the Feed keeps today's path anyway.
+    "HOME_AGGREGATOR": "off",
+    "HOME_AGGREGATOR_PERCENT": "5",
+    // The aggregator's Redis structures (the viewer's following list and seen set,
+    // worker/cache/redisStructures.ts): "off" | "on". Needs the Upstash secrets
+    // (UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN) AND a measured round trip from the
+    // Worker before "on" — see docs/runbooks/feed-db-events.md. Fail-open either way.
+    "FEED_FOLLOWING_LIST": "off",
+    // The database → edge webhook (/api/internal/db-event, worker/events/dbEvents.ts) is
+    // configured by the secret DB_EVENT_SECRET (`wrangler secret put`), the same value the
+    // trigger reads from Vault (supabase/migrations/20261007121000). Absent = route is 404.
+    //
+    // The chat hub (worker/realtime/, docs/runbooks/chat-hub.md): "off" | "shadow" (every send
+    // is published to the shards, no ticket is issued — nobody depends on it yet) | "on" for
+    // CHAT_HUB_PERCENT of accounts (staff first while CHAT_HUB_STAFF_FIRST) and the channel
+    // kinds in CHAT_HUB_KINDS ("group", "inbox"). CHAT_HUB_DUAL "true" keeps the legacy channel
+    // open beside the socket and the client reports what each delivered (the compare stage).
+    // CHAT_HUB_EPOCH is baked into every ticket — bump it to invalidate them all at once; it must
+    // equal immigration-realtime's. Needs the secret CHAT_HUB_TICKET_SECRET (same value in both
+    // Workers) and migration 20261007200000 applied; without either the ticket route is 404.
+    "CHAT_HUB": "off",
+    "CHAT_HUB_PERCENT": "0",
+    "CHAT_HUB_KINDS": "group",
+    "CHAT_HUB_STAFF_FIRST": "true",
+    "CHAT_HUB_DUAL": "true",
+    "CHAT_HUB_EPOCH": "1",
+    "CHAT_TICKET_TTL_SECONDS": "900",
+    "CHAT_HUB_JURISDICTION": "eu",
+    "CHAT_HUB_SHARD_TARGET": "2000",
+    // How an access token is confirmed against Supabase Auth (worker/index.ts getUserId):
+    // "always" = today (per isolate, per minute), "shared" = one confirmation per token per
+    // minute platform-wide (KV), "local" = the ES256 signature alone, except on routes that
+    // spend money or storage. Promote one step at a time; "shared" keeps today's semantics.
+    "AUTH_REMOTE_CHECK": "always"
   },
 
   "observability": {

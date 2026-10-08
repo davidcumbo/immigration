@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './database.types';
+import { realtimeReconnectAfterMs } from './reconnectBackoff';
 
 export const AUTH_STORAGE_KEY = 'edx-immigration-auth-token';
 
@@ -83,7 +84,13 @@ export const supabase = createClient<Database>(
       detectSessionInUrl: true,
       storageKey: AUTH_STORAGE_KEY,
       storage: persistentStorageAdapter,
-    }
+    },
+    // The library reconnects a dropped socket after exactly 1 s, 2 s, 5 s, then every 10 s.
+    // After a Realtime restart that sends every open chat back at the same millisecond, again
+    // and again; this spreads each attempt across a growing window instead (reconnectBackoff.ts).
+    realtime: {
+      reconnectAfterMs: (tries: number) => realtimeReconnectAfterMs(tries),
+    },
   }
 )
 

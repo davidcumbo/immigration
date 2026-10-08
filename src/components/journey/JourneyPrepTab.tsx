@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useScrollLock } from '../../lib/scrollLock';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Mic,
@@ -422,16 +423,8 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
       });
   };
 
-  useEffect(() => {
-    if (isExpanded) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [isExpanded]);
+  // The expanded chat holds the platform's counted scroll lock (lib/scrollLock.ts).
+  useScrollLock(isExpanded, 'JourneyPrepExpanded');
 
   // The openings and prompts live in src/lib/panfiloInterview.ts, shared with the Worker's v2 path.
   const getInitialMessage = (role: ChatRole, mode: 'interview' | 'doubts') => getInterviewOpening(role, mode, language);
