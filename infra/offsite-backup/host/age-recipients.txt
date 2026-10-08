@@ -1,0 +1,3 @@
+# The owner's age public key (X25519). Every backup is encrypted to it; the matching PRIVATE key
+# is kept by the owner, off this host and out of git (docs/runbooks/offsite-backup.md, "The key").
+age1x8re2608e6smzvtgsah3yqp9mw4dpp2gv2ugmd3meevlhddqw95qg6pxtt

@@ -1,0 +1,14 @@
+[Unit]
+Description=HIMMIH off-site database backup — hourly tick at minute 23 UTC
+
+[Timer]
+# Minute 23: no pg_cron job fires then (production's jobs run on minutes ending in 0-2, 4,
+# 5, 7, 9 and at 01:01, 03:01, 04:01, 04:18, 05:31, 07:01, 07:03, 09:01). The runner itself
+# decides whether this hour's tick backs up (RUN_HOURS_UTC, due/overdue).
+OnCalendar=*-*-* *:23:00 UTC
+Persistent=true
+AccuracySec=1s
+RandomizedDelaySec=0
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# A stand-in for the AWS CLI as AWS CloudShell has it, for testing aws-setup.sh: every call the
+# script makes, answered as the real CLI would answer that exact query, with resources kept as
+# files under $FAKE_DIR/state so a second run sees what the first one created.
+#
+#   FAKE_DIR             state, calls.log, and one file per write call (policies, ports, alarm …)
+#   FAKE_ACCOUNT         what sts reports (default 550054567263)
+#   FAKE_CLI_VERSION     what `aws --version` reports (default 2.35.0)
+#   FAKE_FAIL            comma list: lifecycle3 (refuse the 3-rule lifecycle), open-ports (the
+#                        firewall read-back shows SSH open to the world)
+set -euo pipefail
+: "${FAKE_DIR:?}"
+S="$FAKE_DIR/state"
+mkdir -p "$S"
+printf '%s\n' "$*" >>"$FAKE_DIR/calls.log"
+failing() { case ",${FAKE_FAIL:-}," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
+
+if [ "${1:-}" = --version ]; then echo "aws-cli/${FAKE_CLI_VERSION:-2.35.0} Python/3.13.7 Linux/6.1 exe/x86_64.amzn.2023"; exit 0; fi
+
+args=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --region | --output) shift 2 ;;
+    --no-cli-pager) shift ;;
+    *) args+=("$1"); shift ;;
+  esac
+done
+service="${args[0]:-}"
+op="${args[1]:-}"
+opt() { local want="$1" prev=''; for a in "${args[@]}"; do if [ "$prev" = "$want" ]; then printf '%s' "$a"; return 0; fi; prev="$a"; done; return 1; }
+has() { local want="$1" a; for a in "${args[@]}"; do [ "$a" = "$want" ] && return 0; done; return 1; }
+file_arg() { local v; v="$(opt "$1")"; v="${v#file://}"; cat "$v"; }
+record() { cat >"$FAKE_DIR/$1"; }
+notfound() { echo "An error occurred (NotFoundException) when calling the $1 operation: not found" >&2; exit 254; }
+
+case "$service $op" in
+  'sts get-caller-identity') echo "${FAKE_ACCOUNT:-550054567263}" ;;
+
+  's3api head-bucket') [ -e "$S/bucket-$(opt --bucket)" ] || exit 254 ;;
+  's3api create-bucket')
+    b="$(opt --bucket)"
+    if [ -e "$S/bucket-$b" ]; then echo "An error occurred (BucketAlreadyOwnedByYou) when calling the CreateBucket operation" >&2; exit 254; fi
+    has --bucket-namespace && printf 'account-regional\n' >"$S/bucket-$b" || printf 'global\n' >"$S/bucket-$b"
+    ;;
+  's3api put-public-access-block') opt --public-access-block-configuration | record public-access-block ;;
+  's3api put-bucket-ownership-controls') opt --ownership-controls | record ownership ;;
+  's3api put-bucket-versioning') opt --versioning-configuration | record versioning ;;
+  's3api put-bucket-lifecycle-configuration')
+    body="$(file_arg --lifecycle-configuration)"
+    if failing lifecycle3 && printf '%s' "$body" | grep -q expired-delete-markers; then
+      echo "An error occurred (MalformedXML) when calling the PutBucketLifecycleConfiguration operation" >&2; exit 254
+    fi
+    printf '%s\n' "$body" | record lifecycle.json
+    ;;
+  's3api put-bucket-policy') file_arg --policy | record bucket-policy.json ;;
+  's3api get-bucket-versioning') grep -q 'Status=Enabled' "$FAKE_DIR/versioning" && echo Enabled || echo None ;;
+  's3api get-bucket-policy-status') echo False ;;
+
+  'sns create-topic') echo "arn:aws:sns:eu-west-3:${FAKE_ACCOUNT:-550054567263}:$(opt --name)" ;;
+  'sns list-subscriptions-by-topic') if [ -e "$S/subscription" ]; then cat "$S/subscription"; else echo None; fi ;;
+  'sns subscribe') opt --notification-endpoint >"$S/subscription" ;;
+
+  'lightsail get-key-pair') [ -e "$S/keypair" ] || notfound GetKeyPair ;;
+  'lightsail import-key-pair') file_arg --public-key-base64 >"$S/keypair" ;;
+  'lightsail get-instance')
+    [ -e "$S/instance" ] || notfound GetInstance
+    if [ "$(opt --query || true)" = instance.ipAddressType ]; then grep -o 'ip=[a-z0-9]*' "$S/instance" | cut -d= -f2; fi
+    ;;
+  'lightsail get-regions') printf 'eu-west-3b\teu-west-3a\teu-west-3c\n' ;;
+  'lightsail get-blueprints') echo ubuntu_24_04 ;;
+  'lightsail get-bundles') printf 'micro_3_0\t7.0\t1.0\n' ;;
+  'lightsail create-instances')
+    printf 'name=%s zone=%s blueprint=%s bundle=%s key=%s ip=%s\n' "$(opt --instance-names)" "$(opt --availability-zone)" \
+      "$(opt --blueprint-id)" "$(opt --bundle-id)" "$(opt --key-pair-name)" "$(opt --ip-address-type)" >"$S/instance"
+    ;;
+  'lightsail get-instance-state') echo running ;;
+  'lightsail start-instance') : ;;
+  'lightsail get-static-ip')
+    [ -e "$S/static-ip" ] || notfound GetStaticIp
+    case "$(opt --query || true)" in
+      staticIp.attachedTo) if [ -e "$S/static-ip-attached" ]; then cat "$S/static-ip-attached"; else echo None; fi ;;
+      staticIp.ipAddress) echo 15.236.10.20 ;;
+    esac
+    ;;
+  'lightsail allocate-static-ip') : >"$S/static-ip" ;;
+  'lightsail attach-static-ip') opt --instance-name >"$S/static-ip-attached" ;;
+  'lightsail put-instance-public-ports') opt --port-infos | record ports.json ;;
+  'lightsail get-instance-port-states')
+    # Answers the projection aws-setup.sh asks for, pretty-printed as the CLI prints JSON; the
+    # IPv6 list comes back null, as an absent list does.
+    cidr="$(grep -o '"cidrs":\["[^"]*"\]' "$FAKE_DIR/ports.json" | grep -o '[0-9./]*/[0-9]*')"
+    if failing open-ports; then cidr=0.0.0.0/0; fi
+    printf '[\n    {\n        "from": 22,\n        "to": 22,\n        "protocol": "tcp",\n        "cidrs": [\n            "%s"\n        ],\n        "v6": null,\n        "aliases": [\n            "lightsail-connect"\n        ]\n    }\n]\n' "$cidr"
+    ;;
+
+  'iam get-user') [ -e "$S/iam-user" ] || { echo "An error occurred (NoSuchEntity) when calling the GetUser operation" >&2; exit 254; } ;;
+  'iam create-user') opt --user-name >"$S/iam-user" ;;
+  'iam put-user-policy') file_arg --policy-document | record runner-policy.json ;;
+  'iam list-access-keys') if [ -e "$S/keys" ]; then wc -l <"$S/keys" | tr -d ' '; else echo 0; fi ;;
+  'iam create-access-key')
+    n="$( [ -e "$S/keys" ] && wc -l <"$S/keys" | tr -d ' ' || echo 0)"
+    id="AKIAFAKEFAKEFAKE000$((n + 1))"
+    printf '%s\n' "$id" >>"$S/keys"
+    printf '%s\t%s\n' "$id" "abcdefghijklmnopqrstuvwxyzABCDEFGHIJ012$((n + 1))"
+    ;;
+
+  'cloudwatch describe-alarms') if [ -e "$S/alarm-enabled" ]; then echo True; elif [ -e "$FAKE_DIR/alarm.args" ]; then echo False; else echo None; fi ;;
+  'cloudwatch put-metric-alarm') printf '%s\n' "${args[@]}" | record alarm.args ;;
+
+  *) echo "fake-aws-cloudshell: unsupported call: ${args[*]}" >&2; exit 255 ;;
+esac

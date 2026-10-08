@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# A stand-in for the AWS CLI in the off-site backup's tests: only the calls himmih-backup makes,
+# with the behaviour that matters — S3 refuses to replace an existing key (If-None-Match),
+# returns the full-object SHA-256 of what it stored, and every call is recorded.
+#
+#   FAKE_AWS_DIR   where the "bucket", the calls, the metrics and the emails go
+#   FAKE_AWS_FAIL  comma list of operations to fail: put-object, put-metric-data, publish,
+#                  enable-alarm-actions, get-caller-identity
+#   FAKE_AWS_CHECKSUM  if set, put-object answers this checksum instead of the real one
+set -euo pipefail
+: "${FAKE_AWS_DIR:?}"
+mkdir -p "$FAKE_AWS_DIR/s3" "$FAKE_AWS_DIR/emails"
+printf '%s\n' "$*" >>"$FAKE_AWS_DIR/calls.log"
+
+args=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --region | --output | --profile) shift 2 ;;
+    --no-cli-pager) shift ;;
+    *) args+=("$1"); shift ;;
+  esac
+done
+set -- "${args[@]}"
+service="${1:-}"
+op="${2:-}"
+shift 2 || true
+
+opt() { # opt <name> — the value after --name in the remaining arguments
+  local want="$1" prev=''
+  for a in "${args[@]}"; do
+    if [ "$prev" = "$want" ]; then printf '%s' "$a"; return 0; fi
+    prev="$a"
+  done
+  return 1
+}
+
+failing() { case ",${FAKE_AWS_FAIL:-}," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
+
+case "$service $op" in
+  'sts get-caller-identity')
+    failing get-caller-identity && { echo 'An error occurred (InvalidClientTokenId) when calling the GetCallerIdentity operation' >&2; exit 254; }
+    echo 'arn:aws:iam::111111111111:user/himmih-backup-runner'
+    ;;
+  's3api put-object')
+    failing put-object && { echo 'An error occurred (AccessDenied) when calling the PutObject operation: Access Denied' >&2; exit 254; }
+    bucket="$(opt --bucket)"; key="$(opt --key)"; body="$(opt --body)"
+    [ "$(opt --if-none-match)" = '*' ] || { echo 'An error occurred (AccessDenied) when calling the PutObject operation: (bucket policy: If-None-Match required)' >&2; exit 254; }
+    dest="$FAKE_AWS_DIR/s3/$bucket/$key"
+    if [ -e "$dest" ]; then echo 'An error occurred (PreconditionFailed) when calling the PutObject operation: At least one of the pre-conditions you specified did not hold' >&2; exit 254; fi
+    mkdir -p "$(dirname "$dest")"
+    cp "$body" "$dest"
+    printf '%s\n' "$(opt --metadata || true)" >"$dest.metadata"
+    if [ -n "${FAKE_AWS_CHECKSUM:-}" ]; then echo "$FAKE_AWS_CHECKSUM"; else openssl dgst -sha256 -binary "$dest" | base64; fi
+    ;;
+  'cloudwatch put-metric-data')
+    failing put-metric-data && { echo 'An error occurred (AccessDenied) when calling the PutMetricData operation' >&2; exit 254; }
+    printf '%s %s\n' "$(opt --namespace)" "$(opt --metric-data)" >>"$FAKE_AWS_DIR/metrics.log"
+    ;;
+  'cloudwatch enable-alarm-actions')
+    failing enable-alarm-actions && { echo 'An error occurred (AccessDenied) when calling the EnableAlarmActions operation' >&2; exit 254; }
+    printf '%s\n' "$(opt --alarm-names)" >>"$FAKE_AWS_DIR/alarm.log"
+    ;;
+  'sns publish')
+    failing publish && { echo 'An error occurred (AuthorizationError) when calling the Publish operation' >&2; exit 254; }
+    n="$(find "$FAKE_AWS_DIR/emails" -type f | wc -l | tr -d ' ')"
+    { printf 'Subject: %s\n\n' "$(opt --subject)"; printf '%s\n' "$(opt --message)"; } >"$FAKE_AWS_DIR/emails/$((n + 1)).txt"
+    echo '{"MessageId": "fake"}'
+    ;;
+  *)
+    echo "fake-aws: unsupported call: $service $op" >&2
+    exit 255
+    ;;
+esac
