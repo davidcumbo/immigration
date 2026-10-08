@@ -19,7 +19,7 @@
   // The SAME Hyperdrive config the main Worker will bind (`wrangler hyperdrive create … --caching-disabled`,
   // see the runbook) — replace the placeholder with its id before deploying.
   "hyperdrive": [
-    { "binding": "HYPERDRIVE", "id": "<HYPERDRIVE_CONFIG_ID>" }
+    { "binding": "HYPERDRIVE", "id": "238796b940fa4dcdadd6b5995153e476" }
   ],
   "observability": {
     "enabled": true,

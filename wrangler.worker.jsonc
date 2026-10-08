@@ -106,13 +106,13 @@
   // Local dev: WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgres://… (a PGlite/
   // disposable DB), or leave unset — every edge path falls back to PostgREST when unbound.
   //
-  // COMMENTED TEMPLATE until the enablement release: a placeholder id would break `wrangler deploy`.
-  // That release uncomments the block with the real id (`wrangler hyperdrive create … --caching-disabled`,
-  // see the runbook). The security gate requires the binding — named exactly HYPERDRIVE, with a real
-  // id — whenever EDGE_DB below is not "off".
-  // "hyperdrive": [
-  //   { "binding": "HYPERDRIVE", "id": "<HYPERDRIVE_CONFIG_ID>" }
-  // ],
+  // Config `himmih-edge-db`, created 2026-10-08 with `wrangler hyperdrive create … --caching-disabled
+  // --sslmode verify-ca --origin-connection-limit 8` over the Access-gated tunnel hostname (see the
+  // runbook). The security gate requires this binding — named exactly HYPERDRIVE, with a real id —
+  // whenever EDGE_DB below is not "off"; with "off" it is bound but unused (every path on PostgREST).
+  "hyperdrive": [
+    { "binding": "HYPERDRIVE", "id": "238796b940fa4dcdadd6b5995153e476" }
+  ],
 
   // Durable Objects serialize each counter increment. This is required for limits
   // which protect paid AI and storage resources; KV reads/writes are eventually consistent.
