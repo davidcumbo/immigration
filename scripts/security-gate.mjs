@@ -199,6 +199,25 @@ requireText('src/lib/safeUrl.ts', ['safeExternalHref', 'noopener,noreferrer']);
 requireText('worker/index.ts', ['readBoundedJson', 'sanitizeAiContents', 'hasExpectedFileSignature']);
 requireText('server.ts', ['express.json({ limit: MAX_JSON_BYTES })', 'sanitizeAiContents']);
 
+// --- Scroll lock: ONE implementation. Fourteen dialogs each saving and restoring the body's
+// inline overflow left the page frozen (clicks fine, no scrolling) until the app was reopened
+// (2026-10-08): with two open, "previous" was the other one's `hidden`. Every surface holds a
+// counted token from src/lib/scrollLock.ts instead; a raw write anywhere else is the bug coming back.
+for (const relative of sourceFiles) {
+  if (!relative.startsWith('src/') || relative === 'src/lib/scrollLock.ts') continue;
+  const text = fs.readFileSync(path.join(ROOT, relative), 'utf8');
+  if (/document\.(?:body|documentElement)\.style\.overflow\s*=/.test(text)) {
+    fail(`${relative}: never write the document's overflow directly — hold the lock with useScrollLock/acquireScrollLock (src/lib/scrollLock.ts)`);
+  }
+  if (/setAttribute\(\s*['"]data-scroll-locked['"]/.test(text)) {
+    fail(`${relative}: data-scroll-locked is written by src/lib/scrollLock.ts only`);
+  }
+}
+requireText('src/lib/scrollLock.ts', ['data-scroll-locked', 'export function releaseOrphanScrollLocks', 'export function installScrollLockGuard', 'export function useScrollLock']);
+requireText('src/components/RouteScrollRestoration.tsx', ['releaseOrphanScrollLocks()']);
+requireText('src/socialMain.tsx', ['installScrollLockGuard(']);
+requireText('src/index.css', ['html[data-scroll-locked]', 'body[data-scroll-locked]']);
+
 // --- Media uploads: compression on the device, and the server-side profile that enforces it.
 //
 // These exist because the catalogue once held 70 MB videos and 12-megapixel avatars served

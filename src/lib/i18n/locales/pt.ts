@@ -3305,6 +3305,7 @@ const pt: Record<string, string> = {
   "confirmRemoveMemberSuffix": "do chat?",
   "memberRemovedSuffix": "foi removido do chat com sucesso.",
   "errSendAudioPrefix": "Erro ao enviar áudio:",
+  "voiceNoteTooLarge": "a nota de voz é demasiado grande (máximo 2 MB). Grava uma mais curta.",
   "purchaseCompletePrefix": "🎉 Compra concluída! Adquiriu",
   "simulatedDownloadPrefix": "💾 Download simulado do arquivo:",
   "simulatedDownloadSuffix": "iniciado com sucesso.",

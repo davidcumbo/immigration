@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useScrollLock } from '../lib/scrollLock';
 import { safeExternalHref } from '../lib/safeUrl';
 import { useSearchParams } from 'react-router-dom';
 import { PanfiloLink } from '../components/journey/PanfiloLink';
@@ -556,12 +557,9 @@ export function MyJourneyPage() {
     return () => clearInterval(interval);
   }, [discoveryAwaitingFirstToken]);
 
-  useEffect(() => {
-    document.body.style.overflow = isDiscoveryExpanded ? 'hidden' : '';
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [isDiscoveryExpanded]);
+  // The expanded discovery panel holds the platform's counted scroll lock (lib/scrollLock.ts) —
+  // never a raw body.style write, which clobbered whatever another dialog had set.
+  useScrollLock(isDiscoveryExpanded, 'MyJourneyDiscovery');
 
   const calculateProfileCompletion = (p: JourneyProfile | null) => {
     if (!p) return 0;

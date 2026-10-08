@@ -349,16 +349,21 @@
   }
 }
 
-/* A modal is an exclusive interaction surface. Native :has() keeps the page
-   underneath stationary without a global observer, timers or event handlers.
-   The final selector also covers legacy form modals while they are migrated to
-   semantic dialog markup. Internal modal scrollers continue to work. */
-html:has([aria-modal="true"]),
-body:has([aria-modal="true"]),
-html:has([role="dialog"]),
-body:has([role="dialog"]),
-html:has([class~="fixed"][class~="inset-0"][class*="z-"]),
-body:has([class~="fixed"][class~="inset-0"][class*="z-"]),
+/* The document stops scrolling for exactly as long as something holds the platform's scroll
+   lock — src/lib/scrollLock.ts, reference-counted, released on unmount, on every route change
+   and by a guard that clears leftovers. That attribute is the only JS-driven lock.
+   The :has() arms keep today's declarative lock for genuinely modal surfaces (aria-modal="true"
+   or a full-screen fixed layer) that have not migrated to the hook yet. They deliberately
+   exclude anything inside an aria-hidden subtree (a drawer parked off-screen) and never key
+   on role="dialog" alone: a non-modal floating region used to freeze every page while it was
+   open — even once hidden by a viewport change — with nothing visible to close.
+   Internal modal scrollers continue to work. */
+html[data-scroll-locked],
+body[data-scroll-locked],
+html:has([aria-modal="true"]:not([aria-hidden="true"] *)),
+body:has([aria-modal="true"]:not([aria-hidden="true"] *)),
+html:has([class~="fixed"][class~="inset-0"][class*="z-"]:not([aria-hidden="true"]):not([aria-hidden="true"] *)),
+body:has([class~="fixed"][class~="inset-0"][class*="z-"]:not([aria-hidden="true"]):not([aria-hidden="true"] *)),
 html:has(.fixed.inset-0 form),
 body:has(.fixed.inset-0 form) {
   overflow: hidden;
@@ -798,9 +803,9 @@ body.no-nav main {
   max-width: none !important;
 }
 
-body.no-nav {
-  overflow: hidden !important;
-}
+/* `no-nav` only hides the chrome. The page itself is frozen by the scroll lock the viewer
+   holds (src/lib/scrollLock.ts), never by this class: an `!important` overflow here used to
+   outlive the viewer when two surfaces disagreed about who owned it. */
 
 @media (max-width: 767px) {
   body[data-mobile-menu-open] .mobile-filter-trigger {

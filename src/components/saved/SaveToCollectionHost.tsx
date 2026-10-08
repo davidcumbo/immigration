@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Bookmark } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -22,6 +23,14 @@ export function SaveToCollectionHost() {
   const { t } = useLanguage();
   const prompt = useSavePrompt();
   const [sheetItem, setSheetItem] = useState<SavedItemRef | null>(null);
+
+  // This host lives above the routes, so a sheet opened over a page used to survive the
+  // system Back button and float over the next page. A dialog never outlives the page it
+  // was opened on: every navigation closes it.
+  const { pathname } = useLocation();
+  useEffect(() => {
+    setSheetItem(null);
+  }, [pathname]);
 
   useEffect(() => {
     if (!prompt) return;

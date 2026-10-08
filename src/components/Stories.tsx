@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useScrollLock } from '../lib/scrollLock';
 import { safeExternalHref } from '../lib/safeUrl';
 import { Plus, X, ChevronLeft, ChevronRight, Camera, Video, MapPin, Globe, User, MessageSquare, Check, Copy, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -308,7 +309,9 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
     setTimeout(() => setCopySuccess(null), 2000);
   };
 
-  // Handle full-screen modal visibility for TikTok pattern
+  // Full-screen viewer: `no-nav` hides the app bars (index.css); the page itself is held by the
+  // platform's counted scroll lock (lib/scrollLock.ts), not by the class.
+  useScrollLock(Boolean(selectedPublicity), 'StoriesViewer');
   useEffect(() => {
     if (selectedPublicity) {
       document.body.classList.add('no-nav');

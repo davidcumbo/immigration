@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useScrollLock } from '../lib/scrollLock';
 import { X, ChevronLeft, ChevronRight, Camera, Heart, Trash2, Globe, User, Clock, Loader2, AlertCircle, Play, Type, Volume2, VolumeX } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -50,7 +51,9 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
 
   const isPosting = isPostingExternal !== undefined ? isPostingExternal : isPostingInternal;
 
-  // Handle full-screen modal visibility for immersive patterns
+  // Full-screen viewer/composer: `no-nav` hides the app bars (index.css); the page itself is held
+  // by the platform's counted scroll lock (lib/scrollLock.ts), not by the class.
+  useScrollLock(Boolean(selectedPost || isPosting), 'TurismoStoriesViewer');
   useEffect(() => {
     if (selectedPost || isPosting) {
       document.body.classList.add('no-nav');

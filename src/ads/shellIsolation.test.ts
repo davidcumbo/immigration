@@ -127,6 +127,7 @@ describe('module graph isolation', () => {
       'src/lib/videoFile.ts',
       'src/lib/installTextInputSecurity.ts',
       'src/lib/safeUrl.ts',
+      'src/lib/scrollLock.ts',
       'src/lib/textSecurity.ts',
     ]);
     const outside = adsFiles.filter((file) => !file.startsWith('src/ads/') && !SHARED.has(file));

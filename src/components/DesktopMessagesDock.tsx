@@ -14,6 +14,14 @@ const DockMessagesPage = lazy(() => import('../pages/MessagesPage').then((module
   default: module.MessagesPage,
 })));
 
+/** The dock exists only from the tablet breakpoint up; below it, /messages is a full page. */
+const DESKTOP_MESSAGES_QUERY = '(min-width: 768px)';
+
+function isDesktopMessagesViewport(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.matchMedia?.(DESKTOP_MESSAGES_QUERY).matches ?? window.innerWidth >= 768;
+}
+
 /** Reuses the inbox in a Reddit-style desktop dock without changing mobile routing. */
 export function DesktopMessagesDock() {
   const { session } = useAuth();
@@ -23,6 +31,18 @@ export function DesktopMessagesDock() {
   const [instance, setInstance] = useState(0);
   const [open, setOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
+  // Mounted only on a wide viewport. It used to stay in the DOM, merely hidden by a breakpoint
+  // class, after a tablet rotated to portrait — invisible, with nothing to close it, and (carrying
+  // a dialog role) still matched by the page's scroll-lock CSS, which froze every page until a reload.
+  const [wide, setWide] = useState(() => isDesktopMessagesViewport());
+  useEffect(() => {
+    const query = window.matchMedia?.(DESKTOP_MESSAGES_QUERY);
+    if (!query) return;
+    const onChange = () => setWide(query.matches);
+    onChange();
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
 
   useEffect(() => {
     if (!session || location.pathname === '/messages') {
@@ -45,7 +65,7 @@ export function DesktopMessagesDock() {
       const element = event.target instanceof Element ? event.target : null;
       const anchor = element?.closest<HTMLAnchorElement>('a[href]');
       if (!anchor || anchor.target === '_blank' || anchor.hasAttribute('download')) return;
-      if (!(window.matchMedia?.('(min-width: 768px)').matches ?? window.innerWidth >= 768)) return;
+      if (!isDesktopMessagesViewport()) return;
       const nextTarget = getSameOriginMessagesTarget(anchor.href, window.location.origin);
       if (!nextTarget) return;
       event.preventDefault();
@@ -69,16 +89,16 @@ export function DesktopMessagesDock() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
-  if (!session || !open || location.pathname === '/messages') return null;
+  if (!session || !open || !wide || location.pathname === '/messages') return null;
   const search = target.includes('?') ? target.slice(target.indexOf('?')) : '';
 
   return (
+    // A non-modal floating region, never a dialog: the page behind keeps scrolling.
     <aside
-      role="dialog"
-      aria-modal="false"
+      role="complementary"
       aria-label={t('messages') || 'Mensagens'}
       className={cn(
-        'fixed bottom-0 right-4 z-[80] hidden w-[min(440px,calc(100vw-32px))] flex-col overflow-hidden rounded-t-xl border border-border bg-background shadow-[0_18px_60px_rgba(0,0,0,0.48)] md:flex',
+        'fixed bottom-0 right-4 z-[80] flex w-[min(440px,calc(100vw-32px))] flex-col overflow-hidden rounded-t-xl border border-border bg-background shadow-[0_18px_60px_rgba(0,0,0,0.48)]',
         minimized ? 'h-12' : 'h-[min(680px,calc(100dvh-56px))]',
       )}
     >

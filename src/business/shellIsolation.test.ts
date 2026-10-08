@@ -87,6 +87,7 @@ describe('module graph isolation', () => {
       'src/lib/imageCompression.ts',
       'src/lib/installTextInputSecurity.ts',
       'src/lib/safeUrl.ts',
+      'src/lib/scrollLock.ts',
       'src/lib/textSecurity.ts',
     ]);
     // The Professional Profile CV templates and HIMMIH BUY's vocabulary are shared with immitrip.com

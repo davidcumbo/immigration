@@ -445,6 +445,13 @@ const STORY_MAX_TOKEN_IDS = 30;          // ids accepted per playback-token requ
 // The default chat prompt now lives in the versioned registry (worker/ai/prompts.ts).
 const DEFAULT_CHAT_SYSTEM_PROMPT = ASSISTANT_PROMPTS.general.system;
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MB per file
+/** Voice notes only (see handleUpload): ~2 min at 32 kbps is well under 1 MB; 2 MB leaves room for AAC. */
+const AUDIO_UPLOAD_MAX_BYTES = 2 * 1024 * 1024;
+/** `audio/webm;codecs=opus` → `audio/webm`; empty → octet-stream (refused by the allow-list). */
+function normalizeUploadType(declared: string | null | undefined): string {
+  const bare = (declared ?? "").split(";")[0].trim().toLowerCase();
+  return bare || "application/octet-stream";
+}
 const SIGNED_URL_TTL = 3600; // private signed URLs valid for 1 hour
 const PRIVATE_PREFIX = "private/";
 const ALLOWED_UPLOAD_TYPES = [
@@ -3561,9 +3568,19 @@ async function handleUpload(request: Request, env: Env, origin: string): Promise
   if (!(file instanceof File)) return json({ error: "Missing file." }, 400);
   if (!ALLOWED_UPLOAD_BUCKETS.has(bucket)) return json({ error: "Unsupported upload bucket." }, 400);
   if (file.size > MAX_UPLOAD_BYTES) return json({ error: "File too large (max 25MB)." }, 413);
-  const contentType = file.type || "application/octet-stream";
+  // The declared type is matched WITHOUT its parameters: a browser's MediaRecorder reports
+  // `audio/mp4` on iOS and `audio/webm;codecs=opus` on Chrome, and the allow-list names
+  // media types, not codec strings. What is stored is the bare type; the bytes are still
+  // measured against it below (hasExpectedFileSignature), so the parameter carries no trust.
+  const contentType = normalizeUploadType(file.type);
   if (!ALLOWED_UPLOAD_TYPES.includes(contentType)) {
     return json({ error: `Unsupported file type: ${contentType}` }, 415);
+  }
+  // Voice notes are the only audio the platform accepts, and a voice note is small: the
+  // recorder caps them at two minutes near 32 kbps (ChatGroupPage), so anything larger is
+  // not a voice note. Keeps a single chat from carrying megabytes of audio per message.
+  if (contentType.startsWith("audio/") && file.size > AUDIO_UPLOAD_MAX_BYTES) {
+    return json({ error: "Voice notes must be 2 MB or less." }, 413);
   }
   if (bucket === TALENT_CV_BUCKET && (!isPrivate || contentType !== "application/pdf" || file.size > TALENT_CV_MAX_BYTES)) {
     return json({ error: "CVs must be private PDF files of 5 MB or less." }, 415);

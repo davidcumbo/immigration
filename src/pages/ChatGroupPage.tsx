@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useScrollLock } from '../lib/scrollLock';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { recordRecEvent } from '../lib/recommendations/signals';
@@ -175,6 +176,32 @@ const TOPIC_COLORS = [
 
 const emojis = ['😀', '😂', '😍', '🤔', '👍', '🔥', '❤️', '✨', '🌍', '✈️', '🏠', '💼'];
 
+/**
+ * Voice notes. The recorder is asked for a container the device can actually produce (iOS
+ * Safari records AAC in MP4; Chrome and Firefox record Opus in WebM or Ogg) and the Blob is
+ * labelled with the bare type the recorder REPORTS. Before this, every recording was stamped
+ * `audio/ogg; codecs=opus` whatever the bytes were, and the Worker's allow-list — bare media
+ * types, matched against the bytes — refused it on every iPhone ("Unsupported file type").
+ * Small by construction: ~32 kbps and two minutes at most keeps a note around half a megabyte,
+ * under the Worker's 2 MB audio cap, so a chat never carries heavy audio.
+ */
+const VOICE_NOTE_MAX_SECONDS = 120;
+const VOICE_NOTE_BITS_PER_SECOND = 32_000;
+const VOICE_NOTE_MAX_BYTES = 2 * 1024 * 1024;
+const VOICE_NOTE_CONTAINERS = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg'] as const;
+const VOICE_NOTE_EXTENSIONS: Record<string, string> = { 'audio/mp4': 'm4a', 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3' };
+
+function pickVoiceNoteMimeType(): string | undefined {
+  if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return undefined;
+  return VOICE_NOTE_CONTAINERS.find((type) => MediaRecorder.isTypeSupported(type));
+}
+
+/** The bare media type of a recording: what the recorder reports, without codec parameters. */
+function voiceNoteType(recorder: MediaRecorder, requested: string | undefined): string {
+  const reported = (recorder.mimeType || requested || '').split(';')[0].trim().toLowerCase();
+  return reported || 'audio/webm';
+}
+
 export function ChatGroupPage() {
   const queryClient = useQueryClient();
   const { id } = useParams();
@@ -202,10 +229,8 @@ export function ChatGroupPage() {
   const [inputText, setInputText] = useState('');
   const [isFullChat, setIsFullChat] = useState(false);
 
-  useEffect(() => {
-    document.body.style.overflow = isFullChat ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
-  }, [isFullChat]);
+  // Full-chat mode holds the platform's counted scroll lock (lib/scrollLock.ts).
+  useScrollLock(isFullChat, 'ChatGroupFullChat');
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
@@ -215,6 +240,8 @@ export function ChatGroupPage() {
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  /** Seconds recorded so far, outside React state so the cap can stop the recorder without a stale closure. */
+  const recordingSecondsRef = useRef(0);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const [isGlobalTranslationActive, setIsGlobalTranslationActive] = useState(false);
   const [showPinnedModal, setShowPinnedModal] = useState(false);
@@ -1388,13 +1415,17 @@ export function ChatGroupPage() {
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
+      const mimeType = pickVoiceNoteMimeType();
+      const recorder = new MediaRecorder(stream, {
+        ...(mimeType ? { mimeType } : {}),
+        audioBitsPerSecond: VOICE_NOTE_BITS_PER_SECOND,
+      });
       mediaRecorderRef.current = recorder;
       const chunks: BlobPart[] = [];
 
-      recorder.ondataavailable = (e) => chunks.push(e.data);
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
       recorder.onstop = () => {
-        const blob = new Blob(chunks, { type: 'audio/ogg; codecs=opus' });
+        const blob = new Blob(chunks, { type: voiceNoteType(recorder, mimeType) });
         setAudioBlob(blob);
         setAudioUrl(URL.createObjectURL(blob));
       };
@@ -1403,9 +1434,8 @@ export function ChatGroupPage() {
       setIsRecording(true);
       setIsPaused(false);
       setRecordingTime(0);
-      timerRef.current = setInterval(() => {
-        setRecordingTime((prev) => prev + 1);
-      }, 1000);
+      recordingSecondsRef.current = 0;
+      timerRef.current = setInterval(tickRecording, 1000);
     } catch (err) {
       console.error('Error starting recording:', err);
       addToast(t('toastErrMicrophone'), 'error');
@@ -1424,21 +1454,28 @@ export function ChatGroupPage() {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'paused') {
       mediaRecorderRef.current.resume();
       setIsPaused(false);
-      timerRef.current = setInterval(() => {
-        setRecordingTime((prev) => prev + 1);
-      }, 1000);
+      timerRef.current = setInterval(tickRecording, 1000);
     }
   };
 
   const stopRecording = () => {
-    if (mediaRecorderRef.current) {
-      mediaRecorderRef.current.stop();
-      mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
+    const recorder = mediaRecorderRef.current;
+    if (recorder) {
+      // `stop()` on a recorder that already stopped (the two-minute cap and a tap can race) throws.
+      if (recorder.state !== 'inactive') recorder.stop();
+      recorder.stream.getTracks().forEach(track => track.stop());
       setIsRecording(false);
       setIsPaused(false);
       if (timerRef.current) clearInterval(timerRef.current);
     }
   };
+
+  /** One second of recording; the cap stops the recorder so a note can never grow past the limit. */
+  function tickRecording() {
+    recordingSecondsRef.current += 1;
+    setRecordingTime(recordingSecondsRef.current);
+    if (recordingSecondsRef.current >= VOICE_NOTE_MAX_SECONDS) stopRecording();
+  }
 
   const deleteRecording = () => {
     // Shared cleanup for both "cancel" and "sent successfully" (handleSendAudio
@@ -1470,9 +1507,15 @@ export function ChatGroupPage() {
 
     if (!userId) return;
 
+    if (audioBlob.size > VOICE_NOTE_MAX_BYTES) {
+      addToast(`${t('errSendAudioPrefix')} ${t('voiceNoteTooLarge')}`, 'error');
+      return;
+    }
+
     setIsUploading(true);
     try {
-      const { url: publicUrl } = await uploadToR2('audios', audioBlob, { filename: 'audio.ogg' });
+      const extension = VOICE_NOTE_EXTENSIONS[audioBlob.type] ?? 'webm';
+      const { url: publicUrl } = await uploadToR2('audios', audioBlob, { filename: `audio.${extension}` });
 
       await groupMessageApi.send({
         groupId: id!,

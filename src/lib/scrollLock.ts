@@ -1,0 +1,128 @@
+import { useEffect } from 'react';
+
+/**
+ * The ONE way the platform stops the document from scrolling.
+ *
+ * Why this exists (2026-10-08): fourteen dialogs, sheets and viewers each did
+ * `const prev = document.body.style.overflow; body.style.overflow = 'hidden'; cleanup: body.style.overflow = prev`.
+ * With two of them open at once that "previous" value is the OTHER lock's `hidden`, and React runs the
+ * cleanups of a deleted subtree parent-first — so the system Back button, a route change, or one Escape
+ * handled by both layers restored `''` and then `'hidden'`. `<body style="overflow:hidden">` then survived
+ * every navigation: buttons worked, the page never scrolled again until the app was closed and reopened.
+ *
+ * The rules that make the bug impossible rather than unlikely:
+ *   1. No caller ever writes `overflow` itself. A lock is a token in a set; the page is locked while the
+ *      set is non-empty. Releasing is idempotent and never "restores a previous value", so the order in
+ *      which overlapping locks close cannot matter.
+ *   2. The lock is an attribute (`data-scroll-locked` on <html> and <body>), styled in index.css. No inline
+ *      style, so nothing can be "left behind" by a writer that forgot to clean up.
+ *   3. A guard (installScrollLockGuard) clears any orphan — an inline `overflow` or the attribute with no
+ *      holder — on every route change, when the tab comes back, and the moment such a style appears.
+ *   4. `scrollLockInvariant.test.ts` and the security gate refuse any new `document.body.style.overflow`
+ *      write outside this file.
+ */
+
+export const SCROLL_LOCK_ATTRIBUTE = 'data-scroll-locked';
+
+const holders = new Set<symbol>();
+const canUseDom = () => typeof document !== 'undefined' && !!document.documentElement && !!document.body;
+
+function apply(): void {
+  if (!canUseDom()) return;
+  const { documentElement, body } = document;
+  if (holders.size > 0) {
+    if (!documentElement.hasAttribute(SCROLL_LOCK_ATTRIBUTE)) documentElement.setAttribute(SCROLL_LOCK_ATTRIBUTE, '');
+    if (!body.hasAttribute(SCROLL_LOCK_ATTRIBUTE)) body.setAttribute(SCROLL_LOCK_ATTRIBUTE, '');
+    return;
+  }
+  documentElement.removeAttribute(SCROLL_LOCK_ATTRIBUTE);
+  body.removeAttribute(SCROLL_LOCK_ATTRIBUTE);
+  // Whatever a legacy writer may have left inline goes with the last lock.
+  if (body.style.overflow) body.style.overflow = '';
+  if (documentElement.style.overflow) documentElement.style.overflow = '';
+}
+
+/**
+ * Locks document scrolling until the returned function is called. Safe to call the release twice;
+ * safe to release in any order; safe during server rendering (no-op without a document).
+ */
+export function acquireScrollLock(owner = 'scroll-lock'): () => void {
+  const token = Symbol(owner);
+  holders.add(token);
+  apply();
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    holders.delete(token);
+    apply();
+  };
+}
+
+/** How many surfaces hold the lock right now. */
+export function scrollLockCount(): number {
+  return holders.size;
+}
+
+/** Whether the document is locked by a holder (not by a stray style — see releaseOrphanScrollLocks). */
+export function isScrollLocked(): boolean {
+  return holders.size > 0;
+}
+
+/**
+ * With no holder left, removes anything that still freezes the document: an inline `overflow` on
+ * <body>/<html> (a writer that bypassed this module) or the attribute itself. Returns what it cleared,
+ * so the guard can log it and tests can assert it. Never touches anything while a holder exists.
+ */
+export function releaseOrphanScrollLocks(): string[] {
+  if (!canUseDom() || holders.size > 0) return [];
+  const cleared: string[] = [];
+  const { documentElement, body } = document;
+  if (body.style.overflow) { body.style.overflow = ''; cleared.push('body.style.overflow'); }
+  if (documentElement.style.overflow) { documentElement.style.overflow = ''; cleared.push('html.style.overflow'); }
+  if (body.hasAttribute(SCROLL_LOCK_ATTRIBUTE)) { body.removeAttribute(SCROLL_LOCK_ATTRIBUTE); cleared.push('body[data-scroll-locked]'); }
+  if (documentElement.hasAttribute(SCROLL_LOCK_ATTRIBUTE)) { documentElement.removeAttribute(SCROLL_LOCK_ATTRIBUTE); cleared.push('html[data-scroll-locked]'); }
+  return cleared;
+}
+
+/**
+ * Self-healing: watches <body> and <html> for an inline `overflow` or the lock attribute appearing with
+ * no holder, and clears it; also sweeps when the tab becomes visible again or a bfcache page is shown.
+ * Route changes call releaseOrphanScrollLocks() from RouteScrollRestoration. Returns the uninstaller.
+ */
+export function installScrollLockGuard(report: (cleared: string[]) => void = () => {}): () => void {
+  if (!canUseDom()) return () => {};
+  const sweep = () => {
+    const cleared = releaseOrphanScrollLocks();
+    if (cleared.length > 0) report(cleared);
+  };
+  const observer = typeof MutationObserver === 'function' ? new MutationObserver(sweep) : null;
+  observer?.observe(document.body, { attributes: true, attributeFilter: ['style', SCROLL_LOCK_ATTRIBUTE] });
+  observer?.observe(document.documentElement, { attributes: true, attributeFilter: ['style', SCROLL_LOCK_ATTRIBUTE] });
+  const onVisible = () => { if (document.visibilityState === 'visible') sweep(); };
+  document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('pageshow', sweep);
+  sweep();
+  return () => {
+    observer?.disconnect();
+    document.removeEventListener('visibilitychange', onVisible);
+    window.removeEventListener('pageshow', sweep);
+  };
+}
+
+/**
+ * Holds the scroll lock while `active` is true. Depends on `active` ONLY — never on an `onClose`
+ * callback — so a parent re-render can neither re-run the lock nor swap its ownership.
+ */
+export function useScrollLock(active: boolean, owner?: string): void {
+  useEffect(() => {
+    if (!active) return;
+    return acquireScrollLock(owner);
+  }, [active, owner]);
+}
+
+/** Test seam: forget every holder (a test's leftovers must not leak into the next one). */
+export function resetScrollLocksForTests(): void {
+  holders.clear();
+  apply();
+}
