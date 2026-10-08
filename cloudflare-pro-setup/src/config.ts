@@ -76,6 +76,13 @@ export const PATHS = {
    */
   stripeWebhook: '/api/credits/webhook',
   /**
+   * The database → edge webhook (supabase/migrations/20261007121000_feed_db_events.sql → pg_net →
+   * worker/events/dbEvents.ts). Proven by an HMAC signature with a 300 s window in the Worker,
+   * body capped at 16 KiB, 404 while no secret is configured. pg_net cannot solve a challenge, so
+   * without this exemption Super Bot Fight Mode would silently drop every feed invalidation.
+   */
+  feedWebhook: '/api/internal/db-event',
+  /**
    * The Ads/Business single sign-on handoff: the only credential-adjacent endpoints this zone
    * serves. Members sign in on himmih.supabase.co (Supabase's own domain, behind Turnstile and
    * Supabase's limits), so the brief's /api/auth/login does not exist on immitrip.com.

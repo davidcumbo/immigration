@@ -38,9 +38,10 @@ com data de expiração. Apague-o quando terminar.
 |---|---|---|---|---|
 | 1 | Cloudflare Managed Ruleset | ativo | API | [Managed Rules](https://developers.cloudflare.com/waf/managed-rules/) |
 | 1 | OWASP Core Ruleset | PL1, score ≥ 40, block | API | [OWASP](https://developers.cloudflare.com/waf/managed-rules/reference/owasp-core-ruleset/) |
-| 1 | Exceção nas managed rules | webhook Stripe salta-as | API | [WAF exceptions](https://developers.cloudflare.com/waf/managed-rules/waf-exceptions/) |
+| 1 | Exceções nas managed rules | webhook Stripe e webhook do feed saltam-nas | API | [WAF exceptions](https://developers.cloudflare.com/waf/managed-rules/waf-exceptions/) |
 | 1 | Leaked credentials detection | ligado | API | [Leaked credentials](https://developers.cloudflare.com/waf/detections/leaked-credentials/) |
 | 2 | Custom rule 1: webhook Stripe | salta SBFM, managed rules, rate limiting, BIC, security level | API | [Skip options](https://developers.cloudflare.com/waf/custom-rules/skip/options/) |
+| 2 | Custom rule 1b: webhook do feed (`POST /api/internal/db-event`, pg_net → Worker, HMAC verificado no Worker) | salta SBFM, managed rules, rate limiting, BIC, security level — sem isto o SBFM desafia o pg_net, que não resolve desafios | API | [Skip options](https://developers.cloudflare.com/waf/custom-rules/skip/options/) |
 | 2 | Custom rule 2: link previews | salta só o SBFM (GET/HEAD, fora de `/api/`) | API | [Custom rules](https://developers.cloudflare.com/waf/custom-rules/) |
 | 2 | Custom rule 3: países | bloqueia CN, RU, KP; crawlers verificados isentos | API | [Fields](https://developers.cloudflare.com/ruleset-engine/rules-language/fields/) |
 | 2 | Custom rule 4: área admin | managed challenge em `/admin` e `/admin/*` | API | [Custom rules](https://developers.cloudflare.com/waf/custom-rules/) |
