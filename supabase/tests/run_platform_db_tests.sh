@@ -30,6 +30,7 @@ MIGRATIONS=(
   20261006140000_specialist_verification.sql
   20261007150000_person_name_normalization.sql
   20261007160000_market_listing_details_and_cart.sql
+  20261008183000_offsite_backup_reader.sql
 )
 
 "${PSQL[@]}" "$ADMIN_URL" -c "drop database if exists ${DB_NAME}" -c "create database ${DB_NAME}"
@@ -79,3 +80,43 @@ run_suite specialist_verification.sql "ALL SPECIALIST VERIFICATION TESTS PASSED"
 run_suite search_directory_text.sql "ALL SEARCH DIRECTORY TEXT TESTS PASSED"
 run_suite person_name_normalization.sql "ALL PERSON NAME TESTS PASSED"
 run_suite market_cart.sql "ALL MARKET CART TESTS PASSED"
+
+# The off-site backup role: applying it again changes nothing, and its audit refuses a role
+# that can do more than read (each widening is undone before the next one).
+OFFSITE="$MIG/20261008183000_offsite_backup_reader.sql"
+echo "re-applying 20261008183000_offsite_backup_reader.sql (idempotent)"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$OFFSITE" >/dev/null
+run_suite offsite_backup_reader.sql "ALL OFFSITE BACKUP READER TESTS PASSED"
+offsite_must_refuse() { # offsite_must_refuse <widening sql> <undo sql> <the audit's message>
+  "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -c "$1" >/dev/null
+  if "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$OFFSITE" >"$WORK/offsite.log" 2>&1; then
+    echo "the offsite_backup_reader audit accepted a widened role: $1" >&2
+    exit 1
+  fi
+  if ! grep -q "$3" "$WORK/offsite.log"; then
+    echo "the offsite_backup_reader migration failed for another reason after: $1" >&2
+    cat "$WORK/offsite.log" >&2
+    exit 1
+  fi
+  "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -c "$2" >/dev/null
+  echo "audit refuses: $1"
+}
+offsite_must_refuse "grant insert on public.services to backup_reader" \
+  "revoke insert on public.services from backup_reader" "holds write privileges on: public.services"
+offsite_must_refuse "grant anon to backup_reader" "revoke anon from backup_reader" \
+  "memberships must be exactly pg_read_all_data"
+offsite_must_refuse "grant backup_reader to authenticated" "revoke backup_reader from authenticated" \
+  "are members of backup_reader: authenticated"
+offsite_must_refuse "grant create on schema public to backup_reader" \
+  "revoke create on schema public from backup_reader" "can CREATE in schema"
+# Attributes and settings are re-asserted, not refused: a widened one is narrowed back.
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -c "alter role backup_reader createdb connection limit 50" \
+  -c "alter role backup_reader set default_transaction_read_only = off" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$OFFSITE" >/dev/null
+narrowed="$("${PSQL[@]}" -At "$PLATFORM_TEST_DATABASE_URL" -c \
+  "select rolcreatedb::text || ':' || rolconnlimit || ':' || ('default_transaction_read_only=on' = any (rolconfig))::text from pg_roles where rolname = 'backup_reader'")"
+if [ "$narrowed" != "false:3:true" ]; then
+  echo "re-applying did not narrow backup_reader back (got $narrowed)" >&2
+  exit 1
+fi
+echo "re-applying narrows a widened attribute and setting back"

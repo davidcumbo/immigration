@@ -1,0 +1,49 @@
+[Unit]
+Description=HIMMIH off-site database backup (one tick: back up when due, publish the metric)
+Documentation=file:///usr/local/lib/himmih-backup/README-runbook.txt
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=himmihbackup
+Group=himmihbackup
+ExecStart=/usr/local/bin/himmih-backup tick
+Environment=HIMMIH_BACKUP_CONFIG=/etc/himmih-backup/backup.env
+Environment=TMPDIR=/var/lib/himmih-backup/tmp
+# A dump, a restore test and an upload of an ~100 MB database take minutes; this is a ceiling.
+TimeoutStartSec=90min
+# control-group: SIGTERM reaches the runner AND its children (pg_dump, pg_restore, the
+# throwaway Postgres) at once. Bash defers its own trap until the foreground child returns, so
+# with KillMode=mixed a long pg_dump would hold the trap until the SIGKILL 60 s later and the
+# plaintext would stay on disk; here the child ends, the runner records the interruption as a
+# failure (email) and its EXIT trap deletes the plaintext.
+KillMode=control-group
+TimeoutStopSec=60s
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+
+# Hardening. The runner writes only under /var/lib/himmih-backup; it starts a throwaway
+# Postgres there (initdb, pg_ctl), which needs POSIX shared memory (/dev/shm) and the network
+# (it listens on 127.0.0.1 only; the database and AWS are reached outbound).
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/himmih-backup
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+UMask=0077
