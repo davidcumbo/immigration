@@ -240,6 +240,24 @@ export function shippingOptionsFromDrafts(drafts: readonly ShippingDraft[], rate
 /** The picture a listing shows when it has none of its own. */
 export const MARKET_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=600';
 
+/**
+ * The six ready-made covers the listing form offers ("Usar Preset"), each named after a category.
+ * The database holds the same list (`market_preset_images()`, migration 20261008140000) and
+ * accepts a cover only when it is one of these or a photo uploaded for the organization.
+ */
+export const MARKET_PRESET_IMAGES: ReadonlyArray<{ url: string; category: string }> = [
+  { url: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=600', category: 'tenis_sapatilhas' },
+  { url: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?q=80&w=600', category: 'telemoveis_tecnologia' },
+  { url: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?q=80&w=600', category: 'moda_masculina' },
+  { url: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?q=80&w=600', category: 'moda_feminina' },
+  { url: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?q=80&w=600', category: 'relogios_acessorios' },
+  { url: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?q=80&w=600', category: 'outros' },
+];
+
+export function isMarketPresetImage(url: unknown): url is string {
+  return typeof url === 'string' && MARKET_PRESET_IMAGES.some((preset) => preset.url === url);
+}
+
 // ── text ──────────────────────────────────────────────────────────────────────────────────
 
 /** `name`, `brand`, `location_city`, `description`: what the form may send. */

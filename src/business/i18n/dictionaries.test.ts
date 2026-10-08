@@ -12,7 +12,8 @@ import pt from './pt';
 import { BUSINESS_NAV } from '../nav';
 import { INVITABLE_ROLES, ORG_ROLES, ORG_TYPES } from '../types';
 import {
-  MARKET_CATEGORIES, MARKET_CONDITIONS, MARKET_DELIVERY_METHODS, MARKET_LISTING_STATUSES, MARKET_ORDER_STATUSES,
+  MARKET_CATEGORIES, MARKET_CONDITIONS, MARKET_CURRENCIES, MARKET_DELIVERY_METHODS, MARKET_LISTING_STATUSES, MARKET_ORDER_STATUSES,
+  MARKET_PRESET_IMAGES,
 } from '../../market/vocabulary';
 
 const DICTIONARIES = { en, pt, es, fr } as const;
@@ -70,8 +71,11 @@ describe('Business dictionaries', () => {
       ...MARKET_ORDER_STATUSES.filter((s) => s !== 'paid').map((s) => `market.orderAction.${s}`),
       ...MARKET_CATEGORIES.map((c) => `market.category.${c.id}`),
       ...MARKET_CONDITIONS.map((c) => `market.condition.${c}`),
+      // The listing form (ListingEditor): the currency list and the preset covers' names.
+      ...MARKET_CURRENCIES.map((c) => `market.currency.${c.id}`),
+      ...MARKET_PRESET_IMAGES.map((p) => `market.preset.${p.category}`),
       ...MARKET_DELIVERY_METHODS.map((m) => `market.deliveryMethod.${m}`),
-      ...['tooMany', 'invalid', 'duplicate'].map((k) => `market.shipping.${k}`),
+      ...['shippingMax', 'errShippingInvalid', 'errShippingDuplicate'].map((k) => `market.sell.${k}`),
       'settings.business.market.enabled',
       ...['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER', 'HIRED', 'REJECTED', 'WITHDRAWN'].map((s) => `talent.stage.${s}`),
       ...['APPLIED', 'STAGE_CHANGED', 'NOTE_ADDED', 'INTERVIEW_SCHEDULED', 'INTERVIEW_CANCELLED', 'CV_VIEWED', 'WITHDRAWN'].map((k) => `talent.event.${k}`),

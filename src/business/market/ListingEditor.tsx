@@ -1,25 +1,29 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ImagePlus, Plus, Trash2, Truck, X } from 'lucide-react';
+import { Check, CircleAlert, Loader2, Plus, Truck, Upload, X } from 'lucide-react';
 import { useBusiness, useRpc } from '../BusinessContext';
 import { rpc, uploadMarketImage } from '../api';
-import { Card, ErrorNote, Field, FieldError, Notice, PageHeader, Spinner } from '../ui';
-import { countryOptions } from '../format';
+import { ErrorNote, Notice, PageHeader, Spinner } from '../ui';
 import { useBusinessT } from '../i18n';
+import { normalizeUserText } from '../../lib/textSecurity';
 import {
-  MARKET_CATEGORIES, MARKET_COIN_ID, MARKET_COIN_NAME, MARKET_CONDITIONS, MARKET_CURRENCIES, MARKET_PRICE_LIMITS,
-  MARKET_STOCK_MAX, MARKET_TEXT_LIMITS, SHIPPING_LIMITS, currencyOf, isCoins, parseShippingOptions, shippingOptionsFromDrafts,
+  MARKET_CATEGORIES, MARKET_COIN_ID, MARKET_COIN_NAME, MARKET_CONDITIONS, MARKET_CURRENCIES, MARKET_PRESET_IMAGES,
+  MARKET_PRICE_LIMITS, MARKET_STOCK_MAX, MARKET_TEXT_LIMITS, SHIPPING_LIMITS, countryName, countryOptions, currencyOf,
+  isCoins, isMarketPresetImage, parseShippingOptions, shippingOptionsFromDrafts,
   type MarketCondition, type ShippingDraft, type ShippingProblem,
 } from '../../market/vocabulary';
 import type { Listing } from './types';
-import { ProductThumb } from './shared';
+
+type ImageMode = 'upload' | 'preset';
 
 interface Form {
   name: string; subcategory: string; brand: string; condition: MarketCondition; is_digital: boolean;
   currency: string; price: string; track_stock: boolean; stock: string;
   is_imported: boolean; imported_from: string; location_country: string; location_city: string;
   pickup_available: boolean; local_contact: boolean; shipping: ShippingDraft[];
-  description: string; image: string;
+  description: string;
+  /** "Fazer Upload" keeps the uploaded photo, "Usar Preset" one of the six covers; the chosen one is sent. */
+  image_mode: ImageMode; custom_image: string; preset_image: string;
 }
 
 const EMPTY: Form = {
@@ -27,20 +31,23 @@ const EMPTY: Form = {
   currency: MARKET_COIN_ID, price: '', track_stock: true, stock: '1',
   is_imported: false, imported_from: '', location_country: '', location_city: '',
   pickup_available: false, local_contact: false, shipping: [],
-  description: '', image: '',
+  description: '',
+  image_mode: 'upload', custom_image: '', preset_image: MARKET_PRESET_IMAGES[0].url,
 };
 
 const SHIPPING_PROBLEM_KEY: Record<ShippingProblem | 'incomplete', string> = {
-  count: 'market.shipping.tooMany',
-  country: 'market.shipping.invalid',
-  duplicate: 'market.shipping.duplicate',
-  price: 'market.shipping.invalid',
-  days: 'market.shipping.invalid',
-  incomplete: 'market.shipping.invalid',
+  count: 'market.sell.shippingMax',
+  country: 'market.sell.errShippingInvalid',
+  duplicate: 'market.sell.errShippingDuplicate',
+  price: 'market.sell.errShippingInvalid',
+  days: 'market.sell.errShippingInvalid',
+  incomplete: 'market.sell.errShippingInvalid',
 };
 
 function fromListing(listing: Listing): Form {
   const rate = currencyOf(listing.currency).rate;
+  const image = listing.image ?? '';
+  const preset = isMarketPresetImage(image);
   return {
     name: listing.name, subcategory: listing.subcategory, brand: listing.brand ?? '', condition: listing.condition, is_digital: listing.is_digital,
     currency: listing.currency, price: String(Math.round((Number(listing.price) / rate) * 100) / 100),
@@ -48,15 +55,55 @@ function fromListing(listing: Listing): Form {
     is_imported: listing.is_imported, imported_from: listing.imported_from ?? '', location_country: listing.location_country ?? '',
     location_city: listing.location_city ?? '', pickup_available: listing.pickup_available, local_contact: listing.local_contact,
     shipping: parseShippingOptions(listing.shipping_options).map((o) => ({ to: o.to, price: String(Math.round((o.price / rate) * 100) / 100), days: String(o.days) })),
-    description: listing.description ?? '', image: listing.image ?? '',
+    description: listing.description ?? '',
+    image_mode: preset ? 'preset' : 'upload', custom_image: preset ? '' : image, preset_image: preset ? image : MARKET_PRESET_IMAGES[0].url,
   };
 }
 
+/** The toggle switch, as the social Settings draws it. */
+function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (next: boolean) => void; label: string; disabled?: boolean }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} className="biz-form-switch" onClick={() => onChange(!checked)} />
+  );
+}
+
+function Required({ children }: { children: ReactNode }) {
+  return <>{children} <span className="text-biz-accent-text">*</span></>;
+}
+
+/** One field per row: the label at the left, the control at the right. */
+function Field({ label, children }: { label: ReactNode; children: ReactNode }) {
+  return (
+    <label className="biz-form-field">
+      <span className="biz-form-field-label">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+/** A title and a description with the row's control at the right. */
+function Row({ title, desc, children }: { title: string; desc?: string; children: ReactNode }) {
+  return (
+    <div className="biz-form-row">
+      <div className="min-w-0">
+        <p className="biz-form-row-title">{title}</p>
+        {desc && <p className="biz-form-row-desc">{desc}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 /**
- * Create or edit a product. A new product is saved as a draft and published from its page, so a
- * shop can prepare its catalogue before it opens. Everything the database checks is checked here
- * first (business_market_save_listing decides); prices are typed in the product's currency and
- * sold in PanfiloCoins, like every product on immitrip.com.
+ * "Publicar Anúncio": the listing form exactly as a seller filled it on immitrip.com before the
+ * shop moved here (owner, 2026-10-08) — the product, its price, where it comes from and where it
+ * is, how it is delivered, the description, the picture (an upload or one of six presets).
+ *
+ * What the shop needs on top is kept in the same rows: the stock (a counted product leaves the
+ * catalogue at zero) and the edit of an existing product. Publishing is one step: the product is
+ * saved and put on sale; an organization HIMMIH has not verified yet keeps it as a draft until it
+ * is. Everything the database checks is checked here first; the database stays the authority
+ * (business_market_save_listing, business_market_set_listing_status).
  */
 export function ListingEditor() {
   const { id } = useParams();
@@ -65,36 +112,47 @@ export function ListingEditor() {
   const { t, language } = useBusinessT();
   const existing = useRpc<Listing>('business_market_get_listing', organization && id ? { p_org_id: organization.id, p_item_id: id } : null);
   const [form, setForm] = useState<Form>(EMPTY);
+  // A new product that was saved but could not be put on sale: the next try edits it, never duplicates it.
+  const [createdId, setCreatedId] = useState<string | null>(null);
   const [busy, setBusy] = useState<'save' | 'image' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<ShippingDraft>({ to: '', price: '', days: '' });
   const [shippingProblem, setShippingProblem] = useState<ShippingProblem | 'incomplete' | null>(null);
-  const countries = useMemo(() => countryOptions(), [language]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [dragActive, setDragActive] = useState(false);
+  const countries = useMemo(() => countryOptions(language), [language]);
   const fileInput = useRef<HTMLInputElement>(null);
   useEffect(() => { if (existing.data) setForm(fromListing(existing.data)); }, [existing.data]);
   // /market/new and /market/:id/edit share this element: "new" always starts clean.
-  useEffect(() => { if (!id) setForm(EMPTY); }, [id]);
-  /** Enter inside the destination editor adds the destination; it never submits the product. */
-  const addOnEnter = (event: { key: string; preventDefault(): void }) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      addDestination();
+  useEffect(() => {
+    if (!id) {
+      setForm(EMPTY);
+      setCreatedId(null);
     }
-  };
+  }, [id]);
 
   if (!organization) return null;
   if (id && existing.error) return <ErrorNote message={existing.error} onRetry={existing.reload} />;
   if (id && !existing.data) return <Spinner />;
+  const orgId = organization.id;
+  const verified = organization.verification_status === 'VERIFIED';
   const archived = existing.data?.status === 'archived';
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
   const currency = currencyOf(form.currency);
   const priceNumber = Number(form.price.replace(',', '.'));
   const priceInCoins = form.price.trim() !== '' && Number.isFinite(priceNumber) ? Math.round(priceNumber * currency.rate * 100) / 100 : Number.NaN;
+  // The table accepts 0.10 to 99,999,999.99 coins: a weak currency's small price is refused here,
+  // with the form's own words, instead of by the database after the upload.
   const priceOk = Number.isFinite(priceInCoins) && priceInCoins >= MARKET_PRICE_LIMITS.min && priceInCoins <= MARKET_PRICE_LIMITS.max;
   const stockNumber = Number(form.stock);
   const stockOk = !form.track_stock || (form.stock.trim() !== '' && Number.isInteger(stockNumber) && stockNumber >= 0 && stockNumber <= MARKET_STOCK_MAX);
-  const currencies = MARKET_CURRENCIES.some((c) => c.id === form.currency) ? MARKET_CURRENCIES : [currencyOf(form.currency), ...MARKET_CURRENCIES];
+  // A row saved with a currency outside the list (only possible by calling the RPC directly) keeps
+  // its own id at the top of the list, shown as the code, so the edit never silently changes it.
+  const knownCurrency = MARKET_CURRENCIES.some((c) => c.id === form.currency);
+  const currencies = knownCurrency ? MARKET_CURRENCIES : [{ id: form.currency, symbol: form.currency, labelKey: '', rate: 1 }, ...MARKET_CURRENCIES];
+  const currencyLabel = (id: string) => (MARKET_CURRENCIES.some((c) => c.id === id) ? t(`market.currency.${id}`) : id);
+  const days = (count: number) => (count === 1 ? t('market.sell.daysOne') : t('market.sell.days', { days: count }));
 
   function addDestination() {
     if (!draft.to || !draft.days.trim()) {
@@ -109,41 +167,91 @@ export function ListingEditor() {
     }
     set('shipping', next);
     setDraft({ to: '', price: '', days: '' });
+    setEditing(false);
     setShippingProblem(null);
   }
 
-  async function pickImage(file: File | undefined) {
+  function removeDestination(code: string) {
+    set('shipping', form.shipping.filter((row) => row.to !== code));
+    setShippingProblem(null);
+  }
+
+  /** Enter inside the destination editor adds the destination; it never submits the product. */
+  const addOnEnter = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      addDestination();
+    }
+  };
+
+  async function handleFile(file: File | undefined) {
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      setError(t('market.photo.notAnImage'));
+      setError(t('market.sell.errImageOnly'));
       return;
     }
     setBusy('image');
     setError(null);
     try {
-      set('image', await uploadMarketImage(organization!.id, file));
+      // Compressed on this device, then measured and, if need be, re-encoded by the Worker.
+      const path = await uploadMarketImage(orgId, file);
+      setForm((f) => ({ ...f, image_mode: 'upload', custom_image: path }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('error.generic'));
+      setError(err instanceof Error && err.message ? err.message : t('market.sell.errUpload'));
     } finally {
       setBusy(null);
     }
   }
 
+  const onDrag = (event: DragEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setDragActive(event.type === 'dragenter' || event.type === 'dragover');
+  };
+
+  const onDrop = (event: DragEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setDragActive(false);
+    if (busy !== null || archived) return;
+    void handleFile(event.dataTransfer.files?.[0]);
+  };
+
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (busy !== null || archived) return;
     setError(null);
-    if (!priceOk) {
-      setError(t('market.form.priceInvalid', { min: MARKET_PRICE_LIMITS.min, name: MARKET_COIN_NAME }));
+    const name = normalizeUserText(form.name, MARKET_TEXT_LIMITS.name);
+    const description = normalizeUserText(form.description, MARKET_TEXT_LIMITS.description);
+    const brand = normalizeUserText(form.brand, MARKET_TEXT_LIMITS.brand);
+    const city = normalizeUserText(form.location_city, MARKET_TEXT_LIMITS.city);
+    if (name.length < 3 || description.length < 10) {
+      setError(t('market.sell.errFillRequired'));
       return;
     }
-    if (!stockOk) {
+    if (!priceOk) {
+      setError(t('market.sell.errPrice'));
+      return;
+    }
+    const image = form.image_mode === 'upload' ? form.custom_image : form.preset_image;
+    if (!image) {
+      setError(t('market.sell.errImage'));
+      return;
+    }
+    if (!form.is_digital && !stockOk) {
       setError(t('market.form.stockInvalid'));
+      return;
+    }
+    // "Publicar Anúncio" puts the product on sale, which the database refuses without stock: say so
+    // before the round trip (business_market_set_listing_status's own words).
+    if (!id && verified && !form.is_digital && form.track_stock && stockNumber === 0) {
+      setError(t('server.add_stock_before_publishing'));
       return;
     }
     let shipping: Array<{ to: string; price: number; days: number }> = [];
     if (!form.is_digital) {
       if (!form.location_country) {
-        setError(t('server.say_where_the_product_is'));
+        setError(t('market.sell.errLocationRequired'));
         return;
       }
       const result = shippingOptionsFromDrafts(form.shipping, currency.rate);
@@ -154,27 +262,32 @@ export function ListingEditor() {
       }
       shipping = result.options;
       if (shipping.length === 0 && !form.pickup_available && !form.local_contact) {
-        setError(t('server.choose_at_least_one_way_to_deliver_the_product'));
+        setError(t('market.sell.errDeliveryRequired'));
         return;
       }
     }
     setBusy('save');
     try {
       const saved = await rpc<{ id: string }>('business_market_save_listing', {
-        p_org_id: organization!.id,
-        p_item_id: id ?? null,
+        p_org_id: orgId,
+        p_item_id: id ?? createdId,
         p_listing: {
-          name: form.name.trim(), description: form.description.trim(), subcategory: form.subcategory, condition: form.condition,
-          brand: form.brand.trim() || null, price: priceInCoins, currency: form.currency,
+          name, description, subcategory: form.subcategory, condition: form.condition,
+          brand: brand || null, price: priceInCoins, currency: form.currency,
           stock: form.is_digital || !form.track_stock ? null : stockNumber, is_digital: form.is_digital,
           is_imported: !form.is_digital && form.is_imported, imported_from: !form.is_digital && form.is_imported && form.imported_from ? form.imported_from : null,
-          location_country: form.is_digital ? null : form.location_country || null, location_city: form.is_digital ? null : form.location_city.trim() || null,
+          location_country: form.is_digital ? null : form.location_country || null, location_city: form.is_digital ? null : city || null,
           pickup_available: !form.is_digital && form.pickup_available, local_contact: !form.is_digital && form.local_contact,
-          shipping_options: shipping, image: form.image || null,
+          shipping_options: shipping, image,
           // The stock this editor loaded: a sale in the meantime makes the database refuse, never overwrite.
           ...(existing.data ? { expected_stock: existing.data.stock } : {}),
         },
       });
+      if (!id) setCreatedId(saved.id);
+      // "Publicar Anúncio" puts a new product on sale at once; an unverified organization keeps a draft.
+      if (!id && verified) {
+        await rpc('business_market_set_listing_status', { p_org_id: orgId, p_item_id: saved.id, p_status: 'active' });
+      }
       navigate(`/market/${saved.id}`, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.generic'));
@@ -183,183 +296,211 @@ export function ListingEditor() {
     }
   }
 
-  const countryName = (code: string) => countries.find((c) => c.code === code)?.name ?? code;
-  const countrySelect = (inputId: string, value: string, onChange: (code: string) => void, required = false) => (
-    <select id={inputId} className="biz-select" value={value} onChange={(e) => onChange(e.target.value)} required={required}>
-      <option value="">{t('form.choose')}</option>
-      {countries.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
+  const shippingError = shippingProblem ? t(SHIPPING_PROBLEM_KEY[shippingProblem]) : null;
+  const countrySelect = (value: string, onChange: (code: string) => void, extra: { className?: string; ariaLabel?: string; onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void } = {}) => (
+    <select value={value} onChange={(event) => onChange(event.target.value)} className={extra.className} aria-label={extra.ariaLabel} onKeyDown={extra.onKeyDown}>
+      <option value="">{t('market.sell.chooseCountry')}</option>
+      {countries.map((option) => <option key={option.code} value={option.code}>{option.name}</option>)}
     </select>
   );
+  const submitLabel = id ? t('common.save') : verified ? t('market.sell.publish') : t('market.saveDraft');
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-5" data-testid="business-market-editor">
-      <PageHeader eyebrow={<Link to="/market" className="hover:underline">{t('product.market.title')}</Link>}
-        title={id ? t('market.editProduct') : t('market.newProduct')} description={t('market.editorDescription')} />
-      {archived && <Notice tone="warning">{t('market.archivedNotice')}</Notice>}
+    <form onSubmit={(event) => void submit(event)} noValidate className="biz-form" data-testid="business-market-editor">
+      <PageHeader eyebrow={<Link to="/market" className="hover:underline">{t('product.market.title')}</Link>} title={id ? t('market.editProduct') : t('market.newProduct')} />
+      {archived && <div className="mb-3"><Notice tone="warning">{t('market.archivedNotice')}</Notice></div>}
+      {!id && !verified && <div className="mb-3"><Notice tone="info">{t('market.verifyToPublish')}</Notice></div>}
 
-      <Card title={t('market.section.product')}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <Field label={t('market.field.name')} htmlFor="mk-name" required>
-              <input id="mk-name" className="biz-input" value={form.name} onChange={(e) => set('name', e.target.value)} maxLength={MARKET_TEXT_LIMITS.name} required />
-            </Field>
-          </div>
-          <Field label={t('market.field.category')} htmlFor="mk-category" required>
-            <select id="mk-category" className="biz-select" value={form.subcategory} onChange={(e) => set('subcategory', e.target.value)}>
-              {MARKET_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{t(`market.category.${c.id}`)}</option>)}
-            </select>
-          </Field>
-          <Field label={t('market.field.condition')} htmlFor="mk-condition" required>
-            <select id="mk-condition" className="biz-select" value={form.condition} onChange={(e) => set('condition', e.target.value as MarketCondition)}>
-              {MARKET_CONDITIONS.map((v) => <option key={v} value={v}>{t(`market.condition.${v}`)}</option>)}
-            </select>
-          </Field>
-          <Field label={t('market.field.brand')} htmlFor="mk-brand" hint={t('market.field.brandHint')}>
-            <input id="mk-brand" className="biz-input" value={form.brand} onChange={(e) => set('brand', e.target.value)} maxLength={MARKET_TEXT_LIMITS.brand} />
-          </Field>
-          <label className="flex items-center gap-2 self-end pb-2 text-sm text-biz-text">
-            <input type="checkbox" className="biz-checkbox" checked={form.is_digital} onChange={(e) => set('is_digital', e.target.checked)} />
-            <span>
-              <span className="block font-semibold">{t('market.field.digital')}</span>
-              <span className="block text-xs text-biz-muted">{t('market.field.digitalHint')}</span>
-            </span>
-          </label>
-        </div>
-      </Card>
+      <h2 className="biz-form-label">{t('market.sell.product')}</h2>
+      <section className="biz-form-card">
+        <Field label={<Required>{t('market.sell.itemName')}</Required>}>
+          <input type="text" value={form.name} onChange={(event) => set('name', event.target.value)} placeholder={t('market.sell.itemNamePlaceholder')} maxLength={MARKET_TEXT_LIMITS.name} autoComplete="off" />
+        </Field>
+        <Field label={<Required>{t('market.sell.category')}</Required>}>
+          <select value={form.subcategory} onChange={(event) => set('subcategory', event.target.value)}>
+            {MARKET_CATEGORIES.map((category) => <option key={category.id} value={category.id}>{t(`market.category.${category.id}`)}</option>)}
+          </select>
+        </Field>
+        <Field label={t('market.sell.brand')}>
+          <input type="text" value={form.brand} onChange={(event) => set('brand', event.target.value)} placeholder={t('market.sell.brandPlaceholder')} maxLength={MARKET_TEXT_LIMITS.brand} autoComplete="off" />
+        </Field>
+        <Field label={<Required>{t('market.sell.condition')}</Required>}>
+          <select value={form.condition} onChange={(event) => set('condition', event.target.value as MarketCondition)}>
+            {MARKET_CONDITIONS.map((value) => <option key={value} value={value}>{t(`market.condition.${value}`)}</option>)}
+          </select>
+        </Field>
+        <Row title={t('market.sell.digital')} desc={t('market.sell.digitalDesc')}>
+          <Switch checked={form.is_digital} onChange={(next) => set('is_digital', next)} label={t('market.sell.digital')} />
+        </Row>
+      </section>
 
-      <Card title={t('market.section.price')} description={t('market.section.priceDescription', { name: MARKET_COIN_NAME })}>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field label={t('market.field.currency')} htmlFor="mk-currency" required>
-            <select id="mk-currency" className="biz-select" value={form.currency} onChange={(e) => set('currency', e.target.value)}>
-              {currencies.map((c) => <option key={c.id} value={c.id}>{isCoins(c.id) ? `${MARKET_COIN_NAME} (${c.symbol})` : `${c.id} · ${c.symbol}`}</option>)}
-            </select>
-          </Field>
-          <Field label={`${t('market.field.price')} (${currency.symbol})`} htmlFor="mk-price" required
-            hint={!isCoins(form.currency) && Number.isFinite(priceInCoins) && priceInCoins > 0 ? t('market.field.priceInCoins', { coins: priceInCoins.toFixed(1), name: MARKET_COIN_NAME }) : undefined}>
-            <input id="mk-price" className="biz-input" inputMode="decimal" value={form.price} maxLength={14} onChange={(e) => set('price', e.target.value)}
-              aria-invalid={form.price.trim() !== '' && !priceOk ? true : undefined} aria-describedby={form.price.trim() !== '' && !priceOk ? 'mk-price-error' : undefined} />
-            {form.price.trim() !== '' && !priceOk && <FieldError id="mk-price-error">{t('market.form.priceInvalid', { min: MARKET_PRICE_LIMITS.min, name: MARKET_COIN_NAME })}</FieldError>}
-          </Field>
-          {!form.is_digital && (
-            <Field label={t('market.field.stock')} htmlFor="mk-stock" hint={t('market.field.stockHint')}>
-              <div className="flex items-center gap-2">
-                <input id="mk-stock" className="biz-input" type="number" inputMode="numeric" min={0} max={MARKET_STOCK_MAX} step={1} value={form.stock}
-                  disabled={!form.track_stock} onChange={(e) => set('stock', e.target.value)} aria-invalid={!stockOk ? true : undefined} />
-                <label className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-biz-text-2">
-                  <input type="checkbox" className="biz-checkbox" checked={form.track_stock} onChange={(e) => set('track_stock', e.target.checked)} />{t('market.field.trackStock')}
-                </label>
-              </div>
-              {!stockOk && <FieldError>{t('market.form.stockInvalid')}</FieldError>}
-            </Field>
-          )}
-        </div>
-      </Card>
+      <h2 className="biz-form-label">{t('market.sell.price')}</h2>
+      <section className="biz-form-card">
+        <Field label={<Required>{t('market.sell.currency')}</Required>}>
+          <select value={form.currency} onChange={(event) => set('currency', event.target.value)}>
+            {currencies.map((option) => <option key={option.id} value={option.id}>{currencyLabel(option.id)}</option>)}
+          </select>
+        </Field>
+        <Field label={<Required>{t('market.sell.price')} ({currency.symbol})</Required>}>
+          <input type="text" inputMode="decimal" value={form.price} onChange={(event) => set('price', event.target.value)} placeholder={t('market.sell.pricePlaceholder')} maxLength={14} autoComplete="off" />
+        </Field>
+        {!isCoins(form.currency) && Number.isFinite(priceInCoins) && priceInCoins > 0 && (
+          <p className="biz-form-hint">{t('market.sell.converted')} {priceInCoins.toFixed(1)} {MARKET_COIN_NAME}</p>
+        )}
+        {!form.is_digital && (
+          <>
+            <Row title={t('market.field.trackStock')} desc={t('market.field.stockHint')}>
+              <Switch checked={form.track_stock} onChange={(next) => set('track_stock', next)} label={t('market.field.trackStock')} />
+            </Row>
+            {form.track_stock && (
+              <Field label={<Required>{t('market.field.stock')}</Required>}>
+                <input type="text" inputMode="numeric" value={form.stock} onChange={(event) => set('stock', event.target.value)} maxLength={7} autoComplete="off" aria-invalid={!stockOk ? true : undefined} />
+              </Field>
+            )}
+          </>
+        )}
+      </section>
 
       {!form.is_digital && (
         <>
-          <Card title={t('market.section.origin')} description={t('market.section.originDescription')}>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="flex items-center gap-2 text-sm text-biz-text sm:col-span-2">
-                <input type="checkbox" className="biz-checkbox" checked={form.is_imported} onChange={(e) => set('is_imported', e.target.checked)} />
-                <span>
-                  <span className="block font-semibold">{t('market.field.imported')}</span>
-                  <span className="block text-xs text-biz-muted">{t('market.field.importedHint')}</span>
-                </span>
-              </label>
-              {form.is_imported && (
-                <Field label={t('market.field.importedFrom')} htmlFor="mk-imported-from">
-                  {countrySelect('mk-imported-from', form.imported_from, (code) => set('imported_from', code))}
-                </Field>
-              )}
-              <Field label={t('market.field.location')} htmlFor="mk-location" required hint={t('market.field.locationHint')}>
-                {countrySelect('mk-location', form.location_country, (code) => set('location_country', code), true)}
+          <h2 className="biz-form-label">{t('market.sell.origin')}</h2>
+          <section className="biz-form-card">
+            <Row title={t('market.sell.imported')} desc={t('market.sell.importedDesc')}>
+              <Switch checked={form.is_imported} onChange={(next) => set('is_imported', next)} label={t('market.sell.imported')} />
+            </Row>
+            {form.is_imported && (
+              <Field label={t('market.sell.importedFrom')}>
+                {countrySelect(form.imported_from, (code) => set('imported_from', code))}
               </Field>
-              <Field label={t('form.city')} htmlFor="mk-city">
-                <input id="mk-city" className="biz-input" value={form.location_city} onChange={(e) => set('location_city', e.target.value)} maxLength={MARKET_TEXT_LIMITS.city} />
-              </Field>
-            </div>
-          </Card>
+            )}
+            <Field label={<Required>{t('market.sell.location')}</Required>}>
+              {countrySelect(form.location_country, (code) => set('location_country', code))}
+            </Field>
+            <Field label={t('market.sell.city')}>
+              <input type="text" value={form.location_city} onChange={(event) => set('location_city', event.target.value)} placeholder={t('market.sell.cityPlaceholder')} maxLength={MARKET_TEXT_LIMITS.city} autoComplete="off" />
+            </Field>
+          </section>
 
-          <Card title={t('market.section.delivery')} description={t('market.section.deliveryDescription')}>
-            <div className="flex flex-col gap-4">
-              <label className="flex items-center gap-2 text-sm text-biz-text">
-                <input type="checkbox" className="biz-checkbox" checked={form.pickup_available} onChange={(e) => set('pickup_available', e.target.checked)} />
-                <span>
-                  <span className="block font-semibold">{t('market.field.pickup')}</span>
-                  <span className="block text-xs text-biz-muted">{t('market.field.pickupHint')}</span>
-                </span>
-              </label>
-              <label className="flex items-center gap-2 text-sm text-biz-text">
-                <input type="checkbox" className="biz-checkbox" checked={form.local_contact} onChange={(e) => set('local_contact', e.target.checked)} />
-                <span>
-                  <span className="block font-semibold">{t('market.field.localContact')}</span>
-                  <span className="block text-xs text-biz-muted">{t('market.field.localContactHint')}</span>
-                </span>
-              </label>
-              <Field label={t('market.field.shipping')} htmlFor="mk-ship-to" hint={t('market.field.shippingHint', { count: SHIPPING_LIMITS.options, days: SHIPPING_LIMITS.maxDays })}>
-                <div className="flex flex-col gap-2">
-                  {form.shipping.map((row) => {
-                    const price = Number(row.price.replace(',', '.')) || 0;
-                    return (
-                      <div key={row.to} className="flex items-center gap-3 rounded-lg border border-biz-border px-3 py-2">
-                        <Truck className="h-4 w-4 shrink-0 text-biz-accent-text" aria-hidden="true" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-bold text-biz-text">{countryName(row.to)}</span>
-                          <span className="block text-xs text-biz-muted">
-                            {price === 0 ? t('market.shipping.free') : `${currency.symbol} ${price.toFixed(2)}`} · {t('market.shipping.days', { count: Number(row.days) })}
-                          </span>
-                        </span>
-                        <button type="button" className="biz-icon-btn" aria-label={t('common.removeItem', { item: countryName(row.to) })}
-                          onClick={() => { set('shipping', form.shipping.filter((r) => r.to !== row.to)); setShippingProblem(null); }}>
-                          <X className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      </div>
-                    );
-                  })}
-                  {form.shipping.length < SHIPPING_LIMITS.options && (
-                    <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto_auto]">
-                      <select id="mk-ship-to" className="biz-select" value={draft.to} onChange={(e) => setDraft((d) => ({ ...d, to: e.target.value }))} onKeyDown={addOnEnter}>
-                        <option value="">{t('form.choose')}</option>
-                        {countries.filter((c) => !form.shipping.some((r) => r.to === c.code)).map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
-                      </select>
-                      <input className="biz-input sm:w-32" inputMode="decimal" value={draft.price} maxLength={10} placeholder={`${t('market.shipping.price')} (${currency.symbol})`}
-                        aria-label={t('market.shipping.price')} onKeyDown={addOnEnter} onChange={(e) => setDraft((d) => ({ ...d, price: e.target.value }))} />
-                      <input className="biz-input sm:w-28" inputMode="numeric" value={draft.days} maxLength={3} placeholder={t('market.shipping.daysLabel')}
-                        aria-label={t('market.shipping.daysLabel')} onKeyDown={addOnEnter} onChange={(e) => setDraft((d) => ({ ...d, days: e.target.value }))} />
-                      <button type="button" className="biz-btn" onClick={addDestination}><Plus className="h-4 w-4" aria-hidden="true" />{t('common.add')}</button>
-                    </div>
-                  )}
-                  {shippingProblem && <FieldError>{t(SHIPPING_PROBLEM_KEY[shippingProblem])}</FieldError>}
+          <h2 className="biz-form-label">{t('market.sell.delivery')}</h2>
+          <section className="biz-form-card">
+            <Row title={t('market.sell.pickup')} desc={t('market.sell.pickupDesc')}>
+              <Switch checked={form.pickup_available} onChange={(next) => set('pickup_available', next)} label={t('market.sell.pickup')} />
+            </Row>
+            <Row title={t('market.sell.localContact')} desc={t('market.sell.localContactDesc')}>
+              <Switch checked={form.local_contact} onChange={(next) => set('local_contact', next)} label={t('market.sell.localContact')} />
+            </Row>
+            <Row title={t('market.sell.shippingDestinations')} desc={t('market.sell.shippingDestinationsDesc')}>
+              <button type="button" className="biz-form-chip" disabled={editing || form.shipping.length >= SHIPPING_LIMITS.options}
+                onClick={() => { setEditing(true); setShippingProblem(null); }}>
+                <Plus size={14} aria-hidden="true" />
+                {t('market.sell.addDestination')}
+              </button>
+            </Row>
+            {form.shipping.map((row) => {
+              const priceValue = Number(row.price.replace(',', '.')) || 0;
+              return (
+                <div key={row.to} className="biz-form-row biz-form-row--media">
+                  <span className="biz-form-thumb"><Truck size={18} aria-hidden="true" /></span>
+                  <div className="min-w-0">
+                    <p className="biz-form-row-title">{countryName(language, row.to) || row.to}</p>
+                    <p className="biz-form-row-desc">
+                      {priceValue === 0 ? t('market.sell.shippingFree') : `${currency.symbol} ${priceValue.toFixed(2)}`} · {days(Number(row.days))}
+                    </p>
+                  </div>
+                  <button type="button" className="biz-form-control" onClick={() => removeDestination(row.to)} aria-label={t('market.sell.removeDestination')} title={t('market.sell.removeDestination')}>
+                    <X size={16} aria-hidden="true" />
+                  </button>
                 </div>
-              </Field>
-            </div>
-          </Card>
+              );
+            })}
+            {editing && (
+              <div className="biz-form-ship-editor">
+                {countrySelect(draft.to, (code) => setDraft((current) => ({ ...current, to: code })), { className: 'biz-form-input biz-form-wide', ariaLabel: t('market.sell.country'), onKeyDown: addOnEnter })}
+                <input className="biz-form-input" type="text" inputMode="decimal" value={draft.price} maxLength={10}
+                  onChange={(event) => setDraft((current) => ({ ...current, price: event.target.value }))} onKeyDown={addOnEnter}
+                  placeholder={`${t('market.sell.shippingPrice')} (${currency.symbol})`} aria-label={t('market.sell.shippingPrice')} />
+                <input className="biz-form-input" type="text" inputMode="numeric" value={draft.days} maxLength={3}
+                  onChange={(event) => setDraft((current) => ({ ...current, days: event.target.value }))} onKeyDown={addOnEnter}
+                  placeholder={t('market.sell.shippingDays')} aria-label={t('market.sell.shippingDays')} />
+                <button type="button" className="biz-form-pill biz-form-pill--primary biz-form-wide" onClick={addDestination}>
+                  {t('market.sell.addDestination')}
+                </button>
+              </div>
+            )}
+            {shippingError ? (
+              <p className="biz-form-error" role="alert">
+                <CircleAlert size={14} aria-hidden="true" />
+                {shippingError}
+              </p>
+            ) : (
+              <p className="biz-form-hint">{t('market.sell.shippingMax')}</p>
+            )}
+          </section>
         </>
       )}
 
-      <Card title={t('market.section.description')}>
-        <Field label={t('market.field.description')} htmlFor="mk-desc" required hint={`${form.description.length}/${MARKET_TEXT_LIMITS.description}`}>
-          <textarea id="mk-desc" className="biz-textarea" rows={8} value={form.description} maxLength={MARKET_TEXT_LIMITS.description} required onChange={(e) => set('description', e.target.value)} />
+      <h2 className="biz-form-label">{t('market.sell.description')}</h2>
+      <section className="biz-form-card">
+        <Field label={<Required>{t('market.sell.description')}</Required>}>
+          <textarea rows={5} value={form.description} onChange={(event) => set('description', event.target.value)} placeholder={t('market.sell.descriptionPlaceholder')} maxLength={MARKET_TEXT_LIMITS.description} />
         </Field>
-      </Card>
+      </section>
 
-      <Card title={t('market.section.photo')} description={t('market.section.photoDescription')}>
-        <div className="flex flex-wrap items-center gap-3">
-          <ProductThumb url={form.image} size={96} />
-          <button type="button" className="biz-btn" disabled={busy !== null || archived} onClick={() => fileInput.current?.click()}>
-            <ImagePlus className="h-4 w-4" aria-hidden="true" />{busy === 'image' ? t('common.sending') : form.image ? t('market.photo.replace') : t('market.photo.add')}
-          </button>
-          {form.image && (
-            <button type="button" className="biz-btn" disabled={busy !== null || archived} onClick={() => set('image', '')}><Trash2 className="h-4 w-4" aria-hidden="true" />{t('market.photo.remove')}</button>
-          )}
-          <input ref={fileInput} type="file" accept="image/*" className="sr-only" onChange={(e) => { void pickImage(e.target.files?.[0]); e.target.value = ''; }} />
+      <h2 className="biz-form-label">{t('market.sell.image')}</h2>
+      <section className="biz-form-card biz-form-card--padded">
+        <div className="biz-form-segmented mb-3" role="group" aria-label={t('market.sell.image')}>
+          <button type="button" aria-pressed={form.image_mode === 'upload'} onClick={() => set('image_mode', 'upload')}>{t('market.sell.doUpload')}</button>
+          <button type="button" aria-pressed={form.image_mode === 'preset'} onClick={() => set('image_mode', 'preset')}>{t('market.sell.usePreset')}</button>
         </div>
-      </Card>
+        {form.image_mode === 'upload' ? (
+          form.custom_image ? (
+            <div className="biz-form-cover">
+              <img src={form.custom_image} alt={t('market.sell.coverAlt')} decoding="async" referrerPolicy="no-referrer" />
+              <button type="button" className="biz-form-control" onClick={() => set('custom_image', '')} disabled={busy !== null || archived} aria-label={t('market.sell.removeImage')} title={t('market.sell.removeImage')}>
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+          ) : (
+            <>
+              <button type="button" className="biz-form-dropzone" data-active={dragActive} disabled={busy !== null || archived}
+                onDragEnter={onDrag} onDragOver={onDrag} onDragLeave={onDrag} onDrop={onDrop} onClick={() => fileInput.current?.click()}>
+                {busy === 'image' ? (
+                  <>
+                    <Loader2 size={28} className="animate-spin text-biz-accent-text" aria-hidden="true" />
+                    <span className="biz-form-dropzone-title">{t('market.sell.sendingImage')}</span>
+                  </>
+                ) : (
+                  <>
+                    <Upload size={28} className="text-biz-accent-text" aria-hidden="true" />
+                    <span className="biz-form-dropzone-title">{t('market.sell.dragDrop')}</span>
+                    <span className="biz-form-dropzone-hint">{t('market.sell.orClick')}</span>
+                    <span className="biz-form-dropzone-hint">{t('market.sell.formats')}</span>
+                  </>
+                )}
+              </button>
+              <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1}
+                onChange={(event) => { void handleFile(event.target.files?.[0]); event.target.value = ''; }} />
+            </>
+          )
+        ) : (
+          <div className="biz-form-presets">
+            {MARKET_PRESET_IMAGES.map((preset) => (
+              <button key={preset.url} type="button" className="biz-form-preset" aria-pressed={form.preset_image === preset.url} onClick={() => set('preset_image', preset.url)} title={t(`market.preset.${preset.category}`)}>
+                <img src={preset.url} alt={t(`market.preset.${preset.category}`)} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                {form.preset_image === preset.url && <span className="biz-form-preset-check"><Check size={24} aria-hidden="true" /></span>}
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
 
-      <ErrorNote message={error} />
-      <div className="flex flex-wrap justify-end gap-2">
-        <Link to={id ? `/market/${id}` : '/market'} className="biz-btn">{t('common.cancel')}</Link>
-        <button type="submit" className="biz-btn-primary" disabled={busy !== null || archived}>{busy === 'save' ? t('common.saving') : id ? t('common.save') : t('market.saveDraft')}</button>
+      {error && <div className="mb-3"><ErrorNote message={error} /></div>}
+      <div className="flex justify-end gap-2 pt-1">
+        <Link to={id ? `/market/${id}` : '/market'} className="biz-form-pill">{t('common.cancel')}</Link>
+        <button type="submit" disabled={busy !== null || archived} className="biz-form-pill biz-form-pill--primary">
+          {busy === 'save' && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
+          {submitLabel}
+        </button>
       </div>
     </form>
   );
