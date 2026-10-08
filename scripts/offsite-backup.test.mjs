@@ -9,7 +9,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   EXCLUDE_TABLE_DATA, HOST_FILES, INFRA, RESTORE_SKIP_EXTENSIONS, RESTORE_SKIP_SCHEMAS,
-  adminCidr, answersFor, credentialsFor, parseHandoff, pinHostKeys, renderAwsSetup, shred, validateSshPublicKey,
+  adminCidr, answersFor, credentialsFor, parseHandoff, pinHostKeys, renderAwsSetup, shred, sshArgs, validateSshPublicKey,
 } from './offsite-backup.mjs';
 
 const BASH = process.platform === 'win32' ? (process.env.BASH_EXE ?? 'C:\\Program Files\\Git\\bin\\bash.exe') : 'bash';
@@ -17,6 +17,7 @@ const posix = (p) => p.replaceAll('\\', '/');
 // For PATH entries: Git Bash splits PATH on ':', so "C:/x" must become "/c/x" there.
 const pathEntry = (p) => (process.platform === 'win32' ? posix(p).replace(/^([A-Za-z]):/, (_, d) => `/${d.toLowerCase()}`) : p);
 const RUNNER = posix(path.join(INFRA, 'host', 'himmih-backup'));
+const SSH = sshCmd(); // declared before the describe blocks read it (skipIf runs at collection)
 const SSH_KEY = `ssh-rsa ${'A'.repeat(370)}= himmih-backup-lightsail`;
 
 // Async on purpose: a long spawnSync blocks the vitest worker, which then misses its RPC deadline.
@@ -66,7 +67,7 @@ describe('render: the CloudShell script the owner uploads', () => {
 });
 
 // ── aws-setup.sh against a stateful fake AWS CLI ──────────────────────────────────────────
-async function cloudshell({ input = 'owner@example.test\n\n', env = {}, dir } = {}) {
+async function cloudshell({ input = 'owner@example.test\n\n', env = {}, dir, cidr = '83.223.233.176' } = {}) {
   const fake = dir ?? tmp('cloudshell-');
   const bin = path.join(fake, 'bin');
   const home = path.join(fake, 'home');
@@ -79,7 +80,7 @@ async function cloudshell({ input = 'owner@example.test\n\n', env = {}, dir } = 
   fs.chmodSync(path.join(bin, 'shred'), 0o755);
   const script = path.join(fake, 'himmih-backup-aws.sh');
   fs.writeFileSync(script, renderAwsSetup(fs.readFileSync(path.join(INFRA, 'aws-setup.sh'), 'utf8'),
-    { account: '550054567263', cidr: '83.223.233.176', sshPublicKey: SSH_KEY }));
+    { account: '550054567263', cidr, sshPublicKey: SSH_KEY, renderedAt: '2026-10-08' }));
   const before = fs.existsSync(path.join(fake, 'calls.log')) ? fs.readFileSync(path.join(fake, 'calls.log'), 'utf8').split('\n').length - 1 : 0;
   const r = await bash(`PATH="${pathEntry(bin)}:$PATH" HOME="${posix(home)}" bash "${posix(script)}"`, { input, env: { FAKE_DIR: posix(fake), HIMMIH_SETUP_POLL_SECONDS: '0', ...env } });
   const calls = fs.existsSync(path.join(fake, 'calls.log')) ? fs.readFileSync(path.join(fake, 'calls.log'), 'utf8').split('\n').slice(before).filter(Boolean) : [];
@@ -183,6 +184,15 @@ describe('aws-setup.sh (CloudShell)', { timeout: 180_000 }, () => {
     expect(calls.some((c) => c.includes('--bucket-namespace'))).toBe(false);
   });
 
+  it('a re-run prepared for another admin address says so before replacing the SSH rule', async () => {
+    const first = await cloudshell();
+    expect(first.r.status).toBe(0);
+    const second = await cloudshell({ dir: first.dir, input: '\n', cidr: '198.51.100.7' });
+    expect(second.r.status, second.r.stderr).toBe(0);
+    expect(second.r.stdout).toMatch(/ATENÇÃO: o SSH do servidor estava aberto para 83\.223\.233\.176\/32; passa para 198\.51\.100\.7\/32/);
+    expect(second.r.stdout).toMatch(/ficheiro preparado em 2026-10-08/);
+  });
+
   it('without host keys from Lightsail yet, it still finishes and says the first SSH will trust', async () => {
     const { r, read } = await cloudshell({ env: { FAKE_FAIL: 'no-host-keys' } });
     expect(r.status, r.stderr).toBe(0);
@@ -257,6 +267,18 @@ describe('hand-off and the host answers', () => {
     expect(() => parseHandoff(JSON.stringify({ ...base, hostKeys: ['ssh-ed25519 AAA; rm -rf /'] }))).toThrow(/hostKeys/);
     expect(() => parseHandoff(JSON.stringify({ ...base, hostKeys: ['ssh-dss AAAA'] }))).toThrow(/hostKeys/);
     expect(parseHandoff(JSON.stringify(base)).hostKeys).toEqual([]);
+  });
+
+  // ssh splits UserKnownHostsFile on whitespace and allows at most 32 files: a 40-word path
+  // fails unquoted ("too many … entries") and must pass as sshArgs() writes it.
+  it.skipIf(!SSH)('ssh takes the known_hosts path as ONE file, spaces and all', async () => {
+    const dir = tmp('kh-');
+    const spaced = path.join(dir, `${Array.from({ length: 40 }, (_, i) => `w${i}`).join(' ')}`, 'known_hosts');
+    const quoted = spawnSync(SSH, ['-G', ...sshArgs(path.join(dir, 'id'), { knownHosts: spaced }), '203.0.113.10'], { encoding: 'utf8' });
+    expect(quoted.status, quoted.stderr).toBe(0);
+    const unquoted = spawnSync(SSH, ['-G', '-o', `UserKnownHostsFile=${spaced}`, '203.0.113.10'], { encoding: 'utf8' });
+    expect(unquoted.status).not.toBe(0);
+    expect(unquoted.stderr).toMatch(/too many/i);
   });
 
   it('shred overwrites and removes a file', async () => {
@@ -382,6 +404,14 @@ describe('himmih-backup (runner) logic', () => {
     expect(r.stdout.trim().split('\n')).toEqual(['FIRST', 'REFUSED']);
   });
 });
+
+function sshCmd() {
+  for (const candidate of ['ssh', 'C:\\Windows\\System32\\OpenSSH\\ssh.exe']) {
+    const r = spawnSync(candidate, ['-V'], { encoding: 'utf8' });
+    if (!r.error) return candidate;
+  }
+  return null;
+}
 
 function writeTmp(name, text) {
   const dir = tmp('fixture-');

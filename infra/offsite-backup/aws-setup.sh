@@ -26,6 +26,7 @@ export AWS_REGION="$REGION" AWS_DEFAULT_REGION="$REGION"
 readonly EXPECTED_ACCOUNT='@@ACCOUNT_ID@@'
 readonly ADMIN_SSH_CIDR='@@ADMIN_SSH_CIDR@@'
 readonly SSH_PUBLIC_KEY='@@SSH_PUBLIC_KEY@@'
+readonly RENDERED_AT='@@RENDERED_AT@@'   # when this file was prepared (the admin IP is from then)
 readonly BUCKET_PREFIX=himmih-db-backup
 readonly TOPIC=himmih-backup-alerts
 readonly ALARM=himmih-backup-stale
@@ -62,7 +63,7 @@ if [ "$MODE" = forget ]; then
   exit 0
 fi
 
-case "$ADMIN_SSH_CIDR$SSH_PUBLIC_KEY$EXPECTED_ACCOUNT" in *'@@'*) fail "este é o modelo, não o ficheiro preparado: peça ao Claude o ficheiro himmih-backup-aws.sh" ;; esac
+case "$ADMIN_SSH_CIDR$SSH_PUBLIC_KEY$EXPECTED_ACCOUNT$RENDERED_AT" in *'@@'*) fail "este é o modelo, não o ficheiro preparado: peça ao Claude o ficheiro himmih-backup-aws.sh" ;; esac
 [[ "$ADMIN_SSH_CIDR" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}/32$ ]] || fail "ADMIN_SSH_CIDR inválido"
 [[ "$SSH_PUBLIC_KEY" =~ ^ssh-rsa\ [A-Za-z0-9+/]+=*(\ [A-Za-z0-9._@-]+)?$ ]] || fail "SSH_PUBLIC_KEY inválida"
 
@@ -73,6 +74,7 @@ ACCOUNT="$(aws_ sts get-caller-identity --query Account --output text)" || fail 
 [ "$ACCOUNT" = "$EXPECTED_ACCOUNT" ] || fail "esta é a conta $ACCOUNT; o sistema é para a conta $EXPECTED_ACCOUNT (HIMMIH TRIP). Entre na conta certa."
 CLI_VERSION="$(aws --version 2>&1 | sed -nE 's#^aws-cli/([0-9.]+).*#\1#p')"
 ok "conta $ACCOUNT, região $REGION, aws-cli $CLI_VERSION"
+ok "ficheiro preparado em $RENDERED_AT para o IP de administração $ADMIN_SSH_CIDR"
 version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n 1)" = "$2" ]; }
 
 # ── 1. The bucket ───────────────────────────────────────────────────────────────────────────
@@ -153,15 +155,21 @@ if ! aws_ lightsail get-key-pair --key-pair-name "$KEY_PAIR" >/dev/null 2>&1; th
   aws_ lightsail import-key-pair --key-pair-name "$KEY_PAIR" --public-key-base64 "file://$work/admin.pub" >/dev/null
 fi
 ok "chave SSH do administrador: $KEY_PAIR"
+INSTANCE_EXISTED=1
 if ! aws_ lightsail get-instance --instance-name "$INSTANCE" >/dev/null 2>&1; then
+  INSTANCE_EXISTED=0
   zone="$(aws_ lightsail get-regions --include-availability-zones --query "regions[?name=='$REGION'].availabilityZones[].zoneName" --output text | tr '\t' '\n' | sort | head -n 1)"
   [ -n "$zone" ] || fail "não encontrei zonas do Lightsail em $REGION"
   blueprint="$(aws_ lightsail get-blueprints --query "blueprints[?isActive && platform=='LINUX_UNIX' && starts_with(blueprintId, 'ubuntu_24')].blueprintId" --output text | tr '\t' '\n' | grep -v '^$' || true)"
   [ "$(printf '%s\n' "$blueprint" | grep -c .)" = 1 ] || fail "esperava uma imagem Ubuntu 24.04, encontrei: ${blueprint:-nenhuma}"
-  bundle="$(aws_ lightsail get-bundles --query "sort_by(bundles[?isActive && publicIpv4AddressCount==\`1\` && ramSizeInGb >= \`1\` && contains(supportedPlatforms, 'LINUX_UNIX')], &price)[0].[bundleId,price,ramSizeInGb]" --output text)"
-  bundle_id="$(printf '%s' "$bundle" | cut -f1)"
-  [ -n "$bundle_id" ] && [ "$bundle_id" != None ] || fail "não encontrei um plano Lightsail com 1 GB e IPv4"
-  ok "a criar $INSTANCE em $zone, imagem $blueprint, plano $bundle_id (USD $(printf '%s' "$bundle" | cut -f2)/mês, $(printf '%s' "$bundle" | cut -f3) GB)"
+  # --output json: GetBundles is paginated, and with --output text the CLI applies --query to
+  # each page separately (a page without a match would add a "None" line). JSON queries the
+  # merged result once; it comes back as ["id", price, ram], flattened here to "id,price,ram".
+  bundle="$(aws_ lightsail get-bundles --query "sort_by(bundles[?isActive && publicIpv4AddressCount==\`1\` && ramSizeInGb >= \`1\` && contains(supportedPlatforms, 'LINUX_UNIX')], &price)[0].[bundleId,price,ramSizeInGb]" --output json |
+    tr -d ' \t\r\n"[]')"
+  bundle_id="${bundle%%,*}"
+  [[ "$bundle_id" =~ ^[a-z0-9_]+$ ]] && [ "$bundle_id" != null ] || fail "não encontrei um plano Lightsail com 1 GB e IPv4 ($bundle)"
+  ok "a criar $INSTANCE em $zone, imagem $blueprint, plano $bundle_id (USD $(printf '%s' "$bundle" | cut -d, -f2)/mês, $(printf '%s' "$bundle" | cut -d, -f3) GB)"
   aws_ lightsail create-instances --instance-names "$INSTANCE" --availability-zone "$zone" --blueprint-id "$blueprint" \
     --bundle-id "$bundle_id" --key-pair-name "$KEY_PAIR" --ip-address-type ipv4 \
     --tags key=project,value=himmih-backup >/dev/null
@@ -206,6 +214,16 @@ done
 if [ "${#HOST_KEYS[@]}" -gt 0 ]; then ok "chaves SSH do servidor registadas pelo Lightsail: ${#HOST_KEYS[@]}"
 else printf '   (o Lightsail ainda não publicou as chaves SSH do servidor; a primeira ligação do Claude confia nelas)\n'; fi
 # The whole firewall in one call (it REPLACES every rule, which also closes the default HTTP).
+# On a re-run the SSH rule is reset to THIS file's admin address: if the admin PC's IP changed
+# since the file was prepared, say so before replacing a rule someone may have fixed by hand.
+if [ "$INSTANCE_EXISTED" = 1 ]; then
+  current_ssh="$(aws_ lightsail get-instance-port-states --instance-name "$INSTANCE" \
+    --query 'portStates[?fromPort==`22` && state==`open`].cidrs[]' --output json | tr -d ' \t\r\n"[]')"
+  if [ -n "$current_ssh" ] && [ "$current_ssh" != "$ADMIN_SSH_CIDR" ]; then
+    printf '   ATENÇÃO: o SSH do servidor estava aberto para %s; passa para %s (o IP para que este ficheiro foi\n' "$current_ssh" "$ADMIN_SSH_CIDR"
+    printf '   preparado em %s). Se o IP do computador do Claude mudou, peça-lhe um ficheiro novo.\n' "$RENDERED_AT"
+  fi
+fi
 aws_ lightsail put-instance-public-ports --instance-name "$INSTANCE" \
   --port-infos "[{\"fromPort\":22,\"toPort\":22,\"protocol\":\"tcp\",\"cidrs\":[\"$ADMIN_SSH_CIDR\"],\"cidrListAliases\":[\"lightsail-connect\"]}]" >/dev/null
 # Read back what is really open, as one normalised JSON line (no whitespace, absent lists as []).

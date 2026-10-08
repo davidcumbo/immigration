@@ -68,7 +68,7 @@ case "$service $op" in
     ;;
   'lightsail get-regions') printf 'eu-west-3b\teu-west-3a\teu-west-3c\n' ;;
   'lightsail get-blueprints') echo ubuntu_24_04 ;;
-  'lightsail get-bundles') printf 'micro_3_0\t7.0\t1.0\n' ;;
+  'lightsail get-bundles') printf '[\n    "micro_3_0",\n    7.0,\n    1.0\n]\n' ;;   # the --output json projection
   'lightsail create-instances')
     printf 'name=%s zone=%s blueprint=%s bundle=%s key=%s ip=%s\n' "$(opt --instance-names)" "$(opt --availability-zone)" \
       "$(opt --blueprint-id)" "$(opt --bundle-id)" "$(opt --key-pair-name)" "$(opt --ip-address-type)" >"$S/instance"
@@ -93,10 +93,12 @@ case "$service $op" in
   'lightsail attach-static-ip') opt --instance-name >"$S/static-ip-attached" ;;
   'lightsail put-instance-public-ports') opt --port-infos | record ports.json ;;
   'lightsail get-instance-port-states')
-    # Answers the projection aws-setup.sh asks for, pretty-printed as the CLI prints JSON; the
-    # IPv6 list comes back null, as an absent list does.
-    cidr="$(grep -o '"cidrs":\["[^"]*"\]' "$FAKE_DIR/ports.json" | grep -o '[0-9./]*/[0-9]*')"
+    # Answers the two projections aws-setup.sh asks for, pretty-printed as the CLI prints JSON;
+    # the IPv6 list comes back null, as an absent list does. Before any put, the instance has
+    # Lightsail's default: SSH open to everyone.
+    if [ -e "$FAKE_DIR/ports.json" ]; then cidr="$(grep -o '"cidrs":\["[^"]*"\]' "$FAKE_DIR/ports.json" | grep -o '[0-9./]*/[0-9]*')"; else cidr=0.0.0.0/0; fi
     if failing open-ports; then cidr=0.0.0.0/0; fi
+    case "$(opt --query || true)" in *'.cidrs[]'*) printf '[\n    "%s"\n]\n' "$cidr"; exit 0 ;; esac
     printf '[\n    {\n        "from": 22,\n        "to": 22,\n        "protocol": "tcp",\n        "cidrs": [\n            "%s"\n        ],\n        "v6": null,\n        "aliases": [\n            "lightsail-connect"\n        ]\n    }\n]\n' "$cidr"
     ;;
 

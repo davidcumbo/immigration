@@ -71,12 +71,14 @@ export function adminCidr(ip) {
   return `${raw}/32`;
 }
 
-export function renderAwsSetup(template, { account, cidr, sshPublicKey }) {
+export function renderAwsSetup(template, { account, cidr, sshPublicKey, renderedAt = new Date().toISOString().slice(0, 10) }) {
   if (!/^\d{12}$/.test(account)) throw new Error('the account is a 12-digit AWS account id');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(renderedAt)) throw new Error('renderedAt is a YYYY-MM-DD date');
   const filled = template
     .replaceAll('@@ACCOUNT_ID@@', account)
     .replaceAll('@@ADMIN_SSH_CIDR@@', adminCidr(cidr))
-    .replaceAll('@@SSH_PUBLIC_KEY@@', validateSshPublicKey(sshPublicKey));
+    .replaceAll('@@SSH_PUBLIC_KEY@@', validateSshPublicKey(sshPublicKey))
+    .replaceAll('@@RENDERED_AT@@', renderedAt);
   // The header comments mention the placeholders by name; only the values must be gone.
   const leftover = filled.split('\n').find((line) => !line.trimStart().startsWith('#') && /@@[A-Z_]+@@/.test(line) && !/case "\$ADMIN_SSH_CIDR/.test(line));
   if (leftover) throw new Error(`unfilled placeholder: ${leftover.trim()}`);
@@ -167,8 +169,11 @@ export function shred(file) {
 
 // strict: the host key must already be in KNOWN_HOSTS (pinned by provision). Trust on first use
 // only for a provision whose hand-off carried no host keys.
-function sshArgs(key, { strict = true } = {}) {
-  return ['-i', key, '-o', 'IdentitiesOnly=yes', '-o', `UserKnownHostsFile=${KNOWN_HOSTS}`,
+// The known_hosts value is QUOTED: ssh splits UserKnownHostsFile on whitespace, and this PC's
+// home is "C:\Users\Dav HUSTLER" — unquoted, ssh would read "C:\Users\Dav" and a relative
+// "HUSTLER\…" and every strict connection would fail. (-i takes its own argv slot: no splitting.)
+export function sshArgs(key, { strict = true, knownHosts = KNOWN_HOSTS } = {}) {
+  return ['-i', key, '-o', 'IdentitiesOnly=yes', '-o', `UserKnownHostsFile="${knownHosts}"`,
     '-o', `StrictHostKeyChecking=${strict ? 'yes' : 'accept-new'}`, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20'];
 }
 
@@ -202,7 +207,7 @@ export function provision({ handoffFile, sshKey = DEFAULT_SSH_KEY, keepHandoff =
     } else {
       out('== WARNING: the hand-off carries no host keys; this first connection trusts the key it sees');
     }
-    const ssh = sshArgs(sshKey, { strict: pinned });
+    const ssh = sshArgs(sshKey, { strict: pinned, knownHosts: io.knownHosts ?? KNOWN_HOSTS });
     out(`== ${host}: staging ${HOST_FILES.length} files${creds ? ' + the AWS key' : ''}`);
     let r = run('ssh', [...ssh, host, `rm -rf ${remote} && mkdir -m 700 ${remote}`], io);
     if (r.status !== 0) throw new Error(`ssh to ${host} failed (exit ${r.status}) — is the Lightsail firewall open to this PC's IP? (a host-key mismatch also ends here)`);

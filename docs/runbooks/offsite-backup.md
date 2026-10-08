@@ -189,7 +189,7 @@ It must end with `RESTORE TEST PASSED`. Record the date here. Drills done: (none
 
 | What | How | When |
 |---|---|---|
-| Host AWS key | CloudShell `bash himmih-backup-aws.sh --rotate-key` → `provision --handoff …` → delete the old key in IAM | yearly, or on suspicion |
+| Host AWS key | **re-render first** (`node scripts/offsite-backup.mjs render`: the file pins the admin IP of the day it was made, and the script resets the SSH rule to it — it warns when that differs from the rule in place), then CloudShell `bash himmih-backup-aws.sh --rotate-key` → `provision --handoff …` → delete the old key in IAM | yearly, or on suspicion |
 | DB password | on the host `python3 /usr/local/lib/himmih-backup/scram_verifier.py generate --rotate …` (same args as install.sh) → `alter role backup_reader password '<new verifier>'` → `arm` | yearly, or on suspicion |
 | age key | new identity; ADD the new public key to `age-recipients.txt` (keep both), provision; keep the OLD private key as long as backups made with it exist (~430 days) | only if the private key may be exposed |
 | Supabase Root 2021 CA | expires **2031-04-26**; new CA from the dashboard, update the pinned fingerprint in `install.sh` | before 2031 |
@@ -205,7 +205,7 @@ It must end with `RESTORE TEST PASSED`. Record the date here. Drills done: (none
 | `FAILED at probe` "cannot connect" | allowlist lacks the host /32; pooler host changed; Supabase down; IP banned | `get` the allowlist; check `aws-1-eu-west-1.pooler.supabase.com`; network-bans endpoint |
 | `FAILED at preflight` major mismatch | Supabase upgraded Postgres | see Rotation |
 | `FAILED at dump` lock timeout | a migration held an ACCESS EXCLUSIVE lock for 120 s | retries next hour; nothing to do unless it repeats |
-| `FAILED at upload` AccessDenied | key rotated/deleted; static IP changed (policy is IP-bound) | re-run CloudShell setup (updates the policy), provision |
+| `FAILED at upload` AccessDenied | key rotated/deleted; static IP changed (policy is IP-bound) | re-render, re-run CloudShell setup (updates the policy), provision |
 | `FAILED at upload` PreconditionFailed | key already exists (never in normal runs) | investigate: tampering or a retried lost response |
 | "copy made, but check it" — restore test | a new object type the plain restore cannot host | read `/var/lib/himmih-backup/logs/<run>.log`; extend `RESTORE_SKIP_*` only for Supabase-only objects |
 | "copy made, but check it" — tables dropped | real mass deletion, or a bug | look at production now; the previous copies are intact |
