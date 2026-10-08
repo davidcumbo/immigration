@@ -9,7 +9,7 @@ import {
   useTransform,
   type MotionValue,
 } from 'motion/react';
-import { ChevronLeft, ChevronRight, Clock, Ellipsis, Heart, Maximize2, Pause, Play, Timer } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import './coverflowGallery.css';
 
@@ -18,31 +18,14 @@ export interface CoverflowSlide {
   id: string;
   src: string;
   alt?: string;
-  /** The card's title (the panel's first line, bold). */
+  /** The name over the card's photo — the only words a card carries. */
   title: string;
-  /** Under the title on a side card; under the name in the control pill. */
-  subtitle?: string;
-  /** The active card's teaser, two lines at most. */
-  description?: string;
-  /** The active card's first meta line (clock icon). */
-  metaPrimary?: string;
-  /** The active card's second meta line (timer icon, monospace). */
-  metaSecondary?: string;
-  /** Shown in the control pill's badge, next to a heart. */
-  badge?: string;
-  /** False withholds the "…" chip (a story of your own has no author menu). */
-  menu?: boolean;
 }
 
 export interface CoverflowLabels {
-  expand: string;
-  more: string;
   previous: string;
   next: string;
-  play: string;
-  pause: string;
-  like: string;
-  /** "Story 3 of 7" — for assistive tech; the visible counter is "3 / 7". */
+  /** "Story 3 of 7" — for assistive tech only; the cards show no counter. */
   counter: (current: number, total: number) => string;
 }
 
@@ -51,30 +34,21 @@ export interface CoverflowGalleryProps {
   labels: CoverflowLabels;
   /** Slide to centre. Optional: without it the gallery is fully uncontrolled. */
   activeIndex?: number;
-  /** Fires whenever the centred slide changes, by tap, drag, key, wheel or autoplay. */
+  /** Fires whenever the centred slide changes, by tap, drag, key or wheel. */
   onIndexChange?: (index: number) => void;
   /**
-   * Fires when the centre card is tapped, the "Expand" chip pressed, or the name in the
-   * pill tapped. `originRect` is where the card sits on screen at that moment, so a viewer
-   * can grow out of it rather than fade in from nowhere.
+   * Fires when the centre card is tapped (or Enter/Space on the strip). `originRect` is where
+   * the card sits on screen at that moment, so a viewer can grow out of it rather than fade in
+   * from nowhere.
    */
   onSelect?: (slide: CoverflowSlide, index: number, originRect: DOMRect | null) => void;
-  /** The "…" chip on the active card. */
-  onMore?: (slide: CoverflowSlide, index: number) => void;
-  /** The heart in the control pill. */
-  onLike?: (slide: CoverflowSlide, index: number) => void;
-  isLiked?: (slide: CoverflowSlide) => boolean;
-  /** The avatar in the control pill, for the active slide. */
+  /** The author's avatar, drawn over the card's photo. */
   renderAvatar?: (slide: CoverflowSlide) => React.ReactNode;
-  /** Seconds each card holds while autoplay (the pill's play button) is on. */
-  autoplayDelay?: number;
   className?: string;
   ariaLabel?: string;
 }
 
-// ── Geometry, measured from the reference video (720 px frame; see coverflowGallery.css) ──
-/** Width over height of a card: 184 × 258. */
-const ASPECT = 184 / 258;
+// ── Geometry, measured from the reference video (see coverflowGallery.css) ──────────────────
 /** Centre-to-centre distance of the k-th card from the middle, in card widths (projected). */
 const SPREAD = [0, 0.766, 1.315, 1.76, 2.1];
 /** Outer-edge heights in the video: 219 and 174 px against the centre card's 256. */
@@ -106,8 +80,8 @@ const FLING_PROJECTION_S = 0.1;
 const MAX_FLING = 2;
 /** Lists shorter than this do not loop — a card would show on both sides at once. */
 const MIN_LOOP = 5;
-/** Panel padding of a card, px; side cards grow it on a phone (see `sidePad`). */
-const PANEL_PAD = 12;
+/** The phone size of a card, should the stylesheet's own (`--cf-w` / `--cf-h`) be unreadable. */
+const FALLBACK_SIZE = { w: 82, h: 115 };
 
 function at(table: number[], a: number): number {
   if (a <= 0) return table[0];
@@ -153,6 +127,18 @@ function transformFor(relRaw: number, w: number, hx: number, hy: number): string
   return `translate(-50%, -50%) translateX(${x.toFixed(2)}px) perspective(${PERSPECTIVE}px) rotateX(${rx.toFixed(2)}deg) rotateY(${(tilt + ry).toFixed(2)}deg) scale(${scale.toFixed(4)})`;
 }
 
+/**
+ * The card's size is the stylesheet's: `--cf-w` / `--cf-h` on `.cf`, one pair per breakpoint
+ * (coverflowGallery.css). The loading skeleton draws with the very same two values, so the
+ * loaded strip lands exactly on it.
+ */
+function readCardSize(el: HTMLElement): { w: number; h: number } | null {
+  const style = getComputedStyle(el);
+  const w = parseFloat(style.getPropertyValue('--cf-w'));
+  const h = parseFloat(style.getPropertyValue('--cf-h'));
+  return w > 0 && h > 0 ? { w, h } : null;
+}
+
 let hoverQuery: MediaQueryList | null = null;
 /** A mouse or trackpad, not a finger. Read from one MediaQueryList, never re-created per event. */
 function supportsHover(): boolean {
@@ -191,27 +177,29 @@ interface CardProps {
   hoverY: MotionValue<number>;
   isActive: boolean;
   near: boolean;
-  /** "3 / 7" on the active card; undefined on the others, so their props stay still. */
-  counter?: string;
+  /**
+   * The centre card and its two neighbours carry their name; further out a name would sit half
+   * under the next card, so it fades away (at a midpoint crossing, never per frame).
+   */
+  showName: boolean;
+  /** "Story 3 of 7" on the active card, for assistive tech; undefined on the others. */
   counterLabel?: string;
-  labels: CoverflowLabels;
+  renderAvatar?: (slide: CoverflowSlide) => React.ReactNode;
   onTap: (index: number) => void;
-  onExpand: (index: number) => void;
-  onMore?: (index: number) => void;
   cardRef: (el: HTMLDivElement | null) => void;
 }
 
 /**
- * One card. Its place, size, turn, opacity and stacking order are functions of the strip's
+ * One card: the story's photo, the author's avatar and name over it — nothing else (the owner,
+ * 2026-10-08). Its place, size, turn, opacity and stacking order are functions of the strip's
  * continuous position, written by motion values straight to the element's style — React renders
- * a card only when its content changes (it becomes or stops being the active one, or its photo
- * is mounted), never while it moves. Each value is written only when it changes: the stacking
- * order at a midpoint, visibility and hit-testing at their thresholds, nothing at all for a
- * card past FAR.
+ * a card only when it becomes or stops being the active one, or its photo is mounted, never
+ * while it moves. Each value is written only when it changes: the stacking order at a midpoint,
+ * visibility and hit-testing at their thresholds, nothing at all for a card past FAR.
  */
 const Card = React.memo(function Card({
-  index, slide, n, loop, width, progress, hoverX, hoverY, isActive, near, counter,
-  counterLabel, labels, onTap, onExpand, onMore, cardRef,
+  index, slide, n, loop, width, progress, hoverX, hoverY, isActive, near, showName, counterLabel,
+  renderAvatar, onTap, cardRef,
 }: CardProps) {
   const transform = useTransform(
     [progress, hoverX, hoverY] as [MotionValue<number>, MotionValue<number>, MotionValue<number>],
@@ -243,77 +231,19 @@ const Card = React.memo(function Card({
           onLoad={markLoaded}
         />
       )}
-      {near && slide.src && (
-        <div className="cf-glass" aria-hidden="true">
-          <img
-            className="cf-photo"
-            src={slide.src}
-            alt=""
-            draggable={false}
-            referrerPolicy="no-referrer"
-            decoding="async"
-            onLoad={markLoaded}
-          />
-        </div>
-      )}
       <div className="cf-scrim" aria-hidden="true" />
-
-      <div className="cf-panel">
-        <div className="cf-panel-head">
-          <p className="cf-title">{slide.title}</p>
-          {counter && (
-            <>
-              <span className="cf-counter" aria-hidden="true">{counter}</span>
-              {counterLabel && <span className="sr-only">{counterLabel}</span>}
-            </>
-          )}
-        </div>
-        {!isActive && slide.subtitle && <p className="cf-subtitle">{slide.subtitle}</p>}
-        {isActive && (
-          <div className="cf-more">
-            {slide.description && <p className="cf-desc">{slide.description}</p>}
-            {(slide.metaPrimary || slide.metaSecondary) && <div className="cf-rule" aria-hidden="true" />}
-            {slide.metaPrimary && (
-              <p className="cf-meta"><Clock aria-hidden="true" /><span>{slide.metaPrimary}</span></p>
-            )}
-            {slide.metaSecondary && (
-              <p className="cf-meta cf-meta--mono"><Timer aria-hidden="true" /><span>{slide.metaSecondary}</span></p>
-            )}
-          </div>
-        )}
-      </div>
-
-      {isActive && (
-        <div className="cf-chips">
-          <button
-            type="button"
-            className="cf-chip"
-            onClick={(e) => { e.stopPropagation(); onExpand(index); }}
-          >
-            <Maximize2 aria-hidden="true" />
-            <span>{labels.expand}</span>
-          </button>
-          {onMore && slide.menu !== false && (
-            <button
-              type="button"
-              className="cf-dots"
-              aria-label={labels.more}
-              onClick={(e) => { e.stopPropagation(); onMore(index); }}
-            >
-              <Ellipsis aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      )}
+      {near && renderAvatar && <span className="cf-avatar" aria-hidden="true">{renderAvatar(slide)}</span>}
+      <p className={cn('cf-name', !showName && 'cf-name--far')}>{slide.title}</p>
+      {counterLabel && <span className="sr-only">{counterLabel}</span>}
     </motion.div>
   );
 });
 
 /**
- * The glass coverflow of the Home stories strip, after the owner's reference video: the centre
- * card upright with its frosted panel and chips, the neighbours smaller, dimmer and turned away
- * in perspective, and a pill of controls underneath. See coverflowGallery.css for the measured
- * numbers.
+ * The coverflow of the Home stories strip, after the owner's reference video: the centre card
+ * upright, the neighbours smaller, dimmer and turned away in perspective. Each card is the
+ * story's photo with the author's avatar and name over it. See coverflowGallery.css for the
+ * measured numbers.
  *
  * Deliberately presentation-only — it knows nothing about what it is showing; the caller maps
  * its records onto `CoverflowSlide`s and receives taps back.
@@ -330,11 +260,7 @@ export function CoverflowGallery({
   activeIndex: controlledIndex,
   onIndexChange,
   onSelect,
-  onMore,
-  onLike,
-  isLiked,
   renderAvatar,
-  autoplayDelay = 4,
   className,
   ariaLabel,
 }: CoverflowGalleryProps) {
@@ -352,8 +278,6 @@ export function CoverflowGallery({
   slidesRef.current = slides;
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
-  const onMoreRef = useRef(onMore);
-  onMoreRef.current = onMore;
   const onIndexChangeRef = useRef(onIndexChange);
   onIndexChangeRef.current = onIndexChange;
 
@@ -363,7 +287,6 @@ export function CoverflowGallery({
   const activeRef = useRef(active);
   /** The last index this component reported, so its echo through the parent is not a command. */
   const reportedRef = useRef<number | null>(null);
-  const [playing, setPlaying] = useState(false);
   const [dragging, setDragging] = useState(false);
 
   // The pointer-follow tilt of the active card (desktop, hover-capable pointers only).
@@ -372,16 +295,16 @@ export function CoverflowGallery({
   const hoverX = useSpring(hoverXRaw, { stiffness: 160, damping: 22 });
   const hoverY = useSpring(hoverYRaw, { stiffness: 160, damping: 22 });
 
-  // The card width follows the strip's own width: the reference's 184 px where there is room,
-  // nearly half the width on a phone, and never so narrow that the panel's 12 px text stops
-  // fitting. (The loading skeleton states the same rule in CSS: clamp(150px, 47cqw, 184px).)
-  const [stripW, setStripW] = useState<number | null>(null);
+  // The card size is read from the stylesheet (one pair per breakpoint), again whenever the
+  // strip's width changes — crossing the breakpoint changes the pair.
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   useLayoutEffect(() => {
     const el = rootRef.current;
     if (!el) return;
     const measure = () => {
-      const cw = el.clientWidth;
-      if (cw > 0) setStripW(cw);
+      if (el.clientWidth === 0) return;
+      const next = readCardSize(el) ?? FALLBACK_SIZE;
+      setSize((prev) => (prev && prev.w === next.w && prev.h === next.h ? prev : next));
     };
     measure();
     if (typeof ResizeObserver === 'undefined') return;
@@ -389,17 +312,11 @@ export function CoverflowGallery({
     observer.observe(el);
     return () => observer.disconnect();
   }, [n > 0]);
-  const w = stripW === null ? 184 : Math.max(150, Math.min(184, Math.round(stripW * 0.47)));
-  const h = Math.round(w / ASPECT);
-  // On a phone the first neighbours reach past the strip's edges; their names would start
-  // off-screen, so their panels start that much further in (in the card's own, scaled px).
-  const overhang = stripW === null
-    ? 0
-    : Math.max(0, SPREAD[1] * w + SCALE[1] * w * 0.52 - stripW / 2 + 6);
-  const sidePad = Math.round(PANEL_PAD + overhang / SCALE[1]);
+  const w = size?.w ?? FALLBACK_SIZE.w;
+  const h = size?.h ?? FALLBACK_SIZE.h;
 
-  // The rounded position is the "active" slide: content (panel, chips, pill) follows it, and
-  // it changes only when the strip crosses a midpoint — never on every frame.
+  // The rounded position is the "active" slide: it changes only when the strip crosses a
+  // midpoint — never on every frame.
   useMotionValueEvent(progress, 'change', (p) => {
     const rounded = Math.round(p);
     const next = n === 0 ? 0 : loop ? mod(rounded, n) : Math.max(0, Math.min(n - 1, rounded));
@@ -412,7 +329,7 @@ export function CoverflowGallery({
   });
 
   const animationRef = useRef<{ stop: () => void } | null>(null);
-  /** Where the strip is heading, so a second tap on "next" mid-move goes one further. */
+  /** Where the strip is heading, so a second press on "next" mid-move goes one further. */
   const targetRef = useRef<number | null>(null);
   const stopAnimation = useCallback(() => {
     animationRef.current?.stop();
@@ -493,8 +410,6 @@ export function CoverflowGallery({
   const select = useCallback((i: number) => {
     const slide = slidesRef.current[i];
     if (!onSelectRef.current || !slide) return;
-    // A story is being read: the strip must not turn underneath it.
-    setPlaying(false);
     onSelectRef.current(slide, i, rectOf(i));
   }, []);
 
@@ -616,7 +531,7 @@ export function CoverflowGallery({
     if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
     // Enter/Space on the strip itself opens the active story; on a button inside it (the
-    // pill, the chips, the arrows) they press that button, as they should.
+    // arrows) they press that button, as they should.
     else if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
       e.preventDefault();
       select(activeRef.current);
@@ -629,51 +544,27 @@ export function CoverflowGallery({
     else goToIndex(i);
   }, [goToIndex, select]);
 
-  // Autoplay: the pill's play button. It rests while a finger is down or a MOUSE hovers the
-  // strip (a tap on a phone also fires mouseenter, which must not stop it), while the tab is
-  // hidden, while a story is open (see `select`), and never under reduced motion.
-  const [hovering, setHovering] = useState(false);
-  useEffect(() => {
-    if (!playing || reduceMotion || n < 2 || dragging || hovering) return;
-    const tick = () => { if (document.visibilityState === 'visible') step(1); };
-    const id = window.setInterval(tick, Math.max(1, autoplayDelay) * 1000);
-    return () => window.clearInterval(id);
-  }, [playing, reduceMotion, n, dragging, hovering, autoplayDelay, step]);
-
-  // Photos are mounted for the cards near the centre only: the rest are not drawn, so their
-  // bytes are never fetched until a swipe brings them close.
+  // Photos (and avatars) are mounted for the cards near the centre only: the rest are not
+  // drawn, so their bytes are never fetched until a swipe brings them close.
   const near = useMemo(() => {
     const set = new Set<number>();
     for (let i = 0; i < n; i++) if (Math.abs(relOf(i, active, n, loop)) <= MAX_NEAR) set.add(i);
     return set;
   }, [active, n, loop]);
 
-  const expand = useCallback((i: number) => select(i), [select]);
-  const more = useCallback((i: number) => {
-    const slide = slidesRef.current[i];
-    if (slide) onMoreRef.current?.(slide, i);
-  }, []);
   const cardRefSetters = useMemo(
     () => slides.map((_, i) => (el: HTMLDivElement | null) => { cardRefs.current[i] = el; }),
     [slides],
   );
 
   if (n === 0) return null;
-  const current = slides[active] ?? slides[0];
-  const liked = isLiked?.(current) ?? false;
 
   return (
     <div
       ref={rootRef}
       className={cn('cf', className)}
-      style={{
-        '--cf-w': `${w}px`,
-        '--cf-h': `${h}px`,
-        '--cf-r': `${Math.round(w * 0.076)}px`,
-        '--cf-side-pad': `${sidePad}px`,
-        // Measured once before anything moves; until then the cards are not shown at a guess.
-        visibility: stripW === null ? 'hidden' : 'visible',
-      } as React.CSSProperties}
+      // Measured once before anything moves; until then the cards are not shown at a guess.
+      style={{ visibility: size === null ? 'hidden' : 'visible' }}
       tabIndex={0}
       role="group"
       aria-roledescription="carousel"
@@ -681,8 +572,6 @@ export function CoverflowGallery({
       onKeyDown={onKeyDown}
       onFocus={markKeyboardFocus}
       onBlur={clearKeyboardFocus}
-      onPointerEnter={(e) => { if (e.pointerType === 'mouse') setHovering(true); }}
-      onPointerLeave={(e) => { if (e.pointerType === 'mouse') setHovering(false); }}
     >
       <div
         ref={stageRef}
@@ -711,12 +600,10 @@ export function CoverflowGallery({
               hoverY={hoverY}
               isActive={isActive}
               near={near.has(i)}
-              counter={isActive && n > 1 ? `${i + 1} / ${n}` : undefined}
+              showName={Math.abs(relOf(i, active, n, loop)) <= 1}
               counterLabel={isActive && n > 1 ? labels.counter(i + 1, n) : undefined}
-              labels={labels}
+              renderAvatar={renderAvatar}
               onTap={onTap}
-              onExpand={expand}
-              onMore={onMore ? more : undefined}
               cardRef={cardRefSetters[i]}
             />
           );
@@ -747,45 +634,6 @@ export function CoverflowGallery({
             </button>
           </>
         )}
-      </div>
-
-      <div className="cf-bar" role="toolbar" aria-label={ariaLabel}>
-        <button type="button" className="cf-bar-btn" aria-label={labels.previous} onClick={() => step(-1)} disabled={n < 2}>
-          <ChevronLeft aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className="cf-bar-btn"
-          aria-label={playing ? labels.pause : labels.play}
-          aria-pressed={playing}
-          onClick={() => setPlaying((v) => !v)}
-          disabled={n < 2 || reduceMotion}
-        >
-          {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
-        </button>
-        <div className="cf-bar-avatar" aria-hidden="true">{renderAvatar?.(current)}</div>
-        <button type="button" className="cf-bar-text" onClick={() => select(active)}>
-          <span className="cf-bar-title">
-            <span>{current.title}</span>
-            {current.badge && (
-              <span className="cf-bar-badge"><Heart aria-hidden="true" />{current.badge}</span>
-            )}
-          </span>
-          {current.subtitle && <span className="cf-bar-sub">{current.subtitle}</span>}
-        </button>
-        <button
-          type="button"
-          className={cn('cf-bar-btn', liked && 'cf-bar-btn--on')}
-          aria-label={labels.like}
-          aria-pressed={liked}
-          onClick={() => onLike?.(current, active)}
-          disabled={!onLike}
-        >
-          <Heart aria-hidden="true" />
-        </button>
-        <button type="button" className="cf-bar-btn" aria-label={labels.next} onClick={() => step(1)} disabled={n < 2}>
-          <ChevronRight aria-hidden="true" />
-        </button>
       </div>
     </div>
   );

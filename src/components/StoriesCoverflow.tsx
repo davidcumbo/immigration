@@ -1,25 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Camera, Plus } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
-import { useToast } from '../lib/ToastContext';
 import { getReelsFromCache } from '../lib/reelsCache';
 import { FEED_FRESHNESS } from '../lib/feedQuery';
 import { filterActiveStories } from '../lib/storyExpiry';
-import { formatRelativeTime } from '../lib/utils';
 import { Avatar } from './Avatar';
 import { StoriesStripFrame, StoriesStripSkeletonCards } from './HomeFeedShell';
 import { CoverflowGallery, type CoverflowLabels, type CoverflowSlide } from './ui/CoverflowGallery';
 import { StoryLightbox, type LightboxStory } from './StoryLightbox';
 import { StoryComposer } from './StoryComposer';
-import { UserActionMenu } from './UserActionMenu';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { fetchRecommendations } from '../lib/recommendations/client';
 import { fetchBlockedAmong } from '../lib/recommendations/blocking';
-import { recordRecEvent } from '../lib/recommendations/signals';
 import { homeAggregatorFeedsStrips } from '../lib/homeAggregatorClient';
 import { HOME_STRIP_LIMIT } from '../lib/homeStrips';
 import { useReadyGate } from '../hooks/useReadyGate';
@@ -36,20 +32,10 @@ const STRIP_LIMIT = HOME_STRIP_LIMIT;
 /** The longest the strip holds its skeleton waiting for the ranking and the block check. */
 const STRIP_READY_DEADLINE_MS = 1200;
 
-/** "23 h" / "40 min" until a story expires; null once it has (the strip drops it anyway). */
-function formatRemaining(expiresAt: string | null | undefined): string | null {
-  if (!expiresAt) return null;
-  const ms = new Date(expiresAt).getTime() - Date.now();
-  if (!Number.isFinite(ms) || ms <= 0) return null;
-  const hours = Math.floor(ms / 3_600_000);
-  if (hours >= 1) return `${hours} h`;
-  return `${Math.max(1, Math.floor(ms / 60_000))} min`;
-}
-
 /**
- * The stories gallery docked into the feed: the newest platform stories shown
- * as a glass coverflow (the owner's reference video, 2026-10-08), flush under the header and
- * spanning the full content width.
+ * The stories gallery docked into the feed: the newest platform stories shown as a coverflow
+ * (the owner's reference video, 2026-10-08) of photo cards that carry only the author's avatar
+ * and name, flush under the header and spanning the full content width.
  *
  * It reads the same `turismo_posts` story system as /turismo — no separate
  * feed-only story concept — and opens a tapped story in place, growing the
@@ -60,18 +46,14 @@ function formatRemaining(expiresAt: string | null | undefined): string | null {
  * the whole feed up under the header.
  */
 export function StoriesCoverflow() {
-  const { t, language } = useLanguage();
-  const { session, user } = useAuth();
-  const { addToast } = useToast();
-  const queryClient = useQueryClient();
+  const { t } = useLanguage();
+  const { session } = useAuth();
   const [openId, setOpenId] = useState<string | null>(null);
   const [originRect, setOriginRect] = useState<DOMRect | null>(null);
   // Its own composer rather than the feed's: this button only ever appears when
   // the strip is empty, and reaching the feed's state from here would mean
   // threading a callback through Stories.tsx for a mutually exclusive case.
   const [composing, setComposing] = useState(false);
-  // The "…" chip's target: the platform's own mute/block/report menu for that author.
-  const [menuTarget, setMenuTarget] = useState<TurismoStoryRow | null>(null);
 
   // Painted from the same localStorage cache /turismo warms, so the strip has
   // content on first frame; `initialDataUpdatedAt: 0` marks it stale straight
@@ -183,15 +165,10 @@ export function StoriesCoverflow() {
   const ready = useReadyGate(storiesCurrent && rankingSettled && blockedSettled, STRIP_READY_DEADLINE_MS)
     && storiesHeld;
 
-  // Authors muted or blocked from this strip's own "…" menu leave it at once, without waiting
-  // for the ranking and block queries to be read again (with the Home aggregator answering
-  // for the strip, those queries are off and an invalidation alone would not re-read them).
-  const [hiddenAuthors, setHiddenAuthors] = useState<ReadonlySet<string>>(() => new Set());
-
   const activeStories = useMemo(() => {
     const blocked = blockedAuthorIds ?? new Set<string>();
-    const notBlocked = blocked.size > 0 || hiddenAuthors.size > 0
-      ? expiredFiltered.filter((story) => !blocked.has(story.user_id) && !hiddenAuthors.has(story.user_id))
+    const notBlocked = blocked.size > 0
+      ? expiredFiltered.filter((story) => !blocked.has(story.user_id))
       : expiredFiltered;
 
     const items = storyRanking?.items ?? [];
@@ -210,40 +187,21 @@ export function StoriesCoverflow() {
       (a, b) =>
         (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER)
     );
-  }, [expiredFiltered, storyRanking, blockedAuthorIds, hiddenAuthors]);
+  }, [expiredFiltered, storyRanking, blockedAuthorIds]);
 
-  // What each card says. The reference card carries a title, a counter, a teaser and two
-  // meta lines; a story has an author, a caption (or none), a posting time, a view count and
-  // an expiry — mapped in that order, with the expiry on the "technical" monospace line.
+  // What each card says: only the author's name (the owner, 2026-10-08) — the avatar is drawn
+  // over the photo too, by `renderAvatar`.
   const slides: CoverflowSlide[] = useMemo(
     () =>
       activeStories
         .filter((story) => !!story.media_url)
-        .map((story) => {
-          const ago = formatRelativeTime(story.created_at, language);
-          const views = story.views_count ?? null;
-          const remaining = formatRemaining(story.expires_at);
-          const caption = story.description?.trim();
-          const description = caption && caption.length > 0
-            ? caption
-            : story.media_type === 'video'
-              ? t('storiesVideoStory')
-              : t('storiesPostedStory');
-          return {
-            id: story.id,
-            src: story.media_url,
-            alt: t('storyAlt'),
-            title: story.full_name || t('user'),
-            subtitle: ago,
-            description,
-            metaPrimary: views !== null ? `${ago} • ${views} ${t('storiesViewsLabel')}` : ago,
-            metaSecondary: remaining ? t('storiesExpiresIn').replace('{time}', remaining) : undefined,
-            badge: (story.reactions_count ?? 0) > 0 ? String(story.reactions_count) : undefined,
-            // The author menu is never offered against your own story.
-            menu: !user?.id || story.user_id !== user.id,
-          };
-        }),
-    [activeStories, language, t, user?.id]
+        .map((story) => ({
+          id: story.id,
+          src: story.media_url,
+          alt: t('storyAlt'),
+          title: story.full_name || t('user'),
+        })),
+    [activeStories, t]
   );
 
   const byId = useMemo(
@@ -252,13 +210,8 @@ export function StoriesCoverflow() {
   );
 
   const labels = useMemo<CoverflowLabels>(() => ({
-    expand: t('expand'),
-    more: t('moreOptions'),
     previous: t('previous'),
     next: t('next'),
-    play: t('storiesAutoplayPlay'),
-    pause: t('storiesAutoplayPause'),
-    like: t('like'),
     counter: (current, total) =>
       t('storiesCounter').replace('{current}', String(current)).replace('{total}', String(total)),
   }), [t]);
@@ -291,49 +244,12 @@ export function StoriesCoverflow() {
     if (i >= 0) setActiveIndex(i);
   };
 
-  /**
-   * The heart in the control pill. The same write the viewer makes (StoryLightbox.react):
-   * the counter RPC, then the recommendation signal only once the RPC succeeded. Two call
-   * sites on purpose — the viewer keeps its own per-slide state — so a change to how a
-   * reaction is recorded must be made in both.
-   */
-  const [reacted, setReacted] = useState<Record<string, boolean>>({});
-  const bumpReactions = useCallback((id: string, delta: number) => {
-    queryClient.setQueryData<TurismoStoryRow[]>(['turismo-stories-strip'], (rows) =>
-      rows?.map((row) =>
-        row.id === id
-          ? { ...row, reactions_count: Math.max(0, (row.reactions_count ?? 0) + delta) }
-          : row,
-      ),
-    );
-  }, [queryClient]);
-  const react = useCallback(async (slide: CoverflowSlide) => {
-    const story = byId.get(slide.id);
-    if (!story) return;
-    if (!user) { addToast(t('needLoginToReact'), 'info'); return; }
-    if (reacted[story.id]) return;
-    setReacted((r) => ({ ...r, [story.id]: true }));
-    bumpReactions(story.id, 1);
-    const { error } = await supabase.rpc('increment_turismo_reactions', { post_id: story.id });
-    if (error) {
-      setReacted((r) => ({ ...r, [story.id]: false }));
-      bumpReactions(story.id, -1);
-      return;
-    }
-    recordRecEvent({ type: 'story_reaction', kind: 'story', id: story.id }, 'stories');
-  }, [addToast, bumpReactions, byId, reacted, t, user]);
-
   // Stable handlers: the gallery's cards are memoised, and a new function on every render
   // would re-render all of them on every midpoint the strip crosses.
   const openSlide = useCallback((slide: CoverflowSlide, _index: number, rect: DOMRect | null) => {
     setOriginRect(rect);
     setOpenId(slide.id);
   }, []);
-  const openMenu = useCallback((slide: CoverflowSlide) => {
-    const story = byId.get(slide.id);
-    if (story) setMenuTarget(story);
-  }, [byId]);
-  const isLiked = useCallback((slide: CoverflowSlide) => !!reacted[slide.id], [reacted]);
   const renderAvatar = useCallback((slide: CoverflowSlide) => (
     <Avatar src={byId.get(slide.id)?.avatar_url} className="rounded-full" />
   ), [byId]);
@@ -351,8 +267,8 @@ export function StoriesCoverflow() {
           // Stories expire two days after they are posted, so an empty strip is a
           // normal state rather than an error — it asks for the next one instead
           // of just reporting that there is nothing.
-          <div className="w-full h-full flex flex-col items-center justify-center gap-3">
-            <div className="w-16 h-16 rounded-sm bg-white/10 border border-white/20 flex items-center justify-center text-white">
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2 sm:gap-3">
+            <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-sm bg-white/10 border border-white/20 flex items-center justify-center text-white">
               <Camera size={24} />
             </div>
             <p className="text-sm text-white/70 font-semibold">{t('noStoriesYet')}</p>
@@ -371,9 +287,6 @@ export function StoriesCoverflow() {
             activeIndex={activeIndex}
             onIndexChange={setActiveIndex}
             onSelect={openSlide}
-            onMore={openMenu}
-            onLike={react}
-            isLiked={isLiked}
             renderAvatar={renderAvatar}
           />
         )}
@@ -390,24 +303,6 @@ export function StoriesCoverflow() {
         endPrompt
         onClose={() => setOpenId(null)}
       />
-
-      {menuTarget && (
-        <UserActionMenu
-          userId={menuTarget.user_id}
-          // The same name the card shows (`t('user')` for an author without one).
-          userName={menuTarget.full_name || t('user')}
-          open={!!menuTarget}
-          onClose={() => setMenuTarget(null)}
-          onRelationshipChange={(kind) => {
-            // A mute or block from the strip takes effect at once: the author's cards leave
-            // it now, and the ranking and the block check are re-read where they are on.
-            if (kind === 'none') return;
-            const authorId = menuTarget.user_id;
-            setHiddenAuthors((prev) => new Set(prev).add(authorId));
-            queryClient.invalidateQueries({ queryKey: queryKeys.recommendations.all });
-          }}
-        />
-      )}
 
       <StoryComposer open={composing} onClose={() => setComposing(false)} />
     </>
