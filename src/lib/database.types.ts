@@ -8134,8 +8134,10 @@ export type Database = {
           companions_count: number
           continent: string | null
           country: string | null
+          country_code: string | null
           created_at: string | null
           current_city: string | null
+          current_city_id: number | null
           deactivated_until: string | null
           deactivation_reason: string | null
           email: string | null
@@ -8148,8 +8150,10 @@ export type Database = {
           leadership_city: string | null
           leadership_country_id: string | null
           origin_city: string | null
+          origin_city_id: number | null
           origin_continent: string | null
           origin_country: string | null
+          origin_country_code: string | null
           platform_role: string
           poster_background_id: string | null
           poster_url: string | null
@@ -8172,8 +8176,10 @@ export type Database = {
           companions_count?: number
           continent?: string | null
           country?: string | null
+          country_code?: string | null
           created_at?: string | null
           current_city?: string | null
+          current_city_id?: number | null
           deactivated_until?: string | null
           deactivation_reason?: string | null
           email?: string | null
@@ -8186,8 +8192,10 @@ export type Database = {
           leadership_city?: string | null
           leadership_country_id?: string | null
           origin_city?: string | null
+          origin_city_id?: number | null
           origin_continent?: string | null
           origin_country?: string | null
+          origin_country_code?: string | null
           platform_role?: string
           poster_background_id?: string | null
           poster_url?: string | null
@@ -8210,8 +8218,10 @@ export type Database = {
           companions_count?: number
           continent?: string | null
           country?: string | null
+          country_code?: string | null
           created_at?: string | null
           current_city?: string | null
+          current_city_id?: number | null
           deactivated_until?: string | null
           deactivation_reason?: string | null
           email?: string | null
@@ -8224,8 +8234,10 @@ export type Database = {
           leadership_city?: string | null
           leadership_country_id?: string | null
           origin_city?: string | null
+          origin_city_id?: number | null
           origin_continent?: string | null
           origin_country?: string | null
+          origin_country_code?: string | null
           platform_role?: string
           poster_background_id?: string | null
           poster_url?: string | null

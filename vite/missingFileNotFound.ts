@@ -21,7 +21,7 @@ import type { Plugin } from 'vite';
  * Written by the build, not kept in public/: scripts/canvas-build.mjs --clean deletes
  * public/canvas, and a file that can be deleted by a rebuild is not a control.
  */
-export const LONG_CACHED_FOLDERS = ['assets', 'covers', 'blog-covers', 'canvas', 'market-categories', 'story-end-emoji'] as const;
+export const LONG_CACHED_FOLDERS = ['assets', 'covers', 'blog-covers', 'canvas', 'market-categories', 'story-end-emoji', 'geo'] as const;
 
 export const NOT_FOUND_PAGE =
   '<!doctype html><html lang="en"><meta charset="utf-8"><title>Not found</title><p>Not found.</p></html>\n';

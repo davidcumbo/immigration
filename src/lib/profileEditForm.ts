@@ -18,23 +18,31 @@
 
 /** Everything the editor reads, in one literal so supabase-js can type the row. */
 export const PROFILE_EDIT_SELECT =
-  'full_name, username, avatar_url, poster_url, poster_background_id, bio, profession, birth_date, gender, continent, country, current_city, origin_continent, origin_country, origin_city, spoken_languages, interests';
+  'full_name, username, avatar_url, poster_url, poster_background_id, bio, profession, birth_date, gender, continent, country, country_code, current_city, current_city_id, origin_continent, origin_country, origin_country_code, origin_city, origin_city_id, spoken_languages, interests';
 
 export type ProfileEditTextColumn =
   | 'full_name' | 'username' | 'avatar_url' | 'poster_url' | 'poster_background_id'
   | 'bio' | 'profession' | 'birth_date' | 'gender'
   | 'continent' | 'country' | 'current_city'
-  | 'origin_continent' | 'origin_country' | 'origin_city';
+  | 'origin_continent' | 'origin_country' | 'origin_city'
+  | 'country_code' | 'origin_country_code';
 export type ProfileEditListColumn = 'spoken_languages' | 'interests';
-export type ProfileEditColumn = ProfileEditTextColumn | ProfileEditListColumn;
+/**
+ * GeoNames city ids. Held in the form as text (an input's value is text, and '' is "none"); sent
+ * as a number or NULL. The database refuses an id that does not belong to the profile's country.
+ */
+export type ProfileEditIdColumn = 'current_city_id' | 'origin_city_id';
+export type ProfileEditColumn = ProfileEditTextColumn | ProfileEditListColumn | ProfileEditIdColumn;
 
 const TEXT_COLUMNS: readonly ProfileEditTextColumn[] = [
   'full_name', 'username', 'avatar_url', 'poster_url', 'poster_background_id',
   'bio', 'profession', 'birth_date', 'gender',
   'continent', 'country', 'current_city',
   'origin_continent', 'origin_country', 'origin_city',
+  'country_code', 'origin_country_code',
 ];
 const LIST_COLUMNS: readonly ProfileEditListColumn[] = ['spoken_languages', 'interests'];
+const ID_COLUMNS: readonly ProfileEditIdColumn[] = ['current_city_id', 'origin_city_id'];
 
 /**
  * Columns where an empty input means "unset" and must be stored as NULL, not '': `birth_date`
@@ -45,21 +53,28 @@ const LIST_COLUMNS: readonly ProfileEditListColumn[] = ['spoken_languages', 'int
  */
 const NULL_WHEN_EMPTY: ReadonlySet<ProfileEditTextColumn> = new Set([
   'username', 'birth_date', 'avatar_url', 'poster_url', 'poster_background_id',
+  // ISO codes: a CHECK refuses '', and "no country" is NULL.
+  'country_code', 'origin_country_code',
 ]);
 
-export type ProfileEditForm = Record<ProfileEditTextColumn, string> & Record<ProfileEditListColumn, string[]>;
+export type ProfileEditForm = Record<ProfileEditTextColumn, string>
+  & Record<ProfileEditListColumn, string[]>
+  & Record<ProfileEditIdColumn, string>;
 
 export const EMPTY_PROFILE_EDIT_FORM: ProfileEditForm = {
   full_name: '', username: '', avatar_url: '', poster_url: '', poster_background_id: '',
   bio: '', profession: '', birth_date: '', gender: '',
   continent: '', country: '', current_city: '',
   origin_continent: '', origin_country: '', origin_city: '',
+  country_code: '', origin_country_code: '', current_city_id: '', origin_city_id: '',
   spoken_languages: [], interests: [],
 };
 
 /** The PATCH body: only the columns that changed, '' normalised to NULL where it must be. */
 export type ProfileEditPatch = Partial<
-  Record<ProfileEditTextColumn, string | null> & Record<ProfileEditListColumn, string[]>
+  Record<ProfileEditTextColumn, string | null>
+  & Record<ProfileEditListColumn, string[]>
+  & Record<ProfileEditIdColumn, number | null>
 >;
 
 /** Seeds the form from a row: NULL/missing becomes '' or [] so every input stays controlled. */
@@ -73,6 +88,10 @@ export function profileEditFormFromRow(row: Record<string, unknown> | null | und
   for (const column of LIST_COLUMNS) {
     const value = row[column];
     form[column] = Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+  }
+  for (const column of ID_COLUMNS) {
+    const value = row[column];
+    form[column] = typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? String(value) : '';
   }
   return form;
 }
@@ -100,6 +119,11 @@ export function profileEditChanges(loaded: ProfileEditForm, form: ProfileEditFor
   for (const column of LIST_COLUMNS) {
     if (sameMembers(loaded[column], form[column])) continue;
     patch[column] = [...form[column]];
+  }
+  for (const column of ID_COLUMNS) {
+    if (loaded[column] === form[column]) continue;
+    const id = Number(form[column]);
+    patch[column] = form[column] !== '' && Number.isSafeInteger(id) && id > 0 ? id : null;
   }
   return patch;
 }
