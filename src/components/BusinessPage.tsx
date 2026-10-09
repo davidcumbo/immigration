@@ -7,6 +7,7 @@ import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, extractYouTubeUrl } from '../lib/utils';
 import { parseYouTubeLink, youtubeIdOf, youtubeWatchUrl } from '../lib/youtube';
+import { communityGroupPath } from '../lib/communityRoutes';
 import { YouTubePlayer } from './video/YouTubePlayer';
 import { YouTubeLinkField } from './video/YouTubeLinkField';
 import { VideoTitleField } from './video/VideoTitleField';
@@ -2028,14 +2029,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               <div className="space-y-3">
                 {relatedCommunities.slice(0, 3).map((group) => (
                   <div key={group.id} className="p-4 flex items-center justify-between gap-3 bg-surface-2/30 border-border/50 hover:border-accent/30 transition-all">
-                    <Link to={`/groups?id=${group.id}`} className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <Link to={communityGroupPath(group.id)} state={{ name: group.name }} className="flex items-center gap-2.5 min-w-0 flex-1">
                       <div className="w-8 h-8 rounded-sm bg-accent/10 text-accent border border-accent/20 flex items-center justify-center shrink-0">
                         <Globe size={14} />
                       </div>
                       <span className="text-sm font-semibold text-foreground truncate">{group.name}</span>
                     </Link>
                     <button 
-                      onClick={() => navigate(`/community-groups?id=${group.id}`)}
+                      onClick={() => navigate(communityGroupPath(group.id), { state: { name: group.name } })}
                       className="p-1.5 text-muted-foreground hover:text-foreground transition-colors"
                     >
                       <Plus size={14} />

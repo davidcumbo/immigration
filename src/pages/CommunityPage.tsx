@@ -50,6 +50,12 @@ export function CommunityPage() {
     checkAdmin();
   }, []);
 
+  // "1 membro", "12 membros" — never "1 membros" — in the reader's own number format.
+  const membersLabel = (count: number) =>
+    count === 1 ? t('groupMembersOne') : t('groupMembersMany').replace('{count}', count.toLocaleString(language));
+  const groupsLabel = (count: number) =>
+    count === 1 ? t('communityGroupsOne') : t('communityGroupsMany').replace('{count}', count.toLocaleString(language));
+
   // A group is shown by its whole name, as the table has it — "Angolanos em Portugal", not
   // "Angolanos" (the owner, 2026-10-09) — after its flag when it has one.
   const getSubGroupLabel = (_countryId: string, group: { name: string; country_code: string; flag: string }) =>
@@ -159,8 +165,8 @@ export function CommunityPage() {
                   <div className="text-left font-semibold">
                     <h3 className="text-xl font-semibold mb-1 text-foreground">{country.name}</h3>
                     <div className="flex items-center gap-4 text-sm font-semibold text-muted-foreground">
-                      <span className="flex items-center gap-1.5"><Users size={14} className="text-accent" /> {country.members} {t('members')}</span>
-                      <span className="flex items-center gap-1.5"><MessageSquare size={14} className="text-accent" /> {country.groups} {t('groups')}</span>
+                      <span className="flex items-center gap-1.5"><Users size={14} className="text-accent" /> {membersLabel(country.members)}</span>
+                      <span className="flex items-center gap-1.5"><MessageSquare size={14} className="text-accent" /> {groupsLabel(country.groups)}</span>
                     </div>
                   </div>
                 </div>
@@ -218,7 +224,7 @@ export function CommunityPage() {
                           <div key={group.id} className="bg-surface-2 border border-border rounded-sm p-4 hover:border-accent/30 transition-all group">
                             <h4 className="font-semibold text-sm mb-2 leading-tight group-hover:text-accent transition-colors text-foreground">{subGroupLabel}</h4>
                             <div className="flex items-center gap-3 text-xs font-semibold text-muted-foreground mb-3">
-                              <span className="flex items-center gap-1"><Users size={12} className="text-accent" /> {Number(group.member_count || 0).toLocaleString(language)} {t('members')}</span>
+                              <span className="flex items-center gap-1"><Users size={12} className="text-accent" /> {membersLabel(Number(group.member_count || 0))}</span>
                             </div>
                             <button
                               onClick={() => navigate(`/chat-group/${group.id}`, { state: { name: group.name } })}

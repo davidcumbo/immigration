@@ -657,6 +657,8 @@ const pt: Record<string, string> = {
   "groupJoin": "Participar",
   "groupJoined": "Aderido",
   "groupOpen": "Abrir",
+  "communityGroupsOne": "1 Grupo",
+  "communityGroupsMany": "{count} Grupos",
   "groupNewTopic": "Novo tema",
   "generalTopicDescription": "O canal principal do grupo, para conversas de todos os temas.",
   "groupMemberFallback": "Membro",

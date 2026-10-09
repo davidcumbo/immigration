@@ -741,7 +741,7 @@ function SpecialistRow({
 
 /**
  * The community/group tile: cover image (or the group's flag, the same avatar
- * community_groups already carries and CommunityGroupsPage already renders via
+ * community_groups already carries and the group page already renders via
  * flagcdn.com — reused verbatim rather than falling back to a generic icon) + name +
  * member count.
  *

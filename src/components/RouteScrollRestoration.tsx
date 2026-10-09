@@ -7,7 +7,7 @@ import { releaseOrphanScrollLocks } from '../lib/scrollLock';
 const LIST_ROUTES = new Set([
   '/', '/notifications', '/search', '/blog', '/market', '/eventos',
   '/specialists', '/jobs', '/accommodations', '/education', '/services',
-  '/turismo', '/community', '/community-groups', '/my-groups',
+  '/turismo', '/community', '/my-groups',
   '/relationships', '/countries', '/reservations',
 ]);
 

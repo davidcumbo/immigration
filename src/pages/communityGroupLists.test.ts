@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { readSource } from '../test/readSource';
 
 /**
- * The lists of groups (Comunidade, /community-groups): a group the person already belongs to
- * says "Abrir", never "Entrar no grupo" — from ONE small read shared by every list (the owner,
- * 2026-10-09: "nada pode pesar na plataforma"). And no figure on them is invented.
+ * The groups on the Comunidade page, each inside its community (the owner, 2026-10-09: "devem
+ * estar organizados sempre em comunidades"): a group the person already belongs to says "Abrir",
+ * never "Entrar no grupo" — from ONE small read shared by the whole app ("nada pode pesar na
+ * plataforma"). And no figure on them is invented.
  */
 const HOOK = readSource('src/hooks/useMyGroupIds.ts');
 const COMMUNITY = readSource('src/pages/CommunityPage.tsx');
-const GROUPS = readSource('src/pages/CommunityGroupsPage.tsx');
 const COMMUNITY_DATA = readSource('src/hooks/queries/useCommunity.ts');
 const GROUP_PAGE = readSource('src/pages/ChatGroupPage.tsx');
 
@@ -21,12 +21,10 @@ describe('"Abrir" for the groups a person belongs to', () => {
     expect(HOOK).toContain('enabled: Boolean(viewerId)');
   });
 
-  it('both lists switch the label on membership, not on a request per group', () => {
-    for (const page of [COMMUNITY, GROUPS]) {
-      expect(page).toContain('const myGroupIds = useMyGroupIds();');
-      expect(page).toContain("myGroupIds.has(group.id)");
-      expect(page).toContain("t('groupOpen')");
-    }
+  it('switches the label on membership, not on a request per group', () => {
+    expect(COMMUNITY).toContain('const myGroupIds = useMyGroupIds();');
+    expect(COMMUNITY).toContain('myGroupIds.has(group.id)');
+    expect(COMMUNITY).toContain("t('groupOpen')");
   });
 
   it('joining or leaving refreshes it', () => {
@@ -34,19 +32,33 @@ describe('"Abrir" for the groups a person belongs to', () => {
   });
 });
 
-describe('nothing on the group lists is invented', () => {
+describe('the groups are shown inside their communities', () => {
+  it('builds the communities from the groups, each group under one of them', () => {
+    expect(COMMUNITY_DATA).toContain('grouped[key].subGroups.push({');
+    expect(COMMUNITY).toContain('country.subGroups.map((group: any) => {');
+  });
+});
+
+describe('nothing on the Comunidade page is invented', () => {
   it('has no random "trending" figure', () => {
     expect(COMMUNITY_DATA).not.toContain('Math.random');
     expect(COMMUNITY).not.toContain('country.trending');
   });
 
-  it('shows each group\'s real member count, and no blanket "high activity"', () => {
-    expect(GROUPS).toContain('item.members_count');
-    expect(GROUPS).not.toContain("members: '0'");
-    expect(GROUPS).not.toContain("t('high')");
+  it('counts the members the database keeps — never the seeded member_count column', () => {
+    expect(COMMUNITY_DATA).toContain('member_count: group.members_count || 0');
+    // A community's members are its groups' members, summed as a number.
+    expect(COMMUNITY_DATA).toContain('grouped[key].members += group.members_count || 0;');
   });
 
-  it('names a group by its whole name on the Comunidade page, as the table has it', () => {
+  it('says "1 membro" and "1 Grupo", never "1 membros"', () => {
+    expect(COMMUNITY).toContain("count === 1 ? t('groupMembersOne')");
+    expect(COMMUNITY).toContain("count === 1 ? t('communityGroupsOne')");
+    expect(COMMUNITY).not.toContain("t('members')");
+    expect(COMMUNITY).not.toContain("{country.groups} {t('groups')}");
+  });
+
+  it('names a group by its whole name, as the table has it', () => {
     expect(COMMUNITY).toContain('group.flag ? `${group.flag} ${group.name}` : group.name');
     expect(COMMUNITY).not.toContain('getNationalityLabel(group.country_code)');
   });

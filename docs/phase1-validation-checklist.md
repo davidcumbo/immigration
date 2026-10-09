@@ -245,7 +245,7 @@ Locale chunk loaded on first load: ______  Size: ______
 - [ ] Account switch (if you have a second account) — the previous account's
       data does not appear
 - [ ] Notifications page loads and its badge updates
-- [ ] Group chat (`/community-groups` → a group) loads, sends, receives
+- [ ] Group chat (`/community` → a community → a group) loads, sends, receives
 - [ ] Group chat "Load earlier messages" works
 - [ ] Admin page loads (if you have access)
 

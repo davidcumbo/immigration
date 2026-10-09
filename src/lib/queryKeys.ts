@@ -272,7 +272,6 @@ export const queryKeys = {
     specialists: () => ['catalog', 'specialists'] as const,
     services: () => ['catalog', 'services'] as const,
     scholarships: () => ['catalog', 'scholarships'] as const,
-    communityGroups: (language = 'default') => ['catalog', 'community-groups', language] as const,
     jobs: () => ['catalog', 'jobs'] as const,
     jobDetail: (jobId: string) => ['catalog', 'job', jobId] as const,
     accommodations: () => ['catalog', 'accommodations'] as const,

@@ -35,7 +35,6 @@ const TurismoJourneyDetailPage = lazy(() => import('./pages/TurismoJourneyDetail
 const BusinessPage = lazy(() => import('./components/BusinessPage').then(m => ({ default: m.BusinessPage })));
 const CountriesPage = lazy(() => import('./pages/CountriesPage').then(m => ({ default: m.CountriesPage })));
 const PathPage = lazy(() => import('./pages/PathPage').then(m => ({ default: m.PathPage })));
-const CommunityGroupsPage = lazy(() => import('./pages/CommunityGroupsPage').then(m => ({ default: m.CommunityGroupsPage })));
 const ScholarshipsPage = lazy(() => import('./pages/ScholarshipsPage').then(m => ({ default: m.ScholarshipsPage })));
 const Dashboard = lazy(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
 const AdminPage = lazy(() => import('./pages/AdminPage').then(m => ({ default: m.AdminPage })));
@@ -116,6 +115,7 @@ import { ComplianceGate } from './components/ComplianceGate';
 import { RouteErrorBoundary } from './components/RouteErrorBoundary';
 import { AccountPreferencesSync } from './components/AccountPreferencesSync';
 import { getPageTitleKey } from './lib/pageTitles';
+import { communityGroupsTarget } from './lib/communityRoutes';
 
 import logoImg from './assets/images/regenerated_image_1778660882384.png';
 import { QueryProvider } from './components/QueryProvider';
@@ -286,6 +286,15 @@ function BusinessPageWrapper() {
   }
 
   return <BusinessPage profile={profile} />;
+}
+
+/**
+ * The old addresses of a loose list of groups. Groups are always shown inside their community
+ * (the owner, 2026-10-09), so these open the communities — or, with ?id=, that very group.
+ */
+function CommunityGroupsRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={communityGroupsTarget(search)} replace />;
 }
 
 function PublicProfileRedirect() {
@@ -615,8 +624,8 @@ function AppContent() {
               } />
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/mfa-reset" element={<MfaResetPage />} />
-              <Route path="/community-groups" element={<CommunityGroupsPage />} />
-              <Route path="/groups" element={<Navigate to="/community-groups" replace />} />
+              <Route path="/community-groups" element={<CommunityGroupsRedirect />} />
+              <Route path="/groups" element={<CommunityGroupsRedirect />} />
               <Route path="/countries" element={<CountriesPage />} />
               <Route path="/specialists" element={<SpecialistsPage />} />
               <Route path="/register-business" element={<RegisterBusinessPage />} />

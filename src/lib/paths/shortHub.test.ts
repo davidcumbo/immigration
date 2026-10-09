@@ -91,7 +91,8 @@ describe('helpers', () => {
   it('"see all" links carry the destination only where the page filters on it', () => {
     expect(sectionHref('job', 'França')).toBe('/jobs?location=Fran%C3%A7a');
     expect(sectionHref('accommodation', 'França', 'Paris')).toBe('/accommodations?q=Paris');
-    expect(sectionHref('community_group', 'França')).toBe('/community-groups');
+    // Groups live inside their community, on the Comunidade page.
+    expect(sectionHref('community_group', 'França')).toBe('/community');
     expect(sectionHref('short', 'França')).toBeNull();
   });
 });

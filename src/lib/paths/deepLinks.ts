@@ -23,6 +23,7 @@
  */
 
 import type { PathSignalType, PathType } from './types';
+import { COMMUNITIES_PATH } from '../communityRoutes';
 
 /** The destination context a Path carries into a module. */
 export interface PathActionContext {
@@ -136,7 +137,7 @@ export function pathActions(type: PathType, context: PathActionContext): PathAct
       case 'communities':
         return {
           key,
-          href: '/community-groups',
+          href: COMMUNITIES_PATH,
           labelKey: 'pathsActionCommunities',
           icon: '👥',
           signalType: 'community_view' as const,

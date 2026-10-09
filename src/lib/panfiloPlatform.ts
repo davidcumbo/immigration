@@ -86,7 +86,7 @@ export const PLATFORM_SECTIONS: readonly PlatformSection[] = Object.freeze([
   { path: '/jobs', name: 'Empregos', what: 'vagas de emprego publicadas por empresas' },
   { path: '/jobs/profile', name: 'Perfil profissional', what: 'o currículo do utilizador para se candidatar às vagas' },
   { path: '/accommodations', name: 'Alojamento', what: 'casas, quartos e estúdios para arrendar' },
-  { path: '/community-groups', name: 'Grupos da Comunidade', what: 'grupos de conversa de compatriotas em cada país' },
+  { path: '/community', name: 'Explore Comunidades', what: 'as comunidades de cada país, cada uma com os seus grupos de conversa de compatriotas' },
   { path: '/discover-communities', name: 'Descobrir comunidades', what: 'comunidades sugeridas pelos interesses e destinos' },
   { path: '/eventos', name: 'Eventos', what: 'encontros e eventos de integração' },
   { path: '/specialists', name: 'Especialistas', what: 'advogados de imigração, consultores, tradutores, agências e escolas' },

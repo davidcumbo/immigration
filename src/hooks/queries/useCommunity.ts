@@ -23,7 +23,7 @@ export function useCommunityData() {
             id: key,
             name: key, // Placeholder, translated label resolved in component
             flag: destination?.flag || '🌍',
-            members: '0',
+            members: 0,
             groups: 0,
             subGroups: [],
             leader: null,
@@ -39,7 +39,8 @@ export function useCommunityData() {
           member_count: group.members_count || 0
         });
         grouped[key].groups += 1;
-        grouped[key].members = (parseInt(grouped[key].members.replace(/\D/g, '') || '0') + (group.members_count || 0)).toLocaleString();
+        // A number, summed as such — the page formats it in the reader's language.
+        grouped[key].members += group.members_count || 0;
       });
 
       // Resolve each destination key to its `countries` row so we can pull the
@@ -115,7 +116,8 @@ interface CountryGroup {
   id: string;
   name: string;
   flag: string;
-  members: string;
+  /** The community's members: its groups' members_count, summed. */
+  members: number;
   groups: number;
   subGroups: any[];
   leader: CommunityLeader | null;

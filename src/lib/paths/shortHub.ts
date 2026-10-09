@@ -14,6 +14,7 @@
  */
 
 import { accommodationsLink, jobsLink } from './deepLinks';
+import { COMMUNITIES_PATH } from '../communityRoutes';
 
 export const SHORT_HUB_TYPES = [
   'job', 'business', 'service', 'accommodation', 'community_group',
@@ -186,7 +187,8 @@ export function sectionHref(type: ShortHubType, destination?: string | null, cit
     case 'business':
     case 'service': return '/specialists';
     case 'accommodation': return accommodationsLink(context);
-    case 'community_group': return '/community-groups';
+    // Groups are always shown inside their community, on the Comunidade page.
+    case 'community_group': return COMMUNITIES_PATH;
     case 'blog_post': return '/blog';
     case 'event': return '/eventos';
     case 'scholarship': return '/statistics';

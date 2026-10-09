@@ -18,7 +18,6 @@ export const PAGE_TITLE_ROUTES: [string, string][] = [
   ['/messages', 'messages'],
   ['/notifications', 'notifications'],
   ['/saved', 'savedPageTitle'],
-  ['/community-groups', 'communityGroups'],
   ['/community-management', 'communityManagement'],
   ['/my-groups', 'myGroups'],
   ['/community', 'community'],
