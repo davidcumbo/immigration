@@ -38,17 +38,17 @@ const NUDGES = [
 ] as const;
 const NUDGE_MS = 3600;
 /**
- * Each message its own vivid ink (the owner, 2026-10-09: "cores chamativas e beleza") — solid
+ * Each message its own vivid, feminine ink — pinks, purples, lilac (the owner, 2026-10-09: "cores femininas", no green) — solid
  * colours, no gradient, each with the lettering colour that reads on it (black on the light
  * ones, white on the deep ones).
  */
 const NUDGE_INKS = [
-  { bg: '#1d9bf0', fg: '#000000' },
-  { bg: '#8b5cf6', fg: '#ffffff' },
-  { bg: '#ec4899', fg: '#ffffff' },
-  { bg: '#22c55e', fg: '#000000' },
-  { bg: '#6366f1', fg: '#ffffff' },
-  { bg: '#14b8a6', fg: '#000000' },
+  { bg: '#ec4899', fg: '#ffffff' }, // pink
+  { bg: '#a855f7', fg: '#ffffff' }, // purple
+  { bg: '#f472b6', fg: '#1a0b14' }, // rose
+  { bg: '#8b5cf6', fg: '#ffffff' }, // violet
+  { bg: '#d946ef', fg: '#ffffff' }, // fuchsia
+  { bg: '#c084fc', fg: '#1a0b14' }, // lilac
 ] as const;
 
 type Floater =
