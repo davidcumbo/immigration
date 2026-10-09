@@ -30,6 +30,7 @@ import { StoryEndSlide } from './StoryEndSlide';
 import { fetchCompanions } from '../lib/recommendations/accompany';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
+import { fetchStoryComments, type StoryCommentRow } from '../lib/storyCommentsClient';
 
 // Opened by very few stories on screen (only poll stories, and only their
 // creator ever taps into it) — same lazy pattern PostCard uses for its own
@@ -355,6 +356,22 @@ export function StoryLightbox({
     [endCompanionRows],
   );
   useEffect(() => (viewerOpen ? () => releaseUnseenSlots('STORIES') : undefined), [viewerOpen]);
+
+  // The latest comment shown over the story on screen: the same cached Worker route the thread
+  // itself reads (storyCommentsClient), for the ACTIVE story only, kept a minute — light.
+  const peekStoryId = viewerOpen ? activeId : null;
+  const { data: peekThread } = useQuery({
+    queryKey: ['story-comments-peek', peekStoryId],
+    queryFn: () => fetchStoryComments(peekStoryId as string, session?.access_token as string),
+    enabled: Boolean(peekStoryId && session?.access_token),
+    staleTime: 60_000,
+  });
+  const lastComment = useMemo(() => {
+    const rows = peekThread ?? [];
+    let latest: StoryCommentRow | null = null;
+    for (const row of rows) if (!latest || row.created_at > latest.created_at) latest = row;
+    return latest;
+  }, [peekThread]);
 
   const goToProfile = (userId: string) => {
     onClose();
@@ -1285,6 +1302,24 @@ export function StoryLightbox({
                 /turismo keeps its own close button outside its per-story map. Clicking one
                 scrolls the container (see `go`) rather than jumping straight to a
                 different activeId, so a click settles exactly like a real swipe would. */}
+            {/* The story's latest comment, over its lower left corner, when it has one — tap
+                it for the full thread (the owner's reference, 2026-10-09). */}
+            {!atEnd && !adSlide && lastComment && (
+              <button
+                type="button"
+                onClick={() => setCommentsOpen(true)}
+                className="absolute bottom-3 left-3 z-[45] flex max-w-[78%] items-center gap-2 text-left"
+              >
+                <Avatar
+                  src={lastComment.avatar_url}
+                  className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-white/25"
+                />
+                <span className="min-w-0 truncate rounded-[20px] rounded-bl-[6px] bg-black/55 px-4 py-2 text-sm font-semibold text-white backdrop-blur-md">
+                  {lastComment.content}
+                </span>
+              </button>
+            )}
+
             {slides.length > 1 && (
               <>
                 <button
