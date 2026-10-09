@@ -57,7 +57,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { groupMessageApi } from '../lib/socialApi';
-import { matchDestinationCountry, getNationalityLabel } from '../lib/communityGeo';
+import { getNationalityLabel } from '../lib/communityGeo';
 import { flagEmojiToCountryCode } from '../lib/flagEmoji';
 import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from '../components/useImageCropper';
@@ -404,8 +404,8 @@ export function ChatGroupPage() {
 
   const [groupName, setGroupName] = useState<string>((location.state as { name?: string })?.name || t('community') || 'Comunidade');
   const [groupFlag, setGroupFlag] = useState<string>('');
-  const [flagFailed, setFlagFailed] = useState(false);
-  const [groupCountryCode, setGroupCountryCode] = useState<string>('');
+  // The flag image that could not be fetched — keyed by its country, so the next group still tries its own.
+  const [failedFlagCode, setFailedFlagCode] = useState<string | null>(null);
   const [activeMessageMenuId, setActiveMessageMenuId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -465,18 +465,17 @@ export function ChatGroupPage() {
       
       if (error) throw error;
       if (data) {
-        const destination = matchDestinationCountry(data.name || '');
         const nationalityLabel = getNationalityLabel(data.country_code);
         // The group's own name, whole, as the table has it ("Angolanos em Portugal") — the
         // nationality alone ("Angolanos") only for a row that has no name.
         const displayName = data.name || nationalityLabel || t('community') || 'Comunidade';
         setGroupName(displayName);
-        // Every community_groups row carries its own flag (country flag for
-        // nation-based groups, a themed emoji like 🤝/🌍/💻 for the rest) —
-        // independent of whether the name-matching above recognized a country,
-        // so this doesn't gate on `destination` the way the label above does.
-        setGroupFlag(data.flag || destination?.flag || '');
-        setGroupCountryCode(data.country_code || destination?.key || '');
+        // The group's own flag and nothing else (the owner, 2026-10-09: "a bandeira verdadeira,
+        // não uma coisa inventada"): 🇦🇴 for "Angolanos em Portugal", a themed emoji like
+        // 🤝/🌍/💻 for the rest. Never borrowed — not from the country the name ends in
+        // (Portugal's flag is not the Angolans' flag), and not from country_code, which a themed
+        // group carries only as where it was seeded ("Comunidade Global CPLP" → br).
+        setGroupFlag(data.flag || '');
         setGroupColor(data.color || '#1d9bf0');
         setGroupBannerUrl(data.banner_url || '');
         setGroupDescription(data.description || '');
@@ -1548,25 +1547,30 @@ export function ChatGroupPage() {
         <div className="max-w-7xl mx-auto px-1 sm:px-4 pb-4">
           <div className="flex items-start gap-4 -mt-4 md:-mt-10">
             <div className="relative group">
-              {/* The group's flag fills the whole avatar (the owner, 2026-10-09). One small image
-                  (flagcdn, 160px for an 80px circle on a 2x screen); if it cannot be fetched, the
-                  group's own emoji is drawn as large as the circle, and only a group with neither
-                  shows its initial — never the browser's broken-image glyph. */}
+              {/* The group's flag fills the whole avatar (the owner, 2026-10-09): the real flag of
+                  the country its flag emoji names — the same picture the group lists, search and
+                  suggestions show — as ONE small image: flagcdn 160px wide, or 320px on a phone's
+                  denser screen (a 3:2 flag covering the 72px circle is 107px tall at 160px, soft
+                  at 2x and 3x); the browser fetches one of the two, never both. A themed group
+                  (🌍, 🤝) has no country flag and shows its own emoji as large as the circle; so
+                  does a flag that cannot be fetched. Only a group with neither shows its initial —
+                  never the browser's broken-image glyph. */}
               <div
                 className="w-20 h-20 rounded-full border-4 border-surface flex items-center justify-center text-accent-foreground text-3xl font-bold overflow-hidden bg-accent shrink-0"
                 style={{ backgroundColor: groupColor || '#1d9bf0' }}
                 data-testid="group-avatar"
               >
                 {(() => {
-                  const code = groupCountryCode.toLowerCase() || flagEmojiToCountryCode(groupFlag);
-                  if (code && !flagFailed) {
+                  const code = flagEmojiToCountryCode(groupFlag);
+                  if (code && code !== failedFlagCode) {
                     return (
                       <img
                         src={`https://flagcdn.com/w160/${code}.png`}
+                        srcSet={`https://flagcdn.com/w320/${code}.png 2x`}
                         alt=""
                         decoding="async"
                         draggable={false}
-                        onError={() => setFlagFailed(true)}
+                        onError={() => setFailedFlagCode(code)}
                         className="h-full w-full object-cover"
                       />
                     );

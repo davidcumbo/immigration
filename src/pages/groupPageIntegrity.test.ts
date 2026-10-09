@@ -32,6 +32,21 @@ describe('the group page shows only real figures', () => {
   it('describes the group with its own description first', () => {
     expect(PAGE).toContain("{groupDescription || t('communityPurposeDesc')}");
   });
+
+  it('fills the avatar with the group\'s own, real flag — never a borrowed one', () => {
+    // The flag column only: country_code names where a themed group was seeded (CPLP → br),
+    // and the destination the name ends in is another country's flag (Portugal ≠ Angola).
+    expect(PAGE).toContain("setGroupFlag(data.flag || '');");
+    expect(PAGE).toContain('const code = flagEmojiToCountryCode(groupFlag);');
+    expect(PAGE).not.toMatch(/groupCountryCode|destination\?\.flag|matchDestinationCountry/);
+    // The real flag picture, the same one the lists, search and suggestions show — sharp on a
+    // phone's denser screen, and still one image (srcset picks one candidate).
+    expect(PAGE).toContain('src={`https://flagcdn.com/w160/${code}.png`}');
+    expect(PAGE).toContain('srcSet={`https://flagcdn.com/w320/${code}.png 2x`}');
+    // A flag that cannot be fetched gives way to the group's emoji for that flag only.
+    expect(PAGE).toContain('onError={() => setFailedFlagCode(code)}');
+    expect(PAGE).toContain('code !== failedFlagCode');
+  });
 });
 
 describe('every action is one the database performs', () => {
