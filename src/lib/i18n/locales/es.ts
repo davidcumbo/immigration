@@ -4874,7 +4874,21 @@ const es: Record<string, string> = {
   "authWaitButton": "Espere {time}",
   "authPasswordHint": "Al menos 8 caracteres. Evite contraseñas que ya use en otros sitios.",
   "authWeakPasswordNotice": "Su contraseña apareció en una filtración de datos pública. Por seguridad, cámbiela en la configuración de la cuenta.",
-  "storiesCounter": "Historia {current} de {total}"
+  "storiesCounter": "Historia {current} de {total}",
+  "geoContinentAfrica": "África",
+  "geoContinentAmerica": "América",
+  "geoContinentAsia": "Asia",
+  "geoContinentEurope": "Europa",
+  "geoContinentOceania": "Oceanía",
+  "geoCityPlaceholder": "Escribe el nombre de la ciudad",
+  "geoChooseCountryFirst": "Elige primero el país",
+  "geoCityNotListed": "Mi ciudad no está en la lista",
+  "geoCityFreeTextHint": "Se guarda tal como la escribiste y cuenta solo a nivel de país.",
+  "geoCityConfirmHint": "Ciudad fuera de la lista: cuenta solo a nivel de país. Toca para buscar.",
+  "geoCountryConfirmHint": "Elige tu país de la lista",
+  "geoCitiesLoadFailed": "No se pudieron cargar las ciudades. Puedes escribir la tuya.",
+  "geoNoCityMatch": "Ninguna ciudad con ese nombre en este país",
+  "geoPlaceRefused": "La ciudad elegida no pertenece a ese país. Elígela de nuevo de la lista."
 };
 
 export default es;

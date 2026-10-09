@@ -1,0 +1,185 @@
+# Lembretes de carga
+
+Tudo o que foi **desenhado, medido e deliberadamente adiado** até a carga real o justificar.
+Cada item diz porque espera, **quando fazer** (um gatilho que se mede) e o essencial do desenho,
+para não ter de ser redescoberto. Escrito a 2026-10-09, com 28 perfis e uma base de dados a
+0,67 % de um núcleo.
+
+> Os limiares dos gatilhos são uma proposta de engenharia, não uma medição: ajustem-se quando
+> houver tráfego real para os calibrar. As medições citadas são de produção e têm data.
+
+## Como medir antes de decidir
+
+- **Taxa actual, nunca contadores acumulados.** Duas fotografias de
+  `extensions.pg_stat_statements` (`calls`, `total_exec_time`) separadas por um intervalo
+  conhecido; a diferença dividida pelo intervalo é o custo de agora. Os contadores desde o
+  último reinício misturam meses de comportamento antigo (a 2026-10-09 o 1.º consumidor
+  acumulado não era o 1.º actual).
+- **Custo a quente vs a frio.** O `min` de `pg_stat_statements` é um retorno precoce, não o custo
+  a quente, e a média mistura ligações frias. Medir N chamadas seguidas na mesma transacção,
+  como um membro real (`set_config('request.jwt.claims', …, true)`), num bloco
+  `do $do$ … $do$` que termina com `raise exception 'RESULTS%', out;`: a excepção desfaz tudo o
+  que a função escreveu e os tempos voltam na mensagem de erro da Management API. A 1.ª chamada
+  é a fria; as seguintes, a quente.
+- **Pedidos por minuto no Worker:** Analytics Engine `himmih_api`, agrupado por
+  `toStartOfMinute(timestamp)`, rota (`blob1`) e estado (`double2`).
+- **Ligações:** `select usename, state, count(*) from pg_stat_activity group by 1, 2` (limite: 60).
+- **Cache:** `select sum(blks_hit)::float / nullif(sum(blks_hit) + sum(blks_read), 0) from pg_stat_database`.
+
+## 1. A instância da base de dados
+
+**Hoje:** Supabase Micro — 1 GB de RAM, 2 núcleos partilhados, 60 ligações,
+`shared_buffers` 256 MB, base com ~85 MB (cabe toda em cache, acerto 100 %). Joelho medido do
+caminho de leitura: **200–300 pedidos/s** (teste de carga 2026-10-05).
+
+**Porque espera:** é mudança de configuração, não de código, e custa dinheiro todos os meses.
+
+**Fazer quando** (qualquer um):
+- CPU > 50 % durante 15 min nas horas de ponta;
+- taxa de acerto da cache < 99 %, ou base > ~200 MB (o conjunto de trabalho deixa de caber);
+- ligações em uso > 40 de 60 de forma sustentada;
+- p95 das 10 funções mais pesadas a duplicar.
+
+**O quê:** subir de tamanho até o conjunto de trabalho caber em RAM; para uma rede social,
+**réplicas de leitura** (≈95 % do tráfego é leitura). Com um milhão de utilizadores os dados
+passam a 1,5–3 GB — é aí que a Micro trava, por memória e ligações, não por CPU.
+
+**Não confundir:** o Hyperdrive **não levanta o tecto** (medido: zero pedidos/s a mais, +200 ms
+por chamada). O valor dele é a firewall fechada.
+
+## 2. `rec_recommend` na borda (sugestões de pessoas e comunidades)
+
+**Hoje:** ~215 chamadas/dia, média 74 ms, ≈16 s de base de dados por dia. Os 74 ms **não vêm de
+nenhuma tabela**: ligações frias (+21–26 ms, desaparecem com tráfego) e uma fila por visitante no
+limitador (o `rec_rate_limit` grava antes do ranking e segura a linha até ao fim). A quente:
+pessoas 6–10 ms, **comunidades 26–30 ms**, stories 3–5 ms.
+
+**Porque espera:** com 28 perfis e 393 comunidades não há trabalho partilhado para pôr em cache.
+
+**Fazer quando:** candidatos (perfis ou comunidades) > ~5 000, **ou** chamadas a
+`rec_recommend` > ~10/s nas horas de ponta, **ou** > 20 % do tempo da base a quente.
+
+**Desenho verificado** (2 revisões adversariais, nenhuma fuga entre visitantes): pools
+partilhados só do servidor (`feed_pool_people`, `feed_pool_communities`), vector do visitante em
+cache (10 min), ranking em TypeScript no Worker, e **uma** leitura viva e STABLE por pedido
+(`rec_rail_viewer`: bloqueios, silenciados, "não me interessa", fadiga, opt-out, contagens
+sociais). **Obrigatório antes de ligar:**
+- ordem total em todo o lado — `id` como última chave (hoje 391 das 393 comunidades empatam em
+  (membros, data): a ordem actual NÃO é determinística);
+- a guarda nunca é parcial: > 400 ids → NULL → 404; devolve quantos ids avaliou;
+- exclusões por UNIÃO (vector ∪ guarda), nunca substituição;
+- opt-out "usar a minha actividade" com efeito imediato (a guarda devolve `use_activity` e o
+  `updated_at` das preferências; se forem mais recentes que o vector, relê-lo);
+- moderação fresca: `feed_notify_edge` em `profiles` (ban, estado, desactivação, nome/foto,
+  DELETE) e `community_groups`, senão uma conta banida continua sugerida até 5 min + 60 s;
+- lista fechada de campos no display (os pools trazem campos que o SQL nunca devolve);
+- razões de pessoas só com `personalized`; stories FORA da 1.ª fase;
+- limitador ausente ou a falhar → 404 (não copiar o `if (env.HOME_RATE_LIMIT)` + `catch {}` de
+  `worker/feed/api.ts`); o modo sombra valida positivamente a resposta do `rec_recommend`.
+
+**Pode fazer-se já, sem esperar:** o desempate por `id` (correcção), e o limitador com
+pré-verificação + incremento no FIM (acaba com a fila); `rec_classify_pending` para o tick dos
+`DB_JOBS`.
+
+## 3. Shorts "Para ti" na borda
+
+**Hoje:** 29 Shorts elegíveis; a quente 14 ms por chamada.
+
+**Porque espera:** para manter paridade, a leitura por pedido teria de reler ao vivo quase todos
+os candidatos (qualidade, impressões, fase de exploração, 5 contadores, autor, visibilidade) —
+quase todo o trabalho da função, ainda no Postgres — e a borda acrescenta escritas do limitador,
+releituras do vector depois de cada gosto e tempestades de fallback.
+
+**Fazer quando:** Shorts elegíveis > ~2 000 **e** chamadas a `shorts_for_you_feed` > ~5/s.
+
+**Obrigatório:** penalizações por visitante E por Short vindas de `short_user_signals`
+(impressões, completado); tópicos nas linhas do pool + peso de país; `exploration_stages` como
+array jsonb; o limite por página FILTRA (não despromove); `exclude` antes do corte 250/150;
+overlay positivo que recusa em vez de cortar; contadores vivos; guarda md5 de deriva por pedido;
+ligação ao uid; interruptor em KV; pool top-N indexado; namespace de limite novo.
+
+**Ficam directos (decidido, com números):** `shorts_browse_feed`, "a seguir" e
+`shorts_get_one`. A correcção real do browse, quando a tabela crescer (> ~5 000 linhas ou p95
+> 50 ms), é um índice em `published_at`.
+
+## 4. Verificação de sessão: `AUTH_REMOTE_CHECK` de `shared` para `local`
+
+**Hoje:** `shared` — uma chamada ao Auth por sessão activa por minuto, partilhada por todos os
+isolates via KV. No modelo dos 5 M, a confirmação de sessão era o **maior custo restante** da
+base de dados.
+
+**Porque espera:** `local` aceita um token com assinatura ES256 e validade correctas sem chamada
+remota; um ban ou uma sessão revogada passa a valer só no próximo refresh do token (≤ 1 h) em
+vez de ≤ 1 min. É a mesma exposição que as leituras directas do browser ao PostgREST já têm, mas
+é uma troca de segurança e hoje não poupa nada.
+
+**Fazer quando:** confirmações ao Auth > ~50/s, ou consultas do esquema `auth` > 10 % do tempo
+da base. Rotas que gastam dinheiro ou armazenamento mantêm a verificação remota em qualquer modo.
+
+## 5. Caminho de escrita
+
+**Hoje (36 dias):** escritas ≈ 16 % do tempo de base de dados da aplicação, contando as RPC que
+escrevem. As mais caras: `INSERT turismo_posts` 84 ms, `INSERT posts` 43–80 ms (8 gatilhos),
+`UPDATE profiles` 21–35 ms. Projecção a 1 M activos/dia: ~82 escritas/s e 0,58 núcleos na ponta.
+
+**Fazer quando:** escritas > ~20/s na ponta, ou um tipo de escrita > 5 % do tempo da base.
+
+**O quê:**
+- o custo está nos **gatilhos** (cada tabela tem o de segurança de texto; `posts` tem 8) —
+  `EXPLAIN ANALYZE` do INSERT antes de mexer;
+- `increment_turismo_views` **NÃO precisa de fila** (medido 2026-10-09): a média de 36 ms é a
+  ligação fria — 1.ª chamada 166 ms, depois 0,8–2,5 ms; a vista do próprio autor 0,4 ms. Só se
+  houver > ~50 chamadas/s passa para a fila, no molde do pipeline de engagement dos Shorts (0,053
+  chamadas por Short em vez de 1). Ajuste barato quando calhar: ~93 % das suas reescritas da
+  story não mudam o contador (2 505 reescritas para 173 vistas novas) — escrever só
+  `where views_count is distinct from <recontagem>`;
+- `rec_record_events`: o grosso já saiu (decaimento preguiçoso, migração 20261009230000:
+  18,5 → 8–9 ms a quente). Sobra calcular `v_new_entity` só quando o peso ≠ 0, e o limitador.
+
+## 6. Índices
+
+**Hoje:** tabelas de 4 a 120 linhas; as leituras sequenciais estão CERTAS a este tamanho — não
+acrescentar índices. O contrário pesa: `saved_items` tem 19 índices para 21 linhas e `profiles`
+12 para 28, e cada um custa em cada escrita.
+
+**Fazer quando:** uma tabela passar ~10 000 linhas, ou uma consulta quente ficar > 20 ms a quente.
+Repetir então a auditoria de leituras sequenciais e retirar os índices redundantes.
+
+## 7. Estruturas Redis do visitante (`FEED_FOLLOWING_LIST`)
+
+**Hoje:** desligado. O Upstash por REST mediu 400–700 ms a partir do Worker (base anterior).
+
+**Fazer quando:** o pool partilhado de posts (400) começar a envelhecer conteúdo de contas
+seguidas antes de ser visto — e só depois de medir a latência da base Global em eu-west-1.
+
+## 8. Ligações frias e reinícios do PostgREST
+
+**Hoje:** a pouco tráfego, cada rajada de pedidos abre ligações novas (visto ao vivo: 4 ligações
+do PostgREST com 85 s, cada uma usada uma única vez) e cada chamada paga a compilação do plpgsql e
+o planeamento: `rec_recommend` +21–26 ms, `rec_record_events` 95–172 ms a frio contra 8–9 a
+quente, `increment_turismo_views` 166 ms contra < 1. **As médias de `pg_stat_statements` destas
+funções são sobretudo este custo, não trabalho.** O PostgREST também recarrega o esquema ~53
+vezes/dia (reinícios, não migrações).
+
+**Porque espera:** com tráfego as ligações ficam quentes e o custo some-se. Se os reinícios
+continuarem com carga, é caso para o suporte do Supabase ou uma instância maior.
+
+## 9. Testar a escala
+
+- Nunca semear um milhão de perfis em produção (entram na pesquisa, nas sugestões, recebem
+  carteiras e emails). Medido: 299 utilizadores/s, 1,5–3 GB. Usar um branch ou projecto
+  descartável com `scripts/load/seed-profiles.mjs`.
+- O hub de chat nunca foi testado com carga: precisa de staging pago.
+- O novo limite de telemetria dos Shorts (namespace 7303, 40/60 s) está por provar: confirmar no
+  primeiro minuto real com > 12 pedidos e 0 rejeitados.
+
+## Não esperar pela carga (pendentes de segurança/correcção)
+
+- **Realtime:** não está a replicar e oscila; retirá-lo a favor do hub de chat depois de o hub ser
+  verificado ponta a ponta (`CHAT_HUB` está em `dual`).
+- **Pools partilhados:** retirar o `EXECUTE` a `authenticated` em `feed_pool_posts`,
+  `feed_pool_stories`, `feed_pool_shorts_viral` e `feed_ranker_settings` quando o agregador os
+  ler só no servidor (hoje lê-os com o token do visitante). O pool de stories aceita
+  `expires_at` nulo, o RLS não.
+- **`moderation_note`:** a nota da equipa num post aprovado chega ao browser de todos os membros
+  (`get_cached_feed_page` e a leitura directa). Retirá-la da projecção partilhada.

@@ -202,6 +202,108 @@ describe('live counters', () => {
   });
 });
 
+describe('the block check (feed_page_overlay) covers the whole payload and fails closed', () => {
+  const JOURNEY_AUTHOR = uuid(6001);
+  const sharedPage = () => ({
+    posts: [], journeys: [{ id: uuid(650), user_id: JOURNEY_AUTHOR, created_at: hoursAgo(3) }],
+    turismo: [{ id: uuid(600), created_at: hoursAgo(2), user_id: uuid(2101) }], events: [], help: [],
+  });
+  const lists = { stamped: [], reposted: [], saved: [] };
+  const run = (overlay: (body: any) => unknown, extra: Partial<Record<string, (body: any) => unknown>> = {}) => {
+    const sent: string[][] = [];
+    const { calls, fetchMock } = fakeSupabase({
+      get_cached_feed_page: sharedPage,
+      feed_page_overlay: (body) => { sent.push(body.p_author_ids); return overlay(body); },
+      ...extra,
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return { sent, calls };
+  };
+  const assemble = () => assembleHomePage({ env: makeEnv(), token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(42) });
+
+  it('sends EVERY account behind the content — posts, inline stories, journeys, the stories strip, the Shorts row', async () => {
+    const { sent } = run(() => ({ ...lists, blocked: [], counts: [] }));
+    const payload = await assemble();
+    expect(sent).toHaveLength(1);
+    const asked = new Set(sent[0]);
+    const carried = [
+      ...payload.page.posts.map((card) => card.author_id),
+      ...payload.page.turismo.map((row) => row.user_id),
+      ...payload.page.journeys.map((row) => row.user_id),
+      ...payload.stories.map((story) => story.user_id),
+      ...payload.shorts.rows.map((short) => short.author_user_id),
+    ].filter((id): id is string => typeof id === 'string');
+    expect(carried).toContain(JOURNEY_AUTHOR);
+    expect(carried).toContain(uuid(2101));
+    expect(carried).toContain(uuid(4001));
+    expect(carried.filter((id) => !asked.has(id))).toEqual([]);
+  });
+
+  it('a block that only the live answer knows removes that author’s Short and story, and reaches the client for its posts and journeys', async () => {
+    // Like rec_blocked_among: only ever answers about the ids it was asked.
+    const blockedNow = new Set([uuid(4002), uuid(2002), JOURNEY_AUTHOR]);
+    run((body) => ({ ...lists, blocked: body.p_author_ids.filter((id: string) => blockedNow.has(id)), counts: [] }));
+    const payload = await assemble();
+    expect(payload.shorts.rows.map((r) => r.id)).not.toContain(uuid(702));
+    expect(payload.stories.map((s) => s.id)).not.toContain(uuid(502));
+    expect(payload.overlay.blocked).toEqual(expect.arrayContaining([uuid(4002), uuid(2002), JOURNEY_AUTHOR]));
+  });
+
+  const FAILURES: Array<[string, (body: any) => unknown]> = [
+    ['a 500', () => new Response('boom', { status: 500 })],
+    ['a 503 (PostgREST restarting)', () => new Response('{"message":"unavailable"}', { status: 503 })],
+    ['HTML with a 200 (callUserRpc reads it as {})', () => new Response('<html>oops</html>', { status: 200 })],
+    ['an empty object', () => ({})],
+    ['a list', () => []],
+    ['blocked: null', () => ({ ...lists, blocked: null })],
+    ['blocked missing', () => ({ ...lists })],
+    ['blocked not strings', () => ({ ...lists, blocked: [1, 2] })],
+    ['saved missing', () => ({ stamped: [], reposted: [], blocked: [] })],
+  ];
+  for (const [label, answer] of FAILURES) {
+    it(`${label}: refused (LeafUnavailable 'failed'), never served with an empty block list`, async () => {
+      run(answer);
+      await expect(assemble()).rejects.toMatchObject({ name: 'LeafUnavailable', reason: 'failed', leaf: 'overlay' });
+    });
+  }
+
+  it('a network failure or timeout is refused the same way', async () => {
+    const { fetchMock } = fakeSupabase({ get_cached_feed_page: sharedPage });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/rpc/feed_page_overlay')) throw new TypeError('network');
+      return fetchMock(input, init);
+    }));
+    await expect(assemble()).rejects.toMatchObject({ reason: 'failed', leaf: 'overlay' });
+  });
+
+  it('through the route: the failure is a 503 the client falls back on; both overlay functions missing is AGGREGATOR_OFF', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const deps = {
+      getBearerToken: () => 'jwt', getUserId: async () => USER,
+      json: (data: unknown, status = 200, extra: Record<string, string> = {}) => Response.json(data, { status, headers: extra }),
+      now: () => NOW,
+    };
+    const request = new Request('https://immitrip.com/api/home/page', { headers: { Authorization: 'Bearer jwt' } });
+    run(() => new Response('boom', { status: 500 }));
+    expect((await handleHomePage(request, makeEnv(), deps)).status).toBe(503);
+
+    const { fetchMock } = fakeSupabase({ feed_viewer_overlay: () => Response.json({ code: 'PGRST202' }, { status: 404 }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const missing = await handleHomePage(request, makeEnv(), deps);
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toMatchObject({ code: 'AGGREGATOR_OFF' });
+  });
+
+  it('more authors than the functions read is refused, never checked in part', async () => {
+    const many = Array.from({ length: 501 }, (_, i) => ({ id: uuid(90_000 + i), user_id: uuid(80_000 + i), created_at: hoursAgo(3) }));
+    const { sent } = run(() => ({ ...lists, blocked: [], counts: [] }), {
+      get_cached_feed_page: () => ({ ...sharedPage(), journeys: many }),
+    });
+    await expect(assemble()).rejects.toMatchObject({ reason: 'failed', leaf: 'overlay' });
+    expect(sent).toEqual([]); // refused before asking
+  });
+});
+
 describe('assembleHomePage', () => {
   it('builds a first page: ranked posts, hydrated, with the viewer overlay, stories and Shorts — one overlay call to the database', async () => {
     const { calls, fetchMock } = fakeSupabase();

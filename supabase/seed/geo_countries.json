@@ -1,0 +1,1222 @@
+[
+ {
+  "code": "AF",
+  "continent": "asia",
+  "name_pt": "Afeganistão"
+ },
+ {
+  "code": "ZA",
+  "continent": "africa",
+  "name_pt": "África do Sul"
+ },
+ {
+  "code": "AL",
+  "continent": "europe",
+  "name_pt": "Albânia"
+ },
+ {
+  "code": "DE",
+  "continent": "europe",
+  "name_pt": "Alemanha"
+ },
+ {
+  "code": "AD",
+  "continent": "europe",
+  "name_pt": "Andorra"
+ },
+ {
+  "code": "AO",
+  "continent": "africa",
+  "name_pt": "Angola"
+ },
+ {
+  "code": "AI",
+  "continent": "america",
+  "name_pt": "Anguila"
+ },
+ {
+  "code": "AG",
+  "continent": "america",
+  "name_pt": "Antígua e Barbuda"
+ },
+ {
+  "code": "SA",
+  "continent": "asia",
+  "name_pt": "Arábia Saudita"
+ },
+ {
+  "code": "DZ",
+  "continent": "africa",
+  "name_pt": "Argélia"
+ },
+ {
+  "code": "AR",
+  "continent": "america",
+  "name_pt": "Argentina"
+ },
+ {
+  "code": "AM",
+  "continent": "asia",
+  "name_pt": "Arménia"
+ },
+ {
+  "code": "AW",
+  "continent": "america",
+  "name_pt": "Aruba"
+ },
+ {
+  "code": "AU",
+  "continent": "oceania",
+  "name_pt": "Austrália"
+ },
+ {
+  "code": "AT",
+  "continent": "europe",
+  "name_pt": "Áustria"
+ },
+ {
+  "code": "AZ",
+  "continent": "asia",
+  "name_pt": "Azerbaijão"
+ },
+ {
+  "code": "BS",
+  "continent": "america",
+  "name_pt": "Bahamas"
+ },
+ {
+  "code": "BH",
+  "continent": "asia",
+  "name_pt": "Bahrein"
+ },
+ {
+  "code": "BD",
+  "continent": "asia",
+  "name_pt": "Bangladesh"
+ },
+ {
+  "code": "BB",
+  "continent": "america",
+  "name_pt": "Barbados"
+ },
+ {
+  "code": "BE",
+  "continent": "europe",
+  "name_pt": "Bélgica"
+ },
+ {
+  "code": "BZ",
+  "continent": "america",
+  "name_pt": "Belize"
+ },
+ {
+  "code": "BJ",
+  "continent": "africa",
+  "name_pt": "Benim"
+ },
+ {
+  "code": "BM",
+  "continent": "america",
+  "name_pt": "Bermudas"
+ },
+ {
+  "code": "BY",
+  "continent": "europe",
+  "name_pt": "Bielorrússia"
+ },
+ {
+  "code": "BO",
+  "continent": "america",
+  "name_pt": "Bolívia"
+ },
+ {
+  "code": "BA",
+  "continent": "europe",
+  "name_pt": "Bósnia e Herzegovina"
+ },
+ {
+  "code": "BW",
+  "continent": "africa",
+  "name_pt": "Botsuana"
+ },
+ {
+  "code": "BR",
+  "continent": "america",
+  "name_pt": "Brasil"
+ },
+ {
+  "code": "BN",
+  "continent": "asia",
+  "name_pt": "Brunei"
+ },
+ {
+  "code": "BG",
+  "continent": "europe",
+  "name_pt": "Bulgária"
+ },
+ {
+  "code": "BF",
+  "continent": "africa",
+  "name_pt": "Burkina Faso"
+ },
+ {
+  "code": "BI",
+  "continent": "africa",
+  "name_pt": "Burundi"
+ },
+ {
+  "code": "BT",
+  "continent": "asia",
+  "name_pt": "Butão"
+ },
+ {
+  "code": "CV",
+  "continent": "africa",
+  "name_pt": "Cabo Verde"
+ },
+ {
+  "code": "CM",
+  "continent": "africa",
+  "name_pt": "Camarões"
+ },
+ {
+  "code": "KH",
+  "continent": "asia",
+  "name_pt": "Camboja"
+ },
+ {
+  "code": "CA",
+  "continent": "america",
+  "name_pt": "Canadá"
+ },
+ {
+  "code": "KZ",
+  "continent": "asia",
+  "name_pt": "Cazaquistão"
+ },
+ {
+  "code": "TD",
+  "continent": "africa",
+  "name_pt": "Chade"
+ },
+ {
+  "code": "CL",
+  "continent": "america",
+  "name_pt": "Chile"
+ },
+ {
+  "code": "CN",
+  "continent": "asia",
+  "name_pt": "China"
+ },
+ {
+  "code": "CY",
+  "continent": "europe",
+  "name_pt": "Chipre"
+ },
+ {
+  "code": "VA",
+  "continent": "europe",
+  "name_pt": "Cidade do Vaticano"
+ },
+ {
+  "code": "CO",
+  "continent": "america",
+  "name_pt": "Colômbia"
+ },
+ {
+  "code": "KM",
+  "continent": "africa",
+  "name_pt": "Comores"
+ },
+ {
+  "code": "KP",
+  "continent": "asia",
+  "name_pt": "Coreia do Norte"
+ },
+ {
+  "code": "KR",
+  "continent": "asia",
+  "name_pt": "Coreia do Sul"
+ },
+ {
+  "code": "CI",
+  "continent": "africa",
+  "name_pt": "Costa do Marfim"
+ },
+ {
+  "code": "CR",
+  "continent": "america",
+  "name_pt": "Costa Rica"
+ },
+ {
+  "code": "HR",
+  "continent": "europe",
+  "name_pt": "Croácia"
+ },
+ {
+  "code": "CU",
+  "continent": "america",
+  "name_pt": "Cuba"
+ },
+ {
+  "code": "CW",
+  "continent": "america",
+  "name_pt": "Curaçao"
+ },
+ {
+  "code": "DK",
+  "continent": "europe",
+  "name_pt": "Dinamarca"
+ },
+ {
+  "code": "DM",
+  "continent": "america",
+  "name_pt": "Domínica"
+ },
+ {
+  "code": "EG",
+  "continent": "africa",
+  "name_pt": "Egito"
+ },
+ {
+  "code": "SV",
+  "continent": "america",
+  "name_pt": "El Salvador"
+ },
+ {
+  "code": "AE",
+  "continent": "asia",
+  "name_pt": "Emirados Árabes Unidos"
+ },
+ {
+  "code": "EC",
+  "continent": "america",
+  "name_pt": "Equador"
+ },
+ {
+  "code": "ER",
+  "continent": "africa",
+  "name_pt": "Eritreia"
+ },
+ {
+  "code": "SK",
+  "continent": "europe",
+  "name_pt": "Eslováquia"
+ },
+ {
+  "code": "SI",
+  "continent": "europe",
+  "name_pt": "Eslovénia"
+ },
+ {
+  "code": "ES",
+  "continent": "europe",
+  "name_pt": "Espanha"
+ },
+ {
+  "code": "SZ",
+  "continent": "africa",
+  "name_pt": "Essuatíni"
+ },
+ {
+  "code": "US",
+  "continent": "america",
+  "name_pt": "Estados Unidos"
+ },
+ {
+  "code": "EE",
+  "continent": "europe",
+  "name_pt": "Estónia"
+ },
+ {
+  "code": "ET",
+  "continent": "africa",
+  "name_pt": "Etiópia"
+ },
+ {
+  "code": "FJ",
+  "continent": "oceania",
+  "name_pt": "Fiji"
+ },
+ {
+  "code": "PH",
+  "continent": "asia",
+  "name_pt": "Filipinas"
+ },
+ {
+  "code": "FI",
+  "continent": "europe",
+  "name_pt": "Finlândia"
+ },
+ {
+  "code": "FR",
+  "continent": "europe",
+  "name_pt": "França"
+ },
+ {
+  "code": "GA",
+  "continent": "africa",
+  "name_pt": "Gabão"
+ },
+ {
+  "code": "GM",
+  "continent": "africa",
+  "name_pt": "Gâmbia"
+ },
+ {
+  "code": "GH",
+  "continent": "africa",
+  "name_pt": "Gana"
+ },
+ {
+  "code": "GE",
+  "continent": "asia",
+  "name_pt": "Geórgia"
+ },
+ {
+  "code": "GI",
+  "continent": "europe",
+  "name_pt": "Gibraltar"
+ },
+ {
+  "code": "GD",
+  "continent": "america",
+  "name_pt": "Granada"
+ },
+ {
+  "code": "GR",
+  "continent": "europe",
+  "name_pt": "Grécia"
+ },
+ {
+  "code": "GL",
+  "continent": "america",
+  "name_pt": "Gronelândia"
+ },
+ {
+  "code": "GP",
+  "continent": "america",
+  "name_pt": "Guadalupe"
+ },
+ {
+  "code": "GU",
+  "continent": "oceania",
+  "name_pt": "Guam"
+ },
+ {
+  "code": "GT",
+  "continent": "america",
+  "name_pt": "Guatemala"
+ },
+ {
+  "code": "GG",
+  "continent": "europe",
+  "name_pt": "Guernsey"
+ },
+ {
+  "code": "GY",
+  "continent": "america",
+  "name_pt": "Guiana"
+ },
+ {
+  "code": "GF",
+  "continent": "america",
+  "name_pt": "Guiana Francesa"
+ },
+ {
+  "code": "GN",
+  "continent": "africa",
+  "name_pt": "Guiné"
+ },
+ {
+  "code": "GQ",
+  "continent": "africa",
+  "name_pt": "Guiné Equatorial"
+ },
+ {
+  "code": "GW",
+  "continent": "africa",
+  "name_pt": "Guiné-Bissau"
+ },
+ {
+  "code": "HT",
+  "continent": "america",
+  "name_pt": "Haiti"
+ },
+ {
+  "code": "HN",
+  "continent": "america",
+  "name_pt": "Honduras"
+ },
+ {
+  "code": "HK",
+  "continent": "asia",
+  "name_pt": "Hong Kong"
+ },
+ {
+  "code": "HU",
+  "continent": "europe",
+  "name_pt": "Hungria"
+ },
+ {
+  "code": "YE",
+  "continent": "asia",
+  "name_pt": "Iémen"
+ },
+ {
+  "code": "IM",
+  "continent": "europe",
+  "name_pt": "Ilha de Man"
+ },
+ {
+  "code": "CX",
+  "continent": "oceania",
+  "name_pt": "Ilha do Natal"
+ },
+ {
+  "code": "NF",
+  "continent": "oceania",
+  "name_pt": "Ilha Norfolk"
+ },
+ {
+  "code": "AX",
+  "continent": "europe",
+  "name_pt": "Ilhas Åland"
+ },
+ {
+  "code": "KY",
+  "continent": "america",
+  "name_pt": "Ilhas Caimão"
+ },
+ {
+  "code": "CK",
+  "continent": "oceania",
+  "name_pt": "Ilhas Cook"
+ },
+ {
+  "code": "CC",
+  "continent": "asia",
+  "name_pt": "Ilhas dos Cocos (Keeling)"
+ },
+ {
+  "code": "FK",
+  "continent": "america",
+  "name_pt": "Ilhas Falkland"
+ },
+ {
+  "code": "FO",
+  "continent": "europe",
+  "name_pt": "Ilhas Faroé"
+ },
+ {
+  "code": "MP",
+  "continent": "oceania",
+  "name_pt": "Ilhas Marianas do Norte"
+ },
+ {
+  "code": "MH",
+  "continent": "oceania",
+  "name_pt": "Ilhas Marshall"
+ },
+ {
+  "code": "PN",
+  "continent": "oceania",
+  "name_pt": "Ilhas Pitcairn"
+ },
+ {
+  "code": "SB",
+  "continent": "oceania",
+  "name_pt": "Ilhas Salomão"
+ },
+ {
+  "code": "TC",
+  "continent": "america",
+  "name_pt": "Ilhas Turcas e Caicos"
+ },
+ {
+  "code": "VG",
+  "continent": "america",
+  "name_pt": "Ilhas Virgens Britânicas"
+ },
+ {
+  "code": "VI",
+  "continent": "america",
+  "name_pt": "Ilhas Virgens dos EUA"
+ },
+ {
+  "code": "IN",
+  "continent": "asia",
+  "name_pt": "Índia"
+ },
+ {
+  "code": "ID",
+  "continent": "asia",
+  "name_pt": "Indonésia"
+ },
+ {
+  "code": "IR",
+  "continent": "asia",
+  "name_pt": "Irão"
+ },
+ {
+  "code": "IQ",
+  "continent": "asia",
+  "name_pt": "Iraque"
+ },
+ {
+  "code": "IE",
+  "continent": "europe",
+  "name_pt": "Irlanda"
+ },
+ {
+  "code": "IS",
+  "continent": "europe",
+  "name_pt": "Islândia"
+ },
+ {
+  "code": "IL",
+  "continent": "asia",
+  "name_pt": "Israel"
+ },
+ {
+  "code": "IT",
+  "continent": "europe",
+  "name_pt": "Itália"
+ },
+ {
+  "code": "JM",
+  "continent": "america",
+  "name_pt": "Jamaica"
+ },
+ {
+  "code": "JP",
+  "continent": "asia",
+  "name_pt": "Japão"
+ },
+ {
+  "code": "JE",
+  "continent": "europe",
+  "name_pt": "Jersey"
+ },
+ {
+  "code": "DJ",
+  "continent": "africa",
+  "name_pt": "Jibuti"
+ },
+ {
+  "code": "JO",
+  "continent": "asia",
+  "name_pt": "Jordânia"
+ },
+ {
+  "code": "XK",
+  "continent": "europe",
+  "name_pt": "Kosovo"
+ },
+ {
+  "code": "KW",
+  "continent": "asia",
+  "name_pt": "Kuwait"
+ },
+ {
+  "code": "LA",
+  "continent": "asia",
+  "name_pt": "Laos"
+ },
+ {
+  "code": "LS",
+  "continent": "africa",
+  "name_pt": "Lesoto"
+ },
+ {
+  "code": "LV",
+  "continent": "europe",
+  "name_pt": "Letónia"
+ },
+ {
+  "code": "LB",
+  "continent": "asia",
+  "name_pt": "Líbano"
+ },
+ {
+  "code": "LR",
+  "continent": "africa",
+  "name_pt": "Libéria"
+ },
+ {
+  "code": "LY",
+  "continent": "africa",
+  "name_pt": "Líbia"
+ },
+ {
+  "code": "LI",
+  "continent": "europe",
+  "name_pt": "Liechtenstein"
+ },
+ {
+  "code": "LT",
+  "continent": "europe",
+  "name_pt": "Lituânia"
+ },
+ {
+  "code": "LU",
+  "continent": "europe",
+  "name_pt": "Luxemburgo"
+ },
+ {
+  "code": "MO",
+  "continent": "asia",
+  "name_pt": "Macau"
+ },
+ {
+  "code": "MK",
+  "continent": "europe",
+  "name_pt": "Macedónia do Norte"
+ },
+ {
+  "code": "MG",
+  "continent": "africa",
+  "name_pt": "Madagáscar"
+ },
+ {
+  "code": "MY",
+  "continent": "asia",
+  "name_pt": "Malásia"
+ },
+ {
+  "code": "MW",
+  "continent": "africa",
+  "name_pt": "Maláui"
+ },
+ {
+  "code": "MV",
+  "continent": "asia",
+  "name_pt": "Maldivas"
+ },
+ {
+  "code": "ML",
+  "continent": "africa",
+  "name_pt": "Mali"
+ },
+ {
+  "code": "MT",
+  "continent": "europe",
+  "name_pt": "Malta"
+ },
+ {
+  "code": "MA",
+  "continent": "africa",
+  "name_pt": "Marrocos"
+ },
+ {
+  "code": "MQ",
+  "continent": "america",
+  "name_pt": "Martinica"
+ },
+ {
+  "code": "MU",
+  "continent": "africa",
+  "name_pt": "Maurícia"
+ },
+ {
+  "code": "MR",
+  "continent": "africa",
+  "name_pt": "Mauritânia"
+ },
+ {
+  "code": "YT",
+  "continent": "africa",
+  "name_pt": "Mayotte"
+ },
+ {
+  "code": "MX",
+  "continent": "america",
+  "name_pt": "México"
+ },
+ {
+  "code": "MM",
+  "continent": "asia",
+  "name_pt": "Mianmar (Birmânia)"
+ },
+ {
+  "code": "FM",
+  "continent": "oceania",
+  "name_pt": "Micronésia"
+ },
+ {
+  "code": "MZ",
+  "continent": "africa",
+  "name_pt": "Moçambique"
+ },
+ {
+  "code": "MD",
+  "continent": "europe",
+  "name_pt": "Moldávia"
+ },
+ {
+  "code": "MC",
+  "continent": "europe",
+  "name_pt": "Mónaco"
+ },
+ {
+  "code": "MN",
+  "continent": "asia",
+  "name_pt": "Mongólia"
+ },
+ {
+  "code": "ME",
+  "continent": "europe",
+  "name_pt": "Montenegro"
+ },
+ {
+  "code": "MS",
+  "continent": "america",
+  "name_pt": "Montserrat"
+ },
+ {
+  "code": "NA",
+  "continent": "africa",
+  "name_pt": "Namíbia"
+ },
+ {
+  "code": "NR",
+  "continent": "oceania",
+  "name_pt": "Nauru"
+ },
+ {
+  "code": "NP",
+  "continent": "asia",
+  "name_pt": "Nepal"
+ },
+ {
+  "code": "NI",
+  "continent": "america",
+  "name_pt": "Nicarágua"
+ },
+ {
+  "code": "NE",
+  "continent": "africa",
+  "name_pt": "Níger"
+ },
+ {
+  "code": "NG",
+  "continent": "africa",
+  "name_pt": "Nigéria"
+ },
+ {
+  "code": "NU",
+  "continent": "oceania",
+  "name_pt": "Niue"
+ },
+ {
+  "code": "NO",
+  "continent": "europe",
+  "name_pt": "Noruega"
+ },
+ {
+  "code": "NC",
+  "continent": "oceania",
+  "name_pt": "Nova Caledónia"
+ },
+ {
+  "code": "NZ",
+  "continent": "oceania",
+  "name_pt": "Nova Zelândia"
+ },
+ {
+  "code": "OM",
+  "continent": "asia",
+  "name_pt": "Omã"
+ },
+ {
+  "code": "NL",
+  "continent": "europe",
+  "name_pt": "Países Baixos (Holanda)"
+ },
+ {
+  "code": "BQ",
+  "continent": "america",
+  "name_pt": "Países Baixos Caribenhos"
+ },
+ {
+  "code": "PW",
+  "continent": "oceania",
+  "name_pt": "Palau"
+ },
+ {
+  "code": "PA",
+  "continent": "america",
+  "name_pt": "Panamá"
+ },
+ {
+  "code": "PG",
+  "continent": "oceania",
+  "name_pt": "Papua-Nova Guiné"
+ },
+ {
+  "code": "PK",
+  "continent": "asia",
+  "name_pt": "Paquistão"
+ },
+ {
+  "code": "PY",
+  "continent": "america",
+  "name_pt": "Paraguai"
+ },
+ {
+  "code": "PE",
+  "continent": "america",
+  "name_pt": "Peru"
+ },
+ {
+  "code": "PF",
+  "continent": "oceania",
+  "name_pt": "Polinésia Francesa"
+ },
+ {
+  "code": "PL",
+  "continent": "europe",
+  "name_pt": "Polónia"
+ },
+ {
+  "code": "PR",
+  "continent": "america",
+  "name_pt": "Porto Rico"
+ },
+ {
+  "code": "PT",
+  "continent": "europe",
+  "name_pt": "Portugal"
+ },
+ {
+  "code": "QA",
+  "continent": "asia",
+  "name_pt": "Qatar"
+ },
+ {
+  "code": "KE",
+  "continent": "africa",
+  "name_pt": "Quénia"
+ },
+ {
+  "code": "KG",
+  "continent": "asia",
+  "name_pt": "Quirguistão"
+ },
+ {
+  "code": "KI",
+  "continent": "oceania",
+  "name_pt": "Quiribáti"
+ },
+ {
+  "code": "GB",
+  "continent": "europe",
+  "name_pt": "Reino Unido"
+ },
+ {
+  "code": "CF",
+  "continent": "africa",
+  "name_pt": "República Centro-Africana"
+ },
+ {
+  "code": "CZ",
+  "continent": "europe",
+  "name_pt": "República Checa"
+ },
+ {
+  "code": "CD",
+  "continent": "africa",
+  "name_pt": "República Democrática do Congo"
+ },
+ {
+  "code": "CG",
+  "continent": "africa",
+  "name_pt": "República do Congo"
+ },
+ {
+  "code": "DO",
+  "continent": "america",
+  "name_pt": "República Dominicana"
+ },
+ {
+  "code": "RE",
+  "continent": "africa",
+  "name_pt": "Reunião"
+ },
+ {
+  "code": "RO",
+  "continent": "europe",
+  "name_pt": "Roménia"
+ },
+ {
+  "code": "RW",
+  "continent": "africa",
+  "name_pt": "Ruanda"
+ },
+ {
+  "code": "RU",
+  "continent": "europe",
+  "name_pt": "Rússia"
+ },
+ {
+  "code": "WS",
+  "continent": "oceania",
+  "name_pt": "Samoa"
+ },
+ {
+  "code": "AS",
+  "continent": "oceania",
+  "name_pt": "Samoa Americana"
+ },
+ {
+  "code": "SH",
+  "continent": "africa",
+  "name_pt": "Santa Helena"
+ },
+ {
+  "code": "LC",
+  "continent": "america",
+  "name_pt": "Santa Lúcia"
+ },
+ {
+  "code": "BL",
+  "continent": "america",
+  "name_pt": "São Bartolomeu"
+ },
+ {
+  "code": "KN",
+  "continent": "america",
+  "name_pt": "São Cristóvão e Neves"
+ },
+ {
+  "code": "SM",
+  "continent": "europe",
+  "name_pt": "São Marinho"
+ },
+ {
+  "code": "MF",
+  "continent": "america",
+  "name_pt": "São Martinho (Saint-Martin)"
+ },
+ {
+  "code": "SX",
+  "continent": "america",
+  "name_pt": "São Martinho (Sint Maarten)"
+ },
+ {
+  "code": "PM",
+  "continent": "america",
+  "name_pt": "São Pedro e Miquelão"
+ },
+ {
+  "code": "ST",
+  "continent": "africa",
+  "name_pt": "São Tomé e Príncipe"
+ },
+ {
+  "code": "VC",
+  "continent": "america",
+  "name_pt": "São Vicente e Granadinas"
+ },
+ {
+  "code": "EH",
+  "continent": "africa",
+  "name_pt": "Sara Ocidental"
+ },
+ {
+  "code": "SC",
+  "continent": "africa",
+  "name_pt": "Seicheles"
+ },
+ {
+  "code": "SN",
+  "continent": "africa",
+  "name_pt": "Senegal"
+ },
+ {
+  "code": "SL",
+  "continent": "africa",
+  "name_pt": "Serra Leoa"
+ },
+ {
+  "code": "RS",
+  "continent": "europe",
+  "name_pt": "Sérvia"
+ },
+ {
+  "code": "SG",
+  "continent": "asia",
+  "name_pt": "Singapura"
+ },
+ {
+  "code": "SY",
+  "continent": "asia",
+  "name_pt": "Síria"
+ },
+ {
+  "code": "SO",
+  "continent": "africa",
+  "name_pt": "Somália"
+ },
+ {
+  "code": "LK",
+  "continent": "asia",
+  "name_pt": "Sri Lanka"
+ },
+ {
+  "code": "SD",
+  "continent": "africa",
+  "name_pt": "Sudão"
+ },
+ {
+  "code": "SS",
+  "continent": "africa",
+  "name_pt": "Sudão do Sul"
+ },
+ {
+  "code": "SE",
+  "continent": "europe",
+  "name_pt": "Suécia"
+ },
+ {
+  "code": "CH",
+  "continent": "europe",
+  "name_pt": "Suíça"
+ },
+ {
+  "code": "SR",
+  "continent": "america",
+  "name_pt": "Suriname"
+ },
+ {
+  "code": "SJ",
+  "continent": "europe",
+  "name_pt": "Svalbard e Jan Mayen"
+ },
+ {
+  "code": "TH",
+  "continent": "asia",
+  "name_pt": "Tailândia"
+ },
+ {
+  "code": "TW",
+  "continent": "asia",
+  "name_pt": "Taiwan"
+ },
+ {
+  "code": "TJ",
+  "continent": "asia",
+  "name_pt": "Tajiquistão"
+ },
+ {
+  "code": "TZ",
+  "continent": "africa",
+  "name_pt": "Tanzânia"
+ },
+ {
+  "code": "IO",
+  "continent": "asia",
+  "name_pt": "Território Britânico do Oceano Índico"
+ },
+ {
+  "code": "PS",
+  "continent": "asia",
+  "name_pt": "Territórios palestinianos"
+ },
+ {
+  "code": "TL",
+  "continent": "oceania",
+  "name_pt": "Timor-Leste"
+ },
+ {
+  "code": "TG",
+  "continent": "africa",
+  "name_pt": "Togo"
+ },
+ {
+  "code": "TK",
+  "continent": "oceania",
+  "name_pt": "Tokelau"
+ },
+ {
+  "code": "TO",
+  "continent": "oceania",
+  "name_pt": "Tonga"
+ },
+ {
+  "code": "TT",
+  "continent": "america",
+  "name_pt": "Trindade e Tobago"
+ },
+ {
+  "code": "TN",
+  "continent": "africa",
+  "name_pt": "Tunísia"
+ },
+ {
+  "code": "TM",
+  "continent": "asia",
+  "name_pt": "Turquemenistão"
+ },
+ {
+  "code": "TR",
+  "continent": "asia",
+  "name_pt": "Turquia"
+ },
+ {
+  "code": "TV",
+  "continent": "oceania",
+  "name_pt": "Tuvalu"
+ },
+ {
+  "code": "UA",
+  "continent": "europe",
+  "name_pt": "Ucrânia"
+ },
+ {
+  "code": "UG",
+  "continent": "africa",
+  "name_pt": "Uganda"
+ },
+ {
+  "code": "UY",
+  "continent": "america",
+  "name_pt": "Uruguai"
+ },
+ {
+  "code": "UZ",
+  "continent": "asia",
+  "name_pt": "Usbequistão"
+ },
+ {
+  "code": "VU",
+  "continent": "oceania",
+  "name_pt": "Vanuatu"
+ },
+ {
+  "code": "VE",
+  "continent": "america",
+  "name_pt": "Venezuela"
+ },
+ {
+  "code": "VN",
+  "continent": "asia",
+  "name_pt": "Vietname"
+ },
+ {
+  "code": "WF",
+  "continent": "oceania",
+  "name_pt": "Wallis e Futuna"
+ },
+ {
+  "code": "ZM",
+  "continent": "africa",
+  "name_pt": "Zâmbia"
+ },
+ {
+  "code": "ZW",
+  "continent": "africa",
+  "name_pt": "Zimbábue"
+ }
+]

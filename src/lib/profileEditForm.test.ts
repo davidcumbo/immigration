@@ -104,8 +104,61 @@ describe('orphanedProfileMedia', () => {
   });
 });
 
+describe('geography: codes and city ids', () => {
+  const row = {
+    country: 'Portugal', country_code: 'PT', current_city: 'Lisboa', current_city_id: 2267057,
+    origin_country: 'Angola', origin_country_code: 'AO', origin_city: 'Luanda', origin_city_id: 2240449,
+  };
+
+  it('seeds codes as text and ids as text, so every control stays controlled', () => {
+    const form = profileEditFormFromRow(row);
+    expect(form.country_code).toBe('PT');
+    expect(form.current_city_id).toBe('2267057');
+    expect(form.origin_city_id).toBe('2240449');
+    expect(profileEditFormFromRow({ current_city_id: null, origin_city_id: 'x' })).toMatchObject({ current_city_id: '', origin_city_id: '' });
+  });
+
+  it('sends a chosen city as a NUMBER and a cleared one as NULL', () => {
+    const loaded = profileEditFormFromRow(row);
+    expect(profileEditChanges(loaded, { ...loaded, current_city_id: '2735943', current_city: 'Porto' }))
+      .toEqual({ current_city_id: 2735943, current_city: 'Porto' });
+    expect(profileEditChanges(loaded, { ...loaded, current_city_id: '', current_city: 'Aldeia do Meio' }))
+      .toEqual({ current_city_id: null, current_city: 'Aldeia do Meio' });
+  });
+
+  it('sends a cleared country as NULL — the CHECK refuses an empty code', () => {
+    const loaded = profileEditFormFromRow(row);
+    expect(profileEditChanges(loaded, { ...loaded, country_code: '', current_city_id: '', current_city: '' }))
+      .toEqual({ country_code: null, current_city_id: null, current_city: '' });
+  });
+
+  it('never sends the names or the continent the database derives from the code', () => {
+    // A new country is the code alone: profiles_geo_sync writes the name and the continent.
+    const loaded = profileEditFormFromRow(row);
+    const patch = profileEditChanges(loaded, { ...loaded, country_code: 'FR', current_city_id: '', current_city: '' });
+    expect(patch).not.toHaveProperty('country');
+    expect(patch).not.toHaveProperty('continent');
+    expect(patch.country_code).toBe('FR');
+  });
+
+  it('sends nothing when a stale id is just re-seeded unchanged', () => {
+    const loaded = profileEditFormFromRow(row);
+    expect(profileEditChanges(loaded, profileEditFormFromRow(row))).toEqual({});
+  });
+});
+
 describe('ProfileEditPage wiring', () => {
   const source = readSource('src/pages/ProfileEditPage.tsx');
+
+  it('picks places from the generated reference: no request per continent, codes not names', () => {
+    expect(source).not.toContain('fetchContinents');
+    expect(source).not.toContain('fetchCountriesByContinent');
+    expect(source).toContain('countriesOf(');
+    expect(source).toContain('<CityPicker');
+    // The continent is a filter, never written: the database derives it from the country.
+    expect(source).not.toMatch(/\[keys\.\w+\]: [^,}]*continent/);
+    expect(source).not.toMatch(/continent: name/);
+  });
 
   it('seeds from a fresh row and saves through the diff — never by spreading the form', () => {
     expect(source).toContain('PROFILE_EDIT_SELECT');

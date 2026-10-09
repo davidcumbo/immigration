@@ -4874,7 +4874,21 @@ const en: Record<string, string> = {
   "authWaitButton": "Wait {time}",
   "authPasswordHint": "At least 8 characters. Avoid passwords you use on other sites.",
   "authWeakPasswordNotice": "Your password has appeared in a public data breach. For your security, change it in your account settings.",
-  "storiesCounter": "Story {current} of {total}"
+  "storiesCounter": "Story {current} of {total}",
+  "geoContinentAfrica": "Africa",
+  "geoContinentAmerica": "America",
+  "geoContinentAsia": "Asia",
+  "geoContinentEurope": "Europe",
+  "geoContinentOceania": "Oceania",
+  "geoCityPlaceholder": "Type the city's name",
+  "geoChooseCountryFirst": "Choose the country first",
+  "geoCityNotListed": "My city isn't listed",
+  "geoCityFreeTextHint": "It's saved as you typed it and counts at country level only.",
+  "geoCityConfirmHint": "City outside the list: it counts at country level only. Tap to search.",
+  "geoCountryConfirmHint": "Choose your country from the list",
+  "geoCitiesLoadFailed": "Couldn't load the cities. You can type yours.",
+  "geoNoCityMatch": "No city by that name in this country",
+  "geoPlaceRefused": "The chosen city isn't in that country. Choose it again from the list."
 };
 
 export default en;

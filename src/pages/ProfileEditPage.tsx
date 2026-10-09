@@ -8,7 +8,9 @@ import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
-import { fetchContinents, fetchCountriesByContinent } from '../lib/referenceGeo';
+import { CityPicker } from '../components/geo/CityPicker';
+import { GEO_CONTINENTS, continentFromStoredName, countriesOf, countryByCode, geoLanguage } from '../lib/geo/countries';
+import type { GeoContinent } from '../lib/geo/types';
 import { deleteFromR2, mediaKeyFromUrl, uploadToR2 } from '../lib/storage';
 import { queryKeys } from '../lib/queryKeys';
 import { cn } from '../lib/utils';
@@ -36,9 +38,22 @@ const INTEREST_OPTIONS = [
 
 type Form = ProfileEditForm;
 type ImageKind = 'avatar' | 'poster';
+type Side = 'current' | 'origin';
+
+const CONTINENT_LABEL: Record<GeoContinent, string> = {
+  africa: 'geoContinentAfrica', america: 'geoContinentAmerica', asia: 'geoContinentAsia',
+  europe: 'geoContinentEurope', oceania: 'geoContinentOceania',
+};
+
+/** The form fields one side of the profile (where they live now / where they come from) owns. */
+const PLACE = {
+  current: { code: 'country_code', cityId: 'current_city_id', city: 'current_city' },
+  origin: { code: 'origin_country_code', cityId: 'origin_city_id', city: 'origin_city' },
+} as const;
 
 export function ProfileEditPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const geoLang = geoLanguage(language);
   const { user, profile, refreshProfile } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
@@ -58,9 +73,9 @@ export function ProfileEditPage() {
   // The form is seeded exactly once per visit (see below).
   const seeded = useRef(false);
 
-  const [continents, setContinents] = useState<any[]>([]);
-  const [countries, setCountries] = useState<any[]>([]);
-  const [originCountries, setOriginCountries] = useState<any[]>([]);
+  // The continent is a FILTER for the country list, never a stored choice: the database derives the
+  // stored continent from the country (profiles_geo_sync), so the two can never disagree.
+  const [continentFilter, setContinentFilter] = useState<Record<Side, GeoContinent | ''>>({ current: '', origin: '' });
 
   // Seed from the row as it is in the database RIGHT NOW, once, and never re-seed while the
   // person is editing. Two things went wrong with seeding from the cached session profile on
@@ -91,20 +106,17 @@ export function ProfileEditPage() {
     // trigger — re-running on its every identity change is exactly the reset described above.
   }, [user]);
 
+  // Each side's continent filter starts where the saved country is (or, for a profile saved before
+  // codes, where its stored continent name says). No request: the list is generated and local.
   useEffect(() => {
-    let alive = true;
-    fetchContinents()
-      .then(async (list) => {
-        if (!alive) return;
-        setContinents(list);
-        const current = list.find((c: any) => c.name === loaded?.continent);
-        const origin = list.find((c: any) => c.name === loaded?.origin_continent);
-        if (current) setCountries(await fetchCountriesByContinent(current.id));
-        if (origin) setOriginCountries(await fetchCountriesByContinent(origin.id));
-      })
-      .catch((err) => console.error('Error loading geography:', err));
-    return () => { alive = false; };
-  }, [loaded?.continent, loaded?.origin_continent]);
+    if (!loaded) return;
+    const seed = (code: string, storedContinent: string): GeoContinent | '' =>
+      countryByCode(code)?.continent ?? continentFromStoredName(storedContinent) ?? '';
+    setContinentFilter({
+      current: seed(loaded.country_code, loaded.continent),
+      origin: seed(loaded.origin_country_code, loaded.origin_continent),
+    });
+  }, [loaded]);
 
   // What a save would send. Empty ⇒ nothing changed ⇒ the save control stays disabled.
   const changes = useMemo(() => (loaded ? profileEditChanges(loaded, form) : {}), [loaded, form]);
@@ -118,15 +130,49 @@ export function ProfileEditPage() {
       [key]: prev[key].includes(value) ? prev[key].filter((v) => v !== value) : [...prev[key], value],
     }));
 
-  const pickContinent = async (kind: 'current' | 'origin', name: string) => {
-    const match = continents.find((c: any) => c.name === name);
-    if (kind === 'current') {
-      setForm((prev) => ({ ...prev, continent: name, country: '' }));
-      setCountries(match ? await fetchCountriesByContinent(match.id) : []);
-    } else {
-      setForm((prev) => ({ ...prev, origin_continent: name, origin_country: '' }));
-      setOriginCountries(match ? await fetchCountriesByContinent(match.id) : []);
-    }
+  /** A new country leaves no city behind: a city belongs to exactly one country. */
+  const pickCountry = (side: Side, code: string) => {
+    const keys = PLACE[side];
+    setForm((prev) => (prev[keys.code] === code ? prev : { ...prev, [keys.code]: code, [keys.cityId]: '', [keys.city]: '' }));
+  };
+
+  const pickContinent = (side: Side, continent: GeoContinent | '') => {
+    setContinentFilter((prev) => ({ ...prev, [side]: continent }));
+    // A country outside the newly chosen continent is no longer a choice the list shows.
+    const keys = PLACE[side];
+    setForm((prev) => (countryByCode(prev[keys.code])?.continent === continent
+      ? prev
+      : { ...prev, [keys.code]: '', [keys.cityId]: '', [keys.city]: '' }));
+  };
+
+  const placeFields = (side: Side, countryLabel: string, cityLabel: string) => {
+    const keys = PLACE[side];
+    const continent = continentFilter[side];
+    // A country saved as a name nobody could match has no code: the list asks for it again.
+    const unresolved = !form[keys.code] && Boolean(side === 'current' ? form.country : form.origin_country);
+    return (
+      <>
+        <UiField label={t('continent')}>
+          <select value={continent} onChange={(e) => pickContinent(side, e.target.value as GeoContinent | '')}>
+            <option value="">{t('selectContinent')}</option>
+            {GEO_CONTINENTS.map((c) => <option key={c} value={c}>{t(CONTINENT_LABEL[c])}</option>)}
+          </select>
+        </UiField>
+        <UiField label={countryLabel}>
+          <select value={form[keys.code]} disabled={!continent} onChange={(e) => pickCountry(side, e.target.value)}>
+            <option value="">{unresolved ? t('geoCountryConfirmHint') : t('selectCountry')}</option>
+            {countriesOf(continent || null, geoLang).map((c) => <option key={c.code} value={c.code}>{c.names[geoLang]}</option>)}
+          </select>
+        </UiField>
+        <CityPicker
+          label={cityLabel}
+          countryCode={form[keys.code]}
+          value={{ id: form[keys.cityId], text: form[keys.city] }}
+          language={geoLang}
+          onChange={(next) => setForm((prev) => ({ ...prev, [keys.cityId]: next.id, [keys.city]: next.text }))}
+        />
+      </>
+    );
   };
 
   /**
@@ -207,6 +253,8 @@ export function ProfileEditPage() {
     } catch (err: any) {
       console.error('Error saving profile:', err);
       if (err?.code === '23505' && err?.message?.includes('username')) addToast(t('usernameTaken'), 'error');
+      // The database refused a place (profiles_geo_sync): a city outside its country, an unknown code.
+      else if (err?.code === '23514' && /city_|country_code_/.test(String(err?.message))) addToast(t('geoPlaceRefused'), 'error');
       else addToast(t('errorSavingProfile'), 'error');
     } finally {
       setSaving(false);
@@ -300,40 +348,12 @@ export function ProfileEditPage() {
 
         <h2 className="ui-section-label">{t('placeOfOrigin')}</h2>
         <section className="ui-card">
-          <UiField label={t('continent')}>
-            <select value={form.origin_continent} onChange={(e) => pickContinent('origin', e.target.value)}>
-              <option value="">{t('selectContinent')}</option>
-              {continents.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
-            </select>
-          </UiField>
-          <UiField label={t('originCountry')}>
-            <select value={form.origin_country} disabled={!form.origin_continent} onChange={(e) => set('origin_country', e.target.value)}>
-              <option value="">{t('selectCountry')}</option>
-              {originCountries.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
-            </select>
-          </UiField>
-          <UiField label={t('originCity')}>
-            <input value={form.origin_city} onChange={(e) => set('origin_city', e.target.value)} placeholder={t('originCity')} />
-          </UiField>
+          {placeFields('origin', t('originCountry'), t('originCity'))}
         </section>
 
         <h2 className="ui-section-label">{t('currentLocationLabel')}</h2>
         <section className="ui-card">
-          <UiField label={t('continent')}>
-            <select value={form.continent} onChange={(e) => pickContinent('current', e.target.value)}>
-              <option value="">{t('selectContinent')}</option>
-              {continents.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
-            </select>
-          </UiField>
-          <UiField label={t('country')}>
-            <select value={form.country} disabled={!form.continent} onChange={(e) => set('country', e.target.value)}>
-              <option value="">{t('selectCountry')}</option>
-              {countries.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
-            </select>
-          </UiField>
-          <UiField label={t('currentCity')}>
-            <input value={form.current_city} onChange={(e) => set('current_city', e.target.value)} placeholder={t('currentCity')} />
-          </UiField>
+          {placeFields('current', t('country'), t('currentCity'))}
         </section>
 
         <h2 className="ui-section-label">{t('spokenLanguages')}</h2>
