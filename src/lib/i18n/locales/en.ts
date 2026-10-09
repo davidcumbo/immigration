@@ -4951,6 +4951,7 @@ const en: Record<string, string> = {
   "geoCityPlaceholder": "Type the city's name",
   "geoChooseCountryFirst": "Choose the country first",
   "geoCityNotListed": "My city isn't listed",
+  "geoCitiesCredit": "Cities: GeoNames (CC BY 4.0)",
   "geoCityFreeTextHint": "It's saved as you typed it and counts at country level only.",
   "geoCityConfirmHint": "City outside the list: it counts at country level only. Tap to search.",
   "geoCountryConfirmHint": "Choose your country from the list",

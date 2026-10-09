@@ -99,6 +99,18 @@ describe('CityPicker', () => {
     expect(options().some((text) => text.startsWith('Luanda'))).toBe(false);
   });
 
+  it('credits GeoNames under the list (CC BY 4.0), as a line that is not an option', async () => {
+    render('PT');
+    act(() => { input().focus(); });
+    await settle();
+    type('lisb');
+    await settle();
+    const credit = [...host.querySelectorAll('[role="listbox"] > li')].at(-1) as HTMLElement;
+    expect(credit.textContent).toBe('geoCitiesCredit');
+    expect(credit.getAttribute('role')).toBe('presentation');
+    expect(options().some((text) => text.includes('geoCitiesCredit'))).toBe(false);
+  });
+
   it('stays disabled until there is a country', () => {
     render('');
     expect(input().disabled).toBe(true);
