@@ -321,7 +321,23 @@
     // PostgREST; the kill flag above takes the whole platform back without a deploy.
     "EDGE_DB": "on",
     "EDGE_DB_PATHS": "pools,maintenance,fanout,engagement",
-    "EDGE_DB_PERCENT": "100"
+    "EDGE_DB_PERCENT": "100",
+
+    // The database's own recurring jobs, driven from this Worker's `*/5` cron instead of pg_cron
+    // (worker/jobs/dbJobs.ts): create_booking_reminders, dispatch_pending_notification_emails and
+    // ads_lifecycle_tick. Measured reason, 2026-10-09: pg_cron's bookkeeping was 125 508 writes and
+    // 0.23 % of database CPU, and an every-minute pg_cron job is what took the site down on
+    // 2026-08-07. The work itself stays in Postgres — this moves the trigger, not the 3.48 % the
+    // three functions cost — so do not read it as a throughput win.
+    //
+    // BORN OFF, AND IT MUST STAY OFF UNTIL pg_cron NO LONGER HAS THEM. Two of the three send email
+    // or advance advertising state; with both schedulers live every tick fires twice and people get
+    // duplicate email. Cutover, each step needing its own go:
+    //   1. deploy with "off"                        — no behaviour change
+    //   2. select cron.unschedule(5|6|51)           — nothing runs them for at most one tick
+    //   3. set "on" here and deploy the vars        — the Worker takes over
+    // Back out the same way: "off" first, then cron.schedule() the three again.
+    "DB_JOBS": "off"
   },
 
   "observability": {

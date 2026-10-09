@@ -167,6 +167,7 @@ import { FOLD_CRON, foldEngagementCounters } from './events/fold';
 import { withRequestMetrics, type ApiMetricsEnv } from './platform/metrics';
 import { HOME_PAGE_ROUTE, handleHomePage, type HomeApiEnv } from './feed/api';
 import { invalidateViewerVector, refreshFeedPools } from './feed/leaves';
+import { runDatabaseJobs } from './jobs/dbJobs';
 import { DB_EVENT_ROUTE, handleDbEvent, type DbEventsEnv } from './events/dbEvents';
 import { FEED_QUEUE_NAME, consumeFeedEventBatch } from './events/feedConsumer';
 import {
@@ -276,6 +277,13 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   EDGE_DB_PERCENT?: string;
   /** Analytics Engine dataset `himmih_db`: one point per service call, no ids (worker/platform/dbMetrics.ts). */
   DB_METRICS?: AnalyticsEngineDataset;
+  /**
+   * "off" (default) | "on": run the database's recurring jobs from this Worker's cron instead of
+   * pg_cron (worker/jobs/dbJobs.ts). Born off, and it MUST stay off until the matching pg_cron jobs
+   * are unscheduled — two of the three send email or advance advertising state, so running both
+   * schedulers at once fires them twice.
+   */
+  DB_JOBS?: string;
 }
 
 export type ModerationContentType = "comment" | "journey_comment";
@@ -6480,6 +6488,17 @@ const handlers = {
         ),
       );
     }
+    // The database's own recurring jobs, moved off pg_cron (worker/jobs/dbJobs.ts). A no-op while
+    // DB_JOBS is "off", which is where it stays until the pg_cron jobs are unscheduled: two of the
+    // three have outward side effects and running both schedulers would fire them twice.
+    ctx.waitUntil(
+      runDatabaseJobs(env).then(
+        (outcome) => {
+          if (outcome.enabled) console.log(JSON.stringify({ msg: "db_jobs", ran: outcome.ran.length, failed: outcome.failed.length }));
+        },
+        (error) => console.error("Database jobs failed:", (error as Error)?.message),
+      ),
+    );
     ctx.waitUntil(
       drainSearchIndex(env as SearchIndexerEnv).then(
         (result) => {
