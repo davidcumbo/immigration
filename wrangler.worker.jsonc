@@ -364,7 +364,13 @@
     //   2. select cron.unschedule(5|6|51)           — nothing runs them for at most one tick
     //   3. set "on" here and deploy the vars        — the Worker takes over
     // Back out the same way: "off" first, then cron.schedule() the three again.
-    "DB_JOBS": "off",
+    // 2026-10-09: step 3 of the cutover. Steps 1 and 2 done in this order — the code shipped with
+    // "off" (Worker aabb8c45), then cron.unschedule(5), (6) and (51) ran against production with
+    // the three jobs' exact schedules and commands recorded for a one-statement rollback. From this
+    // deploy on, the Worker's */5 tick is the ONLY scheduler for create_booking_reminders,
+    // dispatch_pending_notification_emails and ads_lifecycle_tick. Proof of life: a `db_jobs` log
+    // line with ran=3 on the first tick, and no new rows for jobids 5/6/51 in cron.job_run_details.
+    "DB_JOBS": "on",
 
     // GET /api/shorts/viral served from the edge (worker/shortsFeed.ts): the shared pool the cron
     // already refreshes, ranked with the viewer's own cached vector, instead of every viewer
