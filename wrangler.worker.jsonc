@@ -350,11 +350,17 @@
     // comes next; the viral route reuses feed_pool_shorts_viral and feed_viewer_vector, which
     // already exist and already hold no viewer state in any shared key.
     //
-    // Born off. "on" at 100 % is the target, but raise it in steps and watch himmih_db for the
-    // block check: 5 -> 25 -> 100. With "off", or for an account outside the share, the route
-    // answers 404 SHORTS_EDGE_OFF and src/lib/shortsClient.ts falls back to the direct RPC, so
-    // rollback is a vars deploy and never leaves the feed empty.
-    "SHORTS_EDGE": "off",
+    // 2026-10-09: "on" at 100 % on the owner's instruction ("publique"), in the same session that
+    // built it. The staged 5 -> 25 -> 100 the comment used to prescribe was dropped deliberately and
+    // the reason is worth keeping: production serves 434 API requests a day, so a stage would
+    // observe nothing. Steps buy confidence from traffic, and there is no traffic to buy it from.
+    //
+    // What makes that acceptable here, rather than reckless: the client treats EVERY failure as
+    // "fall back" — 404, a non-JSON 200, a network error, all return null and go to the direct RPC,
+    // which still works and still filters blocks in SQL. The route itself answers 404 rather than
+    // guessing whenever a leaf or the block check is unreadable. 15 tests pin exactly those paths.
+    // Rollback is this value back to "off" and one Worker deploy; nothing else has to move.
+    "SHORTS_EDGE": "on",
     "SHORTS_EDGE_PERCENT": "100"
   },
 
