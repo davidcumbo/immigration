@@ -14,6 +14,8 @@ import { UiEmptyState } from '../components/ui/Surface';
 import { CountryFlag } from '../components/ui/CountryFlag';
 import { OTHER_DESTINATION_KEY } from '../lib/communityGeo';
 import { sectionsByDestination } from '../lib/groupsByDestination';
+import { useNationalLeaders } from '../hooks/useNationalLeaders';
+import { NationalLeaderCard } from '../components/community/NationalLeaderCard';
 
 /** The columns the page shows — host_country_code puts each group under its destination country. */
 const MY_GROUP_COLUMNS = 'id, name, flag, host_country_code';
@@ -137,16 +139,21 @@ export default function MyGroups() {
   // By destination country, as the Comunidade page organizes every group (the owner, 2026-10-09:
   // "por país (país de destino)"); pinned groups — and their country — first. The search keeps a
   // whole country when its name matches ("Portugal"), otherwise the groups whose name does.
+  const allSections = React.useMemo(() => sectionsByDestination(groups ?? [], pinnedIds), [groups, pinnedIds]);
+  // Each country's HIMMIH national leader, as on the Comunidade page (the owner, 2026-10-09:
+  // "aparece sempre o líder nacional da HIMMIH") — for every country here, whatever the search.
+  const leaders = useNationalLeaders(allSections.map((section) => section.key));
   const sections = React.useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    return sectionsByDestination(groups ?? [], pinnedIds)
+    if (!query) return allSections;
+    return allSections
       .map((section) => {
         const countryName = section.key === OTHER_DESTINATION_KEY ? t('otherCommunities') : section.label;
-        if (!query || countryName.toLowerCase().includes(query)) return section;
+        if (countryName.toLowerCase().includes(query)) return section;
         return { ...section, groups: section.groups.filter((group) => group.name.toLowerCase().includes(query)) };
       })
       .filter((section) => section.groups.length > 0);
-  }, [groups, pinnedIds, searchQuery, t]);
+  }, [allSections, searchQuery, t]);
   const groupsCountLabel = (count: number) =>
     count === 1 ? t('communityGroupsOne') : t('communityGroupsMany').replace('{count}', count.toLocaleString(language));
 
@@ -225,6 +232,9 @@ export default function MyGroups() {
                     <span className="min-w-0 truncate">{isOther ? t('otherCommunities') : section.label}</span>
                     <span className="ml-auto shrink-0 text-xs font-semibold text-muted-foreground">{groupsCountLabel(section.groups.length)}</span>
                   </h2>
+                  {!isOther && leaders[section.key] && (
+                    <NationalLeaderCard leader={leaders[section.key]} countryName={section.label} />
+                  )}
                   <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                     {section.groups.map((group, index) => {
                       const isPinned = pinnedIds.includes(group.id);

@@ -228,6 +228,8 @@ export const queryKeys = {
     data: () => ['community', 'data'] as const,
     myInPerson: (viewerId: ViewerId) => viewerScoped(['community', 'my-in-person'], viewerId),
     myGroups: (viewerId: ViewerId) => viewerScoped(['community', 'my-groups'], viewerId),
+    /** The HIMMIH national leaders of these destination countries (sorted ISO keys). */
+    nationalLeaders: (countryKeys: readonly string[]) => ['community', 'national-leaders', countryKeys.join(',')] as const,
   },
 
   business: {

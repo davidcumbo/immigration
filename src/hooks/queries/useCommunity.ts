@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
-import { matchDestinationCountry, getDestinationDbName, OTHER_DESTINATION_KEY } from '../../lib/communityGeo';
+import { matchDestinationCountry, OTHER_DESTINATION_KEY } from '../../lib/communityGeo';
+import { countryIdsByDestination, nationalLeadersByCountryId } from '../../lib/nationalLeaders';
 
 export function useCommunityData() {
   return useQuery({
@@ -46,48 +47,33 @@ export function useCommunityData() {
       // Resolve each destination key to its `countries` row so we can pull the
       // official leader + event stats for that country (best-effort: a key with
       // no countries-table match, e.g. Congo-Brazzaville, just stays without one).
-      const dbNameByKey: { [key: string]: string } = {};
-      Object.keys(grouped).forEach((key) => {
-        if (key === OTHER_DESTINATION_KEY) return;
-        const dbName = getDestinationDbName(key);
-        if (dbName) dbNameByKey[key] = dbName;
-      });
-      const dbNames = Array.from(new Set(Object.values(dbNameByKey)));
+      // The leader comes from lib/nationalLeaders — the same lookup "Meus Grupos" uses.
+      const countryIdByKey = await countryIdsByDestination(Object.keys(grouped));
+      const keyByCountryId: { [countryId: string]: string } = {};
+      Object.entries(countryIdByKey).forEach(([key, id]) => { keyByCountryId[id] = key; });
+      const countryIds = Object.keys(keyByCountryId);
 
-      if (dbNames.length > 0) {
-        const countriesRes = await supabase.from('countries').select('id, name').in('name', dbNames);
-        const countryIdByName: { [name: string]: string } = {};
-        (countriesRes.data || []).forEach((c: any) => { countryIdByName[c.name] = c.id; });
-        const keyByCountryId: { [countryId: string]: string } = {};
-        Object.entries(dbNameByKey).forEach(([key, name]) => {
-          const id = countryIdByName[name];
-          if (id) keyByCountryId[id] = key;
+      if (countryIds.length > 0) {
+        const [leaders, eventsRes] = await Promise.all([
+          nationalLeadersByCountryId(countryIds),
+          supabase.from('events').select('id, title, event_date, city, country_id')
+            .in('country_id', countryIds).order('event_date', { ascending: true }),
+        ]);
+
+        Object.entries(leaders).forEach(([countryId, leader]) => {
+          const key = keyByCountryId[countryId];
+          if (key && grouped[key]) grouped[key].leader = leader;
         });
-        const countryIds = Object.keys(keyByCountryId);
 
-        if (countryIds.length > 0) {
-          const [leadersRes, eventsRes] = await Promise.all([
-            supabase.from('profiles').select('id, full_name, avatar_url, leadership_country_id')
-              .in('leadership_country_id', countryIds).eq('platform_role', 'leader'),
-            supabase.from('events').select('id, title, event_date, city, country_id')
-              .in('country_id', countryIds).order('event_date', { ascending: true }),
-          ]);
-
-          (leadersRes.data || []).forEach((leader: any) => {
-            const key = keyByCountryId[leader.leadership_country_id];
-            if (key && grouped[key]) grouped[key].leader = leader;
-          });
-
-          const todayISO = new Date().toISOString().slice(0, 10);
-          (eventsRes.data || []).forEach((event: any) => {
-            const key = keyByCountryId[event.country_id];
-            if (!key || !grouped[key]) return;
-            grouped[key].eventsOrganized += 1;
-            if (!grouped[key].nextEvent && event.event_date >= todayISO) {
-              grouped[key].nextEvent = event;
-            }
-          });
-        }
+        const todayISO = new Date().toISOString().slice(0, 10);
+        (eventsRes.data || []).forEach((event: any) => {
+          const key = keyByCountryId[event.country_id];
+          if (!key || !grouped[key]) return;
+          grouped[key].eventsOrganized += 1;
+          if (!grouped[key].nextEvent && event.event_date >= todayISO) {
+            grouped[key].nextEvent = event;
+          }
+        });
       }
 
       return {
