@@ -40,7 +40,7 @@ export interface UploadedMedia {
 }
 
 export class MediaUploadError extends Error {
-  constructor(message: string, readonly code?: string, readonly retryable = false) {
+  constructor(message: string, readonly code?: string, readonly retryable = false, readonly status?: number) {
     super(message);
     this.name = 'MediaUploadError';
   }
@@ -81,7 +81,7 @@ async function readError(res: Response, fallback: string): Promise<MediaUploadEr
   const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
   // 5xx and 429 are worth another attempt; a 4xx means the request itself is wrong.
   const retryable = res.status >= 500 || res.status === 429;
-  return new MediaUploadError(body.error || fallback, body.code, retryable);
+  return new MediaUploadError(body.error || fallback, body.code, retryable, res.status);
 }
 
 /**
@@ -131,9 +131,11 @@ export async function runResumableUpload(options: {
   initFields?: Record<string, unknown>;
   idempotencyKey: string;
   onProgress?: (progress: UploadProgress) => void;
+  /** Told as soon as the server has opened (or resumed) the session. */
+  onSession?: (session: { uploadId: string; resourceId: string; resumed: boolean }) => void;
   signal?: AbortSignal;
 }): Promise<{ resourceId: string; uploadId: string; media: UploadedMedia }> {
-  const { pipeline, file, initFields = {}, idempotencyKey, onProgress, signal } = options;
+  const { pipeline, file, initFields = {}, idempotencyKey, onProgress, onSession, signal } = options;
 
   if (!pipeline.acceptedMimeTypes.includes(file.type)) {
     throw new MediaUploadError(pipeline.messages.badFormat);
@@ -156,6 +158,7 @@ export async function runResumableUpload(options: {
   const session = (await initRes.json()) as Record<string, any>;
   const uploadId: string = session.upload_id;
   const resourceIdFromInit: string = session[pipeline.idField];
+  onSession?.({ uploadId, resourceId: resourceIdFromInit, resumed: session.resumed === true });
 
   const partSize = session.part_size_bytes || pipeline.partBytes;
   const plan = planUploadParts(file.size, partSize);

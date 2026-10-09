@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Clapperboard, Eye, Heart, LogIn, Loader2, PlusCircle, Trash2 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,10 +13,13 @@ import {
   isPlaybackTokenUsable, shortMediaUrl, shortsErrorMessage,
 } from '../../lib/shortsClient';
 import type { ShortPlaybackToken } from '../../lib/shortsClient';
-import { ShortComposer } from './ShortComposer';
 import { ShortViewerModal } from './ShortViewerModal';
 import { Skeleton } from '../ui/Skeleton';
 import { cn } from '../../lib/utils';
+import { onShortPublished } from '../../lib/shortsPublish/store';
+
+// The composer (and the camera inside it) is fetched only when someone taps to publish.
+const ShortComposer = lazy(() => import('./ShortComposer'));
 
 interface BusinessShortsTabProps {
   businessPageId: string;
@@ -63,6 +66,12 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
     queryClient.invalidateQueries({ queryKey: ['business-shorts-live', businessPageId] });
     queryClient.invalidateQueries({ queryKey: ['business-shorts', businessPageId] });
   }, [queryClient, businessPageId]);
+
+  // Publishing runs in the background (lib/shortsPublish) and may finish after the editor —
+  // or this tab — has closed. When a Short of THIS page goes live, its grid refreshes in place.
+  useEffect(() => onShortPublished((job) => {
+    if (job.pageId === businessPageId) invalidateThisPagesShorts();
+  }), [businessPageId, invalidateThisPagesShorts]);
 
   // Every RPC this tab calls (shorts_get_config, shorts_page_feed, shorts_my_page_shorts)
   // requires a session — the 2026-08-27 lockdown revoked anon's EXECUTE on all of them.
@@ -321,11 +330,16 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
       )}
 
       {composing && (
-        <ShortComposer
-          config={config}
-          onClose={() => setComposing(false)}
-          onPublished={invalidateThisPagesShorts}
-        />
+        <Suspense fallback={(
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70">
+            <Loader2 size={28} className="animate-spin text-white" aria-hidden="true" />
+          </div>
+        )}>
+          <ShortComposer
+            config={config}
+            onClose={() => setComposing(false)}
+          />
+        </Suspense>
       )}
 
       {selectedShortId && (

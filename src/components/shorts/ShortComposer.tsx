@@ -1,46 +1,83 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, Loader2, Upload, X } from 'lucide-react';
-import { useToast } from '../../lib/ToastContext';
-import { useLanguage } from '../../lib/LanguageContext';
-import { SHORTS_FORMAT, formatShortDuration } from '../../lib/shortsConfig';
-import type { ShortsConfig, ShortsPublishablePage } from '../../lib/shortsConfig';
-import { publishShort, shortsErrorMessage } from '../../lib/shortsClient';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ShortUploadError, abortUpload, capturePosterFrame, inspectVideoFile, startUpload, uploadPoster,
-} from '../../lib/shortsUpload';
-import type { UploadProgress } from '../../lib/shortsUpload';
-import { ShortCompressionCancelled, prepareShortForUpload } from '../../lib/shortsCompression';
-import type { PreparedShort } from '../../lib/shortsCompression';
+  AlertCircle, ArrowRight, Check, Clock, Film, Globe, Hash, ImagePlus, Loader2, Play, Smartphone, Upload,
+  Users, Video, Volume2, VolumeX, X, Zap,
+} from 'lucide-react';
+import { useLanguage } from '../../lib/LanguageContext';
+import { useAuth } from '../../lib/AuthContext';
+import { SHORTS_FORMAT, formatShortDuration, shortFitMode } from '../../lib/shortsConfig';
+import type { ShortsConfig } from '../../lib/shortsConfig';
+import { ShortUploadError, inspectVideoFile } from '../../lib/shortsUpload';
+import { preloadShortCompression, prepareShortForUpload } from '../../lib/shortsCompression';
+import { enqueueShortPublish, type PrepareStep } from '../../lib/shortsPublish/queue';
 import { cn } from '../../lib/utils';
+import { Modal } from '../ui/Modal';
+import { useScrollLock } from '../../lib/scrollLock';
+import { Avatar } from '../Avatar';
 import { ContentTagFields } from '../paths/ContentTagFields';
 import { cleanRoutePhrase, hashtagsError, parseHashtags, routePhraseError } from '../../lib/paths/contentTags';
+import type { RecordedClip } from './ShortCamera';
+
+// The camera is its own chunk, fetched only when someone actually opens it.
+const ShortCamera = lazy(() => import('./ShortCamera'));
 
 interface ShortComposerProps {
   config: ShortsConfig;
   onClose: () => void;
-  onPublished: () => void;
 }
 
-type Stage = 'pick' | 'details' | 'uploading' | 'published';
+type Stage = 'camera' | 'pick' | 'details';
+type Visibility = 'public' | 'followers';
+
+const VISIBILITIES: readonly Visibility[] = ['public', 'followers'];
+const MB = 1024 * 1024;
+
+/** The browser can open a camera and record from it. Whether it can also convert is asked by the camera. */
+const canRecord = () =>
+  typeof window !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia) && typeof MediaRecorder !== 'undefined';
+
+/** On a phone the composer opens on the camera, as the camera apps do; elsewhere on the file picker. */
+const firstStage = (): Stage =>
+  canRecord() && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches ? 'camera' : 'pick';
+
+/** The blue pill of the platform: black, heavy lettering on #1d9bf0 (AGENTS.md). */
+const PRIMARY = 'inline-flex items-center justify-center gap-2 rounded-full bg-[#1d9bf0] px-5 text-sm !font-black !text-black transition-colors hover:bg-[#1a8cd8] disabled:opacity-50';
+const SECONDARY = 'inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface-2 px-5 text-sm font-bold text-foreground transition-colors hover:border-muted-foreground disabled:opacity-50';
+/** The editor sits on black in every theme, like the Shorts player and the camera. */
+const RAIL = 'flex h-12 w-12 items-center justify-center rounded-full bg-black/45 !p-0 text-white backdrop-blur-sm transition-colors hover:bg-black/65';
+const PILL = 'flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full border border-[#34353A] bg-[#131315] !py-0 pl-2 pr-3 text-left text-sm !font-bold !text-white transition-colors hover:border-[#818384]';
+/** The page that publishes: the same shape as the pills, but it is information, not a control. */
+const PAGE_CHIP = 'flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full border border-[#34353A] bg-[#131315] py-0 pl-2 pr-3 text-sm font-bold text-white';
+const SHEET_ROW = 'flex w-full items-center gap-3 !rounded-none border-b border-border !px-4 !py-3 text-left transition-colors last:border-b-0 hover:bg-surface-2';
 
 /**
- * Publish flow for a business page.
+ * Publish flow for a business page: the video (camera or gallery), then its details.
  *
- * The rule this screen exists to make visible: publication is never faked. The success
- * state only appears after the server has assembled the object, re-measured the real
- * bytes and accepted the row — and even then it says whether the Short is live or waiting
- * on moderation, because those are different things and the creator needs to know which.
+ * Publishing itself is handed to the background queue (lib/shortsPublish): the editor
+ * closes at once and the creator keeps using the app while the Short is optimised, sent and
+ * published; the tray shows its progress and the outcome. Publication is still never faked
+ * — the tray only says "published" once the server has assembled the object, re-measured the
+ * real bytes and accepted the row, and it says whether the Short is live or in review.
  */
-export function ShortComposer({ config, onClose, onPublished }: ShortComposerProps) {
-  const { addToast } = useToast();
+export function ShortComposer({ config, onClose }: ShortComposerProps) {
   const { t } = useLanguage();
+  const { user } = useAuth();
+  const fill = (key: string, values: Record<string, string | number>) =>
+    Object.entries(values).reduce((text, [name, value]) => text.replace(`{${name}}`, String(value)), t(key));
 
   const pages = useMemo(
     () => config.publishable_pages.filter((page) => !page.suspended),
     [config.publishable_pages]
   );
-  const [pageId, setPageId] = useState<string>(pages[0]?.id ?? '');
-  const [stage, setStage] = useState<Stage>('pick');
+  // A user has one business page (owner, 2026-10-09): the Short is published by it, so there is
+  // nothing to choose. Should the server ever list more, the first is the one shown — and named on
+  // screen, so where the Short goes is never a guess.
+  const page = pages[0] ?? null;
+  const pageId = page?.id ?? '';
+  const [stage, setStage] = useState<Stage>(firstStage);
+  // Where the camera's X leads: back to what the creator came from, or out when it opened first.
+  const [cameraReturn, setCameraReturn] = useState<'close' | 'pick' | 'details'>('close');
+  const cameraAvailable = useMemo(canRecord, []);
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [meta, setMeta] = useState<{ durationSeconds: number; width: number; height: number } | null>(null);
@@ -56,41 +93,56 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
   // database column still accepts it and one Short published before the removal still carries it:
   // that Short stays visible only to its author and to moderators, which is the correct behaviour
   // and is why nothing was migrated away. Nothing can create a new one.
-  const [visibility, setVisibility] = useState<'public' | 'followers'>('public');
-  const [progress, setProgress] = useState<UploadProgress | null>(null);
-  // 0..1 while the video is being compressed on this device, null otherwise.
-  const [compressing, setCompressing] = useState<number | null>(null);
-  // The compressed file, kept against the source it came from, so retrying a failed upload
-  // of the SAME video resumes with the same bytes instead of encoding it all over again
-  // (which would also change the bytes under a resumable session that already holds parts).
-  const preparedRef = useRef<{ source: File; prepared: PreparedShort } | null>(null);
+  const [visibility, setVisibility] = useState<Visibility>('public');
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ status: string } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  // The preview starts silent (browsers only autoplay muted); the creator can turn the sound on.
+  const [muted, setMuted] = useState(true);
+  // Which of the editor's choices is open as a sheet over it.
+  const [sheet, setSheet] = useState<'discovery' | 'audience' | null>(null);
+  // The video in hand was recorded here, not picked from the gallery.
+  const [recorded, setRecorded] = useState(false);
 
-  const abortRef = useRef<AbortController | null>(null);
-  const uploadIdRef = useRef<string | null>(null);
-  // Stable across retries of the SAME video, so a retry resumes rather than starting a
-  // second short. Regenerated only when a different file is chosen.
-  const idempotencyKeyRef = useRef<string>(crypto.randomUUID());
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
   }, [previewUrl]);
+
+  // Publishing continues in the background after this editor closes — possibly with no
+  // network by then. Everything it will need is fetched now, while there is one: the tray at
+  // once (it is small), the encoder once a video is chosen (it is not, and is only worth it
+  // to someone about to publish).
+  useEffect(() => {
+    void import('./ShortsUploadTray').catch(() => undefined);
+  }, []);
+  const hasVideo = Boolean(file);
+  useEffect(() => {
+    if (hasVideo) void preloadShortCompression();
+  }, [hasVideo]);
 
   const limits = config.limits;
 
   const handleFile = useCallback(async (picked: File | null) => {
     if (!picked) return;
     setError(null);
+    // A file chosen from the camera's gallery button that cannot be used is explained on the
+    // picker — the camera has nowhere to show it.
+    const fail = (message: string) => {
+      setError(message);
+      setStage((current) => (current === 'camera' ? 'pick' : current));
+    };
 
     if (!SHORTS_FORMAT.acceptedMimeTypes.includes(picked.type as 'video/mp4' | 'video/quicktime')) {
-      setError('Formato não suportado. Envia um vídeo MP4 (H.264).');
+      fail(t('shortComposerErrFormat'));
       return;
     }
     // The camera original — it is compressed before upload, and the configured limit is
     // applied to that result in handlePublish, not to what was picked.
     if (picked.size > SHORTS_FORMAT.maxPickBytes) {
-      setError(`O vídeo excede o tamanho máximo (${Math.round(SHORTS_FORMAT.maxPickBytes / 1024 / 1024)} MB).`);
+      fail(t('shortComposerErrTooBig').replace('{mb}', String(Math.round(SHORTS_FORMAT.maxPickBytes / MB))));
       return;
     }
 
@@ -99,357 +151,513 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
       // here so a 4-minute clip fails in a second instead of after a 90 MB upload.
       const inspected = await inspectVideoFile(picked);
       if (inspected.durationSeconds > limits.max_duration_seconds) {
-        setError(`O vídeo é demasiado longo (máx. ${formatShortDuration(limits.max_duration_seconds)}).`);
+        fail(t('shortComposerErrTooLong').replace('{duration}', formatShortDuration(limits.max_duration_seconds)));
         return;
       }
       if (inspected.durationSeconds <= 0) {
-        setError('Não foi possível ler a duração deste vídeo.');
+        fail(t('shortComposerErrDuration'));
         return;
       }
       setMeta(inspected);
       setFile(picked);
-      idempotencyKeyRef.current = crypto.randomUUID();
+      setRecorded(false);
+      setPlaying(false);
+      setMuted(true);
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setPreviewUrl(URL.createObjectURL(picked));
       setStage('details');
     } catch (err) {
-      setError(err instanceof ShortUploadError ? err.message : 'Não foi possível ler este vídeo.');
+      fail(err instanceof ShortUploadError ? err.message : t('shortComposerErrRead'));
     }
-  }, [limits, previewUrl]);
+  }, [limits, previewUrl, t]);
 
-  const handlePublish = useCallback(async () => {
-    if (!file || !pageId) return;
-    // Checked BEFORE the upload: a Short that cannot be published must not cost the creator
-    // a compression pass and an upload first.
-    setTagsTouched(true);
-    if (!tagsValid) return;
+  /**
+   * A take from the camera. Its length and frame come from the recorder itself: a browser's
+   * WebM recording carries no duration a <video> element can read, and the camera already
+   * stopped it at the platform's limit. The conversion before upload is the same as for any
+   * other file, and the server measures the result as it measures everything.
+   */
+  const handleRecorded = useCallback((clip: RecordedClip) => {
     setError(null);
-    setStage('uploading');
-    const controller = new AbortController();
-    abortRef.current = controller;
+    setMeta({ durationSeconds: clip.durationSeconds, width: clip.width, height: clip.height });
+    setFile(clip.file);
+    setRecorded(true);
+    setPlaying(false);
+    setMuted(true);
+    setPreviewUrl(URL.createObjectURL(clip.file));
+    setStage('details');
+  }, []);
 
-    try {
-      // Compressed HERE, before a single byte is sent: the upload is smaller for the
-      // creator and the result is the one format the feed plays instantly. The server
-      // re-measures whatever arrives and refuses anything outside the delivery profile, so
-      // this step is a convenience — it is never what keeps a heavy file out.
-      let prepared = preparedRef.current?.source === file ? preparedRef.current.prepared : null;
-      if (!prepared) {
-        setCompressing(0);
-        prepared = await prepareShortForUpload(file, {
-          onProgress: setCompressing,
-          signal: controller.signal,
-        });
-        preparedRef.current = { source: file, prepared };
+  const openCamera = useCallback((from: 'pick' | 'details') => {
+    setError(null);
+    videoRef.current?.pause();
+    setPlaying(false);
+    setCameraReturn(from);
+    setStage('camera');
+  }, []);
+
+  const handlePublish = useCallback(() => {
+    if (!file || !pageId || !user?.id) return;
+    // Checked BEFORE anything else: a Short that cannot be published must not cost the
+    // creator a compression pass and an upload first.
+    setTagsTouched(true);
+    if (!tagsValid) {
+      // Take the creator to what is missing: the sheet with the fields, on the first one.
+      setSheet('discovery');
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        document.querySelector<HTMLElement>('[data-testid="short-composer"] [aria-invalid="true"]')?.focus();
+      }));
+      return;
+    }
+    const source = file;
+    const wasRecorded = recorded;
+    const maxBytes = limits.max_source_bytes;
+    // Compressed before a single byte is sent: the upload is smaller for the creator and the
+    // result is the one format the feed plays instantly. The queue runs this step first and
+    // only ever uploads what it returns. The server re-measures whatever arrives and refuses
+    // anything outside the delivery profile, so this is a convenience — never the control.
+    const prepare: PrepareStep = async ({ signal, onProgress }) => {
+      const prepared = await prepareShortForUpload(source, { onProgress, signal });
+      // A camera recording that needed converting (WebM, or Opus sound) and could not be
+      // converted would only be refused by the server after the whole upload; say so now.
+      if (wasRecorded && (prepared.mode === 'original' || prepared.notCompressed)) {
+        throw new ShortUploadError(t('shortComposerErrRecording'));
       }
-      setCompressing(null);
-      const upload = prepared.file;
-      if (upload.size > limits.max_source_bytes) {
-        throw new ShortUploadError(
-          `Mesmo comprimido, o vídeo excede o tamanho máximo (${Math.round(limits.max_source_bytes / 1024 / 1024)} MB). Envia um vídeo mais curto.`
-        );
+      if (prepared.file.size > maxBytes) {
+        throw new ShortUploadError(t('shortComposerErrCompressedTooBig').replace('{mb}', String(Math.round(maxBytes / MB))));
       }
-
-      const uploaded = await startUpload({
-        file: upload,
-        businessPageId: pageId,
-        idempotencyKey: idempotencyKeyRef.current,
-        onProgress: setProgress,
-        signal: controller.signal,
-      });
-      uploadIdRef.current = uploaded.uploadId;
-
-      // Poster is best-effort: a missing one degrades to the first video frame rather
-      // than failing a publish the creator already waited through an upload for.
-      const poster = await capturePosterFrame(upload);
-      if (poster) await uploadPoster(uploaded.shortId, poster);
-
-      const published = await publishShort({
-        shortId: uploaded.shortId,
+      return prepared.file;
+    };
+    videoRef.current?.pause();
+    enqueueShortPublish({
+      userId: user.id,
+      source,
+      prepare,
+      draft: {
+        pageId,
+        pageName: page?.name ?? null,
         caption: caption.trim() || null,
         category: category.trim() || null,
-        countryId: null,
         visibility,
-        language: null,
         hashtags: parseHashtags(hashtags).tags,
         routePhrase: cleanRoutePhrase(routePhrase),
-      });
-
-      setResult({ status: published.status });
-      setStage('published');
-      onPublished();
-    } catch (err) {
-      setCompressing(null);
-      if (err instanceof ShortCompressionCancelled) return;
-      const message = err instanceof ShortUploadError ? err.message : shortsErrorMessage(err);
-      setError(message);
-      setStage('details');
-      if (uploadIdRef.current) {
-        // Release the reserved R2 multipart upload rather than leaving it to expire.
-        void abortUpload(uploadIdRef.current);
-        uploadIdRef.current = null;
-      }
-    } finally {
-      abortRef.current = null;
-    }
-  }, [file, pageId, caption, category, visibility, onPublished, tagsValid, hashtags, routePhrase]);
-
-  const handleCancel = useCallback(() => {
-    abortRef.current?.abort();
-    if (uploadIdRef.current) {
-      void abortUpload(uploadIdRef.current);
-      uploadIdRef.current = null;
-    }
+      },
+    });
+    // Like the camera apps: back to the app at once; the tray carries the rest.
     onClose();
-  }, [onClose]);
+  }, [file, recorded, pageId, user, page, caption, category, visibility, tagsValid, hashtags, routePhrase, limits, onClose, t]);
+
+  /** Closing never loses work silently: a chosen video asks first. */
+  const requestClose = useCallback(() => {
+    if (stage === 'details' && !window.confirm(t('shortComposerDiscardConfirm'))) return;
+    onClose();
+  }, [stage, onClose, t]);
+
+  const toggleSound = useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.muted = !video.muted;
+    setMuted(video.muted);
+    if (video.paused) void video.play().catch(() => undefined);
+  }, []);
+
+  // The editor is the whole screen: it holds the page still and answers Escape — unless a
+  // sheet is open over it, which closes itself first.
+  const editorOpen = stage === 'details';
+  useScrollLock(editorOpen, 'ShortComposer');
+  const sheetRef = useRef(sheet);
+  sheetRef.current = sheet;
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
+  useEffect(() => {
+    if (!editorOpen) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !sheetRef.current) requestCloseRef.current();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [editorOpen]);
+  // Nothing stays open over a stage that no longer has those choices.
+  useEffect(() => {
+    if (stage !== 'details') setSheet(null);
+  }, [stage]);
+
+  const togglePreview = useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused) void video.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+    else {
+      video.pause();
+      setPlaying(false);
+    }
+  }, []);
 
   if (pages.length === 0) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-        <div className="ui-liquid-dialog w-full max-w-md p-8">
-          <h2 className="text-base font-semibold text-foreground">Publicar Shorts</h2>
-          <p className="mt-2 text-sm font-semibold leading-relaxed text-muted-foreground">
-            Só páginas de negócio aprovadas podem publicar Shorts. Se tens uma página ativa e
-            continuas a ver esta mensagem, a publicação pode estar suspensa para essa página.
-          </p>
-          <button
-            type="button"
-            onClick={onClose}
-            className="mt-6 w-full rounded-sm border border-cta bg-cta px-4 py-3 text-xs font-semibold text-cta-foreground transition-all active:scale-95 hover:opacity-90"
-          >
-            {t('close')}
-          </button>
-        </div>
-      </div>
+      <Modal title={t('shortComposerNoPagesTitle')} onClose={onClose}
+        footer={<button type="button" onClick={onClose} className={cn(PRIMARY, 'h-10')}>{t('close')}</button>}>
+        <p className="text-sm font-semibold leading-relaxed text-muted-foreground">{t('shortComposerNoPagesBody')}</p>
+      </Modal>
     );
   }
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 md:items-center">
-      <div className="ui-liquid-dialog ui-liquid-dialog--sheet flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden">
-        <div className="flex items-center justify-between border-b border-border p-4">
-          <h2 className="ui-section-label">Novo Short</h2>
-          <button
-            type="button"
-            onClick={handleCancel}
-            aria-label={t('close')}
-            className="flex h-8 w-8 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
-          >
-            <X size={18} />
-          </button>
-        </div>
+  // The camera is the whole screen; the gallery button needs a file input to click.
+  if (stage === 'camera') {
+    return (
+      <>
+        <Suspense fallback={(
+          <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black text-white">
+            <Loader2 size={32} className="animate-spin" aria-label={t('shortCameraStarting')} />
+          </div>
+        )}>
+          <ShortCamera
+            maxSeconds={limits.max_duration_seconds}
+            onCaptured={handleRecorded}
+            onPickFile={() => fileInputRef.current?.click()}
+            onClose={() => (cameraReturn === 'close' ? onClose() : setStage(cameraReturn))}
+          />
+        </Suspense>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept={SHORTS_FORMAT.acceptAttribute}
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(event) => {
+            void handleFile(event.target.files?.[0] ?? null);
+            event.target.value = '';
+          }}
+        />
+      </>
+    );
+  }
 
-        <div className="flex-1 overflow-y-auto p-4">
-          {error && (
-            <div
-              role="alert"
-              className="mb-4 flex items-start gap-2 rounded-sm border border-error bg-surface-2 p-3"
+  const horizontal = Boolean(meta && meta.width > meta.height);
+  // The preview fits the video exactly as the feed will: near-vertical fills, anything else is
+  // shown whole with bars, never cropped.
+  const fit = shortFitMode(meta?.width ?? null, meta?.height ?? null);
+  const errorBanner = error && (
+    <div role="alert" className="flex items-start gap-2 rounded-[var(--ui-radius)] border border-error bg-surface p-3">
+      <AlertCircle size={16} className="mt-0.5 shrink-0 text-error" aria-hidden="true" />
+      <p className="text-sm font-semibold text-error">{error}</p>
+    </div>
+  );
+
+  const fileInput = (
+    <input
+      ref={fileInputRef}
+      type="file"
+      accept={SHORTS_FORMAT.acceptAttribute}
+      className="sr-only"
+      tabIndex={-1}
+      aria-hidden="true"
+      onChange={(event) => {
+        void handleFile(event.target.files?.[0] ?? null);
+        event.target.value = '';
+      }}
+    />
+  );
+
+  if (stage === 'pick') {
+    return (
+      <Modal title={t('shortComposerTitle')} onClose={requestClose}>
+        <div className="flex flex-col gap-5" data-testid="short-composer">
+          {/* Where the creator is: the video, its details, then publishing. */}
+          <ol className="flex items-center gap-2" aria-label={t('shortComposerTitle')}>
+            {(['shortComposerStepVideo', 'shortComposerStepDetails', 'shortComposerStepPublish'] as const).map((key, index) => (
+              <li key={key} className="flex min-w-0 flex-1 items-center gap-2" aria-current={index === 0 ? 'step' : undefined}>
+                <span className={cn(
+                  'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-black',
+                  index === 0 ? 'border-2 border-[#1d9bf0] text-foreground' : 'border border-border text-muted-foreground',
+                )}>
+                  {index + 1}
+                </span>
+                <span className={cn('truncate text-xs font-bold', index === 0 ? 'text-foreground' : 'text-muted-foreground')}>{t(key)}</span>
+                {index < 2 && <span className="h-px min-w-3 flex-1 bg-border" aria-hidden="true" />}
+              </li>
+            ))}
+          </ol>
+
+          {errorBanner}
+
+        {stage === 'pick' && (
+          <>
+            <label
+              className={cn(
+                'flex cursor-pointer flex-col items-center justify-center gap-3 rounded-[var(--ui-radius)] border-2 border-dashed px-6 py-10 text-center transition-colors',
+                dragging ? 'border-[#1d9bf0] bg-[#1d9bf0]/10' : 'border-border hover:border-[#1d9bf0]/60',
+              )}
+              onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(event) => {
+                event.preventDefault();
+                setDragging(false);
+                void handleFile(event.dataTransfer.files?.[0] ?? null);
+              }}
             >
-              <AlertCircle size={16} className="mt-0.5 shrink-0 text-error" />
-              <p className="text-sm font-semibold text-error">{error}</p>
-            </div>
-          )}
-
-          {stage === 'pick' && (
-            <label className="flex cursor-pointer flex-col items-center justify-center gap-3 rounded-sm border border-dashed border-border bg-surface-2 p-12 text-center transition-colors hover:border-accent/40">
-              <Upload size={28} className="text-accent" />
-              <span className="text-sm font-semibold text-foreground">Escolher vídeo</span>
-              <span className="text-xs font-bold text-muted-foreground">
-                MP4 vertical · até {formatShortDuration(limits.max_duration_seconds)} · comprimido automaticamente
+              <span className="flex h-16 w-11 items-center justify-center rounded-lg border-2 border-[#1d9bf0] text-[#1d9bf0]" aria-hidden="true">
+                <Film size={20} />
               </span>
-              <span className="text-xs font-bold text-muted-foreground">
-                Recomendado: 9:16, {SHORTS_FORMAT.recommendedMinSeconds}–{SHORTS_FORMAT.recommendedMaxSeconds}s
+              <span className="text-base font-bold text-foreground">{t('shortComposerPickTitle')}</span>
+              <span className={cn(PRIMARY, 'h-10')}>
+                <Upload size={16} aria-hidden="true" />{t('shortComposerPickCta')}
               </span>
+              <span className="text-xs font-semibold text-muted-foreground">{t('shortComposerDropHint')}</span>
               <input
+                ref={fileInputRef}
                 type="file"
                 accept={SHORTS_FORMAT.acceptAttribute}
-                className="hidden"
-                onChange={(event) => void handleFile(event.target.files?.[0] ?? null)}
+                className="sr-only"
+                onChange={(event) => {
+                  void handleFile(event.target.files?.[0] ?? null);
+                  event.target.value = '';
+                }}
               />
             </label>
-          )}
-
-          {(stage === 'details' || stage === 'uploading') && previewUrl && (
-            <div className="flex flex-col gap-4">
-              <div className="flex gap-4">
-                <video
-                  src={previewUrl}
-                  className="h-40 w-24 shrink-0 rounded-sm border border-border bg-black object-cover"
-                  muted
-                  playsInline
-                  controls={false}
-                />
-                <div className="min-w-0 flex-1 text-sm font-semibold text-muted-foreground">
-                  <p className="truncate text-foreground">{file?.name}</p>
-                  {meta && (
-                    <p className="mt-1 text-xs font-bold">
-                      {formatShortDuration(meta.durationSeconds)} · {meta.width}×{meta.height}
-                    </p>
-                  )}
-                  <p className="mt-1 text-xs font-bold">
-                    {file ? `${(file.size / 1024 / 1024).toFixed(1)} MB` : ''}
-                  </p>
-                  {meta && meta.width > meta.height && (
-                    <p className="mt-2 text-xs font-bold text-muted-foreground">
-                      Este vídeo é horizontal. Vai aparecer com barras laterais — nunca é
-                      esticado nem cortado sem o teu consentimento.
-                    </p>
-                  )}
-                </div>
+            {cameraAvailable && (
+              <div className="flex flex-col items-center gap-3">
+                <span className="text-xs font-bold uppercase text-muted-foreground">{t('shortComposerOr')}</span>
+                <button type="button" onClick={() => openCamera('pick')} className={cn(SECONDARY, 'h-10')}>
+                  <Video size={16} aria-hidden="true" />{t('shortComposerRecord')}
+                </button>
               </div>
+            )}
+            <ul className="grid gap-2 text-sm font-semibold text-muted-foreground sm:grid-cols-2">
+              <li className="flex items-center gap-2"><Film size={16} className="shrink-0 text-[#1d9bf0]" aria-hidden="true" />{t('shortComposerReqFormat')}</li>
+              <li className="flex items-center gap-2"><Clock size={16} className="shrink-0 text-[#1d9bf0]" aria-hidden="true" />
+                {t('shortComposerReqDuration').replace('{duration}', formatShortDuration(limits.max_duration_seconds))}</li>
+              <li className="flex items-center gap-2"><Smartphone size={16} className="shrink-0 text-[#1d9bf0]" aria-hidden="true" />
+                {fill('shortComposerReqVertical', { min: SHORTS_FORMAT.recommendedMinSeconds, max: SHORTS_FORMAT.recommendedMaxSeconds })}</li>
+              <li className="flex items-center gap-2"><Zap size={16} className="shrink-0 text-[#1d9bf0]" aria-hidden="true" />{t('shortComposerReqCompress')}</li>
+            </ul>
+          </>
+        )}
 
-              {pages.length > 1 && (
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-sm font-semibold text-foreground">Publicar como</span>
-                  <select
-                    value={pageId}
-                    onChange={(event) => setPageId(event.target.value)}
-                    disabled={stage === 'uploading'}
-                    className="rounded-sm border border-border bg-surface-2 px-3 py-2.5 text-sm font-semibold text-foreground"
-                  >
-                    {pages.map((page: ShortsPublishablePage) => (
-                      <option key={page.id} value={page.id}>{page.name ?? 'Página'}</option>
-                    ))}
-                  </select>
-                </label>
-              )}
-
-              <label className="flex flex-col gap-1.5">
-                <span className="text-sm font-semibold text-foreground">Legenda</span>
-                <textarea
-                  value={caption}
-                  onChange={(event) => setCaption(event.target.value.slice(0, limits.caption_max_chars))}
-                  disabled={stage === 'uploading'}
-                  rows={3}
-                  placeholder="Escreve uma legenda…"
-                  className="resize-none rounded-sm border border-border bg-surface-2 px-3 py-2.5 text-sm font-semibold text-foreground placeholder:text-muted-foreground"
-                />
-                <span className="text-xs font-bold text-muted-foreground">
-                  {caption.length}/{limits.caption_max_chars}
-                </span>
-              </label>
-
-              <ContentTagFields
-                hashtags={hashtags}
-                onHashtagsChange={setHashtags}
-                route={routePhrase}
-                onRouteChange={setRoutePhrase}
-                disabled={stage === 'uploading'}
-                showErrors={tagsTouched}
-                inputClassName="w-full rounded-sm border border-border bg-surface-2 px-3 py-2.5 text-sm font-semibold text-foreground placeholder:text-muted-foreground"
-              />
-
-              <label className="flex flex-col gap-1.5">
-                <span className="text-sm font-semibold text-foreground">Categoria (opcional)</span>
-                <input
-                  value={category}
-                  onChange={(event) => setCategory(event.target.value.slice(0, 100))}
-                  disabled={stage === 'uploading'}
-                  placeholder="ex.: vistos, trabalho, habitação"
-                  className="rounded-sm border border-border bg-surface-2 px-3 py-2.5 text-sm font-semibold text-foreground placeholder:text-muted-foreground"
-                />
-              </label>
-
-              <label className="flex flex-col gap-1.5">
-                <span className="text-sm font-semibold text-foreground">Visibilidade</span>
-                <select
-                  value={visibility}
-                  onChange={(event) => setVisibility(event.target.value as typeof visibility)}
-                  disabled={stage === 'uploading'}
-                  className="rounded-sm border border-border bg-surface-2 px-3 py-2.5 text-sm font-semibold text-foreground"
-                >
-                  <option value="public">Público</option>
-                  <option value="followers">Só seguidores</option>
-                </select>
-              </label>
-
-              {stage === 'uploading' && compressing !== null && (
-                <div className="flex flex-col gap-2" aria-live="polite">
-                  <div className="flex items-center justify-between text-xs font-bold text-muted-foreground">
-                    <span>A otimizar o vídeo…</span>
-                    <span>{Math.round(compressing * 100)}%</span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-sm bg-surface-2">
-                    <div
-                      className="h-full bg-accent transition-all"
-                      style={{ width: `${Math.round(compressing * 100)}%` }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {stage === 'uploading' && compressing === null && progress && (
-                <div className="flex flex-col gap-2" aria-live="polite">
-                  <div className="flex items-center justify-between text-xs font-bold text-muted-foreground">
-                    <span>
-                      {progress.phase === 'finalizing'
-                        ? 'A validar o vídeo…'
-                        : progress.phase === 'preparing'
-                          ? 'A preparar…'
-                          : `A enviar ${progress.partsCompleted}/${progress.partsTotal}`}
-                    </span>
-                    <span>{Math.round(progress.progress * 100)}%</span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-sm bg-surface-2">
-                    <div
-                      className="h-full bg-accent transition-all"
-                      style={{ width: `${Math.round(progress.progress * 100)}%` }}
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {stage === 'published' && (
-            <div className="flex flex-col items-center gap-3 py-10 text-center">
-              <CheckCircle2 size={32} className="text-accent" />
-              <p className="text-base font-semibold text-foreground">
-                {result?.status === 'published' ? 'Short publicado' : 'Short enviado para revisão'}
-              </p>
-              <p className="max-w-sm text-sm font-semibold leading-relaxed text-muted-foreground">
-                {result?.status === 'published'
-                  ? 'O teu Short já está visível na plataforma.'
-                  : 'A equipa vai rever o teu Short antes de ficar visível. Recebes uma notificação com a decisão.'}
-              </p>
-            </div>
-          )}
         </div>
+      </Modal>
+    );
+  }
 
-        <div className="border-t border-border p-4">
+  // From here on the video is chosen: a full-screen editor, the way the camera apps present
+  // it — the video, the caption on it, and the remaining choices as buttons along the bottom.
+  const tags = parseHashtags(hashtags).tags;
+  const tagsInvalid = tagsTouched && !tagsValid;
+  const pageName = page?.name ?? t('shortComposerPageFallback');
+  const audienceLabel = t(visibility === 'public' ? 'shortComposerPublic' : 'shortComposerFollowers');
+  const AudienceIcon = visibility === 'public' ? Globe : Users;
+  const pageContent = (
+    <>
+      <Avatar src={page?.logo_url} alt="" className="h-8 w-8 rounded-full" />
+      <span className="truncate">{pageName}</span>
+    </>
+  );
+
+  return (
+    <div className="fixed inset-0 z-[200] flex flex-col bg-black text-white" role="dialog" aria-modal="true"
+      aria-label={t('shortComposerTitle')} data-testid="short-composer">
+      <div className="flex min-h-0 flex-1 justify-center px-2 pt-[calc(env(safe-area-inset-top)+8px)]">
+        <div className="relative aspect-[9/16] h-full max-w-full overflow-hidden rounded-2xl bg-[#131315]">
+          {previewUrl && (
+            <video
+              ref={videoRef}
+              src={previewUrl}
+              className={cn('absolute inset-0 h-full w-full', fit === 'cover' ? 'object-cover' : 'object-contain')}
+              autoPlay
+              muted={muted}
+              loop
+              playsInline
+              preload="metadata"
+              onPlay={() => setPlaying(true)}
+              onPause={() => setPlaying(false)}
+            />
+          )}
           {stage === 'details' && (
             <button
               type="button"
-              onClick={handlePublish}
-              disabled={!pageId}
-              className="flex w-full items-center justify-center gap-2 rounded-sm border border-cta bg-cta px-4 py-3 text-xs font-semibold text-cta-foreground transition-all active:scale-95 hover:opacity-90 disabled:opacity-60"
+              onClick={togglePreview}
+              aria-label={playing ? t('shortComposerPreviewPause') : t('shortComposerPreviewPlay')}
+              className="absolute inset-0 flex items-center justify-center !rounded-none !p-0"
             >
-              Publicar
-            </button>
-          )}
-          {stage === 'uploading' && (
-            <button
-              type="button"
-              onClick={handleCancel}
-              className={cn(
-                'flex w-full items-center justify-center gap-2 rounded-sm border border-border bg-surface-2 px-4 py-3 text-xs font-semibold text-foreground transition-all active:scale-95'
+              {!playing && (
+                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/55" aria-hidden="true">
+                  <Play size={30} className="ml-1" />
+                </span>
               )}
-            >
-              <Loader2 size={14} className="animate-spin" />
-              Cancelar envio
             </button>
           )}
-          {stage === 'published' && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex w-full items-center justify-center gap-2 rounded-sm border border-cta bg-cta px-4 py-3 text-xs font-semibold text-cta-foreground transition-all active:scale-95 hover:opacity-90"
-            >
-              Concluído
+
+          {/* Top: leave · what the video is · the tools. */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 p-3">
+            <button type="button" onClick={requestClose} aria-label={t('close')} className={cn(RAIL, 'pointer-events-auto')}>
+              <X size={26} />
             </button>
+            {meta && (
+              <div className="flex min-w-0 flex-col items-center gap-1 pt-2.5">
+                <span className="max-w-full truncate rounded-full bg-black/55 px-3 py-1 text-xs font-bold tabular-nums">
+                  {formatShortDuration(meta.durationSeconds)} · {meta.width}×{meta.height}{file ? ` · ${(file.size / MB).toFixed(1)} MB` : ''}
+                </span>
+                {recorded && <span className="rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-bold">{t('shortComposerRecorded')}</span>}
+              </div>
+            )}
+            {stage === 'details' ? (
+              <div className="pointer-events-auto flex flex-col items-center gap-3">
+                <button type="button" onClick={toggleSound} aria-pressed={!muted}
+                  aria-label={t(muted ? 'shortComposerSoundOn' : 'shortComposerSoundOff')} className={RAIL}>
+                  {muted ? <VolumeX size={24} /> : <Volume2 size={24} />}
+                </button>
+                <button type="button" onClick={() => fileInputRef.current?.click()} aria-label={t('shortComposerChange')}
+                  title={t('shortComposerChange')} className={RAIL}>
+                  <ImagePlus size={24} />
+                </button>
+                {cameraAvailable && (
+                  <button type="button" onClick={() => openCamera('details')}
+                    aria-label={t(recorded ? 'shortComposerRecordAgain' : 'shortComposerRecord')}
+                    title={t(recorded ? 'shortComposerRecordAgain' : 'shortComposerRecord')} className={RAIL}>
+                    <Video size={24} />
+                  </button>
+                )}
+              </div>
+            ) : <span className="w-12 shrink-0" aria-hidden="true" />}
+          </div>
+
+          {/* On the video: the caption, then who it is for. */}
+          {stage === 'details' && (
+            <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-2.5 bg-black/50 px-4 pb-4 pt-3">
+              {horizontal && <p className="text-xs font-semibold text-white/85">{t('shortComposerHorizontal')}</p>}
+              <label htmlFor="short-caption" className="sr-only">{t('shortComposerSectionCaption')}</label>
+              {/* Written on the video itself: the platform's field background (index.css) is set
+                  through --color-input, so this one field sets it to transparent. */}
+              <textarea
+                id="short-caption"
+                value={caption}
+                onChange={(event) => setCaption(event.target.value.slice(0, limits.caption_max_chars))}
+                rows={2}
+                placeholder={t('shortComposerAddCaption')}
+                className="block max-h-28 w-full resize-none border-0 p-0 text-base font-bold leading-snug text-white shadow-none outline-none [--color-input:transparent] placeholder:text-white/90 focus:outline-none focus:ring-0"
+              />
+              <div className="flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setSheet('discovery')}
+                  aria-label={`${t('shortComposerSectionDiscovery')}: ${tags.length ? tags.map((tag) => `#${tag}`).join(' ') : t('shortComposerDiscoveryPill')}`}
+                  className={cn(
+                    'inline-flex h-9 min-w-0 items-center gap-1.5 rounded-full border bg-black/45 !px-3 !py-0 text-sm !font-bold !text-white',
+                    tagsInvalid ? 'border-error' : 'border-white/40',
+                  )}
+                >
+                  {tagsInvalid
+                    ? <AlertCircle size={15} className="shrink-0 text-error" aria-hidden="true" />
+                    : <Hash size={15} className="shrink-0" aria-hidden="true" />}
+                  <span className="truncate">{tags.length ? tags.map((tag) => `#${tag}`).join(' ') : `${t('shortComposerDiscoveryPill')} *`}</span>
+                </button>
+                {caption.length > 0 && (
+                  <span className="shrink-0 text-xs font-bold tabular-nums text-white/75">{caption.length}/{limits.caption_max_chars}</span>
+                )}
+              </div>
+            </div>
           )}
+
         </div>
       </div>
+
+      {/* Bottom: where it is published, who sees it, and publish. */}
+      {stage === 'details' ? (
+        <div className="mx-auto flex w-full max-w-[480px] flex-col gap-2 px-2 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
+          {errorBanner}
+          <div className="flex items-center gap-2">
+            {/* Who publishes it: the creator's page, shown, not chosen. */}
+            <div className={PAGE_CHIP} aria-label={`${t('shortComposerSectionPage')}: ${pageName}`} role="group">{pageContent}</div>
+            <button type="button" onClick={() => setSheet('audience')} aria-label={`${t('shortComposerSectionAudience')}: ${audienceLabel}`} className={PILL}>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#1d9bf0] text-black" aria-hidden="true">
+                <AudienceIcon size={17} strokeWidth={2.5} />
+              </span>
+              <span className="truncate">{audienceLabel}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handlePublish()}
+              disabled={!pageId}
+              aria-label={t('shortComposerPublish')}
+              title={t('shortComposerPublish')}
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#1d9bf0] !p-0 text-black transition-colors hover:bg-[#1a8cd8] disabled:opacity-50"
+            >
+              <ArrowRight size={26} strokeWidth={3} />
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="h-[max(12px,env(safe-area-inset-bottom))] shrink-0" aria-hidden="true" />
+      )}
+
+      {sheet === 'discovery' && (
+        <Modal
+          title={t('shortComposerSectionDiscovery')}
+          onClose={() => setSheet(null)}
+          layer="z-[210]"
+          footer={(
+            <>
+              <p className="mr-auto self-center text-xs font-semibold text-muted-foreground">{t('shortComposerRequiredHint')}</p>
+              <button type="button" onClick={() => setSheet(null)} className={cn(PRIMARY, 'h-10')}>{t('shortComposerDone')}</button>
+            </>
+          )}
+        >
+          <div className="flex flex-col gap-4">
+            <p className="text-xs font-semibold text-muted-foreground">{t('shortComposerDiscoveryHint')}</p>
+            <ContentTagFields
+              hashtags={hashtags}
+              onHashtagsChange={setHashtags}
+              route={routePhrase}
+              onRouteChange={setRoutePhrase}
+              showErrors={tagsTouched}
+              inputClassName="ui-input"
+            />
+            <div>
+              <label htmlFor="short-category" className="ui-field-label mb-1.5 block !pt-0">{t('shortComposerCategory')}</label>
+              <input
+                id="short-category"
+                value={category}
+                onChange={(event) => setCategory(event.target.value.slice(0, 100))}
+                placeholder={t('shortComposerCategoryPlaceholder')}
+                className="ui-input"
+              />
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {sheet === 'audience' && (
+        <Modal title={t('shortComposerSectionAudience')} onClose={() => setSheet(null)} layer="z-[210]" flush>
+          <div role="radiogroup" aria-label={t('shortComposerSectionAudience')}>
+            {VISIBILITIES.map((value) => {
+              const Icon = value === 'public' ? Globe : Users;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={visibility === value}
+                  onClick={() => { setVisibility(value); setSheet(null); }}
+                  className={SHEET_ROW}
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1d9bf0] text-black" aria-hidden="true">
+                    <Icon size={20} strokeWidth={2.5} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-bold text-foreground">{t(value === 'public' ? 'shortComposerPublic' : 'shortComposerFollowers')}</span>
+                    <span className="block text-xs font-semibold text-muted-foreground">
+                      {t(value === 'public' ? 'shortComposerPublicHint' : 'shortComposerFollowersHint')}
+                    </span>
+                  </span>
+                  {visibility === value && <Check size={18} strokeWidth={3} className="shrink-0 text-[#1d9bf0]" aria-hidden="true" />}
+                </button>
+              );
+            })}
+          </div>
+        </Modal>
+      )}
+
+      {fileInput}
     </div>
   );
 }

@@ -79,6 +79,8 @@ export async function startUpload(options: {
   businessPageId: string;
   idempotencyKey: string;
   onProgress?: (progress: UploadProgress) => void;
+  /** Told as soon as the server has opened (or resumed) the session. */
+  onSession?: (session: { uploadId: string; shortId: string; resumed: boolean }) => void;
   signal?: AbortSignal;
 }): Promise<StartUploadResult> {
   const result = await runResumableUpload({
@@ -87,6 +89,9 @@ export async function startUpload(options: {
     initFields: { business_page_id: options.businessPageId },
     idempotencyKey: options.idempotencyKey,
     onProgress: options.onProgress,
+    onSession: options.onSession
+      ? ({ uploadId, resourceId, resumed }) => options.onSession?.({ uploadId, shortId: resourceId, resumed })
+      : undefined,
     signal: options.signal,
   });
   return {

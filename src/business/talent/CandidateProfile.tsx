@@ -53,7 +53,7 @@ export default function CandidateProfile({ organizationId, applicationId }: { or
           : !profile ? <Notice>{current ? t('talent.profile.latestUnavailable') : t('talent.profile.none')}</Notice>
             : (
               <>
-                <div className="overflow-hidden rounded-lg bg-[#e9ecef] p-2">
+                <div className="mx-auto w-full max-w-[794px] overflow-hidden rounded-md">
                   <CvFrame><CvDocument profile={profile} labels={labels} locale={locale} /></CvFrame>
                 </div>
                 <PrintCopy><CvDocument profile={profile} labels={labels} locale={locale} /></PrintCopy>

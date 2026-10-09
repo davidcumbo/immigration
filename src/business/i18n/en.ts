@@ -824,6 +824,7 @@ const en: Record<string, string> = {
   'talents.none': 'No profiles match this search',
   'talents.noneBody': 'Try fewer filters. New profiles appear every day.',
   'talents.now': 'Now: {job}',
+  'talents.openProfile': 'Open HIMMIH profile',
   'talents.openToRelocation': 'Open to relocation only',
   'talents.privacy': 'Only members who chose to appear here are shown. Profiles you open are recorded.',
   'talents.search': 'Search',

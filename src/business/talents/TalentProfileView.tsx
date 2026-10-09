@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { MessageCircle } from 'lucide-react';
 import { useBusiness, useRpc } from '../BusinessContext';
-import { Card, ErrorNote, PageHeader, Spinner } from '../ui';
+import { ErrorNote, PageHeader, Spinner } from '../ui';
 import { useBusinessT } from '../i18n';
 import { himmihProfileHref } from '../himmih';
 import { safeExternalHref } from '../../lib/safeUrl';
@@ -38,17 +38,21 @@ export function TalentProfileView() {
   return (
     <div className="flex flex-col gap-5" data-testid="business-talent-profile">
       <PageHeader eyebrow={<Link to="/talents" className="hover:underline">{t('nav.talents')}</Link>}
-        title={profile.full_name || t('members.unnamed')} description={profile.headline ?? undefined}
+        title={profileHref ? (
+          <a href={safeExternalHref(profileHref)} target="_blank" rel="noopener noreferrer" className="hover:underline" title={t('talents.openProfile')}>
+            {profile.full_name || t('members.unnamed')}
+          </a>
+        ) : (profile.full_name || t('members.unnamed'))}
+        description={profile.headline ?? undefined}
         actions={profileHref && (
           <a href={safeExternalHref(profileHref)} target="_blank" rel="noopener noreferrer" className="biz-btn-primary">
             <MessageCircle className="h-4 w-4" aria-hidden="true" />{t('talents.contact')}
           </a>
         )} />
-      <Card>
-        <div className="mx-auto w-full max-w-[810px] overflow-hidden rounded-lg bg-[#e9ecef] p-2">
-          <CvFrame><CvDocument profile={profile} labels={labels} locale={locale} /></CvFrame>
-        </div>
-      </Card>
+      {/* The CV page on its own, no card or frame around it. */}
+      <div className="mx-auto w-full max-w-[794px] overflow-hidden rounded-md">
+        <CvFrame><CvDocument profile={profile} labels={labels} locale={locale} /></CvFrame>
+      </div>
       <p className="text-xs text-biz-muted">{t('talents.viewPrivacy')}</p>
     </div>
   );

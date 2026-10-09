@@ -120,6 +120,7 @@ import { getPageTitleKey } from './lib/pageTitles';
 import logoImg from './assets/images/regenerated_image_1778660882384.png';
 import { QueryProvider } from './components/QueryProvider';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { ShortsUploadSlot } from './components/shorts/ShortsUploadSlot';
 import { UpdateAvailableBanner } from './components/UpdateAvailableBanner';
 import { InstallPromptProvider } from './lib/InstallPromptContext';
 import { InstallPromptSheet } from './components/InstallPromptSheet';
@@ -710,6 +711,8 @@ function AppContent() {
         <BookingModalSlot />
         {/* "Guardado · Guardar na coleção" after any save, and the sheet it opens. */}
         {session && <Suspense fallback={null}><SaveToCollectionHost /></Suspense>}
+        {/* Shorts being published in the background — on every screen, until they finish. */}
+        {session?.user?.id && <ShortsUploadSlot userId={session.user.id} />}
         {/* Admin-issued photo/GPS demands lock the app until fulfilled (RLS-backed). */}
         {session && <ComplianceGate />}
       </BookingProvider>
