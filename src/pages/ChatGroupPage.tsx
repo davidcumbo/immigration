@@ -268,7 +268,6 @@ export function ChatGroupPage() {
   const [currentAdIndex, setCurrentAdIndex] = useState(0);
   const [userProfile, setUserProfile] = useState<any>(() => authProfile ?? null);
   const [groupVideos, setGroupVideos] = useState<any[]>([]);
-  const [groupVideosTotal, setGroupVideosTotal] = useState(0);
   const [loadingVideos, setLoadingVideos] = useState(false);
   const [selectedVideo, setSelectedVideo] = useState<any>(null);
   const selectedVideoId = youtubeIdOf(selectedVideo?.youtube_url);
@@ -921,9 +920,8 @@ export function ChatGroupPage() {
 
   /**
    * The group's video panel: the newest GROUP_VIDEOS_LIMIT posts shared to the group that carry
-   * a YouTube link, and how many there are in all — one request (the count comes back with the
-   * rows). It used to read EVERY post ever shared to the group, with its text and author, on
-   * every open of the group, and keep the ones with a video in the browser.
+   * a YouTube link — one request. It used to read EVERY post ever shared to the group, with its
+   * text and author, on every open of the group, and keep the ones with a video in the browser.
    */
   const fetchGroupVideos = async () => {
     if (!id) return;
@@ -931,7 +929,7 @@ export function ChatGroupPage() {
       setLoadingVideos(true);
       // `posts!inner`: the filter on the post's youtube_url below then filters the shared rows
       // themselves, not just the embedded post.
-      const { data, error, count } = await supabase
+      const { data, error } = await supabase
         .from('post_community_groups')
         .select(`
           post_id,
@@ -956,7 +954,7 @@ export function ChatGroupPage() {
               public_id
             )
           )
-        `, { count: 'exact' })
+        `)
         .eq('group_id', id)
         .not('posts.youtube_url', 'is', null)
         .order('created_at', { ascending: false })
@@ -965,7 +963,6 @@ export function ChatGroupPage() {
       if (error) {
         if (error.code === 'PGRST116' || error.message?.includes('does not exist')) {
           setGroupVideos([]);
-          setGroupVideosTotal(0);
           return;
         }
         throw error;
@@ -975,7 +972,6 @@ export function ChatGroupPage() {
         .map((item: any) => item.posts)
         .filter((post: any) => post && post.youtube_url);
       setGroupVideos(videos);
-      setGroupVideosTotal(count ?? videos.length);
     } catch (err) {
       console.error('Error fetching group videos:', err);
     } finally {
@@ -1869,23 +1865,9 @@ export function ChatGroupPage() {
                   </div>
                 </>
               ) : (
-                /* Community Content / Videos View */
-                <div className="bg-surface border border-border rounded-xl p-4 min-h-[400px]">
-                  <div className="flex items-center justify-between mb-4 pb-3 border-b border-border">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
-                        <Video size={16} />
-                      </div>
-                      <div>
-                        <h2 className="text-xs md:text-sm font-semibold text-foreground">{t('communityVideos')}</h2>
-                        <p className="text-xs text-muted-foreground font-bold">{t('multimediaFromExperts')}</p>
-                      </div>
-                    </div>
-                    <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-accent bg-accent/10 px-2.5 py-0.5 rounded-full border border-accent/20">
-                      {groupVideosTotal} {groupVideosTotal === 1 ? 'Vídeo' : 'Vídeos'}
-                    </span>
-                  </div>
-
+                /* Community Content / Videos View — the videos alone, on the page itself: no
+                   outlined card, heading, icon or count around them (the owner, 2026-10-09). */
+                <div className="min-h-[400px] px-1 sm:px-0">
                   {/* The same cards as the feed's Vídeos tab (components/video/VideoCard), two
                       columns on every screen — the owner, 2026-10-09: "nos grupos devem aparecer
                       também assim". A tap plays the video in the panel below, so the reader stays
@@ -1895,10 +1877,7 @@ export function ChatGroupPage() {
                       {Array.from({ length: 4 }, (_, i) => <VideoCardSkeleton key={i} />)}
                     </div>
                   ) : groupVideos.length === 0 ? (
-                    <div className="text-center py-12 bg-surface-2 rounded-xl border border-border">
-                      <Video className="mx-auto text-muted-foreground mb-2" size={32} />
-                      <p className="text-muted-foreground text-xs font-semibold">{t('noVideosInCommunity')}</p>
-                    </div>
+                    <p className="py-12 text-center text-sm font-semibold text-muted-foreground">{t('noVideosInCommunity')}</p>
                   ) : (
                     <div className={VIDEO_GRID}>
                       {groupVideos.map((video) => {

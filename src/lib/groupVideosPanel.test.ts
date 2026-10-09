@@ -16,8 +16,10 @@ describe('the group video panel', () => {
     expect(LOADER).toContain('.limit(GROUP_VIDEOS_LIMIT);');
   });
 
-  it('counts all of them in the same request, for the badge', () => {
-    expect(LOADER).toContain("{ count: 'exact' }");
-    expect(PAGE).toContain("{groupVideosTotal} {groupVideosTotal === 1 ? 'Vídeo' : 'Vídeos'}");
+  // The panel shows the videos alone — no outlined card, heading, icon or count badge (the
+  // owner, 2026-10-09) — so nothing asks the database to count them any more.
+  it('asks for no count: there is no badge to fill', () => {
+    expect(LOADER).not.toContain("count: 'exact'");
+    expect(PAGE).not.toContain('groupVideosTotal');
   });
 });
