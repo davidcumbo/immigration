@@ -1,6 +1,10 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { readSource } from '../test/readSource';
+import en from './i18n/locales/en';
+import pt from './i18n/locales/pt';
+import fr from './i18n/locales/fr';
+import es from './i18n/locales/es';
 import { countryName, formatListingPrice, listingPriceParts, marketCategoryPath, matchesMarketFilters, parseListingMeta, parseShippingOptions, stripLeadingEmoji } from './marketListing';
 import {
   MARKET_CATEGORIES, MARKET_COUNTRY_CODES, MARKET_LISTING_TRANSITIONS, MARKET_ORDER_TRANSITIONS, SHIPPING_LIMITS,
@@ -19,6 +23,15 @@ describe('category pages', () => {
   });
   it('every category has its picture in the grid', () => {
     for (const category of MARKET_CATEGORIES) expect(existsSync(`public/market-categories/v1/${category.id}.webp`)).toBe(true);
+  });
+  it('every category name reaches a title or a tile without an emoji, in every language', () => {
+    for (const dict of [en, pt, fr, es]) {
+      for (const category of MARKET_CATEGORIES) {
+        const title = stripLeadingEmoji(dict[category.labelKey] ?? '');
+        expect(title.length).toBeGreaterThan(0);
+        expect(title).not.toMatch(/\p{Extended_Pictographic}/u);
+      }
+    }
   });
 });
 

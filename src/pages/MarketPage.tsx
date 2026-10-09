@@ -136,32 +136,32 @@ function SellControl() {
  * A category's search, drawn exactly as the comment composer (CommentSection, owner's rule
  * 2026-10-09): the reader's avatar, the field, the round blue control — the composer's look is
  * restated for a page in market.css (`.market-search`). The results follow the typing; the control
- * (or the keyboard's search key) puts the keyboard away so they show.
+ * (or the keyboard's search key) hands focus to the results, which puts a phone's keyboard away and
+ * tells a screen reader where they are. The text is cut at the Worker's limit here too: iOS counts
+ * `maxLength` in characters as drawn, not in the UTF-16 units the Worker counts.
  */
-function MarketSearchBar({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
+function MarketSearchBar({ value, onChange, onSubmit, label }: { value: string; onChange: (value: string) => void; onSubmit: () => void; label: string }) {
   const { t } = useLanguage();
   const { session } = useAuth();
-  const field = useRef<HTMLInputElement>(null);
   return (
     <div role="search" className="market-search">
-      <div className="market-search-avatar">
+      <div className="market-search-avatar" aria-hidden="true">
         <Avatar src={session?.user.user_metadata.avatar_url} className="w-full h-full" />
       </div>
       <input
-        ref={field}
         type="text"
         enterKeyHint="search"
         maxLength={SEARCH_MAX_QUERY_LENGTH}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={(event) => event.key === 'Enter' && field.current?.blur()}
+        onChange={(event) => onChange(event.target.value.slice(0, SEARCH_MAX_QUERY_LENGTH))}
+        onKeyDown={(event) => event.key === 'Enter' && onSubmit()}
         placeholder={label}
         aria-label={label}
         className="ui-input min-w-0 flex-1"
       />
       <button
         type="button"
-        onClick={() => field.current?.blur()}
+        onClick={onSubmit}
         disabled={!value.trim()}
         aria-label={t('search')}
         className="ui-control ui-control--primary disabled:cursor-not-allowed"
@@ -198,6 +198,8 @@ export function MarketPage() {
   const category = categoryId ? MARKET_CATEGORIES.find((entry) => entry.id === categoryId) ?? null : null;
   // The listing page's picture: where "fly to cart" starts from there.
   const hero = useRef<HTMLDivElement>(null);
+  // A category's results heading: where a submitted search sends the focus.
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
   const myId = session?.user?.id ?? null;
 
   const [activeTab, setActiveTab] = useRouteUiState<MarketTab>(myId, '/market', 'tab', 'browse', isMarketTab);
@@ -246,7 +248,7 @@ export function MarketPage() {
   // Back on a category or a product is the browser's (the page left keeps its place); opened from
   // a link, a product falls back to its category and a category to the categories.
   const backCategory = MARKET_CATEGORIES.find((entry) => entry.id === listing.data?.displayCategory);
-  const goBack = useGoBack(itemId && backCategory ? marketCategoryPath(backCategory.id) : '/market');
+  const goBack = useGoBack(itemId && backCategory ? marketCategoryPath(backCategory.id) : '/market', { replace: true });
 
   // Checkout: the wallet is read only when a purchase is being confirmed, not on every visit.
   const [checkoutItem, setCheckoutItem] = useState<MarketItem | null>(null);
@@ -314,7 +316,7 @@ export function MarketPage() {
       addToast(`${t('purchaseCompletePrefix')} ${checkoutItem.name}`, 'success');
       void refreshMarket();
       setCheckoutItem(null);
-      if (itemId) navigate('/market');
+      if (itemId || categoryId) navigate('/market');
       setActiveTab('purchases');
     } catch (error) {
       console.error('Exceção ao efetuar checkout:', error);
@@ -663,9 +665,14 @@ export function MarketPage() {
           </select>
         </FilterDialog>
 
-        <MarketSearchBar value={searchQuery} onChange={setSearchQuery} label={t('marketSearchPlaceholder')} />
+        <MarketSearchBar
+          value={searchQuery}
+          onChange={setSearchQuery}
+          onSubmit={() => resultsHeading.current?.focus({ preventScroll: true })}
+          label={t('marketSearchPlaceholder')}
+        />
 
-        <UiSectionLabel>{sectionLabel}</UiSectionLabel>
+        <h2 ref={resultsHeading} tabIndex={-1} className="ui-section-label market-results-label">{sectionLabel}</h2>
         {loadingRows ? (
           <div className="market-grid" aria-busy="true" aria-label={t('searchingRealAds')}>
             {Array.from({ length: 8 }, (_, index) => (
@@ -679,7 +686,9 @@ export function MarketPage() {
               </div>
             ))}
           </div>
-        ) : items.length === 0 && !directory.isError ? (
+        ) : items.length === 0 && !directory.isError && !(directory.searching && directory.hasMore) ? (
+          // A search answers for every category and this page keeps its own, so an empty page of
+          // results with more behind it is not "nothing found": "Ver mais" stays, the verdict waits.
           <UiEmptyState
             icon={<ShoppingBag size={26} />}
             title={t('noProductFound')}

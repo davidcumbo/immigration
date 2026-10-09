@@ -88,8 +88,24 @@ body .market-category {
 /* ── the bar of every HIMMIH BUY screen: Back and the shop on the left, the cart (and the filters)
    on the right. A side holding two controls is 84px, wider than the 38px `.ui-bar-side` keeps for
    one, so each side here keeps all of its controls and a long category name ends in an ellipsis
-   instead of running under them. */
+   instead of running under them. On a phone no side holds more than two round 38px controls, so
+   both are given those 84px and stay equal: the title stays on the centre line at 320px too. */
 body .ui-bar.market-bar > .ui-bar-side { min-width: max-content; }
+@media (max-width: 639px) {
+  body .ui-bar.market-bar > .ui-bar-side { min-width: 84px; }
+}
+/* A category's name is the title, and many are long ("Eletrodomésticos & Cozinha", "Appareils photo
+   et photographie"): between two 84px sides it takes a second line rather than an ellipsis. */
+:is(#root, body) .ui-bar.market-bar h1 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  line-height: 1.2;
+}
+/* The bar keeps an empty slot for a page's filter trigger; on a screen without filters it would hold
+   the cart 8px off the edge Back keeps on the other side. */
+body .ui-bar.market-bar #page-header-filter-actions:empty { display: none; }
 
 /* ── a category's search (owner's rule, 2026-10-09): exactly the comment composer (CommentSection)
    — the reader's avatar, the field, the round blue control. The composer lives in a liquid dialog,
@@ -118,6 +134,8 @@ body .market-search > .market-search-avatar {
 :root:not([data-theme="light"]) .market-search { --color-muted-foreground: #d7dadc; }
 body .market-search > .ui-input::placeholder { color: var(--color-muted-foreground); opacity: 0.75; }
 body .market-search > .ui-input:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 1px; }
+/* The results heading takes the focus a search hands it (MarketPage): announced, never drawn. */
+.market-results-label:focus { outline: none; }
 /* index.css paints every field `--color-input !important` in its base layer, and a layered
    !important outranks an unlayered one: the disc is stated in that same layer, as surface.css §8
    does for dialogs. */

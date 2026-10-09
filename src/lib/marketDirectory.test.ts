@@ -149,6 +149,23 @@ describe('the market page', () => {
     expect(PAGE).toContain('className="ui-control ui-control--primary');
     expect(PAGE).toContain('maxLength={SEARCH_MAX_QUERY_LENGTH}');
     expect(readSource('src/App.tsx')).toContain('<Route path="/market/category/:categoryId" element={<MarketPage />} />');
+    // The search answers for every category: an empty page of results with more behind it is no verdict.
+    expect(PAGE).toContain('!(directory.searching && directory.hasMore)');
+    // A purchase confirmed over a category (the dialog survives Back) still shows the buyer the order.
+    expect(PAGE).toContain("if (itemId || categoryId) navigate('/market');");
+  });
+  it('the shop sits beside Back on every market screen, the cart alone on the right (owner, 2026-10-09)', () => {
+    expect(PAGE).toContain('const leftControl = <SellControl />;');
+    expect(PAGE).toContain('const bar = <CartControl count={saving.savedCount} />;');
+    expect(PAGE.match(/left=\{leftControl\} right=\{bar\}/g)).toHaveLength(4);
+  });
+  it('a category page asks for its own rows, never shows another category\'s, and an unknown id leads back', () => {
+    expect(PAGE).toContain('queryKey: [...queryKeys.market.list(), categoryFilters.subcategory,');
+    expect(PAGE).toContain('const loadingRows = directory.isLoading || (directory.isUpdating && items.length === 0);');
+    expect(PAGE).toContain('{!loadingRows && <DirectoryFooter {...directory} />}');
+    expect(PAGE).toContain('exclude={category.id}');
+    expect(PAGE).toContain('if (categoryId && !category) return <Navigate to="/market" replace />;');
+    expect(readSource('src/App.tsx')).toContain('<Route path="/market/category" element={<Navigate to="/market" replace />} />');
   });
   it('the purchase sends the quantity and the delivery chosen; a product of the viewer\'s own organization is never bought', () => {
     expect(PAGE).toContain('quantity_param: checkoutItem.isDigital ? 1 : quantity,');
