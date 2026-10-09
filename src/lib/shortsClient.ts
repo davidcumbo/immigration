@@ -143,6 +143,11 @@ export async function fetchForYouFeed(limit: number, exclude: string[]): Promise
 // clip already watched still shows up — see shorts_browse_feed's own comment
 // for why the swipe feed's shorts_for_you_feed is wrong for this surface.
 export async function fetchBrowseFeed(limit: number, before: string | null): Promise<ShortFeedItem[]> {
+  // Stays on the direct RPC on purpose (2026-10-09). An edge route for this grid was written and
+  // withdrawn the same day: measured, it is the cheapest Shorts read there is (6.97 ms, a plain
+  // ORDER BY published_at with no ranking to save) and the edge version did not reduce database
+  // calls (1 → 1) while losing muted authors and ending pagination early. Its real scaling fix is an
+  // index on published_at, not a route.
   const { data, error } = await supabase.rpc('shorts_browse_feed', {
     p_limit: limit,
     p_before: before,
@@ -160,12 +165,47 @@ export async function fetchBrowseFeed(limit: number, before: string | null): Pro
  * not history: pass what this page load has already shown.
  */
 export async function fetchViralShorts(limit: number, exclude: string[]): Promise<ShortFeedItem[]> {
+  const edge = await fetchViralShortsFromEdge(limit, exclude);
+  if (edge) return edge;
   const { data, error } = await supabase.rpc('shorts_viral_feed', {
     p_limit: limit,
     p_exclude: exclude,
   });
   if (error) throw error;
   return (data ?? []) as unknown as ShortFeedItem[];
+}
+
+/**
+ * The same ranking, done at the edge (worker/shortsFeed.ts) from the shared pool the Worker's cron
+ * already keeps, so `shorts_viral_feed` stops running once per viewer in Postgres. Measured on
+ * production 2026-10-09: that function was 10 873 calls at 17.5 ms, 190 198 ms of database time.
+ *
+ * Returns null — never throws, never an empty array — for every reason the edge might not answer:
+ * the SHORTS_EDGE switch off or this account outside its share (404 SHORTS_EDGE_OFF), a leaf the
+ * Worker could not read, a network failure, or a 200 that is not JSON (which in practice means the
+ * SPA shell answered the route instead of the Worker, the same trap documented on the playback-token
+ * path). Null means "fall back to the direct RPC", so the feed is never empty because of this.
+ *
+ * `exclude` is session dedup, bounded here as the route bounds it: a longer list would only grow the
+ * query string past what is useful.
+ */
+const EDGE_VIRAL_MAX_EXCLUDE = 200;
+
+async function fetchViralShortsFromEdge(limit: number, exclude: string[]): Promise<ShortFeedItem[] | null> {
+  try {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (exclude.length > 0) params.set('exclude', exclude.slice(0, EDGE_VIRAL_MAX_EXCLUDE).join(','));
+    const res = await fetch(`/api/shorts/viral?${params.toString()}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json', ...(await authHeader()) },
+    });
+    if (!res.ok) return null;
+    const body: unknown = await res.json();
+    if (!Array.isArray(body)) return null;
+    return body as ShortFeedItem[];
+  } catch {
+    return null;
+  }
 }
 
 export async function fetchFollowingFeed(limit: number, before: string | null): Promise<ShortFeedItem[]> {
@@ -188,6 +228,12 @@ export async function fetchPageShorts(businessPageId: string, limit: number, bef
 }
 
 export async function fetchShortById(shortId: string): Promise<ShortFeedItem | null> {
+  // Stays on the direct RPC on purpose (2026-10-09). An edge route was written and withdrawn the
+  // same day: `shorts_get_one` is one primary-key lookup (9.6 ms) and the edge version was 1 → 1
+  // calls on the hot path and 1 → 2 for everything per-viewer. Worse, `[]` is truthy, so an edge
+  // answer of "nothing shareable" would have stopped this fallback from running — and the author's
+  // own draft, a followers-only Short the author does not follow, and a moderator's view of a
+  // blocked author all live ONLY on this per-viewer path.
   const { data, error } = await supabase.rpc('shorts_get_one', { p_short_id: shortId });
   if (error) throw error;
   const rows = (data ?? []) as unknown as ShortFeedItem[];
@@ -549,7 +595,9 @@ export async function publishShort(input: {
   caption: string | null;
   category: string | null;
   countryId: string | null;
-  visibility: 'public' | 'followers' | 'private';
+  // "private" removed 2026-10-09; see the note in ShortComposer. The database still accepts the
+  // value for the one Short that predates the removal, but nothing here can send it any more.
+  visibility: 'public' | 'followers';
   language: string | null;
   /** Required (Paths). Validated and normalised again by the database. */
   hashtags: string[];

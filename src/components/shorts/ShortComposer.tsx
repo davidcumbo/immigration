@@ -52,7 +52,11 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
   const [routePhrase, setRoutePhrase] = useState('');
   const [tagsTouched, setTagsTouched] = useState(false);
   const tagsValid = !hashtagsError(hashtags) && !routePhraseError(routePhrase);
-  const [visibility, setVisibility] = useState<'public' | 'followers' | 'private'>('public');
+  // "private" was removed from the product on 2026-10-09 (owner: "remova privado no codigo"). The
+  // database column still accepts it and one Short published before the removal still carries it:
+  // that Short stays visible only to its author and to moderators, which is the correct behaviour
+  // and is why nothing was migrated away. Nothing can create a new one.
+  const [visibility, setVisibility] = useState<'public' | 'followers'>('public');
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   // 0..1 while the video is being compressed on this device, null otherwise.
   const [compressing, setCompressing] = useState<number | null>(null);
@@ -356,7 +360,6 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
                 >
                   <option value="public">Público</option>
                   <option value="followers">Só seguidores</option>
-                  <option value="private">Privado</option>
                 </select>
               </label>
 

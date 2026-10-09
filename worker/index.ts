@@ -167,6 +167,8 @@ import { FOLD_CRON, foldEngagementCounters } from './events/fold';
 import { withRequestMetrics, type ApiMetricsEnv } from './platform/metrics';
 import { HOME_PAGE_ROUTE, handleHomePage, type HomeApiEnv } from './feed/api';
 import { invalidateViewerVector, refreshFeedPools } from './feed/leaves';
+import { runDatabaseJobs } from './jobs/dbJobs';
+import { SHORTS_VIRAL_ROUTE, handleShortsViral } from './shortsFeed';
 import { DB_EVENT_ROUTE, handleDbEvent, type DbEventsEnv } from './events/dbEvents';
 import { FEED_QUEUE_NAME, consumeFeedEventBatch } from './events/feedConsumer';
 import {
@@ -276,6 +278,21 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   EDGE_DB_PERCENT?: string;
   /** Analytics Engine dataset `himmih_db`: one point per service call, no ids (worker/platform/dbMetrics.ts). */
   DB_METRICS?: AnalyticsEngineDataset;
+  /**
+   * "off" (default) | "on": run the database's recurring jobs from this Worker's cron instead of
+   * pg_cron (worker/jobs/dbJobs.ts). Born off, and it MUST stay off until the matching pg_cron jobs
+   * are unscheduled — two of the three send email or advance advertising state, so running both
+   * schedulers at once fires them twice.
+   */
+  DB_JOBS?: string;
+  /**
+   * "off" (default) | "on": serve GET /api/shorts/viral from the edge, ranking the shared pool the
+   * cron already keeps instead of letting every viewer re-run `shorts_viral_feed` in Postgres
+   * (worker/shortsFeed.ts). SHORTS_EDGE_PERCENT is the share of accounts while "on", default 100.
+   * With "off" the route answers 404 SHORTS_EDGE_OFF and the client keeps its direct RPC.
+   */
+  SHORTS_EDGE?: string;
+  SHORTS_EDGE_PERCENT?: string;
 }
 
 export type ModerationContentType = "comment" | "journey_comment";
@@ -385,6 +402,9 @@ const POST_API_PATHS = new Set([
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
 const GET_API_PATHS = new Set([
   "/api/search",
+  // GET-only (worker/shortsFeed.ts). Was filed under POST_API_PATHS on first release, so a POST to
+  // it answered 405 with `Allow: POST` — the wrong hint. Caught by the 2026-10-09 review.
+  "/api/shorts/viral",
   "/api/search/suggestions",
   "/api/reference/geo",
   "/api/home/sidebar",
@@ -6180,6 +6200,12 @@ const handlers = {
       if (pathname === "/api/shorts/poster" && request.method === "POST") {
         return await handleShortsPoster(request, env, url);
       }
+      // The Shorts viral feed, ranked at the edge from the shared pool the cron already keeps
+      // (worker/shortsFeed.ts). 404 SHORTS_EDGE_OFF while the switch excludes the caller, so the
+      // client falls straight back to its direct RPC.
+      if (pathname === SHORTS_VIRAL_ROUTE && request.method === "GET") {
+        return await handleShortsViral(request, env, { getBearerToken, getUserId: (t) => getUserId(t, env), json });
+      }
       if (pathname === "/api/shorts/playback-token" && request.method === "POST") {
         return await handleShortsPlaybackToken(request, env);
       }
@@ -6480,6 +6506,17 @@ const handlers = {
         ),
       );
     }
+    // The database's own recurring jobs, moved off pg_cron (worker/jobs/dbJobs.ts). A no-op while
+    // DB_JOBS is "off", which is where it stays until the pg_cron jobs are unscheduled: two of the
+    // three have outward side effects and running both schedulers would fire them twice.
+    ctx.waitUntil(
+      runDatabaseJobs(env).then(
+        (outcome) => {
+          if (outcome.enabled) console.log(JSON.stringify({ msg: "db_jobs", ran: outcome.ran.length, failed: outcome.failed.length }));
+        },
+        (error) => console.error("Database jobs failed:", (error as Error)?.message),
+      ),
+    );
     ctx.waitUntil(
       drainSearchIndex(env as SearchIndexerEnv).then(
         (result) => {

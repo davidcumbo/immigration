@@ -92,7 +92,7 @@ npx wrangler dev --config wrangler.worker.jsonc --port 8787 \
   --var ENGAGEMENT_PIPELINE:on --var ENGAGEMENT_PIPELINE_PERCENT:100
 ```
 
-Three gotchas met on 2026-10-07 while bringing this up on Windows:
+Four gotchas met on Windows — 0 to 2 on 2026-10-07, 3 on 2026-10-08:
 
 0. **Secrets.** With `--var` flags on the command line, the secrets in `.dev.vars` did NOT reach the
    Worker (wrangler printed "Using secrets defined in .dev.vars", yet `/api/events/shorts` answered
@@ -113,9 +113,28 @@ Three gotchas met on 2026-10-07 while bringing this up on Windows:
    while `/api/home/sidebar` works, the DO SQLite storage could not be opened. Seen with `--persist-to` under a
    path containing an 8.3 short name (`…\DAVHUS~1\…`). Persist to a plain path (`--persist-to C:\tmp\immi-load-state`
    or the default `.wrangler/state`).
+3. **The Hyperdrive binding refuses to start locally.** Since the private-path work added the `HYPERDRIVE`
+   binding to `wrangler.worker.jsonc`, `wrangler dev` exits before listening with *"When developing locally,
+   you should use a local Postgres connection string to emulate Hyperdrive functionality… set the value of
+   the `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` variable"*. There is no local Postgres on
+   this machine, and the load scenarios never query Hyperdrive (they exercise the read paths; `EDGE_DB`
+   covers background jobs only). Export a **dummy** string for the local run and keep `--var EDGE_DB:off`,
+   so nothing ever dials it:
+
+   ```powershell
+   $env:CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE='postgresql://loadtest:loadtest@127.0.0.1:5432/postgres'
+   ```
+
+   The binding is only read when a query runs, so the string is never connected to. Alternatively give the
+   binding a `localConnectionString` in the config, which fixes it for every local run.
 
 The AI Search binding prints a warning that it "always accesses remote resources": no load scenario touches
 search, so nothing remote is called.
+
+**Probing on Windows PowerShell 5.1:** `Invoke-WebRequest -SkipHttpErrorCheck` does not exist before
+PowerShell 7, so a 401 raises an exception and a readiness loop reports "NOT READY" for a Worker that is
+already serving. Wait for `Ready on http://127.0.0.1:8787` in wrangler's stdout, and probe with `node`
+(`fetch` returns 401 as a value) rather than `Invoke-WebRequest`.
 
 Knobs worth comparing between runs (the Worker reads them per request, so just restart `wrangler dev`):
 
@@ -297,6 +316,57 @@ today's 33 333; 78.9× the Micro knee); with `--aggregator`, 7 156 PostgREST + 1
 PostgREST alone 28.6×. The aggregator costs about half a PostgREST call more per page than today's cached feed page
 — it buys ranking, the viewer's own lists and live counters in one call instead of a stale global page — and the
 auth confirmation stays the largest remaining cost.
+
+## Sample run — 2026-10-08, `AUTH_REMOTE_CHECK=shared` measured for the first time
+
+Every model before this one carried the auth confirmation as the dominant Postgres cost and called
+`AUTH_REMOTE_CHECK=shared` the fix *without measuring it*. The switch is on in production (commit 8fbd4ee).
+This run measures it, with `HOME_AGGREGATOR` and `ENGAGEMENT_PIPELINE` on at 100 % and `EDGE_DB:off`.
+
+**The identity space decides the answer, and it is easy to fool yourself.** `--users` is the size of the
+identity space and ids are drawn uniformly from it, so it sets how often a token repeats — and a per-token
+cache can only help a token it has already seen:
+
+| `--users` | actions in last step | Auth / action | What it means |
+| --- | --- | --- | --- |
+| 200 000 | 25 | **1.00** | every action drew a never-seen token; one `GET /auth/v1/user` each. The cache cannot help and is not broken. |
+| 50 | 45 | **0.489** | ~2 uses per token: the first pays, the second is free. |
+| 5 | 89 | **0** | all five tokens already warm in KV — *zero* confirmations for 89 actions. |
+
+So `shared` costs **one confirmation per token per TTL, then nothing**. A real session reuses one token
+across its ~18 actions, so it pays ~1 confirmation per *session*, not per action — which is what the model's
+shared-auth variant assumes, now measured rather than asserted.
+
+**Do not read PostgREST counts off a small identity space.** At `--users 5` PostgREST fell to 0.449/action,
+but only because viewer-specific work (`feed_page_overlay`, `feed_viewer_vector`) deduped across five
+viewers. With real distinct viewers it does not. Take **PostgREST from a large identity space** (2.43/action
+at `--users 200000`, c=1,2,4) and **auth from the reuse runs**. Mixing them understates both.
+
+Latency is again meaningless: 658–1 300 MB free on an 8 GB laptop shared with other sessions, and the p95
+SLO aborted at c=8 (3 605 ms). Zero errors at every step in every run.
+
+### 200 000 simultaneously-active users, from these costs
+
+200 000 *simultaneous* users is not the model's input, so the bridge is `concurrent = sessions/s ×
+session length`: 4 000 000 daily actives × 4 sessions × a 15 % peak hour = 666.7 sessions/s, which at a
+300 s session is 200 000 people in-session at once. Cross-check: 200 000 × 18 actions ÷ 300 s = 12 000
+actions/s, exactly the edge figure.
+
+| Peak hour | BEFORE (direct reads) | auth per action | auth shared (measured) |
+| --- | --- | --- | --- |
+| Edge (Worker) req/s | 667 | 12 000 | 12 000 |
+| PostgREST req/s | 26 667 | 5 831 | 5 831 |
+| Auth confirmations/s | — | 11 000 | **667** |
+| **Total Postgres req/s** | 26 667 | 16 831 | **6 497** |
+| × the 250 req/s Micro knee | 106.7× | 67.3× | **26.0×** |
+
+Shared auth is worth **10 333 Postgres req/s** at this scale — 41× the Micro knee on its own, 61 % of the
+whole AFTER load. It is the single largest win in the architecture and it is real.
+
+It is still not enough for the 90 % rule: 12 000 edge req/s allows 1 200 to reach Postgres, and 6 497 do —
+5.4× the budget. The remaining load is no longer auth but the **feed page at 3 627 req/s** (3 pages/session ×
+1.48 PostgREST), then profile view (1 000), token mint (780) and the inbox (667). Those four are where the
+next reduction has to come from; a Micro instance is 26× short regardless.
 
 ## 6. Tests
 
