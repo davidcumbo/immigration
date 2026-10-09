@@ -142,7 +142,12 @@ export function useDiscoveryMix(options: {
     [items, isFollowed],
   );
 
-  const personalized = enabled && Boolean(viewerId) && recConfig?.enabled !== false && profile.resolved;
+  // `=== true`, not `!== false`: a config that has not arrived yet is UNKNOWN, and unknown must not
+  // read as "personalization allowed". The failure path already agreed (fetchRecConfig answers
+  // DEFAULT_REC_CONFIG, enabled:false); what this changes is the in-flight window, where the lax
+  // form briefly allowed it. Cost: the mix starts one request later for a reader whose config is
+  // not cached; it was already waiting on the profile read, so nothing visible moves.
+  const personalized = enabled && Boolean(viewerId) && recConfig?.enabled === true && profile.resolved;
   /**
    * Reordering the stream and labelling a post are statements about this reader, so both wait
    * on the engine's own opt-out as well as on a follow set complete enough to be trusted.
