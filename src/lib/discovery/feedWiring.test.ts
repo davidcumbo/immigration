@@ -21,9 +21,19 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     );
     expect(FEED).toContain("usePeopleSuggestions(railsWanted('people')");
     expect(FEED).toContain("useCommunitySuggestions(railsWanted('communities')");
-    // And it must NOT be waiting for the profile read before asking: that cost the rails their
-    // place on the first page, because the positions are decided once.
+    // And it must NOT wait for the profile read, nor for the feed to have N items, before asking:
+    // the render in which the feed first has items is the render in which page one's positions
+    // are committed, so a rail asked for then can only ever land on page two.
     expect(FEED).not.toContain('railsReady && mix.cooldownReady');
+    expect(FEED).toContain("usePeopleSuggestions(railsWanted('people'));");
+    expect(FEED).toContain("useCommunitySuggestions(railsWanted('communities'));");
+    expect(FEED).not.toMatch(/railsWanted\('(people|communities)'\) && feedItems\.length/);
+  });
+
+  it('keys the planners on the feed generation, not on the first item', () => {
+    // The first item also changes when the reader blocks its author; rebuilding the planners
+    // then re-decided every block on screen (hooks/useDiscoveryMix.test.ts covers the hook).
+    expect(FEED).toContain('generation: feed.generation');
   });
 
   it('plans the ads over the prepared stream, not the raw feed', () => {

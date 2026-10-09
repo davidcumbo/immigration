@@ -228,7 +228,9 @@ export function Feed() {
    * someone is scrolling only shows up below them (lib/homeFeed.ts).
    */
   const mixEnabled = !isAnonymous && feedMode === 'text';
-  const mix = useDiscoveryMix({ viewerId: session?.user.id, enabled: mixEnabled, items: feedItems });
+  const mix = useDiscoveryMix({
+    viewerId: session?.user.id, enabled: mixEnabled, items: feedItems, generation: feed.generation,
+  });
   /**
    * The rails are asked for AS SOON AS the feed has items, not after the cadence read resolves.
    * Their positions are decided once and never revisited (lib/discovery/blocks.ts), so a rail
@@ -243,8 +245,13 @@ export function Feed() {
    * reader is not going to be shown is the one cost not worth paying for a faster first page.
    */
   const railsWanted = (surface: 'people' | 'communities') => mixEnabled && mix.cooldownReady(surface);
-  const suggestedPeople = usePeopleSuggestions(railsWanted('people') && feedItems.length >= 3);
-  const suggestedCommunities = useCommunitySuggestions(railsWanted('communities') && feedItems.length >= 8);
+  // From MOUNT, not from "the feed has N items": that is the very render in which the first page
+  // is composed and its positions committed, so a rail asked for then could only ever land on page
+  // two. Asked for at mount, it races the feed's own first paint (page + personal layer, two round
+  // trips) with one. A feed too short for a rail is the planner's call, not the fetch's: no block
+  // goes before the third item, and the gap does the rest.
+  const suggestedPeople = usePeopleSuggestions(railsWanted('people'));
+  const suggestedCommunities = useCommunitySuggestions(railsWanted('communities'));
   // Whether followed can be told from suggested at all (hooks/useDiscoveryMix.ts): the read
   // resolved, the reader did not opt out of personalization, and their follow set fits the
   // payload's cap. Until then the feed is composed exactly as it arrives.
