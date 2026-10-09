@@ -164,6 +164,8 @@ export function CityPicker({ label, countryCode, value, language, onChange }: {
               <p className="ui-row-desc">{t('geoCityFreeTextHint')}</p>
             </div>
           </li>
+          {/* The city list is GeoNames data, licensed CC BY 4.0: the credit travels with it. */}
+          <li className="px-4 py-2 text-[11px] font-medium text-muted-foreground" role="presentation">{t('geoCitiesCredit')}</li>
         </ul>
       )}
       {!showList && freeText && countryCode && (
