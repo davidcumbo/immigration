@@ -1,0 +1,145 @@
+#!/usr/bin/env node
+/**
+ * The ratchet on direct browser → Postgres access.
+ *
+ * WHY. Measured on production on 2026-10-09 over 36 days of pg_stat_statements: the application's
+ * own queries are 358 distinct targets and 1 885 262 ms of database time, and the load is extremely
+ * concentrated — the top 3 targets are 50.2 % of it, the top 10 are 81.4 %. Everything the Worker
+ * caches, aggregates or pools is bypassed by a call the browser makes straight to PostgREST, and
+ * `max_connections` on this instance is 60. Moving those reads behind the Worker is the one piece of
+ * scaling work that is expensive to retrofit later, so it is being done screen by screen.
+ *
+ * WHAT THIS GUARDS. Not the migration itself — a ratchet. The count may fall and may never rise.
+ * Without it the surface grows while the migration is in flight and the work never converges: every
+ * new screen adds its own `supabase.from(...)`, and the number we are driving down drifts up behind
+ * us. With it, a new direct call fails the gate and the author has to either use a Worker route or
+ * raise the ceiling deliberately, in a diff someone reviews.
+ *
+ * WHAT IT COUNTS. Only calls that name a table or a function as a string literal — `.from('posts')`
+ * and `.rpc('shorts_get_one')`. That is deliberately narrow: `Array.from(...)` is not database
+ * access, and counting a bare `.from(` inflated an earlier measurement of this very surface by 173
+ * (the honest figure was 749, not 939). A dynamic table name would slip past this, which is
+ * acceptable: the point is to stop casual growth, not to be a sandbox.
+ *
+ * HOW TO LOWER THE CEILING. Move calls to a Worker route, run this, and set BASELINE to the number
+ * it prints. Lowering it is the whole point; the gate refuses to pass if the ceiling is left higher
+ * than reality by more than SLACK, so the ratchet cannot quietly stop ratcheting.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+/**
+ * The ceiling. Measured 2026-10-09: 535 table reads + 214 function calls = 749, in 127 files.
+ * This may only ever be lowered. See the header for how.
+ */
+const BASELINE = 749;
+/**
+ * How far below the ceiling the real count may sit before the gate complains that the ceiling is
+ * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.
+ */
+const SLACK = 25;
+
+const ROOT = process.cwd();
+const SCAN_ROOT = 'src';
+const EXTENSIONS = new Set(['.ts', '.tsx']);
+/** Generated or vendored files that are not hand-written call sites. */
+const EXEMPT = new Set([
+  path.join('src', 'lib', 'database.types.ts'),
+]);
+
+/** `.from('table')` / `.rpc('fn')`, single or double quoted, with optional whitespace. */
+const CALL = /\.(from|rpc)\(\s*['"]([a-z0-9_]+)['"]/g;
+
+/** @returns {string[]} every scanned file, repo-relative */
+function walk(dir, out = []) {
+  for (const entry of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+    const relative = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
+      walk(relative, out);
+    } else if (EXTENSIONS.has(path.extname(entry.name)) && !EXEMPT.has(relative)) {
+      out.push(relative);
+    }
+  }
+  return out;
+}
+
+function main() {
+  if (!fs.existsSync(path.join(ROOT, SCAN_ROOT))) {
+    console.error(`direct-db-audit: no ${SCAN_ROOT}/ directory — run from the repository root`);
+    return 1;
+  }
+
+  /** @type {Map<string, {from: number, rpc: number}>} */
+  const perFile = new Map();
+  /** @type {Map<string, number>} */
+  const perTarget = new Map();
+  let tableReads = 0;
+  let functionCalls = 0;
+
+  for (const file of walk(SCAN_ROOT)) {
+    const source = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    let match;
+    CALL.lastIndex = 0;
+    while ((match = CALL.exec(source)) !== null) {
+      const kind = match[1];
+      const target = match[2];
+      const entry = perFile.get(file) ?? { from: 0, rpc: 0 };
+      if (kind === 'from') { entry.from += 1; tableReads += 1; } else { entry.rpc += 1; functionCalls += 1; }
+      perFile.set(file, entry);
+      perTarget.set(target, (perTarget.get(target) ?? 0) + 1);
+    }
+  }
+
+  const total = tableReads + functionCalls;
+  const files = perFile.size;
+
+  if (total > BASELINE) {
+    const worst = [...perFile.entries()]
+      .sort((a, b) => (b[1].from + b[1].rpc) - (a[1].from + a[1].rpc))
+      .slice(0, 10)
+      .map(([file, c]) => `    ${String(c.from + c.rpc).padStart(4)}  ${file}`);
+    console.error([
+      '',
+      `direct-db-audit FAILED: ${total} direct Postgres calls, ceiling is ${BASELINE} (+${total - BASELINE}).`,
+      '',
+      'A new `supabase.from(\'table\')` or `supabase.rpc(\'fn\')` was added. The browser talking',
+      'straight to PostgREST bypasses every Worker cache, pool and aggregator, and this instance',
+      'has 60 connections in total. Use a Worker route instead.',
+      '',
+      'If this call genuinely has to be direct (an admin-only screen, a one-off write), raise',
+      'BASELINE in scripts/direct-db-audit.mjs in the same commit, so the decision is reviewable.',
+      '',
+      '  Files with the most direct calls:',
+      ...worst,
+      '',
+    ].join('\n'));
+    return 1;
+  }
+
+  if (total < BASELINE - SLACK) {
+    console.error([
+      '',
+      `direct-db-audit: the ceiling is stale. Real count is ${total}, BASELINE says ${BASELINE}.`,
+      `Lower BASELINE to ${total} in scripts/direct-db-audit.mjs so the ratchet keeps holding.`,
+      '',
+    ].join('\n'));
+    return 1;
+  }
+
+  const topTargets = [...perTarget.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5)
+    .map(([t, n]) => `${t} x${n}`).join(', ');
+  console.log(
+    `direct-db-audit passed: ${total} direct Postgres calls (${tableReads} table reads, `
+    + `${functionCalls} function calls) across ${files} files; ceiling ${BASELINE}. `
+    + `Most called: ${topTargets}.`,
+  );
+  return 0;
+}
+
+try {
+  process.exitCode = main();
+} catch (error) {
+  console.error(`direct-db-audit: error: ${error?.message ?? error}`);
+  process.exitCode = 1;
+}
