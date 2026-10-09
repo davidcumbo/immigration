@@ -30,10 +30,12 @@ import { fetchDiscoveryProfile } from '../lib/discovery/client';
 import { discoveryBudget, measureInventory, neutralDiscoveryBudget } from '../lib/discovery/budget';
 import { createBlockPlanner, type BlockPlanner } from '../lib/discovery/blocks';
 import { createPostMixer, type PostMixer } from '../lib/discovery/postMix';
-import { createFollowedTest, isOwnedFeedItem, type FeedItemLike } from '../lib/discovery/followed';
+import { createFollowedTest, createOwnTest, isOwnedFeedItem, type FeedItemLike } from '../lib/discovery/followed';
+import { createStoryRouter, type StoryRouter } from '../lib/discovery/compose';
 import {
   observeDiscoveryDepth,
   readDiscoverySession,
+  resetDiscoverySession,
   subscribeDiscoverySession,
 } from '../lib/discovery/sessionState';
 import {
@@ -61,18 +63,24 @@ export interface DiscoveryMix {
   classifies: boolean;
   /** The item comes from an account this reader follows (or is their own). */
   isFollowed: (item: FeedItemLike) => boolean;
+  /** The item is the reader's own. */
+  isOwn: (item: FeedItemLike) => boolean;
   /** Enough time has passed since this rail was last seen, under the current budget. */
   cooldownReady: (surface: RailSurface) => boolean;
   planner: BlockPlanner;
   mixer: PostMixer<any>;
+  router: StoryRouter;
 }
+
+/** Stable identity for "no items" — see the budget memo below. */
+const NO_ITEMS: readonly FeedItemLike[] = Object.freeze([]);
 
 export function useDiscoveryMix(options: {
   viewerId: string | undefined;
   enabled: boolean;
   items?: readonly FeedItemLike[];
 }): DiscoveryMix {
-  const { viewerId, enabled, items = [] } = options;
+  const { viewerId, enabled, items = NO_ITEMS } = options;
 
   // The cooldown has to be able to elapse while the page is open, and a tab that comes back
   // from the background has to re-check it: the same minute timer the per-surface policies
@@ -116,11 +124,18 @@ export function useDiscoveryMix(options: {
   // next render, not on the next visit.
   const [session, setSession] = useState(readDiscoverySession);
   useEffect(() => subscribeDiscoverySession(() => setSession(readDiscoverySession())), []);
+  // A different account in the same tab starts from zero (lib/discovery/sessionState.ts).
+  const accountRef = useRef<string | undefined>(viewerId);
+  if (accountRef.current !== viewerId) {
+    accountRef.current = viewerId;
+    resetDiscoverySession();
+  }
   useEffect(() => {
     if (enabled) observeDiscoveryDepth(items.length);
   }, [enabled, items.length]);
 
   const isFollowed = useMemo(() => createFollowedTest(profile, viewerId), [profile, viewerId]);
+  const isOwn = useMemo(() => createOwnTest(viewerId), [viewerId]);
 
   const inventory = useMemo(
     () => measureInventory(items, isFollowed, isOwnedFeedItem),
@@ -160,13 +175,14 @@ export function useDiscoveryMix(options: {
   // A new feed (a refresh, a different first post) starts from a clean sheet; an appended page
   // never does.
   const generationKey = `${viewerId ?? ''}:${items[0]?.id ?? ''}`;
-  const plannersRef = useRef<{ key: string; planner: BlockPlanner; mixer: PostMixer<any> } | null>(null);
+  const plannersRef = useRef<{ key: string; planner: BlockPlanner; mixer: PostMixer<any>; router: StoryRouter } | null>(null);
   if (!plannersRef.current || plannersRef.current.key !== generationKey) {
     // The seed only rotates which kind takes the first free slot (lib/discovery/blocks.ts).
     plannersRef.current = {
       key: generationKey,
       planner: createBlockPlanner(budget, hashSeed(generationKey)),
       mixer: createPostMixer<any>(),
+      router: createStoryRouter(),
     };
   }
   plannersRef.current.planner.setBudget(budget);
@@ -178,9 +194,11 @@ export function useDiscoveryMix(options: {
     ready: profileQuery.isFetched,
     classifies,
     isFollowed,
+    isOwn,
     cooldownReady,
     planner: plannersRef.current.planner,
     mixer: plannersRef.current.mixer,
+    router: plannersRef.current.router,
   };
 }
 

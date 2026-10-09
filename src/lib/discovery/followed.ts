@@ -54,6 +54,17 @@ export function createFollowedTest(
   };
 }
 
+/** The reader's own posts, journeys and story rows. */
+export function createOwnTest(viewerId: string | undefined): (item: FeedItemLike) => boolean {
+  if (!viewerId) return () => false;
+  return (item) => {
+    if (!item) return false;
+    if (item.type === 'turismo_group') return (item.authorId ?? item.posts?.[0]?.user_id) === viewerId;
+    if (item.type === 'turismo_journey') return item.author?.id === viewerId;
+    return item.authorUserId === viewerId;
+  };
+}
+
 /** The item kinds the inventory is measured over — the ones that have an owner. */
 export function isOwnedFeedItem(item: FeedItemLike): boolean {
   return item.type === 'post' || item.type === 'turismo_group' || item.type === 'turismo_journey';

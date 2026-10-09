@@ -18,8 +18,8 @@ describe('algorithmic people suggestions between Shorts', () => {
   it('uses the discovery budget, ranked order and caps without repeating profiles', () => {
     const items = videos(100), slots = planShortSuggestions([], items, people, 0, wide());
     expect(slots).toHaveLength(4);
-    expect(slots[0].afterKey).toBe('short:video-2:0');
-    expect(slots[1].afterKey).toBe('short:video-8:0');
+    expect(slots[0].afterKey).toBe('short:video-4:0');
+    expect(slots[1].afterKey).toBe('short:video-14:0');
     expect(slots.flatMap(s => s.ids)).toEqual(people.slice(0, 24).map(p => p.id));
     expect(planShortSuggestions([], items, people, 0, narrow())).toHaveLength(2);
   });
@@ -34,12 +34,12 @@ describe('algorithmic people suggestions between Shorts', () => {
   });
   it('never inserts an empty panel or a panel after the last available video', () => {
     expect(planShortSuggestions([], videos(20), [], 0, wide())).toEqual([]);
-    expect(planShortSuggestions([], videos(3), people, 0, wide())).toEqual([]);
-    expect(planShortSuggestions([], videos(4), people, 0, wide())).toHaveLength(1);
+    expect(planShortSuggestions([], videos(4), people, 0, wide())).toEqual([]);
+    expect(planShortSuggestions([], videos(6), people, 0, wide())).toHaveLength(1);
   });
   it('keeps existing slots fixed on follow/dismiss and appends only ahead when results arrive late', () => {
     const items = videos(40), slots = planShortSuggestions([], items, people, 15, wide());
-    expect(slots.map(s => s.afterKey)).toEqual(['short:video-17:0', 'short:video-23:0', 'short:video-29:0', 'short:video-35:0']);
+    expect(slots.map(s => s.afterKey)).toEqual(['short:video-19:0', 'short:video-29:0']);
     expect(planShortSuggestions(slots, items, people.slice(10), 15, narrow())).toBe(slots);
     const before = buildShortsTimeline(items, slots).findIndex(e => e.kind === 'short' && e.short.id === 'video-15');
     expect(before).toBe(15);
@@ -47,8 +47,8 @@ describe('algorithmic people suggestions between Shorts', () => {
   it('maps tokens and advertising to raw video indexes and uses unique keys for loops', () => {
     const items = [...videos(4), ...videos(4)];
     const timeline = buildShortsTimeline(items, planShortSuggestions([], items, people, 0, wide()));
-    expect(timeline[3]).toMatchObject({ kind: 'people', shortIndex: 2 });
-    expect(timeline[4]).toMatchObject({ kind: 'short', shortIndex: 3, short: { id: 'video-3' } });
+    expect(timeline[5]).toMatchObject({ kind: 'people', shortIndex: 4 });
+    expect(timeline[6]).toMatchObject({ kind: 'short', shortIndex: 5, short: { id: 'video-1' } });
     expect(new Set(timeline.map(e => e.key)).size).toBe(timeline.length);
   });
 });

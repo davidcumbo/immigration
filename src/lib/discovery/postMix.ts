@@ -25,6 +25,12 @@ export interface PostMixOptions<T> {
   budget: DiscoveryBudget;
   /** The item comes from an account this reader does not follow. */
   isDiscovery: (item: T) => boolean;
+  /**
+   * May be pulled UP into an earlier slot. Everything non-discovery, unless the caller says
+   * otherwise — the Home Feed excludes the reader's own posts, because hoisting somebody's old
+   * post above everything newer is not what "followed first" is for.
+   */
+  isPromotable?: (item: T) => boolean;
   /** Only these items take part: everything else keeps its exact place in the stream. */
   isMixable: (item: T) => boolean;
   /** Off for an anonymous reader, and whenever the engine is not in play. */
@@ -98,9 +104,10 @@ export function createPostMixer<T extends { id: string; type: string }>(): PostM
           if (!head) return;
           const wouldExceed = (discoveryPlaced + 1) / (slot + 1) > options.budget.targetShare;
           if (options.isDiscovery(head) && wouldExceed) {
-            // Promote the next followed item. When there is none, the quota gives way: an
+            // Promote the next promotable item. When there is none, the quota gives way: an
             // empty slot would be a worse feed than one more suggestion.
-            const followed = pool.find((item) => !used.has(keyOf(item)) && !options.isDiscovery(item));
+            const promotable = options.isPromotable ?? ((item: T) => !options.isDiscovery(item));
+            const followed = pool.find((item) => !used.has(keyOf(item)) && promotable(item));
             pick = followed ?? head;
           } else {
             pick = head;

@@ -24,7 +24,7 @@ import { COMMUNITIES_PER_RAIL } from '../lib/communitySuggestions';
 import { usePeopleSuggestions } from '../hooks/usePeopleSuggestions';
 import { PEOPLE_PER_RAIL } from '../lib/peopleSuggestions';
 import { useDiscoveryMix } from '../hooks/useDiscoveryMix';
-import { composeDiscoveryMix } from '../lib/discovery/compose';
+import { composeDiscoveryMix, prepareDiscoveryStream } from '../lib/discovery/compose';
 import { adForFeedSlot, useFeedAds } from '../lib/feedAds';
 import { FEED_FRESHNESS } from '../lib/feedQuery';
 import { INFINITE_QUERY_MAX_PAGES } from '../lib/queryPolicy';
@@ -216,10 +216,6 @@ export function Feed() {
   const feed = useHomeFeed({ session, t });
   const feedItems = feed.items;
 
-  // Sponsored cards (HIMMIH Ads, placement FEED — see feedAds.ts). The inventory is the one
-  // edge-cached copy every visitor shares; matching it to this reader happens on the device.
-  const feedAds = useFeedAds({ enabled: !isAnonymous, items: feedItems });
-
   /**
    * THE DISCOVERY MIX (lib/discovery/, owner's rule 2026-10-09).
    *
@@ -247,24 +243,42 @@ export function Feed() {
   // resolved, the reader did not opt out of personalization, and their follow set fits the
   // payload's cap. Until then the feed is composed exactly as it arrives.
   const classifies = mixEnabled && mix.classifies;
+  /**
+   * Step 1: the inventory and the stream (lib/discovery/compose.ts). Kept separate from the
+   * blocks below so the ads engine can plan against the SAME list the render walks — its rule
+   * is "a card after every 6th item", and a list that still held the story rows the mix pulled
+   * out would put every sponsored card against a different post than it was planned for.
+   */
+  const prepared = useMemo(
+    () => prepareDiscoveryStream(feedItems, {
+      budget: mix.budget,
+      mixer: mix.mixer,
+      router: mix.router,
+      isFollowed: mix.isFollowed,
+      isOwn: mix.isOwn,
+      classifies,
+    }),
+    [feedItems, classifies, mix.budget, mix.isFollowed, mix.isOwn, mix.mixer, mix.router],
+  );
+
+  // Sponsored cards (HIMMIH Ads, placement FEED — see feedAds.ts). The inventory is the one
+  // edge-cached copy every visitor shares; matching it to this reader happens on the device.
+  const feedAds = useFeedAds({ enabled: !isAnonymous, items: prepared.stream });
+
+  // Step 2: the blocks, and the sponsored cards, between the stream’s items.
   const visibleItems = useMemo(
-    () => composeDiscoveryMix(feedItems, {
+    () => composeDiscoveryMix(prepared, {
       budget: mix.budget,
       planner: mix.planner,
-      mixer: mix.mixer,
-      isFollowed: mix.isFollowed,
-      classifies,
       availablePeople: mix.cooldownReady('people') ? suggestedPeople.people.length : 0,
       availableCommunities: mix.cooldownReady('communities') ? suggestedCommunities.communities.length : 0,
       peoplePerRail: PEOPLE_PER_RAIL,
       communitiesPerRail: COMMUNITIES_PER_RAIL,
       adFor: (realCount: number) => adForFeedSlot(feedAds, realCount),
     }),
-    // `mix.planner` and `mix.mixer` are stable for the lifetime of this feed, and the budget
-    // and the followed test are memoised — so this recomputes when the feed, the ads or the
-    // cadence actually change, not on every render.
-    [feedItems, feedAds, classifies, mix.budget, mix.isFollowed, mix.planner, mix.mixer,
-      suggestedPeople.people, suggestedCommunities.communities],
+    // The planner is stable for the lifetime of this feed and the budget is memoised, so this
+    // recomputes when the stream, the ads or the cadence actually change, not on every render.
+    [prepared, feedAds, mix.budget, mix.planner, suggestedPeople.people, suggestedCommunities.communities],
   );
 
   /**
