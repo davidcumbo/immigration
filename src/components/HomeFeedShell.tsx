@@ -30,16 +30,17 @@ import './ui/coverflowGallery.css';
 export const HOME_FEED_LAYOUT = Object.freeze({
   page: 'max-w-6xl mx-auto px-1 sm:px-4 lg:px-8 py-4 relative min-h-screen',
   grid: 'grid grid-cols-1 lg:grid-cols-12 gap-6 relative min-h-screen',
-  // The column starts below the stories band (it used to be pulled up over the band's bottom
-  // edge): the feed's mode bar follows the cards directly, nothing overlaps them.
-  column: 'lg:col-span-8 space-y-6 w-full relative z-10',
+  // -mt-12: the column is pulled 48 px up over the stories band, so the mode bar sits on the
+  // line between the band and the posts (the owner, 2026-10-09 — as the strip had it before).
+  // The band keeps those 48 px free of cards (StoriesStripFrame's pb-12).
+  column: 'lg:col-span-8 space-y-6 w-full relative z-10 -mt-12',
   columnInner: 'relative z-10',
   modeBar: 'ui-card ui-glass-float ui-glass-float--liquid sticky z-20 lg:max-w-[480px] lg:mx-auto overflow-hidden transition-[top] duration-300',
   modeBarRow: 'p-2 flex items-center gap-1.5',
   list: '-mx-1 flex min-w-0 flex-col gap-[14px] relative overflow-hidden sm:mx-0 lg:max-w-[480px] lg:mx-auto',
   listInner: 'relative z-10 flex flex-col gap-[14px]',
-  // -mt-[208px]: exactly the gallery's own height at `lg` (StoriesStripFrame: sm:h-[208px]).
-  rail: 'ui-rail lg:col-span-4 w-full max-w-[340px] ml-auto space-y-4 hidden lg:flex flex-col self-start sticky top-4 -mt-[208px] z-20 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain custom-scrollbar',
+  // -mt-[256px]: exactly the gallery's own height at `lg` (StoriesStripFrame: sm:h-[256px]).
+  rail: 'ui-rail lg:col-span-4 w-full max-w-[340px] ml-auto space-y-4 hidden lg:flex flex-col self-start sticky top-4 -mt-[256px] z-20 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain custom-scrollbar',
   railCard: 'ui-card ui-card--padded ui-card--flush',
 });
 
@@ -67,14 +68,14 @@ export const HOME_RAIL_SECTIONS = Object.freeze([
  * Home layout (the rail's negative top margin is this height), so a band that collapsed
  * would drag the whole feed under the header.
  *
- * Height = the centre card (coverflowGallery.css `--cf-h`) with its margins: 115 px + 25 on a
- * phone (140), 180 px + 28 from `sm` (208) — a little lower than the strip before the reference
- * video's (190 / 260 with the feed pulled 48 px over it). Keep HOME_FEED_LAYOUT.rail's -mt in
- * step with the `sm` height.
+ * Height = the centre card (coverflowGallery.css `--cf-h`) with its margins, 115 px + 25 on a
+ * phone and 180 px + 28 from `sm`, plus the 48 px at the bottom that the feed column is pulled
+ * over (its mode bar sits on the band's lower edge): 188 / 256. Keep HOME_FEED_LAYOUT.rail's -mt
+ * in step with the `sm` height.
  */
 export function StoriesStripFrame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative w-full h-[140px] sm:h-[208px]">
+    <div className="relative w-full h-[188px] sm:h-[256px]">
       {/* The band, painted as its own layer so it can reach further left than this component
           sits: <main> pads its content clear of the fixed left rail (md:pl-[296px]
           lg:pl-[392px], see Layout in App.tsx). It overflows leftwards only — in a
@@ -88,8 +89,10 @@ export function StoriesStripFrame({ children }: { children: React.ReactNode }) {
       <div className="relative max-w-6xl mx-auto px-1 sm:px-4 lg:px-8 h-full">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
           {/* `cf-column` (coverflowGallery.css): the cards are clipped at this column's edges,
-              never under the side rail or past the screen. The cards sit centred in it. */}
-          <div className="cf-column lg:col-span-8 w-full h-full relative">
+              never under the side rail or past the screen. `pb-12` keeps the band's bottom 48 px
+              free for the feed's mode bar, pulled up over it (HOME_FEED_LAYOUT.column); the cards
+              sit centred above. */}
+          <div className="cf-column lg:col-span-8 w-full h-full relative pb-12">
             {children}
           </div>
         </div>
