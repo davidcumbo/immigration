@@ -44,6 +44,11 @@ export interface CoverflowGalleryProps {
   onSelect?: (slide: CoverflowSlide, index: number, originRect: DOMRect | null) => void;
   /** The author's avatar, drawn over the card's photo. */
   renderAvatar?: (slide: CoverflowSlide) => React.ReactNode;
+  /**
+   * The centre card swiped UP (the owner, 2026-10-09: "deslizar um card para cima para vir o
+   * seguinte"). The caller decides which slide comes next; the card lifts with the finger.
+   */
+  onSwipeUp?: (slide: CoverflowSlide, index: number) => void;
   className?: string;
   ariaLabel?: string;
 }
@@ -72,6 +77,8 @@ const MAX_NEAR = 3;
 const HOVER_TILT = 7;
 /** Movement, in px, before a press stops being a tap. */
 const TAP_SLOP = 6;
+/** How far up the centre card must be swiped to bring on the next story. */
+const SWIPE_UP_PX = 44;
 /** The reference's move: a critically damped spring, ~0.3 s to 90 %, no visible overshoot. */
 const SPRING = { type: 'spring' as const, stiffness: 260, damping: 32, mass: 1, restDelta: 0.001, restSpeed: 0.01 };
 /** How far (in seconds of travel) a release projects the gesture's velocity. */
@@ -130,7 +137,7 @@ function ghostWeight(r: number, n: number): number {
   return r > -half && r < -half + CROSS ? 1 - (r + half) / CROSS : 0;
 }
 
-function transformFor(relRaw: number, w: number, hx: number, hy: number): string {
+function transformFor(relRaw: number, w: number, hx: number, hy: number, lift = 0): string {
   // Beyond FAR the card is hidden: the same string every frame, so nothing is written to it.
   const rel = Math.max(-FAR, Math.min(FAR, relRaw));
   const a = Math.abs(rel);
@@ -141,7 +148,8 @@ function transformFor(relRaw: number, w: number, hx: number, hy: number): string
   const hover = a < 1 ? 1 - a : 0;
   const ry = hx * HOVER_TILT * hover;
   const rx = -hy * HOVER_TILT * hover;
-  return `translate(-50%, -50%) translateX(${x.toFixed(2)}px) perspective(${PERSPECTIVE}px) rotateX(${rx.toFixed(2)}deg) rotateY(${(tilt + ry).toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+  const y = a < 1 ? lift * (1 - a) : 0;
+  return `translate(-50%, -50%) translateX(${x.toFixed(2)}px) translateY(${y.toFixed(1)}px) perspective(${PERSPECTIVE}px) rotateX(${rx.toFixed(2)}deg) rotateY(${(tilt + ry).toFixed(2)}deg) scale(${scale.toFixed(4)})`;
 }
 
 /**
@@ -192,6 +200,8 @@ interface CardProps {
   progress: MotionValue<number>;
   hoverX: MotionValue<number>;
   hoverY: MotionValue<number>;
+  /** How far the centre card is being swiped up, px (negative). */
+  lift: MotionValue<number>;
   isActive: boolean;
   near: boolean;
   /** An even loop short enough for its opposite card to be on screen: draw the crossing copy. */
@@ -217,11 +227,11 @@ interface CardProps {
  * visibility and hit-testing at their thresholds, nothing at all for a card past FAR.
  */
 const Card = React.memo(function Card({
-  index, slide, n, loop, ghost, width, progress, hoverX, hoverY, isActive, near, showName,
+  index, slide, n, loop, ghost, width, progress, hoverX, hoverY, lift, isActive, near, showName,
   counterLabel, renderAvatar, onTap, cardRef,
 }: CardProps) {
-  const inputs = [progress, hoverX, hoverY] as [MotionValue<number>, MotionValue<number>, MotionValue<number>];
-  const transform = useTransform(inputs, ([p, hx, hy]: number[]) => transformFor(relOf(index, p, n, loop), width, hx, hy));
+  const inputs = [progress, hoverX, hoverY, lift] as MotionValue<number>[];
+  const transform = useTransform(inputs, ([p, hx, hy, l]: number[]) => transformFor(relOf(index, p, n, loop), width, hx, hy, l));
   const opacity = useTransform(progress, (p) => {
     const r = relOf(index, p, n, loop);
     return at(OPACITY, Math.abs(r)) * primaryWeight(r, n, loop);
@@ -312,6 +322,7 @@ export function CoverflowGallery({
   onIndexChange,
   onSelect,
   renderAvatar,
+  onSwipeUp,
   className,
   ariaLabel,
 }: CoverflowGalleryProps) {
@@ -336,6 +347,10 @@ export function CoverflowGallery({
   onSelectRef.current = onSelect;
   const onIndexChangeRef = useRef(onIndexChange);
   onIndexChangeRef.current = onIndexChange;
+  const onSwipeUpRef = useRef(onSwipeUp);
+  onSwipeUpRef.current = onSwipeUp;
+  /** The centre card's lift while it is swiped up. */
+  const lift = useMotionValue(0);
 
   // The strip's continuous position, in slides. Integers are rest positions.
   const progress = useMotionValue(controlledIndex ?? 0);
@@ -432,7 +447,9 @@ export function CoverflowGallery({
     x: number;
     y: number;
     p: number;
-    intent: 'x' | 'y' | null;
+    intent: 'x' | 'y' | 'up' | null;
+    /** The press began on the centre card (the only one that can be swiped up). */
+    fromActive: boolean;
     samples: { t: number; p: number }[];
   } | null>(null);
 
@@ -485,6 +502,7 @@ export function CoverflowGallery({
       y: e.clientY,
       p: progress.get(),
       intent: null,
+      fromActive: !!(e.target as Element | null)?.closest?.('.cf-card--active'),
       samples: [{ t: e.timeStamp, p: progress.get() }],
     };
   };
@@ -519,10 +537,21 @@ export function CoverflowGallery({
         hoverYRaw.set(0);
         try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* not every pointer can be captured */ }
       } else if (Math.abs(dy) > TAP_SLOP) {
-        // Vertical: the page scrolls; this press is over for us.
-        g.intent = 'y';
-        gesture.current = null;
+        if (dy < 0 && g.fromActive && onSwipeUpRef.current && n > 1) {
+          // Up, on the centre card: it lifts with the finger (that card does not pan the page).
+          g.intent = 'up';
+          g.y = e.clientY;
+          try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* not every pointer can be captured */ }
+        } else {
+          // Vertical: the page scrolls; this press is over for us.
+          g.intent = 'y';
+          gesture.current = null;
+        }
       }
+      return;
+    }
+    if (g.intent === 'up') {
+      lift.set(Math.min(0, dy));
       return;
     }
     if (g.intent !== 'x') return;
@@ -541,6 +570,17 @@ export function CoverflowGallery({
     const g = gesture.current;
     if (!g || g.id !== e.pointerId) return;
     gesture.current = null;
+    if (g.intent === 'up') {
+      swipedRef.current = true;
+      try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* already released */ }
+      const done = lift.get() < -SWIPE_UP_PX;
+      if (reduceMotion) lift.set(0);
+      else animate(lift, 0, SPRING);
+      const i = activeRef.current;
+      const slide = slidesRef.current[i];
+      if (done && slide) onSwipeUpRef.current?.(slide, i);
+      return;
+    }
     if (g.intent !== 'x') return;
     setDragging(false);
     swipedRef.current = true;
@@ -618,7 +658,7 @@ export function CoverflowGallery({
   return (
     <div
       ref={rootRef}
-      className={cn('cf', className)}
+      className={cn('cf', onSwipeUp && 'cf--swipe-up', className)}
       // Measured once before anything moves; until then the cards are not shown at a guess.
       style={{ visibility: size === null ? 'hidden' : 'visible' }}
       tabIndex={0}
@@ -654,6 +694,7 @@ export function CoverflowGallery({
               progress={progress}
               hoverX={hoverX}
               hoverY={hoverY}
+              lift={lift}
               isActive={isActive}
               near={near.has(i)}
               ghost={ghost}

@@ -71,6 +71,9 @@
   -webkit-user-select: none;
 }
 :is(#root, body) .cf-stage[data-dragging="true"] { cursor: grabbing; }
+/* The centre card can be swiped UP to bring on the next story, so a touch that starts on it does
+   not pan the page; everywhere else on the strip vertical scrolling stays the page's. */
+:is(#root, body) .cf--swipe-up .cf-card--active { touch-action: none; }
 
 :is(#root, body) .cf-card {
   position: absolute;
