@@ -6,7 +6,7 @@ import {
 import { useLanguage } from '../../lib/LanguageContext';
 import { useAuth } from '../../lib/AuthContext';
 import { SHORTS_FORMAT, formatShortDuration, shortFitMode } from '../../lib/shortsConfig';
-import type { ShortsConfig, ShortsPublishablePage } from '../../lib/shortsConfig';
+import type { ShortsConfig } from '../../lib/shortsConfig';
 import { ShortUploadError, inspectVideoFile } from '../../lib/shortsUpload';
 import { preloadShortCompression, prepareShortForUpload } from '../../lib/shortsCompression';
 import { enqueueShortPublish, type PrepareStep } from '../../lib/shortsPublish/queue';
@@ -46,6 +46,8 @@ const SECONDARY = 'inline-flex items-center justify-center gap-2 rounded-full bo
 /** The editor sits on black in every theme, like the Shorts player and the camera. */
 const RAIL = 'flex h-12 w-12 items-center justify-center rounded-full bg-black/45 !p-0 text-white backdrop-blur-sm transition-colors hover:bg-black/65';
 const PILL = 'flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full border border-[#34353A] bg-[#131315] !py-0 pl-2 pr-3 text-left text-sm !font-bold !text-white transition-colors hover:border-[#818384]';
+/** The page that publishes: the same shape as the pills, but it is information, not a control. */
+const PAGE_CHIP = 'flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full border border-[#34353A] bg-[#131315] py-0 pl-2 pr-3 text-sm font-bold text-white';
 const SHEET_ROW = 'flex w-full items-center gap-3 !rounded-none border-b border-border !px-4 !py-3 text-left transition-colors last:border-b-0 hover:bg-surface-2';
 
 /**
@@ -67,7 +69,11 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
     () => config.publishable_pages.filter((page) => !page.suspended),
     [config.publishable_pages]
   );
-  const [pageId, setPageId] = useState<string>(pages[0]?.id ?? '');
+  // A user has one business page (owner, 2026-10-09): the Short is published by it, so there is
+  // nothing to choose. Should the server ever list more, the first is the one shown — and named on
+  // screen, so where the Short goes is never a guess.
+  const page = pages[0] ?? null;
+  const pageId = page?.id ?? '';
   const [stage, setStage] = useState<Stage>(firstStage);
   // Where the camera's X leads: back to what the creator came from, or out when it opened first.
   const [cameraReturn, setCameraReturn] = useState<'close' | 'pick' | 'details'>('close');
@@ -94,7 +100,7 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
   // The preview starts silent (browsers only autoplay muted); the creator can turn the sound on.
   const [muted, setMuted] = useState(true);
   // Which of the editor's choices is open as a sheet over it.
-  const [sheet, setSheet] = useState<'page' | 'discovery' | 'audience' | null>(null);
+  const [sheet, setSheet] = useState<'discovery' | 'audience' | null>(null);
   // The video in hand was recorded here, not picked from the gallery.
   const [recorded, setRecorded] = useState(false);
 
@@ -222,7 +228,6 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
       }
       return prepared.file;
     };
-    const page = pages.find((p) => p.id === pageId);
     videoRef.current?.pause();
     enqueueShortPublish({
       userId: user.id,
@@ -240,7 +245,7 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
     });
     // Like the camera apps: back to the app at once; the tray carries the rest.
     onClose();
-  }, [file, recorded, pageId, user, pages, caption, category, visibility, tagsValid, hashtags, routePhrase, limits, onClose, t]);
+  }, [file, recorded, pageId, user, page, caption, category, visibility, tagsValid, hashtags, routePhrase, limits, onClose, t]);
 
   /** Closing never loses work silently: a chosen video asks first. */
   const requestClose = useCallback(() => {
@@ -328,7 +333,6 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
     );
   }
 
-  const page = pages.find((p) => p.id === pageId) ?? pages[0];
   const horizontal = Boolean(meta && meta.width > meta.height);
   // The preview fits the video exactly as the feed will: near-vertical fills, anything else is
   // shown whole with bars, never cropped.
@@ -562,13 +566,8 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
         <div className="mx-auto flex w-full max-w-[480px] flex-col gap-2 px-2 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
           {errorBanner}
           <div className="flex items-center gap-2">
-            {pages.length > 1 ? (
-              <button type="button" onClick={() => setSheet('page')} aria-label={`${t('shortComposerSectionPage')}: ${pageName}`} className={PILL}>
-                {pageContent}
-              </button>
-            ) : (
-              <div className={PILL} aria-label={`${t('shortComposerSectionPage')}: ${pageName}`} role="group">{pageContent}</div>
-            )}
+            {/* Who publishes it: the creator's page, shown, not chosen. */}
+            <div className={PAGE_CHIP} aria-label={`${t('shortComposerSectionPage')}: ${pageName}`} role="group">{pageContent}</div>
             <button type="button" onClick={() => setSheet('audience')} aria-label={`${t('shortComposerSectionAudience')}: ${audienceLabel}`} className={PILL}>
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#1d9bf0] text-black" aria-hidden="true">
                 <AudienceIcon size={17} strokeWidth={2.5} />
@@ -589,30 +588,6 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
         </div>
       ) : (
         <div className="h-[max(12px,env(safe-area-inset-bottom))] shrink-0" aria-hidden="true" />
-      )}
-
-      {sheet === 'page' && (
-        <Modal title={t('shortComposerSectionPage')} onClose={() => setSheet(null)} layer="z-[210]" flush>
-          <div role="radiogroup" aria-label={t('shortComposerSectionPage')}>
-            {pages.map((option: ShortsPublishablePage) => (
-              <button
-                key={option.id}
-                type="button"
-                role="radio"
-                aria-checked={option.id === pageId}
-                onClick={() => { setPageId(option.id); setSheet(null); }}
-                className={SHEET_ROW}
-              >
-                <Avatar src={option.logo_url} alt="" className="h-10 w-10 rounded-full" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-bold text-foreground">{option.name ?? t('shortComposerPageFallback')}</span>
-                  {option.category && <span className="block truncate text-xs font-semibold text-muted-foreground">{option.category}</span>}
-                </span>
-                {option.id === pageId && <Check size={18} strokeWidth={3} className="shrink-0 text-[#1d9bf0]" aria-hidden="true" />}
-              </button>
-            ))}
-          </div>
-        </Modal>
       )}
 
       {sheet === 'discovery' && (
