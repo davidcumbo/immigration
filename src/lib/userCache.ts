@@ -17,8 +17,8 @@
  */
 
 import { indexedDbPersister } from './queryClient';
-import { purgeShortsOutbox } from './shortsPublish/outbox';
-import { resetShortPublishJobs } from './shortsPublish/store';
+import { purgePublishOutbox } from './publishQueue/outbox';
+import { resetPublishJobs } from './publishQueue/store';
 
 const PREFIX = 'imm_cache';
 const DEFAULT_TTL = 30 * 60 * 1000; // 30 minutes
@@ -134,8 +134,9 @@ export async function purgeAllUserData(): Promise<void> {
   try {
     await indexedDbPersister.removeClient();
   } catch { /* indexedDbStorage.ts already fails open; this is belt-and-braces */ }
-  // Shorts still being published belong to the account that is leaving: stop them, and take
-  // their videos and drafts off the device (shortsPublish/outbox.ts fails open too).
-  resetShortPublishJobs();
-  await purgeShortsOutbox();
+  // Shorts and stories still being published belong to the account that is leaving: stop
+  // them, and take their videos, pictures and drafts off the device (publishQueue/outbox.ts
+  // fails open too).
+  resetPublishJobs();
+  await purgePublishOutbox();
 }

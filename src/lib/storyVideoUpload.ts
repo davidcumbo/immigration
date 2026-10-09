@@ -218,23 +218,63 @@ export async function publishStoryVideo(options: {
     });
   }
 
+  const uploaded = await uploadStoryVideo({ file: prepared.file, idempotencyKey, onProgress, signal });
+  await uploadStoryPoster(uploaded.storyId, prepared.poster);
+  await publishUploadedStoryVideo({ storyId: uploaded.storyId, description, latitude, longitude });
+  return { storyId: uploaded.storyId };
+}
+
+/*
+ * The three steps of publishing a video story, separately — so the background publisher
+ * (lib/publishQueue) can repeat any one of them after a dropped connection without redoing
+ * the others. Each is safe to repeat: the upload resumes its session by idempotency key, the
+ * poster is overwritten in place, and the publish call updates the same row to the same state.
+ */
+
+/** Sends the (already optimised) video in resumable parts. */
+export async function uploadStoryVideo(options: {
+  file: File;
+  idempotencyKey: string;
+  onProgress?: (progress: UploadProgress) => void;
+  /** Told as soon as the server has opened (or resumed) the session. */
+  onSession?: (session: { uploadId: string; storyId: string; resumed: boolean }) => void;
+  signal?: AbortSignal;
+}): Promise<{ storyId: string; uploadId: string }> {
   const uploaded = await runResumableUpload({
     pipeline: STORY_PIPELINE,
-    file: prepared.file,
-    idempotencyKey,
-    onProgress,
-    signal,
+    file: options.file,
+    idempotencyKey: options.idempotencyKey,
+    onProgress: options.onProgress,
+    onSession: options.onSession
+      ? ({ uploadId, resourceId, resumed }) => options.onSession?.({ uploadId, storyId: resourceId, resumed })
+      : undefined,
+    signal: options.signal,
   });
+  return { storyId: uploaded.resourceId, uploadId: uploaded.uploadId };
+}
 
-  const posterUpload = await uploadPosterFrame(STORY_PIPELINE, 'story_id', uploaded.resourceId, prepared.poster);
+/** Sends the poster. Required: it is what every thumbnail of the story shows. */
+export async function uploadStoryPoster(storyId: string, poster: Blob): Promise<void> {
+  const posterUpload = await uploadPosterFrame(STORY_PIPELINE, 'story_id', storyId, poster);
   if (!posterUpload.ok) {
     // The server's own reason, when it gave one. This step is where publishing actually
-    // failed in production and the generic message told nobody anything.
+    // failed in production and the generic message told nobody anything. No reason at all
+    // means no answer arrived — the network — which is worth trying again.
     throw new MediaUploadError(
-      posterUpload.error || 'Não foi possível enviar a pré-visualização do vídeo.'
+      posterUpload.error || 'Não foi possível enviar a pré-visualização do vídeo.',
+      undefined,
+      !posterUpload.error,
     );
   }
+}
 
+/** Makes the uploaded story visible. The Worker refuses it unless both objects are in R2. */
+export async function publishUploadedStoryVideo(options: {
+  storyId: string;
+  description: string;
+  latitude?: number | null;
+  longitude?: number | null;
+}): Promise<void> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new MediaUploadError(STORY_PIPELINE.messages.needSession);
@@ -243,18 +283,18 @@ export async function publishStoryVideo(options: {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({
-      story_id: uploaded.resourceId,
-      description,
-      latitude: latitude ?? null,
-      longitude: longitude ?? null,
+      story_id: options.storyId,
+      description: options.description,
+      latitude: options.latitude ?? null,
+      longitude: options.longitude ?? null,
     }),
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
-    throw new MediaUploadError(body.error || 'Não foi possível publicar o story.', body.code);
+    throw new MediaUploadError(
+      body.error || 'Não foi possível publicar o story.', body.code, res.status >= 500, res.status,
+    );
   }
-
-  return { storyId: uploaded.resourceId };
 }
 
 export function abortStoryUpload(uploadId: string): Promise<void> {

@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ShortUploadError } from '../shortsUpload';
 import type { OutboxMedia, OutboxRecord } from './outbox';
 import {
-  cancelShortPublish, configureShortPublishQueueForTests, dismissShortPublish, enqueueShortPublish,
-  isRetryable, restoreShortPublishJobs, retryShortPublish, type PublishDeps,
-} from './queue';
+  cancelPublish, configurePublishQueueForTests, dismissPublish, enqueueShortPublish,
+  isRetryable, restorePublishJobs, retryPublish, type PublishDeps,
+} from './engine';
 import {
-  getShortPublishJobs, onShortPublished, resetShortPublishJobs, subscribeShortPublishJobs, type ShortPublishJob,
+  getPublishJobs, onPublished, resetPublishJobs, subscribePublishJobs, type PublishJob,
 } from './store';
 
 const USER = 'user-a';
@@ -47,22 +47,34 @@ function fakes(overrides: Partial<PublishDeps> = {}) {
     now: () => 10_000_000,
     newId: () => `id-${++n}`,
     exclusive: async (_id, work) => { await work(); },
+    uploadStoryVideo: vi.fn(async (options) => {
+      options.onSession?.({ uploadId: 'story-upload-1', storyId: 'story-1', resumed: false });
+      options.onProgress?.({ phase: 'finalizing', progress: 1, partsCompleted: 1, partsTotal: 1 });
+      return { storyId: 'story-1', uploadId: 'story-upload-1' };
+    }),
+    uploadStoryPoster: vi.fn(async () => undefined),
+    publishStoryVideo: vi.fn(async () => undefined),
+    abortStoryUpload: vi.fn(async () => undefined),
+    captureStoryPosition: vi.fn(async () => ({ latitude: -8.83, longitude: 13.24 })),
+    uploadStoryImage: vi.fn(async () => 'https://media.example/stories/a.webp'),
+    insertStory: vi.fn(async () => undefined),
+    createStoryPoll: vi.fn(async () => undefined),
     ...overrides,
   };
   return { deps, records, media };
 }
 
 /** Resolves when the job reaches a final state. */
-function settled(id: string): Promise<ShortPublishJob> {
+function settled(id: string): Promise<PublishJob> {
   return new Promise((resolve) => {
     const check = () => {
-      const job = getShortPublishJobs().find((item) => item.id === id);
+      const job = getPublishJobs().find((item) => item.id === id);
       if (job && (job.status === 'succeeded' || job.status === 'failed')) {
         unsubscribe();
         resolve(job);
       }
     };
-    const unsubscribe = subscribeShortPublishJobs(check);
+    const unsubscribe = subscribePublishJobs(check);
     check();
   });
 }
@@ -74,19 +86,19 @@ const prepareTo = (file: File) => vi.fn(async ({ onProgress }: { onProgress: (f:
 });
 
 beforeEach(() => {
-  resetShortPublishJobs();
+  resetPublishJobs();
 });
 afterEach(() => {
-  resetShortPublishJobs();
-  configureShortPublishQueueForTests(null);
+  resetPublishJobs();
+  configurePublishQueueForTests(null);
 });
 
 describe('publishing a Short in the background', () => {
   it('optimises, uploads the OPTIMISED file, publishes and clears the outbox', async () => {
     const { deps, records } = fakes();
-    configureShortPublishQueueForTests(deps);
+    configurePublishQueueForTests(deps);
     const published = vi.fn();
-    const off = onShortPublished(published);
+    const off = onPublished(published);
     const prepare = prepareTo(optimised);
 
     const id = enqueueShortPublish({ userId: USER, source, prepare, draft });
@@ -94,7 +106,7 @@ describe('publishing a Short in the background', () => {
     off();
 
     expect(job.status).toBe('succeeded');
-    expect(job.result).toEqual({ shortId: 'short-1', status: 'published' });
+    expect(job.result).toEqual({ id: 'short-1', status: 'published' });
     expect(prepare).toHaveBeenCalledTimes(1);
     const upload = vi.mocked(deps.startUpload).mock.calls[0][0];
     expect(upload.file).toBe(optimised);
@@ -121,7 +133,7 @@ describe('publishing a Short in the background', () => {
       }
       return ok(options);
     });
-    configureShortPublishQueueForTests(deps);
+    configurePublishQueueForTests(deps);
 
     const job = await settled(enqueueShortPublish({ userId: USER, source, prepare: prepareTo(optimised), draft }));
 
@@ -139,9 +151,9 @@ describe('publishing a Short in the background', () => {
       isOnline: () => online,
       waitForOnline: vi.fn(async () => { online = true; }),
     });
-    configureShortPublishQueueForTests(deps);
-    const off = subscribeShortPublishJobs(() => {
-      const status = getShortPublishJobs()[0]?.status;
+    configurePublishQueueForTests(deps);
+    const off = subscribePublishJobs(() => {
+      const status = getPublishJobs()[0]?.status;
       if (status && statuses[statuses.length - 1] !== status) statuses.push(status);
     });
 
@@ -162,7 +174,7 @@ describe('publishing a Short in the background', () => {
       if (calls === 1) throw new ShortUploadError('A sessão de upload expirou.', 'S0013', false, 410);
       return ok(options);
     });
-    configureShortPublishQueueForTests(deps);
+    configurePublishQueueForTests(deps);
 
     const job = await settled(enqueueShortPublish({ userId: USER, source, prepare: prepareTo(optimised), draft }));
 
@@ -183,7 +195,7 @@ describe('publishing a Short in the background', () => {
       }
       throw new ShortUploadError('Este upload já foi finalizado.', 'S0006', false, 409);
     });
-    configureShortPublishQueueForTests(deps);
+    configurePublishQueueForTests(deps);
 
     const job = await settled(enqueueShortPublish({ userId: USER, source, prepare: prepareTo(optimised), draft }));
 
@@ -200,7 +212,7 @@ describe('publishing a Short in the background', () => {
       if (calls === 1) throw { message: 'TypeError: Failed to fetch', code: '' };
       return { status: 'moderation_pending', moderation_status: 'pending' };
     });
-    configureShortPublishQueueForTests(deps);
+    configurePublishQueueForTests(deps);
 
     const job = await settled(enqueueShortPublish({ userId: USER, source, prepare: prepareTo(optimised), draft }));
 
@@ -219,7 +231,7 @@ describe('publishing a Short in the background', () => {
       return ok(options);
     });
     const prepare = prepareTo(optimised);
-    configureShortPublishQueueForTests(deps);
+    configurePublishQueueForTests(deps);
 
     const id = enqueueShortPublish({ userId: USER, source, prepare, draft });
     const failed = await settled(id);
@@ -229,7 +241,7 @@ describe('publishing a Short in the background', () => {
     // A rate limit is not hammered automatically.
     expect(deps.startUpload).toHaveBeenCalledTimes(1);
 
-    retryShortPublish(id);
+    retryPublish(id);
     const done = await settled(id);
     expect(done.status).toBe('succeeded');
     expect(prepare).toHaveBeenCalledTimes(1);
@@ -239,7 +251,7 @@ describe('publishing a Short in the background', () => {
     const { deps } = fakes({
       startUpload: vi.fn(async () => { throw new ShortUploadError('Falha de rede ao enviar o vídeo.', undefined, true); }),
     });
-    configureShortPublishQueueForTests(deps);
+    configurePublishQueueForTests(deps);
 
     const job = await settled(enqueueShortPublish({ userId: USER, source, prepare: prepareTo(optimised), draft }));
 
@@ -250,7 +262,7 @@ describe('publishing a Short in the background', () => {
 
   it('fails without a retry when the optimisation itself refuses the video', async () => {
     const { deps, records } = fakes();
-    configureShortPublishQueueForTests(deps);
+    configurePublishQueueForTests(deps);
     const prepare = vi.fn(async () => { throw new ShortUploadError('Não foi possível converter a gravação.'); });
 
     const job = await settled(enqueueShortPublish({ userId: USER, source, prepare, draft }));
@@ -271,14 +283,14 @@ describe('publishing a Short in the background', () => {
       started();
       options.signal?.addEventListener('abort', () => reject(new ShortUploadError('Envio cancelado.')));
     }));
-    configureShortPublishQueueForTests(deps);
+    configurePublishQueueForTests(deps);
 
     const id = enqueueShortPublish({ userId: USER, source, prepare: prepareTo(optimised), draft });
     await uploading;
-    cancelShortPublish(id);
+    cancelPublish(id);
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(getShortPublishJobs()).toHaveLength(0);
+    expect(getPublishJobs()).toHaveLength(0);
     expect(deps.abortUpload).toHaveBeenCalledWith('upload-1');
     expect(deps.publishShort).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(records.size).toBe(0));
@@ -294,7 +306,7 @@ describe('publishing a Short in the background', () => {
       order.push(`end:${options.businessPageId}`);
       return result;
     });
-    configureShortPublishQueueForTests(deps);
+    configurePublishQueueForTests(deps);
 
     const first = enqueueShortPublish({ userId: USER, source, prepare: prepareTo(optimised), draft });
     const second = enqueueShortPublish({ userId: USER, source, prepare: prepareTo(optimised), draft: { ...draft, pageId: 'page-2' } });
@@ -307,21 +319,22 @@ describe('publishing a Short in the background', () => {
 
 describe('the outbox: carrying on after the app was closed', () => {
   const record = (id: string, userId: string, extra: Partial<OutboxRecord> = {}): OutboxRecord => ({
-    id, userId, createdAt: 10_000_000 - 60_000, draft, idempotencyKey: `key-${id}`, shortId: null, uploadId: null,
-    completeSent: false, hasMedia: true, failure: null, failureKey: null, ...extra,
+    id, userId, createdAt: 10_000_000 - 60_000, kind: 'short', idempotencyKey: `key-${id}`, resourceId: null,
+    uploadId: null, completeSent: false, hasMedia: true, failure: null, failureKey: null, short: draft, story: null,
+    ...extra,
   });
 
   it('resumes only this account\'s jobs and drops other accounts\' and stale ones unread', async () => {
     const { deps, records, media } = fakes();
     const blob = new Blob(['optimised'], { type: 'video/mp4' });
     records.set('mine', record('mine', USER));
-    media.set('mine', { prepared: blob, poster: null });
+    media.set('mine', { main: blob, poster: null });
     records.set('theirs', record('theirs', 'user-b'));
-    media.set('theirs', { prepared: blob, poster: null });
+    media.set('theirs', { main: blob, poster: null });
     records.set('old', record('old', USER, { createdAt: 0 }));
-    configureShortPublishQueueForTests(deps);
+    configurePublishQueueForTests(deps);
 
-    await restoreShortPublishJobs(USER);
+    await restorePublishJobs(USER);
     const job = await settled('mine');
 
     expect(job.status).toBe('succeeded');
@@ -334,17 +347,17 @@ describe('the outbox: carrying on after the app was closed', () => {
   it('reports a job that was stopped before its video was ready, once', async () => {
     const { deps, records } = fakes();
     records.set('half', record('half', USER, { hasMedia: false }));
-    configureShortPublishQueueForTests(deps);
+    configurePublishQueueForTests(deps);
 
-    await restoreShortPublishJobs(USER);
-    const job = getShortPublishJobs().find((item) => item.id === 'half');
+    await restorePublishJobs(USER);
+    const job = getPublishJobs().find((item) => item.id === 'half');
 
     expect(job?.status).toBe('failed');
     expect(job?.errorKey).toBe('shortsPublishErrInterrupted');
     expect(job?.canRetry).toBe(false);
     expect(records.size).toBe(0);
-    dismissShortPublish('half');
-    expect(getShortPublishJobs()).toHaveLength(0);
+    dismissPublish('half');
+    expect(getPublishJobs()).toHaveLength(0);
   });
 
   it('sign-out stops the running job and forgets everything', async () => {
@@ -352,14 +365,14 @@ describe('the outbox: carrying on after the app was closed', () => {
     deps.startUpload = vi.fn((options: StartOptions) => new Promise<never>((_, reject) => {
       options.signal?.addEventListener('abort', () => reject(new ShortUploadError('Envio cancelado.')));
     }));
-    configureShortPublishQueueForTests(deps);
+    configurePublishQueueForTests(deps);
 
     enqueueShortPublish({ userId: USER, source, prepare: prepareTo(optimised), draft });
     await vi.waitFor(() => expect(deps.startUpload).toHaveBeenCalled());
-    resetShortPublishJobs();
+    resetPublishJobs();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(getShortPublishJobs()).toHaveLength(0);
+    expect(getPublishJobs()).toHaveLength(0);
     expect(deps.publishShort).not.toHaveBeenCalled();
   });
 });
@@ -368,14 +381,15 @@ describe('two tabs', () => {
   it('leaves a job another tab is already running to that tab', async () => {
     const { deps, records, media } = fakes({ exclusive: async (_id, _work, elsewhere) => { elsewhere(); } });
     records.set('shared', {
-      id: 'shared', userId: USER, createdAt: 10_000_000 - 1000, draft, idempotencyKey: 'key-shared', shortId: null,
-      uploadId: null, completeSent: false, hasMedia: true, failure: null, failureKey: null,
+      id: 'shared', userId: USER, createdAt: 10_000_000 - 1000, kind: 'short', idempotencyKey: 'key-shared',
+      resourceId: null, uploadId: null, completeSent: false, hasMedia: true, failure: null, failureKey: null,
+      short: draft, story: null,
     });
-    media.set('shared', { prepared: new Blob(['x'], { type: 'video/mp4' }), poster: null });
-    configureShortPublishQueueForTests(deps);
+    media.set('shared', { main: new Blob(['x'], { type: 'video/mp4' }), poster: null });
+    configurePublishQueueForTests(deps);
 
-    await restoreShortPublishJobs(USER);
-    await vi.waitFor(() => expect(getShortPublishJobs()).toHaveLength(0));
+    await restorePublishJobs(USER);
+    await vi.waitFor(() => expect(getPublishJobs()).toHaveLength(0));
 
     expect(deps.startUpload).not.toHaveBeenCalled();
     // The record is the other tab's to clear.

@@ -9,7 +9,7 @@ import { SHORTS_FORMAT, formatShortDuration, shortFitMode } from '../../lib/shor
 import type { ShortsConfig } from '../../lib/shortsConfig';
 import { ShortUploadError, inspectVideoFile } from '../../lib/shortsUpload';
 import { preloadShortCompression, prepareShortForUpload } from '../../lib/shortsCompression';
-import { enqueueShortPublish, type PrepareStep } from '../../lib/shortsPublish/queue';
+import { enqueueShortPublish } from '../../lib/publishQueue/engine';
 import { cn } from '../../lib/utils';
 import { Modal } from '../ui/Modal';
 import { useScrollLock } from '../../lib/scrollLock';
@@ -116,7 +116,7 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
   // once (it is small), the encoder once a video is chosen (it is not, and is only worth it
   // to someone about to publish).
   useEffect(() => {
-    void import('./ShortsUploadTray').catch(() => undefined);
+    void import('../publish/PublishTray').catch(() => undefined);
   }, []);
   const hasVideo = Boolean(file);
   useEffect(() => {
@@ -216,7 +216,7 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
     // result is the one format the feed plays instantly. The queue runs this step first and
     // only ever uploads what it returns. The server re-measures whatever arrives and refuses
     // anything outside the delivery profile, so this is a convenience — never the control.
-    const prepare: PrepareStep = async ({ signal, onProgress }) => {
+    const prepare: Parameters<typeof enqueueShortPublish>[0]['prepare'] = async ({ signal, onProgress }) => {
       const prepared = await prepareShortForUpload(source, { onProgress, signal });
       // A camera recording that needed converting (WebM, or Opus sound) and could not be
       // converted would only be refused by the server after the whole upload; say so now.

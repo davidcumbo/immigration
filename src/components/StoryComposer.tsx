@@ -1,20 +1,15 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'motion/react';
 import { AlertCircle, ArrowRight, BarChart3, ImagePlus, Loader2, Type, Volume2, VolumeX, Wallpaper, X } from 'lucide-react';
-import { supabase } from '../lib/supabase';
-import { uploadToR2 } from '../lib/storage';
-import { captureStoryPosition } from '../lib/turismoStoriesClient';
 import {
   STORY_VIDEO_FORMAT,
   StoryUploadError,
   isVideoFile,
   prepareStoryVideo,
-  publishStoryVideo,
   type PreparedStoryVideo,
-  type UploadProgress,
 } from '../lib/storyVideoUpload';
+import { enqueueStoryPublish } from '../lib/publishQueue/engine';
 import {
   DEFAULT_STORY_BACKGROUND,
   STORY_TEXT_MAX_LENGTH,
@@ -72,11 +67,14 @@ type CanvasChoice =
   | { kind: 'photo'; id: string; thumb: CanvasVariant | null }
   | { kind: 'plain' };
 
-type PublishInput =
-  | { kind: 'photo'; file: File; src: string; caption: string; overlays: StoryTextOverlay[] }
-  | { kind: 'video'; prepared: PreparedStoryVideo; caption: string }
-  | { kind: 'canvas'; canvasId: string | null; caption: string; overlays: StoryTextOverlay[] }
-  | { kind: 'poll'; draft: PollDraft };
+/** A video being prepared: the editor shows it, and publishing can take it over unfinished. */
+interface PrepRun {
+  controller: AbortController;
+  promise: Promise<PreparedStoryVideo>;
+  /** Whoever else follows its progress — the background publisher, once it has taken over. */
+  listeners: Set<(fraction: number) => void>;
+  last: number;
+}
 
 const CAPTION_LINE = 21;
 const CAPTION_IDLE_LINES = 3;
@@ -110,8 +108,7 @@ function pollHasContent(draft: PollDraft): boolean {
  */
 export function StoryComposer({ open, onClose, onPosted, onError, initialFile }: StoryComposerProps) {
   const { t } = useLanguage();
-  const { profile } = useAuth();
-  const queryClient = useQueryClient();
+  const { profile, user } = useAuth();
 
   const [mode, setMode] = useState<Mode>('start');
   const [file, setFile] = useState<File | null>(null);
@@ -126,7 +123,9 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   const [dragging, setDragging] = useState(false);
   const [captionFocused, setCaptionFocused] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [progress, setProgress] = useState<UploadProgress | null>(null);
+  // The moment between "publish" and the editor closing: a picture story is painted here
+  // (the canvas lives in this page), then handed to the background publisher.
+  const [handingOff, setHandingOff] = useState(false);
   /**
    * A picked video is prepared (checked, compressed, poster captured) the moment it lands
    * in the editor, not when "publish" is pressed. The creator sees it happen, a video that
@@ -139,7 +138,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
     | null
   >(null);
   const [prepNote, setPrepNote] = useState<string | null>(null);
-  const prepRun = useRef<AbortController | null>(null);
+  const prepRun = useRef<PrepRun | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadedFullId, setLoadedFullId] = useState<string | null>(null);
 
@@ -150,9 +149,6 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   // The colour, style, alignment and size the author last used — a new block starts from them,
   // as on Instagram.
   const lastLook = useRef<Pick<StoryTextOverlay, 'colorId' | 'style' | 'align' | 'size'> | null>(null);
-  // One key per composed story, so a retry after a dropped connection resumes the same upload
-  // session instead of starting a second one (and a second R2 object).
-  const idempotencyKey = useRef<string>(crypto.randomUUID());
   // Object URLs, not data: URLs — a phone photo read through FileReader is base64'd into memory
   // and arrives seconds later; an object URL shows the picture immediately.
   const objectUrl = useRef<string | null>(null);
@@ -187,25 +183,29 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   };
 
   const stopPreparing = () => {
-    prepRun.current?.abort();
+    prepRun.current?.controller.abort();
     prepRun.current = null;
     setPrep(null);
     setPrepNote(null);
   };
 
   const startPreparing = (picked: File) => {
-    prepRun.current?.abort();
-    const run = new AbortController();
+    prepRun.current?.controller.abort();
+    const controller = new AbortController();
+    const run: PrepRun = { controller, promise: Promise.resolve(null as unknown as PreparedStoryVideo), listeners: new Set(), last: 0 };
     prepRun.current = run;
     setPrepNote(null);
     setPrep({ status: 'working', progress: 0 });
-    prepareStoryVideo(picked, {
-      signal: run.signal,
+    run.promise = prepareStoryVideo(picked, {
+      signal: controller.signal,
       onProgress: (fraction) => {
+        run.last = fraction;
+        run.listeners.forEach((listener) => listener(fraction));
         if (prepRun.current === run) setPrep({ status: 'working', progress: fraction });
       },
-    }).then((prepared) => {
-      // A newer pick, or a closed composer, owns the state now.
+    });
+    run.promise.then((prepared) => {
+      // A newer pick, a closed composer, or the background publisher owns it now.
       if (prepRun.current !== run) return;
       setPrep({ status: 'ready', prepared });
       const mb = (bytes: number) => (bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0);
@@ -215,7 +215,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
           : `${t('storyVideoReady')} · ${mb(prepared.outputBytes)} MB`
       );
     }).catch((err) => {
-      if (prepRun.current !== run || run.signal.aborted) return;
+      if (prepRun.current !== run || controller.signal.aborted) return;
       setPrep(null);
       reportError(err instanceof StoryUploadError ? err.message : t('errorPostingTourismPhoto'));
     });
@@ -228,8 +228,15 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
     return () => window.clearTimeout(id);
   }, [prepNote]);
 
-  // Leaving the composer must not leave an encoder running behind it.
-  useEffect(() => () => prepRun.current?.abort(), []);
+  // Leaving the composer must not leave an encoder running behind it — unless publishing took
+  // it over (then `prepRun` was handed on and is null here).
+  useEffect(() => () => prepRun.current?.controller.abort(), []);
+
+  // Publishing carries on in the background tray after this editor closes — possibly with no
+  // network by then. Its code is fetched now, while there is one.
+  useEffect(() => {
+    if (open) void import('./publish/PublishTray').catch(() => undefined);
+  }, [open]);
 
   const reset = () => {
     releaseObjectUrl();
@@ -246,10 +253,9 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
     setDragging(false);
     setCaptionFocused(false);
     setConfirmDiscard(false);
-    setProgress(null);
+    setHandingOff(false);
     setError(null);
     stopPreparing();
-    idempotencyKey.current = crypto.randomUUID();
   };
 
   const close = () => {
@@ -257,110 +263,10 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
     onClose();
   };
 
-  const uploadMutation = useMutation({
-    mutationFn: async (input: PublishInput) => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('Not authenticated');
-
-      // Tags the story so it can surface as an avatar pin on the HIMMIH map. Resolves to null
-      // when location is refused or unavailable — the story is still published, just never on
-      // the map.
-      const position = await captureStoryPosition();
-      const coordinates = { latitude: position?.latitude ?? null, longitude: position?.longitude ?? null };
-
-      if (input.kind === 'poll') {
-        // The question rendered into the same 9:16 picture every thumbnail surface already
-        // shows as a plain <img>; the live voting UI only exists in the viewer (StoryPoll).
-        const rendered = await renderStoryTextToBlob(`\u{1F4CA} ${input.draft.question}`, DEFAULT_STORY_BACKGROUND);
-        if (!rendered) throw new Error(t('storyTextRenderFailed'));
-        const extension = rendered.type === 'image/webp' ? 'webp' : 'jpg';
-        const { url: publicUrl } = await uploadToR2('stories', rendered, { filename: `story-poll.${extension}` });
-        const { data: storyRow, error: insertError } = await supabase
-          .from('turismo_posts')
-          .insert({
-            user_id: user.id,
-            media_url: publicUrl,
-            media_type: 'poll',
-            description: input.draft.question.slice(0, STORY_TEXT_MAX_LENGTH),
-            ...coordinates,
-          })
-          .select('id')
-          .single();
-        if (insertError) throw insertError;
-        const { error: pollError } = await supabase.rpc('create_poll', {
-          // Genuinely null at the DB level (create_poll requires exactly one of
-          // p_post_id/p_story_id) — the generated RPC type just doesn't know that.
-          p_post_id: null as unknown as string,
-          p_story_id: storyRow.id,
-          ...toCreatePollParams(input.draft),
-        });
-        if (pollError) throw pollError;
-        return;
-      }
-
-      const description = input.caption.trim().slice(0, STORY_TEXT_MAX_LENGTH);
-
-      if (input.kind === 'video') {
-        await publishStoryVideo({
-          prepared: input.prepared,
-          description,
-          ...coordinates,
-          idempotencyKey: idempotencyKey.current,
-          onProgress: setProgress,
-        });
-        return;
-      }
-
-      // `stories`, never `publicity-screens`: story media is the bucket's only ephemeral thing and
-      // needs its own prefix for the R2 lifecycle rule to expire it (docs/story-media-lifecycle.md).
-      let publicUrl: string;
-      if (input.kind === 'photo' && !hasStoryText(input.overlays)) {
-        publicUrl = (await uploadToR2('stories', input.file)).url;
-      } else {
-        let background: StoryCompositionBackground;
-        if (input.kind === 'photo') {
-          background = { kind: 'photo', src: input.src };
-        } else {
-          // The library photo at full size; if the catalog cannot be reached the story still
-          // posts, on the same dark gradient the editor showed while it was loading.
-          const entry = input.canvasId
-            ? (canvasEntry && canvasEntry.id === input.canvasId ? canvasEntry : await resolveCanvasEntry(input.canvasId).catch(() => null))
-            : null;
-          background = entry ? { kind: 'canvas', entry } : { kind: 'gradient', background: DEFAULT_STORY_BACKGROUND };
-        }
-        const rendered = await renderStoryCompositionToBlob(background, input.overlays);
-        if (!rendered) throw new Error(t('storyTextRenderFailed'));
-        const extension = rendered.type === 'image/webp' ? 'webp' : 'jpg';
-        publicUrl = (await uploadToR2('stories', rendered, { filename: `story.${extension}` })).url;
-      }
-
-      const { error: insertError } = await supabase
-        .from('turismo_posts')
-        .insert({ user_id: user.id, media_url: publicUrl, description, ...coordinates });
-      if (insertError) throw insertError;
-    },
-    onSuccess: () => {
-      // Both surfaces that read stories: the /turismo grid and the feed's strip.
-      queryClient.invalidateQueries({ queryKey: ['turismo-posts'] });
-      queryClient.invalidateQueries({ queryKey: ['turismo-stories-strip'] });
-      onPosted?.();
-      close();
-    },
-    onError: (err) => {
-      console.error('Error posting tourism story:', err);
-      setProgress(null);
-      // A StoryUploadError carries a specific reason straight from the server (too long,
-      // unsupported format, quota, poster refused) — the only thing that says what to do next.
-      reportError(err instanceof StoryUploadError ? err.message : t('errorPostingTourismPhoto'));
-    },
-  });
-  const busy = uploadMutation.isPending;
+  const busy = handingOff;
 
   const acceptFile = (picked: File) => {
     setError(null);
-    // A different file is a different story: without a fresh key, a second video picked after a
-    // failed attempt would RESUME the first one's upload session and publish the wrong video.
-    idempotencyKey.current = crypto.randomUUID();
     const video = isVideoFile(picked);
     if (video) {
       if (!(STORY_VIDEO_FORMAT.acceptedMimeTypes as readonly string[]).includes(picked.type)) {
@@ -483,8 +389,9 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
 
   const canPublish = !busy && (
     mode === 'video'
-      // A video can be published once it has been prepared — the button says why it waits.
-      ? Boolean(file) && prep?.status === 'ready'
+      // A video can be published while it is still being prepared: the background publisher
+      // takes the preparation over and the creator does not have to wait here for it.
+      ? Boolean(file) && (prep?.status === 'ready' || prep?.status === 'working')
       : mode === 'photo'
       ? Boolean(file)
       : mode === 'canvas'
@@ -494,13 +401,79 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
           : false
   );
 
-  const publish = () => {
-    if (!canPublish) return;
+  /** The picture a photo, Canvas or poll story is published as — painted here, where the canvas is. */
+  const renderPicture = async (): Promise<File> => {
+    const asFile = (blob: Blob, base: string) =>
+      new File([blob], `${base}.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`, { type: blob.type });
+    if (mode === 'poll') {
+      // The question rendered into the same 9:16 picture every thumbnail surface already
+      // shows as a plain <img>; the live voting UI only exists in the viewer (StoryPoll).
+      const rendered = await renderStoryTextToBlob(`\u{1F4CA} ${pollDraft.question}`, DEFAULT_STORY_BACKGROUND);
+      if (!rendered) throw new Error(t('storyTextRenderFailed'));
+      return asFile(rendered, 'story-poll');
+    }
+    // A photo with no text is published as picked (the upload path compresses it).
+    if (mode === 'photo' && file && !hasStoryText(overlays)) return file;
+    let background: StoryCompositionBackground;
+    if (mode === 'photo' && mediaUrl) {
+      background = { kind: 'photo', src: mediaUrl };
+    } else {
+      // The library photo at full size; if the catalog cannot be reached the story still
+      // posts, on the same dark gradient the editor showed while it was loading.
+      const entry = canvasId
+        ? (canvasEntry && canvasEntry.id === canvasId ? canvasEntry : await resolveCanvasEntry(canvasId).catch(() => null))
+        : null;
+      background = entry ? { kind: 'canvas', entry } : { kind: 'gradient', background: DEFAULT_STORY_BACKGROUND };
+    }
+    const rendered = await renderStoryCompositionToBlob(background, overlays);
+    if (!rendered) throw new Error(t('storyTextRenderFailed'));
+    return asFile(rendered, 'story');
+  };
+
+  /**
+   * Hands the story to the background publisher and closes, like the camera apps: the creator
+   * is back in the app at once, and the tray shows it being sent and then published — or why
+   * not. A video still being prepared is handed over as it is, not restarted.
+   */
+  const publish = async () => {
+    if (!canPublish || !user?.id) return;
     setError(null);
-    if (mode === 'poll') uploadMutation.mutate({ kind: 'poll', draft: pollDraft });
-    else if (mode === 'canvas') uploadMutation.mutate({ kind: 'canvas', canvasId, caption, overlays });
-    else if (mode === 'video' && prep?.status === 'ready') uploadMutation.mutate({ kind: 'video', prepared: prep.prepared, caption });
-    else if (mode === 'photo' && file && mediaUrl) uploadMutation.mutate({ kind: 'photo', file, src: mediaUrl, caption, overlays });
+    const description = (mode === 'poll' ? pollDraft.question : caption.trim()).slice(0, STORY_TEXT_MAX_LENGTH);
+    if (mode === 'video') {
+      const run = prepRun.current;
+      if (!run) return;
+      prepRun.current = null; // the publisher owns it now: closing the editor must not stop it
+      enqueueStoryPublish({
+        userId: user.id,
+        type: 'video',
+        description,
+        prepare: async ({ signal, onProgress }) => {
+          signal.addEventListener('abort', () => run.controller.abort(), { once: true });
+          run.listeners.add(onProgress);
+          onProgress(run.last);
+          const prepared = await run.promise;
+          return { main: prepared.file, poster: prepared.poster };
+        },
+      });
+    } else {
+      setHandingOff(true);
+      try {
+        const main = await renderPicture();
+        enqueueStoryPublish({
+          userId: user.id,
+          type: mode === 'poll' ? 'poll' : 'image',
+          description,
+          main,
+          poll: mode === 'poll' ? toCreatePollParams(pollDraft) : null,
+        });
+      } catch (err) {
+        setHandingOff(false);
+        reportError(err instanceof Error && err.message ? err.message : t('errorPostingTourismPhoto'));
+        return;
+      }
+    }
+    onPosted?.();
+    close();
   };
 
   /* ── caption auto-height ───────────────────────────────────────────────────────────────── */
@@ -529,18 +502,11 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
         height: Math.max(0, Math.min(layout.visibleTop + layout.visibleHeight, frameTop + frameH + STORY_BAR_GAP + STORY_BAR_HEIGHT) - editorTop),
       };
   const preparing = mode === 'video' && prep?.status === 'working';
-  const percent = preparing
-    ? Math.round((prep?.status === 'working' ? prep.progress : 0) * 100)
-    : progress ? Math.round(progress.progress * 100) : 0;
+  const percent = preparing ? Math.round((prep?.status === 'working' ? prep.progress : 0) * 100) : 0;
   const pollPalette = getSlidePalette(DEFAULT_SLIDE_COLOR);
 
   const pillLabel = busy
-    ? mode === 'video'
-      ? progress?.phase === 'finalizing' ? t('storyVideoProcessing')
-        // 'preparing' is the on-device compression pass, which has real progress of its own.
-        : progress?.phase === 'preparing' ? `${t('storyVideoProcessing')} ${percent}%`
-        : `${t('storyVideoUploading')} ${percent}%`
-      : t('posting')
+    ? t('posting')
     : preparing
       ? `${t('storyVideoPreparing')} ${percent}%`
       : t('storyYourStory') || 'A sua história';
@@ -819,9 +785,9 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                   </div>
                 )}
 
-                {/* Video uploads are slow enough on mobile data that a spinner alone reads as a
-                    hang; parts land one at a time, so real progress is shown. */}
-                {(preparing || (busy && mode === 'video')) && (
+                {/* Preparing a video is slow enough that a spinner alone reads as a hang, so real
+                    progress is shown. The upload itself is the tray's, after this editor closes. */}
+                {preparing && (
                   <div className="story-ed-progress" aria-hidden>
                     <span style={{ width: `${Math.max(4, percent)}%` }} />
                   </div>
@@ -858,7 +824,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                 <button
                   type="button"
                   className="story-ed-pill"
-                  onClick={publish}
+                  onClick={() => void publish()}
                   disabled={!canPublish}
                   data-idle={!canPublish && !busy ? 'true' : undefined}
                   aria-label={`${t('publish')} — ${t('storyYourStory') || 'A sua história'}`}
@@ -869,7 +835,7 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
                 <button
                   type="button"
                   className="story-ed-send"
-                  onClick={publish}
+                  onClick={() => void publish()}
                   disabled={!canPublish}
                   data-busy={busy ? 'true' : undefined}
                   aria-label={t('publish')}

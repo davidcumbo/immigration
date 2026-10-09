@@ -4,17 +4,17 @@ import { AlertCircle, Bell, CheckCircle2, Film, Loader2, RotateCw, WifiOff, X } 
 import { useLanguage } from '../../lib/LanguageContext';
 import { cn } from '../../lib/utils';
 import {
-  getShortPublishJobs, isActiveJob, subscribeShortPublishJobs,
-  type ShortPublishJob, type ShortPublishStatus,
-} from '../../lib/shortsPublish/store';
+  getPublishJobs, isActiveJob, subscribePublishJobs,
+  type PublishJob, type PublishStatus,
+} from '../../lib/publishQueue/store';
 import {
-  cancelShortPublish, dismissShortPublish, restoreShortPublishJobs, retryShortPublish,
-} from '../../lib/shortsPublish/queue';
+  cancelPublish, dismissPublish, restorePublishJobs, retryPublish,
+} from '../../lib/publishQueue/engine';
 
 /** How long a success stays on screen once the creator can actually see it. */
 const SUCCESS_VISIBLE_MS = 12_000;
 
-const PHASE_KEY: Partial<Record<ShortPublishStatus, string>> = {
+const PHASE_KEY: Partial<Record<PublishStatus, string>> = {
   queued: 'shortsPublishQueued',
   optimizing: 'shortsPublishOptimizing',
   uploading: 'shortsPublishUploading',
@@ -27,10 +27,31 @@ const PHASE_KEY: Partial<Record<ShortPublishStatus, string>> = {
 const SMALL_PRIMARY = 'inline-flex h-7 shrink-0 items-center justify-center rounded-full bg-[#1d9bf0] !px-3 !py-0 text-xs !font-black !text-black transition-colors hover:bg-[#1a8cd8]';
 const DISC = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/15 !p-0 text-white transition-colors hover:bg-white/25';
 
+/** The words for a job, by what is being published. */
+function wordsFor(job: PublishJob, t: (key: string) => string) {
+  const live = job.result?.status === 'published';
+  if (job.kind === 'story') {
+    return {
+      running: t('storyPublishTitle'),
+      done: t('storyPublishDone'),
+      doneDetail: t('storyPublishDoneBody'),
+      failedLong: t('storyPublishFailedTitle'),
+      href: '/turismo',
+    };
+  }
+  return {
+    running: t('shortsPublishTitle'),
+    done: t(live ? 'shortComposerPublished' : 'shortComposerInReview'),
+    doneDetail: job.label ?? t(live ? 'shortComposerPublishedBody' : 'shortComposerInReviewBody'),
+    failedLong: t('shortsPublishFailedTitle'),
+    href: job.result ? `/shorts/${encodeURIComponent(job.result.id)}` : '/shorts',
+  };
+}
+
 const notificationsSupported = () => typeof window !== 'undefined' && 'Notification' in window;
 
 /**
- * The Shorts being published, wherever the creator is in the app — the strip the camera
+ * The Shorts and stories being published, wherever the creator is in the app — the strip the camera
  * apps show at the top of the feed: the video's frame, what is happening, how far along.
  * When it ends it says so, and how: live, in review, or why it failed with a way to try
  * again. If the app is in the background at that moment and the creator has allowed it, the
@@ -40,10 +61,10 @@ const notificationsSupported = () => typeof window !== 'undefined' && 'Notificat
  * page) and asks before the tab is closed. Neither is load-bearing: the queue resumes after
  * a suspension and the outbox after a reload; they only make both less likely.
  */
-export default function ShortsUploadTray({ userId, restore }: { userId: string; restore: boolean }) {
+export default function PublishTray({ userId, restore }: { userId: string; restore: boolean }) {
   const { t } = useLanguage();
   const navigate = useNavigate();
-  const jobs = useSyncExternalStore(subscribeShortPublishJobs, getShortPublishJobs, getShortPublishJobs);
+  const jobs = useSyncExternalStore(subscribePublishJobs, getPublishJobs, getPublishJobs);
   const active = jobs.some(isActiveJob);
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(
     () => (notificationsSupported() ? Notification.permission : 'unsupported'),
@@ -51,7 +72,7 @@ export default function ShortsUploadTray({ userId, restore }: { userId: string; 
 
   // Whatever a previous visit left in the outbox, for this account.
   useEffect(() => {
-    if (restore) void restoreShortPublishJobs(userId);
+    if (restore) void restorePublishJobs(userId);
   }, [restore, userId]);
 
   // Closing the tab mid-upload asks first. (The outbox would resume it next time — but only
@@ -96,7 +117,7 @@ export default function ShortsUploadTray({ userId, restore }: { userId: string; 
   }, [active]);
 
   // The outcome, told by the device itself when the app is not on screen.
-  const seen = useRef(new Map<string, ShortPublishStatus>());
+  const seen = useRef(new Map<string, PublishStatus>());
   useEffect(() => {
     for (const job of jobs) {
       const before = seen.current.get(job.id);
@@ -104,18 +125,17 @@ export default function ShortsUploadTray({ userId, restore }: { userId: string; 
       if (!before || before === job.status) continue;
       if (job.status !== 'succeeded' && job.status !== 'failed') continue;
       if (document.visibilityState === 'visible' || permission !== 'granted') continue;
-      const title = job.status === 'succeeded'
-        ? t(job.result?.status === 'published' ? 'shortComposerPublished' : 'shortComposerInReview')
-        : t('shortsPublishFailedTitle');
+      const words = wordsFor(job, t);
+      const title = job.status === 'succeeded' ? words.done : words.failedLong;
       const body = job.status === 'succeeded'
-        ? (job.pageName ?? '')
+        ? words.doneDetail
         : (job.error ?? t(job.errorKey ?? 'shortsPublishErrGeneric'));
-      const options: NotificationOptions = { body, tag: `short-publish-${job.id}`, icon: '/icons/icon-192.png' };
+      const options: NotificationOptions = { body, tag: `publish-${job.id}`, icon: '/icons/icon-192.png' };
       try {
         const notification = new Notification(title, options);
         notification.onclick = () => {
           window.focus();
-          if (job.status === 'succeeded' && job.result) navigate(`/shorts/${encodeURIComponent(job.result.shortId)}`);
+          if (job.status === 'succeeded') navigate(words.href);
           notification.close();
         };
       } catch {
@@ -131,11 +151,11 @@ export default function ShortsUploadTray({ userId, restore }: { userId: string; 
   useEffect(() => {
     const schedule = () => {
       if (document.visibilityState !== 'visible') return;
-      for (const job of getShortPublishJobs()) {
+      for (const job of getPublishJobs()) {
         if (job.status !== 'succeeded' || timers.current.has(job.id)) continue;
         timers.current.set(job.id, window.setTimeout(() => {
           timers.current.delete(job.id);
-          dismissShortPublish(job.id);
+          dismissPublish(job.id);
         }, SUCCESS_VISIBLE_MS));
       }
     };
@@ -155,20 +175,19 @@ export default function ShortsUploadTray({ userId, restore }: { userId: string; 
     void Notification.requestPermission().then(setPermission).catch(() => undefined);
   };
 
-  const card = (job: ShortPublishJob) => {
+  const card = (job: PublishJob) => {
     const percent = Math.round(job.progress * 100);
     const running = isActiveJob(job);
     const failed = job.status === 'failed';
     const succeeded = job.status === 'succeeded';
     const offline = job.status === 'waiting_network';
-    const title = succeeded
-      ? t(job.result?.status === 'published' ? 'shortComposerPublished' : 'shortComposerInReview')
-      : failed ? t('shortsPublishFailedShort') : t('shortsPublishTitle');
+    const words = wordsFor(job, t);
+    const title = succeeded ? words.done : failed ? t('shortsPublishFailedShort') : words.running;
     const phase = t(PHASE_KEY[job.status] ?? 'shortsPublishUploading');
     const detail = running
       ? [phase, !offline && job.status !== 'queued' ? `${percent}%` : null, t('shortsPublishKeepUsingShort')].filter(Boolean).join(' · ')
       : succeeded
-        ? (job.pageName ?? t(job.result?.status === 'published' ? 'shortComposerPublishedBody' : 'shortComposerInReviewBody'))
+        ? words.doneDetail
         : (job.error ?? t(job.errorKey ?? 'shortsPublishErrGeneric'));
 
     return (
@@ -221,8 +240,8 @@ export default function ShortsUploadTray({ userId, restore }: { userId: string; 
             <button
               type="button"
               onClick={() => {
-                dismissShortPublish(job.id);
-                navigate(`/shorts/${encodeURIComponent(job.result!.shortId)}`);
+                dismissPublish(job.id);
+                navigate(words.href);
               }}
               className={SMALL_PRIMARY}
             >
@@ -230,7 +249,7 @@ export default function ShortsUploadTray({ userId, restore }: { userId: string; 
             </button>
           )}
           {failed && job.canRetry && (
-            <button type="button" onClick={() => retryShortPublish(job.id)} aria-label={t('shortsPublishRetry')} title={t('shortsPublishRetry')}
+            <button type="button" onClick={() => retryPublish(job.id)} aria-label={t('shortsPublishRetry')} title={t('shortsPublishRetry')}
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1d9bf0] !p-0 text-black transition-colors hover:bg-[#1a8cd8]">
               <RotateCw size={14} strokeWidth={2.75} />
             </button>
@@ -238,7 +257,7 @@ export default function ShortsUploadTray({ userId, restore }: { userId: string; 
           {running ? (
             <button
               type="button"
-              onClick={() => { if (window.confirm(t('shortComposerCancelConfirm'))) cancelShortPublish(job.id); }}
+              onClick={() => { if (window.confirm(t('shortComposerCancelConfirm'))) cancelPublish(job.id); }}
               aria-label={t('shortComposerCancelUpload')}
               title={t('shortComposerCancelUpload')}
               className={DISC}
@@ -248,7 +267,7 @@ export default function ShortsUploadTray({ userId, restore }: { userId: string; 
           ) : (
             <button
               type="button"
-              onClick={() => dismissShortPublish(job.id)}
+              onClick={() => dismissPublish(job.id)}
               aria-label={failed ? t('shortsPublishDiscard') : t('close')}
               title={failed ? t('shortsPublishDiscard') : t('close')}
               className={DISC}
@@ -273,7 +292,7 @@ export default function ShortsUploadTray({ userId, restore }: { userId: string; 
 
   return (
     <ol
-      aria-label={t('shortsPublishTitle')}
+      aria-label={t('publishTrayLabel')}
       className="pointer-events-none fixed inset-x-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-[150] flex flex-col gap-1.5 sm:inset-x-auto sm:bottom-6 sm:left-6 sm:top-auto sm:w-[340px]"
     >
       {[...jobs].sort((a, b) => b.createdAt - a.createdAt).slice(0, 3).map(card)}
