@@ -228,15 +228,34 @@ describe('when something is unavailable', () => {
     expect(await res.json()).toMatchObject({ code: 'SHORTS_EDGE_OFF' });
   });
 
-  it('FAILS CLOSED on the block check: an unknown answer empties the page, it never shows everyone', async () => {
+  /**
+   * This test caught a real bug in the first version of the route. `callUserRpc` RESOLVES on a
+   * non-2xx rather than throwing, so a 500 from the block check arrived as `{ok: false}` and the
+   * code returned an empty "blocked" set — i.e. "nobody is blocked", which would have shown a
+   * blocked author's video. Both shapes of failure are covered here so it cannot regress.
+   */
+  it('never guesses the block state: a non-2xx answer 404s instead of showing everyone', async () => {
     const { fetchMock } = fakeSupabase({
       rec_blocked_among: () => new Response('boom', { status: 500 }),
     });
     vi.stubGlobal('fetch', fetchMock);
     const res = await handleShortsViral(get('?limit=10'), makeEnv(), deps());
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ code: 'SHORTS_EDGE_OFF' });
+  });
+
+  it('nor when the block check answers something that is not a list', async () => {
+    const { fetchMock } = fakeSupabase({ rec_blocked_among: () => ({ not: 'a list' }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await handleShortsViral(get('?limit=10'), makeEnv(), deps());
+    expect(res.status).toBe(404);
+  });
+
+  it('serves normally when the block check answers an empty list, which is a real answer', async () => {
+    const { fetchMock } = fakeSupabase({ rec_blocked_among: () => [] });
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await handleShortsViral(get('?limit=10'), makeEnv(), deps());
     expect(res.status).toBe(200);
-    // Every author unknown => every author treated as blocked => nothing with an author survives.
-    const items = await res.json() as any[];
-    expect(items.filter((i) => i.author_user_id)).toEqual([]);
+    expect((await res.json() as any[]).length).toBeGreaterThan(0);
   });
 });

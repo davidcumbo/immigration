@@ -93,17 +93,26 @@ function parseExclude(raw: string | null): string[] {
   return [...seen];
 }
 
-/** The viewer's blocked authors among this page's. One call, never cached. */
-async function blockedAmong(env: ShortsFeedEnv, token: string, authorIds: readonly string[]): Promise<Set<string>> {
+/**
+ * The viewer's blocked authors among this page's. One call, never cached.
+ *
+ * Returns null when the answer is UNKNOWN, and the caller turns that into a 404 so the client falls
+ * back to the direct RPC, which applies the block filter in SQL. Failing this check open would show
+ * a blocked author's video; failing it closed would hand back an empty feed. Sending the viewer to a
+ * path that still filters correctly is better than either.
+ *
+ * `!result.ok` is part of "unknown" on purpose: `callUserRpc` resolves rather than throwing on a
+ * non-2xx, so a 500 from PostgREST arrives here as a value, not as an exception. Treating only the
+ * thrown case as a failure is what made an earlier version of this function fail OPEN.
+ */
+async function blockedAmong(env: ShortsFeedEnv, token: string, authorIds: readonly string[]): Promise<Set<string> | null> {
   if (authorIds.length === 0) return new Set();
   try {
     const result = await callUserRpc('rec_blocked_among', { p_ids: authorIds }, token, env);
-    if (!result.ok || !Array.isArray(result.data)) return new Set();
+    if (!result.ok || !Array.isArray(result.data)) return null;
     return new Set(result.data.filter((id): id is string => typeof id === 'string'));
   } catch {
-    // Fail CLOSED on the block check: an unknown answer must not become "nobody is blocked".
-    // Returning every author marks the page empty rather than showing a blocked author's video.
-    return new Set(authorIds);
+    return null;
   }
 }
 
@@ -142,6 +151,11 @@ export async function handleShortsViral(
 
   const authorIds = [...new Set(shorts.map((s) => s.author_user_id).filter((id): id is string => typeof id === 'string'))];
   const blocked = await blockedAmong(env, token, authorIds);
+  if (!blocked) {
+    // Unknown block state: send the client to its direct RPC, which filters in SQL. Never guess.
+    console.log(JSON.stringify({ msg: 'shorts_edge_block_check_unknown' }));
+    return deps.json({ error: 'Not found.', code: 'SHORTS_EDGE_OFF' }, 404);
+  }
   const visible = shorts.filter((short) => !short.author_user_id || !blocked.has(short.author_user_id));
 
   return deps.json(visible);
