@@ -1,0 +1,287 @@
+/* The last page of the stories viewer (StoryEndSlide): the member's own photo, large, in the
+   middle of a page blurred from that same photo, a bubble over it where their companions ask for
+   news, a few of those companions "waiting for your story", reactions rising, and the way to post
+   one at the bottom — the layout of the owner's reference (a Facebook profile-photo story,
+   2026-10-09), in this platform's colours: the accent blue with black, bold lettering on it, dark
+   glass elsewhere, no red anywhere (the reference's red bubble and hearts are blue here).
+
+   Every rule is `:is(#root, body) .story-end…`: the viewer is portalled into <body>, and the
+   global button/heading sizing in index.css must not reach these elements. */
+
+:is(#root, body) .story-end {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  color: #ffffff;
+  background: #131315;
+}
+
+/* The member's photo, blurred over the whole page and darkened towards the bottom bar. */
+:is(#root, body) .story-end-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+:is(#root, body) .story-end-backdrop img {
+  position: absolute;
+  inset: -12%;
+  width: 124%;
+  height: 124%;
+  object-fit: cover;
+  filter: blur(48px) saturate(1.25) brightness(0.62);
+}
+:is(#root, body) .story-end-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.1) 45%, rgba(0, 0, 0, 0.62) 100%);
+}
+
+/* ── Header: the member, "your story", close ─────────────────────────────────────────────── */
+:is(#root, body) .story-end-head {
+  position: absolute;
+  z-index: 3;
+  top: calc(env(safe-area-inset-top, 0px) + 18px);
+  left: 14px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+:is(#root, body) .story-end-head-avatar {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  overflow: hidden;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+:is(#root, body) .story-end-head-avatar > * { width: 100%; height: 100%; border-radius: 999px; }
+:is(#root, body) .story-end-head-avatar > img { display: block; }
+:is(#root, body) .story-end-head-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+:is(#root, body) .story-end-head-text strong {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+:is(#root, body) .story-end-head-text span {
+  color: rgba(255, 255, 255, 0.74);
+  font-size: 13px;
+  font-weight: 600;
+}
+:is(#root, body) .story-end-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: #ffffff;
+  background: none;
+  cursor: pointer;
+}
+:is(#root, body) .story-end-close svg { width: 28px; height: 28px; }
+:is(#root, body) .story-end-close:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
+
+/* ── Reactions rising over the photo (paused unless this page is the one on screen) ──────── */
+:is(#root, body) .story-end-float {
+  position: absolute;
+  z-index: 2;
+  top: 34%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+:is(#root, body) .story-end-floater {
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  margin-left: calc(var(--size) / -2);
+  border-radius: 999px;
+  color: #000000;
+  background: #1d9bf0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  opacity: 0;
+  animation: story-end-rise 4.2s ease-out infinite;
+  animation-delay: var(--delay);
+  animation-play-state: paused;
+}
+:is(#root, body) .story-end.is-active .story-end-floater { animation-play-state: running; }
+:is(#root, body) .story-end-floater svg { width: 52%; height: 52%; fill: currentColor; }
+@keyframes story-end-rise {
+  0% { opacity: 0; transform: translateY(46px) scale(0.6); }
+  14% { opacity: 1; }
+  72% { opacity: 0.9; }
+  100% { opacity: 0; transform: translateY(-200px) scale(1); }
+}
+
+/* ── The bubble and the member's photo ───────────────────────────────────────────────────── */
+:is(#root, body) .story-end-center {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 34px;
+  padding: 0 20px;
+  transform: translateY(-48%);
+}
+:is(#root, body) .story-end-bubble {
+  position: relative;
+  max-width: min(340px, 88%);
+  padding: 16px 24px 18px;
+  border-radius: 28px;
+  color: #000000;
+  background: #1d9bf0;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  text-align: center;
+}
+:is(#root, body) .story-end-bubble-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+:is(#root, body) .story-end-bubble-text {
+  margin: 4px 0 0;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.2;
+  animation: story-end-fade 0.4s ease-out both;
+}
+/* The thought-bubble tail of the reference: a round dot under the bubble, a smaller one after. */
+:is(#root, body) .story-end-bubble-dot {
+  position: absolute;
+  border-radius: 999px;
+  background: #1d9bf0;
+}
+:is(#root, body) .story-end-bubble-dot--big { left: 26%; bottom: -15px; width: 24px; height: 24px; }
+:is(#root, body) .story-end-bubble-dot--small { left: calc(26% + 26px); bottom: -31px; width: 12px; height: 12px; }
+@keyframes story-end-fade {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+:is(#root, body) .story-end-photo {
+  position: relative;
+  /* Explicit height: aspect-ratio alone lets a tall photo stretch the circle into a pill. */
+  width: min(52vw, 220px);
+  height: min(52vw, 220px);
+  flex: none;
+  border-radius: 999px;
+  background: #131315;
+  box-shadow: 0 0 0 6px rgba(19, 19, 21, 0.85), 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+:is(#root, body) .story-end-photo > :first-child {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 999px;
+}
+:is(#root, body) .story-end-photo > img:first-child { display: block; }
+
+/* The companions waiting: a label and their faces, off the photo's lower right edge. */
+:is(#root, body) .story-end-waiting {
+  position: absolute;
+  right: -20%;
+  bottom: -30%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+:is(#root, body) .story-end-waiting-label {
+  max-width: 136px;
+  padding: 8px 14px;
+  border: 1px solid #34353a;
+  border-radius: 18px;
+  color: #ffffff;
+  background: rgba(19, 19, 21, 0.84);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+}
+:is(#root, body) .story-end-faces { display: flex; }
+:is(#root, body) .story-end-face {
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #34353a;
+  box-shadow: 0 0 0 2px #131315;
+}
+:is(#root, body) .story-end-face + .story-end-face { margin-left: -12px; }
+:is(#root, body) .story-end-face > * { width: 100%; height: 100%; border-radius: 999px; }
+:is(#root, body) .story-end-face > img { display: block; }
+
+/* ── The bar: the round + and "Share a story…" — both open the device's picker ──────────── */
+:is(#root, body) .story-end-bar {
+  position: absolute;
+  z-index: 3;
+  left: 12px;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+:is(#root, body) .story-end-plus,
+:is(#root, body) .story-end-pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 48px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+}
+:is(#root, body) .story-end-plus { flex: none; justify-content: center; width: 48px; }
+:is(#root, body) .story-end-plus svg { width: 24px; height: 24px; }
+:is(#root, body) .story-end-pill {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 20px;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 16px;
+  font-weight: 700;
+}
+:is(#root, body) .story-end-pill > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:is(#root, body) .story-end-plus:focus-within,
+:is(#root, body) .story-end-pill:focus-within { outline: 2px solid #1d9bf0; outline-offset: 2px; }
+/* The file input stays focusable (Tab reaches it, Enter opens the picker) but invisible. */
+:is(#root, body) .story-end-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(#root, body) .story-end-bubble-text { animation: none; }
+}

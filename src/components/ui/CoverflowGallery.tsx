@@ -78,8 +78,8 @@ const SPRING = { type: 'spring' as const, stiffness: 260, damping: 32, mass: 1, 
 const FLING_PROJECTION_S = 0.1;
 /** The most cards one fling may travel. */
 const MAX_FLING = 2;
-/** Lists shorter than this do not loop — a card would show on both sides at once. */
-const MIN_LOOP = 5;
+/** How much of a step a card takes to dissolve at the far end of a loop and reappear at the other. */
+const CROSS = 0.5;
 /** The phone size of a card, should the stylesheet's own (`--cf-w` / `--cf-h`) be unreadable. */
 const FALLBACK_SIZE = { w: 82, h: 115 };
 
@@ -94,7 +94,10 @@ function mod(v: number, n: number): number {
   return ((v % n) + n) % n;
 }
 
-/** Signed distance of slide `i` from the continuous position `p`, the shortest way round. */
+/**
+ * Signed distance of slide `i` from the continuous position `p`, the shortest way round, in
+ * (−n/2, n/2]: on an even loop the card exactly opposite the centre sits on the RIGHT.
+ */
 function relOf(i: number, p: number, n: number, loop: boolean): number {
   const rel = i - p;
   if (!loop || n < 2) return rel;
@@ -102,15 +105,29 @@ function relOf(i: number, p: number, n: number, loop: boolean): number {
   return r > n / 2 ? r - n : r;
 }
 
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
 /**
- * How visible a card `a` slides from the centre is. On a looping list a card at the wrap
- * point (n / 2) is about to swap sides; it fades out before it gets there, so it never
- * jumps across the strip in plain view (a five-story list would otherwise show it).
+ * How much of a card is drawn where `relOf` puts it, on a loop. A card crossing from one end of
+ * the strip to the other must never be seen flying across it:
+ * - odd length: no card rests at the crossing point (n/2 is a half step), so a card fades out
+ *   in the half step before it and back in after it;
+ * - even length: one card RESTS opposite the centre, on the right (4 stories: 1 left, 2 right).
+ *   Leaving that spot it dissolves there while its copy appears at the left end (`ghostWeight`),
+ *   over the half step after the crossing point.
  */
-function opacityAt(a: number, n: number, loop: boolean): number {
-  const base = at(OPACITY, a);
-  if (!loop) return base;
-  return base * Math.max(0, Math.min(1, (n / 2 - a) / 0.5));
+function primaryWeight(r: number, n: number, loop: boolean): number {
+  if (!loop) return 1;
+  const half = n / 2;
+  if (n % 2 === 1) return clamp01((half - Math.abs(r)) / CROSS);
+  return r > -half && r < -half + CROSS ? (r + half) / CROSS : 1;
+}
+/** The copy's share, at the far RIGHT end, while a card on an even loop dissolves across. */
+function ghostWeight(r: number, n: number): number {
+  const half = n / 2;
+  return r > -half && r < -half + CROSS ? 1 - (r + half) / CROSS : 0;
 }
 
 function transformFor(relRaw: number, w: number, hx: number, hy: number): string {
@@ -177,6 +194,8 @@ interface CardProps {
   hoverY: MotionValue<number>;
   isActive: boolean;
   near: boolean;
+  /** An even loop short enough for its opposite card to be on screen: draw the crossing copy. */
+  ghost: boolean;
   /**
    * The centre card and its two neighbours carry their name; further out a name would sit half
    * under the next card, so it fades away (at a midpoint crossing, never per frame).
@@ -198,27 +217,34 @@ interface CardProps {
  * visibility and hit-testing at their thresholds, nothing at all for a card past FAR.
  */
 const Card = React.memo(function Card({
-  index, slide, n, loop, width, progress, hoverX, hoverY, isActive, near, showName, counterLabel,
-  renderAvatar, onTap, cardRef,
+  index, slide, n, loop, ghost, width, progress, hoverX, hoverY, isActive, near, showName,
+  counterLabel, renderAvatar, onTap, cardRef,
 }: CardProps) {
-  const transform = useTransform(
-    [progress, hoverX, hoverY] as [MotionValue<number>, MotionValue<number>, MotionValue<number>],
-    ([p, hx, hy]: number[]) => transformFor(relOf(index, p, n, loop), width, hx, hy),
-  );
-  const opacity = useTransform(progress, (p) => opacityAt(Math.abs(relOf(index, p, n, loop)), n, loop));
+  const inputs = [progress, hoverX, hoverY] as [MotionValue<number>, MotionValue<number>, MotionValue<number>];
+  const transform = useTransform(inputs, ([p, hx, hy]: number[]) => transformFor(relOf(index, p, n, loop), width, hx, hy));
+  const opacity = useTransform(progress, (p) => {
+    const r = relOf(index, p, n, loop);
+    return at(OPACITY, Math.abs(r)) * primaryWeight(r, n, loop);
+  });
   const zIndex = useTransform(progress, (p) => 50 - 10 * Math.min(FAR, Math.abs(Math.round(relOf(index, p, n, loop)))));
   const visibility = useTransform(opacity, (o) => (o > 0.02 ? 'visible' : 'hidden'));
   const pointerEvents = useTransform(progress, (p) => (Math.abs(relOf(index, p, n, loop)) < 2.5 ? 'auto' : 'none'));
 
-  return (
-    <motion.div
-      ref={cardRef}
-      className={cn('cf-card', isActive && 'cf-card--active')}
-      style={{ transform, opacity, visibility, pointerEvents, zIndex }}
-      aria-hidden={!near}
-      aria-current={isActive ? 'true' : undefined}
-      onClick={() => onTap(index)}
-    >
+  // The crossing copy, at the far right end (relOf + n) — only ever seen mid-move.
+  const ghostTransform = useTransform(inputs, ([p, hx, hy]: number[]) => {
+    const r = relOf(index, p, n, loop);
+    return ghost && ghostWeight(r, n) > 0 ? transformFor(r + n, width, hx, hy) : 'none';
+  });
+  const ghostOpacity = useTransform(progress, (p) => {
+    if (!ghost) return 0;
+    const r = relOf(index, p, n, loop);
+    return at(OPACITY, Math.abs(r + n)) * ghostWeight(r, n);
+  });
+  const ghostZ = useTransform(progress, (p) => 50 - 10 * Math.min(FAR, Math.abs(Math.round(relOf(index, p, n, loop) + n))));
+  const ghostVisibility = useTransform(ghostOpacity, (o) => (o > 0.02 ? 'visible' : 'hidden'));
+
+  const face = (
+    <>
       {near && slide.src && (
         <img
           className="cf-photo"
@@ -234,14 +260,39 @@ const Card = React.memo(function Card({
       <div className="cf-scrim" aria-hidden="true" />
       {near && renderAvatar && <span className="cf-avatar" aria-hidden="true">{renderAvatar(slide)}</span>}
       <p className={cn('cf-name', !showName && 'cf-name--far')}>{slide.title}</p>
-      {counterLabel && <span className="sr-only">{counterLabel}</span>}
-    </motion.div>
+    </>
+  );
+
+  return (
+    <>
+      <motion.div
+        ref={cardRef}
+        className={cn('cf-card', isActive && 'cf-card--active')}
+        style={{ transform, opacity, visibility, pointerEvents, zIndex }}
+        aria-hidden={!near}
+        aria-current={isActive ? 'true' : undefined}
+        onClick={() => onTap(index)}
+      >
+        {face}
+        {counterLabel && <span className="sr-only">{counterLabel}</span>}
+      </motion.div>
+      {ghost && (
+        <motion.div
+          className="cf-card"
+          style={{ transform: ghostTransform, opacity: ghostOpacity, visibility: ghostVisibility, zIndex: ghostZ, pointerEvents: 'none' }}
+          aria-hidden="true"
+        >
+          {face}
+        </motion.div>
+      )}
+    </>
   );
 });
 
 /**
  * The coverflow of the Home stories strip, after the owner's reference video: the centre card
- * upright, the neighbours smaller, dimmer and turned away in perspective. Each card is the
+ * upright, the neighbours smaller, dimmer and turned away in perspective. The list loops, so the
+ * stories sit on both sides of the centre however few there are. Each card is the
  * story's photo with the author's avatar and name over it. See coverflowGallery.css for the
  * measured numbers.
  *
@@ -265,7 +316,12 @@ export function CoverflowGallery({
   ariaLabel,
 }: CoverflowGalleryProps) {
   const n = slides.length;
-  const loop = n >= MIN_LOOP;
+  // Any list of two or more loops, so the stories sit on both sides of the centre however few
+  // there are (the owner, 2026-10-09: 3 stories → one left, one right).
+  const loop = n >= 2;
+  // An even loop puts one card exactly opposite the centre; while that spot is on screen the
+  // card needs its crossing copy (see primaryWeight).
+  const ghost = loop && n % 2 === 0 && n / 2 <= FAR - 0.5;
   const reduceMotion = !!useReducedMotion();
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -600,6 +656,7 @@ export function CoverflowGallery({
               hoverY={hoverY}
               isActive={isActive}
               near={near.has(i)}
+              ghost={ghost}
               showName={Math.abs(relOf(i, active, n, loop)) <= 1}
               counterLabel={isActive && n > 1 ? labels.counter(i + 1, n) : undefined}
               renderAvatar={renderAvatar}

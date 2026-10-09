@@ -19,6 +19,7 @@ import { fetchBlockedAmong } from '../lib/recommendations/blocking';
 import { homeAggregatorFeedsStrips } from '../lib/homeAggregatorClient';
 import { HOME_STRIP_LIMIT } from '../lib/homeStrips';
 import { useReadyGate } from '../hooks/useReadyGate';
+import { pickHomeStory, seenStoryIds } from '../lib/storySeen';
 
 /** Row shape of `get_paginated_turismo_posts` — the platform's story feed. */
 type TurismoStoryRow = LightboxStory;
@@ -216,20 +217,34 @@ export function StoriesCoverflow() {
       t('storiesCounter').replace('{current}', String(current)).replace('{total}', String(total)),
   }), [t]);
 
-  // The newest story is the one the strip features. The RPC already returns
-  // created_at DESC, so that is slide 0 — and whenever a genuinely newer story
-  // arrives on a poll, the coverflow swings back to it instead of leaving the
-  // reader parked on whatever index they had happened to stop at.
-  const [activeIndex, setActiveIndex] = useState(0);
-  const newestId = slides[0]?.id;
-  const lastNewestId = useRef<string | undefined>(undefined);
+  // The story the strip opens on: the newest one this member has NOT seen yet (the owner,
+  // 2026-10-08), or simply the newest once every one has been seen. The others sit on both
+  // sides of it (the gallery loops). Whenever that changes — a newer story arrives — the strip
+  // swings to it instead of leaving the reader parked where they happened to stop.
+  const homeId = useMemo(
+    () => pickHomeStory(
+      slides.flatMap((slide) => {
+        const story = byId.get(slide.id);
+        return story ? [story] : [];
+      }),
+      seenStoryIds(),
+    ),
+    [slides, byId],
+  );
+  const homeIndex = Math.max(0, slides.findIndex((slide) => slide.id === homeId));
+
+  // null until the reader (or the viewer) moves the strip: it then shows `homeIndex`, from
+  // its very first frame — no swing from card 0 to the newest on load.
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const lastHomeId = useRef<string | undefined>(undefined);
   useEffect(() => {
     // Not while someone is reading: swinging the strip underneath an open
     // lightbox would leave the close animation shrinking onto a different photo.
-    if (openId || !newestId || lastNewestId.current === newestId) return;
-    lastNewestId.current = newestId;
-    setActiveIndex(0);
-  }, [newestId, openId]);
+    if (openId || !homeId || lastHomeId.current === homeId) return;
+    const first = lastHomeId.current === undefined;
+    lastHomeId.current = homeId;
+    if (!first) setActiveIndex(homeIndex);
+  }, [homeId, homeIndex, openId]);
 
   // Turning a page inside the lightbox turns the strip with it. The centre card
   // never moves on screen, so the captured origin stays correct and closing
@@ -284,7 +299,7 @@ export function StoriesCoverflow() {
             ariaLabel={t('storiesTab')}
             slides={slides}
             labels={labels}
-            activeIndex={activeIndex}
+            activeIndex={activeIndex ?? homeIndex}
             onIndexChange={setActiveIndex}
             onSelect={openSlide}
             renderAvatar={renderAvatar}
