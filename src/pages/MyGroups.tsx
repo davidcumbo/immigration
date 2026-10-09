@@ -219,7 +219,7 @@ export default function MyGroups() {
             )}
           />
         ) : (
-          <div className="space-y-8">
+          <div className="space-y-6">
             {sections.map((section) => {
               const isOther = section.key === OTHER_DESTINATION_KEY;
               const headingId = `my-groups-country-${section.key}`;
@@ -235,62 +235,59 @@ export default function MyGroups() {
                   {!isOther && leaders[section.key] && (
                     <NationalLeaderCard leader={leaders[section.key]} countryName={section.label} />
                   )}
-                  <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                  {/* Compact one-row cards (the owner, 2026-10-09: "mais profissional e
+                      compacta"): flag, name, and a line that says "Fixado" for a pinned group —
+                      about 64px a card instead of 115. */}
+                  <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-3">
                     {section.groups.map((group, index) => {
                       const isPinned = pinnedIds.includes(group.id);
+                      const pinLabel = isPinned ? 'Desfixar grupo' : 'Fixar grupo no topo (máx 4)';
                       return (
                         <motion.div
                           key={group.id}
                           layout
-                          initial={{ opacity: 0, y: 20 }}
+                          initial={{ opacity: 0, y: 12 }}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ delay: index * 0.03 }}
                         >
-                          <Link 
+                          <Link
                             to={`/chat-group/${group.id}`}
                             state={{ name: group.name }}
+                            data-testid="my-group-card"
                             className={cn(
-                              "block p-6 bg-surface border rounded-sm transition-all group relative overflow-hidden",
-                              isPinned 
-                                ? "border-accent/60 bg-accent/5 hover:bg-accent/10" 
-                                : "border-border hover:border-accent/30 hover:bg-surface-2"
+                              "group flex items-center gap-3 rounded-sm border px-3 py-2.5 transition-colors",
+                              isPinned
+                                ? "border-accent/60 bg-accent/5 hover:bg-accent/10"
+                                : "border-border bg-surface hover:border-accent/30 hover:bg-surface-2"
                             )}
                           >
-                            {isPinned && (
-                              <div className="absolute top-2 left-2 bg-accent text-accent-foreground text-xs font-semibold px-2 py-0.5 rounded-sm flex items-center gap-1 z-10">
-                                <Pin size={10} className="fill-black" />
-                                <span>{t('pinned')}</span>
-                              </div>
-                            )}
-
-                            <div className="flex items-center gap-4 relative z-10 mt-2">
-                              <div className="w-14 h-14 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-2xl shrink-0 group-hover:scale-105 transition-transform duration-500">
-                                {group.flag || '🌍'}
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <h3 className="text-md font-semibold text-foreground group-hover:text-accent transition-colors truncate">
-                                  {group.name}
-                                </h3>
-                                <div className="text-muted-foreground text-xs font-semibold opacity-80 mt-1 flex items-center gap-1.5">
-                                  <MessageSquare size={12} className="text-accent" />
-                                  <span>{t('clickToChat')}</span>
-                                </div>
-                              </div>
-
-                              {/* Pin button */}
-                              <button
-                                onClick={(e) => togglePin(group.id, e)}
-                                title={isPinned ? "Desfixar grupo" : "Fixar grupo no topo (máx 4)"}
-                                className={cn(
-                                  "p-2.5 rounded-sm border transition-all z-20 shrink-0",
-                                  isPinned 
-                                    ? "bg-cta text-cta-foreground border-cta hover:opacity-90" 
-                                    : "bg-surface-2 text-slate-400 hover:text-foreground hover:bg-foreground/10 border-border"
-                                )}
-                              >
-                                <Pin size={16} className={cn(isPinned && "fill-black")} />
-                              </button>
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm border border-border bg-surface-2 text-xl leading-none">
+                              {group.flag || '🌍'}
                             </div>
+                            <div className="min-w-0 flex-1">
+                              <h3 className="mb-0 text-foreground transition-colors group-hover:text-accent">
+                                {group.name}
+                              </h3>
+                              <div className={cn("mt-0.5 flex items-center gap-1.5 text-xs font-semibold", isPinned ? "text-accent" : "text-muted-foreground")}>
+                                {isPinned ? <Pin size={12} className="shrink-0" /> : <MessageSquare size={12} className="shrink-0 text-accent" />}
+                                <span className="truncate">{isPinned ? t('pinned') : t('clickToChat')}</span>
+                              </div>
+                            </div>
+
+                            {/* Pin button */}
+                            <button
+                              onClick={(e) => togglePin(group.id, e)}
+                              title={pinLabel}
+                              aria-label={pinLabel}
+                              className={cn(
+                                "flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border transition-colors",
+                                isPinned
+                                  ? "bg-cta text-cta-foreground border-cta hover:opacity-90"
+                                  : "bg-surface-2 text-slate-400 hover:text-foreground hover:bg-foreground/10 border-border"
+                              )}
+                            >
+                              <Pin size={16} className={cn(isPinned && "fill-black")} />
+                            </button>
                           </Link>
                         </motion.div>
                       );

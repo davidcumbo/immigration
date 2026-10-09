@@ -217,23 +217,30 @@ export function CommunityPage() {
                         </div>
                       </div>
                     )}
-                    <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-1">
+                    {/* Compact cards (the owner, 2026-10-09: "mais profissional e compacta"): the
+                        group's whole name on its own line, then its members and the action as a
+                        small pill — about 78px a card instead of 126. Three columns only where a
+                        column still holds the count beside "Entrar no Grupo" on one line. */}
+                    <div className="grid grid-cols-1 gap-2 p-3 sm:p-4 md:grid-cols-2 2xl:grid-cols-3">
                       {country.subGroups.map((group: any) => {
                         const subGroupLabel = getSubGroupLabel(country.id, group);
                         return (
-                          <div key={group.id} className="bg-surface-2 border border-border rounded-sm p-4 hover:border-accent/30 transition-all group">
-                            <h4 className="font-semibold text-sm mb-2 leading-tight group-hover:text-accent transition-colors text-foreground">{subGroupLabel}</h4>
-                            <div className="flex items-center gap-3 text-xs font-semibold text-muted-foreground mb-3">
-                              <span className="flex items-center gap-1"><Users size={12} className="text-accent" /> {membersLabel(Number(group.member_count || 0))}</span>
+                          <div key={group.id} data-testid="community-group-card" className="group rounded-sm border border-border bg-surface-2 px-3 py-2.5 transition-colors hover:border-accent/30">
+                            <h4 className="mb-0 text-foreground transition-colors group-hover:text-accent">{subGroupLabel}</h4>
+                            <div className="mt-1.5 flex items-center justify-between gap-3">
+                              <span className="flex min-w-0 items-center gap-1 text-xs font-semibold text-muted-foreground">
+                                <Users size={12} className="shrink-0 text-accent" />
+                                <span className="truncate">{membersLabel(Number(group.member_count || 0))}</span>
+                              </span>
+                              <button
+                                onClick={() => navigate(`/chat-group/${group.id}`, { state: { name: group.name } })}
+                                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-cta bg-cta px-3.5 font-bold text-cta-foreground transition-opacity hover:opacity-90 active:scale-95"
+                              >
+                                {myGroupIds.has(group.id)
+                                  ? <><ArrowRight size={14} /> {t('groupOpen') || 'Abrir'}</>
+                                  : <><UserPlus size={14} /> {t('enterGroup')}</>}
+                              </button>
                             </div>
-                            <button
-                              onClick={() => navigate(`/chat-group/${group.id}`, { state: { name: group.name } })}
-                              className="w-full py-2.5 bg-cta text-cta-foreground border border-cta font-semibold rounded-sm text-sm flex items-center justify-center gap-2 hover:opacity-90 transition-all active:scale-95"
-                            >
-                              {myGroupIds.has(group.id)
-                                ? <><ArrowRight size={16} /> {t('groupOpen') || 'Abrir'}</>
-                                : <><UserPlus size={16} /> {t('enterGroup')}</>}
-                            </button>
                           </div>
                         );
                       })}

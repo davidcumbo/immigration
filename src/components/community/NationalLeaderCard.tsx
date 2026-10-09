@@ -15,13 +15,13 @@ export function NationalLeaderCard({ leader, countryName }: { leader: NationalLe
     <Link
       to={`/profile/${leader.id}`}
       data-testid="national-leader"
-      className="mb-3 flex items-center gap-4 rounded-sm border border-border bg-surface p-4 transition-colors hover:bg-surface-2"
+      className="mb-2 flex items-center gap-3 rounded-sm border border-border bg-surface px-3 py-2.5 transition-colors hover:bg-surface-2"
     >
       <Avatar
         src={leader.avatar_url}
         alt={leader.full_name || ''}
-        className="h-12 w-12 shrink-0 rounded-full border border-border"
-        iconClassName="h-6 w-6"
+        className="h-11 w-11 shrink-0 rounded-full border border-border"
+        iconClassName="h-5 w-5"
       />
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-semibold text-foreground">{leader.full_name || '—'}</div>

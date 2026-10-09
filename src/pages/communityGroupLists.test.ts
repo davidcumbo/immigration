@@ -37,6 +37,13 @@ describe('the groups are shown inside their communities', () => {
     expect(COMMUNITY_DATA).toContain('grouped[key].subGroups.push({');
     expect(COMMUNITY).toContain('country.subGroups.map((group: any) => {');
   });
+
+  it('shows each group as a compact card: its name, then its members beside a small pill', () => {
+    expect(COMMUNITY).toContain('data-testid="community-group-card"');
+    expect(COMMUNITY).toContain('inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full');
+    // No more full-width button under every group.
+    expect(COMMUNITY).not.toContain('w-full py-2.5 bg-cta');
+  });
 });
 
 describe('nothing on the Comunidade page is invented', () => {

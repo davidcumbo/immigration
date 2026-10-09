@@ -22,4 +22,12 @@ describe('Meus Grupos by destination country', () => {
     expect(PAGE).toContain('<CountryFlag code={section.key} emoji={section.flag} />');
     expect(PAGE).not.toContain('sortedGroups');
   });
+
+  it('shows each group as one compact row, its pin said in the row rather than in a badge over it', () => {
+    expect(PAGE).toContain('data-testid="my-group-card"');
+    expect(PAGE).toContain('"group flex items-center gap-3 rounded-sm border px-3 py-2.5 transition-colors"');
+    expect(PAGE).toContain("{isPinned ? t('pinned') : t('clickToChat')}");
+    expect(PAGE).not.toContain('absolute top-2 left-2');
+    expect(PAGE).not.toContain('block p-6');
+  });
 });
