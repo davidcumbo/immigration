@@ -37,6 +37,19 @@ const NUDGES = [
   'storyEndNudge6',
 ] as const;
 const NUDGE_MS = 3600;
+/**
+ * Each message its own vivid ink (the owner, 2026-10-09: "cores chamativas e beleza") — solid
+ * colours, no gradient, each with the lettering colour that reads on it (black on the light
+ * ones, white on the deep ones).
+ */
+const NUDGE_INKS = [
+  { bg: '#1d9bf0', fg: '#000000' },
+  { bg: '#8b5cf6', fg: '#ffffff' },
+  { bg: '#ec4899', fg: '#ffffff' },
+  { bg: '#22c55e', fg: '#000000' },
+  { bg: '#6366f1', fg: '#ffffff' },
+  { bg: '#14b8a6', fg: '#000000' },
+] as const;
 
 type Floater =
   | { kind: 'emoji'; e: string; x: string; delay: string; size: string }
@@ -151,7 +164,11 @@ export function StoryEndSlide({ me, companions, active, onClose, onNext, t }: St
       {/* The member's photo sits in the exact middle of the page; the bubble hangs above it. */}
       <div className="story-end-center">
         <div className="story-end-photo">
-          <div className="story-end-bubble">
+          <div
+            className="story-end-bubble"
+            style={{ '--ink': NUDGE_INKS[nudge % NUDGE_INKS.length].bg, '--ink-fg': NUDGE_INKS[nudge % NUDGE_INKS.length].fg } as React.CSSProperties}
+          >
+            <span className="story-end-bubble-quote" aria-hidden="true">“</span>
             <span className="story-end-bubble-label">{t('storyEndBubbleLabel')}</span>
             <p key={nudge} className="story-end-bubble-text" aria-live="polite">{t(NUDGES[nudge])}</p>
             <span className="story-end-bubble-dot story-end-bubble-dot--big" aria-hidden="true" />

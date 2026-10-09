@@ -42,7 +42,7 @@
 /* ── Header: only the close button (the owner: no name at the top) ───────────────────────── */
 :is(#root, body) .story-end-head {
   position: absolute;
-  z-index: 3;
+  z-index: 4;
   top: calc(env(safe-area-inset-top, 0px) + 18px);
   right: 10px;
 }
@@ -66,7 +66,8 @@
 /* ── Reactions rising over the photo (paused unless this page is the one on screen) ──────── */
 :is(#root, body) .story-end-float {
   position: absolute;
-  z-index: 2;
+  /* In FRONT of the bubble and the photo (the owner): the emojis and stamps are never covered. */
+  z-index: 3;
   /* They rise out from behind the bubble into the empty top of the page. */
   top: 26%;
   left: 50%;
@@ -131,36 +132,64 @@
   left: 50%;
   bottom: calc(100% + 42px);
   width: max-content;
-  max-width: min(340px, calc(100vw - 40px));
-  transform: translateX(-50%);
-  padding: 16px 24px 18px;
-  border-radius: 28px;
-  color: #000000;
-  background: #1d9bf0;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  max-width: min(330px, calc(100vw - 40px));
+  padding: 18px 26px 20px;
+  border-radius: 30px;
+  color: var(--ink-fg);
+  background: var(--ink);
+  /* A light rim and a soft top highlight on the colour, a deep shadow under it. */
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.28),
+    inset 0 2px 0 rgba(255, 255, 255, 0.35),
+    0 14px 32px rgba(0, 0, 0, 0.4);
   text-align: center;
+  transform: translateX(-50%);
+  transition: background-color 0.45s ease, color 0.45s ease;
+}
+:is(#root, body) .story-end-bubble-quote {
+  position: absolute;
+  top: -18px;
+  left: 18px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  color: var(--ink);
+  background: #ffffff;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1;
+  padding-top: 10px;
+  transition: color 0.45s ease;
 }
 :is(#root, body) .story-end-bubble-label {
   display: block;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 800;
-  line-height: 1.3;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.85;
 }
 :is(#root, body) .story-end-bubble-text {
-  margin: 4px 0 0;
-  font-size: 20px;
+  margin: 6px 0 0;
+  font-size: 21px;
   font-weight: 900;
   line-height: 1.2;
   animation: story-end-fade 0.4s ease-out both;
 }
-/* The thought-bubble tail of the reference: a round dot under the bubble, a smaller one after. */
+/* The thought-bubble tail: a round dot under the bubble, a smaller one after, in its colour. */
 :is(#root, body) .story-end-bubble-dot {
   position: absolute;
   border-radius: 999px;
-  background: #1d9bf0;
+  background: var(--ink);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.28);
+  transition: background-color 0.45s ease;
 }
-:is(#root, body) .story-end-bubble-dot--big { left: 26%; bottom: -15px; width: 24px; height: 24px; }
-:is(#root, body) .story-end-bubble-dot--small { left: calc(26% + 26px); bottom: -31px; width: 12px; height: 12px; }
+:is(#root, body) .story-end-bubble-dot--big { left: 26%; bottom: -16px; width: 24px; height: 24px; }
+:is(#root, body) .story-end-bubble-dot--small { left: calc(26% + 26px); bottom: -32px; width: 12px; height: 12px; }
 @keyframes story-end-fade {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
