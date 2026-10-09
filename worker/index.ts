@@ -182,6 +182,7 @@ import { runDatabaseJobs } from './jobs/dbJobs';
 import { SHORTS_VIRAL_ROUTE, handleShortsViral } from './shortsFeed';
 import { ORG_PAGE_ROUTE, handleOrgPage } from './orgPage';
 import { CONFIG_BUNDLE_ROUTE, handleConfigBundle, type ConfigBundleEnv } from './configBundle';
+import { SESSION_PULSE_ROUTE, handleSessionPulse, type SessionPulseEnv } from './session/pulse';
 import { DB_EVENT_ROUTE, handleDbEvent, type DbEventsEnv } from './events/dbEvents';
 import { FEED_QUEUE_NAME, consumeFeedEventBatch } from './events/feedConsumer';
 import {
@@ -202,7 +203,7 @@ import { runMentoringProvisioning } from './mentoring/provision';
  * are declared, with their doc comments, in MentoringEnv (worker/mentoring/config.ts), the one
  * module that reads them — the same arrangement as the chat hub's ChatHubEnv.
  */
-export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsEnv, ChatHubEnv, MentoringEnv, ConfigBundleEnv {
+export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsEnv, ChatHubEnv, MentoringEnv, ConfigBundleEnv, SessionPulseEnv {
   ASSETS: Fetcher;
   MEDIA: R2Bucket;
   /**
@@ -443,6 +444,8 @@ const GET_API_PATHS = new Set([
   // it answered 405 with `Allow: POST` — the wrong hint. Caught by the 2026-10-09 review.
   "/api/shorts/viral",
   CONFIG_BUNDLE_ROUTE,
+  // The session pulse at the edge (worker/session/pulse.ts). GET-only, like the RPC it fronts.
+  SESSION_PULSE_ROUTE,
   "/api/search/suggestions",
   "/api/reference/geo",
   "/api/home/sidebar",
@@ -6397,7 +6400,13 @@ const handlers = {
       // trigger's HMAC signature is verified before anything else. 404 while DB_EVENT_SECRET
       // is not configured, so the route does not exist until the owner turns it on.
       if (pathname === DB_EVENT_ROUTE && request.method === "POST") {
-        return await handleDbEvent(request, env, { readBoundedBody, json });
+        return await handleDbEvent(request, env, { readBoundedBody, json, waitUntil: (promise) => ctx.waitUntil(promise) });
+      }
+      // The session pulse (worker/session/pulse.ts): the caller's own unread/compliance flags from a
+      // per-account cache the database invalidates. 404 PULSE_EDGE_OFF while the switch excludes the
+      // caller, 503 whenever the answer cannot be trusted — the browser then asks the RPC directly.
+      if (pathname === SESSION_PULSE_ROUTE && request.method === "GET") {
+        return await handleSessionPulse(request, env, { getBearerToken, getUserId: (token) => getUserId(token, env), json });
       }
 
       // --- Story video ----------------------------------------------------------

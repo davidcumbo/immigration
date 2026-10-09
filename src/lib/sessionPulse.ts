@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { supabase } from './supabase';
 import { didJustReconnect, getNetworkState, subscribeToNetworkState } from './networkStatus';
-import { createSessionPulseFetcher } from './sessionPulseFetch';
+import { createSessionPulseFetcher, fetchEdgeSessionPulse, type EdgePulseOutcome } from './sessionPulseFetch';
 import {
   createSessionPulseStore,
   type SessionPulse,
@@ -21,6 +21,10 @@ import {
  *
  * TELLING IT SOMETHING THIS TAB JUST LEARNED
  *   patchSessionPulse({ unreadNotifications: false })   // the notifications page was just read
+ *
+ * ASKING AGAIN RIGHT AFTER THIS TAB WROTE ONE OF THESE FACTS
+ *   refreshSessionPulse({ force: true, fresh: true })   // messages marked read, a demand answered
+ * (`fresh` makes the Worker read the database instead of its cache — see sessionPulseFetch.ts.)
  *
  * Do not open a Realtime channel for any of these three. See sessionPulseStore.ts for why.
  */
@@ -74,6 +78,21 @@ const browserEnvironment: SessionPulseEnvironment = {
   },
 };
 
+/**
+ * The Worker's cached pulse (worker/session/pulse.ts). Never throws: no session, or anything but
+ * a valid pulse, is "unavailable" and the fetcher falls back to the RPC below.
+ */
+async function readPulseFromEdge({ fresh }: { fresh: boolean }): Promise<EdgePulseOutcome> {
+  let token: string | null = null;
+  try {
+    token = (await supabase.auth.getSession()).data.session?.access_token ?? null;
+  } catch {
+    token = null;
+  }
+  if (!token) return { kind: 'unavailable' };
+  return fetchEdgeSessionPulse(token, fresh, { fetch: (...args: Parameters<typeof fetch>) => fetch(...args) });
+}
+
 const fetchSessionPulse = createSessionPulseFetcher({
   // GET, not POST: the function is STABLE and takes no arguments, so it is a plain read —
   // which is also what lets a read replica answer it, should the platform ever run one.
@@ -81,6 +100,7 @@ const fetchSessionPulse = createSessionPulseFetcher({
   // which leaves no value TypeScript will accept in the slot that precedes the options.)
   rpc: () => supabase.rpc('session_pulse', undefined as never, { get: true }),
   direct: readPulseFromTables,
+  edge: readPulseFromEdge,
 });
 
 const store = createSessionPulseStore(fetchSessionPulse, browserEnvironment);

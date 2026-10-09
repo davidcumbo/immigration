@@ -243,6 +243,31 @@ export async function cacheInvalidate(
 }
 
 /**
+ * cacheInvalidate, for entries whose staleness matters, reporting which keys are NOT confirmed
+ * gone from the tier that serves reads (KV when bound, Redis otherwise) so the caller can retry
+ * exactly those. Workers KV refuses a second write to the same key within about a second, and a
+ * burst of change events for one person (a chat) can hit that; cacheInvalidate would hide it.
+ * Same command cost as cacheInvalidate: one pipelined Redis DEL, one KV delete per key. Never throws.
+ */
+export async function cacheInvalidateChecked(
+  env: RedisEnv,
+  keys: string[],
+  resource: string,
+): Promise<string[]> {
+  if (!cacheIsEnabled(env) || keys.length === 0) return [];
+  const kvServes = kvCacheIsEnabled(env);
+  const [redisResult, kvResults] = await Promise.all([
+    redisCall(env, (redis) => redis.del(...keys)),
+    Promise.all(keys.map((key) => kvDelete(env, key))),
+  ]);
+  const failed = kvServes
+    ? keys.filter((_key, index) => !kvResults[index])
+    : (redisResult.ok ? [] : [...keys]);
+  recordCacheEvent(resource, failed.length === 0 ? 'cache_invalidation' : 'cache_error');
+  return failed;
+}
+
+/**
  * Non-authoritative counter. Safe for rate-limit windows and derived metrics ONLY.
  *
  * Never use this for anything a business decision depends on — credits, balances, quotas

@@ -184,6 +184,23 @@ export const TTL = {
   CHAT_SENDER_NAME: 10 * 60,
 
   /**
+   * The caller's own badge flags (worker/session/pulse.ts). NOT the freshness of the badges: the
+   * database drops the entry within seconds of any write that can flip a flag (migration
+   * 20261009260000 → /api/internal/db-event), and the browser asks past the cache right after its
+   * own writes. This is only the safety net for an event that never arrived — a lost event costs at
+   * most ten minutes of a stale badge. Capped lower by the next scheduled notification's due time.
+   */
+  SESSION_PULSE: 10 * 60,
+  /**
+   * Just after a scheduled notification falls due, the flags are re-read every half minute for
+   * two minutes, so a clock difference between the Worker and the database (or a transaction that
+   * started a moment before the due time) cannot leave the new notification out for ten minutes.
+   */
+  SESSION_PULSE_SETTLE: 30,
+  /** How long a due-time list outlives its last entry. Only a bound on storage, never on freshness. */
+  SESSION_PULSE_DUE_MARGIN: 24 * 60 * 60,
+
+  /**
    * Anti-stampede lock. Must be short enough that an abandoned lock (a Worker isolate
    * killed mid-flight) cannot block refreshes for long, and long enough to cover a slow
    * Postgres read.

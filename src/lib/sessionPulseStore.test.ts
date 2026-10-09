@@ -381,3 +381,90 @@ describe('accounts', () => {
     expect(h.timers()).toBe(1);
   });
 });
+
+/**
+ * The Worker answers the pulse from a cache the database invalidates (worker/session/pulse.ts).
+ * After this tab changed one of the facts itself, the next request must say so (`fresh`), so a
+ * cached answer from before the change is not allowed to undo it — and only until one such
+ * answer has arrived, or every later pulse would skip the cache.
+ */
+describe('asking past the edge cache after this tab wrote', () => {
+  function recordingFetcher(answers: SessionPulse[]) {
+    const options: Array<boolean | undefined> = [];
+    const pending: Array<(pulse: SessionPulse) => void> = [];
+    const fetchPulse = (_userId: string, opts?: { fresh?: boolean }) => new Promise<SessionPulse>((resolve) => {
+      options.push(opts?.fresh);
+      const answer = answers.shift();
+      if (answer) resolve(answer);
+      else pending.push(resolve);
+    });
+    return { fetchPulse, options, pending };
+  }
+
+  it('an ordinary tick is not fresh', async () => {
+    const h = harness();
+    const f = recordingFetcher([LIT]);
+    const store = createSessionPulseStore(f.fetchPulse, h.env);
+    store.start(A);
+    h.advance(SESSION_PULSE_TIMING.intervalMs);
+    await flush();
+    expect(f.options).toEqual([false]);
+  });
+
+  it('refresh({ fresh: true }) asks fresh, even inside the throttle gap; the tick after it does not', async () => {
+    const h = harness();
+    const f = recordingFetcher([LIT, LIT, LIT]);
+    const store = createSessionPulseStore(f.fetchPulse, h.env);
+    store.start(A);
+    await store.refresh({ force: true });
+    await store.refresh({ fresh: true });
+    expect(f.options).toEqual([false, true]);
+    h.advance(SESSION_PULSE_TIMING.intervalMs);
+    await flush();
+    expect(f.options).toEqual([false, true, false]);
+  });
+
+  it('a patch makes the NEXT request fresh, once', async () => {
+    const h = harness();
+    const f = recordingFetcher([LIT, LIT]);
+    const store = createSessionPulseStore(f.fetchPulse, h.env);
+    store.start(A);
+    store.seed(A, LIT);
+    store.patch({ unreadMessages: false });
+    h.advance(SESSION_PULSE_TIMING.intervalMs);
+    await flush();
+    h.advance(SESSION_PULSE_TIMING.intervalMs);
+    await flush();
+    expect(f.options).toEqual([true, false]);
+  });
+
+  it('fresh asked while a plain request is in the air: that answer is discarded and the next one is fresh', async () => {
+    const h = harness();
+    const f = recordingFetcher([]);
+    const store = createSessionPulseStore(f.fetchPulse, h.env);
+    store.start(A);
+    const inFlight = store.refresh({ force: true });
+    store.patch({ unreadMessages: false });
+    // Shares the request in the air (single-flight), but marks the next one fresh.
+    expect(store.refresh({ fresh: true })).toBe(inFlight);
+    f.pending.shift()!(LIT); // the plain answer predates the patch
+    await inFlight;
+    expect(store.getState().unreadMessages).toBe(false);
+    void store.refresh({ force: true });
+    await flush();
+    expect(f.options).toEqual([false, true]);
+  });
+
+  it('reset forgets a pending fresh', async () => {
+    const h = harness();
+    const f = recordingFetcher([LIT]);
+    const store = createSessionPulseStore(f.fetchPulse, h.env);
+    store.start(A);
+    store.seed(A, LIT);
+    store.patch({ unreadMessages: false });
+    store.reset();
+    store.start(B);
+    await store.refresh({ force: true });
+    expect(f.options).toEqual([false]);
+  });
+});

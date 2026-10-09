@@ -46,6 +46,11 @@ const PER_IP_MAX = 600;
 // its per-account limit, a 16 KB bound and a verified session behind it.
 const EVENTS_PREFIX = '/api/events/';
 const EVENTS_PER_IP_MAX = 3000;
+// The session pulse (/api/session/pulse) is periodic too: every visible tab asks once a minute, so
+// a few hundred people behind one carrier IP would spend the general bucket on badges alone. Its own
+// bucket, same size as the telemetry one; the Worker still applies its per-account limit (30/min)
+// and a verified session behind it, and a 429 here only sends the tab to its direct RPC.
+const PULSE_PATH = '/api/session/pulse';
 
 async function ipFloodBlocked(request: Request, env: Env, bucket: string, max: number): Promise<boolean> {
   if (!env.RATE_LIMITER) return false;
@@ -72,7 +77,9 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
         : pathname === REALTIME_CONNECT_PATH
           // A reconnect wave from one office IP is normal; a bounded window of its own, never an exemption.
           ? await ipFloodBlocked(request, env, 'ip-ws', EVENTS_PER_IP_MAX)
-          : await ipFloodBlocked(request, env, 'ip', PER_IP_MAX);
+          : pathname === PULSE_PATH
+            ? await ipFloodBlocked(request, env, 'ip-pulse', EVENTS_PER_IP_MAX)
+            : await ipFloodBlocked(request, env, 'ip', PER_IP_MAX);
     if (blocked) {
       return new Response(JSON.stringify({ error: 'Too many requests. Please slow down.' }), {
         status: 429,

@@ -36,6 +36,10 @@
  *   outage, after a deploy) drift apart instead of pulsing in step for the rest of the day.
  * - What the user just did in this tab wins over an answer that was already in flight:
  *   see `patch`.
+ * - After this tab changed one of the facts itself (a `patch`, or a refresh asked with
+ *   `fresh`), the next request says so, and the server answers it from the database rather
+ *   than from the cache in front of it (worker/session/pulse.ts) — a cached answer from
+ *   before the change must not be allowed to undo it.
  */
 
 export interface SessionPulse {
@@ -75,7 +79,12 @@ export interface SessionPulseEnvironment {
   onReconnect(callback: () => void): () => void;
 }
 
-export type SessionPulseFetcher = (userId: string) => Promise<SessionPulse>;
+export interface SessionPulseFetchOptions {
+  /** The answer must come from the database, not from a cache in front of it. */
+  fresh?: boolean;
+}
+
+export type SessionPulseFetcher = (userId: string, options?: SessionPulseFetchOptions) => Promise<SessionPulse>;
 
 export interface SessionPulseStore {
   /** The current flags. Same object reference until a flag actually changes. */
@@ -89,8 +98,12 @@ export interface SessionPulseStore {
   reset(): void;
   /** Adopts a server-provided pulse that arrived by another route (the session bootstrap). */
   seed(userId: string, pulse: SessionPulse): void;
-  /** Asks the server now. Unforced calls are throttled; all calls are single-flight. */
-  refresh(options?: { force?: boolean }): Promise<void>;
+  /**
+   * Asks the server now. Unforced calls are throttled; all calls are single-flight. `fresh`
+   * (implies `force`): this tab just wrote one of these facts itself, so the answer must come
+   * from the database — if a request is already in flight, the next one is fresh instead.
+   */
+  refresh(options?: { force?: boolean; fresh?: boolean }): Promise<void>;
   /** Applies something this tab knows first-hand (it just read its notifications, a chat message just arrived). */
   patch(partial: Partial<SessionPulse>): void;
 }
@@ -118,6 +131,11 @@ export function createSessionPulseStore(
    * before that change, so its answer is discarded rather than allowed to undo it.
    */
   let generation = 0;
+  /**
+   * This tab changed one of the facts itself and no answer since has come from the database.
+   * Set by `patch` and by `refresh({ fresh: true })`, cleared by the first such answer.
+   */
+  let freshPending = false;
   let inFlight: { userId: string; promise: Promise<void> } | null = null;
   let timer: unknown = null;
   let detachers: Array<() => void> = [];
@@ -161,21 +179,24 @@ export function createSessionPulseStore(
     else arm();
   }
 
-  function refresh({ force = false }: { force?: boolean } = {}): Promise<void> {
+  function refresh({ force = false, fresh = false }: { force?: boolean; fresh?: boolean } = {}): Promise<void> {
     const userId = activeUserId;
     if (!userId) return Promise.resolve();
+    if (fresh) freshPending = true;
     if (inFlight && inFlight.userId === userId) return inFlight.promise;
-    if (!force && env.now() - lastAttemptAt < SESSION_PULSE_TIMING.minGapMs) return Promise.resolve();
+    if (!force && !fresh && env.now() - lastAttemptAt < SESSION_PULSE_TIMING.minGapMs) return Promise.resolve();
 
     lastAttemptAt = env.now();
     const startedAtGeneration = generation;
-    const promise = fetchPulse(userId).then(
+    const askedFresh = freshPending;
+    const promise = fetchPulse(userId, { fresh: askedFresh }).then(
       (pulse) => {
         // The account changed, or this tab learned something newer, while the request was
         // in the air: the answer is about a world that no longer exists.
         if (activeUserId !== userId) return;
         failures = 0;
         if (generation !== startedAtGeneration) return;
+        if (askedFresh) freshPending = false;
         updatedAt = env.now();
         commit(pulse);
       },
@@ -197,6 +218,7 @@ export function createSessionPulseStore(
     lastAttemptAt = 0;
     failures = 0;
     generation += 1;
+    freshPending = false;
     commit(EMPTY_SESSION_PULSE);
   }
 
@@ -258,6 +280,8 @@ export function createSessionPulseStore(
     patch(partial) {
       if (stateUserId === null) return;
       generation += 1;
+      // What this tab just learned first-hand is newer than any cached copy on the server.
+      freshPending = true;
       commit({ ...state, ...partial });
     },
   };

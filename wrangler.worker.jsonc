@@ -274,7 +274,13 @@
     // flood cap, not a budget. REQUIRED by the route: without this binding it answers 404 and the
     // client reads directly. A new namespace of its own (see the 7301 note above for why a namespace
     // is never reused).
-    { "name": "CONFIG_RATE_LIMIT", "namespace_id": "7362", "simple": { "limit": 30, "period": 60 } }
+    { "name": "CONFIG_RATE_LIMIT", "namespace_id": "7362", "simple": { "limit": 30, "period": 60 } },
+    // The session pulse (worker/session/pulse.ts), per account. A visible tab asks once a minute,
+    // plus once on focus (throttled to one per 20 s) and once after the person reads messages or
+    // answers a demand: five open tabs stay under ~15 a minute. 30 is twice that and still caps a
+    // script at one database read every two seconds. Over the limit → 429 and the browser asks the
+    // RPC directly; binding missing or failing → 503 (never an unlimited route). A fresh namespace.
+    { "name": "PULSE_RATE_LIMIT", "namespace_id": "7304", "simple": { "limit": 30, "period": 60 } }
   ],
 
   // Non-secret vars. Secrets (GEMINI_API_KEY, SUPABASE_ANON_KEY, CLOUDFLARE_API_TOKEN) go via
@@ -475,7 +481,18 @@
     // half safely). Every failure while on (400, 429, 503, a network error, a body that is not
     // exactly valid) sends the client back to its direct RPC for that part.
     "CONFIG_BUNDLE": "off",
-    "CONFIG_BUNDLE_PERCENT": "100"
+    "CONFIG_BUNDLE_PERCENT": "100",
+    // GET /api/session/pulse served from the edge (worker/session/pulse.ts, docs/runbooks/session-pulse.md):
+    // the badge flags from a per-account cache that the database invalidates, instead of every visible
+    // tab asking `session_pulse()` once a minute. "off" (default in code) answers 404 PULSE_EDGE_OFF and
+    // the browser keeps its direct RPC; SESSION_PULSE_EDGE_PERCENT is the share of accounts while "on".
+    //
+    // ORDER: migration 20261009260000 (the trigger that drops a cached pulse when a flag can change)
+    // must be APPLIED BEFORE this Worker is deployed with "on". Without it nothing drops the cache
+    // and a new message or notification can take up to the safety TTL (10 min) to light a badge.
+    // Rollback: "off" and one Worker deploy; the trigger can stay (it only deletes cache keys).
+    "SESSION_PULSE_EDGE": "on",
+    "SESSION_PULSE_EDGE_PERCENT": "100"
   },
 
   "observability": {

@@ -238,6 +238,18 @@ export const cacheKeys = {
    */
   mentoringMaterializedDay: (day: string): string => key('mentoring', 'materialized', day),
 
+  /**
+   * The session pulse (worker/session/pulse.ts). PER-VIEWER, keyed by the VERIFIED account id
+   * only (rule 2): the route builds the key from the token it verified, and the database's change
+   * events (worker/events/pulseEvents.ts) drop it by the same id. `sessionPulse` holds the
+   * caller's own three badge flags — never anyone else's, never a message or a notification.
+   * `sessionPulseDue` holds only the due times (epoch seconds) of the caller's scheduled
+   * notifications that are not visible yet, so the flags entry can expire the moment one falls
+   * due instead of up to ten minutes later.
+   */
+  sessionPulse: (userId: string): string => key('session', 'pulse', userId),
+  sessionPulseDue: (userId: string): string => key('session', 'pulse-due', userId),
+
   /** Anti-stampede lock companion for any key. Never holds a value, only presence. */
   lock: (forKey: string): string => `${forKey}:lock`,
 } as const;
