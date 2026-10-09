@@ -63,80 +63,82 @@
 :is(#root, body) .story-end-close svg { width: 28px; height: 28px; }
 :is(#root, body) .story-end-close:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
 
-/* ── Reactions rising over the photo (paused unless this page is the one on screen) ──────── */
+/* ── Stamps and emojis around the photo (StoryEndStamps) ──────────────────────────────────── */
+:is(#root, body) .story-end {
+  /* The photo's size: the photo, and every floater placed around it, read it from here. */
+  --photo: min(52vw, 220px);
+}
 :is(#root, body) .story-end-float {
-  /* The whole page; each one has its own place (StoryEndSlide's SLOTS). */
   position: absolute;
   inset: 0;
   z-index: 3;
   overflow: hidden;
   pointer-events: none;
 }
+/* Where stamps may land: over the notes (room for the tallest, three-line note left free) and
+   under the companions' faces. Each band is a size container, so a stamp never outgrows it. */
+:is(#root, body) .story-end-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  container-type: size;
+}
+:is(#root, body) .story-end-band--top {
+  top: 0;
+  height: max(0px, calc(50% - var(--photo) / 2 - 200px));
+}
+:is(#root, body) .story-end-band--bottom {
+  top: calc(50% + var(--photo) / 2 + 126px);
+  bottom: 0;
+}
 :is(#root, body) .story-end-floater {
   position: absolute;
-  top: var(--top);
-  left: var(--left);
+  z-index: 1;
+  top: var(--y);
+  left: var(--x);
   translate: -50% -50%;
   opacity: 0;
   will-change: transform, opacity;
-  animation: story-end-rise 29.7s ease-out infinite;
-  animation-delay: var(--delay);
-  animation-play-state: paused;
+  /* TICK × LIVE in StoryEndStamps: each floater lives exactly this long. */
+  animation: story-end-rise 5460ms linear both;
+  animation-delay: var(--delay, 0ms);
 }
-:is(#root, body) .story-end.is-active .story-end-floater { animation-play-state: running; }
+:is(#root, body) .story-end:not(.is-active) .story-end-floater { animation-play-state: paused; }
+/* Africa's always lie on top of the others (the owner). */
+:is(#root, body) .story-end-floater--africa { z-index: 2; }
+:is(#root, body) .story-end-floater--stamp { animation-name: story-end-stamp-in; }
+/* Too little room in a band (a short phone): no stamps there rather than stamps on the notes. */
+@container (max-height: 44px) {
+  :is(#root, body) .story-end-floater--stamp { display: none; }
+}
 /* A 3D emoji (Fluent Emoji, self-hosted WebP). */
 :is(#root, body) .story-end-emoji {
-  /* The floating layer is 0 px wide: the global img max-width: 100% would shrink it to nothing. */
+  /* The global img max-width: 100% would shrink it inside its 0-wide box. */
   max-width: none;
   width: calc(var(--size) * 1.15);
   height: calc(var(--size) * 1.15);
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));
 }
-/* A passport stamp: ink on dark glass, a double frame, the state's name, the country big, the
-   entry line with today's date, the port — after the owner's reference sheet of stamps. */
-:is(#root, body) .story-end-stamp {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-width: 108px;
-  padding: 7px 10px 6px;
-  border: 3px double var(--ink);
-  border-radius: 8px;
-  color: var(--ink);
-  background: rgba(19, 19, 21, 0.8);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-  font-family: 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif;
-  line-height: 1;
-  text-align: center;
-  white-space: nowrap;
-  rotate: var(--tilt);
-}
-:is(#root, body) .story-end-stamp--oval { border-radius: 999px; padding: 8px 16px 7px; }
-:is(#root, body) .story-end-stamp--round {
-  justify-content: center;
-  width: 104px;
-  height: 104px;
-  min-width: 0;
-  padding: 0 6px;
-  border-radius: 999px;
-}
-:is(#root, body) .story-end-stamp .se-top { font-size: 8px; font-weight: 700; letter-spacing: 0.08em; }
-:is(#root, body) .story-end-stamp .se-main { font-size: 15px; font-weight: 900; letter-spacing: 0.04em; }
-:is(#root, body) .story-end-stamp .se-row {
-  padding: 2px 4px;
-  border-top: 1px solid var(--ink);
-  border-bottom: 1px solid var(--ink);
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-}
-:is(#root, body) .story-end-stamp .se-foot { font-size: 9px; font-weight: 800; letter-spacing: 0.12em; }
 @keyframes story-end-rise {
   0% { opacity: 0; transform: translateY(14px) scale(0.7); }
-  2% { opacity: 1; transform: translateY(0) scale(1); }
-  12% { opacity: 0.95; transform: translateY(-16px) scale(1); }
-  13%, 100% { opacity: 0; transform: translateY(-16px) scale(1); }
+  10% { opacity: 1; transform: translateY(0) scale(1); }
+  88% { opacity: 0.95; transform: translateY(-16px) scale(1); }
+  100% { opacity: 0; transform: translateY(-18px) scale(1); }
+}
+/* A stamp lands, stays still while it shows and fades: its lettering is drawn at rest, sharp,
+   and its scale never passes 1, so it is never drawn big and shrunk. */
+@keyframes story-end-stamp-in {
+  0% { opacity: 0; transform: scale(0.86); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+  6% { opacity: 1; transform: scale(1); }
+  90% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+/* Africa's stamps big, the others small (the stamps themselves: stamps/stamps.css). */
+:is(#root, body) .story-end-floater--africa .se { --se-h: 92px; }
+/* A short band (a small phone): every stamp sits in its middle, so none reaches the faces. */
+@container (max-height: 130px) {
+  :is(#root, body) .story-end-floater--stamp { top: 50%; }
 }
 
 /* ── The bubble and the member's photo ───────────────────────────────────────────────────── */
@@ -222,8 +224,8 @@
 :is(#root, body) .story-end-photo {
   position: relative;
   /* Explicit height: aspect-ratio alone lets a tall photo stretch the circle into a pill. */
-  width: min(52vw, 220px);
-  height: min(52vw, 220px);
+  width: var(--photo);
+  height: var(--photo);
   flex: none;
   border-radius: 999px;
   background: #131315;
