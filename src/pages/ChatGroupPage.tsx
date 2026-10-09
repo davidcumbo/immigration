@@ -64,9 +64,10 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
-import { youtubeIdOf, youtubeThumbnail } from '../lib/youtube';
+import { youtubeIdOf } from '../lib/youtube';
 import { toPlainText } from '../lib/savedItems';
 import { YouTubePlayer } from '../components/video/YouTubePlayer';
+import { VIDEO_GRID, VideoCard, VideoCardSkeleton } from '../components/video/VideoCard';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { groupMessageApi } from '../lib/socialApi';
@@ -939,6 +940,7 @@ export function ChatGroupPage() {
             youtube_url,
             title,
             content,
+            created_at,
             author_id,
             business_id,
             author:profiles!posts_author_id_fkey (
@@ -950,7 +952,8 @@ export function ChatGroupPage() {
             business:business_profiles!posts_business_id_fkey (
               id,
               business_name,
-              logo_url
+              logo_url,
+              public_id
             )
           )
         `, { count: 'exact' })
@@ -1878,59 +1881,41 @@ export function ChatGroupPage() {
                         <p className="text-xs text-muted-foreground font-bold">{t('multimediaFromExperts')}</p>
                       </div>
                     </div>
-                    <span className="text-sm font-semibold text-accent bg-accent/10 px-2.5 py-0.5 rounded-full border border-accent/20">
+                    <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-accent bg-accent/10 px-2.5 py-0.5 rounded-full border border-accent/20">
                       {groupVideosTotal} {groupVideosTotal === 1 ? 'Vídeo' : 'Vídeos'}
                     </span>
                   </div>
 
-                  {groupVideos.length === 0 ? (
+                  {/* The same cards as the feed's Vídeos tab (components/video/VideoCard), two
+                      columns on every screen — the owner, 2026-10-09: "nos grupos devem aparecer
+                      também assim". A tap plays the video in the panel below, so the reader stays
+                      in the group's Conteúdo tab. */}
+                  {loadingVideos && groupVideos.length === 0 ? (
+                    <div className={VIDEO_GRID}>
+                      {Array.from({ length: 4 }, (_, i) => <VideoCardSkeleton key={i} />)}
+                    </div>
+                  ) : groupVideos.length === 0 ? (
                     <div className="text-center py-12 bg-surface-2 rounded-xl border border-border">
                       <Video className="mx-auto text-muted-foreground mb-2" size={32} />
                       <p className="text-muted-foreground text-xs font-semibold">{t('noVideosInCommunity')}</p>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className={VIDEO_GRID}>
                       {groupVideos.map((video) => {
                         const videoId = youtubeIdOf(video.youtube_url);
                         if (!videoId) return null;
-                        const thumbnailUrl = youtubeThumbnail(videoId, 'hq');
-
+                        const business = video.business;
                         return (
-                          <div 
+                          <VideoCard
                             key={video.id}
-                            onClick={() => setSelectedVideo(video)}
-                            className="bg-surface border border-border rounded-xl overflow-hidden hover:border-accent/50 transition-all cursor-pointer group flex flex-col"
-                          >
-                            <div className="aspect-video w-full bg-black relative overflow-hidden">
-                              <img 
-                                src={thumbnailUrl} 
-                                alt={video.title || 'Vídeo'} 
-                                loading="lazy"
-                                decoding="async"
-                                referrerPolicy="no-referrer"
-                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 opacity-80 group-hover:opacity-100"
-                              />
-                              <div className="absolute inset-0 bg-black/30 group-hover:bg-foreground/10 transition-colors flex items-center justify-center">
-                                <div className="w-10 h-10 rounded-full bg-accent text-accent-foreground flex items-center justify-center group-hover:scale-110 transition-transform">
-                                  <Play size={18} fill="currentColor" className="ml-0.5" />
-                                </div>
-                              </div>
-                            </div>
-                            <div className="p-3 flex-1 flex flex-col justify-between space-y-1.5">
-                              <h3 className="font-bold text-xs text-foreground group-hover:text-accent transition-colors line-clamp-2 tracking-wide">
-                                {video.title || 'Vídeo da Comunidade'}
-                              </h3>
-                              {video.description && (
-                                <p className="text-sm text-muted-foreground line-clamp-2">
-                                  {video.description}
-                                </p>
-                              )}
-                              <div className="pt-2 flex items-center justify-between border-t border-border text-xs text-muted-foreground font-bold">
-                                <span>{video.business?.business_name || video.author?.full_name || 'Especialista'}</span>
-                                <span className="text-accent font-semibold">{t('watch')}</span>
-                              </div>
-                            </div>
-                          </div>
+                            videoId={videoId}
+                            title={video.title?.trim() || t('video') || 'Vídeo'}
+                            authorName={business?.business_name || video.author?.full_name || t('anonymous') || 'Anónimo'}
+                            authorPath={business ? '/specialists/' + (business.public_id || business.id) : '/profile/' + video.author_id}
+                            avatarUrl={business?.logo_url || video.author?.avatar_url || ''}
+                            createdAt={video.created_at ?? null}
+                            tap={{ onOpen: () => setSelectedVideo(video) }}
+                          />
                         );
                       })}
                     </div>
