@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { X } from 'lucide-react';
 import { Avatar } from './Avatar';
@@ -46,85 +46,11 @@ const NUDGE_INKS = [
   { bg: '#f472b6', fg: '#000000' }, // rose, black lettering — the owner's pick
 ] as const;
 
-/** A passport stamp of an African country, written in that country's own language (the owner). */
-interface Stamp {
-  /** Upper line: the state's name, as its stamp would say it. */
-  top: string;
-  /** The big word. */
-  main: string;
-  /** "Entry", in the stamp's language. */
-  entry: string;
-  /** The port of entry. */
-  city: string;
-  /** BCP 47 language, for the date line and the element's lang. */
-  lang: string;
-  shape: 'rect' | 'oval' | 'round';
-}
-
-const STAMPS: Stamp[] = [
-  { top: 'REPÚBLICA DE ANGOLA', main: 'ANGOLA', entry: 'ENTRADA', city: 'LUANDA', lang: 'pt-AO', shape: 'oval' },
-  { top: 'RÉPUBLIQUE DÉMOCRATIQUE', main: 'CONGO RDC', entry: 'ENTRÉE', city: 'KINSHASA', lang: 'fr-CD', shape: 'rect' },
-  { top: 'REPUBLIC OF', main: 'SOUTH AFRICA', entry: 'ARRIVAL', city: 'JOHANNESBURG', lang: 'en-ZA', shape: 'rect' },
-  { top: 'REPUBLIC OF', main: 'NAMIBIA', entry: 'ARRIVAL', city: 'WINDHOEK', lang: 'en-NA', shape: 'round' },
-  { top: 'ኢትዮጵያ', main: 'ETHIOPIA', entry: 'መግቢያ', city: 'ADDIS ABABA', lang: 'am-ET', shape: 'oval' },
-  { top: 'REPÚBLICA DE', main: 'MOÇAMBIQUE', entry: 'ENTRADA', city: 'MAPUTO', lang: 'pt-MZ', shape: 'rect' },
-  { top: 'RÉPUBLIQUE DU', main: 'SÉNÉGAL', entry: 'ENTRÉE', city: 'DAKAR', lang: 'fr-SN', shape: 'round' },
-  { top: 'JAMHURI YA', main: 'KENYA', entry: 'KARIBU', city: 'NAIROBI', lang: 'sw-KE', shape: 'oval' },
-  { top: 'المملكة المغربية', main: 'المغرب', entry: 'دخول', city: 'CASABLANCA', lang: 'ar-MA', shape: 'rect' },
-  { top: 'FEDERAL REPUBLIC OF', main: 'NIGERIA', entry: 'ARRIVAL', city: 'LAGOS', lang: 'en-NG', shape: 'round' },
-  { top: 'REPÚBLICA DE', main: 'CABO VERDE', entry: 'ENTRADA', city: 'PRAIA', lang: 'pt-CV', shape: 'oval' },
-  { top: 'REPUBLIC OF', main: 'GHANA', entry: 'ARRIVAL', city: 'ACCRA', lang: 'en-GH', shape: 'rect' },
-];
-
-/** Stamp inks — no green (the owner). */
-const INKS = ['#1d9bf0', '#ec4899', '#a855f7', '#8b5cf6', '#d946ef', '#6366f1'];
-
-/** Today's date as the stamp's own country writes it. */
-function stampDate(lang: string): string {
-  try {
-    return new Intl.DateTimeFormat(lang, { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date()).toUpperCase();
-  } catch {
-    return new Date().toISOString().slice(0, 10);
-  }
-}
-
-type Floater =
-  | { kind: 'emoji'; e: string; left: string; top: string; delay: string; size: string }
-  | { kind: 'stamp'; stamp: number; left: string; top: string; delay: string; tilt: string };
-
 /**
- * Where they appear, in % of the page: a band over the notes, both sides of the photo, and the
- * floor under the companions — never on the notes' letters, the photo or the faces (the owner,
- * 2026-10-09: "espalha … direita, esquerda, superior e inferior"). Stamps are wide, so they take
- * only the top and bottom bands; emojis use the sides too.
+ * The passport stamps and 3D emojis around the photo — their own chunk, fetched only when someone
+ * reaches this page (StoryEndStamps).
  */
-const WIDE_SLOTS = [
-  ['16%', '9%'], ['70%', '13%'], ['20%', '86%'], ['74%', '90%'], ['46%', '16%'], ['48%', '94%'],
-];
-const SLOTS = [
-  ['8%', '42%'], ['92%', '48%'], ['36%', '6%'], ['88%', '80%'], ['7%', '60%'], ['60%', '8%'],
-  ['93%', '66%'], ['12%', '80%'], ['84%', '7%'], ['6%', '12%'], ['40%', '88%'], ['94%', '56%'],
-];
-
-/**
- * What rises in the free lower part of the page, as on a story the companions are cheering (the
- * owner, 2026-10-09): 3D emojis (Microsoft Fluent Emoji, MIT, self-hosted in
- * public/story-end-emoji, 96 px WebP, ~3 KB each, cached for a year — the same on every phone)
- * and passport stamps of African countries, each in its own language, drawn in CSS. Transform
- * and opacity only, paused unless this page is on screen.
- */
-const EMOJIS = ['heart-eyes', 'plane', 'hearts', 'luggage', 'heart', 'globe', 'star-struck', 'passport', 'party', 'camera', 'kiss', 'hot', 'drum', 'lion', 'map'];
-const FLOATERS: Floater[] = Array.from({ length: 27 }, (_, i): Floater => {
-  const delay = `${(i * 1.1).toFixed(1)}s`;
-  // Every third one a stamp, cycling through the twelve countries.
-  if (i % 3 === 2) {
-    const [left, top] = WIDE_SLOTS[Math.floor(i / 3) % WIDE_SLOTS.length];
-    return { kind: 'stamp', stamp: Math.floor(i / 3) % STAMPS.length, left, top, delay, tilt: `${i % 2 ? 7 : -7}deg` };
-  }
-  const [left, top] = SLOTS[(i - Math.floor(i / 3)) % SLOTS.length];
-  return { kind: 'emoji', e: EMOJIS[(i - Math.floor(i / 3)) % EMOJIS.length], left, top, delay, size: `${32 + (i % 4) * 3}px` };
-
-});
+const StoryEndStamps = lazy(() => import('./StoryEndStamps'));
 
 /**
  * The last page of the stories viewer, after the last story: the member's own photo, large, in
@@ -162,7 +88,11 @@ export function StoryEndSlide({ me, companions, active, onClose, onNext, t }: St
     const id = window.setInterval(() => setNudge((n) => (n + 1) % NUDGES.length), NUDGE_MS);
     return () => window.clearInterval(id);
   }, [active, reduceMotion]);
-
+  // Mounted the first time this page is shown, then kept: the stamps' chunk loads once.
+  const [shown, setShown] = useState(active);
+  useEffect(() => {
+    if (active) setShown(true);
+  }, [active]);
 
   return (
     <div className={cn('story-end', active && 'is-active')} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
@@ -178,36 +108,10 @@ export function StoryEndSlide({ me, companions, active, onClose, onNext, t }: St
         </button>
       </div>
 
-      {!reduceMotion && (
-        <div className="story-end-float" aria-hidden="true">
-          {FLOATERS.map((f, i) =>
-            f.kind === 'stamp' ? (
-              <span
-                key={i}
-                className={`story-end-floater story-end-stamp story-end-stamp--${STAMPS[f.stamp].shape}`}
-                style={{ '--left': f.left, '--top': f.top, '--delay': f.delay, '--tilt': f.tilt, '--ink': INKS[f.stamp % INKS.length] } as React.CSSProperties}
-                lang={STAMPS[f.stamp].lang}
-              >
-                <span className="se-top">{STAMPS[f.stamp].top}</span>
-                <span className="se-main">{STAMPS[f.stamp].main}</span>
-                <span className="se-row">✈ {STAMPS[f.stamp].entry} · {stampDate(STAMPS[f.stamp].lang)}</span>
-                <span className="se-foot">{STAMPS[f.stamp].city}</span>
-              </span>
-            ) : (
-              <img
-                key={i}
-                className="story-end-floater story-end-emoji"
-                src={`/story-end-emoji/v1/${f.e}.webp`}
-                alt=""
-                width={96}
-                height={96}
-                decoding="async"
-                draggable={false}
-                style={{ '--left': f.left, '--top': f.top, '--delay': f.delay, '--size': f.size } as React.CSSProperties}
-              />
-            ),
-          )}
-        </div>
+      {!reduceMotion && shown && (
+        <Suspense fallback={null}>
+          <StoryEndStamps active={active} t={t} />
+        </Suspense>
       )}
 
       {/* The member's photo sits in the exact middle of the page; the bubble hangs above it. */}

@@ -2482,6 +2482,8 @@ const pt: Record<string, string> = {
   "storyEndNudge5": "Como está a correr a tua mudança?",
   "storyEndNudge6": "Partilha um momento da tua viagem.",
   "storyEndWaiting": "À espera da tua story",
+  "storyEndStampApproved": "APROVADO",
+  "storyEndStampVisas": "CARIMBOS DE VISTO",
   "storyEndPlaceholder": "Partilha uma story…",
   "sendPrivateMessage": "Enviar mensagem privada",
   "storyReplySent": "Resposta enviada!",

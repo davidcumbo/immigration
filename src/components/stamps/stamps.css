@@ -1,0 +1,25 @@
+/* A passport stamp (PassportStamp): vectors drawn at their real size — never a zoom, which blurs
+   lettering — in condensed capitals, typewriter dates and handwriting, the ink on a dark card.
+
+   Size: --se-h is the height of a wide stamp (58px by default); square, round, triangular and tall
+   ones are drawn a little taller (--se-k) so every shape weighs the same, and the word stamps
+   lower. Inside a size container (container-type: size) a stamp never outgrows it: the 18px keep
+   its corners in when it is tilted (--tilt). */
+:is(#root, body) .se {
+  --se-bg: rgba(10, 10, 11, 0.82);
+  --se-h: 58px;
+  display: block;
+  width: auto;
+  max-width: none;
+  height: min(calc(var(--se-h) * var(--se-k, 1)), calc(100cqh - 18px));
+  overflow: visible;
+  rotate: var(--tilt, 0deg);
+  font-family: 'Bahnschrift Condensed', 'Arial Narrow', 'Avenir Next Condensed', 'Roboto Condensed', 'sans-serif-condensed', 'DejaVu Sans Condensed', 'Liberation Sans Narrow', Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+:is(#root, body) .se--sq,
+:is(#root, body) .se--tri,
+:is(#root, body) .se--hex { --se-k: 1.14; }
+:is(#root, body) .se--label { --se-k: 0.46; }
+:is(#root, body) .se .se-m { font-family: 'Courier New', Courier, 'Nimbus Mono PS', 'Liberation Mono', monospace; }
+:is(#root, body) .se .se-s { font-family: 'Segoe Script', 'Bradley Hand', 'Snell Roundhand', 'Dancing Script', cursive; }
