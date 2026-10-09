@@ -173,6 +173,16 @@ export function prepareVideoForDelivery(file: File, options: PrepareVideoOptions
   return prepareShortForUpload(file, options);
 }
 
+/**
+ * Fetches the encoder library ahead of time. The editor calls it as soon as a video is chosen:
+ * publishing then carries on in the background, and by the time it needs the library the
+ * creator may have left the screen — or lost the network, when a failed download would cost
+ * the whole job (and, through the stale-chunk recovery, a page reload).
+ */
+export function preloadShortCompression(): Promise<void> {
+  return import('mediabunny').then(() => undefined, () => undefined);
+}
+
 export class ShortCompressionCancelled extends Error {
   constructor() {
     super('compression cancelled');

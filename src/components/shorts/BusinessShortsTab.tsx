@@ -16,6 +16,7 @@ import type { ShortPlaybackToken } from '../../lib/shortsClient';
 import { ShortViewerModal } from './ShortViewerModal';
 import { Skeleton } from '../ui/Skeleton';
 import { cn } from '../../lib/utils';
+import { onShortPublished } from '../../lib/shortsPublish/store';
 
 // The composer (and the camera inside it) is fetched only when someone taps to publish.
 const ShortComposer = lazy(() => import('./ShortComposer'));
@@ -65,6 +66,12 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
     queryClient.invalidateQueries({ queryKey: ['business-shorts-live', businessPageId] });
     queryClient.invalidateQueries({ queryKey: ['business-shorts', businessPageId] });
   }, [queryClient, businessPageId]);
+
+  // Publishing runs in the background (lib/shortsPublish) and may finish after the editor —
+  // or this tab — has closed. When a Short of THIS page goes live, its grid refreshes in place.
+  useEffect(() => onShortPublished((job) => {
+    if (job.pageId === businessPageId) invalidateThisPagesShorts();
+  }), [businessPageId, invalidateThisPagesShorts]);
 
   // Every RPC this tab calls (shorts_get_config, shorts_page_feed, shorts_my_page_shorts)
   // requires a session — the 2026-08-27 lockdown revoked anon's EXECUTE on all of them.
@@ -331,7 +338,6 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
           <ShortComposer
             config={config}
             onClose={() => setComposing(false)}
-            onPublished={invalidateThisPagesShorts}
           />
         </Suspense>
       )}

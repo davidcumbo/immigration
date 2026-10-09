@@ -182,7 +182,6 @@ export function ShortsPage() {
           <ShortComposer
             config={config}
             onClose={() => setComposing(false)}
-            onPublished={() => setFeedNonce((nonce) => nonce + 1)}
           />
         </Suspense>
       )}
