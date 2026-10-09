@@ -9,6 +9,7 @@
  */
 
 import { supabase } from '../supabase';
+import { loadConfigBundle } from '../configBundle';
 import type { Json } from '../database.types';
 import {
   DEFAULT_PATHS_CONFIG,
@@ -34,6 +35,9 @@ function quiet(context: string, error: unknown): void {
  * user outside the rollout — so a failure here degrades to "no Paths", never to an error.
  */
 export async function fetchPathsConfig(): Promise<PathsConfig> {
+  // One request for all four configurations when the Worker serves it (lib/configBundle.ts).
+  const bundle = await loadConfigBundle();
+  if (bundle) return { ...DEFAULT_PATHS_CONFIG, ...bundle.paths };
   try {
     const { data, error } = await supabase.rpc('paths_get_config');
     if (error || !data) return DEFAULT_PATHS_CONFIG;

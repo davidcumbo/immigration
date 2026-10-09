@@ -72,6 +72,15 @@ export const cacheKeys = {
   homeSidebar: (): string => key('home', 'sidebar'),
 
   /**
+   * The viewer-independent half of GET /api/config/bundle (worker/configBundle.ts): the Shorts
+   * settings and the support contact, from the service-role-only `config_shared_bundle()`. One
+   * global key, no user id, because that function has zero auth.uid() and the route accepts its
+   * answer only if the keys are EXACTLY the reviewed allow-list. Everything per viewer (rollout
+   * buckets, preferences, owned pages, roles) is read per request and never stored here.
+   */
+  configShared: (): string => key('config', 'shared', 'v1'),
+
+  /**
    * One SEO detail page. `entity` is a compile-time constant from a closed set, never caller
    * input; `id` is the opaque row identifier that already appears in the page's public URL.
    *

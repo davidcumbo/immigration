@@ -267,7 +267,11 @@
     // Keep 7301 retired — do not reuse it for anything.
     { "name": "ENGAGEMENT_RATE_LIMIT", "namespace_id": "7303", "simple": { "limit": 40, "period": 60 } },
     // The Home aggregator: a page every second for a minute is already far beyond a reader.
-    { "name": "HOME_RATE_LIMIT", "namespace_id": "7302", "simple": { "limit": 60, "period": 60 } }
+    { "name": "HOME_RATE_LIMIT", "namespace_id": "7302", "simple": { "limit": 60, "period": 60 } },
+    // The configuration bundle (worker/configBundle.ts): one request per app load, and the client
+    // reuses an answer for a minute, so 30 a minute per account is a flood cap, not a budget. A new
+    // namespace of its own (see the 7301 note above for why a namespace is never reused).
+    { "name": "CONFIG_RATE_LIMIT", "namespace_id": "7362", "simple": { "limit": 30, "period": 60 } }
   ],
 
   // Non-secret vars. Secrets (GEMINI_API_KEY, SUPABASE_ANON_KEY, CLOUDFLARE_API_TOKEN) go via
@@ -435,7 +439,21 @@
     // within the budget above and the per-person mint limit.
     "MENTORING_PROVISION_BATCH": "200",
     "MENTORING_API_BUDGET_PER_5MIN": "900",
-    "MENTORING_DAILY_CAP": "200"
+    "MENTORING_DAILY_CAP": "200",
+    // GET /api/config/bundle (worker/configBundle.ts): rec_get_config, paths_get_config,
+    // shorts_get_config and support_contact_id in ONE request instead of four browser → PostgREST
+    // calls. The viewer-independent half (Shorts settings, support contact) comes from
+    // config_shared_bundle() — service_role only — through colo → KV for 60 s; the per-viewer half
+    // (rollout buckets, preferences, owned pages, moderation role) is one config_viewer_bundle()
+    // call as the caller, never cached in a shared key.
+    //
+    // Needs migration 20261009262000. Until it is applied PostgREST answers 404 for both functions,
+    // the route answers 404 CONFIG_BUNDLE_OFF and the client keeps its four direct RPCs — so this
+    // switch being "on" before the migration is harmless, it only costs one 404 per ten minutes per
+    // tab. The route also needs the SUPABASE_SERVICE_ROLE_KEY secret, else the same 404.
+    // Rollback: "off" and one Worker deploy.
+    "CONFIG_BUNDLE": "on",
+    "CONFIG_BUNDLE_PERCENT": "100"
   },
 
   "observability": {

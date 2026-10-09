@@ -147,6 +147,14 @@ export const TTL = {
   FEED_POOL: 10 * 60,
   /** The ranking knobs. An operator's change applies within five minutes. */
   FEED_RANKER_SETTINGS: 5 * 60,
+
+  /**
+   * The viewer-independent configuration (worker/configBundle.ts): the Shorts settings and the
+   * support contact. There is no versioned edit path to hang an invalidation on (an operator edits
+   * the settings rows directly), so the TTL is the bound: one minute here, plus at most half a
+   * minute in the colo tier in front of it — an operator's change reaches everyone within ~90 s.
+   */
+  CONFIG_SHARED: 60,
   /**
    * One hydrated feed card. Content changes rarely (an edit, a moderation decision); the
    * counters it carries are display values the client already tolerates minutes of staleness

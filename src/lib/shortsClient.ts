@@ -14,6 +14,7 @@ import type { ShortsConfig, ShortsSurface } from './shortsConfig';
 import { DEFAULT_SHORTS_CONFIG, SHORTS_PLAYBACK } from './shortsConfig';
 import { CONTENT_TAGS_MESSAGES, contentTagsErrorFrom } from './paths/contentTags';
 import { busyRetryDelayMs, engagementPipelineState, sendToPipeline } from './engagementPipeline';
+import { loadConfigBundle } from './configBundle';
 
 export interface ShortFeedItem {
   id: string;
@@ -124,6 +125,11 @@ async function authHeader(): Promise<Record<string, string>> {
 
 // --- Configuration --------------------------------------------------------------------
 export async function fetchShortsConfig(): Promise<ShortsConfig> {
+  // The settings half from the Worker's shared cache, the per-account half (publishable_pages,
+  // can_moderate) read for this account — one request for all four configurations
+  // (lib/configBundle.ts). Null (a visitor, the route off, any failure) means the direct RPC.
+  const bundle = await loadConfigBundle();
+  if (bundle) return { ...DEFAULT_SHORTS_CONFIG, ...bundle.shorts };
   const { data, error } = await supabase.rpc('shorts_get_config');
   if (error || !data) return DEFAULT_SHORTS_CONFIG;
   return { ...DEFAULT_SHORTS_CONFIG, ...(data as unknown as ShortsConfig) };

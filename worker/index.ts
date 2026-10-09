@@ -181,6 +181,7 @@ import { invalidateViewerVector, refreshFeedPools } from './feed/leaves';
 import { runDatabaseJobs } from './jobs/dbJobs';
 import { SHORTS_VIRAL_ROUTE, handleShortsViral } from './shortsFeed';
 import { ORG_PAGE_ROUTE, handleOrgPage } from './orgPage';
+import { CONFIG_BUNDLE_ROUTE, handleConfigBundle, type ConfigBundleEnv } from './configBundle';
 import { DB_EVENT_ROUTE, handleDbEvent, type DbEventsEnv } from './events/dbEvents';
 import { FEED_QUEUE_NAME, consumeFeedEventBatch } from './events/feedConsumer';
 import {
@@ -201,7 +202,7 @@ import { runMentoringProvisioning } from './mentoring/provision';
  * are declared, with their doc comments, in MentoringEnv (worker/mentoring/config.ts), the one
  * module that reads them — the same arrangement as the chat hub's ChatHubEnv.
  */
-export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsEnv, ChatHubEnv, MentoringEnv {
+export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsEnv, ChatHubEnv, MentoringEnv, ConfigBundleEnv {
   ASSETS: Fetcher;
   MEDIA: R2Bucket;
   /**
@@ -316,6 +317,15 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
    */
   SHORTS_EDGE?: string;
   SHORTS_EDGE_PERCENT?: string;
+  /**
+   * "off" (default) | "on": answer GET /api/config/bundle — the app's four configuration reads
+   * (rec, paths, shorts, support contact) in one request, the shared half from the edge cache
+   * (worker/configBundle.ts). CONFIG_BUNDLE_PERCENT is the share of accounts while "on", default
+   * 100. With "off" the route answers 404 CONFIG_BUNDLE_OFF and the client keeps its direct RPCs.
+   */
+  CONFIG_BUNDLE?: string;
+  CONFIG_BUNDLE_PERCENT?: string;
+  CONFIG_RATE_LIMIT?: RateLimit;
 }
 
 export type ModerationContentType = "comment" | "journey_comment";
@@ -430,6 +440,7 @@ const GET_API_PATHS = new Set([
   // GET-only (worker/shortsFeed.ts). Was filed under POST_API_PATHS on first release, so a POST to
   // it answered 405 with `Allow: POST` — the wrong hint. Caught by the 2026-10-09 review.
   "/api/shorts/viral",
+  CONFIG_BUNDLE_ROUTE,
   "/api/search/suggestions",
   "/api/reference/geo",
   "/api/home/sidebar",
@@ -6266,6 +6277,11 @@ const handlers = {
       // client falls straight back to its direct RPC.
       if (pathname === SHORTS_VIRAL_ROUTE && request.method === "GET") {
         return await handleShortsViral(request, env, { getBearerToken, getUserId: (t) => getUserId(t, env), json });
+      }
+      // The app's configuration in one request (worker/configBundle.ts). 404 CONFIG_BUNDLE_OFF while
+      // the switch excludes the caller; the client then keeps its four direct RPCs.
+      if (pathname === CONFIG_BUNDLE_ROUTE && request.method === "GET") {
+        return await handleConfigBundle(request, env, { getBearerToken, getUserId: (t) => getUserId(t, env), json });
       }
       if (pathname === "/api/shorts/playback-token" && request.method === "POST") {
         return await handleShortsPlaybackToken(request, env);
