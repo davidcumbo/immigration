@@ -127,8 +127,12 @@ escrevem. As mais caras: `INSERT turismo_posts` 84 ms, `INSERT posts` 43–80 ms
 **O quê:**
 - o custo está nos **gatilhos** (cada tabela tem o de segurança de texto; `posts` tem 8) —
   `EXPLAIN ANALYZE` do INSERT antes de mexer;
-- `increment_turismo_views` (36 ms/chamada) para a fila, no molde do pipeline de engagement dos
-  Shorts (0,053 chamadas por Short em vez de 1);
+- `increment_turismo_views` **NÃO precisa de fila** (medido 2026-10-09): a média de 36 ms é a
+  ligação fria — 1.ª chamada 166 ms, depois 0,8–2,5 ms; a vista do próprio autor 0,4 ms. Só se
+  houver > ~50 chamadas/s passa para a fila, no molde do pipeline de engagement dos Shorts (0,053
+  chamadas por Short em vez de 1). Ajuste barato quando calhar: ~93 % das suas reescritas da
+  story não mudam o contador (2 505 reescritas para 173 vistas novas) — escrever só
+  `where views_count is distinct from <recontagem>`;
 - `rec_record_events`: o grosso já saiu (decaimento preguiçoso, migração 20261009230000:
   18,5 → 8–9 ms a quente). Sobra calcular `v_new_entity` só quando o peso ≠ 0, e o limitador.
 
@@ -150,8 +154,12 @@ seguidas antes de ser visto — e só depois de medir a latência da base Global
 
 ## 8. Ligações frias e reinícios do PostgREST
 
-**Hoje:** a pouco tráfego, cada chamada cai numa ligação nova e paga +21–26 ms a compilar
-plpgsql; o PostgREST recarrega o esquema ~53 vezes/dia (reinícios, não migrações).
+**Hoje:** a pouco tráfego, cada rajada de pedidos abre ligações novas (visto ao vivo: 4 ligações
+do PostgREST com 85 s, cada uma usada uma única vez) e cada chamada paga a compilação do plpgsql e
+o planeamento: `rec_recommend` +21–26 ms, `rec_record_events` 95–172 ms a frio contra 8–9 a
+quente, `increment_turismo_views` 166 ms contra < 1. **As médias de `pg_stat_statements` destas
+funções são sobretudo este custo, não trabalho.** O PostgREST também recarrega o esquema ~53
+vezes/dia (reinícios, não migrações).
 
 **Porque espera:** com tráfego as ligações ficam quentes e o custo some-se. Se os reinícios
 continuarem com carga, é caso para o suporte do Supabase ou uma instância maior.
