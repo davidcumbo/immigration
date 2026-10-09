@@ -92,6 +92,24 @@ describe('contact profile header', () => {
     expect(css).toContain('.contact-profile-action:disabled .contact-profile-action-icon { opacity: 0.38; }');
   });
 
+  it('draws every tab as a glass circle, all on one line, the open one a blue disc', () => {
+    // The owner, 2026-10-09: "todos botões de abas devem ficar assim, numa única linha".
+    const css = readSource('src/components/contactProfile.css');
+    expect(css).toMatch(/\.contact-profile-tabs > div \{[^}]*flex-wrap: nowrap;/);
+    expect(css).toMatch(/#root \.contact-profile-tab \{[^}]*flex: 0 1 clamp\(54px, 16\.9vw, 66px\);[^}]*min-width: 44px;[^}]*aspect-ratio: 1;[^}]*border-radius: 50%;/);
+    expect(css).toMatch(/#root \.contact-profile-tab\[aria-current="page"\] \{[^}]*color: #000000;[^}]*background: #1d9bf0;/);
+    expect(css).toMatch(/\.contact-profile-tab-label \{[^}]*clip: rect\(0 0 0 0\);/);
+    // The user's "Sobre" tab is for phones only: the computer shows it in the sidebar.
+    expect(css).toContain('#root .contact-profile-tab--phone-only { display: none; }');
+    for (const file of ['src/pages/ProfilePage.tsx', 'src/components/BusinessPage.tsx']) {
+      const source = readSource(file);
+      expect(source, file).toContain('contact-profile-tab ui-liquid');
+      expect(source, file).toContain('<span className="contact-profile-tab-label">');
+      expect(source, file).not.toContain('overflow-x-auto scrollbar-hide');
+    }
+    expect(readSource('src/pages/ProfilePage.tsx')).toContain("tab.hideOnDesktop && 'contact-profile-tab--phone-only'");
+  });
+
   it('puts "Acompanhar" and "Seguir" in the row of circles, with their own state and handlers', () => {
     const profile = readSource('src/pages/ProfilePage.tsx');
     expect(profile).toContain('<AccompanyButton userId={profile.id} userName={profile.full_name} surface="profile" appearance="contact" />');
@@ -128,11 +146,27 @@ describe('contact profile header', () => {
     expect(css).toContain('box-shadow: var(--lg-contour), var(--lg-lift)');
     expect(css).toContain('backdrop-filter: blur(var(--lg-blur))');
     expect(css).toContain('.contact-profile-header { display: contents; }');
-    expect(css).toContain('.contact-profile-toolbar {\n  position: sticky');
-    expect(css).toContain('.contact-profile-actions {\n  position: sticky');
-    // Inline in the page, never sticky or fixed; `relative` only so the glass layers have a box.
-    expect(css).toContain('.contact-profile-tabs {\n  position: relative');
-    expect(css).toContain('top: calc(66px + env(safe-area-inset-top))');
+    // The owner, 2026-10-09: what stays at the top while the page scrolls is the TAB row — the
+    // toolbar and the action circles scroll away with the name, as on the iPhone.
+    expect(css).toContain('.contact-profile-tabs {\n  position: sticky');
+    expect(css).toContain('.contact-profile-toolbar {\n  position: relative;');
+    expect(css).toContain('.contact-profile-actions {\n  position: static;');
+    expect(css).toContain('top: var(--ui-bar-offset);');
+    expect(css).toContain('  .contact-profile-tabs { top: calc(2rem + env(safe-area-inset-top) + 10px); }');
+    // Sticky needs the window to be the scroller: the page clips sideways without becoming a
+    // scroll box (it is as tall as its content, so a box of its own never scrolled and nothing
+    // in it ever stuck).
+    expect(css).toMatch(/\.contact-profile-page \{[^}]*overflow-x: hidden;\s*overflow-x: clip;/);
+    for (const file of ['src/pages/ProfilePage.tsx', 'src/components/BusinessPage.tsx', 'src/components/ProfilePageSkeleton.tsx']) {
+      const source = readSource(file);
+      expect(source, file).toMatch(/"contact-profile-page min-h-screen"/);
+      expect(source, file).not.toMatch(/contact-profile-page[^"]*overflow-y-auto/);
+    }
+    // With a real scroller the sidebars would pin too — and, taller than a screen, hide their
+    // last cards. They scroll with the page, as they always did in practice.
+    for (const file of ['src/pages/ProfilePage.tsx', 'src/components/BusinessPage.tsx']) {
+      expect(readSource(file), file).not.toContain('lg:sticky lg:top-4');
+    }
     expect(css).toContain('.contact-profile-poster img');
     expect(css).toContain('position: sticky');
     expect(css).toContain('object-fit: cover');
@@ -159,7 +193,7 @@ describe('contact profile header', () => {
       expect(source).toContain("backgroundImage={(");
       expect(source).toContain("resolveCanvasUrl(");
       expect(source).toContain("'preview')) || profile.");
-      expect(source).toContain('className="contact-profile-tabs ui-liquid"');
+      expect(source).toContain('className="contact-profile-tabs"');
       expect(source).toContain('aria-current={activeTab');
     }
   });

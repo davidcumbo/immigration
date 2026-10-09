@@ -1370,7 +1370,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       animate={{ opacity: 1 }}
       transition={{ duration: 0.2, ease: 'easeOut' }}
       className={cn(
-        "contact-profile-page min-h-screen overflow-x-hidden overflow-y-auto"
+        "contact-profile-page min-h-screen"
       )}
     >
         <div className="contact-profile-layout">
@@ -1443,32 +1443,34 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 {activeSharePostId === 'profile' && <ShareMenu url={window.location.href} title={profile.name} onClose={() => setActiveSharePostId(null)} />}
               </AnimatePresence>
 
-                              <nav aria-label={t('profileNavigation') || 'Conteúdo do especialista'} className="contact-profile-tabs ui-liquid">
-                  <div className="flex items-center overflow-x-auto scrollbar-hide">
-                    {(['posts', 'shorts', 'services', ...((interactiveMenu || activeTab === 'menu') ? ['menu'] : []), 'reviews', ...(isOwner ? ['appointments'] : [])] as const).map((tab) => (
-                      <button
-                        key={tab}
-                        aria-label={tab === 'reviews' ? t('reviewsLabel') : t(tab)}
-                        aria-current={activeTab === tab ? 'page' : undefined}
-                        onClick={() => setActiveTab(tab as any)}
-                        className={cn(
-                          "relative flex min-w-[64px] flex-1 shrink-0 items-center justify-center gap-1.5 px-2 py-3 text-xs font-semibold transition-colors sm:gap-2",
-                          activeTab === tab ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-                        )}
-                      >
-                        {tab === 'posts' && <Grid size={16} />}
-                        {tab === 'shorts' && <Clapperboard size={16} />}
-                        {tab === 'services' && <Briefcase size={16} />}
-                        {tab === 'menu' && <FileText size={16} />}
-                        {tab === 'reviews' && <Star size={16} />}
-                        {tab === 'appointments' && <Calendar size={16} />}
-                        <span className="hidden sm:inline">{tab === 'reviews' ? t('reviewsLabel') : t(tab)}</span>
-                        {tab === 'appointments' && (businessNotifications.some(n => !n.is_read) || bookings.some(b => b.status === 'pending')) && (
-                          <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-accent" />
-                        )}
-
-                      </button>
-                    ))}
+                              <nav aria-label={t('profileNavigation') || 'Conteúdo do especialista'} className="contact-profile-tabs">
+                  {/* One line of round glass tabs, the row that stays at the top while the page
+                      scrolls (the owner, 2026-10-09) — contactProfile.css. */}
+                  <div>
+                    {(['posts', 'shorts', 'services', ...((interactiveMenu || activeTab === 'menu') ? ['menu'] : []), 'reviews', ...(isOwner ? ['appointments'] : [])] as const).map((tab) => {
+                      const label = tab === 'reviews' ? t('reviewsLabel') : t(tab);
+                      return (
+                        <button
+                          key={tab}
+                          title={label}
+                          aria-label={label}
+                          aria-current={activeTab === tab ? 'page' : undefined}
+                          onClick={() => setActiveTab(tab as any)}
+                          className="contact-profile-tab ui-liquid"
+                        >
+                          {tab === 'posts' && <Grid aria-hidden="true" />}
+                          {tab === 'shorts' && <Clapperboard aria-hidden="true" />}
+                          {tab === 'services' && <Briefcase aria-hidden="true" />}
+                          {tab === 'menu' && <FileText aria-hidden="true" />}
+                          {tab === 'reviews' && <Star aria-hidden="true" />}
+                          {tab === 'appointments' && <Calendar aria-hidden="true" />}
+                          <span className="contact-profile-tab-label">{label}</span>
+                          {tab === 'appointments' && (businessNotifications.some(n => !n.is_read) || bookings.some(b => b.status === 'pending')) && (
+                            <span className="absolute right-[18%] top-[18%] h-2 w-2 rounded-full bg-accent" />
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 </nav>
               {/* Dynamic Content Area inside Left Column */}
@@ -1834,7 +1836,8 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
         </main> {/* Main profile column */}
 
         {/* Right Column: Sidebar Details & Suggestions (4 cols) */}
-        <aside className="contact-profile-sidebar hidden lg:block lg:self-start lg:sticky lg:top-4 space-y-4">
+        {/* Scrolls with the page: it is taller than a screen, so pinned it would hide its last cards. */}
+        <aside className="contact-profile-sidebar hidden lg:block lg:self-start space-y-4">
           {/* Intro/About Card */}
           <div className="ui-card ui-card--flush ui-card--padded">
             <div className="mb-4 flex items-center justify-between gap-3">

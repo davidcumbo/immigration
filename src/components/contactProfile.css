@@ -43,6 +43,12 @@
   position: relative;
   isolation: isolate;
   min-height: 100dvh;
+  /* Clip what spills sideways WITHOUT becoming a scroll box. The page used to carry
+     `overflow-x-hidden overflow-y-auto`: that made it the box its `sticky` rows stick in, but it
+     is as tall as its content and never scrolls — the window does — so nothing ever stuck.
+     `clip` cuts the same way and is not a scroll box; `hidden` stays for a browser without it. */
+  overflow-x: hidden;
+  overflow-x: clip;
   color-scheme: dark;
   color: #ffffff;
   background: #000000;
@@ -118,9 +124,10 @@
 .contact-profile-header--poster .contact-profile-identity h1 {
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.42);
 }
+/* The toolbar scrolls away with the name: the one row that stays at the top while the page
+   scrolls is the tab row (the owner, 2026-10-09). `relative` keeps its "…" panel's anchor. */
 .contact-profile-toolbar {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 60;
   display: flex;
   align-items: center;
@@ -247,12 +254,12 @@
 /* The action buttons are the iOS 26 contact card's (the owner's reference, 2026-10-09: "bem
    igual"): round liquid glass with the symbol alone, all in one row under the name. Measured on
    that screenshot: 66px circles 13px apart on a 390px phone (each 17% of the width). They shrink
-   with the screen down to 54px and never wrap, so the row stays one row. */
+   with the screen down to 54px and never wrap, so the row stays one row. They scroll away with
+   the name, as on the iPhone: what stays at the top while the page scrolls is the tab row below
+   (the owner, 2026-10-09: "os botões que devem ficar fixos no topo … são estes botões de abas"). */
 .contact-profile-actions {
-  position: sticky;
+  position: static;
   --contact-action-size: clamp(54px, 16.9vw, 66px);
-  top: calc(66px + env(safe-area-inset-top));
-  z-index: 55;
   display: flex;
   flex-wrap: nowrap;
   justify-content: center;
@@ -437,63 +444,72 @@
 /* Glass: `ui-liquid`. The carousel fills the cover edge to edge, so here the contour is drawn
    OVER the slides — glass framing media, as iOS does — and takes its colour from them. */
 #root .contact-profile-cover.ui-liquid::after { z-index: 30; }
-/* Still inline in the page (never sticky or fixed); `relative` rather than `static` only
-   because the glass layers need a positioned box. Glass: `ui-liquid`. */
+/* The tabs are the action buttons' circles too (the owner, 2026-10-09: "todos botões de abas
+   devem ficar assim, numa única linha"): one row of round liquid glass, the symbol alone, the
+   open tab a blue disc with a black symbol (AGENTS.md: black on #1d9bf0). Every tab is on the one
+   line at every width: each circle is the actions' size and shrinks, down to 44px, so up to
+   the specialist owner's six share a 320px phone. This row — not the actions — is what stays at
+   the top while the page scrolls ("os botões que devem ficar fixos no topo … são estes botões
+   de abas"), just under the toolbar, floating as iOS 26 glass does over what passes beneath. */
 .contact-profile-tabs {
-  position: relative;
-  left: auto;
+  position: sticky;
+  /* On a phone the profile has no app bar above it: the row stops where /profile/edit's bar
+     starts (`--ui-bar-offset`, 10px or the notch). */
+  top: var(--ui-bar-offset);
+  z-index: 55;
   width: 100%;
-  transform: none;
-  z-index: auto;
-  bottom: auto;
   max-width: 560px;
   margin: 24px auto 0;
-  padding: 4px;
-  border-radius: 999px;
+  padding: 0;
 }
 .contact-profile-tabs > div {
   display: flex;
-  align-items: center;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.contact-profile-tabs > div::-webkit-scrollbar { display: none; }
-/* Icon on top, name underneath (the owner's call, 2026-09-29) — an iOS tab bar item, on every
-   width. Each tab is at least as wide as its own name (`flex: 1 0 auto`), so a long one
-   ("Publicações", "Marcações") is never cut or spilled out of the blue selection as it was
-   beside its icon; with the specialist's six tabs on a phone the bar scrolls sideways instead.
-   The selection is a flat blue disc, like the reference's active discs: no highlight line. */
-#root .contact-profile-tabs button {
-  flex: 1 0 auto;
-  min-width: 60px;
-  min-height: 40px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  flex-wrap: nowrap;
   justify-content: center;
-  gap: 2px;
-  padding: 4px 8px;
-  border-radius: 999px;
+  align-items: center;
+  gap: clamp(8px, 3.3vw, 13px);
+}
+#root .contact-profile-tab {
+  flex: 0 1 clamp(54px, 16.9vw, 66px);
+  min-width: 44px;
+  aspect-ratio: 1;
+  height: auto;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
   color: #ffffff;
   background: transparent;
-  box-shadow: none;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 12px;
+  transition: transform 150ms;
 }
-/* index.css rewrites a `py-3` button's vertical padding to 8px with !important, which made each
-   tab 52px and the bar 64px. The owner asked for a lower bar: 4px here makes the tab 40px and
-   the bar 48px (4px round a 40px pill: 24 − 4 = 20, concentric, as iOS 26 draws it). */
-#root .contact-profile-tabs.ui-liquid button { padding-top: 4px !important; padding-bottom: 4px !important; }
-#root .contact-profile-tabs button svg { width: 18px; height: 18px; flex-shrink: 0; }
-#root .contact-profile-tabs button[aria-current="page"] {
+#root .contact-profile-tab svg { width: 24px; height: 24px; stroke-width: 2; }
+#root .contact-profile-tab:active { transform: scale(0.94); }
+/* The open tab: a flat blue disc, no glass over it (the veil would wash the blue out). */
+#root .contact-profile-tab[aria-current="page"] {
   color: #000000;
-  font-weight: 700;
   background: #1d9bf0;
   box-shadow: none;
 }
-/* `display: block` also overrides the markup's `hidden sm:inline`: the name shows on a phone too. */
-.contact-profile-tabs button > span { display: block; white-space: nowrap; }
+#root .contact-profile-tab[aria-current="page"]::before,
+#root .contact-profile-tab[aria-current="page"]::after { content: none; }
+/* The tab's name is its accessible name and tooltip, as on the actions; it is drawn nowhere. */
+.contact-profile-tab-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+/* A tab whose content the computer already shows beside the page (the user's "Sobre", in the
+   sidebar). The rule above is an id rule, so the markup's `lg:hidden` alone never hid it. */
+@media (min-width: 1024px) {
+  #root .contact-profile-tab--phone-only { display: none; }
+}
 #root .contact-profile-header .bg-cta {
   border-radius: 999px;
   font-weight: 800;
@@ -507,14 +523,10 @@
 @media (min-width: 768px) {
   /* The poster is `position: fixed`, so it is the one that offsets by the navbar's height. */
   .contact-profile-poster { top: calc(2rem + env(safe-area-inset-top)); }
-  /* These two are `position: sticky` inside `.contact-profile-page`, which is itself the
-     scroll container (`overflow-y-auto`) and already starts below the fixed navbar. Adding
-     the navbar's height here counted it twice and clamped the toolbar 22px below its natural
-     position — the profile header sat at 64px where /profile/edit's bar sits at 42px.
-     So: the toolbar sticks to the container's top, and the actions row to just under it. */
-  .contact-profile-toolbar { top: 0; }
-  .contact-profile-actions { top: 58px; }
-  .contact-profile-tabs { position: relative; width: auto; transform: none; }
+  /* The window scrolls (the page is not a scroll box — see `.contact-profile-page`), and from
+     768px the app's navbar is fixed over it, 2rem plus the notch tall: the tab row stops 10px
+     under it. */
+  .contact-profile-tabs { top: calc(2rem + env(safe-area-inset-top) + 10px); }
 }
 @media (min-width: 1024px) {
   .contact-profile-page { --contact-gutter: 32px; }
@@ -562,9 +574,13 @@
 }
 @media (max-width: 350px) {
   .contact-profile-actions { gap: 8px; }
+  /* Six tabs (a specialist owner's, with an interactive menu) at 44px need these 8px gaps to
+     stay inside a 320px phone's 312px. */
+  .contact-profile-tabs > div { gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #root .contact-profile-action { transition: none; }
+  #root .contact-profile-action,
+  #root .contact-profile-tab { transition: none; }
 }
 
 

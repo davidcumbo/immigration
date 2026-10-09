@@ -23,7 +23,7 @@ const VARIANTS = {
 export function ProfilePageSkeleton({ variant }: { variant: keyof typeof VARIANTS }) {
   const shape = VARIANTS[variant];
   return (
-    <div data-static-shell="profile" aria-busy="true" className="contact-profile-page min-h-screen overflow-y-auto overflow-x-hidden">
+    <div data-static-shell="profile" aria-busy="true" className="contact-profile-page min-h-screen">
       <div className="contact-profile-layout" aria-hidden="true">
         <div className="contact-profile-columns">
           <main className="min-w-0">

@@ -1084,7 +1084,7 @@ export function ProfilePage() {
   );
 
   // Sidebar cards. Rendered in the desktop-only <aside> (the specialist page
-  // has the same sticky, desktop-only aside) and — below lg, where that aside
+  // has the same desktop-only aside) and — below lg, where that aside
   // never renders — inside the "Sobre" tab, so nothing is lost on mobile.
   const sidebarCards = (
     <>
@@ -1319,7 +1319,7 @@ export function ProfilePage() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.2, ease: 'easeOut' }}
-      className="contact-profile-page min-h-screen overflow-y-auto overflow-x-hidden"
+      className="contact-profile-page min-h-screen"
     >
       <div className="contact-profile-layout">
         {/* Main Content (Split Layout starting from top) */}
@@ -1477,9 +1477,11 @@ export function ProfilePage() {
             </section></>)}
                           <nav
                 aria-label={t('profileNavigation') || 'Conteúdo do perfil'}
-                className="contact-profile-tabs ui-liquid"
+                className="contact-profile-tabs"
               >
-                <div className="flex items-center overflow-x-auto scrollbar-hide">
+                {/* One line of round glass tabs, the row that stays at the top while the page
+                    scrolls (the owner, 2026-10-09) — contactProfile.css. */}
+                <div>
                   {[
                     { id: 'posts', label: t('posts') || 'Posts', icon: Grid, hideOnDesktop: false },
                     // Desktop already shows this in the sidebar card — the tab
@@ -1497,17 +1499,10 @@ export function ProfilePage() {
                       title={tab.label}
                       aria-label={tab.label}
                       aria-current={activeTab === tab.id ? 'page' : undefined}
-                      className={cn(
-                        "relative flex min-w-[64px] flex-1 shrink-0 items-center justify-center gap-1.5 px-2 py-3 text-xs font-semibold transition-colors sm:gap-2",
-                        tab.hideOnDesktop && "lg:hidden",
-                        activeTab === tab.id
-                          ? "text-foreground"
-                          : "text-muted-foreground hover:text-foreground"
-                      )}
+                      className={cn('contact-profile-tab ui-liquid', tab.hideOnDesktop && 'contact-profile-tab--phone-only')}
                     >
-                      <tab.icon size={16} className="shrink-0" />
-                      <span className="hidden sm:inline">{tab.label}</span>
-
+                      <tab.icon aria-hidden="true" />
+                      <span className="contact-profile-tab-label">{tab.label}</span>
                     </button>
                   ))}
                 </div>
@@ -1708,10 +1703,11 @@ export function ProfilePage() {
             </div>
           </main>
 
-          {/* Right sidebar — desktop-only and sticky, exactly like the specialist
-              page's aside. Below lg it isn't rendered at all, so its cards ride
+          {/* Right sidebar — desktop-only, exactly like the specialist page's aside; it
+              scrolls with the page (it is taller than a screen, so pinned it would hide its
+              last cards). Below lg it isn't rendered at all, so its cards ride
               along inside the "Sobre" tab instead (see sidebarCards above). */}
-          <aside className="contact-profile-sidebar hidden lg:block lg:self-start lg:sticky lg:top-4 space-y-4">
+          <aside className="contact-profile-sidebar hidden lg:block lg:self-start space-y-4">
             {/* About Card — the "Sobre" tab carries this same content below lg
                 (see aboutInfoRows above). Replaces what used to be a static
                 "join your country" promo card here. */}
