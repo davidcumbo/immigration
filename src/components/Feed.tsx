@@ -234,9 +234,15 @@ export function Feed() {
    * Their positions are decided once and never revisited (lib/discovery/blocks.ts), so a rail
    * whose candidates arrive after the first page is drawn can only ever land further down — and
    * waiting for two round trips instead of one meant it never made the first page at all.
-   * Once the cadence IS known, a rail inside its cooldown stops being asked for.
+   *
+   * The cooldown still gates the request, because it can be answered without the server: when
+   * the rail was last seen is in this device's session storage, and the only thing the cadence
+   * read adds is HOW LONG the wait should be (the neutral baseline until it resolves). That
+   * matters: a rail is `rec_recommend`, which is the single most expensive thing this database
+   * does — 7 067 calls at 74 ms over 36 days, 28 % of all query time — so asking for one the
+   * reader is not going to be shown is the one cost not worth paying for a faster first page.
    */
-  const railsWanted = (surface: 'people' | 'communities') => mixEnabled && (!mix.ready || mix.cooldownReady(surface));
+  const railsWanted = (surface: 'people' | 'communities') => mixEnabled && mix.cooldownReady(surface);
   const suggestedPeople = usePeopleSuggestions(railsWanted('people') && feedItems.length >= 3);
   const suggestedCommunities = useCommunitySuggestions(railsWanted('communities') && feedItems.length >= 8);
   // Whether followed can be told from suggested at all (hooks/useDiscoveryMix.ts): the read
