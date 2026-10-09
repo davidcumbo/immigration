@@ -47,6 +47,7 @@ export function parseDiscoveryProfile(data: unknown): DiscoveryProfile {
   const row = data as Record<string, unknown>;
   const accompanying = count(row.accompanying);
   const followed = ids(row.followed_user_ids, FOLLOWED_USERS_CAP);
+  const businesses = ids(row.followed_business_ids, FOLLOWED_BUSINESSES_CAP);
   return {
     accompanying,
     communities: count(row.communities),
@@ -56,10 +57,13 @@ export function parseDiscoveryProfile(data: unknown): DiscoveryProfile {
     negatives: count(row.negatives),
     exposures: count(row.exposures),
     followedUserIds: followed,
-    followedBusinessIds: ids(row.followed_business_ids, FOLLOWED_BUSINESSES_CAP),
-    // The server sends the newest 500; a reader who accompanies more than that cannot be
-    // classified from this list, and the mix stands down rather than guess.
-    followedComplete: accompanying !== null && accompanying <= followed.length,
+    followedBusinessIds: businesses,
+    // The server sends the newest 500 people and 200 pages. A reader past either cap cannot be
+    // classified from these lists — an older friend or page would read as a stranger and be
+    // labelled "Sugerido para ti" — so the mix stands down rather than guess. There is no page
+    // COUNT in the payload, so a list that comes back AT its cap is taken to be cut short.
+    followedComplete: accompanying !== null && accompanying <= followed.length
+      && businesses.length < FOLLOWED_BUSINESSES_CAP,
     resolved: true,
   };
 }
@@ -96,8 +100,9 @@ async function fallbackProfile(viewerId: string, day: { start: string; end: stri
     exposures: null,
     followedUserIds: followRows.map((row) => row.followed_id).filter(Boolean),
     followedBusinessIds: pages.error ? [] : (pages.data ?? []).map((row) => row.business_id).filter(Boolean),
-    // This read asked for at most the cap, so a reader at the cap may follow more.
-    followedComplete: followRows.length < FOLLOWED_USERS_CAP,
+    // These reads asked for at most the caps, so a reader at either cap may follow more.
+    followedComplete: followRows.length < FOLLOWED_USERS_CAP
+      && (pages.error ? false : (pages.data ?? []).length < FOLLOWED_BUSINESSES_CAP),
     resolved: true,
   };
 }

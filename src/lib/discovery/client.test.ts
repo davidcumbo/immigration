@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
 vi.mock('../supabase', () => ({ supabase: { rpc: mocks.rpc, from: mocks.from } }));
 const { rpc, from } = mocks;
 
-import { fetchDiscoveryProfile, parseDiscoveryProfile, FOLLOWED_USERS_CAP } from './client';
+import { fetchDiscoveryProfile, parseDiscoveryProfile, FOLLOWED_BUSINESSES_CAP, FOLLOWED_USERS_CAP } from './client';
 import { UNKNOWN_DISCOVERY_PROFILE } from './types';
 
 /** One chainable table read, resolving to what the test wants back. */
@@ -50,6 +50,17 @@ describe('discovery profile payload', () => {
       followed_user_ids: Array.from({ length: FOLLOWED_USERS_CAP }, (_, index) => 'u' + index),
     });
     expect(parsed.followedUserIds).toHaveLength(FOLLOWED_USERS_CAP);
+    expect(parsed.followedComplete).toBe(false);
+  });
+
+  it('stands down from classifying when the followed pages come back at their cap', () => {
+    // No page COUNT is in the payload, so a list that fills the cap may have been cut short —
+    // and an older followed page would then be labelled as a suggestion.
+    const parsed = parseDiscoveryProfile({
+      accompanying: 3,
+      followed_user_ids: ['a', 'b', 'c'],
+      followed_business_ids: Array.from({ length: FOLLOWED_BUSINESSES_CAP }, (_, index) => 'b' + index),
+    });
     expect(parsed.followedComplete).toBe(false);
   });
 

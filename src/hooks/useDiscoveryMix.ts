@@ -79,8 +79,10 @@ export function useDiscoveryMix(options: {
   viewerId: string | undefined;
   enabled: boolean;
   items?: readonly FeedItemLike[];
+  /** The feed's generation (hooks/useHomeFeed.ts). The planners live exactly as long as it. */
+  generation?: number | null;
 }): DiscoveryMix {
-  const { viewerId, enabled, items = NO_ITEMS } = options;
+  const { viewerId, enabled, items = NO_ITEMS, generation = null } = options;
 
   // The cooldown has to be able to elapse while the page is open, and a tab that comes back
   // from the background has to re-check it: the same minute timer the per-surface policies
@@ -142,7 +144,12 @@ export function useDiscoveryMix(options: {
     [items, isFollowed],
   );
 
-  const personalized = enabled && Boolean(viewerId) && recConfig?.enabled !== false && profile.resolved;
+  // `=== true`, not `!== false`: a config that has not arrived yet is UNKNOWN, and unknown must not
+  // read as "personalization allowed". The failure path already agreed (fetchRecConfig answers
+  // DEFAULT_REC_CONFIG, enabled:false); what this changes is the in-flight window, where the lax
+  // form briefly allowed it. Cost: the mix starts one request later for a reader whose config is
+  // not cached; it was already waiting on the profile read, so nothing visible moves.
+  const personalized = enabled && Boolean(viewerId) && recConfig?.enabled === true && profile.resolved;
   /**
    * Reordering the stream and labelling a post are statements about this reader, so both wait
    * on the engine's own opt-out as well as on a follow set complete enough to be trusted.
@@ -174,7 +181,11 @@ export function useDiscoveryMix(options: {
 
   // A new feed (a refresh, a different first post) starts from a clean sheet; an appended page
   // never does.
-  const generationKey = `${viewerId ?? ''}:${items[0]?.id ?? ''}`;
+  // Keyed on the feed's GENERATION, not on its first item. The first item also changes when the
+  // reader blocks its author (it is filtered out), and rebuilding the planners then re-decided every
+  // block and every slot on screen. The first item is only the fallback for a caller that has no
+  // generation to give (the Shorts player's rail hooks, which use no planner at all).
+  const generationKey = `${viewerId ?? ''}:${generation ?? `item:${items[0]?.id ?? ''}`}`;
   const plannersRef = useRef<{ key: string; planner: BlockPlanner; mixer: PostMixer<any>; router: StoryRouter } | null>(null);
   if (!plannersRef.current || plannersRef.current.key !== generationKey) {
     // The seed only rotates which kind takes the first free slot (lib/discovery/blocks.ts).

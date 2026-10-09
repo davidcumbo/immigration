@@ -143,6 +143,13 @@ export interface HomeFeed {
   /** Pull to refresh: the newest feed, drawn once it is complete. */
   refresh: () => Promise<void>;
   retry: () => void;
+  /**
+   * The identity of the feed on screen: the first page's fetch stamp (lib/homeFeed.ts). It changes
+   * on a refresh or an adopted newer feed, and on nothing else — not when a page is appended, and
+   * not when the first item is removed (a block) — which is what anything that must survive the
+   * reader scrolling, like the discovery planners, should be keyed on.
+   */
+  generation: number | null;
 }
 
 export function useHomeFeed({
@@ -771,5 +778,6 @@ export function useHomeFeed({
     showNewPosts,
     refresh,
     retry: () => { void refetch(); },
+    generation: view.generation,
   };
 }
