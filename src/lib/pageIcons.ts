@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Users, Bell, Calendar, Globe, Star, Briefcase, BookOpen, Plane, MapPinned,
-  GraduationCap, Zap, Heart, ShoppingBag, Home, User, Youtube,
+  GraduationCap, Zap, Heart, ShoppingBag, Home, User, Clapperboard,
 } from 'lucide-react';
 
 // Route path → icon component, mirroring the accent topic icon each page's own
@@ -12,7 +12,8 @@ import {
 export const PAGE_ICON_ROUTES: [string, LucideIcon][] = [
   ['/profile/community', Users],
   ['/profile', User],
-  ['/videos', Youtube],
+  // /videos is the Shorts grid: the Shorts icon, never another platform's logo.
+  ['/videos', Clapperboard],
   ['/pins', MapPinned],
   ['/credits', Zap],
   ['/specialist-settings', Briefcase],

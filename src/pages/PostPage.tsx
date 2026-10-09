@@ -1,6 +1,6 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useLocation, useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { PostCard } from '../components/PostCard';
 import { PollDetailView } from '../components/PollDetailView';
@@ -16,12 +16,36 @@ import { socialQueryOptions } from '../lib/queryOptions';
 import { shouldShowInitialSkeleton } from '../lib/initialLoading';
 import { PathVideoExtras } from '../components/paths/PathVideoExtras';
 import { PageHeader } from '../components/ui/PageHeader';
+import { Skeleton } from '../components/ui/Skeleton';
+import { YouTubePlayer } from '../components/video/YouTubePlayer';
+import { extractYouTubeUrl } from '../lib/utils';
+import { youtubeIdOf, type VideoWatchState } from '../lib/youtube';
+
+/** The author line, the actions and the description, while they load under a playing video. */
+function WatchDetailsSkeleton() {
+  return (
+    <div className="space-y-3" aria-hidden="true">
+      <div className="flex items-center gap-2">
+        <Skeleton className="h-6 w-6 rounded-full" />
+        <Skeleton className="h-4 w-40" />
+      </div>
+      <div className="flex gap-3">
+        <Skeleton className="h-6 w-12" />
+        <Skeleton className="h-6 w-12" />
+        <Skeleton className="h-6 w-12" />
+      </div>
+      <Skeleton className="h-20 w-full rounded-2xl" />
+    </div>
+  );
+}
 
 export function PostPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { t } = useLanguage();
   const { session } = useAuth();
+  const opened = (location.state as VideoWatchState | null)?.video;
   const { data: post, isLoading: loading } = useQuery({
     ...socialQueryOptions(),
     queryKey: queryKeys.catalog.post(id || '', session?.user.id),
@@ -83,6 +107,34 @@ export function PostPage() {
     },
   });
 
+  // A video's page, from the moment there is a video to show: the player and the title
+  // first (from the list that opened it, when one did), the rest of the post as it lands.
+  const videoId = youtubeIdOf(post ? (post.youtube_url || extractYouTubeUrl(post.content)) : opened?.youtubeUrl);
+  const showWatch = Boolean(videoId) && !post?.poll && (Boolean(post) || (Boolean(opened) && loading));
+  if (showWatch && videoId) {
+    const videoTitle = (post ? post.title : opened?.title)?.trim() || t('video') || 'Vídeo';
+    return (
+      <div className="ui-page min-h-screen bg-background pb-24 text-foreground">
+        <div className="mx-auto max-w-3xl px-3 sm:px-4">
+          <PageHeader onBack={() => navigate(-1)} title={t('video') || 'Vídeo'} />
+          <YouTubePlayer key={videoId} videoId={videoId} title={videoTitle} autoplay={Boolean(opened?.autoplay)} />
+          <h1 className="mt-4 px-0.5 text-[19px] font-black leading-snug text-foreground sm:text-[22px]">{videoTitle}</h1>
+          <div className="mt-3">
+            {post
+              ? <PostCard post={post} session={session} variant="watch" className="lg:mx-0 lg:max-w-none" />
+              : <WatchDetailsSkeleton />}
+          </div>
+          {/*
+            Paths enrichment, under the post: a related-video rail and — only at high
+            confidence — a compact Path indicator. Additive by construction: if any of it fails,
+            is disabled, or has nothing to say, it renders nothing (§24, §27).
+          */}
+          {post && <PathVideoExtras postId={post.id} />}
+        </div>
+      </div>
+    );
+  }
+
   if (shouldShowInitialSkeleton(post, loading)) {
     return (
       <div className="ui-page min-h-screen bg-background pb-32">
@@ -120,15 +172,6 @@ export function PostPage() {
         <PageHeader onBack={() => navigate(-1)} title="Publicação" />
 
         <PostCard post={post} session={session} />
-
-        {/*
-          Paths enrichment, rendered BELOW the untouched PostCard: a related-video rail and
-          — only at high confidence — a compact Path indicator. It is additive by
-          construction. The player, the card and every existing interaction above are not
-          modified, and if any of this fails, is disabled, or has nothing to say, it
-          renders nothing and the page is exactly what it was before (§24, §27).
-        */}
-        {post.youtube_url && <PathVideoExtras postId={post.id} />}
       </div>
     </div>
   );

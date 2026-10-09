@@ -13,7 +13,7 @@
 import { Link } from 'react-router-dom';
 import { useEffect, useRef } from 'react';
 import { useLanguage } from '../../lib/LanguageContext';
-import { getYouTubeId } from '../../lib/utils';
+import { youtubeIdOf, youtubeThumbnail, type VideoWatchState } from '../../lib/youtube';
 import { recordPathSignal } from '../../lib/paths/signals';
 import type { RelatedVideo } from '../../lib/paths/types';
 import { Skeleton } from '../ui/Skeleton';
@@ -26,24 +26,26 @@ interface RelatedVideosProps {
 }
 
 /**
- * YouTube's own thumbnail for a video.
- *
- * Uses the standard `img.youtube.com` URL the platform already relies on in PostCard —
- * nothing is downloaded, rehosted or proxied (§19).
+ * YouTube's own thumbnail for a video, straight from YouTube's image host — nothing is
+ * downloaded, rehosted or proxied (§19).
  */
 function thumbnailFor(youtubeUrl: string | null): string | null {
-  if (!youtubeUrl) return null;
-  const id = getYouTubeId(youtubeUrl);
-  return id ? `https://img.youtube.com/vi/${id}/mqdefault.jpg` : null;
+  const id = youtubeIdOf(youtubeUrl);
+  return id ? youtubeThumbnail(id, 'mq') : null;
 }
 
 function RelatedVideoRow({ video }: { video: RelatedVideo }) {
   const { t } = useLanguage();
   const thumbnail = thumbnailFor(video.youtube_url);
+  // The viewer picked this one: its page shows the player at once and starts it (PostPage).
+  const watchState: VideoWatchState | undefined = video.youtube_url
+    ? { video: { youtubeUrl: video.youtube_url, title: video.title, autoplay: true } }
+    : undefined;
 
   return (
     <Link
       to={`/post/${video.id}`}
+      state={watchState}
       onClick={() =>
         recordPathSignal({ type: 'related_click', postId: video.id }, 'related_rail')
       }
@@ -55,6 +57,8 @@ function RelatedVideoRow({ video }: { video: RelatedVideo }) {
             src={thumbnail}
             alt=""
             loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
             className="w-full h-full object-cover"
           />
         )}

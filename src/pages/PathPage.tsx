@@ -15,7 +15,7 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { PathActions } from '../components/paths/PathActions';
 import { usePathDetail, useSetPathState } from '../hooks/usePaths';
 import { useLanguage } from '../lib/LanguageContext';
-import { getYouTubeId } from '../lib/utils';
+import { youtubeIdOf, youtubeThumbnail, type VideoWatchState } from '../lib/youtube';
 import { recordPathSignal } from '../lib/paths/signals';
 import type { PathStage } from '../lib/paths/types';
 
@@ -46,11 +46,15 @@ function StageRow({ stage }: { stage: PathStage }) {
       ) : (
         <div className="ml-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
           {stage.videos.map((video) => {
-            const id = getYouTubeId(video.youtube_url || '');
+            const id = youtubeIdOf(video.youtube_url);
+            const watchState: VideoWatchState | undefined = video.youtube_url
+              ? { video: { youtubeUrl: video.youtube_url, title: video.title, autoplay: true } }
+              : undefined;
             return (
               <Link
                 key={video.id}
                 to={`/post/${video.id}`}
+                state={watchState}
                 onClick={() =>
                   recordPathSignal({ type: 'related_click', postId: video.id }, 'path_view')
                 }
@@ -59,9 +63,11 @@ function StageRow({ stage }: { stage: PathStage }) {
                 <div className="aspect-video bg-surface-2 rounded-sm overflow-hidden border border-border mb-2">
                   {id && (
                     <img
-                      src={`https://img.youtube.com/vi/${id}/mqdefault.jpg`}
+                      src={youtubeThumbnail(id, 'mq')}
                       alt=""
                       loading="lazy"
+                      decoding="async"
+                      referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
                     />
                   )}

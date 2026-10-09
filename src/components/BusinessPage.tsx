@@ -5,7 +5,15 @@ import { ContactProfileHeader, ContactProfileAction } from './ContactProfileHead
 import { UiField, UiEmptyState } from './ui/Surface';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
-import { cn, getYouTubeEmbedUrl, extractYouTubeUrl } from '../lib/utils';
+import { cn, extractYouTubeUrl } from '../lib/utils';
+import { parseYouTubeLink, youtubeIdOf, youtubeWatchUrl } from '../lib/youtube';
+import { YouTubePlayer } from './video/YouTubePlayer';
+import { YouTubeLinkField } from './video/YouTubeLinkField';
+import { VideoTitleField } from './video/VideoTitleField';
+import { ContentTagFields } from './paths/ContentTagFields';
+import {
+  CONTENT_TAGS_MESSAGES, cleanRoutePhrase, contentTagsErrorFrom, hashtagsError, parseHashtags, routePhraseError,
+} from '../lib/paths/contentTags';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { dismissSavePrompt, promptSaveToCollection } from '../lib/savePrompt';
@@ -118,8 +126,7 @@ function PostItem({
   const [isTruncated, setIsTruncated] = React.useState(false);
   const contentRef = React.useRef<HTMLDivElement>(null);
 
-  const youtubeUrl = post.youtube_url || extractYouTubeUrl(post.content);
-  const embedUrl = getYouTubeEmbedUrl(youtubeUrl || '');
+  const youtubeId = youtubeIdOf(post.youtube_url || extractYouTubeUrl(post.content));
 
   React.useEffect(() => {
     const checkTruncation = () => {
@@ -144,15 +151,8 @@ function PostItem({
         {new Date(post.created_at).toLocaleDateString()}
       </div>
       
-      {embedUrl ? (
-        <div className="aspect-video w-full bg-black relative overflow-hidden">
-          <iframe
-            src={embedUrl}
-            className="w-full h-full absolute inset-0 border-0"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
-        </div>
+      {youtubeId ? (
+        <YouTubePlayer videoId={youtubeId} title={post.title || t('video') || 'Vídeo'} className="rounded-none" />
       ) : post.image_url && (
         <div 
           className="aspect-video overflow-hidden cursor-pointer bg-black/20"
@@ -312,6 +312,12 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const { data: coverCanvasEntry } = useCanvasEntry(profile.coverBackgroundId ?? null);
   const { data: editCoverCanvasEntry } = useCanvasEntry(editForm.cover_background_id);
   const [newVideoUrl, setNewVideoUrl] = useState('');
+  // Required on a YouTube video post (Paths, owner 2026-10-06); enforced by the database.
+  const [videoHashtags, setVideoHashtags] = useState('');
+  const [videoRoute, setVideoRoute] = useState('');
+  // Set by the first publish attempt: from then on every required field says what is missing.
+  const [videoAttempted, setVideoAttempted] = useState(false);
+  const videoFormRef = React.useRef<HTMLDivElement>(null);
   const [postType, setPostType] = useState<'image' | 'video'>('image');
   const [newPostSlides, setNewPostSlides] = useState<SlideDraft[]>([]);
   const [activeSlideKey, setActiveSlideKey] = useState<string>(COVER_KEY);
@@ -1099,27 +1105,40 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     // A deck with slides is publishable even if the cover description is empty.
     if (postType === 'image' && !newPostContent.trim() && !hasSlideContent) return;
     if (postType === 'video' && !newVideoUrl.trim()) return;
+    if (isSubmitting) return;
+    // A video post: every required field is checked at once, and the first one missing is
+    // brought into view — each says for itself what it needs (see CreatePostModal).
+    const videoId = postType === 'video' ? parseYouTubeLink(newVideoUrl) : null;
+    if (postType === 'video') {
+      setVideoAttempted(true);
+      if (!videoId || !newPostTitle.trim() || hashtagsError(videoHashtags) || routePhraseError(videoRoute)) {
+        requestAnimationFrame(() => {
+          const field = videoFormRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+          field?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          field?.focus({ preventScroll: true });
+        });
+        return;
+      }
+    }
     try {
       setIsSubmitting(true);
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      if (postType === 'video') {
-        if (!newVideoUrl.trim()) {
-          addToast(t('enterVideoUrl'), 'error');
-          return;
-        }
-
+      if (postType === 'video' && videoId) {
         const { data: postData, error: postError } = await supabase
           .from('posts')
           .insert({
             author_id: user.id,
-            title: newPostTitle,
+            title: newPostTitle.trim(),
             content: newPostContent,
-            youtube_url: newVideoUrl,
+            // One stored form for every video, whatever link was pasted (lib/youtube).
+            youtube_url: youtubeWatchUrl(videoId),
+            hashtags: parseHashtags(videoHashtags).tags,
+            route_phrase: cleanRoutePhrase(videoRoute),
             business_id: profile.id
           })
-          .select()
+          .select('id')
           .single();
 
         if (postError) throw postError;
@@ -1135,6 +1154,9 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
         addToast(t('postSentForApproval') || 'Pedido enviado para aprovação da equipa.', 'success');
         setNewVideoUrl('');
+        setVideoHashtags('');
+        setVideoRoute('');
+        setVideoAttempted(false);
         setSelectedGroupIds([]);
       } else {
         const { data: postData, error } = await supabase
@@ -1179,7 +1201,13 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       fetchPosts();
     } catch (err) {
       console.error('Error creating post:', err);
-      addToast(postType === 'video' ? t('errorSubmittingVideo') : t('errorPosting'), 'error');
+      const tagsError = postType === 'video' ? contentTagsErrorFrom(err) : null;
+      if (tagsError) {
+        const [key, fallback] = CONTENT_TAGS_MESSAGES[tagsError];
+        addToast(t(key) || fallback, 'error');
+      } else {
+        addToast(postType === 'video' ? t('errorSubmittingVideo') : t('errorPosting'), 'error');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -2229,21 +2257,50 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <div className="hidden sm:flex w-12 h-12 rounded-full bg-surface-2 border border-border items-center justify-center text-foreground font-bold text-lg flex-shrink-0 overflow-hidden">
                   <Avatar src={profile.avatar} className="w-full h-full" />
                 </div>
-                <div className="flex-1 min-w-0 space-y-3">
+                <div ref={videoFormRef} className="flex-1 min-w-0 space-y-3">
                   {/* Photo posts get their title on the cover itself (see
-                      PostCoverEditor); only video posts still need a plain field. */}
-                  {postType === 'video' && (
-                    <input
-                      type="text"
-                      placeholder={t('postTitlePlaceholder')}
-                      className="w-full bg-transparent border-b border-border focus:border-accent focus:ring-0 text-lg font-bold py-2 outline-none text-foreground placeholder:text-muted-foreground/50"
-                      value={newPostTitle}
-                      onChange={(e) => setNewPostTitle(e.target.value)}
-                    />
-                  )}
-
+                      PostCoverEditor). A video post is the same form as the main
+                      composer's (CreatePostModal): the video first — recognised and
+                      previewed as it is pasted — then its title, description,
+                      discovery tags and groups. */}
                   {postType === 'video' ? (
                     <div className="space-y-4">
+                      <YouTubeLinkField
+                        value={newVideoUrl}
+                        onChange={setNewVideoUrl}
+                        showError={videoAttempted}
+                        disabled={isSubmitting}
+                        previewTitle={newPostTitle}
+                        inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 text-[15px] text-foreground focus:border-accent outline-none transition-all placeholder:text-muted-foreground/50"
+                      />
+                      <VideoTitleField
+                        value={newPostTitle}
+                        onChange={setNewPostTitle}
+                        showError={videoAttempted}
+                        disabled={isSubmitting}
+                        inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 text-[15px] font-medium text-foreground focus:border-accent outline-none transition-all placeholder:font-normal placeholder:text-muted-foreground/50"
+                      />
+
+                      <div className="ui-card ui-card--flush ui-card--padded">
+                        <p className="text-sm font-semibold text-muted-foreground mb-2">{t('descriptionOptional')}</p>
+                        <RichTextEditor
+                          content={newPostContent}
+                          onChange={setNewPostContent}
+                          placeholder={t('whatsOnYourMind')}
+                          onEditorReady={setEditor}
+                        />
+                      </div>
+
+                      <ContentTagFields
+                        hashtags={videoHashtags}
+                        onHashtagsChange={setVideoHashtags}
+                        route={videoRoute}
+                        onRouteChange={setVideoRoute}
+                        showErrors={videoAttempted}
+                        disabled={isSubmitting}
+                        inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 text-[15px] font-medium text-foreground focus:border-accent outline-none transition-all placeholder:font-normal placeholder:text-muted-foreground/50"
+                      />
+
                       <div className="ui-card ui-card--flush ui-card--padded">
                         <div className="flex items-center justify-between mb-4">
                           <p className="text-sm font-semibold text-muted-foreground">{t('selectGroups')}</p>
@@ -2297,16 +2354,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           )}
                         </div>
                       </div>
-
-                      <div className="ui-card ui-card--flush ui-card--padded">
-                        <p className="text-sm font-semibold text-muted-foreground mb-2">{t('descriptionOptional')}</p>
-                        <RichTextEditor
-                          content={newPostContent}
-                          onChange={setNewPostContent}
-                          placeholder={t('whatsOnYourMind')}
-                          onEditorReady={setEditor}
-                        />
-                      </div>
                     </div>
                   ) : (
                     /* Cover + slides. The right-hand pane is the same editor as
@@ -2341,21 +2388,19 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   <div className="mt-4 pt-4 border-t border-border flex flex-wrap items-center gap-3">
                     <div className="ui-segmented">
                       <button
+                        type="button"
                         onClick={() => setPostType('image')}
-                        className={cn(
-                          "px-3 py-1.5 rounded-sm flex items-center gap-2 text-sm font-semibold transition-all",
-                          postType === 'image' ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
-                        )}
+                        aria-pressed={postType === 'image'}
+                        className="flex items-center justify-center gap-2"
                       >
                         <ImageIcon size={16} />
                         {t('photo')}
                       </button>
                       <button
+                        type="button"
                         onClick={() => setPostType('video')}
-                        className={cn(
-                          "px-3 py-1.5 rounded-sm flex items-center gap-2 text-sm font-semibold transition-all",
-                          postType === 'video' ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
-                        )}
+                        aria-pressed={postType === 'video'}
+                        className="flex items-center justify-center gap-2"
                       >
                         <Video size={16} />
                         {t('video')}
@@ -2378,15 +2423,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           {t('slidesNoImagesHint') || 'Imagens só na capa.'}
                         </span>
                       )
-                    ) : (
-                      <input
-                        type="text"
-                        placeholder={t('youtubeLinkPlaceholder')}
-                        value={newVideoUrl}
-                        onChange={(e) => setNewVideoUrl(e.target.value)}
-                        className="w-full sm:flex-1 sm:w-auto min-w-0 bg-surface rounded-[14px] px-4 py-2 text-sm text-foreground outline-none transition-all"
-                      />
-                    )}
+                    ) : null}
 
                     <button
                       onClick={handleCreatePost}

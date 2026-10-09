@@ -63,7 +63,10 @@ import {
   ImageOff
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { cn, getYouTubeEmbedUrl, getYouTubeId, extractYouTubeUrl } from '../lib/utils';
+import { cn } from '../lib/utils';
+import { youtubeIdOf, youtubeThumbnail } from '../lib/youtube';
+import { toPlainText } from '../lib/savedItems';
+import { YouTubePlayer } from '../components/video/YouTubePlayer';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { groupMessageApi } from '../lib/socialApi';
@@ -267,6 +270,7 @@ export function ChatGroupPage() {
   const [groupVideosTotal, setGroupVideosTotal] = useState(0);
   const [loadingVideos, setLoadingVideos] = useState(false);
   const [selectedVideo, setSelectedVideo] = useState<any>(null);
+  const selectedVideoId = youtubeIdOf(selectedVideo?.youtube_url);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   // Pagination state for the active topic's history.
   const [groupMessageCursor, setGroupMessageCursor] = useState<GroupMessageCursor | null>(null);
@@ -1887,9 +1891,9 @@ export function ChatGroupPage() {
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       {groupVideos.map((video) => {
-                        const videoId = getYouTubeId(video.youtube_url);
+                        const videoId = youtubeIdOf(video.youtube_url);
                         if (!videoId) return null;
-                        const thumbnailUrl = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
+                        const thumbnailUrl = youtubeThumbnail(videoId, 'hq');
 
                         return (
                           <div 
@@ -1901,6 +1905,9 @@ export function ChatGroupPage() {
                               <img 
                                 src={thumbnailUrl} 
                                 alt={video.title || 'Vídeo'} 
+                                loading="lazy"
+                                decoding="async"
+                                referrerPolicy="no-referrer"
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 opacity-80 group-hover:opacity-100"
                               />
                               <div className="absolute inset-0 bg-black/30 group-hover:bg-foreground/10 transition-colors flex items-center justify-center">
@@ -2979,14 +2986,16 @@ export function ChatGroupPage() {
                 <X size={24} />
               </button>
 
-              <div className="aspect-video w-full bg-black">
-                <iframe
-                  src={`${getYouTubeEmbedUrl(selectedVideo.youtube_url)}?autoplay=1&rel=0`}
-                  className="w-full h-full border-0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
+              {selectedVideoId ? (
+                <YouTubePlayer
+                  videoId={selectedVideoId}
+                  title={selectedVideo.title || t('video') || 'Vídeo'}
+                  autoplay
+                  className="rounded-none"
                 />
-              </div>
+              ) : (
+                <div className="aspect-video w-full bg-black" />
+              )}
 
               <div className="p-6">
                 <div className="flex items-center justify-between mb-4">
@@ -3032,8 +3041,8 @@ export function ChatGroupPage() {
                 <div className="space-y-4">
                    <h3 className="text-xl font-semibold text-foreground tracking-tight">{selectedVideo.title}</h3>
                    <div className="max-h-[150px] overflow-y-auto custom-scrollbar">
-                     <p className="text-sm text-muted-foreground leading-relaxed">
-                       {selectedVideo.content || 'Este post não possui descrição adicional.'}
+                     <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
+                       {toPlainText(selectedVideo.content, 4000) || 'Este post não possui descrição adicional.'}
                      </p>
                    </div>
                 </div>

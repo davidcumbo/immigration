@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, Send, Image as ImageIcon, X, Video, Search, BarChart3, ChevronDown, BookOpen, Link2, Loader2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Session } from '@supabase/supabase-js';
@@ -21,6 +21,9 @@ import { supabase } from '../lib/supabase';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { ContentTagFields } from './paths/ContentTagFields';
+import { YouTubeLinkField } from './video/YouTubeLinkField';
+import { VideoTitleField } from './video/VideoTitleField';
+import { parseYouTubeLink, youtubeWatchUrl } from '../lib/youtube';
 import {
   CONTENT_TAGS_MESSAGES, cleanRoutePhrase, contentTagsErrorFrom, hashtagsError, parseHashtags, routePhraseError,
 } from '../lib/paths/contentTags';
@@ -62,8 +65,14 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
   // Required on a YouTube video post (Paths, owner 2026-10-06); enforced by the database.
   const [videoHashtags, setVideoHashtags] = useState('');
   const [videoRoute, setVideoRoute] = useState('');
-  const [videoTagsTouched, setVideoTagsTouched] = useState(false);
+  // Set by the first publish attempt: from then on every required field says what is missing.
+  const [videoAttempted, setVideoAttempted] = useState(false);
   const videoTagsValid = !hashtagsError(videoHashtags) && !routePhraseError(videoRoute);
+  const [videoSubmitting, setVideoSubmitting] = useState(false);
+  // The state above is what the screen shows; this is what stops a second tap that lands
+  // before the button has re-rendered disabled from sending the same post twice.
+  const videoSubmittingRef = useRef(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [postType, setPostType] = useState<'image' | 'video' | 'poll'>('image');
   const [pollDraft, setPollDraft] = useState<PollDraft>(createEmptyPollDraft());
   const [newPostSlides, setNewPostSlides] = useState<SlideDraft[]>([]);
@@ -231,7 +240,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
     setNewPostVideoUrl('');
     setVideoHashtags('');
     setVideoRoute('');
-    setVideoTagsTouched(false);
+    setVideoAttempted(false);
     setNewPostSlides([]);
     setActiveSlideKey(COVER_KEY);
     setPostType('image');
@@ -360,11 +369,21 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
 
   const hasSlideContent = newPostSlides.length > 0 && toSlidePayload(newPostSlides).length > 0;
 
+  // After a refused publish: the first field that says what is missing, in view and focused.
+  const revealFirstInvalidField = () => {
+    requestAnimationFrame(() => {
+      const field = scrollRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      if (!field) return;
+      field.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      field.focus({ preventScroll: true });
+    });
+  };
+
   const handleCreatePost = async () => {
     if (!sessionUser) return;
     // A deck with slides is publishable even if the cover description is empty.
     if (postType === 'image' && !newPostContent.trim() && !hasSlideContent) return;
-    if (postType === 'video' && (!newPostTitle.trim() || !newPostVideoUrl.trim())) return;
+    if (postType === 'video' && (videoSubmitting || !newPostVideoUrl.trim())) return;
     if (postType === 'poll' && !isPollDraftValid(pollDraft)) {
       addToast(t('pollInvalid') || 'Corrija a sondagem antes de publicar.', 'error');
       return;
@@ -377,35 +396,34 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
 
     if (postType === 'video') {
       // Video posts are create/delete only — no edit path (see the composer's
-      // toggle above, which is hidden while editingPostId is set). Title is
-      // required here — unlike a photo/slide post, a video post has no cover
-      // text to fall back on, so an untitled one would show up in the feed
-      // with nothing to read.
-      if (!newPostTitle.trim()) {
-        addToast(t('postTitleRequired') || 'Escreva um título para a publicação.', 'error');
+      // toggle above, which is hidden while editingPostId is set). Every required
+      // field is checked at once and the first one missing is brought into view;
+      // each says for itself what it needs.
+      const videoId = parseYouTubeLink(newPostVideoUrl);
+      setVideoAttempted(true);
+      if (!videoId || !newPostTitle.trim() || !videoTagsValid) {
+        revealFirstInvalidField();
         return;
       }
-      if (!newPostVideoUrl.trim()) {
-        addToast(t('enterVideoUrl'), 'error');
-        return;
-      }
-      setVideoTagsTouched(true);
-      if (!videoTagsValid) return; // the fields themselves say what is missing
 
+      if (videoSubmittingRef.current) return;
+      videoSubmittingRef.current = true;
+      setVideoSubmitting(true);
       try {
         const { data: postData, error: postError } = await supabase
           .from('posts')
           .insert({
             author_id: sessionUser.id,
             business_id: businessProfile?.id || null,
-            title: newPostTitle,
+            title: newPostTitle.trim(),
             content: newPostContent,
-            youtube_url: newPostVideoUrl,
+            // One stored form for every video, whatever link was pasted (lib/youtube).
+            youtube_url: youtubeWatchUrl(videoId),
             hashtags: parseHashtags(videoHashtags).tags,
             route_phrase: cleanRoutePhrase(videoRoute),
             referenced_article_id: referencedArticle?.id ?? null,
           })
-          .select()
+          .select('id')
           .single();
 
         if (postError) throw postError;
@@ -432,6 +450,9 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
         } else {
           addToast(t('errorPosting'), 'error');
         }
+      } finally {
+        videoSubmittingRef.current = false;
+        setVideoSubmitting(false);
       }
     } else {
       createPostMutation.mutate({ title: newPostTitle, content: newPostContent, image: newPostImage, backgroundId: newPostBackgroundId, slides: newPostSlides });
@@ -480,50 +501,31 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
           <RichTextToolbar editor={editor} />
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide p-3 sm:p-5">
+        <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto scrollbar-hide p-3 sm:p-5">
             <div className="min-w-0 space-y-3 sm:space-y-4">
               {/* Photo posts get their title on the cover itself (see
-                  PostCoverEditor); only video posts still need plain fields —
-                  both the title and the link live here, in the content area,
-                  not in the sticky bottom bar (which stays a fixed-shape
-                  type-switcher + Post button, never a contextual input).
-                  Title is required for a video post — there's no cover text to
-                  fall back on the way a photo/slide post has, so an untitled
-                  video post would show up in the feed with nothing to read. */}
+                  PostCoverEditor); a video post is a link and plain fields, in
+                  the order an author fills them: the video first (recognised and
+                  previewed as it is pasted), then its title — required, since
+                  there is no cover text to read in its place — then the
+                  description, discovery tags and groups below. All of it lives in
+                  the content area, not in the sticky bottom bar (which stays a
+                  fixed-shape type-switcher + Post button). */}
               {postType === 'video' && (
-                <div className="space-y-3">
-                  <div>
-                    <label className="ui-field-label mb-1.5 flex items-center gap-1">
-                      {t('postTitlePlaceholder')}
-                      <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      placeholder={t('postTitlePlaceholder')}
-                      className="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 text-[15px] font-medium text-foreground focus:border-accent outline-none transition-all placeholder:font-normal placeholder:text-muted-foreground/50"
-                      value={newPostTitle}
-                      onChange={(e) => setNewPostTitle(e.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <label className="ui-field-label mb-1.5 flex items-center gap-1">
-                      {t('youtubeLinkPlaceholder')}
-                      <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      placeholder={t('youtubeLinkPlaceholder')}
-                      value={newPostVideoUrl}
-                      onChange={(e) => setNewPostVideoUrl(e.target.value)}
-                      className="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 text-[15px] text-foreground outline-none transition-all"
-                    />
-                  </div>
-                  <ContentTagFields
-                    hashtags={videoHashtags}
-                    onHashtagsChange={setVideoHashtags}
-                    route={videoRoute}
-                    onRouteChange={setVideoRoute}
-                    showErrors={videoTagsTouched}
+                <div className="space-y-4">
+                  <YouTubeLinkField
+                    value={newPostVideoUrl}
+                    onChange={setNewPostVideoUrl}
+                    showError={videoAttempted}
+                    disabled={videoSubmitting}
+                    previewTitle={newPostTitle}
+                    inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 text-[15px] text-foreground focus:border-accent outline-none transition-all placeholder:text-muted-foreground/50"
+                  />
+                  <VideoTitleField
+                    value={newPostTitle}
+                    onChange={setNewPostTitle}
+                    showError={videoAttempted}
+                    disabled={videoSubmitting}
                     inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 text-[15px] font-medium text-foreground focus:border-accent outline-none transition-all placeholder:font-normal placeholder:text-muted-foreground/50"
                   />
                 </div>
@@ -539,6 +541,26 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
                 />
               ) : postType === 'video' ? (
                 <div className="space-y-4">
+                  <div className="ui-card ui-card--flush ui-card--padded bg-surface-2">
+                    <p className="text-sm font-semibold text-muted-foreground mb-2">{t('descriptionOptional')}</p>
+                    <RichTextEditor
+                      content={newPostContent}
+                      onChange={setNewPostContent}
+                      placeholder={t('whatsOnYourMind')}
+                      onEditorReady={setEditor}
+                    />
+                  </div>
+
+                  <ContentTagFields
+                    hashtags={videoHashtags}
+                    onHashtagsChange={setVideoHashtags}
+                    route={videoRoute}
+                    onRouteChange={setVideoRoute}
+                    showErrors={videoAttempted}
+                    disabled={videoSubmitting}
+                    inputClassName="w-full bg-surface-2 rounded-[14px] px-3 sm:px-4 py-2.5 text-[15px] font-medium text-foreground focus:border-accent outline-none transition-all placeholder:font-normal placeholder:text-muted-foreground/50"
+                  />
+
                   {/* Collapsed by default — this list can run to dozens of groups,
                       and picking one is optional, so it stays out of the way
                       until the author actually wants it instead of always
@@ -618,16 +640,6 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
                         </div>
                       </div>
                     )}
-                  </div>
-
-                  <div className="ui-card ui-card--flush ui-card--padded bg-surface-2">
-                    <p className="text-sm font-semibold text-muted-foreground mb-2">{t('descriptionOptional')}</p>
-                    <RichTextEditor
-                      content={newPostContent}
-                      onChange={setNewPostContent}
-                      placeholder={t('whatsOnYourMind')}
-                      onEditorReady={setEditor}
-                    />
                   </div>
                 </div>
               ) : (
@@ -747,8 +759,10 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
                   contextual control (cover picker, video link, poll hint) moved
                   into its own tab's content above, where PostCoverEditor's own
                   "Escolher capa" button already lived — this bar no longer
-                  duplicates it. Labels drop to icon-only below sm so three tabs
-                  plus the Post button never wrap, down to the narrowest phone. */}
+                  duplicates it. The type switcher is icons only at every width
+                  (`ui-segmented--icons` sizes each option as a 34px square; a
+                  visible word overflowed it on desktop) — the names stay for
+                  screen readers and in each option's title. */}
               <div className="sticky bottom-0 z-20 -mx-4 sm:-mx-5 px-3 sm:px-5 py-2 sm:py-3 border-t border-border bg-surface/95 backdrop-blur-md flex items-center justify-between gap-2">
                 {/* Editing is image/slide-post only (see the video branch of
                     handleCreatePost), so switching to Video mid-edit isn't offered. */}
@@ -758,39 +772,36 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
                     <span className="hidden sm:inline">{t('photo')}</span>
                   </div>
                 ) : (
-                  <div className="ui-segmented ui-segmented--icons flex items-center gap-1 shrink-0">
+                  <div className="ui-segmented ui-segmented--icons shrink-0">
                     <button
+                      type="button"
                       onClick={() => setPostType('image')}
                       title={t('photo')}
-                      className={cn(
-                        "px-2 sm:px-3 py-1 sm:py-1.5 rounded-sm flex items-center gap-1.5 sm:gap-2 text-sm font-semibold transition-all",
-                        postType === 'image' ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
-                      )}
+                      aria-pressed={postType === 'image'}
+                      className="flex items-center justify-center"
                     >
                       <ImageIcon size={16} />
-                      <span className="hidden sm:inline">{t('photo')}</span>
+                      <span className="sr-only">{t('photo')}</span>
                     </button>
                     <button
+                      type="button"
                       onClick={() => setPostType('video')}
                       title={t('video')}
-                      className={cn(
-                        "px-2 sm:px-3 py-1 sm:py-1.5 rounded-sm flex items-center gap-1.5 sm:gap-2 text-sm font-semibold transition-all",
-                        postType === 'video' ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
-                      )}
+                      aria-pressed={postType === 'video'}
+                      className="flex items-center justify-center"
                     >
                       <Video size={16} />
-                      <span className="hidden sm:inline">{t('video')}</span>
+                      <span className="sr-only">{t('video')}</span>
                     </button>
                     <button
+                      type="button"
                       onClick={() => setPostType('poll')}
                       title={t('poll') || 'Sondagem'}
-                      className={cn(
-                        "px-2 sm:px-3 py-1 sm:py-1.5 rounded-sm flex items-center gap-1.5 sm:gap-2 text-sm font-semibold transition-all",
-                        postType === 'poll' ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
-                      )}
+                      aria-pressed={postType === 'poll'}
+                      className="flex items-center justify-center"
                     >
                       <BarChart3 size={16} />
-                      <span className="hidden sm:inline">{t('poll') || 'Sondagem'}</span>
+                      <span className="sr-only">{t('poll') || 'Sondagem'}</span>
                     </button>
                   </div>
                 )}
@@ -801,12 +812,12 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
                     createPostMutation.isPending ||
                     createPollPostMutation.isPending ||
                     (postType === 'image' && !newPostContent.trim() && !hasSlideContent) ||
-                    (postType === 'video' && (!newPostTitle.trim() || !newPostVideoUrl.trim())) ||
+                    (postType === 'video' && (videoSubmitting || !newPostVideoUrl.trim())) ||
                     (postType === 'poll' && !isPollDraftValid(pollDraft))
                   }
                   className="ui-pill ui-pill--primary ui-pill--keep-label shrink-0 hover:bg-[#1a8cd8] transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
                 >
-                  {createPostMutation.isPending || createPollPostMutation.isPending
+                  {createPostMutation.isPending || createPollPostMutation.isPending || videoSubmitting
                     ? t('posting')
                     : (editingPostId ? (t('saveChanges') || 'Guardar Alterações') : t('postNow'))}
                   <Send size={16} />

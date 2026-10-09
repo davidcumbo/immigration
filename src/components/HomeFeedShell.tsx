@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronRight, FileText, Youtube } from 'lucide-react';
+import { ChevronRight, FileText, MonitorPlay } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { cn } from '../lib/utils';
 import { FeedListSkeleton, RailRowsSkeleton } from './ui/Skeleton';
@@ -139,7 +139,7 @@ function StaticModeBar() {
           <span key={i} className="ui-control ui-control--liquid" />
         ))}
         <span className="ui-pill ui-pill--liquid flex-1">
-          <Youtube size={14} className="shrink-0" />
+          <MonitorPlay size={14} className="shrink-0" />
           <span className="ui-pill-label">{t('feedTabVideos') || 'Vídeos'}</span>
         </span>
       </div>

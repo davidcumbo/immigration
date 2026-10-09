@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
-import { ChevronRight, FileText, Image as ImageIcon, MapPin, Search, MessageSquare, Bell, Plus, Youtube, ArrowUp, AlertCircle, RotateCw } from 'lucide-react';
-import { cn, getYouTubeEmbedUrl } from '../lib/utils';
+import { ChevronRight, FileText, Image as ImageIcon, MapPin, Search, MessageSquare, Bell, Plus, MonitorPlay, ArrowUp, AlertCircle, RotateCw } from 'lucide-react';
+import { cn } from '../lib/utils';
+import { youtubeIdOf } from '../lib/youtube';
 import { supabase } from '../lib/supabase';
 import { useNavigate, Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
@@ -343,12 +344,12 @@ export function Feed() {
 
       if (error) throw error;
 
-      // A row whose stored link is not a recognisable YouTube URL has nothing to embed —
-      // dropped here rather than rendered as an empty frame. The page param still advances
-      // on the RAW row count, so a page that filters down to nothing still pages on.
+      // A row whose stored link holds no YouTube video id has nothing to show — dropped
+      // here rather than rendered as an empty card. The page param still advances on the
+      // RAW row count, so a page that filters down to nothing still pages on.
       const videos = (rows || [])
         .map((row: any) => ({ ...row, youtube_url: row.youtube_url || '' }))
-        .filter((row: YouTubeVideoPost) => !!getYouTubeEmbedUrl(row.youtube_url));
+        .filter((row: YouTubeVideoPost) => !!youtubeIdOf(row.youtube_url));
 
       return {
         videos: videos as YouTubeVideoPost[],
@@ -539,7 +540,7 @@ export function Feed() {
                   aria-pressed={feedMode === 'video'}
                   className={cn("ui-pill ui-pill--liquid flex-1", feedMode === 'video' && "ui-pill--primary")}
                 >
-                  <Youtube size={14} className="shrink-0" />
+                  <MonitorPlay size={14} className="shrink-0" />
                   <span className="ui-pill-label">{t('feedTabVideos') || 'Vídeos'}</span>
                 </button>
               </div>

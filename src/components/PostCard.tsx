@@ -4,7 +4,9 @@ import { createPortal } from 'react-dom';
 import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, Languages, Calendar, Clock, MoreHorizontal, Play, Repeat2, BookOpen } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
-import { cn, getYouTubeEmbedUrl, getYouTubeId, extractYouTubeUrl, formatRelativeTime } from '../lib/utils';
+import { cn, extractYouTubeUrl, formatRelativeTime } from '../lib/utils';
+import { youtubeIdOf, youtubeThumbnail } from '../lib/youtube';
+import { YouTubePlayer } from './video/YouTubePlayer';
 import { REPORT_REASONS } from '../lib/reportReasons';
 import { markNotInterested } from '../lib/recommendations/client';
 import { recordRecEvent } from '../lib/recommendations/signals';
@@ -100,7 +102,13 @@ const PostCardImpl: React.FC<{
    * SUGGESTIONS, which is what lets the discovery cadence come down for this reader.
    */
   suggested?: boolean;
-}> = ({ post, session, className, onDeleted, priority = false, suggested = false }) => {
+  /**
+   * `watch`: the card under a video's own page (PostPage), which shows the player and the
+   * title itself. The card then brings what is around them — the author, the actions, the
+   * full description — and no thumbnail of the video already playing above it.
+   */
+  variant?: 'feed' | 'watch';
+}> = ({ post, session, className, onDeleted, priority = false, suggested = false, variant = 'feed' }) => {
   const navigate = useNavigate();
   const { t, language } = useLanguage();
   const { openBooking } = useBooking();
@@ -141,17 +149,17 @@ const PostCardImpl: React.FC<{
   const contentRef = useRef<HTMLDivElement>(null);
 
   const youtubeUrl = post.youtube_url || extractYouTubeUrl(post.content);
-  const embedUrl = getYouTubeEmbedUrl(youtubeUrl || '');
   // Thumbnail + play overlay instead of a live iframe, so the card shows no
   // YouTube chrome (logo, title bar, channel avatar, "Watch later"/"Share").
-  // The iframe only mounts inside the modal, on click — same pattern as the
-  // group content tab (ChatGroupPage).
-  const youtubeId = getYouTubeId(youtubeUrl || '');
+  // The player only mounts inside the modal, on click (components/video/YouTubePlayer).
+  // Only an id in YouTube's own alphabet makes this a video post (lib/youtube).
+  const youtubeId = youtubeIdOf(youtubeUrl);
   const [showVideoModal, setShowVideoModal] = useState(false);
+  const watch = variant === 'watch' && Boolean(youtubeId);
 
   // Cover + slides. Video posts resolve to zero slides, so the player is untouched.
   const slides = React.useMemo(() => resolvePostSlides(post), [post.id, post.slides, post.content, post.youtube_url, post.image, post.backgroundId]);
-  const hasSlides = !embedUrl && slides.length > 0;
+  const hasSlides = !youtubeId && slides.length > 0;
 
   // Panel 0 is the cover, panels 1..N are the slides.
   const [slideIndex, setSlideIndex] = useState(() => getSlidePosition(post.id));
@@ -194,6 +202,13 @@ const PostCardImpl: React.FC<{
   const processedContent = React.useMemo(
     () => (displayContent ? sanitizeHtmlWithPublicIds(displayContent) : ''),
     [displayContent]
+  );
+
+  // The description as rich text — the card's one place that hands HTML to the page, and
+  // only ever the sanitised `processedContent` above (scripts/security-gate.mjs). The plain
+  // post body and a video page's description both render through it.
+  const renderDescriptionHtml = (className: string) => (
+    <div className={className} dangerouslySetInnerHTML={{ __html: processedContent }} />
   );
 
   /**
@@ -267,13 +282,10 @@ const PostCardImpl: React.FC<{
         )}
         {hasText && !fillHeight && (
           <div className={cn("px-3", post.image ? "py-3" : "py-1", fillHeight && "flex-1 min-h-0 overflow-hidden")}>
-            <div
-              className={cn(
-                "text-base leading-relaxed text-foreground prose dark:prose-invert max-w-none",
-                clamped && "line-clamp-6"
-              )}
-              dangerouslySetInnerHTML={{ __html: processedContent }}
-            />
+            {renderDescriptionHtml(cn(
+              "text-base leading-relaxed text-foreground prose dark:prose-invert max-w-none",
+              clamped && "line-clamp-6"
+            ))}
           </div>
         )}
         {hasSlides && !fillHeight && <div className="h-8 shrink-0" aria-hidden />}
@@ -856,7 +868,11 @@ const PostCardImpl: React.FC<{
         document.body
       )}
 
-        <div className="mx-auto mb-0.5 flex w-fit max-w-full items-center justify-center gap-2 px-2">
+        <div className={cn(
+          "mx-auto mb-0.5 flex w-fit max-w-full items-center justify-center gap-2 px-2",
+          // On a video's page the author reads left, under the title, with the menu at the end.
+          watch && "mx-0 mb-0 w-full justify-between px-0.5",
+        )}>
           <div className="flex h-6 min-w-0 items-center gap-2 overflow-hidden">
             <div className="relative h-6 w-6 shrink-0 self-center">
               <div
@@ -926,6 +942,7 @@ const PostCardImpl: React.FC<{
           </p>
         )}
 
+      {!watch && (
       <div className="ui-card ui-card--flush aspect-[4/5] flex flex-col">
       {/* The card's own heading block: the moderation notice and the post's title share
           one 14px inset (the card owns its padding once) instead of each guessing its own
@@ -964,13 +981,13 @@ const PostCardImpl: React.FC<{
 
       {/* Media Content */}
       <div className="relative flex-1 min-h-0 overflow-hidden">
-        {embedUrl ? (
+        {youtubeId ? (
           <div
             onClick={() => setShowVideoModal(true)}
             className="w-full h-full bg-black overflow-hidden relative cursor-pointer group/video"
           >
             <img
-              src={`https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg`}
+              src={youtubeId ? youtubeThumbnail(youtubeId, 'hq') : undefined}
               alt={post.title || ''}
               className="w-full h-full object-cover opacity-80 group-hover/video:opacity-100 transition-opacity"
               referrerPolicy="no-referrer"
@@ -1077,9 +1094,13 @@ const PostCardImpl: React.FC<{
 
       </div>
       </div>
+      )}
 
       {/* Actions stay directly on the feed background, below the card. */}
-        <div className="mt-0.5 flex min-h-6 flex-wrap items-center justify-center gap-0.5 px-1 text-foreground sm:px-2">
+        <div className={cn(
+          "mt-0.5 flex min-h-6 flex-wrap items-center justify-center gap-0.5 px-1 text-foreground sm:px-2",
+          watch && "mt-3 justify-start px-0 sm:px-0",
+        )}>
           <button
             type="button"
             onClick={handleStamp}
@@ -1153,11 +1174,18 @@ const PostCardImpl: React.FC<{
           </div>
         </div>
 
-      {/* Video Modal — the iframe only exists here, on click, so the card
+      {/* On a video's page: the description in full, under the actions — YouTube's order. */}
+      {watch && processedContent && (
+        <div className="mt-3 rounded-2xl bg-surface-2 px-4 py-3" data-testid="video-description">
+          {renderDescriptionHtml("prose dark:prose-invert max-w-none text-[15px] leading-relaxed text-foreground")}
+        </div>
+      )}
+
+      {/* Video Modal — the player only exists here, on click, so the card
           itself never shows YouTube's own chrome. */}
       {createPortal(
         <AnimatePresence>
-          {showVideoModal && embedUrl && (
+          {showVideoModal && youtubeId && (
             <div
               className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md"
               onClick={() => setShowVideoModal(false)}
@@ -1177,14 +1205,9 @@ const PostCardImpl: React.FC<{
                 >
                   <X size={18} />
                 </button>
-                <div className="aspect-video w-full bg-black">
-                  <iframe
-                    src={`${embedUrl}?autoplay=1&rel=0`}
-                    className="w-full h-full border-0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  />
-                </div>
+                {youtubeId && (
+                  <YouTubePlayer videoId={youtubeId} title={post.title || t('video') || 'Vídeo'} autoplay className="rounded-none" />
+                )}
               </motion.div>
             </div>
           )}
@@ -1236,7 +1259,7 @@ const PostCardImpl: React.FC<{
                 <div className="divide-y divide-border pb-[env(safe-area-inset-bottom)]">
                   {isOwnPost ? (
                     <>
-                      {!embedUrl && (
+                      {!youtubeId && (
                         <button
                           type="button"
                           onClick={handleEditPost}
