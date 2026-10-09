@@ -362,6 +362,10 @@ export const queryKeys = {
     dailyAccompany: (viewerId: ViewerId, dayStart: string) =>
       [...viewerScoped(['recommendations', 'daily-accompany'], viewerId), dayStart] as const,
     profile: (viewerId: ViewerId) => viewerScoped(['recommendations', 'profile'], viewerId),
+    /** The discovery mix's one read (lib/discovery/client.ts). Keyed on the local day, since
+     *  "accompanied today" is part of the answer. */
+    discoveryProfile: (viewerId: ViewerId, dayStart: string) =>
+      [...viewerScoped(['recommendations', 'discovery-profile'], viewerId), dayStart] as const,
     preferences: (viewerId: ViewerId) =>
       viewerScoped(['recommendations', 'preferences'], viewerId),
     /** One surface's ranked candidates. `limit` is in the key: a 5-item rail and a

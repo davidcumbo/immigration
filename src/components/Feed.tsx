@@ -20,11 +20,11 @@ import { AdFeedCard } from './AdFeedCard';
 import { PeopleSuggestions } from './PeopleSuggestions';
 import { CommunitySuggestions } from './CommunitySuggestions';
 import { useCommunitySuggestions } from '../hooks/useCommunitySuggestions';
-import { useCommunitySuggestionFrequency } from '../hooks/useCommunitySuggestionFrequency';
-import { COMMUNITIES_PER_RAIL, communitySuggestionSlot } from '../lib/communitySuggestions';
+import { COMMUNITIES_PER_RAIL } from '../lib/communitySuggestions';
 import { usePeopleSuggestions } from '../hooks/usePeopleSuggestions';
-import { usePeopleSuggestionFrequency } from '../hooks/usePeopleSuggestionFrequency';
-import { PEOPLE_PER_RAIL, peopleSuggestionSlot } from '../lib/peopleSuggestions';
+import { PEOPLE_PER_RAIL } from '../lib/peopleSuggestions';
+import { useDiscoveryMix } from '../hooks/useDiscoveryMix';
+import { composeDiscoveryMix } from '../lib/discovery/compose';
 import { adForFeedSlot, useFeedAds } from '../lib/feedAds';
 import { FEED_FRESHNESS } from '../lib/feedQuery';
 import { INFINITE_QUERY_MAX_PAGES } from '../lib/queryPolicy';
@@ -239,56 +239,52 @@ export function Feed() {
   // edge-cached copy every visitor shares; matching it to this reader happens on the device.
   const feedAds = useFeedAds({ enabled: !isAnonymous, items: feedItems });
 
-  // Where the Shorts strip lands among the posts. Drawn once per mount: re-rolling it on every
-  // render would move the strip while someone is scrolling past it. Never slot 0.
-  const viralShortsSlotRef = useRef(2 + Math.floor(Math.random() * 4));
-
-  // The things interleaved into the post list: suggestion rails, one Shorts strip and a
-  // sponsored card after every 6th real item (see adForFeedSlot). All computed over the whole
-  // list rather than per page, so the running counts stay correct as pages load — and since
-  // nothing above the last page ever moves (lib/homeFeed.ts), neither do they.
-  const peopleVisit = usePeopleSuggestionFrequency(
-    session?.user.id, profile?.accompanying_count, !isAnonymous && feedMode === 'text',
-  );
+  /**
+   * THE DISCOVERY MIX (lib/discovery/, owner's rule 2026-10-09).
+   *
+   * What the reader did not ask for — suggested posts, story rows from people they do not
+   * follow, the Shorts strip, the people and community rails — is not placed by arithmetic any
+   * more. One budget decides how much of this feed may be discovery right now and how far
+   * apart it falls, from this reader's network, from what the loaded pages actually hold, from
+   * how long this session has run, and from how they have been treating suggestions. Both
+   * planners commit a decision per position and never revisit it, so a budget that grows while
+   * someone is scrolling only shows up below them (lib/homeFeed.ts).
+   */
+  const mixEnabled = !isAnonymous && feedMode === 'text';
+  const mix = useDiscoveryMix({ viewerId: session?.user.id, enabled: mixEnabled, items: feedItems });
+  const railsReady = mixEnabled && mix.ready;
   const suggestedPeople = usePeopleSuggestions(
-    !isAnonymous && feedMode === 'text' && peopleVisit.enabled && feedItems.length >= 3,
-  );
-  const communityVisit = useCommunitySuggestionFrequency(
-    session?.user.id, !isAnonymous && feedMode === 'text',
+    railsReady && mix.cooldownReady('people') && feedItems.length >= 3,
   );
   const suggestedCommunities = useCommunitySuggestions(
-    !isAnonymous && feedMode === 'text' && communityVisit.enabled && feedItems.length >= 8,
+    railsReady && mix.cooldownReady('communities') && feedItems.length >= 8,
   );
-  const visibleItems = useMemo(() => {
-    let postCount = 0;
-    const withInserts: any[] = [];
-    feedItems.forEach((item: any, index: number) => {
-      withInserts.push(item);
-      if (item.type === 'post') {
-        postCount += 1;
-        const slot = peopleSuggestionSlot(postCount, profile?.accompanying_count, peopleVisit.addedToday);
-        if (peopleVisit.enabled && slot !== null) {
-          withInserts.push({ id: 'people-slot-' + slot, type: 'people_suggestions', slot });
-        }
-        const communitySlot = communitySuggestionSlot(postCount, suggestedCommunities.joinedCount, communityVisit.joinedToday);
-        if (communityVisit.enabled && communitySlot !== null) {
-          withInserts.push({ id: 'community-slot-' + communitySlot, type: 'community_suggestions', slot: communitySlot });
-        }
-      }
-      const realCount = index + 1;
-      if (realCount === viralShortsSlotRef.current) {
-        withInserts.push({ id: 'viral-shorts-row', type: 'viral_shorts' });
-      }
-      const ad = adForFeedSlot(feedAds, realCount);
-      if (ad) withInserts.push({ id: `ad-slot-${index}`, type: 'ad', ad });
-    });
-    // A feed shorter than the drawn slot would drop the strip entirely — append it rather
-    // than lose it, so a thin feed still shows one.
-    if (feedItems.length > 0 && feedItems.length < viralShortsSlotRef.current) {
-      withInserts.push({ id: 'viral-shorts-row', type: 'viral_shorts' });
-    }
-    return withInserts;
-  }, [feedItems, feedAds, peopleVisit.enabled, peopleVisit.addedToday, profile?.accompanying_count, communityVisit.enabled, communityVisit.joinedToday, suggestedCommunities.joinedCount]);
+  /**
+   * Classifying followed from suggested needs the read to have resolved. Until it has — and if
+   * it never does — the feed is composed exactly as it arrives: everything would otherwise
+   * read as "from a stranger", which would pull every story row out of the stream and hold it
+   * for a slot that may never come.
+   */
+  const classifies = mixEnabled && mix.profile.resolved;
+  const visibleItems = useMemo(
+    () => composeDiscoveryMix(feedItems, {
+      budget: mix.budget,
+      planner: mix.planner,
+      mixer: mix.mixer,
+      isFollowed: mix.isFollowed,
+      classifies,
+      availablePeople: suggestedPeople.people.length,
+      availableCommunities: suggestedCommunities.communities.length,
+      peoplePerRail: PEOPLE_PER_RAIL,
+      communitiesPerRail: COMMUNITIES_PER_RAIL,
+      adFor: (realCount: number) => adForFeedSlot(feedAds, realCount),
+    }),
+    // `mix.planner` and `mix.mixer` are stable for the lifetime of this feed, and the budget
+    // and the followed test are memoised — so this recomputes when the feed, the ads or the
+    // cadence actually change, not on every render.
+    [feedItems, feedAds, classifies, mix.budget, mix.isFollowed, mix.planner, mix.mixer,
+      suggestedPeople.people, suggestedCommunities.communities],
+  );
 
   // --- YouTube videos (the "Vídeos" tab) ------------------------------------------------
   // The community's posts that carry a YouTube link, newest first. Its own query because it
@@ -409,8 +405,9 @@ export function Feed() {
       >
       <div className={HOME_FEED_LAYOUT.grid}>
 
-        {/* Left Column: Feed — starts below the stories band, nothing overlapping its cards.
-            Fills the full grid column so the feed sits flush against the sidebar. */}
+        {/* Left Column: Feed — pulled 48 px up over the stories band so the mode bar sits on
+            the line between the band and the posts. Fills the full grid column so the feed sits
+            flush against the sidebar. */}
         <div className={HOME_FEED_LAYOUT.column}>
           <div className={HOME_FEED_LAYOUT.columnInner}>
             {/* Mode bar. The same box as a post card's header row: same surface, border and
@@ -625,7 +622,17 @@ export function Feed() {
                       );
                     }
                     return (
-                      <PostCard key={item.id} post={item} session={session} className="mb-0" priority={index === 0} />
+                      <PostCard
+                        key={item.id}
+                        post={item}
+                        session={session}
+                        className="mb-0"
+                        priority={index === 0}
+                        // Said out loud, the way the model requires: a post from someone this
+                        // reader does not follow is a suggestion, and the card's menu already
+                        // carries the "não me interessa" that teaches the budget otherwise.
+                        suggested={classifies && !mix.isFollowed(item)}
+                      />
                     );
                   }
                   if (item.type === 'community_suggestions') {
@@ -736,7 +743,7 @@ export function Feed() {
 
         {/* Right Column: News, Jobs, Accommodations, Blog Articles & Specialists.
             The negative margin lifts it over the full-bleed stories gallery above. It is
-            exactly the gallery's own height (StoriesStripFrame: sm:h-[208px], and this column
+            exactly the gallery's own height (StoriesStripFrame: sm:h-[256px], and this column
             only renders at lg), which lands
             the first card at the wrapper's own py-4 — so `top-4` below matches its resting
             position and the column does not jump when it starts sticking. Keep the three in

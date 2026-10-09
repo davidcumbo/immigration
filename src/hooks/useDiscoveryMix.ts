@@ -1,0 +1,179 @@
+/**
+ * The discovery mix, wired to React.
+ *
+ * A thin shell around lib/discovery/: one cached read for the durable half of the budget, the
+ * in-memory session counters for the half that is seconds old, and the two planners that
+ * decide where discovery lands. Every rule lives in those pure modules; this file only feeds
+ * them and keeps their state across renders.
+ *
+ * It is the single source of cadence on this platform. The Home Feed asks it where blocks go
+ * and which post takes the next slot; the people and community rails ask it whether they may
+ * be shown again yet (hooks/usePeopleSuggestionFrequency.ts and its community twin, which the
+ * Shorts player also uses). Nothing else decides frequency.
+ *
+ * The planners are REFS on purpose. They remember what they already decided, which is what
+ * keeps the feed still (lib/homeFeed.ts): a budget that grows while someone is scrolling must
+ * only affect the screenfuls below them. They are rebuilt when the feed is genuinely a new
+ * feed — a different first item, i.e. a refresh — and not when a page is appended.
+ */
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { queryKeys } from '../lib/queryKeys';
+import { sensitiveQueryOptions } from '../lib/queryOptions';
+import { QUERY_TIMING } from '../lib/queryPolicy';
+import { fetchRecConfig } from '../lib/recommendations/client';
+import { suggestionDay } from '../lib/suggestionDay';
+import { readPeopleSuggestionsSeen } from '../lib/peopleSuggestions';
+import { readCommunitySuggestionsSeen } from '../lib/communitySuggestions';
+import { fetchDiscoveryProfile } from '../lib/discovery/client';
+import { discoveryBudget, measureInventory, neutralDiscoveryBudget } from '../lib/discovery/budget';
+import { createBlockPlanner, type BlockPlanner } from '../lib/discovery/blocks';
+import { createPostMixer, type PostMixer } from '../lib/discovery/postMix';
+import { createFollowedTest, isOwnedFeedItem, type FeedItemLike } from '../lib/discovery/followed';
+import {
+  observeDiscoveryDepth,
+  readDiscoverySession,
+  subscribeDiscoverySession,
+} from '../lib/discovery/sessionState';
+import {
+  UNKNOWN_DISCOVERY_PROFILE,
+  type DiscoveryBudget,
+  type DiscoveryInventory,
+  type DiscoveryProfile,
+} from '../lib/discovery/types';
+
+/** The rails that remember when they were last shown, so a revisit does not repeat them. */
+export type RailSurface = 'people' | 'communities';
+
+export interface DiscoveryMix {
+  budget: DiscoveryBudget;
+  profile: DiscoveryProfile;
+  inventory: DiscoveryInventory;
+  /** The read resolved: rails wait for it rather than guess a cadence. */
+  ready: boolean;
+  /** The item comes from an account this reader follows (or is their own). */
+  isFollowed: (item: FeedItemLike) => boolean;
+  /** Enough time has passed since this rail was last seen, under the current budget. */
+  cooldownReady: (surface: RailSurface) => boolean;
+  planner: BlockPlanner;
+  mixer: PostMixer<any>;
+}
+
+export function useDiscoveryMix(options: {
+  viewerId: string | undefined;
+  enabled: boolean;
+  items?: readonly FeedItemLike[];
+}): DiscoveryMix {
+  const { viewerId, enabled, items = [] } = options;
+
+  // The cooldown has to be able to elapse while the page is open, and a tab that comes back
+  // from the background has to re-check it: the same minute timer the per-surface policies
+  // used before this engine existed.
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!enabled) return;
+    const refresh = () => setNow(Date.now());
+    refresh();
+    const timer = window.setInterval(refresh, 60_000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [enabled]);
+  const day = suggestionDay(now);
+
+  // The resolved per-viewer config, shared with useHomeFeed through the same query key: read
+  // here for one field, whether this reader's behaviour may be used at all.
+  const { data: recConfig } = useQuery({
+    ...sensitiveQueryOptions(),
+    staleTime: QUERY_TIMING.standardStaleTime,
+    queryKey: queryKeys.recommendations.config(viewerId),
+    queryFn: fetchRecConfig,
+    enabled: enabled && Boolean(viewerId),
+  });
+
+  const profileQuery = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.recommendations.discoveryProfile(viewerId, day.start),
+    queryFn: () => fetchDiscoveryProfile(viewerId!),
+    enabled: enabled && Boolean(viewerId),
+    refetchInterval: 5 * 60_000,
+  });
+  const profile = profileQuery.data ?? UNKNOWN_DISCOVERY_PROFILE;
+
+  // This visit's counters, as an external store: a dismissal must reach the budget on the
+  // next render, not on the next visit.
+  const [session, setSession] = useState(readDiscoverySession);
+  useEffect(() => subscribeDiscoverySession(() => setSession(readDiscoverySession())), []);
+  useEffect(() => {
+    if (enabled) observeDiscoveryDepth(items.length);
+  }, [enabled, items.length]);
+
+  const isFollowed = useMemo(() => createFollowedTest(profile, viewerId), [profile, viewerId]);
+
+  const inventory = useMemo(
+    () => measureInventory(items, isFollowed, isOwnedFeedItem),
+    [items, isFollowed],
+  );
+
+  const personalized = enabled && Boolean(viewerId) && recConfig?.enabled !== false && profile.resolved;
+  const budget = useMemo(
+    () => (personalized
+      ? discoveryBudget({ profile, inventory, session, personalized: true })
+      : neutralDiscoveryBudget()),
+    [personalized, profile, inventory, session],
+  );
+
+  /**
+   * The exposure from BEFORE this visit. Captured once per viewer per day: a rail that becomes
+   * visible marks itself seen, and reading that mark live would make it — and every rail below
+   * it — disappear from the feed the reader is still scrolling through.
+   */
+  const priorExposure = useMemo(() => ({
+    people: readPeopleSuggestionsSeen(viewerId),
+    communities: readCommunitySuggestionsSeen(viewerId),
+  }), [viewerId, day.start]);
+
+  const cooldownReady = (surface: RailSurface) => {
+    if (!viewerId) return false;
+    const lastSeen = priorExposure[surface];
+    const dayStart = Date.parse(day.start);
+    return !lastSeen || lastSeen < dayStart || now - lastSeen >= budget.cooldownMinutes * 60_000;
+  };
+
+  // A new feed (a refresh, a different first post) starts from a clean sheet; an appended page
+  // never does.
+  const generationKey = `${viewerId ?? ''}:${items[0]?.id ?? ''}`;
+  const plannersRef = useRef<{ key: string; planner: BlockPlanner; mixer: PostMixer<any> } | null>(null);
+  if (!plannersRef.current || plannersRef.current.key !== generationKey) {
+    // The seed only rotates which kind takes the first free slot (lib/discovery/blocks.ts).
+    plannersRef.current = {
+      key: generationKey,
+      planner: createBlockPlanner(budget, hashSeed(generationKey)),
+      mixer: createPostMixer<any>(),
+    };
+  }
+  plannersRef.current.planner.setBudget(budget);
+
+  return {
+    budget,
+    profile,
+    inventory,
+    ready: profileQuery.isFetched,
+    isFollowed,
+    cooldownReady,
+    planner: plannersRef.current.planner,
+    mixer: plannersRef.current.mixer,
+  };
+}
+
+/** A stable small integer from a string. Not a hash anybody depends on — a rotation offset. */
+function hashSeed(value: string): number {
+  let hash = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    hash = (hash * 31 + value.charCodeAt(index)) | 0;
+  }
+  return Math.abs(hash);
+}
