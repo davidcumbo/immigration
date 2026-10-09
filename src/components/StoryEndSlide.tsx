@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
-import { Plus, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { cn } from '../lib/utils';
 import './storyEnd.css';
@@ -18,9 +18,6 @@ interface StoryEndSlideProps {
   companions: StoryEndPerson[];
   /** True while this slide is the one on screen: the reactions float and the messages turn only then. */
   active: boolean;
-  /** The file types the story composer takes. */
-  accept: string;
-  onPick: (file: File) => void;
   onClose: () => void;
   /** A swipe on from this page goes on to the next story (the first again). */
   onNext: () => void;
@@ -82,10 +79,10 @@ const FLOATERS: Floater[] = [
  * the way to post one — laid out like the owner's reference (a Facebook profile-photo story,
  * 2026-10-09), in the platform's colours: the accent blue with black lettering, never red.
  *
- * Both the round + and the bar open the device's own picker (a web page can never list the
- * photo library); the chosen file goes straight into the story composer.
+ * The way to post one is the viewer's own bottom bar, where a story's comment field sits
+ * (StoryLightbox) — the owner, 2026-10-09.
  */
-export function StoryEndSlide({ me, companions, active, accept, onPick, onClose, onNext, t }: StoryEndSlideProps) {
+export function StoryEndSlide({ me, companions, active, onClose, onNext, t }: StoryEndSlideProps) {
   const reduceMotion = !!useReducedMotion();
   const [nudge, setNudge] = useState(0);
   // The list ends here, so the scroller cannot carry a swipe further: read it ourselves — up
@@ -112,11 +109,6 @@ export function StoryEndSlide({ me, companions, active, accept, onPick, onClose,
     return () => window.clearInterval(id);
   }, [active, reduceMotion]);
 
-  const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (file) onPick(file);
-  };
 
   return (
     <div className={cn('story-end', active && 'is-active')} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
@@ -182,16 +174,6 @@ export function StoryEndSlide({ me, companions, active, accept, onPick, onClose,
         </div>
       </div>
 
-      <div className="story-end-bar">
-        <label className="story-end-plus" aria-label={t('selectPhotoOrVideo')}>
-          <Plus aria-hidden="true" />
-          <input type="file" accept={accept} className="story-end-file" onChange={pick} />
-        </label>
-        <label className="story-end-pill">
-          <span>{t('storyEndPlaceholder')}</span>
-          <input type="file" accept={accept} className="story-end-file" onChange={pick} />
-        </label>
-      </div>
     </div>
   );
 }

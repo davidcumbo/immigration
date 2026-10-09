@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, ChevronUp, Eye, Heart, Loader2, MessageCircle, MoreHorizontal, Send, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronUp, Eye, Heart, Loader2, MessageCircle, MoreHorizontal, Plus, Send, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { STORY_VIDEO_FORMAT } from '../lib/storyVideoUpload';
 import { supabase } from '../lib/supabase';
 import { messageApi, describeSocialError } from '../lib/socialApi';
@@ -1266,11 +1266,6 @@ export function StoryLightbox({
                     me={endMe}
                     companions={endCompanions}
                     active={atEnd}
-                    accept={STORY_VIDEO_FORMAT.acceptAttributeWithImages}
-                    onPick={(picked) => {
-                      setComposerFile(picked);
-                      setComposerOpen(true);
-                    }}
                     onClose={onClose}
                     onNext={() => go(1)}
                     t={t}
@@ -1324,7 +1319,45 @@ export function StoryLightbox({
                   else's — and a changed card height is exactly what leaves `scrollTop`
                   pointing between two slides (see the ResizeObserver above). */}
               <div className="flex h-16 items-center">
-              {atEnd || adSlide ? null : isOwner ? (
+              {atEnd ? (
+                // The end page's "share a story": here, where a story's comment field sits, and
+                // drawn like it (the owner, 2026-10-09). Both open the device's own picker.
+                <div className="flex w-full items-center gap-3">
+                  <label
+                    aria-label={t('selectPhotoOrVideo')}
+                    className="relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/40 text-white"
+                  >
+                    <Plus size={20} />
+                    <input
+                      type="file"
+                      accept={STORY_VIDEO_FORMAT.acceptAttributeWithImages}
+                      className="sr-only"
+                      onChange={(e) => {
+                        const picked = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!picked) return;
+                        setComposerFile(picked);
+                        setComposerOpen(true);
+                      }}
+                    />
+                  </label>
+                  <label className="relative min-w-0 flex-1 cursor-pointer truncate rounded-full border border-white/40 bg-transparent px-4 py-2.5 text-left text-sm font-semibold text-white/60">
+                    {t('storyEndPlaceholder')}
+                    <input
+                      type="file"
+                      accept={STORY_VIDEO_FORMAT.acceptAttributeWithImages}
+                      className="sr-only"
+                      onChange={(e) => {
+                        const picked = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!picked) return;
+                        setComposerFile(picked);
+                        setComposerOpen(true);
+                      }}
+                    />
+                  </label>
+                </div>
+              ) : adSlide ? null : isOwner ? (
                 <button
                   onClick={() => setViewersOpen(true)}
                   onPointerDown={onViewersPointerDown}
