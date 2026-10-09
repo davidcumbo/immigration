@@ -88,6 +88,11 @@
 /market-categories/*
   Cache-Control: public, max-age=31536000, immutable
 
+# The stories viewer's 3D emojis (public/story-end-emoji/v<n>/*.webp, Microsoft Fluent Emoji, MIT):
+# a fixed library — a changed picture gets a new version folder, never a rewrite under the same name.
+/story-end-emoji/*
+  Cache-Control: public, max-age=31536000, immutable
+
 # Vite fingerprints every production bundle under /assets/. A changed file always gets a
 # new URL, so revalidating an existing URL wastes a request and can never discover an update.
 /assets/*
