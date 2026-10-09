@@ -32,6 +32,7 @@ MIGRATIONS=(
   20261007160000_market_listing_details_and_cart.sql
   20261009100000_rec_discovery_profile.sql
   20261009210000_geo_reference.sql
+  20261009240000_group_moderation_deletes.sql
 )
 
 "${PSQL[@]}" "$ADMIN_URL" -c "drop database if exists ${DB_NAME}" -c "create database ${DB_NAME}"
@@ -64,6 +65,7 @@ extract 20260724000003_security_hardening.sql '^CREATE OR REPLACE FUNCTION publi
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/platform_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/discovery_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/geo_local_shim.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/group_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$WORK/rate_limit.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$WORK/real_functions.sql" >/dev/null
 for migration in "${MIGRATIONS[@]}"; do
@@ -87,3 +89,6 @@ run_suite discovery_profile.sql "ALL DISCOVERY PROFILE TESTS PASSED"
 # The city backfill (20261009220000) runs INSIDE this suite, after it loads a city index: on its own
 # it refuses an empty index, which is exactly what a fresh test database has.
 run_suite geo_reference.sql "ALL GEO REFERENCE TESTS PASSED"
+# The group moderation policies must be safe to apply twice.
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261009240000_group_moderation_deletes.sql" >/dev/null
+run_suite group_moderation.sql "ALL GROUP MODERATION TESTS PASSED"

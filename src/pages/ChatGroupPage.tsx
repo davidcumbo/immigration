@@ -9,44 +9,31 @@ import { safeExternalHref } from '../lib/safeUrl';
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { ShareMenu } from '../components/ShareMenu';
-import { 
+import {
   Share2,
-  ChevronRight,
   Plus,
   Hash,
-  ArrowLeft, 
-  MoreVertical, 
-  Paperclip, 
-  Smile, 
-  Mic, 
-  Send, 
-  Image as ImageIcon, 
+  ArrowLeft,
+  MoreHorizontal,
+  MoreVertical,
+  Paperclip,
+  Mic,
+  Send,
   User as UserIcon,
   Trash2,
   Reply,
   Copy,
   X,
-  Languages,
-  Pin,
   Shield,
   Check,
-  CheckCheck,
   Search,
   Loader2,
-  Phone,
   Video,
   Users,
-  BookOpen,
   CheckCircle,
   Ghost,
-  Glasses,
   Pause,
   Play,
-  Heart,
-  Bookmark,
-  Briefcase,
-  ArrowUp,
-  ArrowDown,
   MessageSquare,
   Cake,
   Maximize2,
@@ -54,20 +41,19 @@ import {
   Square,
   UserMinus,
   UserX,
-  Bell,
-  BellOff,
   AlertTriangle,
   Calendar,
-  Clock,
   Info,
-  ImageOff
+  ImageOff,
+  Lock,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { cn } from '../lib/utils';
+import { cn, formatRelativeTime } from '../lib/utils';
 import { youtubeIdOf } from '../lib/youtube';
 import { toPlainText } from '../lib/savedItems';
 import { YouTubePlayer } from '../components/video/YouTubePlayer';
 import { VIDEO_GRID, VideoCard, VideoCardSkeleton } from '../components/video/VideoCard';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { groupMessageApi } from '../lib/socialApi';
@@ -93,7 +79,6 @@ interface Message {
   senderId: string;
   senderName: string;
   text: string;
-  translatedText?: string;
   /** Display-formatted time ("14:32"). Not orderable — see created_at. */
   timestamp: string;
   /** Raw ISO timestamp, kept for cursor pagination. */
@@ -103,10 +88,19 @@ interface Message {
   isMe: boolean;
   isAnonymous?: boolean;
   replyTo?: string;
-  reactions?: { emoji: string; count: number; users: string[] }[];
-  status: 'sent' | 'delivered' | 'read';
   topic_id?: string | null;
 }
+
+/**
+ * An action that waits for the reader's "yes" (components/ui/ConfirmDialog) — one at a time,
+ * so the page holds one dialog, not one per action.
+ */
+type PendingConfirm =
+  | { kind: 'leave' }
+  | { kind: 'deleteTopic'; topic: { id: string; name: string } }
+  | { kind: 'deleteMessage'; message: Message }
+  | { kind: 'reportMessage'; message: Message }
+  | { kind: 'removeMember'; userId: string; name: string };
 
 /**
  * A group photo outlives its own file: the `group-images/` R2 lifecycle rule expires it
@@ -149,7 +143,7 @@ function ChatImage({ src, onOpen }: { src: string; onOpen: () => void }) {
  */
 const GROUP_MESSAGE_PAGE_SIZE = 30;
 
-/** The newest videos the group panel shows (its badge counts all of them). */
+/** The newest videos the group's Conteúdo tab shows. */
 const GROUP_VIDEOS_LIMIT = 24;
 
 /** Members listed per page in the "manage members" modal; "Ver mais" asks for the next. */
@@ -177,8 +171,6 @@ const TOPIC_COLORS = [
   '#1d9bf0', '#1a8cd8', '#1681c4', '#1274b0', '#0e679c',
   '#4b5563', '#5f6874', '#737b86', '#818384', '#9a9ca3'
 ];
-
-const emojis = ['😀', '😂', '😍', '🤔', '👍', '🔥', '❤️', '✨', '🌍', '✈️', '🏠', '💼'];
 
 /**
  * Voice notes. The recorder is asked for a container the device can actually produce (iOS
@@ -211,7 +203,7 @@ export function ChatGroupPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { addToast } = useToast();
   // Who is looking comes from the session the app already holds. This page used to ask the
   // Auth server (`auth.getUser()`, a network round trip) and re-read the profile row every
@@ -237,7 +229,6 @@ export function ChatGroupPage() {
   useScrollLock(isFullChat, 'ChatGroupFullChat');
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [isAnonymous, setIsAnonymous] = useState(false);
-  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
@@ -247,22 +238,24 @@ export function ChatGroupPage() {
   /** Seconds recorded so far, outside React state so the cap can stop the recorder without a stale closure. */
   const recordingSecondsRef = useRef(0);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const [isGlobalTranslationActive, setIsGlobalTranslationActive] = useState(false);
-  const [showPinnedModal, setShowPinnedModal] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
-  const [showSOSModal, setShowSOSModal] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(() => authUser?.id ?? null);
-  const [savedMessageIds, setSavedMessageIds] = useState<Set<string>>(new Set());
   const [isMember, setIsMember] = useState<boolean | null>(null);
   const [isJoining, setIsJoining] = useState(false);
-  const [showMenu, setShowMenu] = useState(false);
+  // The group's own menu (rules, members, leave), opened from the header.
+  const [showGroupMenu, setShowGroupMenu] = useState(false);
+  const [shareTarget, setShareTarget] = useState<{ url: string; title: string } | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [showTopicModal, setShowTopicModal] = useState(false);
   const [groupColor, setGroupColor] = useState('#1d9bf0');
   const [groupBannerUrl, setGroupBannerUrl] = useState('');
   const [groupDescription, setGroupDescription] = useState('');
-  const [groupCategory, setGroupCategory] = useState('');
+  // Real figures from the group's own row: members_count is kept by a trigger on
+  // group_members (community_members_count_trigger); created_at is when the group began.
+  const [groupMembersCount, setGroupMembersCount] = useState<number | null>(null);
+  const [groupCreatedAt, setGroupCreatedAt] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'content' | 'topics'>('topics');
   const [ads, setAds] = useState<any[]>([]);
   const [currentAdIndex, setCurrentAdIndex] = useState(0);
@@ -279,8 +272,6 @@ export function ChatGroupPage() {
   // Consumed by the auto-scroll effect so prepending older history does not
   // yank the reader back down to the newest message.
   const suppressGroupAutoScrollRef = useRef(false);
-
-  const [showShareMenuTopic, setShowShareMenuTopic] = useState<{ url: string, title: string } | null>(null);
 
   useEffect(() => {
     if (currentUserId && id) {
@@ -302,6 +293,8 @@ export function ChatGroupPage() {
       setIsMember(!!data);
     } catch (err) {
       console.error('Error checking membership:', err);
+      // Unknown is not "member": the page offers the way in rather than waiting forever.
+      setIsMember(false);
     }
   };
 
@@ -326,6 +319,7 @@ export function ChatGroupPage() {
       }
       
       setIsMember(true);
+      setGroupMembersCount((count) => (count === null ? count : count + 1));
       recordRecEvent({ type: 'community_join', kind: 'community', id }, 'communities');
       void queryClient.invalidateQueries({ queryKey: queryKeys.recommendations.all });
       void queryClient.invalidateQueries({ queryKey: ['my-groups', currentUserId] });
@@ -338,92 +332,30 @@ export function ChatGroupPage() {
   };
 
   const handleLeaveGroup = async () => {
-    let userId = currentUserId;
-    if (!userId) {
-      const { data: { user } } = await supabase.auth.getUser();
-      userId = user?.id || null;
-    }
-
-    if (!userId || !id) {
+    if (!currentUserId || !id) {
       addToast(t('toastErrNoUserOrGroup'), 'error');
       return;
     }
-
-    if (!confirm(t('confirmLeaveThisGroup'))) return;
-
     try {
       const { error } = await supabase
         .from('group_members')
         .delete()
         .eq('group_id', id)
-        .eq('user_id', userId);
-      
+        .eq('user_id', currentUserId);
+
       if (error) throw error;
       setIsMember(false);
+      setGroupMembersCount((count) => (count === null ? count : Math.max(0, count - 1)));
+      // Back to the topic list: a topic's conversation is for members only.
+      setCurrentTopicId(null);
+      setIsFullChat(false);
       recordRecEvent({ type: 'community_leave', kind: 'community', id }, 'communities');
       void queryClient.invalidateQueries({ queryKey: queryKeys.recommendations.all });
-      void queryClient.invalidateQueries({ queryKey: ['my-groups', userId] });
-      setShowMenu(false);
+      void queryClient.invalidateQueries({ queryKey: ['my-groups', currentUserId] });
       addToast(t('toastLeftGroup'), 'success');
     } catch (err) {
       console.error('Error leaving group:', err);
       addToast(t('toastErrLeaveGroup'), 'error');
-    }
-  };
-
-  useEffect(() => {
-    if (currentUserId) {
-      fetchSavedMessages();
-    }
-  }, [currentUserId]);
-
-  const fetchSavedMessages = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('saved_items')
-        .select('message_id')
-        .eq('user_id', currentUserId)
-        .eq('item_type', 'message');
-      
-      if (error) throw error;
-      setSavedMessageIds(new Set(data?.map(s => s.message_id) || []));
-    } catch (err) {
-      console.error('Error fetching saved messages:', err);
-    }
-  };
-
-  const handleToggleSaveMessage = async (msgId: string) => {
-    if (!currentUserId) return;
-
-    try {
-      if (savedMessageIds.has(msgId)) {
-        const { error } = await supabase
-          .from('saved_items')
-          .delete()
-          .eq('user_id', currentUserId)
-          .eq('message_id', msgId)
-          .eq('item_type', 'message');
-        
-        if (error) throw error;
-        setSavedMessageIds(prev => {
-          const next = new Set(prev);
-          next.delete(msgId);
-          return next;
-        });
-      } else {
-        const { error } = await supabase
-          .from('saved_items')
-          .insert({
-            user_id: currentUserId,
-            message_id: msgId,
-            item_type: 'message'
-          });
-        
-        if (error) throw error;
-        setSavedMessageIds(prev => new Set(prev).add(msgId));
-      }
-    } catch (err) {
-      console.error('Error toggling save message:', err);
     }
   };
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
@@ -447,7 +379,6 @@ export function ChatGroupPage() {
   const [modalImage, setModalImage] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [topics, setTopics] = useState<Topic[]>([]);
-  const [topicFilter, setTopicFilter] = useState<'popular' | 'new'>('popular');
   const [topicMessageCounts, setTopicMessageCounts] = useState<Record<string, number>>({});
   const [currentTopicId, setCurrentTopicId] = useState<string | null>(null);
   const [currentTopicColor, setCurrentTopicColor] = useState('#1d9bf0');
@@ -455,17 +386,10 @@ export function ChatGroupPage() {
   const [newTopicName, setNewTopicName] = useState('');
   const [selectedColor, setSelectedColor] = useState('#1d9bf0');
   const [isCreatingTopic, setIsCreatingTopic] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(() => authUser?.email === 'edximmigration7@gmail.com');
+  // The platform's admin, as every other screen reads it (profiles.role); the database decides
+  // with is_admin() whatever the screen offers.
+  const isAdmin = authProfile?.role === 'admin';
   const [showChatHeaderMenu, setShowChatHeaderMenu] = useState(false);
-  const [showDeleteChatModal, setShowDeleteChatModal] = useState(false);
-  const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
-  const [isDeletingChat, setIsDeletingChat] = useState(false);
-
-  // Topic Deletion states
-  const [topicToDelete, setTopicToDelete] = useState<Topic | null>(null);
-  const [showDeleteTopicModal, setShowDeleteTopicModal] = useState(false);
-  const [deleteTopicConfirmInput, setDeleteTopicConfirmInput] = useState('');
-  const [isDeletingTopic, setIsDeletingTopic] = useState(false);
 
   const [showMembersModal, setShowMembersModal] = useState(false);
   const [groupMembersList, setGroupMembersList] = useState<any[]>([]);
@@ -473,12 +397,12 @@ export function ChatGroupPage() {
   const [loadingMoreMembers, setLoadingMoreMembers] = useState(false);
   const [hasMoreMembers, setHasMoreMembers] = useState(false);
   const [groupCreatorId, setGroupCreatorId] = useState<string | null>(null);
-  const [isMuted, setIsMuted] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [groupName, setGroupName] = useState<string>((location.state as { name?: string })?.name || "Comunidade");
+  const [groupName, setGroupName] = useState<string>((location.state as { name?: string })?.name || t('community') || 'Comunidade');
   const [groupFlag, setGroupFlag] = useState<string>('');
+  const [flagFailed, setFlagFailed] = useState(false);
   const [groupCountryCode, setGroupCountryCode] = useState<string>('');
   const [activeMessageMenuId, setActiveMessageMenuId] = useState<string | null>(null);
 
@@ -541,7 +465,7 @@ export function ChatGroupPage() {
       if (data) {
         const destination = matchDestinationCountry(data.name || '');
         const nationalityLabel = getNationalityLabel(data.country_code);
-        const displayName = nationalityLabel || data.name || "Comunidade";
+        const displayName = nationalityLabel || data.name || t('community') || 'Comunidade';
         setGroupName(displayName);
         // Every community_groups row carries its own flag (country flag for
         // nation-based groups, a themed emoji like 🤝/🌍/💻 for the rest) —
@@ -552,7 +476,8 @@ export function ChatGroupPage() {
         setGroupColor(data.color || '#1d9bf0');
         setGroupBannerUrl(data.banner_url || '');
         setGroupDescription(data.description || '');
-        setGroupCategory(data.category || '');
+        setGroupMembersCount(typeof data.members_count === 'number' ? data.members_count : null);
+        setGroupCreatedAt(data.created_at || null);
         setGroupCreatorId(data.created_by || null);
       }
     } catch (err) {
@@ -599,51 +524,32 @@ export function ChatGroupPage() {
     }
   };
 
+  /**
+   * Removes another member. Only the platform admin may (policy group_members_delete_by_admin);
+   * `.select()` returns the rows the database actually deleted, so a refusal is said as one
+   * instead of being reported as a success.
+   */
   const handleRemoveMember = async (memberUserId: string, memberName: string) => {
     if (!id) return;
-    if (!confirm(`${t('confirmRemoveMemberPrefix')} ${memberName} ${t('confirmRemoveMemberSuffix')}`)) return;
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('group_members')
         .delete()
         .eq('group_id', id)
-        .eq('user_id', memberUserId);
+        .eq('user_id', memberUserId)
+        .select('id');
 
       if (error) throw error;
+      if (!data?.length) {
+        addToast(t('groupActionNotAllowed') || 'Não tem permissão para fazer isto.', 'error');
+        return;
+      }
       addToast(`${memberName} ${t('memberRemovedSuffix')}`, 'success');
       setGroupMembersList(prev => prev.filter(m => m.user_id !== memberUserId));
+      setGroupMembersCount((count) => (count === null ? count : Math.max(0, count - 1)));
     } catch (err) {
       console.error('Error removing member:', err);
       addToast(t('toastErrRemoveMember'), 'error');
-    }
-  };
-
-  const handleDeleteChat = async () => {
-    const allowedWords = ['eliminate', 'eliminar', 'supprimer', 'delete'];
-    if (!allowedWords.includes(deleteConfirmInput.trim().toLowerCase())) {
-      addToast(t('toastTypeEliminateToConfirm'), 'warning');
-      return;
-    }
-
-    if (!id) return;
-    setIsDeletingChat(true);
-    try {
-      await supabase.from('messages').delete().eq('group_id', id);
-      await supabase.from('group_topics').delete().eq('group_id', id);
-      await supabase.from('group_members').delete().eq('group_id', id);
-      await supabase.from('post_community_groups').delete().eq('group_id', id);
-      
-      const { error } = await supabase.from('community_groups').delete().eq('id', id);
-      if (error) throw error;
-
-      addToast(t('toastChatDeleted'), 'success');
-      setShowDeleteChatModal(false);
-      navigate('/community-groups');
-    } catch (err: any) {
-      console.error('Error deleting chat:', err);
-      addToast(t('errDeleteChatPrefix') + (err.message || 'Erro desconhecido'), 'error');
-    } finally {
-      setIsDeletingChat(false);
     }
   };
 
@@ -651,8 +557,7 @@ export function ChatGroupPage() {
   // after this page mounts, and change on sign-in). No request: AuthContext already has both.
   useEffect(() => {
     setCurrentUserId(authUser?.id || null);
-    setIsAdmin(authUser?.email === 'edximmigration7@gmail.com');
-  }, [authUser?.id, authUser?.email]);
+  }, [authUser?.id]);
 
   useEffect(() => {
     if (authProfile) setUserProfile(authProfile);
@@ -842,36 +747,30 @@ export function ChatGroupPage() {
     }
   };
 
+  // The group's own channel (messages with no topic). It has no row, so no author or date of
+  // its own: the list shows the administration as its author and never a made-up date.
   const generalTopic = React.useMemo<Topic>(() => ({
     id: 'general',
-    name: 'Geral',
+    name: t('generalLabel') || 'Geral',
     group_id: id || '',
     created_by: 'system',
-    created_at: '2024-01-01T00:00:00.000Z',
-    expires_at: '2099-12-31T23:59:59.000Z',
+    created_at: '',
+    expires_at: '',
     color: groupColor || '#1d9bf0',
-    description: 'Canal principal de discussão e bate-papo geral da comunidade.'
-  }), [id, groupColor]);
+    description: t('generalTopicDescription') || 'O canal principal do grupo, para conversas de todos os temas.'
+  }), [id, groupColor, t]);
 
   const allTopics = React.useMemo(() => {
     return [generalTopic, ...topics];
   }, [generalTopic, topics]);
 
+  // The general channel first, then the liveliest topics (most messages), newest on a tie.
   const sortedTopics = React.useMemo(() => {
-    return [...allTopics].sort((a, b) => {
-      if (topicFilter === 'popular') {
-        const countA = topicMessageCounts[a.id] || 0;
-        const countB = topicMessageCounts[b.id] || 0;
-        if (countB !== countA) {
-          return countB - countA; // More messages = more popular = higher
-        }
-        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-      } else {
-        // 'new' tab: newest topics first
-        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-      }
-    });
-  }, [allTopics, topicMessageCounts, topicFilter]);
+    return [generalTopic, ...[...topics].sort((a, b) => {
+      const byCount = (topicMessageCounts[b.id] || 0) - (topicMessageCounts[a.id] || 0);
+      return byCount || new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    })];
+  }, [generalTopic, topics, topicMessageCounts]);
 
   const activeTopic = React.useMemo(() => {
     if (!currentTopicId || currentTopicId === 'general') return generalTopic;
@@ -897,18 +796,14 @@ export function ChatGroupPage() {
             .eq('id', activeTopic.created_by)
             .maybeSingle();
 
-          if (data) {
-            setActiveTopicCreatorName(data.full_name || data.username || 'Membro da Comunidade');
-          } else {
-            setActiveTopicCreatorName('Membro da Comunidade');
-          }
+          setActiveTopicCreatorName(data?.full_name || data?.username || t('groupMemberFallback') || 'Membro');
         } catch {
-          setActiveTopicCreatorName('Membro da Comunidade');
+          setActiveTopicCreatorName(t('groupMemberFallback') || 'Membro');
         }
       };
       fetchCreator();
     } else {
-      setActiveTopicCreatorName('Membro da Comunidade');
+      setActiveTopicCreatorName(t('groupMemberFallback') || 'Membro');
     }
   }, [activeTopic]);
 
@@ -989,7 +884,7 @@ export function ChatGroupPage() {
   const formatGroupMessage = (msg: any, viewerId: string | undefined): Message => ({
     id: msg.id,
     senderId: msg.sender_id,
-    senderName: msg.is_anonymous ? t('anonymous') : (msg.sender?.full_name || 'User'),
+    senderName: msg.is_anonymous ? t('anonymous') : (msg.sender?.full_name || t('groupMemberFallback') || 'Membro'),
     text: msg.text,
     timestamp: new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     created_at: msg.created_at,
@@ -998,7 +893,6 @@ export function ChatGroupPage() {
     isMe: msg.sender_id === viewerId,
     isAnonymous: msg.is_anonymous,
     replyTo: msg.reply_to,
-    status: 'read' as 'sent' | 'delivered' | 'read',
     topic_id: msg.topic_id
   });
 
@@ -1237,83 +1131,44 @@ export function ChatGroupPage() {
         .insert(topicData)
         .select()
         .single();
-
-      if (error) {
-        // Fallback if color column doesn't exist yet
-        if (error.code === '42703') { // undefined_column
-          const { color, ...fallbackTopicData } = topicData;
-          const { data: fallbackData, error: fallbackError } = await supabase
-            .from('group_topics')
-            .insert(fallbackTopicData)
-            .select()
-            .single();
-          
-          if (fallbackError) throw fallbackError;
-          
-          setNewTopicName('');
-          setShowTopicSelector(false);
-          setCurrentTopicId(fallbackData.id);
-          await fetchTopics();
-          return;
-        }
-        throw error;
-      }
+      if (error) throw error;
 
       setNewTopicName('');
       setShowTopicSelector(false);
       setCurrentTopicId(data.id);
       await fetchTopics();
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error creating topic:', err);
-      addToast(`Erro ao criar tema: ${err.message || 'Verifique sua conexão'}`, 'error');
+      addToast(t('groupTopicCreateFailed') || 'Não foi possível criar o tema. Tente de novo.', 'error');
     } finally {
       setIsCreatingTopic(false);
     }
   };
 
-  const handleConfirmDeleteTopic = async () => {
-    if (!topicToDelete || topicToDelete.id === 'general') return;
-    const allowedWords = ['eliminate', 'eliminar', 'supprimer', 'delete'];
-    if (!allowedWords.includes(deleteTopicConfirmInput.trim().toLowerCase())) {
-      addToast(t('toastTypeEliminateToConfirm'), 'warning');
-      return;
-    }
-
-    setIsDeletingTopic(true);
+  /**
+   * Deletes a topic: its author or the admin (policy group_topics_delete_author_or_admin). Its
+   * messages go with it — messages.topic_id cascades — so one delete is the whole operation, and
+   * `.select()` says whether the database did it.
+   */
+  const handleDeleteTopic = async (topic: { id: string; name: string }) => {
+    if (topic.id === 'general') return;
     try {
-      // 1. Delete messages belonging to this topic
-      await supabase
-        .from('messages')
-        .delete()
-        .eq('topic_id', topicToDelete.id);
-
-      // 2. Delete topic from group_topics
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('group_topics')
         .delete()
-        .eq('id', topicToDelete.id);
-
-      if (error) {
-        // Fallback to soft delete
-        await supabase
-          .from('group_topics')
-          .update({ deleted_at: new Date().toISOString() })
-          .eq('id', topicToDelete.id);
+        .eq('id', topic.id)
+        .select('id');
+      if (error) throw error;
+      if (!data?.length) {
+        addToast(t('groupActionNotAllowed') || 'Não tem permissão para fazer isto.', 'error');
+        return;
       }
-
-      addToast(`Tema "${topicToDelete.name}" eliminado com sucesso.`, 'success');
-      if (currentTopicId === topicToDelete.id) {
-        setCurrentTopicId(null);
-      }
-      setShowDeleteTopicModal(false);
-      setTopicToDelete(null);
-      setDeleteTopicConfirmInput('');
+      addToast(t('groupTopicDeleted') || 'Tema eliminado.', 'success');
+      if (currentTopicId === topic.id) setCurrentTopicId(null);
       await fetchTopics();
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error deleting topic:', err);
-      addToast(t('errDeleteTopicPrefix') + (err.message || 'Erro desconhecido'), 'error');
-    } finally {
-      setIsDeletingTopic(false);
+      addToast(t('groupTopicDeleteFailed') || 'Não foi possível eliminar o tema. Tente de novo.', 'error');
     }
   };
 
@@ -1358,34 +1213,18 @@ export function ChatGroupPage() {
       setInputText('');
       setReplyingTo(null);
       clearSelectedImage();
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error sending message:', err);
-      addToast(`Erro ao enviar mensagem: ${err.message || 'Verifique suas permissões'}`, 'error');
+      addToast(t('groupMessageSendFailed') || 'Não foi possível enviar a mensagem. Tente de novo.', 'error');
     } finally {
       setIsUploading(false);
     }
-  };
-
-  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    
-    setSelectedImage(file);
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setImagePreview(reader.result as string);
-    };
-    reader.readAsDataURL(file);
   };
 
   const clearSelectedImage = () => {
     setSelectedImage(null);
     setImagePreview(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
-  };
-
-  const toggleGlobalTranslation = () => {
-    setIsGlobalTranslationActive(!isGlobalTranslationActive);
   };
 
   useEffect(() => {
@@ -1401,17 +1240,31 @@ export function ChatGroupPage() {
     }
   }, [messages]);
 
+  /**
+   * Deletes a message: its sender, or the admin for any group message (policies
+   * messages_delete_authenticated, messages_delete_group_message_by_admin). The bubble goes only
+   * when the database confirms the delete.
+   */
   const handleDeleteMessage = async (messageId: string) => {
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('messages')
         .delete()
-        .eq('id', messageId);
-      
+        .eq('id', messageId)
+        .select('id');
       if (error) throw error;
-      setMessages(messages.filter(m => m.id !== messageId));
+      if (!data?.length) {
+        addToast(t('groupActionNotAllowed') || 'Não tem permissão para fazer isto.', 'error');
+        return;
+      }
+      setMessages((current) => current.filter(m => m.id !== messageId));
+      setTopicMessageCounts((counts) => {
+        const key = currentTopicId || 'general';
+        return { ...counts, [key]: Math.max(0, (counts[key] || 0) - 1) };
+      });
     } catch (err) {
       console.error('Error deleting message:', err);
+      addToast(t('groupMessageDeleteFailed') || 'Não foi possível eliminar a mensagem. Tente de novo.', 'error');
     }
   };
 
@@ -1540,17 +1393,13 @@ export function ChatGroupPage() {
   };
 
   const handleReportMessage = async (message: Message) => {
-    if (!confirm(t('confirmReportMessage'))) return;
-
+    if (!currentUserId) return;
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
       const { error } = await supabase
         .from('reports')
         .insert({
           message_id: message.id,
-          reporter_id: user.id,
+          reporter_id: currentUserId,
           reported_user_id: message.senderId,
           reason: 'Denúncia de usuário',
           status: 'pending'
@@ -1563,45 +1412,38 @@ export function ChatGroupPage() {
       addToast(t('toastErrReportMessage'), 'error');
     }
   };
-  const handleReaction = (messageId: string, emoji: string) => {
-    setMessages(currentMessages => currentMessages.map(m => {
-      if (m.id === messageId) {
-        const reactions = m.reactions || [];
-        const existing = reactions.find(r => r.emoji === emoji);
-
-        if (existing) {
-          if (existing.users.includes('me')) {
-            return {
-              ...m,
-              reactions: reactions.map(r => r.emoji === emoji ? { ...r, count: r.count - 1, users: r.users.filter(u => u !== 'me') } : r).filter(r => r.count > 0)
-            };
-          }
-        }
-
-        const selectedByMe = reactions.filter(r => r.users.includes('me'));
-        let nextReactions = reactions;
-
-        if (selectedByMe.length >= 2) {
-          const oldestEmoji = selectedByMe[0].emoji;
-          nextReactions = nextReactions
-            .map(r => r.emoji === oldestEmoji
-              ? { ...r, count: r.count - 1, users: r.users.filter(u => u !== 'me') }
-              : r)
-            .filter(r => r.count > 0);
-        }
-
-        const targetReaction = nextReactions.find(r => r.emoji === emoji);
-        return {
-          ...m,
-          reactions: targetReaction
-            ? nextReactions.map(r => r.emoji === emoji
-              ? { ...r, count: r.count + 1, users: [...r.users, 'me'] }
-              : r)
-            : [...nextReactions, { emoji, count: 1, users: ['me'] }]
-        };
+  /** Runs the action the reader just confirmed in the dialog, then closes it. */
+  const runConfirmed = async () => {
+    if (!pendingConfirm) return;
+    setConfirmBusy(true);
+    try {
+      switch (pendingConfirm.kind) {
+        case 'leave': await handleLeaveGroup(); break;
+        case 'deleteTopic': await handleDeleteTopic(pendingConfirm.topic); break;
+        case 'deleteMessage': await handleDeleteMessage(pendingConfirm.message.id); break;
+        case 'reportMessage': await handleReportMessage(pendingConfirm.message); break;
+        case 'removeMember': await handleRemoveMember(pendingConfirm.userId, pendingConfirm.name); break;
       }
-      return m;
-    }));
+    } finally {
+      setConfirmBusy(false);
+      setPendingConfirm(null);
+    }
+  };
+
+  /** The dialog's words for the pending action. */
+  const confirmCopy = (pending: PendingConfirm): { title: string; message: string; confirm: string; destructive: boolean } => {
+    switch (pending.kind) {
+      case 'leave':
+        return { title: t('groupLeaveTitle') || 'Sair do grupo?', message: t('groupLeaveBody') || 'Deixa de ver as conversas dos temas. Pode voltar a participar quando quiser.', confirm: t('leaveGroupBtn') || 'Sair do grupo', destructive: true };
+      case 'deleteTopic':
+        return { title: t('groupDeleteTopicTitle') || 'Eliminar o tema?', message: (t('groupDeleteTopicBody') || 'O tema "{name}" e todas as suas mensagens são apagados para todos. Não é possível desfazer.').replace('{name}', pending.topic.name), confirm: t('delete') || 'Eliminar', destructive: true };
+      case 'deleteMessage':
+        return { title: t('groupDeleteMessageTitle') || 'Eliminar a mensagem?', message: t('groupDeleteMessageBody') || 'A mensagem é apagada para todos no grupo. Não é possível desfazer.', confirm: t('delete') || 'Eliminar', destructive: true };
+      case 'reportMessage':
+        return { title: t('groupReportMessageTitle') || 'Denunciar a mensagem?', message: t('groupReportMessageBody') || 'A equipa da plataforma revê a mensagem. Quem a escreveu não sabe quem a denunciou.', confirm: t('report') || 'Denunciar', destructive: false };
+      case 'removeMember':
+        return { title: (t('groupRemoveMemberTitle') || 'Remover {name}?').replace('{name}', pending.name), message: t('groupRemoveMemberBody') || 'A pessoa deixa de ser membro do grupo e de ver as conversas dos temas.', confirm: t('remove') || 'Remover', destructive: true };
+    }
   };
 
   const getVariant = (hex: string, opacity: number) => {
@@ -1707,10 +1549,13 @@ export function ChatGroupPage() {
               >
                 {(() => {
                   const code = groupCountryCode.toLowerCase() || flagEmojiToCountryCode(groupFlag);
-                  return code ? (
+                  // A flag that cannot be fetched gives way to the group's emoji or initial —
+                  // never the browser's broken-image glyph.
+                  return code && !flagFailed ? (
                     <img
                       src={`https://flagcdn.com/w160/${code}.png`}
                       alt=""
+                      onError={() => setFlagFailed(true)}
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -1720,31 +1565,58 @@ export function ChatGroupPage() {
               </div>
             </div>
             
-            <div className="flex-1 pt-6 md:pt-12">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
+            <div className="flex-1 min-w-0 pt-6 md:pt-12">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4">
+                <div className="min-w-0">
                   <h1 className="text-base font-semibold tracking-tighter text-foreground">
                     {groupName}
                   </h1>
+                  {/* The group's real figures: members (kept by a trigger), topics (the
+                      general channel and the open ones). */}
+                  <p className="mb-0 mt-0.5 text-xs font-semibold text-muted-foreground" data-testid="group-stats">
+                    {groupMembersCount !== null && (
+                      <>{(groupMembersCount === 1 ? t('groupMembersOne') : t('groupMembersMany')).replace('{count}', groupMembersCount.toLocaleString(language))} · </>
+                    )}
+                    {(allTopics.length === 1 ? t('groupTopicsOne') : t('groupTopicsMany')).replace('{count}', String(allTopics.length))}
+                  </p>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface-2 text-foreground transition-all hover:bg-foreground/10">
+                  <button
+                    type="button"
+                    onClick={() => setShareTarget({ url: `${window.location.origin}/chat-group/${id}`, title: groupName })}
+                    aria-label={t('groupShare') || 'Partilhar o grupo'}
+                    title={t('groupShare') || 'Partilhar o grupo'}
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface-2 text-foreground transition-all hover:bg-foreground/10"
+                  >
                     <Share2 size={15} />
                   </button>
-                  <button 
-                    onClick={handleJoinGroup}
-                    disabled={isJoining || isMember === true}
-                    className={cn(
-                      "flex h-8 items-center justify-center rounded-full border px-4 text-xs font-semibold transition-all active:scale-95",
-                      isMember === true 
-                        ? "bg-surface-2 border-border text-muted-foreground cursor-default"
-                        : "text-black font-bold hover:opacity-90"
-                    )}
-                    style={isMember !== true ? { backgroundColor: groupColor || '#1d9bf0', borderColor: groupColor || '#1d9bf0' } : {}}
+                  <button
+                    type="button"
+                    onClick={() => setShowGroupMenu(true)}
+                    aria-label={t('groupOptions') || 'Opções do grupo'}
+                    title={t('groupOptions') || 'Opções do grupo'}
+                    aria-haspopup="dialog"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface-2 text-foreground transition-all hover:bg-foreground/10"
                   >
-                    {isJoining ? <Loader2 className="animate-spin" size={14} /> : (isMember === true ? 'Aderido' : 'Participar')}
+                    <MoreHorizontal size={16} />
                   </button>
+                  {isMember === true ? (
+                    <span className="flex h-8 items-center justify-center gap-1.5 rounded-full border border-border bg-surface-2 px-4 text-xs font-semibold text-muted-foreground">
+                      <Check size={14} aria-hidden="true" />
+                      {t('groupJoined') || 'Aderido'}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleJoinGroup}
+                      disabled={isJoining || isMember === null}
+                      className="flex h-8 items-center justify-center rounded-full border px-4 text-xs font-bold text-black transition-all hover:opacity-90 active:scale-95 disabled:opacity-60"
+                      style={{ backgroundColor: groupColor || '#1d9bf0', borderColor: groupColor || '#1d9bf0' }}
+                    >
+                      {isJoining ? <Loader2 className="animate-spin" size={14} /> : (t('groupJoin') || 'Participar')}
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -1789,79 +1661,78 @@ export function ChatGroupPage() {
             {!currentTopicId ? (
               activeTab === 'topics' ? (
                 <>
-                  {/* Topic Feed / List — one bordered container with hairline
-                      dividers rather than separate bordered cards with gaps, so
-                      the rows read as a single organised list. */}
-                  <div>
-                    {sortedTopics.length === 0 ? (
-                      <div className="text-center py-12 bg-surface rounded-sm border border-border">
-                        <Hash className="mx-auto text-muted-foreground mb-2" size={32} />
-                        <p className="text-muted-foreground text-xs font-bold">{t('noTopicOpenYet')}</p>
-                      </div>
-                    ) : (
-                      <div className="bg-surface border border-border rounded-sm overflow-hidden divide-y divide-border">
-                      {sortedTopics.map((topic) => {
-                        const count = topicMessageCounts[topic.id] || 0;
-                        const isActive = currentTopicId === topic.id;
-                        return (
-                          <motion.div
-                            key={topic.id}
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            onClick={() => {
-                              setCurrentTopicId(topic.id);
-                            }}
-                            className={cn(
-                              "p-4 hover:bg-surface-2 transition-colors cursor-pointer group relative overflow-hidden",
-                              isActive && "bg-surface-2"
+                  {/* A member opens a topic from here, not only from the sidebar (which a phone
+                      shows last, far below the list). */}
+                  {isMember === true && (
+                    <div className="mb-3 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setShowTopicSelector(true)}
+                        className="ui-pill ui-pill--primary ui-pill--keep-label"
+                      >
+                        <Plus size={15} className="shrink-0" />
+                        {t('groupNewTopic') || 'Novo tema'}
+                      </button>
+                    </div>
+                  )}
+                  {/* One bordered list with hairline dividers: the group's own channel first, then
+                      the topics, liveliest first. Each row says what is real about it — who
+                      opened it, when, and how many messages it holds. */}
+                  <div className="bg-surface border border-border rounded-sm overflow-hidden divide-y divide-border" data-testid="group-topics">
+                    {sortedTopics.map((topic) => {
+                      const count = topicMessageCounts[topic.id] || 0;
+                      const isGeneral = topic.id === 'general';
+                      const canDeleteTopic = !isGeneral && (isAdmin || (currentUserId && topic.created_by === currentUserId));
+                      return (
+                        <div
+                          key={topic.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setCurrentTopicId(topic.id)}
+                          onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setCurrentTopicId(topic.id); } }}
+                          className="group flex cursor-pointer items-start gap-3 p-4 transition-colors hover:bg-surface-2"
+                        >
+                          <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: topic.color || groupColor || '#1d9bf0' }} aria-hidden="true" />
+                          <div className="min-w-0 flex-1">
+                            <h2 className="mb-0 truncate text-base font-semibold text-foreground transition-colors group-hover:text-accent">
+                              {topic.name}
+                            </h2>
+                            {isGeneral && topic.description && (
+                              <div className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{topic.description}</div>
                             )}
-                          >
-                            <div className="flex items-start justify-between gap-4">
-                              <div className="flex-1 space-y-2">
-                                <div className="flex items-center justify-between gap-2">
-                                  <div className="flex items-center gap-2.5">
-                                    <div className="w-2.5 h-2.5 rounded-full bg-accent shrink-0" />
-                                    <h2 className="text-base font-semibold text-foreground group-hover:text-accent transition-colors">
-                                      {topic.name}
-                                    </h2>
-                                  </div>
-                                  <div className="flex items-center gap-2 shrink-0">
-                                    <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-bold text-accent bg-accent/10 border border-accent/20">
-                                      <MessageSquare size={13} />
-                                      {count} {count === 1 ? 'mensagem' : 'mensagens'}
-                                    </span>
-                                    {topic.id !== 'general' && (isAdmin || (currentUserId && topic.created_by === currentUserId)) && (
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setTopicToDelete(topic);
-                                          setDeleteTopicConfirmInput('');
-                                          setShowDeleteTopicModal(true);
-                                        }}
-                                        className="p-1.5 bg-foreground/5 hover:bg-foreground/10 text-muted-foreground hover:text-foreground border border-border rounded-sm transition-all"
-                                        title={t('deleteTopic')}
-                                      >
-                                        <Trash2 size={13} />
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
-                                <p className="text-xs text-muted-foreground line-clamp-2 pl-5 leading-relaxed">
-                                  {topic.description || 'Discussão aberta sobre este tema na comunidade.'}
-                                </p>
-                                <div className="flex items-center gap-2 text-sm text-muted-foreground pl-5 pt-0.5">
-                                  <span>{t('createdBy')} <strong className="text-foreground font-semibold">{topic.creator_name || (topic.id === 'general' ? t('administrationLabel') : 'Membro')}</strong></span>
-                                  <span>•</span>
-                                  <span>{topic.created_at ? new Date(topic.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}</span>
-                                </div>
-                              </div>
+                            {/* One line — who opened it, when, how many messages — the name giving way
+                                first on a narrow screen, so no separator is ever left at a line's end. */}
+                            <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                              <span className="truncate text-foreground" title={`${t('createdBy')} ${isGeneral ? t('administrationLabel') : (topic.creator_name || t('groupMemberFallback'))}`}>
+                                {isGeneral ? t('administrationLabel') : (topic.creator_name || t('groupMemberFallback') || 'Membro')}
+                              </span>
+                              {!isGeneral && topic.created_at && (
+                                <><span aria-hidden="true">·</span><span className="shrink-0">{formatRelativeTime(topic.created_at, language)}</span></>
+                              )}
+                              <span aria-hidden="true">·</span>
+                              <span className="inline-flex shrink-0 items-center gap-1">
+                                <MessageSquare size={12} aria-hidden="true" />
+                                {(count === 1 ? t('groupMessagesOne') : t('groupMessagesMany')).replace('{count}', count.toLocaleString(language))}
+                              </span>
                             </div>
-                          </motion.div>
-                        );
-                      })}
-                      </div>
-                    )}
+                          </div>
+                          {canDeleteTopic && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setPendingConfirm({ kind: 'deleteTopic', topic: { id: topic.id, name: topic.name } });
+                              }}
+                              className="shrink-0 rounded-full p-2 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+                              title={t('deleteTopic')}
+                              aria-label={`${t('deleteTopic')}: ${topic.name}`}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </>
               ) : (
@@ -1994,7 +1865,8 @@ export function ChatGroupPage() {
                         <button 
                           onClick={() => setIsFullChat(!isFullChat)}
                           className="p-2 hover:bg-foreground/10 rounded-xl text-foreground transition-all active:scale-95"
-                          title={isFullChat ? "Restaurar" : "Expandir"}
+                          title={isFullChat ? (t('groupChatRestore') || 'Restaurar') : (t('groupChatExpand') || 'Expandir')}
+                          aria-label={isFullChat ? (t('groupChatRestore') || 'Restaurar') : (t('groupChatExpand') || 'Expandir')}
                         >
                           {isFullChat ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
                         </button>
@@ -2077,28 +1949,23 @@ export function ChatGroupPage() {
                                             "font-bold text-foreground truncate max-w-[160px] text-right transition-colors",
                                             activeTopic.created_by ? "hover:text-accent hover:underline cursor-pointer" : "cursor-default"
                                           )}
-                                          title={activeTopicCreatorName || 'Membro da Comunidade'}
+                                          title={activeTopicCreatorName}
                                         >
-                                          {activeTopicCreatorName || 'Membro da Comunidade'}
+                                          {activeTopicCreatorName}
                                         </button>
                                       </div>
 
-                                      <div className="flex items-center justify-between gap-2 text-foreground">
-                                        <span className="text-sm text-muted-foreground flex items-center gap-1 shrink-0">
-                                          <Calendar size={12} className="text-muted-foreground" />
-                                          {t('createdOnLabel')}
-                                        </span>
-                                        <span className="font-semibold text-foreground text-sm">
-                                          {activeTopic.created_at ? new Date(activeTopic.created_at).toLocaleDateString('pt-BR', {
-                                            day: '2-digit',
-                                            month: '2-digit',
-                                            year: 'numeric'
-                                          }) + ' às ' + new Date(activeTopic.created_at).toLocaleTimeString('pt-BR', {
-                                            hour: '2-digit',
-                                            minute: '2-digit'
-                                          }) : '01/01/2024'}
-                                        </span>
-                                      </div>
+                                      {activeTopic.created_at && (
+                                        <div className="flex items-center justify-between gap-2 text-foreground">
+                                          <span className="text-sm text-muted-foreground flex items-center gap-1 shrink-0">
+                                            <Calendar size={12} className="text-muted-foreground" />
+                                            {t('createdOnLabel')}
+                                          </span>
+                                          <span className="font-semibold text-foreground text-sm">
+                                            {new Date(activeTopic.created_at).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}
+                                          </span>
+                                        </div>
+                                      )}
                                     </div>
                                   </div>
 
@@ -2124,18 +1991,6 @@ export function ChatGroupPage() {
                                     {t('searchMessages')}
                                   </button>
 
-                                  <button
-                                    onClick={() => {
-                                      setShowChatHeaderMenu(false);
-                                      setIsMuted(!isMuted);
-                                      addToast(isMuted ? 'Notificações ativadas' : 'Notificações silenciadas', 'info');
-                                    }}
-                                    className="w-full px-4 py-2.5 text-left text-xs font-bold hover:bg-foreground/10 flex items-center gap-2.5 transition-colors"
-                                  >
-                                    {isMuted ? <Bell size={16} className="text-accent" /> : <BellOff size={16} className="text-accent" />}
-                                    {isMuted ? 'Ativar Notificações' : 'Silenciar Notificações'}
-                                  </button>
-
                                   {/* Topic Deletion ONLY for Topic Creator / Admin */}
                                   {activeTopic.id !== 'general' && (isAdmin || (currentUserId && activeTopic.created_by === currentUserId)) && (
                                     <>
@@ -2143,9 +1998,7 @@ export function ChatGroupPage() {
                                       <button
                                         onClick={() => {
                                           setShowChatHeaderMenu(false);
-                                          setTopicToDelete(activeTopic);
-                                          setDeleteTopicConfirmInput('');
-                                          setShowDeleteTopicModal(true);
+                                          setPendingConfirm({ kind: 'deleteTopic', topic: { id: activeTopic.id, name: activeTopic.name } });
                                         }}
                                         className="w-full px-4 py-2.5 text-left text-xs font-bold hover:bg-surface-2 flex items-center gap-2.5 text-muted-foreground hover:text-foreground transition-colors"
                                       >
@@ -2155,8 +2008,9 @@ export function ChatGroupPage() {
                                     </>
                                   )}
 
-                                  {/* Member Management ONLY for Topic Creator / Group Creator / Admin */}
-                                  {((activeTopic.id === 'general' && (isCreator || isAdmin)) || (activeTopic.id !== 'general' && (isAdmin || (currentUserId && activeTopic.created_by === currentUserId)))) && (
+                                  {/* Membership is the group's, not a topic's: only the platform admin manages it
+                                      (policy group_members_delete_by_admin). */}
+                                  {isCreator && (
                                     <>
                                       <div className="my-1 border-t border-border" />
                                       <button
@@ -2179,7 +2033,7 @@ export function ChatGroupPage() {
                                       <button
                                         onClick={() => {
                                           setShowChatHeaderMenu(false);
-                                          handleLeaveGroup();
+                                          setPendingConfirm({ kind: 'leave' });
                                         }}
                                         className="w-full px-4 py-2.5 text-left text-xs font-bold hover:bg-surface-2 flex items-center gap-2.5 text-muted-foreground hover:text-foreground transition-colors"
                                       >
@@ -2207,6 +2061,26 @@ export function ChatGroupPage() {
                   }}
                   ref={scrollRef}
                 >
+                  {/* A topic's conversation is for the group's members — the database shows its
+                      messages to nobody else (messages_select_authenticated). A visitor is told
+                      so, with the way in, instead of an "empty" chat. */}
+                  {isMember === false ? (
+                    <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center" data-testid="group-members-only">
+                      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-2 text-muted-foreground">
+                        <Lock size={24} aria-hidden="true" />
+                      </span>
+                      <p className="mb-0 text-sm font-semibold text-foreground">{t('groupMembersOnlyTitle') || 'As conversas são só para membros'}</p>
+                      <p className="mb-0 max-w-xs text-xs text-muted-foreground">{t('groupMembersOnlyBody') || 'Participe no grupo para ler os temas e escrever.'}</p>
+                      <button
+                        type="button"
+                        onClick={handleJoinGroup}
+                        disabled={isJoining}
+                        className="ui-pill ui-pill--primary ui-pill--keep-label mt-1 disabled:opacity-60"
+                      >
+                        {isJoining ? <Loader2 size={14} className="animate-spin" /> : (t('groupJoin') || 'Participar')}
+                      </button>
+                    </div>
+                  ) : (<>
                   {/* Older history is paged in on demand; only offered when the
                       newest page filled, and hidden while a search is filtering
                       the list (which searches what is loaded, not the server). */}
@@ -2226,14 +2100,14 @@ export function ChatGroupPage() {
                   )}
                   {/* Messages get rendered here */}
                   {filteredMessages.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-full text-center p-8 space-y-4 opacity-50">
+                    <div className="flex flex-col items-center justify-center h-full text-center p-8 space-y-4 opacity-60">
                       <div className="w-16 h-16 rounded-full bg-surface-2 flex items-center justify-center">
                         <MessageSquare size={32} />
                       </div>
                       <p className="text-sm">
-                        {searchQuery 
-                          ? `Nenhuma mensagem encontrada para "${searchQuery}".`
-                          : "Ainda não há mensagens neste tema. Seja o primeiro a falar!"}
+                        {searchQuery
+                          ? (t('groupSearchNoResults') || 'Nenhuma mensagem encontrada para "{query}".').replace('{query}', searchQuery)
+                          : (t('groupTopicEmpty') || 'Ainda não há mensagens neste tema. Escreva a primeira.')}
                       </p>
                     </div>
                   ) : (
@@ -2247,8 +2121,7 @@ export function ChatGroupPage() {
                           key={msg.id} 
                           className={cn(
                             "flex flex-col max-w-[82%] sm:max-w-[72%] transition-all group/msg relative",
-                            msg.isMe ? "ml-auto items-end" : "mr-auto items-start",
-                            msg.reactions && msg.reactions.length > 0 && "mb-2.5"
+                            msg.isMe ? "ml-auto items-end" : "mr-auto items-start"
                           )}
                         >
                           {!msg.isMe && (
@@ -2267,7 +2140,7 @@ export function ChatGroupPage() {
                                     ? "hover:text-accent hover:underline cursor-pointer"
                                     : "cursor-default"
                                 )}
-                                title={!msg.isAnonymous && msg.senderId ? `Ver perfil de ${msg.senderName}` : undefined}
+                                title={!msg.isAnonymous && msg.senderId ? (t('groupViewProfileOf') || 'Ver o perfil de {name}').replace('{name}', msg.senderName) : undefined}
                               >
                                 {msg.senderName}
                               </button>
@@ -2313,10 +2186,10 @@ export function ChatGroupPage() {
                                     msg.isMe ? "bg-black/15 border-black/50 text-black/90 font-medium" : "bg-background border-accent text-foreground"
                                   )}>
                                     <p className="font-bold truncate">
-                                      {parentMsg ? parentMsg.senderName : 'Mensagem'}
+                                      {parentMsg ? parentMsg.senderName : (t('groupMessageLabel') || 'Mensagem')}
                                     </p>
                                     <p className="truncate opacity-80">
-                                      {parentMsg ? (parentMsg.text || (parentMsg.type === 'audio' ? t('catAudio') : '📷 Imagem')) : 'Conteúdo indisponível'}
+                                      {parentMsg ? (parentMsg.text || (parentMsg.type === 'audio' ? t('catAudio') : `📷 ${t('groupImageLabel') || 'Imagem'}`)) : (t('groupMessageUnavailable') || 'Mensagem indisponível')}
                                     </p>
                                   </div>
                                 );
@@ -2348,31 +2221,6 @@ export function ChatGroupPage() {
                               )}
 
                             </div>
-
-                            {/* Reactions sit outside the message bubble, like Instagram DMs. */}
-                            {msg.reactions && msg.reactions.length > 0 && (
-                              <div className={cn(
-                                "absolute -bottom-3 z-10 flex h-6 items-center gap-0.5 rounded-full border border-border bg-surface px-1.5 shadow-sm",
-                                msg.isMe ? "right-2" : "left-2"
-                              )}>
-                                {msg.reactions.map((r, idx) => (
-                                  <button
-                                    key={idx}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleReaction(msg.id, r.emoji);
-                                    }}
-                                    className={cn(
-                                      "inline-flex h-5 items-center gap-0.5 rounded-full border-0 bg-transparent px-0.5 text-[13px] leading-none shadow-none transition-transform hover:scale-105 active:scale-95",
-                                      r.users.includes('me') ? "font-semibold text-foreground" : "text-muted-foreground"
-                                    )}
-                                  >
-                                    <span>{r.emoji}</span>
-                                    <span className="text-[11px] font-semibold text-muted-foreground">{r.count}</span>
-                                  </button>
-                                ))}
-                              </div>
-                            )}
 
                             {/* Option button on right for other people's messages */}
                             {!msg.isMe && (
@@ -2423,22 +2271,6 @@ export function ChatGroupPage() {
                                   </div>
 
                                   <div className="p-2 text-sm">
-                                {/* Quick Emoji Reactions */}
-                                <div className="mb-2 flex items-center justify-around gap-1 rounded-sm bg-surface-2 p-2">
-                                  {['👍', '❤️', '😂', '🔥', '😮', '🙏'].map((emoji) => (
-                                    <button
-                                      key={emoji}
-                                      onClick={() => {
-                                        handleReaction(msg.id, emoji);
-                                        setActiveMessageMenuId(null);
-                                      }}
-                                      className="rounded-sm p-2 text-lg transition-transform hover:bg-foreground/20 active:scale-125"
-                                    >
-                                      {emoji}
-                                    </button>
-                                  ))}
-                                </div>
-
                                 {/* Responder / Reply */}
                                 <button
                                   onClick={() => {
@@ -2455,8 +2287,8 @@ export function ChatGroupPage() {
                                 {msg.text && (
                                   <button
                                     onClick={() => {
-                                      navigator.clipboard.writeText(msg.text);
-                                      addToast('Texto copiado!', 'info');
+                                      void navigator.clipboard.writeText(msg.text);
+                                      addToast(t('groupTextCopied') || 'Texto copiado.', 'info');
                                       setActiveMessageMenuId(null);
                                     }}
                                     className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium transition-colors hover:bg-surface-2"
@@ -2470,8 +2302,8 @@ export function ChatGroupPage() {
                                 {!isOwner && (
                                   <button
                                     onClick={() => {
-                                      handleReportMessage(msg);
                                       setActiveMessageMenuId(null);
+                                      setPendingConfirm({ kind: 'reportMessage', message: msg });
                                     }}
                                     className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
                                   >
@@ -2484,8 +2316,8 @@ export function ChatGroupPage() {
                                 {canDelete && (
                                   <button
                                     onClick={() => {
-                                      handleDeleteMessage(msg.id);
                                       setActiveMessageMenuId(null);
+                                      setPendingConfirm({ kind: 'deleteMessage', message: msg });
                                     }}
                                     className="flex w-full items-center gap-3 rounded-sm border-t border-border px-3 py-2.5 text-left font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
                                   >
@@ -2503,9 +2335,11 @@ export function ChatGroupPage() {
                       );
                     })
                   )}
+                  </>)}
                 </div>
 
-                {/* Input Area (Integrated) */}
+                {/* Input Area (Integrated) — members only (see the messages area above). */}
+                {isMember !== false && (
                 <div 
                   className="border-t border-border bg-surface p-2.5 sm:p-3"
                   style={{
@@ -2520,8 +2354,8 @@ export function ChatGroupPage() {
                       <div className="flex items-center gap-2 min-w-0 pr-2">
                         <Reply size={14} className="text-accent shrink-0" />
                         <div className="min-w-0">
-                          <span className="font-bold text-accent">Respondendo a {replyingTo.senderName}:</span>
-                          <p className="text-muted-foreground truncate text-sm">{replyingTo.text || (replyingTo.type === 'audio' ? t('catAudio') : '📷 Imagem')}</p>
+                          <span className="font-bold text-accent">{(t('groupReplyingTo') || 'A responder a {name}').replace('{name}', replyingTo.senderName)}</span>
+                          <p className="text-muted-foreground truncate text-sm">{replyingTo.text || (replyingTo.type === 'audio' ? t('catAudio') : `📷 ${t('groupImageLabel') || 'Imagem'}`)}</p>
                         </div>
                       </div>
                       <button 
@@ -2659,7 +2493,7 @@ export function ChatGroupPage() {
                         style={{ background: 'transparent', boxShadow: 'none' }}
                         value={inputText}
                         onChange={(e) => setInputText(e.target.value)}
-                        onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
+                        onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void handleSendMessage(); } }}
                       />
 
                       <button 
@@ -2690,14 +2524,17 @@ export function ChatGroupPage() {
                     </div>
                   )}
                 </div>
+                )}
               </div>
             </div>
           )}
           </div>
 
-          {/* Right Column: Community Sidebar */}
-          <aside className="lg:col-span-4 space-y-4 sticky top-4">
-            {/* About Community Card */}
+          {/* Right Column: the group's card — on a computer only; a phone has the same figures
+              under the group's name and the same actions in the header's menu. Everything in it
+              is the group's own: its description, members (kept by a trigger), topics, and the
+              day it began. */}
+          <aside className="hidden lg:block lg:col-span-4 space-y-4 sticky top-4" data-testid="group-about">
             <div className="bg-surface border border-border rounded-sm overflow-hidden">
               <div className="h-8" style={{ backgroundColor: groupColor || '#1d9bf0' }} />
               <div className="p-3">
@@ -2712,37 +2549,51 @@ export function ChatGroupPage() {
                 </div>
 
                 <p className="text-xs text-muted-foreground mb-4 leading-relaxed">
-                  {t('communityPurposeDesc')}
+                  {groupDescription || t('communityPurposeDesc')}
                 </p>
 
                 <div className="grid grid-cols-2 gap-4 mb-4 border-t border-border pt-4">
                   <div>
-                    <p className="text-sm font-semibold text-foreground">5.2k</p>
-                    <p className="text-sm text-muted-foreground">{t('members')}</p>
+                    <p className="mb-0 text-sm font-semibold text-foreground">{groupMembersCount === null ? '—' : groupMembersCount.toLocaleString(language)}</p>
+                    <p className="mb-0 text-sm text-muted-foreground">{t('members')}</p>
                   </div>
                   <div>
-                    <div className="flex items-center gap-1.5">
-                      <div className="w-1.5 h-1.5 bg-accent rounded-full" />
-                      <p className="text-sm font-semibold text-foreground">142</p>
-                    </div>
-                    <p className="text-sm text-muted-foreground">{t('online')}</p>
+                    <p className="mb-0 text-sm font-semibold text-foreground">{allTopics.length.toLocaleString(language)}</p>
+                    <p className="mb-0 text-sm text-muted-foreground">{t('groupTopicsLabel') || 'temas'}</p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 mb-4 text-sm text-muted-foreground font-semibold border-t border-border pt-4">
-                  <Cake size={14} />
-                  <span>{t('createdOn')} 15 Jan 2024</span>
-                </div>
+                {groupCreatedAt && (
+                  <div className="flex items-center gap-2 mb-4 text-sm text-muted-foreground font-semibold border-t border-border pt-4">
+                    <Cake size={14} />
+                    <span>{t('createdOn')} {new Date(groupCreatedAt).toLocaleDateString(language, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                  </div>
+                )}
 
                 <div className="space-y-2">
+                  {isMember === true ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowTopicSelector(true)}
+                      className="w-full py-2 text-black rounded-sm font-bold text-xs transition-all active:scale-95 flex items-center justify-center gap-2 hover:opacity-90"
+                      style={{ backgroundColor: groupColor || '#1d9bf0' }}
+                    >
+                      <Plus size={14} />
+                      {t('groupNewTopic') || 'Novo tema'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleJoinGroup}
+                      disabled={isJoining || isMember === null}
+                      className="w-full py-2 text-black rounded-sm font-bold text-xs transition-all active:scale-95 flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-60"
+                      style={{ backgroundColor: groupColor || '#1d9bf0' }}
+                    >
+                      {isJoining ? <Loader2 size={14} className="animate-spin" /> : (t('groupJoin') || 'Participar')}
+                    </button>
+                  )}
                   <button
-                    onClick={() => setShowTopicSelector(true)}
-                    className="w-full py-2 text-black rounded-sm font-bold text-xs transition-all active:scale-95 flex items-center justify-center gap-2 hover:opacity-90"
-                    style={{ backgroundColor: groupColor || '#1d9bf0' }}
-                  >
-                    {t('startDiscussion')}
-                  </button>
-                  <button
+                    type="button"
                     onClick={() => setShowRulesModal(true)}
                     className="w-full py-2 border rounded-sm font-semibold text-xs transition-all hover:bg-foreground/5 active:scale-95"
                     style={{ borderColor: groupColor || '#1d9bf0', color: groupColor || '#1d9bf0' }}
@@ -2752,38 +2603,6 @@ export function ChatGroupPage() {
             </div>
           </aside>
         </div>
-
-        {/* Join Overlay (Moved bottom center for a cleaner look when not member) */}
-        {isMember === false && (
-          <div 
-            className="fixed bottom-0 left-0 right-0 z-50 py-3 px-6 flex items-center justify-between animate-in slide-in-from-bottom duration-500"
-            style={{ backgroundColor: groupColor || '#1d9bf0' }}
-          >
-            <div className="flex items-center gap-4">
-              <div className="hidden md:flex w-10 h-10 bg-black/10 rounded-full items-center justify-center text-black">
-                <Users size={20} />
-              </div>
-              <div className="text-black">
-                <p className="font-semibold text-xs">{t('joinOurCommunity')}</p>
-                <p className="text-sm opacity-80 font-bold">{t('signUpToComment')}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <button 
-                onClick={() => navigate('/community')}
-                className="px-6 py-2 border border-black/30 text-black rounded-full font-bold text-sm hover:bg-black/10 transition-all"
-              >
-                {t('back')}
-              </button>
-              <button 
-                onClick={handleJoinGroup}
-                className="px-8 py-2 bg-surface text-foreground rounded-full font-bold text-sm hover:bg-surface-2 transition-all active:scale-95 border border-border"
-              >
-                {t('joinCommunity')}
-              </button>
-            </div>
-          </div>
-        )}
 
       {/* Dynamic Topic Selector Modal (Overlay) */}
       <AnimatePresence>
@@ -2852,14 +2671,14 @@ export function ChatGroupPage() {
                     </button>
                     {(topic.created_by === currentUserId || isAdmin) && (
                       <button 
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setTopicToDelete(topic);
-                          setDeleteTopicConfirmInput('');
-                          setShowDeleteTopicModal(true);
+                          setPendingConfirm({ kind: 'deleteTopic', topic: { id: topic.id, name: topic.name } });
                         }}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-muted-foreground hover:text-foreground opacity-0 group-hover/topic:opacity-100 transition-opacity bg-background/80 rounded-full"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-muted-foreground hover:text-foreground opacity-0 group-hover/topic:opacity-100 focus:opacity-100 transition-opacity bg-background/80 rounded-full"
                         title={t('deleteTopic')}
+                        aria-label={`${t('deleteTopic')}: ${topic.name}`}
                       >
                         <Trash2 size={16} />
                       </button>
@@ -2892,7 +2711,7 @@ export function ChatGroupPage() {
                     className="flex-1 bg-input border-2 border-border text-foreground placeholder:text-muted-foreground outline-none rounded-xl px-4 py-3 text-sm focus:border-accent transition-colors"
                     value={newTopicName}
                     onChange={(e) => setNewTopicName(e.target.value)}
-                    onKeyPress={(e) => e.key === 'Enter' && handleCreateTopic()}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void handleCreateTopic(); } }}
                   />
                   <button 
                     onClick={handleCreateTopic}
@@ -2918,16 +2737,93 @@ export function ChatGroupPage() {
           to see the portaled content, so it never renders. */}
       {createPortal(
         <AnimatePresence>
-          {showShareMenuTopic && (
+          {shareTarget && (
             <ShareMenu
-              url={showShareMenuTopic.url}
-              title={showShareMenuTopic.title}
-              onClose={() => setShowShareMenuTopic(null)}
+              url={shareTarget.url}
+              title={shareTarget.title}
+              onClose={() => setShareTarget(null)}
             />
           )}
         </AnimatePresence>,
         document.body
       )}
+
+      {/* The group's menu: its rules for everyone, its members for the admin, and leaving
+          for a member — the same sheet as the topic's own menu. */}
+      {showGroupMenu && createPortal(
+        <div
+          className="fixed inset-0 z-[10000] flex flex-col justify-end sm:items-center sm:justify-center"
+          onClick={() => setShowGroupMenu(false)}
+        >
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="absolute inset-0 bg-black/10 backdrop-blur-md dark:bg-black/45"
+          />
+          <motion.div
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('groupOptions') || 'Opções do grupo'}
+            onClick={(e) => e.stopPropagation()}
+            className="ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col overflow-hidden text-foreground sm:max-w-lg"
+            data-testid="group-menu"
+          >
+            <div className="ui-sheet-head">
+              <h3 className="ui-section-label truncate">{groupName}</h3>
+              <button type="button" onClick={() => setShowGroupMenu(false)} className="ui-control" aria-label={t('close')}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="divide-y divide-border pb-[env(safe-area-inset-bottom)]">
+              <button
+                type="button"
+                onClick={() => { setShowGroupMenu(false); setShowRulesModal(true); }}
+                className="ui-row w-full text-left transition-colors hover:bg-surface-2"
+              >
+                <span className="flex items-center gap-2.5 ui-row-title"><Shield size={16} className="text-accent" />{t('viewGroupRules')}</span>
+              </button>
+              {isCreator && (
+                <button
+                  type="button"
+                  onClick={() => { setShowGroupMenu(false); void fetchMembersList(0); setShowMembersModal(true); }}
+                  className="ui-row w-full text-left transition-colors hover:bg-surface-2"
+                >
+                  <span className="flex items-center gap-2.5 ui-row-title"><Users size={16} />{t('manageMembers')}</span>
+                </button>
+              )}
+              {isMember === true && !isCreator && (
+                <button
+                  type="button"
+                  onClick={() => { setShowGroupMenu(false); setPendingConfirm({ kind: 'leave' }); }}
+                  className="ui-row w-full text-left transition-colors hover:bg-surface-2"
+                >
+                  <span className="flex items-center gap-2.5 ui-row-title"><UserMinus size={16} />{t('leaveGroupBtn')}</span>
+                </button>
+              )}
+            </div>
+          </motion.div>
+        </div>,
+        document.body
+      )}
+
+      {pendingConfirm && (() => {
+        const copy = confirmCopy(pendingConfirm);
+        return (
+          <ConfirmDialog
+            open
+            title={copy.title}
+            message={copy.message}
+            confirmLabel={copy.confirm}
+            destructive={copy.destructive}
+            busy={confirmBusy}
+            onConfirm={() => void runConfirmed()}
+            onCancel={() => setPendingConfirm(null)}
+          />
+        );
+      })()}
 
       {/* Video Detail Modal */}
       <AnimatePresence>
@@ -2943,8 +2839,10 @@ export function ChatGroupPage() {
               className="ui-liquid-dialog w-full max-w-4xl overflow-hidden relative"
               onClick={(e) => e.stopPropagation()}
             >
-              <button 
+              <button
+                type="button"
                 onClick={() => setSelectedVideo(null)}
+                aria-label={t('close')}
                 className="absolute top-4 right-4 z-50 p-2 bg-black/40 hover:bg-black/60 rounded-full text-white transition-all"
               >
                 <X size={24} />
@@ -2995,9 +2893,11 @@ export function ChatGroupPage() {
                           {selectedVideo.author?.full_name || t('userSingular')}
                         </Link>
                       )}
-                      <p className="text-sm font-semibold text-muted-foreground mt-0.5">
-                        {selectedVideo.author?.country || 'Comunidade'} especialistas
-                      </p>
+                      {selectedVideo.created_at && (
+                        <p className="mb-0 text-sm font-semibold text-muted-foreground mt-0.5">
+                          {formatRelativeTime(selectedVideo.created_at, language)}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -3006,7 +2906,7 @@ export function ChatGroupPage() {
                    <h3 className="text-xl font-semibold text-foreground tracking-tight">{selectedVideo.title}</h3>
                    <div className="max-h-[150px] overflow-y-auto custom-scrollbar">
                      <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
-                       {toPlainText(selectedVideo.content, 4000) || 'Este post não possui descrição adicional.'}
+                       {toPlainText(selectedVideo.content, 4000)}
                      </p>
                    </div>
                 </div>
@@ -3135,177 +3035,6 @@ export function ChatGroupPage() {
         )}
       </AnimatePresence>
 
-      {/* Delete Chat Modal */}
-      <AnimatePresence>
-        {showDeleteChatModal && (
-          <div 
-            className="fixed inset-0 z-[300] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
-            onClick={() => setShowDeleteChatModal(false)}
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="ui-liquid-dialog w-full max-w-md p-6 relative text-foreground"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <button
-                onClick={() => setShowDeleteChatModal(false)}
-                className="absolute top-4 right-4 text-muted-foreground hover:text-foreground p-1 rounded-lg hover:bg-foreground/10"
-              >
-                <X size={20} />
-              </button>
-
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-12 h-12 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
-                  <AlertTriangle size={24} />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-base text-foreground">{t('deleteChatPermanently')}</h3>
-                  <p className="text-xs text-muted-foreground font-medium">{t('irreversibleAction')}</p>
-                </div>
-              </div>
-
-              <p className="text-xs text-muted-foreground mb-4 leading-relaxed">
-                {t('confirmDeleteChatQ')} <strong className="text-foreground">{groupName}</strong>{t('deleteChatConsequence')}
-              </p>
-
-              <div className="bg-surface-2 border border-border rounded-xl p-3.5 mb-5 space-y-2">
-                <label className="block text-sm font-bold text-foreground">
-                  {t('toConfirmDeletionType')} <span className="font-semibold">Eliminate</span> ({t('orWord')} <span className="font-semibold">Eliminar</span> / <span className="font-semibold">Delete</span>):
-                </label>
-                <input
-                  type="text"
-                  value={deleteConfirmInput}
-                  onChange={(e) => setDeleteConfirmInput(e.target.value)}
-                  placeholder="Eliminar"
-                  className="w-full px-3 py-2 bg-input border border-border rounded-lg text-sm text-foreground font-mono focus:outline-none focus:border-accent transition-colors"
-                  autoFocus
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowDeleteChatModal(false)}
-                  className="px-4 py-2.5 rounded-xl border border-border text-xs font-bold text-foreground hover:bg-foreground/5 transition-all"
-                >
-                  {t('cancel')}
-                </button>
-                <button
-                  type="button"
-                  disabled={!['eliminate', 'eliminar', 'supprimer', 'delete'].includes(deleteConfirmInput.trim().toLowerCase()) || isDeletingChat}
-                  onClick={handleDeleteChat}
-                  className="px-5 py-2.5 rounded-xl bg-cta hover:bg-cta-hover disabled:opacity-40 disabled:cursor-not-allowed text-cta-foreground text-xs font-bold flex items-center gap-2 transition-all active:scale-95"
-                >
-                  {isDeletingChat ? (
-                    <>
-                      <Loader2 size={16} className="animate-spin" />
-                      {t('deleting')}
-                    </>
-                  ) : (
-                    <>
-                      <Trash2 size={16} />
-                      {t('confirmDeletion')}
-                    </>
-                  )}
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
-      {/* Delete Topic Modal */}
-      <AnimatePresence>
-        {showDeleteTopicModal && topicToDelete && (
-          <div 
-            className="fixed inset-0 z-[300] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
-            onClick={() => {
-              setShowDeleteTopicModal(false);
-              setTopicToDelete(null);
-            }}
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="ui-liquid-dialog w-full max-w-md p-6 relative text-foreground"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <button
-                onClick={() => {
-                  setShowDeleteTopicModal(false);
-                  setTopicToDelete(null);
-                }}
-                className="absolute top-4 right-4 text-muted-foreground hover:text-foreground p-1 rounded-lg hover:bg-foreground/10 transition-colors"
-              >
-                <X size={20} />
-              </button>
-
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-12 h-12 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent shrink-0">
-                  <AlertTriangle size={24} />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-base text-foreground">{t('deleteTopicPermanently')}</h3>
-                  <p className="text-xs text-muted-foreground font-medium">{t('irreversibleAction')}</p>
-                </div>
-              </div>
-
-              <p className="text-xs text-muted-foreground mb-4 leading-relaxed">
-                {t('confirmDeleteTopicQ')} <strong className="text-foreground">{topicToDelete.name}</strong>{t('deleteTopicConsequence')}
-              </p>
-
-              <div className="bg-surface-2 border border-border rounded-xl p-3.5 mb-5 space-y-2">
-                <label className="block text-sm font-bold text-foreground">
-                  {t('toConfirmDeletionType')} <span className="font-semibold">Eliminate</span> ({t('orWord')} <span className="font-semibold">Eliminar</span> / <span className="font-semibold">Delete</span>):
-                </label>
-                <input
-                  type="text"
-                  value={deleteTopicConfirmInput}
-                  onChange={(e) => setDeleteTopicConfirmInput(e.target.value)}
-                  placeholder="Eliminar"
-                  className="w-full px-3 py-2 bg-input border border-border rounded-lg text-sm text-foreground font-mono focus:outline-none focus:border-accent transition-colors"
-                  autoFocus
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowDeleteTopicModal(false);
-                    setTopicToDelete(null);
-                  }}
-                  className="px-4 py-2.5 rounded-xl border border-border text-xs font-bold text-foreground hover:bg-foreground/5 transition-all"
-                >
-                  {t('cancel')}
-                </button>
-                <button
-                  type="button"
-                  disabled={!['eliminate', 'eliminar', 'supprimer', 'delete'].includes(deleteTopicConfirmInput.trim().toLowerCase()) || isDeletingTopic}
-                  onClick={handleConfirmDeleteTopic}
-                  className="px-5 py-2.5 rounded-xl bg-cta hover:bg-cta-hover disabled:opacity-40 disabled:cursor-not-allowed text-cta-foreground text-xs font-bold flex items-center gap-2 transition-all active:scale-95"
-                >
-                  {isDeletingTopic ? (
-                    <>
-                      <Loader2 size={16} className="animate-spin" />
-                      {t('deleting')}
-                    </>
-                  ) : (
-                    <>
-                      <Trash2 size={16} />
-                      {t('confirmDeletion')}
-                    </>
-                  )}
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
       {/* Manage Members Modal */}
       <AnimatePresence>
         {showMembersModal && (
@@ -3362,7 +3091,7 @@ export function ChatGroupPage() {
                 ) : (
                   groupMembersList.map((member) => {
                     const profile = member.profile || {};
-                    const memberName = profile.full_name || 'Membro';
+                    const memberName = profile.full_name || t('groupMemberFallback') || 'Membro';
                     const memberUserId = member.user_id;
                     const isOwner = memberUserId === groupCreatorId;
 
@@ -3397,14 +3126,14 @@ export function ChatGroupPage() {
                               )}
                             </div>
                             <div className="text-sm text-muted-foreground truncate">
-                              {`Membro desde ${new Date(member.joined_at || Date.now()).toLocaleDateString()}`}
+                              {member.joined_at && (t('groupMemberSince') || 'Membro desde {date}').replace('{date}', new Date(member.joined_at).toLocaleDateString(language, { day: 'numeric', month: 'short', year: 'numeric' }))}
                             </div>
                           </div>
                         </div>
 
                         {!isOwner && memberUserId !== currentUserId && (
                           <button
-                            onClick={() => handleRemoveMember(memberUserId, memberName)}
+                            onClick={() => setPendingConfirm({ kind: 'removeMember', userId: memberUserId, name: memberName })}
                             className="px-3 py-1.5 bg-surface hover:bg-foreground/10 text-muted-foreground hover:text-foreground border border-border rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 active:scale-95"
                             title={t('removeMemberFromGroup')}
                           >
