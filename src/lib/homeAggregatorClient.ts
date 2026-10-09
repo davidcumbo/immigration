@@ -11,7 +11,9 @@
  *
  * The memory lives in localStorage because the strips mount before the feed's first answer
  * arrives: without it, every first open after a page load would still fire their requests.
- * Wrapped in try/catch throughout — storage can be absent or throw.
+ * Wrapped in try/catch throughout — storage can be absent or throw. When the memory has nothing
+ * to say (the first open, or the first after an hour), the strips wait for the feed's own first
+ * answer instead (beginHomeFirstPage / settleHomeFirstPage / homeStripsVerdict below).
  */
 
 import type { FeedOverlayAnswer } from './feedOverlay';
@@ -82,9 +84,107 @@ export function homeAggregatorFeedsStrips(now: number = Date.now()): boolean {
   return homeAggregatorState(now) === 'serving';
 }
 
+/*
+ * ── The feed's first page, as the strips see it ─────────────────────────────────────────────
+ *
+ * The memory above only knows what the LAST answer said. On the first open after it expired
+ * (an hour), it says "unknown", and the strips used to fetch their own data at once — in
+ * parallel with the very aggregator request that was about to bring it to them. So the feed also
+ * announces each first page it loads: "pending" when it starts, then what the aggregator said
+ * for it. The strips (hooks/useHomeStripsGate.ts) wait for that answer, briefly, instead of
+ * guessing:
+ *
+ *   served                    their queries were seeded with it: they ask for nothing
+ *   off / unavailable         they fetch on their own, exactly as before the aggregator
+ *   skipped                   the feed did not ask the aggregator this time (feed sessions, the
+ *                             read routes switched off, or the aggregator remembered "off"):
+ *                             nothing is coming, so they fetch on their own
+ *   pending                   they wait — up to HOME_STRIPS_WAIT_MS, then fetch on their own
+ *
+ * Every first page gets a new epoch, and only the answer to the LATEST one counts: an older
+ * request that lands late can neither release nor hold the strips.
+ */
+export type HomeFirstPagePhase = 'none' | 'pending' | 'served' | 'off' | 'unavailable' | 'skipped';
+export interface HomeFirstPageAnswer { epoch: number; phase: HomeFirstPagePhase; at: number }
+
+const NO_FIRST_PAGE: HomeFirstPageAnswer = { epoch: 0, phase: 'none', at: 0 };
+let firstPage: HomeFirstPageAnswer = NO_FIRST_PAGE;
+const firstPageListeners = new Set<() => void>();
+
+function publishFirstPage(next: HomeFirstPageAnswer): void {
+  firstPage = next;
+  firstPageListeners.forEach((listener) => {
+    try { listener(); } catch { /* a listener never breaks the feed */ }
+  });
+}
+
+/** The feed starts loading its first page. Returns the epoch to settle it with. */
+export function beginHomeFirstPage(now: number = Date.now()): number {
+  const epoch = firstPage.epoch + 1;
+  publishFirstPage({ epoch, phase: 'pending', at: now });
+  return epoch;
+}
+
+/**
+ * What the aggregator said for that first page. Settled once: a second settle of the same epoch,
+ * or a settle of an epoch a newer first page has replaced, changes nothing. For "served", call
+ * this AFTER the strips' queries were seeded, so a strip released by it finds its data in place.
+ */
+export function settleHomeFirstPage(
+  epoch: number,
+  phase: Exclude<HomeFirstPagePhase, 'none' | 'pending'>,
+  now: number = Date.now(),
+): void {
+  if (epoch !== firstPage.epoch || firstPage.phase !== 'pending') return;
+  publishFirstPage({ epoch, phase, at: now });
+}
+
+/** The latest first page's answer. Stable between changes (a useSyncExternalStore snapshot). */
+export function homeFirstPageAnswer(): HomeFirstPageAnswer {
+  return firstPage;
+}
+
+export function subscribeHomeFirstPage(listener: () => void): () => void {
+  firstPageListeners.add(listener);
+  return () => { firstPageListeners.delete(listener); };
+}
+
+/**
+ * What a strip around the feed should do right now:
+ *   'seeded' — the aggregator feeds it: it asks for nothing
+ *   'fetch'  — it asks for its own data, exactly as before the aggregator existed
+ *   'wait'   — an answer is on its way (or may be): hold, up to the strips' deadline
+ */
+export type HomeStripsVerdict = 'seeded' | 'fetch' | 'wait';
+
+export function homeStripsVerdict(now: number = Date.now()): HomeStripsVerdict {
+  const answer = firstPage;
+  switch (answer.phase) {
+    case 'pending':
+      return 'wait';
+    case 'off':
+    case 'unavailable':
+    case 'skipped':
+      return 'fetch';
+    case 'served':
+      // Trusted as long as a served answer is remembered; after that, like no answer at all.
+      if (now - answer.at < AGGREGATOR_MEMORY_MS) return 'seeded';
+      break;
+    case 'none':
+      break;
+  }
+  // No first page asked for in this page lifetime yet (the strip mounted before the feed's first
+  // request began, or the feed is held in memory and asks for nothing): the memory decides.
+  const state = homeAggregatorState(now);
+  if (state === 'off') return 'fetch';
+  if (state === 'serving') return 'seeded';
+  return 'wait';
+}
+
 /** Test-only. */
 export function resetHomeAggregator(): void {
   memory = null;
+  firstPage = NO_FIRST_PAGE;
   try { globalThis.localStorage?.removeItem(STORAGE_KEY); } catch { /* ignore */ }
 }
 

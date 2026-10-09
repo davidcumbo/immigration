@@ -16,7 +16,15 @@ import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { mapReferencedArticle, POST_REFERENCE_SELECT } from '../lib/postReference';
 import { fetchFeedOverlay } from '../lib/feedOverlayClient';
 import { mergeFeedOverlay, rankingForGeneration, uncoveredFeedIds, type FeedOverlay } from '../lib/feedOverlay';
-import { fetchHomePage, homeAggregatorState, journeyAnswerOf, overlayAnswerOf, type HomePagePayload } from '../lib/homeAggregatorClient';
+import {
+  beginHomeFirstPage,
+  fetchHomePage,
+  homeAggregatorState,
+  journeyAnswerOf,
+  overlayAnswerOf,
+  settleHomeFirstPage,
+  type HomePagePayload,
+} from '../lib/homeAggregatorClient';
 import {
   applyJourneyState,
   fetchJourneyViewerState,
@@ -121,7 +129,7 @@ type FeedData = InfiniteData<HomeFeedPage, FeedPageParam>;
  * Hands the strips around the feed what the aggregator already answered for them: the stories
  * strip (its rows, its order, its block check) and the Shorts row (its rows and their playback
  * tokens). Each query is written under the exact key its component reads, so the component
- * finds its data and asks for nothing (lib/homeAggregatorClient.ts gates their own fetches).
+ * finds its data and asks for nothing (hooks/useHomeStripsGate.ts gates their own fetches).
  */
 function seedHomeStrips(queryClient: ReturnType<typeof useQueryClient>, viewerId: string, payload: HomePagePayload): void {
   const stories = payload.stories;
@@ -271,7 +279,24 @@ export function useHomeFeed({
    * One feed page: the shared part (the Worker's edge-cached route, or the direct reads below
    * as its fallback), formatted, with its personal layer attached unless `withOverlay` is off.
    */
-  const loadFeedPage = async (rawParam: unknown, { withOverlay }: { withOverlay: boolean }): Promise<HomeFeedPage> => {
+  const loadFeedPage = async (rawParam: unknown, options: { withOverlay: boolean }): Promise<HomeFeedPage> => {
+    // A first page tells the strips around the feed (lib/homeAggregatorClient.ts) that an answer
+    // for them may be on its way, and then what it was — so they wait for it instead of asking
+    // for their own data in parallel. Settled on every path: whatever was not settled as served,
+    // off or unavailable by the time the page is done (or failed) releases them as "skipped".
+    const stripsEpoch = normalizeFeedPageParam(rawParam).page === 0 && !isAnonymous ? beginHomeFirstPage() : null;
+    try {
+      return await loadFeedPageFor(rawParam, options, stripsEpoch);
+    } finally {
+      if (stripsEpoch !== null) settleHomeFirstPage(stripsEpoch, 'skipped');
+    }
+  };
+
+  const loadFeedPageFor = async (
+    rawParam: unknown,
+    { withOverlay }: { withOverlay: boolean },
+    stripsEpoch: number | null,
+  ): Promise<HomeFeedPage> => {
     // Normalised rather than destructured directly: a page param can come back from the
     // persisted cache in an older shape. See normalizeFeedPageParam.
     const { page, turismoCursor, generation: continuedGeneration, aggregatorCursor } = normalizeFeedPageParam(rawParam);
@@ -365,6 +390,10 @@ export function useHomeFeed({
           helpData = aggregated.page.help;
           if (page === 0 && viewerId) seedHomeStrips(queryClient, viewerId, aggregated);
         }
+        // After the seed, so a strip released by "served" finds its data already in place.
+        if (stripsEpoch !== null) {
+          settleHomeFirstPage(stripsEpoch, outcome.kind === 'served' ? (viewerId ? 'served' : 'skipped') : outcome.kind);
+        }
       }
 
       if (!aggregated) {
@@ -389,6 +418,10 @@ export function useHomeFeed({
         }
       }
     }
+    // The aggregator was not asked for this first page (feed sessions, the read routes off, or it
+    // is remembered "off"): nothing is coming for the strips, so they fetch their own now rather
+    // than at their deadline. A no-op when it was asked and has already been settled above.
+    if (stripsEpoch !== null) settleHomeFirstPage(stripsEpoch, 'skipped');
 
     // Keyed on turismoData rather than postsData: session mode can leave postsData already
     // filled while turismo/journeys/events still need their normal fetch.

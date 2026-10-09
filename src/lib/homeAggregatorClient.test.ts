@@ -4,12 +4,17 @@ import {
   AGGREGATOR_MEMORY_MS,
   AGGREGATOR_OFF_RECHECK_MS,
   HOME_PAGE_ROUTE,
+  beginHomeFirstPage,
   fetchHomePage,
   homeAggregatorFeedsStrips,
   homeAggregatorState,
+  homeFirstPageAnswer,
+  homeStripsVerdict,
   journeyAnswerOf,
   overlayAnswerOf,
   resetHomeAggregator,
+  settleHomeFirstPage,
+  subscribeHomeFirstPage,
   type HomePagePayload,
 } from './homeAggregatorClient';
 
@@ -99,3 +104,68 @@ describe('journeyAnswerOf — the journey cards\' state the aggregator carried',
     expect((await fetchHomePage('jwt', null, [], transport(200, carrying({ stamped: [], reposted: [], saved: [] })))).kind).toBe('served');
   });
 });
+
+describe('the feed\'s first page, as the strips around it see it', () => {
+  it('with nothing remembered and nothing asked yet, the strips wait', () => {
+    expect(homeFirstPageAnswer().phase).toBe('none');
+    expect(homeStripsVerdict(1_000)).toBe('wait');
+  });
+
+  it('wait while the first page is pending, even when "serving" is remembered', async () => {
+    await fetchHomePage('jwt', null, [], transport(200, PAYLOAD, 1_000));
+    expect(homeStripsVerdict(1_000)).toBe('seeded');
+    beginHomeFirstPage(2_000);
+    expect(homeStripsVerdict(2_000)).toBe('wait');
+  });
+
+  it('served: seeded for as long as a served answer is remembered, then like no answer at all', () => {
+    const epoch = beginHomeFirstPage(1_000);
+    settleHomeFirstPage(epoch, 'served', 1_000);
+    expect(homeStripsVerdict(1_000 + AGGREGATOR_MEMORY_MS - 1)).toBe('seeded');
+    expect(homeStripsVerdict(1_000 + AGGREGATOR_MEMORY_MS)).toBe('wait');
+  });
+
+  it.each(['off', 'unavailable', 'skipped'] as const)('%s: the strips fetch on their own, even when "serving" is remembered', async (phase) => {
+    await fetchHomePage('jwt', null, [], transport(200, PAYLOAD, 1_000));
+    const epoch = beginHomeFirstPage(1_000);
+    settleHomeFirstPage(epoch, phase, 1_000);
+    expect(homeStripsVerdict(1_000)).toBe('fetch');
+  });
+
+  it('remembered "off" with nothing asked yet: fetch at once; remembered "serving": seeded', async () => {
+    await fetchHomePage('jwt', null, [], transport(404, { code: 'AGGREGATOR_OFF' }, 1_000));
+    expect(homeStripsVerdict(1_000)).toBe('fetch');
+    resetHomeAggregator();
+    await fetchHomePage('jwt', null, [], transport(200, PAYLOAD, 1_000));
+    resetFirstPageOnly();
+    expect(homeStripsVerdict(1_000)).toBe('seeded');
+  });
+
+  it('only the latest first page counts, and each is settled once', () => {
+    const older = beginHomeFirstPage(1_000);
+    const newer = beginHomeFirstPage(1_100);
+    settleHomeFirstPage(older, 'unavailable', 1_200); // a late answer to a replaced request
+    expect(homeFirstPageAnswer()).toMatchObject({ epoch: newer, phase: 'pending' });
+    settleHomeFirstPage(newer, 'served', 1_300);
+    settleHomeFirstPage(newer, 'skipped', 1_400); // the loader's final "skipped" is a no-op now
+    expect(homeFirstPageAnswer()).toMatchObject({ epoch: newer, phase: 'served' });
+  });
+
+  it('tells its subscribers, and stops when they leave', () => {
+    const listener = vi.fn();
+    const leave = subscribeHomeFirstPage(listener);
+    const epoch = beginHomeFirstPage(1_000);
+    settleHomeFirstPage(epoch, 'off', 1_000);
+    expect(listener).toHaveBeenCalledTimes(2);
+    leave();
+    beginHomeFirstPage(2_000);
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+});
+
+/** Forgets the first page but keeps the memory: a new page load with "serving" remembered. */
+function resetFirstPageOnly() {
+  const saved = window.localStorage.getItem('himmih.home.aggregator');
+  resetHomeAggregator();
+  if (saved) window.localStorage.setItem('himmih.home.aggregator', saved);
+}

@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Clapperboard, Heart } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useLanguage } from '../../lib/LanguageContext';
 import { FEED_FRESHNESS } from '../../lib/feedQuery';
-import { homeAggregatorFeedsStrips } from '../../lib/homeAggregatorClient';
+import { useHomeStripsGate } from '../../hooks/useHomeStripsGate';
 import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
 import {
   fetchPlaybackTokens,
@@ -73,12 +73,16 @@ export function ViralShortsRow({ enabled, onSelect, className, priority = false 
 
   // Not fetched while the Home aggregator answers for this row: its page seeds this query and
   // primes the playback tokens (hooks/useHomeFeed.ts seedHomeStrips), so the row costs nothing.
-  const { data: fetchedShorts = [], isLoading } = useQuery({
+  // While that answer is on its way the row waits for it (briefly) behind its skeleton; it asks on
+  // its own only when the aggregator is off or failed, or did not answer in time.
+  const stripsGate = useHomeStripsGate();
+  const { data: fetchedShorts = [], isLoading: fetchingFirst } = useQuery({
     queryKey: ['shorts-viral-row'],
     queryFn: () => fetchViralShorts(VIRAL_ROW_LIMIT, openedRef.current),
-    enabled: enabled && !homeAggregatorFeedsStrips(),
+    enabled: enabled && stripsGate.mayFetch,
     ...FEED_FRESHNESS,
   });
+  const isLoading = fetchingFirst || (enabled && stripsGate.waiting && fetchedShorts.length === 0);
   // Capped here too: a cached answer from before the cap may hold more.
   const shorts = useMemo(
     () => (fetchedShorts.length > VIRAL_ROW_LIMIT ? fetchedShorts.slice(0, VIRAL_ROW_LIMIT) : fetchedShorts),
