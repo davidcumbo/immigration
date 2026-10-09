@@ -28,7 +28,7 @@
  * (and the client fall back) instead of caching that field for everyone.
  *
  * FAILURE IS NEVER VISIBLE. 404 CONFIG_BUNDLE_OFF while the switch excludes the caller, while the
- * migration (20261009262000) is not applied, or while the service-role key is absent; 503 for any
+ * migration (20261009272000) is not applied, or while the service-role key is absent; 503 for any
  * answer that is not positively valid. Either way the client keeps its four direct RPCs.
  */
 import { cacheGetOrSet } from './cache/cache';
