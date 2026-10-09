@@ -168,6 +168,7 @@ import { withRequestMetrics, type ApiMetricsEnv } from './platform/metrics';
 import { HOME_PAGE_ROUTE, handleHomePage, type HomeApiEnv } from './feed/api';
 import { invalidateViewerVector, refreshFeedPools } from './feed/leaves';
 import { runDatabaseJobs } from './jobs/dbJobs';
+import { SHORTS_VIRAL_ROUTE, handleShortsViral } from './shortsFeed';
 import { DB_EVENT_ROUTE, handleDbEvent, type DbEventsEnv } from './events/dbEvents';
 import { FEED_QUEUE_NAME, consumeFeedEventBatch } from './events/feedConsumer';
 import {
@@ -284,6 +285,14 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
    * schedulers at once fires them twice.
    */
   DB_JOBS?: string;
+  /**
+   * "off" (default) | "on": serve GET /api/shorts/viral from the edge, ranking the shared pool the
+   * cron already keeps instead of letting every viewer re-run `shorts_viral_feed` in Postgres
+   * (worker/shortsFeed.ts). SHORTS_EDGE_PERCENT is the share of accounts while "on", default 100.
+   * With "off" the route answers 404 SHORTS_EDGE_OFF and the client keeps its direct RPC.
+   */
+  SHORTS_EDGE?: string;
+  SHORTS_EDGE_PERCENT?: string;
 }
 
 export type ModerationContentType = "comment" | "journey_comment";
@@ -353,6 +362,7 @@ const POST_API_PATHS = new Set([
   "/api/shorts/delete",
   "/api/shorts/poster",
   "/api/shorts/playback-token",
+  "/api/shorts/viral",
   "/api/stories/upload/init",
   "/api/stories/upload/complete",
   "/api/stories/upload/abort",
@@ -6187,6 +6197,12 @@ const handlers = {
       }
       if (pathname === "/api/shorts/poster" && request.method === "POST") {
         return await handleShortsPoster(request, env, url);
+      }
+      // The Shorts viral feed, ranked at the edge from the shared pool the cron already keeps
+      // (worker/shortsFeed.ts). 404 SHORTS_EDGE_OFF while the switch excludes the caller, so the
+      // client falls straight back to its direct RPC.
+      if (pathname === SHORTS_VIRAL_ROUTE && request.method === "GET") {
+        return await handleShortsViral(request, env, { getBearerToken, getUserId: (t) => getUserId(t, env), json });
       }
       if (pathname === "/api/shorts/playback-token" && request.method === "POST") {
         return await handleShortsPlaybackToken(request, env);

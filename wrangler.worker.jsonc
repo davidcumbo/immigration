@@ -337,7 +337,25 @@
     //   2. select cron.unschedule(5|6|51)           — nothing runs them for at most one tick
     //   3. set "on" here and deploy the vars        — the Worker takes over
     // Back out the same way: "off" first, then cron.schedule() the three again.
-    "DB_JOBS": "off"
+    "DB_JOBS": "off",
+
+    // GET /api/shorts/viral served from the edge (worker/shortsFeed.ts): the shared pool the cron
+    // already refreshes, ranked with the viewer's own cached vector, instead of every viewer
+    // re-running `shorts_viral_feed` in Postgres. Measured reason, 2026-10-09: that function is
+    // 10 873 calls at 17.5 ms, 190 198 ms of database time over 36 days, with no cache anywhere.
+    // On a warm path this costs ONE database call (the per-viewer block check) and the ranking
+    // stops touching Postgres at all.
+    //
+    // Needs migration 20261009120000 (applied 2026-10-09) only for the single-Short route that
+    // comes next; the viral route reuses feed_pool_shorts_viral and feed_viewer_vector, which
+    // already exist and already hold no viewer state in any shared key.
+    //
+    // Born off. "on" at 100 % is the target, but raise it in steps and watch himmih_db for the
+    // block check: 5 -> 25 -> 100. With "off", or for an account outside the share, the route
+    // answers 404 SHORTS_EDGE_OFF and src/lib/shortsClient.ts falls back to the direct RPC, so
+    // rollback is a vars deploy and never leaves the feed empty.
+    "SHORTS_EDGE": "off",
+    "SHORTS_EDGE_PERCENT": "100"
   },
 
   "observability": {

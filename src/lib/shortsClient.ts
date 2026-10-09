@@ -160,12 +160,47 @@ export async function fetchBrowseFeed(limit: number, before: string | null): Pro
  * not history: pass what this page load has already shown.
  */
 export async function fetchViralShorts(limit: number, exclude: string[]): Promise<ShortFeedItem[]> {
+  const edge = await fetchViralShortsFromEdge(limit, exclude);
+  if (edge) return edge;
   const { data, error } = await supabase.rpc('shorts_viral_feed', {
     p_limit: limit,
     p_exclude: exclude,
   });
   if (error) throw error;
   return (data ?? []) as unknown as ShortFeedItem[];
+}
+
+/**
+ * The same ranking, done at the edge (worker/shortsFeed.ts) from the shared pool the Worker's cron
+ * already keeps, so `shorts_viral_feed` stops running once per viewer in Postgres. Measured on
+ * production 2026-10-09: that function was 10 873 calls at 17.5 ms, 190 198 ms of database time.
+ *
+ * Returns null — never throws, never an empty array — for every reason the edge might not answer:
+ * the SHORTS_EDGE switch off or this account outside its share (404 SHORTS_EDGE_OFF), a leaf the
+ * Worker could not read, a network failure, or a 200 that is not JSON (which in practice means the
+ * SPA shell answered the route instead of the Worker, the same trap documented on the playback-token
+ * path). Null means "fall back to the direct RPC", so the feed is never empty because of this.
+ *
+ * `exclude` is session dedup, bounded here as the route bounds it: a longer list would only grow the
+ * query string past what is useful.
+ */
+const EDGE_VIRAL_MAX_EXCLUDE = 200;
+
+async function fetchViralShortsFromEdge(limit: number, exclude: string[]): Promise<ShortFeedItem[] | null> {
+  try {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (exclude.length > 0) params.set('exclude', exclude.slice(0, EDGE_VIRAL_MAX_EXCLUDE).join(','));
+    const res = await fetch(`/api/shorts/viral?${params.toString()}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json', ...(await authHeader()) },
+    });
+    if (!res.ok) return null;
+    const body: unknown = await res.json();
+    if (!Array.isArray(body)) return null;
+    return body as ShortFeedItem[];
+  } catch {
+    return null;
+  }
 }
 
 export async function fetchFollowingFeed(limit: number, before: string | null): Promise<ShortFeedItem[]> {
