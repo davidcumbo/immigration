@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, Bell, CheckCircle2, Film, Loader2, WifiOff, X } from 'lucide-react';
+import { AlertCircle, Bell, CheckCircle2, Film, Loader2, RotateCw, WifiOff, X } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { cn } from '../../lib/utils';
 import {
@@ -23,9 +23,9 @@ const PHASE_KEY: Partial<Record<ShortPublishStatus, string>> = {
   publishing: 'shortsPublishPublishing',
 };
 
-const SMALL_PRIMARY = 'inline-flex h-8 items-center justify-center rounded-full bg-[#1d9bf0] !px-3.5 !py-0 text-xs !font-black !text-black transition-colors hover:bg-[#1a8cd8]';
-const SMALL_SECONDARY = 'inline-flex h-8 items-center justify-center rounded-full border border-border bg-surface-2 !px-3.5 !py-0 text-xs font-bold text-foreground transition-colors hover:border-muted-foreground';
-const ICON_BUTTON = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full !p-0 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground';
+/** On the glass: the blue pill (black, heavy lettering — AGENTS.md) and the flat liquid discs. */
+const SMALL_PRIMARY = 'inline-flex h-7 shrink-0 items-center justify-center rounded-full bg-[#1d9bf0] !px-3 !py-0 text-xs !font-black !text-black transition-colors hover:bg-[#1a8cd8]';
+const DISC = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/15 !p-0 text-white transition-colors hover:bg-white/25';
 
 const notificationsSupported = () => typeof window !== 'undefined' && 'Notification' in window;
 
@@ -163,108 +163,106 @@ export default function ShortsUploadTray({ userId, restore }: { userId: string; 
     const offline = job.status === 'waiting_network';
     const title = succeeded
       ? t(job.result?.status === 'published' ? 'shortComposerPublished' : 'shortComposerInReview')
-      : failed ? t('shortsPublishFailedTitle') : t('shortsPublishTitle');
+      : failed ? t('shortsPublishFailedShort') : t('shortsPublishTitle');
+    const phase = t(PHASE_KEY[job.status] ?? 'shortsPublishUploading');
+    const detail = running
+      ? [phase, !offline && job.status !== 'queued' ? `${percent}%` : null, t('shortsPublishKeepUsingShort')].filter(Boolean).join(' · ')
+      : succeeded
+        ? (job.pageName ?? t(job.result?.status === 'published' ? 'shortComposerPublishedBody' : 'shortComposerInReviewBody'))
+        : (job.error ?? t(job.errorKey ?? 'shortsPublishErrGeneric'));
 
     return (
       <li
         key={job.id}
         role={failed ? 'alert' : 'status'}
-        className="pointer-events-auto overflow-hidden rounded-2xl border border-border bg-surface text-foreground shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
+        className={cn(
+          'ui-liquid ui-liquid--dark ui-liquid--float pointer-events-auto overflow-hidden rounded-[18px] text-white',
+          failed && 'ui-liquid--alert',
+        )}
         data-testid="short-upload-card"
         data-status={job.status}
       >
-        <div className="flex items-start gap-3 p-3">
-          <div className="relative h-14 w-10 shrink-0 overflow-hidden rounded-lg bg-black">
+        <div className="flex items-center gap-2.5 p-1.5 pr-2">
+          <div className="relative h-10 w-[30px] shrink-0 overflow-hidden rounded-[10px] bg-black/60">
             {job.thumbnailUrl
               ? <img src={job.thumbnailUrl} alt="" className="h-full w-full object-cover" />
-              : <span className="flex h-full w-full items-center justify-center text-white/70"><Film size={16} aria-hidden="true" /></span>}
+              : <span className="flex h-full w-full items-center justify-center text-white/70"><Film size={14} aria-hidden="true" /></span>}
             {succeeded && (
               <span className="absolute inset-0 flex items-center justify-center bg-black/45" aria-hidden="true">
-                <CheckCircle2 size={20} className="text-[#1d9bf0]" />
+                <CheckCircle2 size={16} className="text-[#1d9bf0]" />
               </span>
             )}
           </div>
 
+          {/* Two lines, no paragraph: the app's <p> carries a bottom margin this strip has no room for. */}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-bold">{title}</p>
-            {running && (
-              <p className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                {offline
-                  ? <WifiOff size={13} className="shrink-0" aria-hidden="true" />
-                  : <Loader2 size={13} className="shrink-0 animate-spin" aria-hidden="true" />}
-                <span className="min-w-0">
-                  {t(PHASE_KEY[job.status] ?? 'shortsPublishUploading')}
-                  {!offline && job.status !== 'queued' && <span className="tabular-nums"> · {percent}%</span>}
-                </span>
-              </p>
-            )}
-            {running && <p className="mt-0.5 text-[11px] font-semibold text-muted-foreground">{t('shortsPublishKeepUsing')}</p>}
-            {succeeded && (
-              <p className="mt-0.5 truncate text-xs font-semibold text-muted-foreground">
-                {job.pageName ?? t(job.result?.status === 'published' ? 'shortComposerPublishedBody' : 'shortComposerInReviewBody')}
-              </p>
-            )}
-            {failed && (
-              <p className="mt-0.5 flex items-start gap-1.5 text-xs font-semibold text-error">
-                <AlertCircle size={13} className="mt-px shrink-0" aria-hidden="true" />
-                <span>{job.error ?? t(job.errorKey ?? 'shortsPublishErrGeneric')}</span>
-              </p>
-            )}
+            <span className="block truncate text-[13px] font-bold leading-[18px]">{title}</span>
+            <span
+              title={detail}
+              className={cn(
+                'flex min-w-0 gap-1 text-xs font-semibold leading-4',
+                failed ? 'items-start text-error' : 'items-center text-white/80',
+              )}
+            >
+              {running && (offline
+                ? <WifiOff size={12} className="shrink-0" aria-hidden="true" />
+                : <Loader2 size={12} className="shrink-0 animate-spin" aria-hidden="true" />)}
+              {failed && <AlertCircle size={12} className="mt-0.5 shrink-0" aria-hidden="true" />}
+              <span className={cn('min-w-0 tabular-nums', !failed && 'truncate')}>{detail}</span>
+            </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1">
-            {running && permission === 'default' && (
-              <button type="button" onClick={askForNotifications} aria-label={t('shortsPublishNotifyMe')} title={t('shortsPublishNotifyMe')} className={ICON_BUTTON}>
-                <Bell size={16} />
-              </button>
-            )}
-            {succeeded && job.result && (
-              <button
-                type="button"
-                onClick={() => {
-                  dismissShortPublish(job.id);
-                  navigate(`/shorts/${encodeURIComponent(job.result!.shortId)}`);
-                }}
-                className={SMALL_PRIMARY}
-              >
-                {t('shortsPublishView')}
-              </button>
-            )}
-            {running ? (
-              <button
-                type="button"
-                onClick={() => { if (window.confirm(t('shortComposerCancelConfirm'))) cancelShortPublish(job.id); }}
-                aria-label={t('shortComposerCancelUpload')}
-                title={t('shortComposerCancelUpload')}
-                className={ICON_BUTTON}
-              >
-                <X size={16} />
-              </button>
-            ) : !failed && (
-              <button type="button" onClick={() => dismissShortPublish(job.id)} aria-label={t('close')} className={ICON_BUTTON}>
-                <X size={16} />
-              </button>
-            )}
-          </div>
+          {running && permission === 'default' && (
+            <button type="button" onClick={askForNotifications} aria-label={t('shortsPublishNotifyMe')} title={t('shortsPublishNotifyMe')} className={DISC}>
+              <Bell size={14} />
+            </button>
+          )}
+          {succeeded && job.result && (
+            <button
+              type="button"
+              onClick={() => {
+                dismissShortPublish(job.id);
+                navigate(`/shorts/${encodeURIComponent(job.result!.shortId)}`);
+              }}
+              className={SMALL_PRIMARY}
+            >
+              {t('shortsPublishView')}
+            </button>
+          )}
+          {failed && job.canRetry && (
+            <button type="button" onClick={() => retryShortPublish(job.id)} aria-label={t('shortsPublishRetry')} title={t('shortsPublishRetry')}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1d9bf0] !p-0 text-black transition-colors hover:bg-[#1a8cd8]">
+              <RotateCw size={14} strokeWidth={2.75} />
+            </button>
+          )}
+          {running ? (
+            <button
+              type="button"
+              onClick={() => { if (window.confirm(t('shortComposerCancelConfirm'))) cancelShortPublish(job.id); }}
+              aria-label={t('shortComposerCancelUpload')}
+              title={t('shortComposerCancelUpload')}
+              className={DISC}
+            >
+              <X size={14} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => dismissShortPublish(job.id)}
+              aria-label={failed ? t('shortsPublishDiscard') : t('close')}
+              title={failed ? t('shortsPublishDiscard') : t('close')}
+              className={DISC}
+            >
+              <X size={14} />
+            </button>
+          )}
         </div>
 
-        {failed && (
-          <div className="flex justify-end gap-2 px-3 pb-3">
-            <button type="button" onClick={() => dismissShortPublish(job.id)} className={SMALL_SECONDARY}>
-              {t('shortsPublishDiscard')}
-            </button>
-            {job.canRetry && (
-              <button type="button" onClick={() => retryShortPublish(job.id)} className={SMALL_PRIMARY}>
-                {t('shortsPublishRetry')}
-              </button>
-            )}
-          </div>
-        )}
-
         {running && (
-          <div className="h-1 bg-surface-2" aria-hidden="true">
+          // A hairline along the foot of the glass, inside its rounded corners.
+          <div className="absolute inset-x-3 bottom-0 h-[2px] overflow-hidden rounded-full bg-white/15" aria-hidden="true">
             <div
-              className={cn('h-full bg-[#1d9bf0] transition-[width] duration-300', offline && 'opacity-40')}
+              className={cn('h-full rounded-full bg-[#1d9bf0] transition-[width] duration-300', offline && 'opacity-40')}
               style={{ width: `${Math.max(job.status === 'queued' ? 0 : 3, percent)}%` }}
             />
           </div>
@@ -276,7 +274,7 @@ export default function ShortsUploadTray({ userId, restore }: { userId: string; 
   return (
     <ol
       aria-label={t('shortsPublishTitle')}
-      className="pointer-events-none fixed inset-x-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-[150] flex flex-col gap-2 sm:inset-x-auto sm:bottom-6 sm:left-6 sm:top-auto sm:w-[380px]"
+      className="pointer-events-none fixed inset-x-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-[150] flex flex-col gap-1.5 sm:inset-x-auto sm:bottom-6 sm:left-6 sm:top-auto sm:w-[340px]"
     >
       {[...jobs].sort((a, b) => b.createdAt - a.createdAt).slice(0, 3).map(card)}
     </ol>

@@ -821,6 +821,20 @@ body :is(.ui-liquid, .ui-glass-float.ui-glass-float--liquid)::after {
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
+/* Dark glass is dark in the light theme too, so its error and warning messages keep the red
+   made for dark backgrounds (AGENTS.md: #ff5a5f on dark, #c81e1e on light). Restated as the
+   token `text-error`/`border-error` read, so nothing inside has to name a colour. */
+body :is(.ui-liquid--dark, [data-liquid="dark"]) { --color-error: var(--theme-error-on-dark); }
+/* Dark glass that floats over ANY page (the Shorts upload strip), not over a video: the same
+   material with a dark veil in place of the light one — iOS's dark notification banner — so
+   its white words hold over a white page in the light theme as well as over the black one.
+   At 72% the veil leaves white text ≥ 7:1 and 80% white ≥ 4.5:1 over a pure white page, and
+   the page still shows through, blurred. Neutral only. */
+body .ui-liquid--float { --lg-veil: rgba(22, 22, 24, 0.72); --lg-band: rgba(255, 255, 255, 0.06); }
+/* Carrying an error: the red for dark backgrounds needs a darker ground than white words do —
+   at 92% it stays ≥ 4.5:1 (measured 4.8:1) even over a pure white page. */
+body .ui-liquid--float.ui-liquid--alert { --lg-veil: rgba(22, 22, 24, 0.92); }
+
 /* A card can be liquid too (the profiles' tab cards): the same trade as the liquid bar — its
    1px border becomes 1px of padding, so the contour sits on the true edge and the box keeps
    its size. A padded card and the empty state keep their own inset plus that pixel. */

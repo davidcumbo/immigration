@@ -118,6 +118,10 @@
   --theme-danger: #818384;
   /* Error/warning messages only — 6.9:1 on the black canvas (AA for small text). */
   --theme-error: #ff5a5f;
+  /* The same red for dark glass in EITHER theme (surface.css, `.ui-liquid--dark`): glass over a
+     video or floating over the app stays dark in the light theme too, where #c81e1e would sit
+     at ~3:1 on it. Not overridden below, on purpose. */
+  --theme-error-on-dark: #ff5a5f;
   --theme-progress: #1d9bf0;
   --theme-ad: #E0245E;
 }
