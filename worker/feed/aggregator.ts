@@ -46,7 +46,7 @@ import { followingList, markSeen, seenAmong } from '../cache/redisStructures';
 import { callUserRpc } from '../supabaseRpc';
 import { mintPlaybackToken, SHORTS_HARD_LIMITS } from '../shorts';
 import {
-  hydratePosts, loadPostPool, loadRankerSettings, loadSession, loadShortPool, loadStoryPool, loadViewerVector,
+  hydratePosts, LeafUnavailable, loadPostPool, loadRankerSettings, loadSession, loadShortPool, loadStoryPool, loadViewerVector,
   storeSession, type FeedCard, type FeedSession, type LeavesEnv,
 } from './leaves';
 import {
@@ -120,21 +120,50 @@ function isStringList(value: unknown): value is string[] {
 interface PostCounts { likes_count: number; comments_count: number; reposts_count: number }
 type OverlayLists = Omit<HomeOverlay, 'order' | 'story_order'>;
 
+/**
+ * feed_page_overlay, feed_viewer_overlay and rec_blocked_among all read the first 500 author
+ * ids and drop the rest without a word. A page never carries that many accounts (≈140 at most),
+ * so more means something is wrong — and a block check over part of the list is no check.
+ */
+export const OVERLAY_AUTHORS_MAX = 500;
+
+/** The account ids in `key` of shared rows the page carries (story/journey `user_id`), uuids only. */
+function accountIdsOf(rows: readonly Record<string, unknown>[], key: string): string[] {
+  return rows.map((row) => row[key]).filter((id): id is string => typeof id === 'string' && id.length > 0);
+}
+
+/**
+ * The viewer's likes/saves/blocks for the page, and the posts' live counters — ONE call.
+ *
+ * FAILS CLOSED. The block list is the one thing on this page that must be live: the vector's
+ * excludedUsers is up to TTL.FEED_VIEWER_VECTOR old, so a block made since then exists only in
+ * this answer. Anything that is not a positively valid overlay — a non-2xx (callUserRpc
+ * resolves on those), a timeout, a body that is not an object, a list that is missing or not a
+ * list of strings — throws LeafUnavailable and the route answers 503: the client then makes
+ * the direct requests for this load, which filter blocks in SQL. An empty list in its place
+ * would have served a blocked account's posts, stories and Shorts.
+ */
 async function viewerOverlay(env: AggregatorEnv, token: string, postIds: string[], authorIds: string[]): Promise<OverlayLists & { counts: Map<string, PostCounts> }> {
   const empty = { stamped: [], reposted: [], saved: [], blocked: [], counts: new Map<string, PostCounts>() };
   if (postIds.length === 0 && authorIds.length === 0) return empty;
+  if (authorIds.length > OVERLAY_AUTHORS_MAX) throw new LeafUnavailable('failed', 'overlay');
   const failed = { ok: false, status: 0, data: null as unknown };
   // feed_page_overlay (20261007120000) answers the lists AND the posts' live counters. While it
   // is absent (404) the function the Feed already calls per page answers the lists alone — rank
-  // limits 0, because the ranking is the Worker's now.
+  // limits 0, because the ranking is the Worker's now. Neither there: nothing can be served.
   let result = await callUserRpc('feed_page_overlay', { p_post_ids: postIds, p_author_ids: authorIds }, token, env).catch(() => failed);
   if (result.status === 404) {
     result = await callUserRpc('feed_viewer_overlay', {
       p_post_ids: postIds, p_author_ids: authorIds, p_rank_limit: 0, p_story_rank_limit: 0,
     }, token, env).catch(() => failed);
+    if (result.status === 404) throw new LeafUnavailable('missing', 'overlay');
   }
-  if (!result.ok || !result.data || typeof result.data !== 'object') return empty;
-  const row = result.data as Record<string, unknown>;
+  const row = result.ok && result.data && typeof result.data === 'object' && !Array.isArray(result.data)
+    ? result.data as Record<string, unknown>
+    : null;
+  if (!row || !isStringList(row.blocked) || !isStringList(row.stamped) || !isStringList(row.reposted) || !isStringList(row.saved)) {
+    throw new LeafUnavailable('failed', 'overlay');
+  }
   const counts = new Map<string, PostCounts>();
   if (Array.isArray(row.counts)) {
     for (const entry of row.counts) {
@@ -145,13 +174,7 @@ async function viewerOverlay(env: AggregatorEnv, token: string, postIds: string[
       }
     }
   }
-  return {
-    stamped: isStringList(row.stamped) ? row.stamped : [],
-    reposted: isStringList(row.reposted) ? row.reposted : [],
-    saved: isStringList(row.saved) ? row.saved : [],
-    blocked: isStringList(row.blocked) ? row.blocked : [],
-    counts,
-  };
+  return { stamped: row.stamped, reposted: row.reposted, saved: row.saved, blocked: row.blocked, counts };
 }
 
 /** Playback tokens for the row, from the shared playback facts; a Short the facts refuse gets none. */
@@ -264,9 +287,18 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
   const cards = await hydratePosts(env, token, pageIds);
   let posts = pageIds.map((id) => cards.get(id)).filter((card): card is FeedCard => Boolean(card));
 
+  // Ranked before the overlay so its authors are block-checked with everyone else's.
+  const rankedShorts = rankViralShorts(shortPool, vector, settings, { nowMs, exclude: input.excludeShorts, limit: HOME_SHORTS_LIMIT });
+
+  // EVERY account behind content this payload carries. The client marks all of them as checked
+  // (useHomeFeed's overlayIdsOf: posts, journeys, inline story rows) and never asks again, so an
+  // author left out here would be shown even when blocked.
   const authorIds = Array.from(new Set([
     ...posts.map((card) => card.author_id).filter((id): id is string => typeof id === 'string'),
+    ...accountIdsOf(shared.turismo, 'user_id'),
+    ...accountIdsOf(shared.journeys, 'user_id'),
     ...storyPool.map((story) => story.user_id),
+    ...rankedShorts.map((short) => short.author_user_id).filter((id): id is string => typeof id === 'string'),
   ]));
   const [overlay, storyOrder] = await Promise.all([
     viewerOverlay(env, token, posts.map((card) => card.id), authorIds),
@@ -284,8 +316,7 @@ export async function assembleHomePage(input: AssembleInput): Promise<HomePagePa
     .filter((story): story is PoolStory => Boolean(story) && !blocked.has(story!.user_id))
     .slice(0, HOME_STORIES_LIMIT);
 
-  const shorts = rankViralShorts(shortPool, vector, settings, { nowMs, exclude: input.excludeShorts, limit: HOME_SHORTS_LIMIT })
-    .filter((short) => !short.author_user_id || !blocked.has(short.author_user_id));
+  const shorts = rankedShorts.filter((short) => !short.author_user_id || !blocked.has(short.author_user_id));
   const tokens = await shortTokens(env, token, shorts);
 
   // Remember what was shown — after the response, fail-open, Redis only.
