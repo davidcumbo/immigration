@@ -26,7 +26,7 @@ import type { FeedOverlay } from './feedOverlay';
  * (writeJourneyState), so a card drawn again later — the Home after a visit to the journey, the
  * tab opened again — shows the toggle, not the state from before it.
  *
- * Until migration 20261009261000 is applied, journey_viewer_state answers PGRST202: the state is
+ * Until migration 20261009271000 is applied, journey_viewer_state answers PGRST202: the state is
  * then read from the three tables ONCE per page (one `.in()` each) — the reads each card used to
  * make on its own, batched — and the counters stay the ones the page's rows carry.
  */
@@ -131,7 +131,7 @@ export function resetJourneyViewerStateForTests(): void {
 async function fetchBatch(viewerId: string, ids: string[]): Promise<JourneyViewerAnswer> {
   if (!rpcMissing) {
     // `as any`: database.types.ts is generated from the live schema, so this function is not in
-    // it until 20261009261000 is applied. It answers for auth.uid() alone — no viewer id is sent.
+    // it until 20261009271000 is applied. It answers for auth.uid() alone — no viewer id is sent.
     const { data, error } = await supabase.rpc('journey_viewer_state' as any, { p_ids: ids } as any);
     if (!error) return parseJourneyViewerState(data, ids);
     // A timeout, a 5xx or a refusal is NOT a reason to ask the same database three times over.

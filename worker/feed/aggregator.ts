@@ -29,7 +29,7 @@
  * the card. Nobody invalidates a card because someone liked it.
  *
  * JOURNEY CARDS RIDE THE SAME CALL. A page with journeys asks the three-argument
- * feed_page_overlay (20261009261000): the same answer plus the viewer's stamps/reposts/saves on
+ * feed_page_overlay (20261009271000): the same answer plus the viewer's stamps/reposts/saves on
  * those journeys and their live counters. Each journey card used to read its own state from the
  * browser — three requests per card — and now reads none (src/lib/journeyViewerState.ts).
  *
@@ -97,7 +97,7 @@ export interface HomeOverlay {
   story_order: string[];
   /**
    * The viewer's state on the page's journey cards (feed_page_overlay with p_journey_ids,
-   * 20261009261000). ABSENT when the database did not answer it — the overload not deployed yet,
+   * 20261009271000). ABSENT when the database did not answer it — the overload not deployed yet,
    * or an answer not in a shape to trust: the client then asks journey_viewer_state itself, once
    * for the page. It decides no visibility, so its absence never refuses the page.
    */
@@ -226,7 +226,7 @@ async function viewerOverlay(
   if (authorIds.length > OVERLAY_AUTHORS_MAX) throw new LeafUnavailable('failed', 'overlay');
   const failed = { ok: false, status: 0, data: null as unknown };
   const pageArgs = { p_post_ids: postIds, p_author_ids: authorIds };
-  // A page with journeys asks the three-argument overload (20261009261000): the same answer plus
+  // A page with journeys asks the three-argument overload (20261009271000): the same answer plus
   // the journeys' state and counters. Until it is deployed PostgREST answers 404 (from its schema
   // cache — no database work) and the two-argument call below is made exactly as before.
   // A 404 is remembered for JOURNEY_OVERLOAD_RECHECK_MS in this isolate, so a page does not pay

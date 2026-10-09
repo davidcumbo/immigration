@@ -149,7 +149,7 @@ export async function fetchHomePage(
 
 /**
  * The viewer's state on the page's journey cards, as the aggregator carried it — or null when it
- * did not (an older Worker, migration 20261009261000 not applied) or not in a shape to trust: the
+ * did not (an older Worker, migration 20261009271000 not applied) or not in a shape to trust: the
  * Feed then asks journey_viewer_state once for the page. Kept to the ids asked about. The live
  * counters are not here: the Worker laid them on the journey rows themselves.
  */

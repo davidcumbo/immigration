@@ -596,7 +596,7 @@ export function useHomeFeed({
         const merged = mergeFeedOverlay(current, { ...answer, order, storyOrder }, { ...ids, generation, authoritative: page === 0 });
         return journeyAnswer ? withJourneyAnswer(merged, journeyAnswer, ids.journeyIds, page === 0) : merged;
       });
-      // Not carried (an older Worker, or migration 20261009261000 not applied yet): ONE request
+      // Not carried (an older Worker, or migration 20261009271000 not applied yet): ONE request
       // for the page's journey cards, never one per card.
       if (!journeyAnswer && withOverlay && ids.journeyIds.length > 0) {
         const journeyAsk = page === 0
