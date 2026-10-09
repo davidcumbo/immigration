@@ -164,6 +164,34 @@ begin
   reset role;
 end $$;
 
+-- ── 6. The week's record is bounded, so one heavy reader cannot make the feed expensive ──
+do $$
+declare
+  v jsonb;
+begin
+  -- Fátima has a heavy hour: 2100 impressions just now, and one click six days ago. The
+  -- budget reads ratios, so it is answered from the most recent 2000 events — the click and
+  -- her earlier dismissal are older than all of them and fall outside the window the cap
+  -- leaves. What matters is that the work per call has a ceiling at all.
+  insert into public.path_signal_events (user_id, event_type, surface, created_at)
+  select '00000000-0000-0000-0000-0000000000d3', 'entity_impression', 'home_feed', now() - interval '1 hour'
+    from generate_series(1, 2100);
+
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d3', true);
+  v := public.rec_discovery_profile(null, null);
+  if (v->>'exposures')::int <> 2000 then
+    raise exception 'exposures were not capped at 2000: %', v->>'exposures';
+  end if;
+  if (v->>'positives')::int <> 0 then
+    raise exception 'an event beyond the cap was counted: positives %', v->>'positives';
+  end if;
+  if (v->>'negatives')::int <> 0 then
+    raise exception 'an event beyond the cap was counted: negatives %', v->>'negatives';
+  end if;
+  reset role;
+end $$;
+
 do $$ begin raise notice 'ALL DISCOVERY PROFILE TESTS PASSED'; end $$;
 
 rollback;
