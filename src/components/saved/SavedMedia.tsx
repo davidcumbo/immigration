@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Bookmark, Briefcase, Building2, Check, Clapperboard, Compass, FileText, MessageSquare, Play } from 'lucide-react';
+import { Bookmark, Briefcase, Building2, Check, Clapperboard, Compass, FileText, MessageSquare, Play, ShoppingBag } from 'lucide-react';
 import { useCanvasEntry } from '../../hooks/useCanvasCatalog';
 import { resolveCanvasUrl } from '../../lib/canvas/catalog';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -19,6 +19,7 @@ const TYPE_ICON: Record<SavedItemType, React.ComponentType<{ size?: number }>> =
   journey: Compass,
   message: MessageSquare,
   direct_message: MessageSquare,
+  market_item: ShoppingBag,
 };
 
 const TYPE_LABEL_KEY: Record<SavedItemType, string> = {
@@ -29,6 +30,7 @@ const TYPE_LABEL_KEY: Record<SavedItemType, string> = {
   journey: 'savedTypeJourney',
   message: 'savedTypeMessage',
   direct_message: 'savedTypeMessage',
+  market_item: 'savedTypeProduct',
 };
 
 /** "1 item" / "12 itens". */

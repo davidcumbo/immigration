@@ -1,11 +1,19 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, Video, WifiOff } from 'lucide-react';
 import { SHORTS_PLAYBACK } from '../../lib/shortsConfig';
 import type { ShortsSurface } from '../../lib/shortsConfig';
 import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
 import { fetchPlaybackTokens, invalidatePlaybackToken, isPlaybackTokenUsable } from '../../lib/shortsClient';
-import { shortAdForIndex, useShortsAds } from '../../lib/shortsAds';
 import { ShortCard } from './ShortCard';
+import { useAuth } from '../../lib/AuthContext';
+import { usePeopleSuggestions } from '../../hooks/usePeopleSuggestions';
+import { usePeopleSuggestionFrequency } from '../../hooks/usePeopleSuggestionFrequency';
+import { buildShortsTimeline, planShortSuggestions, planShortCommunitySuggestions, type ShortAdPlacement, type ShortSuggestionPlacement } from '../../lib/shortsSuggestions';
+import { planSponsoredShorts, useSponsoredShorts } from '../../lib/sponsoredShorts';
+import { ShortAdSlide } from '../ads/ShortAdSlide';
+import { ShortPeopleSuggestions, ShortCommunitySuggestions } from './ShortSuggestions';
+import { useCommunitySuggestionFrequency } from '../../hooks/useCommunitySuggestionFrequency';
+import { useCommunitySuggestions } from '../../hooks/useCommunitySuggestions';
 
 interface ShortsFeedProps {
   surface: ShortsSurface;
@@ -31,7 +39,7 @@ interface ShortsFeedProps {
  * empty snap slot of the right height. That keeps the DOM and the number of live decoders
  * flat no matter how long the session runs.
  */
-export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, initialToken, resetKey }: ShortsFeedProps) {
+function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initialToken, resetKey }: ShortsFeedProps) {
   const [items, setItems] = useState<ShortFeedItem[]>(() => (initialShort ? [initialShort] : []));
   // A handed-over token is only worth seeding if it will still be accepted; an expired one
   // would suppress the mint below and leave the card permanently black.
@@ -56,13 +64,21 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
   // with sound is hostile anyway. The choice is remembered for the session.
   const [muted, setMuted] = useState(true);
 
-  /**
-   * Sponsored cards, geo-targeted to this viewer. Fetched once per session for every
-   * surface that renders a feed — the home Shorts tab, the viewer modal opened from the
-   * home grid, and a business page's Shorts tab all go through here, so the overlay
-   * follows Shorts wherever they are watched rather than living on one screen.
-   */
-  const ads = useShortsAds();
+  const { session, profile } = useAuth();
+  const viewerId = session?.user.id;
+  const visit = usePeopleSuggestionFrequency(viewerId, Boolean(viewerId));
+  const suggestions = usePeopleSuggestions(Boolean(viewerId) && visit.enabled && items.length >= 3, 'shorts');
+  const communityVisit = useCommunitySuggestionFrequency(viewerId, Boolean(viewerId));
+  const groups = useCommunitySuggestions(Boolean(viewerId) && communityVisit.enabled && items.length >= 8, 'shorts');
+  const [placements, setPlacements] = useState<ShortSuggestionPlacement[]>([]);
+  // Sponsored Shorts (HIMMIH Ads, placement SHORTS): the ads engine's slots every few Shorts,
+  // placed in this same timeline and by its same rule — only ever ahead of the viewer.
+  const sponsored = useSponsoredShorts({ enabled: Boolean(viewerId), surface, items });
+  const [adPlacements, setAdPlacements] = useState<readonly ShortAdPlacement[]>([]);
+  const timeline = useMemo(() => buildShortsTimeline(items, placements, adPlacements), [items, placements, adPlacements]);
+  const activeShortIndex = timeline[activeIndex]?.shortIndex ?? 0;
+  const activeKeyRef = useRef<string | null>(null);
+  const furthestShortRef = useRef(0);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
@@ -74,6 +90,33 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
   const mintedIdsRef = useRef<Set<string>>(new Set());
   // Ids already given a second token after a playback failure — see handlePlaybackError.
   const refreshedAfterErrorRef = useRef<Set<string>>(new Set());
+
+  useLayoutEffect(() => {
+    const previous = activeKeyRef.current;
+    const found = previous ? timeline.findIndex(entry => entry.key === previous) : -1;
+    const next = found >= 0 ? found : Math.min(activeIndex, Math.max(0, timeline.length - 1));
+    if (next !== activeIndex) {
+      setActiveIndex(next);
+      const node = cardRefs.current[next], first = cardRefs.current[0];
+      if (containerRef.current && node && first) containerRef.current.scrollTop = node.offsetTop - first.offsetTop;
+    }
+    activeKeyRef.current = timeline[next]?.key ?? null;
+  }, [timeline, activeIndex]);
+
+  useEffect(() => {
+    if (!viewerId) return;
+    const earliest = Math.max(activeShortIndex, furthestShortRef.current);
+    setPlacements(previous => {
+      const withPeople = visit.enabled ? planShortSuggestions(previous, items, suggestions.people, earliest, visit.budget) : previous;
+      return communityVisit.enabled ? planShortCommunitySuggestions(withPeople, items, groups.communities, earliest, communityVisit.budget) : withPeople;
+    });
+  }, [items, suggestions.people, visit.enabled, visit.budget, viewerId, activeShortIndex, communityVisit.enabled, communityVisit.budget, groups.communities]);
+
+  useEffect(() => {
+    if (!viewerId) return;
+    const earliest = Math.max(activeShortIndex, furthestShortRef.current);
+    setAdPlacements((previous) => planSponsoredShorts(previous, items, sponsored, earliest, placements));
+  }, [items, sponsored, placements, activeShortIndex, viewerId]);
 
   // --- Paging --------------------------------------------------------------------------
   /**
@@ -171,6 +214,15 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
    */
   const pendingTokenIds = useMemo(() => {
     const reach = SHORTS_PLAYBACK.tokenWindow;
+    const lacksToken = (item: ShortFeedItem) =>
+      !isPlaybackTokenUsable(tokens[item.id]) && !mintedIdsRef.current.has(item.id);
+    // Nothing is asked for until a card within `reach` of the active one lacks a token —
+    // and then everything up to `tokenFillAhead` ahead that lacks one goes in the SAME
+    // request, so the swipes that follow need none. Asking only for what had just entered
+    // the window was one request per swipe (see SHORTS_PLAYBACK.tokenFillAhead).
+    if (!items.some((item, index) => Math.abs(index - activeShortIndex) <= reach && lacksToken(item))) {
+      return [];
+    }
     // A Set, not a plain map+filter: once the feed loops, the SAME short.id can legitimately
     // sit at two positions inside the window at once (a short catalog repeating within
     // `reach` of itself). Tokens are keyed by id, not by position, so asking for the same
@@ -178,9 +230,9 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
     const ids = new Set<string>();
     items.forEach((item, index) => {
       if (
-        Math.abs(index - activeIndex) <= reach &&
-        !isPlaybackTokenUsable(tokens[item.id]) &&
-        !mintedIdsRef.current.has(item.id)
+        index >= activeShortIndex - reach &&
+        index <= activeShortIndex + SHORTS_PLAYBACK.tokenFillAhead &&
+        lacksToken(item)
       ) {
         ids.add(item.id);
       }
@@ -188,7 +240,7 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
     return Array.from(ids);
     // `tokenRetryNonce` re-evaluates this after mintedIdsRef is cleared by a manual retry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, activeIndex, tokens, tokenRetryNonce]);
+  }, [items, activeShortIndex, tokens, tokenRetryNonce]);
 
   // Joined into a string so an unchanged set of ids does not re-run the effect purely
   // because `useMemo` produced a new array identity.
@@ -244,7 +296,7 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
   useEffect(() => {
     const reach = SHORTS_PLAYBACK.tokenWindow;
     const expiries = items
-      .filter((_, index) => Math.abs(index - activeIndex) <= reach)
+      .filter((_, index) => Math.abs(index - activeShortIndex) <= reach)
       .map((item) => tokens[item.id]?.exp)
       .filter((exp): exp is number => typeof exp === 'number');
     if (expiries.length === 0) return;
@@ -255,7 +307,7 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
     const delay = Math.max(1000, renewAtMs - Date.now());
     const timer = window.setTimeout(() => setTokenRetryNonce((value) => value + 1), delay);
     return () => window.clearTimeout(timer);
-  }, [items, activeIndex, tokens]);
+  }, [items, activeShortIndex, tokens]);
 
   /**
    * The <video> refused the media. By far the most likely cause is a token that expired
@@ -283,8 +335,8 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
   // Prefetch the next page while the viewer still has a few cards left, so a swipe never
   // lands on a spinner.
   useEffect(() => {
-    if (items.length > 0 && activeIndex >= items.length - 3) void loadMore();
-  }, [activeIndex, items.length, loadMore]);
+    if (items.length > 0 && activeShortIndex >= items.length - 3) void loadMore();
+  }, [activeShortIndex, items.length, loadMore]);
 
   // --- Which card is active ------------------------------------------------------------
   useEffect(() => {
@@ -295,7 +347,11 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
         for (const entry of entries) {
           if (!entry.isIntersecting || entry.intersectionRatio < 0.6) continue;
           const index = Number((entry.target as HTMLElement).dataset.index);
-          if (Number.isInteger(index)) setActiveIndex(index);
+          if (Number.isInteger(index) && timeline[index]) {
+            activeKeyRef.current = timeline[index].key;
+            furthestShortRef.current = Math.max(furthestShortRef.current, timeline[index].shortIndex);
+            setActiveIndex(index);
+          }
         }
       },
       // 0.6 keeps exactly one card "active" through a snap: two cards can never both be
@@ -304,7 +360,7 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
     );
     for (const node of cardRefs.current) if (node) observer.observe(node);
     return () => observer.disconnect();
-  }, [items.length]);
+  }, [timeline]);
 
   // --- Desktop keyboard navigation -----------------------------------------------------
   const scrollToIndex = useCallback((index: number) => {
@@ -325,7 +381,7 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
 
       if (event.key === 'ArrowDown' || event.key === 'PageDown') {
         event.preventDefault();
-        scrollToIndex(Math.min(activeIndex + 1, items.length - 1));
+        scrollToIndex(Math.min(activeIndex + 1, timeline.length - 1));
       } else if (event.key === 'ArrowUp' || event.key === 'PageUp') {
         event.preventDefault();
         scrollToIndex(Math.max(activeIndex - 1, 0));
@@ -335,7 +391,7 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeIndex, items.length, scrollToIndex]);
+  }, [activeIndex, timeline.length, scrollToIndex]);
 
   // --- Local mutations -----------------------------------------------------------------
   const handleCountsChange = useCallback((shortId: string, patch: Partial<ShortFeedItem>) => {
@@ -352,7 +408,7 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
 
   const visibility = useMemo(() => {
     const window = SHORTS_PLAYBACK.mountWindow;
-    return items.map((_, index) => ({
+    return timeline.map((_, index) => ({
       isActive: index === activeIndex,
       isNear: Math.abs(index - activeIndex) <= window,
       // Forward only, and only one: the card a swipe actually lands on. Being the sole
@@ -360,24 +416,7 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
       // instant without paying for neighbours the viewer may never reach.
       isNext: index > activeIndex && index - activeIndex <= SHORTS_PLAYBACK.preloadAhead,
     }));
-  }, [items, activeIndex]);
-
-  /**
-   * A looping feed can render the same short.id more than once, so `short.id` alone is no
-   * longer a valid React key — two nodes sharing one key would corrupt reconciliation
-   * (the wrong <video> reused for the wrong slot, IntersectionObserver watching a
-   * recycled node). The first occurrence keeps the plain id — unchanged from before a
-   * feed ever loops — and only a repeat gets a suffix, so a feed that never reaches its
-   * end behaves exactly as it always did.
-   */
-  const renderKeys = useMemo(() => {
-    const seenCounts = new Map<string, number>();
-    return items.map((item) => {
-      const occurrence = seenCounts.get(item.id) ?? 0;
-      seenCounts.set(item.id, occurrence + 1);
-      return occurrence === 0 ? item.id : `${item.id}:${occurrence}`;
-    });
-  }, [items]);
+  }, [timeline, activeIndex]);
 
   if (items.length === 0) {
     return (
@@ -424,24 +463,52 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
       aria-label="Shorts"
       aria-busy={loading}
     >
-      {items.map((short, index) => (
+      {timeline.map((entry, index) => (
         <div
-          key={renderKeys[index]}
+          key={entry.key}
           ref={(node) => { cardRefs.current[index] = node; }}
           data-index={index}
+          data-kind={entry.kind}
           className="h-full w-full snap-start snap-always"
           aria-posinset={index + 1}
-          aria-setsize={exhausted ? items.length : -1}
+          aria-setsize={exhausted ? timeline.length : -1}
         >
-          {visibility[index]?.isNear ? (
+          {visibility[index]?.isNear ? entry.kind === 'people' ? (
+            <ShortPeopleSuggestions
+              people={entry.ids.flatMap(id => { const person = suggestions.people.find(p => p.id === id); return person ? [person] : []; })}
+              viewerId={viewerId!}
+              active={visibility[index].isActive}
+              onDismiss={suggestions.dismiss}
+              dismissingId={suggestions.dismissingId}
+              onContinue={() => scrollToIndex(Math.min(index + 1, timeline.length - 1))}
+            />
+          ) : entry.kind === 'communities' ? (
+            <ShortCommunitySuggestions
+              communities={entry.ids.flatMap(id => { const group = groups.communities.find(g => g.id === id); return group ? [group] : []; })}
+              viewerId={viewerId!} active={visibility[index].isActive}
+              onDismiss={groups.dismiss} onJoin={groups.join} busy={groups.busy}
+              dismissingId={groups.dismissingId} joiningId={groups.joiningId}
+              onContinue={() => scrollToIndex(Math.min(index + 1, timeline.length - 1))}
+            />
+          ) : entry.kind === 'ad' ? (
+            <ShortAdSlide
+              choice={entry.choice}
+              viewerId={viewerId ?? null}
+              isActive={visibility[index].isActive}
+              isNear
+              isNext={visibility[index].isNext}
+              muted={muted}
+              onToggleMuted={toggleMuted}
+              surface={surface}
+              onPlaybackComplete={visibility[index].isActive
+                ? () => scrollToIndex(Math.min(index + 1, timeline.length - 1)) : undefined}
+            />
+          ) : (
             <ShortCard
-              short={short}
-              token={tokens[short.id]}
-              // A card with no token is either still waiting for one, has been refused
-              // one, or belongs to a mint request that failed outright. The player needs
-              // to tell those apart to say something honest instead of showing black.
+              short={entry.short}
+              token={tokens[entry.short.id]}
               tokenFailed={tokenRequestFailed}
-              tokenRefused={refusedTokenIds.has(short.id)}
+              tokenRefused={refusedTokenIds.has(entry.short.id)}
               onRetryToken={retryTokens}
               onPlaybackError={handlePlaybackError}
               isActive={visibility[index].isActive}
@@ -450,24 +517,12 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
               muted={muted}
               onToggleMuted={toggleMuted}
               surface={surface}
-              ad={shortAdForIndex(ads, index)}
               onDismiss={handleDismiss}
               onCountsChange={handleCountsChange}
-              // Finishing a clip scrolls to the next one, the way the swipe would. Only
-              // the ACTIVE card gets this: an inactive neighbour is paused and cannot
-              // reach its end, but were one ever to fire, it would yank the viewer off
-              // the video they are actually watching.
-              onPlaybackComplete={
-                visibility[index].isActive
-                  ? () => scrollToIndex(Math.min(index + 1, items.length - 1))
-                  : undefined
-              }
+              onPlaybackComplete={visibility[index].isActive
+                ? () => scrollToIndex(Math.min(index + 1, timeline.length - 1)) : undefined}
             />
-          ) : (
-            // Distant cards render as an empty snap slot: no <video>, no decoder, no
-            // buffer. Keeping the slot preserves scroll geometry so nothing jumps.
-            <div className="h-full w-full bg-black" aria-hidden="true" />
-          )}
+          ) : <div className="h-full w-full bg-black" aria-hidden="true" />}
         </div>
       ))}
 
@@ -478,6 +533,12 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
       )}
     </div>
   );
+}
+
+// A new viewer or stream cannot inherit suggestion slots or the previous account's playback.
+export function ShortsFeed(props: ShortsFeedProps) {
+  const { session } = useAuth();
+  return <ShortsFeedStream key={props.resetKey + ':' + (session?.user.id ?? 'guest')} {...props} />;
 }
 
 export default ShortsFeed;

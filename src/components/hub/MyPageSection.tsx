@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Building2, Smartphone, Layout, ExternalLink, ChevronRight, BadgeCheck, FileText, Zap,
+  Building2, Smartphone, Layout, ExternalLink, ChevronRight, FileText, Zap,
 } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
@@ -14,6 +14,8 @@ import { InteractiveMenuEditor } from '../InteractiveMenuEditor';
 import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
 import { SectionHeading, HubCard, HubButton, StatusBadge } from './HubPrimitives';
 import { Avatar } from '../Avatar';
+import { VerifiedBadge } from '../VerifiedBadge';
+import { VerificationCard } from './VerificationCard';
 
 /**
  * My Page.
@@ -106,29 +108,19 @@ export function MyPageSection({ business }: { business: HubBusinessProfile }) {
             <Avatar src={business.logo_url || ''} className="w-full h-full" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-base font-semibold text-foreground truncate">{displayName}</p>
+            <p className="flex items-center gap-1.5 text-base font-semibold text-foreground">
+              <span className="truncate">{displayName}</span>
+              {business.is_verified && <VerifiedBadge size={16} label={t('verified') || 'Verificado'} />}
+            </p>
             <p className="text-xs font-bold text-muted-foreground truncate mt-0.5">
               {business.categories?.join(' · ') || business.address || ''}
             </p>
           </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-border">
-          <StatusBadge
-            tone={business.is_verified ? 'accent' : 'neutral'}
-            icon={business.is_verified ? <BadgeCheck size={11} /> : undefined}
-            label={
-              business.is_verified
-                ? t('hubVerified') || 'Verificado'
-                : t('hubPendingVerification') || 'Verificação pendente'
-            }
-          />
-          <span className="text-xs font-bold text-muted-foreground">
-            {t('hubVerificationManagedByTeam')
-              || 'A verificação é atribuída pela equipa HIMMIH e não pode ser alterada aqui.'}
-          </span>
-        </div>
       </HubCard>
+
+      {/* Verification: the same process HIMMIH Business uses for organizations. */}
+      <VerificationCard business={business} />
 
       <div>
         <h3 className="text-sm font-semibold text-foreground mb-2">

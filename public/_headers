@@ -1,7 +1,7 @@
 # Cloudflare Pages response headers.
 
 # Everything under here is served directly by Pages' static hosting (the homepage,
-# the SPA shell, /assets/*.js/css) — it never passes through worker/index.ts, which
+# the SPA shell, /assets/*.js/css) â€” it never passes through worker/index.ts, which
 # only runs for /api, /media and /private (see functions/*/[[path]].ts). So the same
 # baseline security headers that Worker sets for those routes need to be repeated
 # here for every other response. Keep the two in sync if either changes.
@@ -24,13 +24,13 @@
 # not hypothetical: both hostnames serve the site with no redirect between them,
 # and handleUpload bakes whichever one the uploader happened to be on into the
 # stored URL. So a story uploaded from www is refused by 'self' for every visitor
-# on the apex, and vice versa — the image 200s over the network and the browser
+# on the apex, and vice versa â€” the image 200s over the network and the browser
 # still refuses to paint it. That is exactly how the stories posted on 2026-08-22
 # showed up on desktop (www) and stayed invisible on the phone (apex).
 #
 # picsum.photos seeds placeholder avatars. flagcdn.com
-# renders country flags as actual images instead of the 🇦🇴-style Unicode
-# regional-indicator emoji — Chrome on Windows has no color glyph for those and
+# renders country flags as actual images instead of the ðŸ‡¦ðŸ‡´-style Unicode
+# regional-indicator emoji â€” Chrome on Windows has no color glyph for those and
 # falls back to showing the bare two-letter country code as text.
 #
 # fonts.googleapis.com/fonts.gstatic.com are required: src/index.css opens with an
@@ -41,18 +41,18 @@
 # challenges.cloudflare.com is the Turnstile CAPTCHA on the auth forms
 # (TurnstileWidget.tsx): script-src loads its JS, frame-src is the widget's own
 # iframe, connect-src is its challenge calls. Miss any one of the three and the
-# widget silently fails to render — which, with captcha enforcement enabled
+# widget silently fails to render â€” which, with captcha enforcement enabled
 # server-side, locks every user out of signup and login.
 #
 # MapLibre GL (the HIMMIH Pins map) needs two things: worker-src blob:, because it
 # spins its tile-decoding Web Workers up from blob URLs, and the OSM tile host in
 # both img-src and connect-src. It is deliberately configured with an INLINE
 # style object (see PinMapView.tsx), so no style/sprite/font endpoint has to be
-# allowed — map imagery is the only thing fetched off-origin.
+# allowed â€” map imagery is the only thing fetched off-origin.
 #
 # frame-src has to spell out 'self' and the media hosts: naming any source at all
 # stops it falling back to default-src, so Turnstile alone silently blocked every
-# other iframe the app renders — YouTube video posts (PostCard, BusinessPage,
+# other iframe the app renders â€” YouTube video posts (PostCard, BusinessPage,
 # ChatGroupPage embed www.youtube.com/embed/<id>) and the PDF document viewer in
 # MyJourneyPage, whose src is a stored document URL on 'self', the legacy
 # immi7.pages.dev domain, or Supabase storage. img.youtube.com/i.ytimg.com are the
@@ -60,7 +60,7 @@
 # i.ytimg.com, and a redirect is re-checked against the policy, so both are named).
 #
 # Cross-Origin-Resource-Policy: same-site is safe here specifically because /media
-# and /private never reach this file — _routes.json routes both to the Worker,
+# and /private never reach this file â€” _routes.json routes both to the Worker,
 # which sets its own CORP (same-site by default, cross-origin only for /media,
 # since historical uploads are linked from the immi7.pages.dev domain). Everything
 # this file actually serves (SPA shell, hashed JS/CSS, /covers) has no cross-origin
@@ -73,14 +73,24 @@
   Permissions-Policy: geolocation=(self), camera=(self), microphone=(self), payment=(self)
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-site
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://picsum.photos https://img.youtube.com https://i.ytimg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://flagcdn.com; font-src 'self' data: https://fonts.gstatic.com; media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com; frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://picsum.photos https://img.youtube.com https://i.ytimg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://flagcdn.com; font-src 'self' data: https://fonts.gstatic.com; media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://immitrip.com wss://www.immitrip.com wss://immi7.pages.dev https://challenges.cloudflare.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com; frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 
 # Cover templates are a fixed, shared library: a given filename always holds the
 # same artwork (changing a cover means adding a new id, not editing one in
 # place). Without this they inherit Pages' default max-age=0, which forces a
-# revalidation round-trip per cover per page view — the exact cost this feature
+# revalidation round-trip per cover per page view â€” the exact cost this feature
 # exists to remove.
 /covers/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# HIMMIH BUY's category pictures (public/market-categories/v<n>/*.webp): a fixed library like
+# the covers — a changed picture gets a new version folder, never a rewrite under the same name.
+/market-categories/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The stories viewer's 3D emojis (public/story-end-emoji/v<n>/*.webp, Microsoft Fluent Emoji, MIT):
+# a fixed library — a changed picture gets a new version folder, never a rewrite under the same name.
+/story-end-emoji/*
   Cache-Control: public, max-age=31536000, immutable
 
 # Vite fingerprints every production bundle under /assets/. A changed file always gets a
@@ -89,15 +99,15 @@
   Cache-Control: public, max-age=31536000, immutable
 
 # Canvas background library (scripts/canvas-build.mjs -> public/canvas/). Every image
-# derivative and every catalog shard is content-hashed into its filename — changing a
-# photo always produces a new URL, never overwrites one in place — so both are safe to
+# derivative and every catalog shard is content-hashed into its filename â€” changing a
+# photo always produces a new URL, never overwrites one in place â€” so both are safe to
 # cache forever, same reasoning as /covers/* and /assets/* above.
 /canvas/img/*
   Cache-Control: public, max-age=31536000, immutable
 /canvas/catalog/*
   Cache-Control: public, max-age=31536000, immutable
 
-# manifest.json is the one UNHASHED file in the library — the small, stable entry point
+# manifest.json is the one UNHASHED file in the library â€” the small, stable entry point
 # the picker fetches first to discover the current (hashed) catalog shards and their
 # version. It has to revalidate promptly after a rebuild+deploy, so a short cache
 # instead of the immutable rule above; still edge-cacheable between rebuilds, which
@@ -106,7 +116,7 @@
   Cache-Control: public, max-age=300, must-revalidate
 
 # Blog article cover photos, self-hosted (not hotlinked from images.unsplash.com)
-# specifically so they can never 404 or rate-limit on us — one of the reused
+# specifically so they can never 404 or rate-limit on us â€” one of the reused
 # Unsplash photo IDs seeded into blog_posts.cover_image went dead in production
 # (2026-08-25), breaking every article that referenced it. Same immutable,
 # filename-is-the-cache-key convention as /covers/* above.
@@ -120,13 +130,17 @@
 /boot-recovery.js
   Cache-Control: public, max-age=0, must-revalidate
 
-# Phase 7 — Service Worker, manifest, offline fallback. All unhashed,
+# The launch-screen switch (index.html loads it by this fixed name too).
+/boot-splash.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Phase 7 â€” Service Worker, manifest, offline fallback. All unhashed,
 # stable-path files, same reasoning as boot-recovery.js above: an
 # intermediate cache serving a stale copy of any of these would be serving a
 # stale copy of the exact mechanism meant to keep the app self-healing.
 # Browsers already refuse to cache a Service Worker script for more than 24h
 # regardless of headers (a spec-mandated ceiling), but Cloudflare's OWN edge
-# cache is not bound by that — must-revalidate is what stops the edge from
+# cache is not bound by that â€” must-revalidate is what stops the edge from
 # ever handing a browser's update-check request a stale sw.js.
 /sw.js
   Cache-Control: public, max-age=0, must-revalidate
@@ -139,7 +153,7 @@
   Cache-Control: public, max-age=0, must-revalidate
 
 # Manifest icons: unhashed filenames (the manifest references them by fixed path),
-# so same must-revalidate reasoning as manifest.webmanifest itself above — an
+# so same must-revalidate reasoning as manifest.webmanifest itself above â€” an
 # edge-cached stale icon after a rebrand would otherwise stick around indefinitely.
 /icons/*
   Cache-Control: public, max-age=0, must-revalidate

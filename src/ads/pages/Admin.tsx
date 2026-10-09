@@ -38,7 +38,7 @@ const DELIVERY_FLAGS = new Set(['ads.feed', 'ads.shorts', 'ads.stories', 'ads.ex
  * stay locked: switching on a placement that cannot draw an ad would book and bill a slot nobody sees.
  * Each one is added here in the release that ships its surface, after it was verified in production.
  */
-const SHIPPED_DELIVERY_FLAGS = new Set(['ads.feed', 'ads.stories', 'ads.explore', 'ads.search', 'ads.panfilo']);
+const SHIPPED_DELIVERY_FLAGS = new Set(['ads.feed', 'ads.stories', 'ads.explore', 'ads.search', 'ads.panfilo', 'ads.shorts']);
 const FLAG_PLACEMENT: Record<string, string> = {
   'ads.feed': 'FEED', 'ads.shorts': 'SHORTS', 'ads.stories': 'STORIES', 'ads.explore': 'EXPLORE', 'ads.search': 'SEARCH', 'ads.panfilo': 'PANFILO_SPONSORED',
 };
@@ -52,7 +52,10 @@ interface Queue {
     campaign: { id: string; name: string; objective: string; budget_type: string; budget_cents: number; start_at: string; end_at: string };
     account: { id: string; name: string; advertiser_type: string; verification_level: string; tier: string; high_risk: boolean };
     ad_set: { placements: string[]; placement_mode?: 'AUTO' | 'MANUAL'; targeting: Record<string, string[]>; billing_event: string; bid_cents: number } | null;
-    creatives: Array<{ id: string; headline: string; primary_text: string | null; cta: string; destination_url: string; destination_host: string; media_key: string | null; flags: { review: string[] } }>;
+    creatives: Array<{
+      id: string; headline: string; primary_text: string | null; cta: string; destination_url: string; destination_host: string;
+      media_key: string | null; poster_key?: string | null; format?: string; flags: { review: string[] };
+    }>;
   }>;
   verifications: Array<{ id: string; requested_level: string; legal_name: string; registration_number: string | null; website_url: string | null; country_code: string; created_at: string;
     account: { id: string; name: string; advertiser_type: string; verification_level: string; tier: string } }>;
@@ -62,7 +65,10 @@ interface Queue {
     unit_id: string; reports: number; reasons: string[] | null; details: string[] | null; first_at: string;
     campaign: { id: string; name: string; status: string };
     account: { id: string; name: string; verification_level: string };
-    creative: { id: string; headline: string; primary_text: string | null; cta: string; destination_url: string; destination_host: string; media_key: string | null; format: string };
+    creative: {
+      id: string; headline: string; primary_text: string | null; cta: string; destination_url: string; destination_host: string;
+      media_key: string | null; poster_key?: string | null; format: string;
+    };
   }>;
 }
 

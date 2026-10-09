@@ -1,10 +1,21 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const ROOT = process.cwd();
 const failures = [];
 const sourceFiles = [];
+
+// True when this file is the script being run (`node scripts/security-gate.mjs`), false when it
+// is imported for its exported rule functions (scripts/security-gate-edge-db.test.mjs). Compared
+// as resolved paths, case-insensitively on Windows — a `file://` string comparison is silently
+// false there, which would make the gate never report.
+const IS_ENTRY_POINT = Boolean(process.argv[1]) && (() => {
+  const script = path.resolve(process.argv[1]);
+  const self = fileURLToPath(import.meta.url);
+  return process.platform === 'win32' ? script.toLowerCase() === self.toLowerCase() : script === self;
+})();
 
 function fail(message) {
   failures.push(message);
@@ -78,8 +89,7 @@ function isSafeDynamicHref(expression, relative) {
       && text.includes('https://www.google.com/maps?q=');
   }
   if (ts.isIdentifier(expression)) {
-    return (relative === 'src/pages/MyJourneyPage.tsx' && expression.text === 'validatedHref')
-      || (relative === 'src/components/JourneyShareModal.tsx' && expression.text === 'qrCodeUrl');
+    return relative === 'src/components/JourneyShareModal.tsx' && expression.text === 'qrCodeUrl';
   }
   return false;
 }
@@ -129,7 +139,7 @@ for (const relative of sourceFiles) {
       if (callee === 'window.open' && relative !== 'src/lib/safeUrl.ts') {
         fail(`${location(node, sourceFile, relative)}: window.open must go through openSafeExternalUrl`);
       }
-      if (relative === 'worker/index.ts' && callee === 'request.json') {
+      if ((relative === 'worker/index.ts' || relative.startsWith('worker/realtime/')) && callee === 'request.json') {
         fail(`${location(node, sourceFile, relative)}: request.json must use readBoundedJson`);
       }
     }
@@ -200,6 +210,25 @@ requireText('src/lib/safeUrl.ts', ['safeExternalHref', 'noopener,noreferrer']);
 requireText('worker/index.ts', ['readBoundedJson', 'sanitizeAiContents', 'hasExpectedFileSignature']);
 requireText('server.ts', ['express.json({ limit: MAX_JSON_BYTES })', 'sanitizeAiContents']);
 
+// --- Scroll lock: ONE implementation. Fourteen dialogs each saving and restoring the body's
+// inline overflow left the page frozen (clicks fine, no scrolling) until the app was reopened
+// (2026-10-08): with two open, "previous" was the other one's `hidden`. Every surface holds a
+// counted token from src/lib/scrollLock.ts instead; a raw write anywhere else is the bug coming back.
+for (const relative of sourceFiles) {
+  if (!relative.startsWith('src/') || relative === 'src/lib/scrollLock.ts') continue;
+  const text = fs.readFileSync(path.join(ROOT, relative), 'utf8');
+  if (/document\.(?:body|documentElement)\.style\.overflow\s*=/.test(text)) {
+    fail(`${relative}: never write the document's overflow directly — hold the lock with useScrollLock/acquireScrollLock (src/lib/scrollLock.ts)`);
+  }
+  if (/setAttribute\(\s*['"]data-scroll-locked['"]/.test(text)) {
+    fail(`${relative}: data-scroll-locked is written by src/lib/scrollLock.ts only`);
+  }
+}
+requireText('src/lib/scrollLock.ts', ['data-scroll-locked', 'export function releaseOrphanScrollLocks', 'export function installScrollLockGuard', 'export function useScrollLock']);
+requireText('src/components/RouteScrollRestoration.tsx', ['releaseOrphanScrollLocks()']);
+requireText('src/socialMain.tsx', ['installScrollLockGuard(']);
+requireText('src/index.css', ['html[data-scroll-locked]', 'body[data-scroll-locked]']);
+
 // --- Media uploads: compression on the device, and the server-side profile that enforces it.
 //
 // These exist because the catalogue once held 70 MB videos and 12-megapixel avatars served
@@ -241,6 +270,17 @@ requireText('worker/index.ts', [
 // refused (fail closed), which is safe but breaks uploads from stale clients — so losing it
 // should be a decision, not an accident.
 requireText('wrangler.worker.jsonc', ['"images": { "binding": "IMAGES" }']);
+
+// HIMMIH Ads creatives (ads.immitrip.com): the image route applies the same image profile, and
+// the video route the same delivery profile, to the bytes that arrived — with the uploader's MP4
+// metadata taken out — and the Manager compresses both before it sends them.
+requireText('worker/ads/api.ts', [
+  'judgeImage(measureImage(original), original.byteLength, IMAGE_PROFILES.standard)',
+  'normalizeImage(env.IMAGES, original, IMAGE_PROFILES.standard)',
+  'await probeMp4(', 'checkDeliveryProfile(probed.media, bytes.byteLength)', 'stripMp4Metadata(bytes)',
+  'checkAdVideoShape(',
+]);
+requireText('src/ads/api.ts', ['prepareImageForUpload(', 'prepareVideoForDelivery(']);
 
 // The browser side: one choke point for /api/upload, and compression inside it.
 requireText('src/lib/storage.ts', ['export async function prepareUpload', 'prepareImageForUpload(', 'prepareVideoForDelivery']);
@@ -405,10 +445,699 @@ for (const relative of sourceFiles) {
   }
 }
 
-if (failures.length) {
-  console.error('Security gate failed:');
-  for (const failure of failures) console.error(`  - ${failure}`);
-  process.exit(1);
+// ---------------------------------------------------------------------------
+// Rules the database enforces, and the two ways the browser used to step around them
+// (architecture audit, 2026-10-05).
+//
+// Bookings: the hours already taken must come from booking_taken_slots(). Read from the
+// table, RLS shows a customer only their own rows, so a taken hour looks free.
+// Relationships: another person's contacts come only from dating_matches(), after mutual
+// interest. Reading participants or received interests from the tables is what put every
+// participant's WhatsApp and Instagram in every browser.
+// The database refuses both on its own; this keeps the screens from drifting back.
+// ---------------------------------------------------------------------------
+requireText('src/lib/bookings.ts', ["rpc('booking_taken_slots'"]);
+requireText('src/components/BookingModal.tsx', ['fetchTakenSlots(', 'bookingErrorMessageKey(']);
+requireText('src/pages/RelationshipsPage.tsx', ["rpc('dating_discover')", "rpc('dating_matches')"]);
+for (const relative of sourceFiles) {
+  if (!relative.startsWith('src/')) continue;
+  const text = fs.readFileSync(path.join(ROOT, relative), 'utf8');
+  if (/\.from\(['"]bookings['"]\)\s*\.select\(['"]booking_time['"]\)/.test(text)) {
+    fail(`${relative}: taken booking hours must come from fetchTakenSlots (src/lib/bookings.ts), not from the bookings table`);
+  }
+  if (/\.eq\(['"]participating['"],\s*true\)/.test(text)) {
+    fail(`${relative}: discovery must come from dating_discover(), not from a select over dating_profiles`);
+  }
+  if (/\.from\(['"]dating_likes['"]\)[\s\S]{0,200}?\.eq\(['"]liked_id['"]/.test(text)) {
+    fail(`${relative}: an interest received is not readable; connections come from dating_matches()`);
+  }
+  // A provider API key is a secret of the person who pasted it. The browser's storage is
+  // shared by every account that signs in on the device, and survives sign-out.
+  if (/(?:local|session)Storage\.(?:setItem|getItem)\(\s*['"][A-Z_]*API_KEY['"]/.test(text)) {
+    fail(`${relative}: an API key must not be kept in browser storage; AI calls go through the Worker`);
+  }
+}
+requireText('src/lib/userCache.ts', ["RETIRED_SECRET_KEYS = ['GEMINI_API_KEY']", 'forgetRetiredSecrets();']);
+requireText('src/lib/AuthContext.tsx', ['forgetRetiredSecrets();']);
+
+// ---------------------------------------------------------------------------
+// The request log: one payload-free line per API request.
+//
+// Cloudflare's automatic invocation logs stay OFF because a URL on this platform can carry a
+// signed token (playback, private media) or a search term. The explicit line that replaces
+// them must therefore never see the query string, a header other than Cloudflare's ray id, a
+// body, or the raw path — only the bounded route label.
+// ---------------------------------------------------------------------------
+requireText('wrangler.worker.jsonc', ['"invocation_logs": false']);
+requireText('worker/index.ts', ['observeRequest(request, () => handlers.fetch(request, env, ctx))']);
+requireText('worker/requestLog.ts', ['route: routeLabel(input.pathname)', 'KNOWN_METHODS.has(input.method)']);
+{
+  const text = fs.readFileSync(path.join(ROOT, 'worker/requestLog.ts'), 'utf8');
+  if (/\.search\b|searchParams|\.href\b|\.text\(\)|\.json\(\)|\.formData\(\)|Authorization|CF-Connecting-IP/i.test(text)) {
+    fail('worker/requestLog.ts: the request log must not read a query string, a body, credentials or an IP address');
+  }
+  const headerReads = text.match(/headers\.get\([^)]*\)/g) ?? [];
+  if (headerReads.length !== 1 || headerReads[0] !== 'headers.get("cf-ray")') {
+    fail('worker/requestLog.ts: the only request header the log may read is cf-ray');
+  }
+}
+// The request metrics (Analytics Engine) follow the same rule as the log: the bounded route
+// label only, never a query string, a header, a body, a credential or an address.
+requireText('worker/platform/metrics.ts', ['const route = routeLabel(pathname);']);
+{
+  const text = fs.readFileSync(path.join(ROOT, 'worker/platform/metrics.ts'), 'utf8');
+  if (/\.search\b|searchParams|\.href\b|headers\.get|\.text\(\)|\.json\(\)|\.formData\(\)|Authorization|CF-Connecting-IP/i.test(text)) {
+    fail('worker/platform/metrics.ts: request metrics must not read a query string, a header, a body, credentials or an IP address');
+  }
+}
+// Engagement telemetry in Analytics Engine never carries who watched: the data point builder
+// must not mention the account id field of the queued message.
+{
+  const text = fs.readFileSync(path.join(ROOT, 'worker/events/shortsEngagement.ts'), 'utf8');
+  const builder = text.slice(text.indexOf('export function engagementDataPoints'));
+  if (!builder || /\buid\b|user_?id|userId/.test(builder)) {
+    fail('worker/events/shortsEngagement.ts: engagementDataPoints must not write an account id to Analytics Engine');
+  }
+}
+// The database → edge webhook authenticates by HMAC signature with a replay window, never by
+// origin, user agent or a user session; it does not exist until its secret is configured; and
+// the trigger that signs reads its secret from Vault — a migration must never carry one.
+requireText('worker/events/dbEvents.ts', [
+  'verifyDbEventSignature(secret, request.headers.get(\'X-Himmih-Signature\'), body, nowSeconds)',
+  'DB_EVENT_MAX_SKEW_SECONDS',
+  "if (!secret || secret.length < DB_EVENT_MIN_SECRET_LENGTH) return deps.json({ error: 'Not found.' }, 404);",
+]);
+requireText('supabase/migrations/20261007121000_feed_db_events.sql', [
+  "from vault.decrypted_secrets where name = 'feed_webhook_secret'",
+  'exception when others then',
+]);
+{
+  const text = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261007121000_feed_db_events.sql'), 'utf8');
+  if (/[0-9a-f]{48,}/i.test(text)) fail('supabase/migrations/20261007121000_feed_db_events.sql: a migration must not contain a secret');
+  if (!/^\s*revoke all on function public\.feed_notify_edge\(\) from public, anon, authenticated;/m.test(text)) {
+    fail('supabase/migrations/20261007121000_feed_db_events.sql: the trigger function must not be executable by clients');
+  }
+}
+// The route is exempt from bot defence by path (pg_net is not a browser) — only because the
+// signature check above is what authenticates it. Keep the two in step.
+requireText('worker/botDefense.ts', ['if (pathname === "/api/internal/db-event") return true;']);
+
+// ---------------------------------------------------------------------------
+// The chat hub (worker/realtime/).
+//
+// The Durable Objects hold sockets and durable heads and NOTHING that could reach the database:
+// no Supabase import, URL or credential. The socket is opened only through a ticket the main
+// Worker signed with a dedicated secret (never SIGNING_SECRET), carried in the subprotocol list
+// (never the URL), and the object is derived from that ticket, never from a client-named id.
+// Sockets are accepted with the Hibernation API only.
+// ---------------------------------------------------------------------------
+{
+  for (const file of ['worker/realtime/shard.ts', 'worker/realtime/coordinator.ts']) {
+    const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    if (/@supabase|SUPABASE_URL|SERVICE_ROLE|rest\/v1|supabaseRpc/.test(text)) {
+      fail(`${file}: a chat hub object must never reach the database or hold a database credential`);
+    }
+    if (/\.accept\(\)/.test(text)) fail(`${file}: sockets must be accepted with acceptWebSocket (hibernation), never .accept()`);
+  }
+  requireText('worker/realtime/shard.ts', ['this.state.acceptWebSocket(server, tags)', "setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))"]);
+  const connect = fs.readFileSync(path.join(ROOT, 'worker/realtime/index.ts'), 'utf8');
+  if (!/verifyTicket\(ticket, ticketSecrets\(env\)/.test(connect) || !/parseSubprotocols\(request\.headers\.get\('Sec-WebSocket-Protocol'\)\)/.test(connect)) {
+    fail('worker/realtime/index.ts: the upgrade must verify a ticket taken from Sec-WebSocket-Protocol');
+  }
+  if (/searchParams\.get\(['"]ticket['"]\)/.test(connect)) fail('worker/realtime/index.ts: a ticket must never be read from the URL');
+  if (!/shardObjectName\(claims\.ch, claims\.s\)/.test(connect)) fail('worker/realtime/index.ts: the object must be derived from the verified ticket');
+  for (const file of ['worker/realtime/ticket.ts', 'worker/realtime/api.ts', 'worker/realtime/index.ts']) {
+    if (/SIGNING_SECRET/.test(fs.readFileSync(path.join(ROOT, file), 'utf8'))) fail(`${file}: chat tickets must not reuse SIGNING_SECRET`);
+  }
+  requireText('wrangler.realtime.jsonc', ['"workers_dev": false', '"CHAT_HUB_TICKET_SECRET"', '"new_sqlite_classes": ["ChatShard", "ChatCoordinator"]']);
+  for (const relative of sourceFiles) {
+    if (relative.startsWith('src/') && /CHAT_HUB_TICKET_SECRET/.test(fs.readFileSync(path.join(ROOT, relative), 'utf8'))) {
+      fail(`${relative}: the chat ticket secret must never be referenced in the browser bundle`);
+    }
+  }
+  // Both CSP copies name the same-site wss origins (additive) — a silent fallback must not mask a miss.
+  for (const file of ['worker/index.ts', 'public/_headers']) {
+    const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    if (!/wss:\/\/immitrip\.com wss:\/\/www\.immitrip\.com wss:\/\/immi7\.pages\.dev/.test(text)) fail(`${file}: connect-src must name the chat hub's wss origins`);
+  }
 }
 
-console.log(`Security gate passed: ${sourceFiles.length} source files and all mandatory invariants checked.`);
+// ---------------------------------------------------------------------------
+// The edge database transport (Cloudflare Hyperdrive, worker/db/).
+//
+// The service-role batch paths may reach Postgres over a pooled connection, as a role that can
+// execute ten named functions and read no table (docs/runbooks/edge-db.md). Whatever a later
+// change does, these have to stay true, and this is where they are checked:
+//   - one module holds the driver and the binding. Nothing a viewer's request runs through can
+//     see a database credential; the chat hub and the anonymous surface never mention it at all.
+//   - every query is a tagged template whose text comes from the allowlist map — no sql.unsafe,
+//     no sql.file — and that map equals, name for name, the migration's grants to the role.
+//   - the role cannot bypass RLS, has a connection cap and a statement budget, and the migration
+//     carries no password or secret.
+//   - a driver error's text (it can carry the SQL and the parameters) never leaves the module,
+//     and the call metrics carry no identifier.
+//   - the switch is born off, and a Worker configured to use the transport declares a real
+//     binding named exactly HYPERDRIVE.
+// The rule functions take a repository root and return messages, so
+// scripts/security-gate-edge-db.test.mjs can run them against fixture trees; the gate runs them
+// against this checkout right after their definitions.
+// ---------------------------------------------------------------------------
+export const EDGE_DB_MODULE = 'worker/db/hyperdrive.ts';
+export const EDGE_DB_TRANSPORT = 'worker/db/transport.ts';
+export const EDGE_DB_METRICS = 'worker/platform/dbMetrics.ts';
+export const EDGE_DB_MIGRATION = 'supabase/migrations/20261008160000_edge_db_role.sql';
+export const EDGE_DB_RUNBOOK = 'docs/runbooks/edge-db.md';
+export const EDGE_DB_WRANGLER = 'wrangler.worker.jsonc';
+/** Besides the transport chooser, only the four service-role paths may import the driver module. */
+export const EDGE_DB_CALL_SITES = ['worker/events/consumer.ts', 'worker/events/fold.ts', 'worker/events/fanout.ts', 'worker/feed/leaves.ts'];
+/** Per-viewer functions (auth.uid(), the caller's role) that must never run as the edge role. */
+export const EDGE_DB_FORBIDDEN_FUNCTIONS = [
+  'feed_viewer_vector', 'feed_page_overlay', 'feed_hydrate_posts', 'shorts_record_engagement', 'shorts_check_rate_limit_at',
+  'is_admin', 'worker_has_permission',
+];
+export const EDGE_DB_FORBIDDEN_PREFIXES = ['get_cached_', 'rec_'];
+/** The chat hub's objects and the anonymous surface: no database credential, not even the word. */
+const EDGE_DB_CREDENTIAL_FREE = [
+  'worker/realtime/shard.ts', 'worker/realtime/coordinator.ts', 'worker/realtime/index.ts', 'worker/realtime/api.ts',
+  'worker/cache/publicSurface.ts', 'wrangler.realtime.jsonc',
+];
+/**
+ * The other wrangler configs — the Pages project (functions/**), the chatbot and the social
+ * Workers — must never carry a hyperdrive binding. `wrangler hyperdrive create` run without
+ * `--config` resolves wrangler.jsonc and offers (default Yes) to write the binding into it, which
+ * would attach the database credential to the Pages Functions on the next deploy.
+ */
+export const EDGE_DB_NO_BINDING_CONFIGS = ['wrangler.jsonc', 'wrangler.chatbot.jsonc', 'wrangler.social.jsonc'];
+export const EDGE_DB_MIGRATIONS_DIR = 'supabase/migrations';
+/** Where a driver import, the binding name and connectionString are looked for (tests included). */
+const EDGE_DB_CODE_TREES = ['src', 'worker', 'functions', 'worker-chatbot', 'worker-social', 'scripts'];
+const EDGE_DB_SCAN_EXEMPT = [
+  /^worker\/db\/[^/]+\.test\.ts$/,
+  /^scripts\/security-gate(?:-edge-db\.test)?\.mjs$/,
+  /^scripts\/edge-db-setup[^/]*\.mjs$/,
+  /^infra\//,
+];
+
+const DRIVER_IMPORT = /(?:from|import|require)\s*\(?\s*['"](?:postgres|pg)(?:[/-][^'"]*)?['"]/;
+const BINDING_TOKEN = /\bHYPERDRIVE\b/;
+const CONNECTION_STRING = /connectionString/;
+const UNSAFE_SQL = /\bsql\s*\.\s*(?:unsafe|file)\s*\(/;
+/** The one line of worker/index.ts that may name the binding: its Env field. */
+const ENV_BINDING_LINE = /^\s*HYPERDRIVE\?: Hyperdrive;\s*(?:\/\/.*)?$/;
+const ERROR_LEAK = /\.(?:message|stack|query|parameters)\b/;
+const METRICS_INPUTS = /\.search\b|searchParams|\.href\b|headers\.get|\.text\(\)|\.json\(\)|\.formData\(\)|Authorization|CF-Connecting-IP/i;
+const ACCOUNT_FIELDS = /\buid\b|user_?id|userId/;
+
+function readIfPresent(root, relative) {
+  const absolute = path.join(root, relative);
+  return fs.existsSync(absolute) ? fs.readFileSync(absolute, 'utf8') : null;
+}
+
+function collectCodeFiles(root) {
+  const files = [];
+  const visit = (relativeDirectory) => {
+    const absolute = path.join(root, relativeDirectory);
+    if (!fs.existsSync(absolute)) return;
+    for (const entry of fs.readdirSync(absolute, { withFileTypes: true })) {
+      if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name.startsWith('.')) continue;
+      const relative = path.posix.join(relativeDirectory, entry.name);
+      if (entry.isDirectory()) visit(relative);
+      else if (/\.(?:[cm]?[jt]sx?)$/.test(entry.name)) files.push(relative);
+    }
+  };
+  for (const tree of EDGE_DB_CODE_TREES) visit(tree);
+  if (fs.existsSync(path.join(root, 'server.ts'))) files.push('server.ts');
+  return files;
+}
+
+/** Removes line and block comments from JSONC without looking inside strings (a URL carries "//"). */
+export function stripJsonComments(text) {
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === '"') {
+      let j = i + 1;
+      while (j < text.length && text[j] !== '"') {
+        if (text[j] === '\\') j += 1;
+        j += 1;
+      }
+      out += text.slice(i, j + 1);
+      i = j + 1;
+    } else if (ch === '/' && text[i + 1] === '/') {
+      while (i < text.length && text[i] !== '\n') i += 1;
+    } else if (ch === '/' && text[i + 1] === '*') {
+      const end = text.indexOf('*/', i + 2);
+      i = end === -1 ? text.length : end + 2;
+    } else {
+      out += ch;
+      i += 1;
+    }
+  }
+  return out;
+}
+
+export function parseJsonc(text) {
+  return JSON.parse(stripJsonComments(text).replace(/,(\s*[}\]])/g, '$1'));
+}
+
+/** SQL without its `--` and block comments. */
+function stripSqlComments(sql) {
+  return sql.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--[^\n]*/g, '');
+}
+
+/** The grantees of a GRANT, lower-cased and unquoted, without a trailing `with … option` / `granted by …`. */
+function grantees(list) {
+  return list.replace(/\b(?:with|granted)\b[\s\S]*$/i, '').split(',').map((name) => name.trim().replace(/^"|"$/g, '').toLowerCase()).filter(Boolean);
+}
+
+/** A GRANT's object list split on the commas outside parentheses (a signature has commas of its own). */
+function splitGrantObjects(list) {
+  const objects = [];
+  let depth = 0;
+  let current = '';
+  for (const ch of list) {
+    if (ch === '(') depth += 1;
+    else if (ch === ')') depth -= 1;
+    if (ch === ',' && depth === 0) {
+      objects.push(current);
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  objects.push(current);
+  return objects.map((item) => item.trim()).filter(Boolean);
+}
+
+/**
+ * The functions a migration grants EXECUTE on to himmih_edge: every
+ *   grant execute|all on function|procedure|routine a(…), b(…) to …;
+ * statement, in any schema, whatever the spacing or line breaks, with any number of grantees and
+ * either quoting. A function outside public is reported as `schema.name`, so it can never equal an
+ * allowlist entry; an object the parser cannot read is reported as written, never dropped.
+ * Comments are ignored.
+ */
+export function edgeGrantedFunctions(sql) {
+  const code = stripSqlComments(sql);
+  const granted = new Set();
+  const pattern = /\bgrant\s+(?:execute|all(?:\s+privileges)?)\s+on\s+(?:function|procedure|routine)\s+([\s\S]*?)\s+to\s+([^;]+);/gi;
+  for (const match of code.matchAll(pattern)) {
+    if (!grantees(match[2]).includes('himmih_edge')) continue;
+    for (const object of splitGrantObjects(match[1])) {
+      const named = /^(?:"?([a-z_][a-z0-9_]*)"?\s*\.\s*)?"?([a-z_][a-z0-9_]*)"?\s*(?:\([^)]*\))?$/i.exec(object);
+      if (!named) {
+        granted.add(object.toLowerCase());
+        continue;
+      }
+      const schema = (named[1] ?? 'public').toLowerCase();
+      const name = named[2].toLowerCase();
+      granted.add(schema === 'public' ? name : `${schema}.${name}`);
+    }
+  }
+  return granted;
+}
+
+/**
+ * Role memberships: `grant <roles> to … himmih_edge` — a GRANT without ON is a role grant, whatever
+ * the roles are called and however the grantee is quoted. Membership would widen the edge role to
+ * that role's power (service_role: everything).
+ */
+export function edgeMembershipGrants(sql) {
+  const found = [];
+  for (const match of stripSqlComments(sql).matchAll(/\bgrant\s+([^;]+?)\s+to\s+([^;]+);/gi)) {
+    if (/\bon\b/i.test(match[1])) continue;
+    if (grantees(match[2]).includes('himmih_edge')) found.push(match[1].trim());
+  }
+  return found;
+}
+
+/**
+ * A grant built at run time — `execute format('grant … to himmih_edge', …)`, a dynamic SQL
+ * string — is one neither this gate nor a reader can audit against the allowlist. String literals
+ * are read one at a time (a doubled quote is an escape), so two unrelated literals around a plain
+ * statement never match together.
+ */
+export function edgeDynamicGrants(sql) {
+  const found = [];
+  for (const match of stripSqlComments(sql).matchAll(/'((?:[^']|'')*)'/g)) {
+    if (/\bgrant\b/i.test(match[1]) && /\bhimmih_edge\b/i.test(match[1])) found.push(match[1]);
+  }
+  return found;
+}
+
+/**
+ * True when the file imports edgeTransportFor from the transport module AND calls it by that
+ * name — read from the syntax tree, so a comment or a string that mentions the call does not
+ * count.
+ */
+export function choosesWithEdgeTransportFor(relative, source) {
+  const sourceFile = ts.createSourceFile(relative, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const localNames = new Set();
+  let called = false;
+  const visit = (node) => {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteralLike(node.moduleSpecifier)
+      && /(?:^|\/)transport$/.test(node.moduleSpecifier.text)
+      && node.importClause?.namedBindings && ts.isNamedImports(node.importClause.namedBindings)) {
+      for (const element of node.importClause.namedBindings.elements) {
+        if ((element.propertyName ?? element.name).text === 'edgeTransportFor') localNames.add(element.name.text);
+      }
+    }
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && localNames.has(node.expression.text)) called = true;
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return localNames.size > 0 && called;
+}
+
+/** The keys of EDGE_FUNCTIONS in worker/db/hyperdrive.ts, read from the syntax tree; null when absent. */
+export function edgeAllowlistedFunctions(source) {
+  const sourceFile = ts.createSourceFile(EDGE_DB_MODULE, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  let names = null;
+  const unwrap = (node) => {
+    if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isTypeAssertionExpression(node)) {
+      return unwrap(node.expression);
+    }
+    if (ts.isCallExpression(node) && node.arguments.length > 0) return unwrap(node.arguments[0]);
+    return node;
+  };
+  const visit = (node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === 'EDGE_FUNCTIONS' && node.initializer) {
+      const literal = unwrap(node.initializer);
+      if (ts.isObjectLiteralExpression(literal)) {
+        names = literal.properties
+          .map((property) => (property.name && (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) ? property.name.text : null))
+          .filter((name) => name !== null);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return names;
+}
+
+/** Whitespace-insensitive, case-insensitive "contains" for SQL invariants. */
+function containsSql(sql, needle) {
+  const normalise = (text) => text.toLowerCase().replace(/\s+/g, ' ');
+  return normalise(sql).includes(normalise(needle));
+}
+
+function driverModuleFailures(root) {
+  const out = [];
+  const source = readIfPresent(root, EDGE_DB_MODULE);
+  if (source === null) {
+    out.push(`${EDGE_DB_MODULE}: missing — the edge transport's only driver module`);
+    return { out, allowlist: null };
+  }
+  if (!source.includes('--caching-disabled')) {
+    out.push(`${EDGE_DB_MODULE}: the header must state that the Hyperdrive config is created with --caching-disabled`);
+  }
+  if (!DRIVER_IMPORT.test(source)) out.push(`${EDGE_DB_MODULE}: must import the Postgres driver (it is the one module allowed to)`);
+  if (ERROR_LEAK.test(source)) {
+    out.push(`${EDGE_DB_MODULE}: must not reference .message, .stack, .query or .parameters — a driver error carries the SQL and the parameters; only .code may leave`);
+  }
+  if (UNSAFE_SQL.test(source)) out.push(`${EDGE_DB_MODULE}: sql.unsafe( / sql.file( are forbidden; every query is a tagged template built from EDGE_FUNCTIONS`);
+
+  const sourceFile = ts.createSourceFile(EDGE_DB_MODULE, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  let clientsCreated = 0;
+  let moduleScopeClients = 0;
+  let endsInFinally = 0;
+  const visit = (node) => {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'postgres') {
+      clientsCreated += 1;
+      let ancestor = node.parent;
+      let insideFunction = false;
+      while (ancestor) {
+        if (ts.isFunctionLike(ancestor)) { insideFunction = true; break; }
+        ancestor = ancestor.parent;
+      }
+      if (!insideFunction) moduleScopeClients += 1;
+    }
+    if (ts.isTryStatement(node) && node.finallyBlock) {
+      const scan = (inner) => {
+        if (ts.isAwaitExpression(inner) && ts.isCallExpression(inner.expression)
+          && inner.expression.expression.getText(sourceFile).replace(/\s+/g, '') === 'sql.end') {
+          endsInFinally += 1;
+        }
+        ts.forEachChild(inner, scan);
+      };
+      scan(node.finallyBlock);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  if (clientsCreated === 0) out.push(`${EDGE_DB_MODULE}: no postgres(...) client is created — the module does nothing`);
+  if (moduleScopeClients > 0) out.push(`${EDGE_DB_MODULE}: the client must be created inside a function, never at module scope`);
+  if (endsInFinally === 0) out.push(`${EDGE_DB_MODULE}: every client must be closed with \`await sql.end(\` inside a finally block`);
+
+  const allowlist = edgeAllowlistedFunctions(source);
+  if (allowlist === null) out.push(`${EDGE_DB_MODULE}: EDGE_FUNCTIONS (an object literal keyed by function name) is missing`);
+  return { out, allowlist };
+}
+
+function migrationFailures(root, allowlist) {
+  const out = [];
+  const sql = readIfPresent(root, EDGE_DB_MIGRATION);
+  if (sql === null) {
+    out.push(`${EDGE_DB_MIGRATION}: missing — the edge role's grants are the allowlist worker/db/hyperdrive.ts is checked against`);
+    return out;
+  }
+  for (const required of [
+    'nobypassrls', 'nosuperuser', 'connection limit 12', "set statement_timeout = '30s'", "set lock_timeout = '5s'",
+    'revoke all on all tables in schema public from himmih_edge',
+  ]) {
+    if (!containsSql(sql, required)) out.push(`${EDGE_DB_MIGRATION}: missing mandatory role invariant: ${required}`);
+  }
+  if (/password\s+'[^']{8,}'/i.test(sql)) out.push(`${EDGE_DB_MIGRATION}: a migration must not carry a password — the SCRAM verifier is set out of band`);
+  if (/[0-9a-f]{48,}/i.test(sql)) out.push(`${EDGE_DB_MIGRATION}: a migration must not contain a secret`);
+  const code = stripSqlComments(sql);
+  if (/(?:^|[^a-z_])(?:bypassrls|superuser|createrole|createdb|replication)\b/i.test(code)) {
+    out.push(`${EDGE_DB_MIGRATION}: the edge role may only ever be NOBYPASSRLS / NOSUPERUSER / NOCREATEROLE / NOCREATEDB / NOREPLICATION`);
+  }
+  if (/\bgrant\s+(?:execute|all)[^;]*\bon\s+all\s+(?:functions|procedures|routines)\b[^;]*\bto\b[^;]*\bhimmih_edge\b/i.test(code)) {
+    out.push(`${EDGE_DB_MIGRATION}: a blanket grant on all functions to himmih_edge is forbidden — each function is granted by name`);
+  }
+  if (edgeMembershipGrants(sql).length > 0) {
+    out.push(`${EDGE_DB_MIGRATION}: himmih_edge must not be made a member of another role (that would widen it to that role's power)`);
+  }
+  if (edgeDynamicGrants(sql).length > 0) {
+    out.push(`${EDGE_DB_MIGRATION}: a grant to himmih_edge built at run time (a string, execute format) cannot be audited against EDGE_FUNCTIONS — write it as a plain statement`);
+  }
+
+  const granted = edgeGrantedFunctions(sql);
+  if (granted.size === 0) out.push(`${EDGE_DB_MIGRATION}: no \`grant execute on function public.<name>(...) to himmih_edge;\` line found`);
+  for (const name of granted) {
+    if (EDGE_DB_FORBIDDEN_FUNCTIONS.includes(name) || EDGE_DB_FORBIDDEN_PREFIXES.some((prefix) => name.startsWith(prefix))) {
+      out.push(`${EDGE_DB_MIGRATION}: ${name} is a per-viewer function and must never be granted to himmih_edge`);
+    }
+  }
+  if (allowlist !== null) {
+    for (const name of allowlist) {
+      if (!granted.has(name)) out.push(`${EDGE_DB_MODULE}: EDGE_FUNCTIONS lists ${name}, which ${EDGE_DB_MIGRATION} does not grant to himmih_edge`);
+      if (EDGE_DB_FORBIDDEN_FUNCTIONS.includes(name) || EDGE_DB_FORBIDDEN_PREFIXES.some((prefix) => name.startsWith(prefix))) {
+        out.push(`${EDGE_DB_MODULE}: EDGE_FUNCTIONS must not contain the per-viewer function ${name}`);
+      }
+    }
+    for (const name of granted) {
+      if (!allowlist.includes(name)) out.push(`${EDGE_DB_MIGRATION}: grants ${name} to himmih_edge but EDGE_FUNCTIONS in ${EDGE_DB_MODULE} does not list it`);
+    }
+  }
+  return out;
+}
+
+/**
+ * The allowlist check reads ONE migration, so the role must be touched in no other: a later
+ * `grant … to himmih_edge` elsewhere would pass CI (the disposable suites apply only their own
+ * migrations) and widen the role in production with no signal. Comments may mention it.
+ */
+function otherMigrationFailures(root) {
+  const out = [];
+  const directory = path.join(root, EDGE_DB_MIGRATIONS_DIR);
+  if (!fs.existsSync(directory)) return out;
+  for (const entry of fs.readdirSync(directory).sort()) {
+    if (!entry.endsWith('.sql')) continue;
+    const relative = `${EDGE_DB_MIGRATIONS_DIR}/${entry}`;
+    if (relative === EDGE_DB_MIGRATION) continue;
+    if (/\bhimmih_edge\b/i.test(stripSqlComments(fs.readFileSync(path.join(directory, entry), 'utf8')))) {
+      out.push(`${relative}: himmih_edge may be created, granted, revoked or altered only in ${EDGE_DB_MIGRATION}, where the allowlist check and the fail-closed audit see it`);
+    }
+  }
+  return out;
+}
+
+/** The Pages project and the other Workers: no hyperdrive key, in no environment. */
+function noBindingConfigFailures(root) {
+  const out = [];
+  for (const relative of EDGE_DB_NO_BINDING_CONFIGS) {
+    const text = readIfPresent(root, relative);
+    if (text === null) {
+      out.push(`${relative}: missing`);
+      continue;
+    }
+    let config;
+    try {
+      config = parseJsonc(text);
+    } catch (error) {
+      out.push(`${relative}: not parseable as JSONC (${error instanceof Error ? error.message : 'unknown error'})`);
+      continue;
+    }
+    const carriers = [config, ...Object.values(config?.env ?? {})];
+    if (carriers.some((entry) => entry && typeof entry === 'object' && 'hyperdrive' in entry)) {
+      out.push(`${relative}: a hyperdrive binding belongs only in ${EDGE_DB_WRANGLER} — run every \`wrangler hyperdrive\` and \`wrangler cert\` command with --config ${EDGE_DB_WRANGLER} and answer "n" when wrangler offers to add the binding`);
+    }
+  }
+  return out;
+}
+
+function containmentFailures(root) {
+  const out = [];
+  for (const relative of collectCodeFiles(root)) {
+    if (relative === EDGE_DB_MODULE || EDGE_DB_SCAN_EXEMPT.some((pattern) => pattern.test(relative))) continue;
+    const text = fs.readFileSync(path.join(root, relative), 'utf8');
+    if (UNSAFE_SQL.test(text)) out.push(`${relative}: sql.unsafe( / sql.file( are forbidden everywhere`);
+    if (DRIVER_IMPORT.test(text)) out.push(`${relative}: only ${EDGE_DB_MODULE} may import a Postgres driver`);
+    if (CONNECTION_STRING.test(text)) out.push(`${relative}: only ${EDGE_DB_MODULE} may touch connectionString`);
+    // A test may bind a fake HYPERDRIVE to drive the chooser; it still may not import the driver.
+    if (BINDING_TOKEN.test(text) && !/\.test\.[cm]?[jt]sx?$/.test(relative)) {
+      if (relative === 'worker/index.ts') {
+        for (const line of text.split('\n')) {
+          if (BINDING_TOKEN.test(line) && !ENV_BINDING_LINE.test(line)) {
+            out.push(`worker/index.ts: HYPERDRIVE may appear only as the Env field \`HYPERDRIVE?: Hyperdrive;\`, never be read — only ${EDGE_DB_MODULE} does`);
+            break;
+          }
+        }
+      } else {
+        out.push(`${relative}: only ${EDGE_DB_MODULE} may read the HYPERDRIVE binding`);
+      }
+    }
+    if (relative.startsWith('worker/') && relative !== EDGE_DB_TRANSPORT && !EDGE_DB_CALL_SITES.includes(relative)
+      && /from\s+['"][^'"]*\/db\/hyperdrive['"]/.test(text)) {
+      out.push(`${relative}: only worker/db/transport.ts and the four service-role paths (${EDGE_DB_CALL_SITES.join(', ')}) may import ${EDGE_DB_MODULE}`);
+    }
+  }
+  // The word "Postgres" in prose is allowed (publicSurface.ts explains why a crawler must not reach
+  // it); anything that could carry or name a database credential is not.
+  const credentialMention = /hyperdrive|himmih_edge|postgres(?:ql)?:\/\//i;
+  for (const relative of EDGE_DB_CREDENTIAL_FREE) {
+    const text = readIfPresent(root, relative);
+    if (text === null) out.push(`${relative}: missing`);
+    else if (credentialMention.test(text) || DRIVER_IMPORT.test(text) || CONNECTION_STRING.test(text)) {
+      out.push(`${relative}: the chat hub and the anonymous surface must not mention Hyperdrive, the edge role, a Postgres driver or a connection string — they hold no database credential`);
+    }
+  }
+  for (const relative of EDGE_DB_CALL_SITES) {
+    const text = readIfPresent(root, relative);
+    if (text !== null && /\bedgeDbCall\b/.test(text) && !choosesWithEdgeTransportFor(relative, text)) {
+      out.push(`${relative}: a call site that uses edgeDbCall must import edgeTransportFor from worker/db/transport and call it (the switch, the kill flag and the circuit), and keep its PostgREST fallback`);
+    }
+  }
+  return out;
+}
+
+function transportFailures(root) {
+  const out = [];
+  const text = readIfPresent(root, EDGE_DB_TRANSPORT);
+  if (text === null) {
+    out.push(`${EDGE_DB_TRANSPORT}: missing — the switch and the circuit`);
+    return out;
+  }
+  if (!text.includes('parseRolloutPercent(')) out.push(`${EDGE_DB_TRANSPORT}: EDGE_DB_PERCENT must be read with parseRolloutPercent(`);
+  if (!text.includes("=== 'on'")) out.push(`${EDGE_DB_TRANSPORT}: the mode must be compared exactly (=== 'on'); anything else is off`);
+  if (!text.includes(": 'off'")) out.push(`${EDGE_DB_TRANSPORT}: the mode's only default is 'off'`);
+  for (const match of text.matchAll(/parseRolloutPercent\(([^()]*)\)/g)) {
+    const fallback = match[1].split(',')[1];
+    if (fallback === undefined || fallback.trim() !== '0') out.push(`${EDGE_DB_TRANSPORT}: parseRolloutPercent must fall back to 0 — a blank or mistyped percent means nobody`);
+  }
+  // A default is an assignment (`mode = 'on'`), a nullish/or fallback, or a ternary's else branch.
+  if (/[^=!<>]=\s*'(?:on|shadow)'|(?:\?\?|\|\||:)\s*'(?:on|shadow)'/.test(text)) {
+    out.push(`${EDGE_DB_TRANSPORT}: no default may be 'on' or 'shadow'`);
+  }
+  return out;
+}
+
+function metricsFailures(root) {
+  const out = [];
+  const text = readIfPresent(root, EDGE_DB_METRICS);
+  if (text === null) {
+    out.push(`${EDGE_DB_METRICS}: missing`);
+    return out;
+  }
+  if (METRICS_INPUTS.test(text)) out.push(`${EDGE_DB_METRICS}: database call metrics must not read a query string, a header, a body, credentials or an IP address`);
+  const start = text.indexOf('export function dbDataPoint');
+  if (start === -1) out.push(`${EDGE_DB_METRICS}: the data point builder dbDataPoint is missing`);
+  else if (ACCOUNT_FIELDS.test(text.slice(start))) out.push(`${EDGE_DB_METRICS}: dbDataPoint must not write an account id to Analytics Engine`);
+  return out;
+}
+
+function wranglerFailures(root) {
+  const out = [];
+  const text = readIfPresent(root, EDGE_DB_WRANGLER);
+  if (text === null) {
+    out.push(`${EDGE_DB_WRANGLER}: missing`);
+    return out;
+  }
+  let config;
+  try {
+    config = parseJsonc(text);
+  } catch (error) {
+    out.push(`${EDGE_DB_WRANGLER}: not parseable as JSONC (${error instanceof Error ? error.message : 'unknown error'})`);
+    return out;
+  }
+  const vars = config.vars ?? {};
+  for (const name of ['EDGE_DB', 'EDGE_DB_PATHS', 'EDGE_DB_PERCENT']) {
+    if (typeof vars[name] !== 'string') out.push(`${EDGE_DB_WRANGLER}: vars.${name} must be declared as a string (the switch is explicit, born "off")`);
+  }
+  if (typeof vars.EDGE_DB === 'string' && !['off', 'shadow', 'on'].includes(vars.EDGE_DB)) {
+    out.push(`${EDGE_DB_WRANGLER}: vars.EDGE_DB must be "off", "shadow" or "on" (it reads as off, but a typo in a switch is a mistake to fix)`);
+  }
+  const datasets = Array.isArray(config.analytics_engine_datasets) ? config.analytics_engine_datasets : [];
+  if (!datasets.some((entry) => entry && entry.binding === 'DB_METRICS' && entry.dataset === 'himmih_db')) {
+    out.push(`${EDGE_DB_WRANGLER}: analytics_engine_datasets must declare { "binding": "DB_METRICS", "dataset": "himmih_db" } — the transport decision is a measurement`);
+  }
+  const bindings = Array.isArray(config.hyperdrive) ? config.hyperdrive : [];
+  for (const entry of bindings) {
+    if (!entry || entry.binding !== 'HYPERDRIVE') out.push(`${EDGE_DB_WRANGLER}: the only hyperdrive binding allowed is named exactly HYPERDRIVE`);
+    else if (typeof entry.id !== 'string' || !/^[0-9a-f]{32}$/.test(entry.id)) out.push(`${EDGE_DB_WRANGLER}: the HYPERDRIVE binding must carry the real config id, not a placeholder`);
+  }
+  if (['shadow', 'on'].includes(vars.EDGE_DB) && !bindings.some((entry) => entry && entry.binding === 'HYPERDRIVE')) {
+    out.push(`${EDGE_DB_WRANGLER}: EDGE_DB is "${vars.EDGE_DB}" but no hyperdrive binding named HYPERDRIVE is declared — uncomment the block with the real id first`);
+  }
+  return out;
+}
+
+function runbookFailures(root) {
+  const text = readIfPresent(root, EDGE_DB_RUNBOOK);
+  if (text === null) return [`${EDGE_DB_RUNBOOK}: missing — the runbook must exist and document that the Hyperdrive config is created with --caching-disabled`];
+  if (!text.includes('--caching-disabled')) return [`${EDGE_DB_RUNBOOK}: must document that the Hyperdrive config is created with --caching-disabled`];
+  return [];
+}
+
+/** Every edge-transport rule, against the tree at `root`. Pure: returns messages, never exits. */
+export function edgeDbTransportFailures(root) {
+  const { out, allowlist } = driverModuleFailures(root);
+  return [
+    ...out,
+    ...migrationFailures(root, allowlist),
+    ...otherMigrationFailures(root),
+    ...containmentFailures(root),
+    ...transportFailures(root),
+    ...metricsFailures(root),
+    ...wranglerFailures(root),
+    ...noBindingConfigFailures(root),
+    ...runbookFailures(root),
+  ];
+}
+
+for (const failure of edgeDbTransportFailures(ROOT)) fail(failure);
+
+// Reporting happens only when this file is the script being run: an import (the rule tests)
+// must neither print nor exit.
+if (IS_ENTRY_POINT) {
+  if (failures.length) {
+    console.error('Security gate failed:');
+    for (const failure of failures) console.error(`  - ${failure}`);
+    process.exit(1);
+  }
+
+  console.log(`Security gate passed: ${sourceFiles.length} source files and all mandatory invariants checked.`);
+}

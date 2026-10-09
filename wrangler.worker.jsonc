@@ -85,13 +85,33 @@
   // Drains the search-index outbox (search_documents.doc_version vs indexed_version) into
   // R2 for AI Search to pick up. A no-op until SEARCH_INDEX and the service-role secret
   // exist, so this is safe to deploy ahead of that configuration.
+  //
+  // The second schedule folds queued Shorts counter deltas into the Shorts' rows (worker/events/
+  // fold.ts) at minutes 3, 8, 13 … — away from the database's own pg_cron minutes (0/5, 2/7,
+  // 4/9). A no-op while ENGAGEMENT_PIPELINE is "off".
   "triggers": {
-    "crons": ["*/5 * * * *"]
+    "crons": ["*/5 * * * *", "3-59/5 * * * *"]
   },
 
   // Persistent, global fail-open fallback for reviewed cache-aside resources.
   "kv_namespaces": [
     { "binding": "CACHE_KV", "id": "b9d5f2e5a954497d983bb394b06c7255" }
+  ],
+
+  // Hyperdrive: the Worker's pooled Postgres connection for the service-role batch paths ONLY
+  // (worker/db/hyperdrive.ts is the single module that reads this binding; docs/runbooks/edge-db.md).
+  // The config is created with --caching-disabled: every call is `select public.fn(...)` on a
+  // volatile function, which Hyperdrive's cache cannot recognise as a write. The origin password
+  // lives in the Hyperdrive config on Cloudflare, never in this file, a secret or git.
+  // Local dev: WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgres://… (a PGlite/
+  // disposable DB), or leave unset — every edge path falls back to PostgREST when unbound.
+  //
+  // Config `himmih-edge-db`, created 2026-10-08 with `wrangler hyperdrive create … --caching-disabled
+  // --sslmode verify-ca --origin-connection-limit 8` over the Access-gated tunnel hostname (see the
+  // runbook). The security gate requires this binding — named exactly HYPERDRIVE, with a real id —
+  // whenever EDGE_DB below is not "off"; with "off" it is bound but unused (every path on PostgREST).
+  "hyperdrive": [
+    { "binding": "HYPERDRIVE", "id": "238796b940fa4dcdadd6b5995153e476" }
   ],
 
   // Durable Objects serialize each counter increment. This is required for limits
@@ -101,15 +121,28 @@
   // addressed as AI_ASSISTANT.jurisdiction("eu").idFromName(<verified user id>), so the data is
   // stored only in the EU and no request can reach another user's object. The jurisdiction is
   // part of the object id: changing it later would orphan every existing conversation.
+  //
+  // FEED_REFRESHER (worker/feed/refresher.ts) is one global object that folds the database's
+  // change events into at most one feed-pool rebuild per five seconds — the alternative,
+  // deleting the cached pool on every post, would send every colo to Postgres at once.
+  //
+  // CHAT_SHARD / CHAT_COORDINATOR are the chat hub's objects (worker/realtime/), which live in
+  // the SEPARATE Worker `immigration-realtime` (wrangler.realtime.jsonc): a deploy of this Worker
+  // restarts its own objects and would drop every chat socket, so the sockets live elsewhere and
+  // this Worker only publishes to them. Deploy immigration-realtime BEFORE this block ships.
   "durable_objects": {
     "bindings": [
       { "name": "RATE_LIMITER", "class_name": "RateLimiter" },
-      { "name": "AI_ASSISTANT", "class_name": "AiAssistant" }
+      { "name": "AI_ASSISTANT", "class_name": "AiAssistant" },
+      { "name": "FEED_REFRESHER", "class_name": "FeedPoolRefresher" },
+      { "name": "CHAT_SHARD", "class_name": "ChatShard", "script_name": "immigration-realtime" },
+      { "name": "CHAT_COORDINATOR", "class_name": "ChatCoordinator", "script_name": "immigration-realtime" }
     ]
   },
   "migrations": [
     { "tag": "v1-rate-limiter", "new_sqlite_classes": ["RateLimiter"] },
-    { "tag": "v2-ai-assistant", "new_sqlite_classes": ["AiAssistant"] }
+    { "tag": "v2-ai-assistant", "new_sqlite_classes": ["AiAssistant"] },
+    { "tag": "v3-feed-refresher", "new_sqlite_classes": ["FeedPoolRefresher"] }
   ],
 
   // Producer only — this Worker never consumes either queue. Both queues and their
@@ -118,12 +151,124 @@
   // (source in worker-social/). handleChat publishes to the former after a chat response
   // streams; handleCommentCreate publishes to the latter after a comment/journey-comment
   // insert succeeds.
+  //
+  // himmih-engagement (architecture plan 2026-10-06, phase 3) is a queue this Worker both
+  // produces to and consumes: POST /api/events/shorts enqueues a viewer's engagement batch, the
+  // consumer applies up to 25 of them per database call (worker/events/consumer.ts).
+  //   max_batch_size 25      one database call per 25 messages — sized so a call finishes well
+  //                          inside PostgREST's 8 s statement timeout (the function also stops
+  //                          starting messages after ~4 s and the rest are retried)
+  //   max_batch_timeout 5    a quiet hour still flushes within seconds
+  //   max_concurrency 10     the most batches ever in flight against Postgres at once — the
+  //                          backpressure valve; the queue holds the rest (25 GB)
+  //   max_retries 20         with the consumer's jittered delays (15 s … 10 min) the queue itself
+  //                          absorbs roughly three hours of database outage before the dead
+  //                          letter queue — never an endless loop
+  //   retry_delay 30         default; the consumer sets its own jittered delay per message
+  // BEFORE THE FIRST DEPLOY with this block, create BOTH queues with a 7-day retention — the
+  // lifetime of the idempotency receipts, so a dead-letter replay can never be counted twice:
+  //   npx wrangler queues create himmih-engagement     --message-retention-period-secs 604800
+  //   npx wrangler queues create himmih-engagement-dlq --message-retention-period-secs 604800
+  // See docs/runbooks/engagement-pipeline.md.
+  //
+  // himmih-feed-events (fan-out on write, worker/events/feedConsumer.ts): one message per post
+  // that just became visible, produced by the database-event route; the consumer writes the
+  // post into each follower's list (Redis). Smaller batches and lower concurrency than the
+  // engagement queue — one message can be ten pages of a thousand followers.
+  // BEFORE THE FIRST DEPLOY (same 7-day retention, same reason — ZADD is idempotent anyway):
+  //   npx wrangler queues create himmih-feed-events     --message-retention-period-secs 604800
+  //   npx wrangler queues create himmih-feed-events-dlq --message-retention-period-secs 604800
+  // See docs/runbooks/feed-db-events.md.
   "queues": {
     "producers": [
       { "queue": "chatbot-historico", "binding": "CHATBOT_HISTORICO" },
-      { "queue": "moderacao", "binding": "MODERACAO" }
+      { "queue": "moderacao", "binding": "MODERACAO" },
+      { "queue": "himmih-engagement", "binding": "ENGAGEMENT_QUEUE" },
+      { "queue": "himmih-feed-events", "binding": "FEED_QUEUE" },
+      // Producer only: a chat publish that could not reach a shard; consumed by immigration-realtime.
+      { "queue": "himmih-chat-hub", "binding": "CHAT_HUB_RETRY" }
+    ],
+    "consumers": [
+      {
+        "queue": "himmih-engagement",
+        "max_batch_size": 25,
+        "max_batch_timeout": 5,
+        "max_retries": 20,
+        "max_concurrency": 10,
+        "retry_delay": 30,
+        "dead_letter_queue": "himmih-engagement-dlq"
+      },
+      {
+        "queue": "himmih-feed-events",
+        "max_batch_size": 20,
+        "max_batch_timeout": 5,
+        "max_retries": 20,
+        "max_concurrency": 5,
+        "retry_delay": 60,
+        "dead_letter_queue": "himmih-feed-events-dlq"
+      }
     ]
   },
+
+  // Workers Analytics Engine — high-cardinality telemetry that must not live in Postgres.
+  //   himmih_engagement  one data point per Shorts event (no account id; worker/events/
+  //                      shortsEngagement.ts documents the columns)
+  //   himmih_api         one data point per /api request: route label, status, latency, colo
+  //                      (worker/platform/metrics.ts). Datasets are created on first write.
+  //   himmih_db          one data point per service call to the database — function, transport,
+  //                      outcome, SQLSTATE class, latency, units; no ids (worker/platform/dbMetrics.ts)
+  "analytics_engine_datasets": [
+    { "binding": "ENGAGEMENT_EVENTS", "dataset": "himmih_engagement" },
+    { "binding": "API_METRICS", "dataset": "himmih_api" },
+    { "binding": "DB_METRICS", "dataset": "himmih_db" }
+  ],
+
+  // Cloudflare's rate-limit binding: per location, settles asynchronously, free of storage
+  // writes — right for a coarse flood cap on telemetry, wrong for anything that spends money
+  // (those stay on the RATE_LIMITER Durable Object). 12 engagement batches a minute per account
+  // matches the database's own 600/hour budget with some slack; the player sends ~2–10 while
+  // someone swipes continuously.
+  "ratelimits": [
+    // 2026-10-09: raised 12 -> 40 on the owner's explicit permission ("podes mexer no limite se for
+    // necessário, desde que haja segurança sempre contra ataques"), because 12 was measured wrong,
+    // not because a feature needed it to pass.
+    //
+    // WHAT 12 WAS BASED ON: the comment above said "the player sends ~2–10 while someone swipes
+    // continuously". MEASURED on production, one member watching Shorts on 2026-10-09:
+    //     08:33  10 requests,  3 rejected
+    //     08:34  17 requests, 13 rejected
+    //     08:35  12 requests, 10 rejected
+    //     ordinary browsing  1–8 requests, 0 rejected
+    // So the cap is right for browsing and wrong for continuous swiping, by about 40 % at the peak.
+    // Half the engagement batches of a real session were refused. Nothing fell back to the database
+    // (worker/events/api.ts answers busy and the client retries once, never the direct RPC — "a busy
+    // queue is the moment the database must be spared"), so the cost was LOST telemetry: undercounted
+    // views and a weaker ranking signal, for the people who use Shorts most.
+    //
+    // WHY THIS DOES NOT WEAKEN PROTECTION OF THE DATABASE, which is the thing the cap exists for.
+    // The producer's rate is decoupled from the database's by the queue: `max_concurrency 10` below
+    // is the backpressure valve, so Postgres sees at most 10 batches in flight no matter how fast
+    // accounts enqueue, and the queue holds the rest (25 GB). Raising how fast one account may
+    // ENQUEUE does not raise how fast anything is APPLIED. The three real controls are untouched:
+    // the per-Short limit enforced inside shorts_ingest_engagement_batch, the bounded request body
+    // (ENGAGEMENT_LIMITS.maxBodyBytes), and the fact that the route requires a signed-in account.
+    //
+    // 40/60 s is ~2.3x the measured peak of a heavy session and still a genuine flood cap: a script
+    // left to run would otherwise post thousands a minute. If a future measurement shows a real
+    // session above ~25/min, batch harder on the client instead of raising this again.
+    // 2026-10-09, later: the 12 -> 40 change above DID NOT TAKE EFFECT on namespace 7301. Two hours
+    // after Worker 95e1b2af (limit 40) was live, with every later version also carrying 40, one
+    // member's minutes were: 10:44Z 28 requests / 12 rejected, 10:45Z 38 / 32, 10:46Z 35 / 19 —
+    // impossible under a 40/60 s cap, consistent with ~12. wrangler's own readout of the uploaded
+    // config said "40 requests/60s", so the config was sent; the platform kept the namespace's
+    // original limit. Cloudflare documents the namespace_id as the identity of the rate limit and
+    // says the API is "eventually consistent", but two hours is not propagation. Fix = a NEW
+    // namespace_id: a fresh namespace is created with this limit, and its counters start empty.
+    // Keep 7301 retired — do not reuse it for anything.
+    { "name": "ENGAGEMENT_RATE_LIMIT", "namespace_id": "7303", "simple": { "limit": 40, "period": 60 } },
+    // The Home aggregator: a page every second for a minute is already far beyond a reader.
+    { "name": "HOME_RATE_LIMIT", "namespace_id": "7302", "simple": { "limit": 60, "period": 60 } }
+  ],
 
   // Non-secret vars. Secrets (GEMINI_API_KEY, SUPABASE_ANON_KEY, CLOUDFLARE_API_TOKEN) go via
   // `wrangler secret put`. AI_GATEWAY_ID is optional: create an AI Gateway in the Cloudflare
@@ -139,7 +284,126 @@
     // (ai_can_manage()), "on" to everyone. Promote one step at a time.
     // 2026-10-04: "on" on the owner's instruction — every signed-in account uses v2.
     // Rollback: set "off" and deploy; the journey chat falls back to /api/chat on the 404.
-    "AI_ASSISTANT_V2": "on"
+    "AI_ASSISTANT_V2": "on",
+    // Shorts engagement through the queue: "off" (today's direct RPC for everyone) | "on" |
+    // "drain" (route off, consumer + maintenance keep running until the backlog is empty — the
+    // rollback step). ENGAGEMENT_PIPELINE_PERCENT is the share of accounts routed while "on";
+    // raise it one step at a time (5 → 25 → 50 → 100), watching docs/runbooks/engagement-pipeline.md.
+    // A blank or mistyped percent means 0 (off), never everyone. The route also needs the
+    // SUPABASE_SERVICE_ROLE_KEY secret (the consumer's credential) to answer anything but 404.
+    // 2026-10-08: "on" for everyone on the owner's instruction ("liga tudo já").
+    "ENGAGEMENT_PIPELINE": "on",
+    "ENGAGEMENT_PIPELINE_PERCENT": "100",
+    // Share of /api requests written to the himmih_api dataset (0–1). 1 while traffic is small.
+    "API_METRICS_SAMPLE_RATE": "1",
+    // The Home aggregator (worker/feed/): "off" (today's requests) | "on" for the share of
+    // accounts in HOME_AGGREGATOR_PERCENT. Needs migration 20261007110000 applied first; while
+    // its functions are absent the route answers 404 and the Feed keeps today's path anyway.
+    // 2026-10-08: "on" for everyone on the owner's instruction ("liga tudo já").
+    "HOME_AGGREGATOR": "on",
+    "HOME_AGGREGATOR_PERCENT": "100",
+    // The aggregator's Redis structures (the viewer's following list and seen set,
+    // worker/cache/redisStructures.ts): "off" | "on". Needs the Upstash secrets
+    // (UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN) AND a measured round trip from the
+    // Worker before "on" — see docs/runbooks/feed-db-events.md. Fail-open either way.
+    "FEED_FOLLOWING_LIST": "off",
+    // The database → edge webhook (/api/internal/db-event, worker/events/dbEvents.ts) is
+    // configured by the secret DB_EVENT_SECRET (`wrangler secret put`), the same value the
+    // trigger reads from Vault (supabase/migrations/20261007121000). Absent = route is 404.
+    //
+    // The chat hub (worker/realtime/, docs/runbooks/chat-hub.md): "off" | "shadow" (every send
+    // is published to the shards, no ticket is issued — nobody depends on it yet) | "on" for
+    // CHAT_HUB_PERCENT of accounts (staff first while CHAT_HUB_STAFF_FIRST) and the channel
+    // kinds in CHAT_HUB_KINDS ("group", "inbox"). CHAT_HUB_DUAL "true" keeps the legacy channel
+    // open beside the socket and the client reports what each delivered (the compare stage).
+    // CHAT_HUB_EPOCH is baked into every ticket — bump it to invalidate them all at once; it must
+    // equal immigration-realtime's. Needs the secret CHAT_HUB_TICKET_SECRET (same value in both
+    // Workers) and migration 20261007200000 applied; without either the ticket route is 404.
+    // 2026-10-08: "on" for everyone, group and inbox channels, with the legacy Realtime channel kept
+    // open beside the socket (CHAT_HUB_DUAL "true": both feed the same reducer, so a hub problem
+    // costs nothing but duplicate delivery work) — owner's "liga tudo já". Rollback: "off".
+    "CHAT_HUB": "on",
+    "CHAT_HUB_PERCENT": "100",
+    "CHAT_HUB_KINDS": "group,inbox",
+    "CHAT_HUB_STAFF_FIRST": "true",
+    "CHAT_HUB_DUAL": "true",
+    "CHAT_HUB_EPOCH": "1",
+    "CHAT_TICKET_TTL_SECONDS": "900",
+    "CHAT_HUB_JURISDICTION": "eu",
+    "CHAT_HUB_SHARD_TARGET": "2000",
+    // How an access token is confirmed against Supabase Auth (worker/index.ts getUserId):
+    // "always" = today (per isolate, per minute), "shared" = one confirmation per token per
+    // minute platform-wide (KV), "local" = the ES256 signature alone, except on routes that
+    // spend money or storage. Promote one step at a time; "shared" keeps today's semantics.
+    // 2026-10-08: "shared" (same semantics as "always", one confirmation per token per minute
+    // platform-wide instead of per isolate) — owner's "liga tudo já".
+    "AUTH_REMOTE_CHECK": "shared",
+    // The edge database transport (worker/db/transport.ts, docs/runbooks/edge-db.md):
+    // "off" (default: every service-role call goes to PostgREST as today) | "shadow" (the
+    // 'pools' refresh runs both transports and compares; writes are never shadowed) | "on"
+    // for the paths in EDGE_DB_PATHS. Paths: "pools" (refreshFeedPools), "maintenance" (fold/
+    // rescore/prune), "fanout" (follower pages), "engagement" (the queue consumer; also gated
+    // by EDGE_DB_PERCENT, share of chunks by message id — a blank or mistyped value means 0).
+    // Needs the hyperdrive binding above (uncommented, real id) before any value but "off".
+    // Rollback without a deploy:
+    //   npx wrangler kv key put --binding CACHE_KV --config wrangler.worker.jsonc --remote himmi:v2:edge-db:kill 1
+    // (`--remote` is required: wrangler 4 writes to the LOCAL dev store without it). The flag
+    // covers "shadow" too. Allow 2–3 minutes for the last isolate to follow — KV propagation, the
+    // key's 60 s edge cache and the per-isolate memo of 60 s — and look for `edge_db_circuit` log
+    // lines with reason "kill" as the confirmation — or set "off" and deploy.
+    // 2026-10-08: "on" for the four paths at 100 % after the shadow stage showed three cron ticks
+    // with shadowMismatches 0 / shadowDrift 0 / no edge failure (owner's "liga tudo já": the stages
+    // ran minutes apart, each verified, instead of days). Every edge failure still falls back to
+    // PostgREST; the kill flag above takes the whole platform back without a deploy.
+    "EDGE_DB": "on",
+    "EDGE_DB_PATHS": "pools,maintenance,fanout,engagement",
+    "EDGE_DB_PERCENT": "100",
+
+    // The database's own recurring jobs, driven from this Worker's `*/5` cron instead of pg_cron
+    // (worker/jobs/dbJobs.ts): create_booking_reminders, dispatch_pending_notification_emails and
+    // ads_lifecycle_tick. Measured reason, 2026-10-09: pg_cron's bookkeeping was 125 508 writes and
+    // 0.23 % of database CPU, and an every-minute pg_cron job is what took the site down on
+    // 2026-08-07. The work itself stays in Postgres — this moves the trigger, not the 3.48 % the
+    // three functions cost — so do not read it as a throughput win.
+    //
+    // BORN OFF, AND IT MUST STAY OFF UNTIL pg_cron NO LONGER HAS THEM. Two of the three send email
+    // or advance advertising state; with both schedulers live every tick fires twice and people get
+    // duplicate email. Cutover, each step needing its own go:
+    //   1. deploy with "off"                        — no behaviour change
+    //   2. select cron.unschedule(5|6|51)           — nothing runs them for at most one tick
+    //   3. set "on" here and deploy the vars        — the Worker takes over
+    // Back out the same way: "off" first, then cron.schedule() the three again.
+    // 2026-10-09: step 3 of the cutover. Steps 1 and 2 done in this order — the code shipped with
+    // "off" (Worker aabb8c45), then cron.unschedule(5), (6) and (51) ran against production with
+    // the three jobs' exact schedules and commands recorded for a one-statement rollback. From this
+    // deploy on, the Worker's */5 tick is the ONLY scheduler for create_booking_reminders,
+    // dispatch_pending_notification_emails and ads_lifecycle_tick. Proof of life: a `db_jobs` log
+    // line with ran=3 on the first tick, and no new rows for jobids 5/6/51 in cron.job_run_details.
+    "DB_JOBS": "on",
+
+    // GET /api/shorts/viral served from the edge (worker/shortsFeed.ts): the shared pool the cron
+    // already refreshes, ranked with the viewer's own cached vector, instead of every viewer
+    // re-running `shorts_viral_feed` in Postgres. Measured reason, 2026-10-09: that function is
+    // 10 873 calls at 17.5 ms, 190 198 ms of database time over 36 days, with no cache anywhere.
+    // On a warm path this costs ONE database call (the per-viewer block check) and the ranking
+    // stops touching Postgres at all.
+    //
+    // Needs migration 20261009120000 (applied 2026-10-09) only for the single-Short route that
+    // comes next; the viral route reuses feed_pool_shorts_viral and feed_viewer_vector, which
+    // already exist and already hold no viewer state in any shared key.
+    //
+    // 2026-10-09: "on" at 100 % on the owner's instruction ("publique"), in the same session that
+    // built it. The staged 5 -> 25 -> 100 the comment used to prescribe was dropped deliberately and
+    // the reason is worth keeping: production serves 434 API requests a day, so a stage would
+    // observe nothing. Steps buy confidence from traffic, and there is no traffic to buy it from.
+    //
+    // What makes that acceptable here, rather than reckless: the client treats EVERY failure as
+    // "fall back" — 404, a non-JSON 200, a network error, all return null and go to the direct RPC,
+    // which still works and still filters blocks in SQL. The route itself answers 404 rather than
+    // guessing whenever a leaf or the block check is unreadable. 15 tests pin exactly those paths.
+    // Rollback is this value back to "off" and one Worker deploy; nothing else has to move.
+    "SHORTS_EDGE": "on",
+    "SHORTS_EDGE_PERCENT": "100"
   },
 
   "observability": {

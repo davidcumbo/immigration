@@ -1,0 +1,106 @@
+/**
+ * GET /api/home/page — the Home aggregator's route (worker/feed/aggregator.ts).
+ *
+ * ROLLOUT (no deploy to move between steps)
+ *   HOME_AGGREGATOR          "off" (default) | "on"
+ *   HOME_AGGREGATOR_PERCENT  0–100, share of accounts served while "on" (default 100)
+ *
+ *   off, or outside the share → 404 AGGREGATOR_OFF, and the Feed keeps today's requests.
+ *   The same answer is given while the database functions do not exist yet (migration
+ *   20261007110000 not applied): nothing can be switched on before its data is there.
+ *
+ * Per-viewer colo cache: ten seconds, keyed by the VERIFIED account id and the cursor, so two
+ * tabs or a refresh within ten seconds cost nothing and no viewer can ever read another's page.
+ */
+
+import { assembleHomePage, type AggregatorEnv, type HomePagePayload } from './aggregator';
+import { LeafUnavailable } from './leaves';
+import { inRollout, parseRolloutPercent } from '../platform/rollout';
+
+export const HOME_PAGE_ROUTE = '/api/home/page';
+const ROLLOUT_FEATURE = 'home-aggregator';
+const RESPONSE_CACHE_SECONDS = 10;
+const CURSOR_MAX = 512;
+const EXCLUDE_MAX = 60;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface HomeApiEnv {
+  HOME_AGGREGATOR?: string;
+  HOME_AGGREGATOR_PERCENT?: string;
+  HOME_RATE_LIMIT?: RateLimit;
+}
+
+export interface HomeApiDeps {
+  getBearerToken(request: Request): string | null;
+  getUserId(token: string | null): Promise<string | null>;
+  json(data: unknown, status?: number, extra?: Record<string, string>): Response;
+  /** ctx.waitUntil — work that may finish after the response (remembering what was shown). */
+  waitUntil?: (promise: Promise<unknown>) => void;
+  assemble?: typeof assembleHomePage;
+  now?: () => number;
+}
+
+export function homeAggregatorServes(env: HomeApiEnv, userId: string): boolean {
+  if ((env.HOME_AGGREGATOR ?? 'off').trim().toLowerCase() !== 'on') return false;
+  return inRollout(ROLLOUT_FEATURE, userId, parseRolloutPercent(env.HOME_AGGREGATOR_PERCENT, 100));
+}
+
+function responseCache(): Cache | null {
+  const global = globalThis as { caches?: { default?: Cache } };
+  return global.caches?.default ?? null;
+}
+
+async function cacheKeyFor(userId: string, cursor: string, exclude: string): Promise<Request> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${cursor}|${exclude}`));
+  const hex = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  return new Request(`https://feed.himmih.internal/home/${userId}/${hex}`);
+}
+
+export async function handleHomePage(request: Request, env: HomeApiEnv & AggregatorEnv, deps: HomeApiDeps): Promise<Response> {
+  const token = deps.getBearerToken(request);
+  const userId = await deps.getUserId(token);
+  if (!userId || !token) return deps.json({ error: 'Invalid or expired session.', code: 'UNAUTHORIZED' }, 401);
+  if (!homeAggregatorServes(env, userId)) return deps.json({ error: 'Home aggregator is not enabled.', code: 'AGGREGATOR_OFF' }, 404);
+
+  const url = new URL(request.url);
+  const cursorRaw = url.searchParams.get('cursor') ?? '';
+  if (cursorRaw.length > CURSOR_MAX) return deps.json({ error: 'Invalid cursor.', code: 'INVALID_INPUT' }, 400);
+  const excludeShorts = (url.searchParams.get('exclude') ?? '').split(',').filter((id) => UUID_RE.test(id)).slice(0, EXCLUDE_MAX);
+
+  if (env.HOME_RATE_LIMIT) {
+    try {
+      const { success } = await env.HOME_RATE_LIMIT.limit({ key: `home:${userId}` });
+      if (!success) return deps.json({ error: 'Too many requests.', code: 'RATE_LIMITED', retryAfterSeconds: 60 }, 429, { 'Retry-After': '60' });
+    } catch { /* coarse limiter down: the per-viewer cache and the database's own limits still apply */ }
+  }
+
+  const cache = responseCache();
+  const key = cache ? await cacheKeyFor(userId, cursorRaw, excludeShorts.join(',')) : null;
+  if (cache && key) {
+    const hit = await cache.match(key).catch(() => undefined);
+    if (hit) {
+      // Re-marked private for the browser; the colo copy under the uid-scoped key is ours.
+      return new Response(hit.body, { status: 200, headers: { ...Object.fromEntries(hit.headers), 'Cache-Control': `private, max-age=${RESPONSE_CACHE_SECONDS}`, Vary: 'Authorization', 'X-Home-Cache': 'colo' } });
+    }
+  }
+
+  let payload: HomePagePayload;
+  try {
+    payload = await (deps.assemble ?? assembleHomePage)({ env, token, userId, cursor: cursorRaw || null, excludeShorts, waitUntil: deps.waitUntil, now: deps.now });
+  } catch (error) {
+    if (error instanceof LeafUnavailable && error.reason === 'missing') {
+      return deps.json({ error: 'Home aggregator is not enabled.', code: 'AGGREGATOR_OFF' }, 404);
+    }
+    console.error(JSON.stringify({ msg: 'home_aggregator_failed', leaf: error instanceof LeafUnavailable ? error.leaf : 'unknown' }));
+    return deps.json({ error: 'Home is temporarily unavailable.', code: 'SERVER_ERROR', retryAfterSeconds: 15 }, 503, { 'Retry-After': '15' });
+  }
+
+  const response = deps.json(payload, 200, { 'Cache-Control': `private, max-age=${RESPONSE_CACHE_SECONDS}`, Vary: 'Authorization' });
+  if (cache && key) {
+    const copy = new Response(JSON.stringify(payload), {
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${RESPONSE_CACHE_SECONDS}` },
+    });
+    await cache.put(key, copy).catch(() => undefined);
+  }
+  return response;
+}

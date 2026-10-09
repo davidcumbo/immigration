@@ -203,6 +203,13 @@ describe('worker bot defense', () => {
     expect(res.status).not.toBe(403);
   });
 
+  it('never blocks the database’s change events (pg_net is not a browser; the route verifies a signature)', async () => {
+    stubRpc();
+    // Without DB_EVENT_SECRET configured the route answers 404 — the point is that it is not our 403.
+    const res = await fetchAs('/api/internal/db-event', 'pg_net/0.20.0', { method: 'POST', body: '{}' });
+    expect(res.status).not.toBe(403);
+  });
+
   it('leaves normal browser traffic untouched', async () => {
     stubRpc(SEO_RPC);
     expect((await fetchAs(SEO_PATH, UA.chrome)).status).toBe(200);

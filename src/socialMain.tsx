@@ -15,6 +15,7 @@ import { startWebVitals } from './lib/performance/webVitals';
 import { installRequestMetrics } from './lib/performance/requestMetrics';
 import { registerServiceWorker } from './lib/serviceWorker';
 import { hideBootSplash } from './lib/bootSplash';
+import { installScrollLockGuard } from './lib/scrollLock';
 import { loadEditorialFont } from './lib/editorialFont';
 import './index.css';
 // After index.css on purpose: the surface language refines what the base
@@ -77,6 +78,9 @@ installRequestMetrics();
 loadLocale(resolveInitialLanguage())
   .catch(() => { /* loadLocale degrades internally; render regardless */ })
   .finally(() => {
+    // The document must always be able to scroll unless a surface holds the lock
+    // (lib/scrollLock.ts); this clears anything else that ever freezes it, for the app's lifetime.
+    installScrollLockGuard((cleared) => console.warn('scroll_lock_orphan_cleared', cleared.join(',')));
     createRoot(document.getElementById('root')!).render(
       <StrictMode>
         <ErrorBoundary>

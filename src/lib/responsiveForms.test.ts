@@ -22,12 +22,17 @@ describe('platform responsive form contract', () => {
     expect(css).toContain('font-size: 1rem !important');
   });
 
-  it('locks the page underneath semantic and legacy form modals', () => {
-    expect(css).toContain('html:has([aria-modal="true"])');
-    expect(css).toContain('body:has([aria-modal="true"])');
-    expect(css).toContain('html:has([class~="fixed"][class~="inset-0"][class*="z-"])');
+  it('locks the page underneath the scroll lock, semantic modals and legacy form modals', () => {
+    expect(css).toContain('html[data-scroll-locked],');
+    expect(css).toContain('body[data-scroll-locked],');
+    expect(css).toContain('html:has([aria-modal="true"]:not([aria-hidden="true"] *))');
+    expect(css).toContain('body:has([aria-modal="true"]:not([aria-hidden="true"] *))');
+    expect(css).toContain('html:has([class~="fixed"][class~="inset-0"][class*="z-"]:not([aria-hidden="true"]):not([aria-hidden="true"] *))');
     expect(css).toContain('body:has(.fixed.inset-0 form)');
     expect(css).toContain('overscroll-behavior: none');
+    // Never on role="dialog" alone (a non-modal dock froze every page), never via `no-nav`.
+    expect(css).not.toMatch(/:has\(\[role="dialog"\]\)/);
+    expect(css).not.toMatch(/body\.no-nav\s*\{[^}]*overflow/);
   });
 
   it('marks every full-screen Story viewer as an isolated modal surface', () => {

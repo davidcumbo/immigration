@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Camera, Heart, Plus } from 'lucide-react';
+import { Camera, Plus } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
@@ -8,32 +8,43 @@ import { getReelsFromCache } from '../lib/reelsCache';
 import { FEED_FRESHNESS } from '../lib/feedQuery';
 import { filterActiveStories } from '../lib/storyExpiry';
 import { Avatar } from './Avatar';
-import { Skeleton } from './ui/Skeleton';
-import { CoverflowGallery, type CoverflowSlide } from './ui/CoverflowGallery';
+import { StoriesStripFrame, StoriesStripSkeletonCards } from './HomeFeedShell';
+import { CoverflowGallery, type CoverflowLabels, type CoverflowSlide } from './ui/CoverflowGallery';
 import { StoryLightbox, type LightboxStory } from './StoryLightbox';
 import { StoryComposer } from './StoryComposer';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { fetchRecommendations } from '../lib/recommendations/client';
 import { fetchBlockedAmong } from '../lib/recommendations/blocking';
+import { homeAggregatorFeedsStrips } from '../lib/homeAggregatorClient';
+import { HOME_STRIP_LIMIT } from '../lib/homeStrips';
+import { useReadyGate } from '../hooks/useReadyGate';
+import { pickHomeStory, seenStoryIds } from '../lib/storySeen';
 
 /** Row shape of `get_paginated_turismo_posts` — the platform's story feed. */
 type TurismoStoryRow = LightboxStory;
 
-/** Enough to fill the coverflow several swipes deep without paging it. */
-const STRIP_LIMIT = 12;
+/**
+ * Enough to fill the coverflow several swipes deep without paging it. Shared with the Home
+ * aggregator, which seeds this strip's queries (hooks/useHomeFeed.ts seedHomeStrips).
+ */
+const STRIP_LIMIT = HOME_STRIP_LIMIT;
+
+/** The longest the strip holds its skeleton waiting for the ranking and the block check. */
+const STRIP_READY_DEADLINE_MS = 1200;
 
 /**
- * The stories gallery docked into the feed: the newest platform stories shown
- * as a 3D coverflow, flush under the header and spanning the full content width.
+ * The stories gallery docked into the feed: the newest platform stories shown as a coverflow
+ * (the owner's reference video, 2026-10-08) of photo cards that carry only the author's avatar
+ * and name, flush under the header and spanning the full content width.
  *
  * It reads the same `turismo_posts` story system as /turismo — no separate
  * feed-only story concept — and opens a tapped story in place, growing the
  * lightbox out of the card that was tapped rather than leaving the feed.
  *
- * The strip keeps its height while loading and while empty on purpose: the feed
- * column below is pulled up over its bottom edge with a negative margin, so a
- * strip that collapsed to nothing would drag the whole feed under the header.
+ * The strip keeps its height while loading and while empty on purpose: the band's height is
+ * part of the Home layout (HomeFeedShell), so a strip that collapsed to nothing would drag
+ * the whole feed up under the header.
  */
 export function StoriesCoverflow() {
   const { t } = useLanguage();
@@ -50,7 +61,12 @@ export function StoriesCoverflow() {
   // away, so a fresh page is fetched in the background regardless.
   const cached = getReelsFromCache() as TurismoStoryRow[] | null;
 
-  const { data: stories = [], isLoading } = useQuery({
+  const {
+    data: stories = [],
+    status: storiesStatus,
+    isFetchedAfterMount: storiesFetchedNow,
+    isStale: storiesStale,
+  } = useQuery({
     queryKey: ['turismo-stories-strip'],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_paginated_turismo_posts', {
@@ -64,8 +80,9 @@ export function StoriesCoverflow() {
     initialDataUpdatedAt: 0,
     // Stories are not part of the public surface (anon holds no grant on turismo_posts, and
     // this RPC is one of the ones 20260827104942 explicitly revoked PUBLIC's default grant
-    // from). Only fetch once there is a session to fetch it with.
-    enabled: Boolean(session),
+    // from). Only fetch once there is a session to fetch it with — and not at all while the
+    // Home aggregator answers for this strip (its page seeds this very query).
+    enabled: Boolean(session) && !homeAggregatorFeedsStrips(),
     // Same overrides, for the same reason, as the feed's own query — see the
     // header comment in feedQuery.ts. The global defaults switch every automatic
     // refetch off and the client persists to localStorage, so without these the
@@ -104,11 +121,11 @@ export function StoriesCoverflow() {
    * An empty result — engine off, viewer opted out, request failed — leaves the strip in
    * its existing newest-first order, which is what it has always shown.
    */
-  const { data: storyRanking } = useQuery({
+  const { data: storyRanking, isPending: rankingPending } = useQuery({
     ...sensitiveQueryOptions(),
     queryKey: queryKeys.recommendations.surface(session?.user?.id, 'stories', STRIP_LIMIT),
     queryFn: () => fetchRecommendations('stories', STRIP_LIMIT),
-    enabled: Boolean(session?.user?.id),
+    enabled: Boolean(session?.user?.id) && !homeAggregatorFeedsStrips(),
   });
 
   // Independent of the ranking query above ON PURPOSE. The ranker (rec_surface_stories)
@@ -123,12 +140,31 @@ export function StoriesCoverflow() {
     [expiredFiltered],
   );
 
-  const { data: blockedAuthorIds } = useQuery({
+  const { data: blockedAuthorIds, isPending: blockedPending } = useQuery({
     ...sensitiveQueryOptions(),
     queryKey: queryKeys.recommendations.blockedAmong(session?.user?.id, 'stories', storyAuthorIds),
     queryFn: () => fetchBlockedAmong(storyAuthorIds),
-    enabled: Boolean(session?.user?.id) && storyAuthorIds.length > 0,
+    enabled: Boolean(session?.user?.id) && storyAuthorIds.length > 0 && !homeAggregatorFeedsStrips(),
   });
+
+  /**
+   * The strip is drawn once, in its final order. It used to paint the snapshot from the last
+   * visit, then the fresh stories, then reorder them when the ranking arrived and drop a
+   * blocked author's when that check did — four versions of the strip in the first second.
+   * It now holds its skeleton until the stories are current (fetched now, or still fresh in
+   * memory), the ranking has answered and the block check has; a slow answer releases it at
+   * the deadline rather than keep it hidden.
+   */
+  const storiesCurrent = storiesStatus === 'success' && (storiesFetchedNow || !storiesStale);
+  const rankingSettled = !session?.user?.id || !rankingPending;
+  const blockedSettled = storyAuthorIds.length === 0 || !blockedPending;
+  // The deadline stops the wait for the ranking, the block check and a fresh copy of stories
+  // already held — never for stories not held at all: an empty strip would say "no stories
+  // yet" while they are still on the way. (Not `status !== 'pending'`: with `initialData`
+  // in the options the query is typed as never pending, though it is when there is no copy.)
+  const storiesHeld = stories.length > 0 || storiesFetchedNow;
+  const ready = useReadyGate(storiesCurrent && rankingSettled && blockedSettled, STRIP_READY_DEADLINE_MS)
+    && storiesHeld;
 
   const activeStories = useMemo(() => {
     const blocked = blockedAuthorIds ?? new Set<string>();
@@ -154,6 +190,8 @@ export function StoriesCoverflow() {
     );
   }, [expiredFiltered, storyRanking, blockedAuthorIds]);
 
+  // What each card says: only the author's name (the owner, 2026-10-08) — the avatar is drawn
+  // over the photo too, by `renderAvatar`.
   const slides: CoverflowSlide[] = useMemo(
     () =>
       activeStories
@@ -172,20 +210,41 @@ export function StoriesCoverflow() {
     [activeStories]
   );
 
-  // The newest story is the one the strip features. The RPC already returns
-  // created_at DESC, so that is slide 0 — and whenever a genuinely newer story
-  // arrives on a poll, the coverflow swings back to it instead of leaving the
-  // reader parked on whatever index they had happened to stop at.
-  const [activeIndex, setActiveIndex] = useState(0);
-  const newestId = slides[0]?.id;
-  const lastNewestId = useRef<string | undefined>(undefined);
+  const labels = useMemo<CoverflowLabels>(() => ({
+    previous: t('previous'),
+    next: t('next'),
+    counter: (current, total) =>
+      t('storiesCounter').replace('{current}', String(current)).replace('{total}', String(total)),
+  }), [t]);
+
+  // The story the strip opens on: the newest one this member has NOT seen yet (the owner,
+  // 2026-10-08), or simply the newest once every one has been seen. The others sit on both
+  // sides of it (the gallery loops). Whenever that changes — a newer story arrives — the strip
+  // swings to it instead of leaving the reader parked where they happened to stop.
+  const homeId = useMemo(
+    () => pickHomeStory(
+      slides.flatMap((slide) => {
+        const story = byId.get(slide.id);
+        return story ? [story] : [];
+      }),
+      seenStoryIds(),
+    ),
+    [slides, byId],
+  );
+  const homeIndex = Math.max(0, slides.findIndex((slide) => slide.id === homeId));
+
+  // null until the reader (or the viewer) moves the strip: it then shows `homeIndex`, from
+  // its very first frame — no swing from card 0 to the newest on load.
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const lastHomeId = useRef<string | undefined>(undefined);
   useEffect(() => {
     // Not while someone is reading: swinging the strip underneath an open
     // lightbox would leave the close animation shrinking onto a different photo.
-    if (openId || !newestId || lastNewestId.current === newestId) return;
-    lastNewestId.current = newestId;
-    setActiveIndex(0);
-  }, [newestId, openId]);
+    if (openId || !homeId || lastHomeId.current === homeId) return;
+    const first = lastHomeId.current === undefined;
+    lastHomeId.current = homeId;
+    if (!first) setActiveIndex(homeIndex);
+  }, [homeId, homeIndex, openId]);
 
   // Turning a page inside the lightbox turns the strip with it. The centre card
   // never moves on screen, so the captured origin stays correct and closing
@@ -200,126 +259,72 @@ export function StoriesCoverflow() {
     if (i >= 0) setActiveIndex(i);
   };
 
-  return (
-    // Mobile-only reduction (owner's request), 220px -> 190px; sm:h-[260px] is
-    // untouched. The strip's own pt-1/pb-12 (52px) and the gallery's fitInset
-    // (16px) are both fixed regardless of this height, so the centre card just
-    // comes out smaller (~122px instead of 152px) — nothing else has to change,
-    // including Feed.tsx's -mt-12 overlap trick above, which depends on pb-12
-    // matching it exactly, not on the strip's overall height.
-    <div className="relative w-full h-[190px] sm:h-[260px]">
-      {/* The band, painted as its own layer so it can reach further left than
-          this component sits. <main> pads its content clear of the fixed left
-          rail (md:pl-[296px] lg:pl-[392px], see Layout in App.tsx), which left
-          the band starting at the rail's inner edge while its right end ran to
-          the viewport's — so the right sidebar overlapped it and the left rail
-          stood beside it. Stretching one layer left instead puts the rail over
-          the band exactly as the sidebar already is. It deliberately overflows
-          leftwards only: in a left-to-right document, overflow past the inline
-          start is not scrollable, so this adds no horizontal scrollbar, whereas
-          the mirror-image trick on the right would. */}
-      <div
-        aria-hidden
-        className="absolute inset-y-0 right-0 left-0 md:-left-[296px] lg:-left-[392px] bg-black border-b border-border"
-      />
+  // Swiping the centre card UP brings on the next story in the queue: the newest one not seen
+  // yet, skipping the one swiped away (the owner, 2026-10-09). Skipped cards are remembered for
+  // this visit only — skipping is not seeing.
+  const skippedRef = useRef<Set<string>>(new Set());
+  const nextUnseen = useCallback((slide: CoverflowSlide) => {
+    skippedRef.current.add(slide.id);
+    const seen = new Set([...seenStoryIds(), ...skippedRef.current]);
+    const rest = activeStories.filter((story) => story.id !== slide.id && slides.some((s) => s.id === story.id));
+    let nextId = pickHomeStory(rest.filter((story) => !seen.has(story.id)), new Set());
+    if (!nextId) {
+      // Everything seen or skipped: start the queue again, newest first.
+      skippedRef.current = new Set([slide.id]);
+      nextId = pickHomeStory(rest, new Set());
+    }
+    const i = slides.findIndex((s) => s.id === nextId);
+    if (i >= 0) setActiveIndex(i);
+  }, [activeStories, slides]);
 
-      {/* Contents sit in the very same box as the feed column below — the
-          wrapper, the 12-column grid and the col-span-8 are copied verbatim
-          from Feed.tsx. Centring them in the band instead would put the cards
-          on the viewport's centre line, which is well right of the Texto/Videos
-          bar once the left rail and the right sidebar are accounted for. Keep
-          the three class strings in step with Feed.tsx if that grid changes. */}
-      <div className="relative max-w-6xl mx-auto px-1 sm:px-4 lg:px-8 h-full">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
-          {/* `pb-12` reserves the band's bottom edge for the feed column, which
-              is pulled up over it by a negative margin. Posting a story is
-              normally the `+` between the two tabs of the feed's mode bar,
-              directly below — the band's own composer button only appears
-              inline in its empty state, when that bar has nothing to post yet. */}
-          <div className="lg:col-span-8 w-full h-full relative pt-1 pb-12">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute bottom-7 left-1/2 z-0 h-14 w-[min(72%,520px)] -translate-x-1/2 rounded-full bg-black opacity-95 blur-2xl"
-            />
-            {isLoading && slides.length === 0 ? (
-              <div className="w-full h-full flex items-center justify-center gap-3">
-                <Skeleton className="w-[74px] h-[103px] sm:w-[116px] sm:h-[161px] bg-white/10" />
-                <Skeleton className="w-[88px] h-[122px] sm:w-[138px] sm:h-[192px] bg-white/10" />
-                <Skeleton className="w-[74px] h-[103px] sm:w-[116px] sm:h-[161px] bg-white/10" />
-              </div>
-            ) : slides.length === 0 ? (
-              // Stories expire two days after they are posted, so an empty strip is a
-              // normal state rather than an error — it asks for the next one instead
-              // of just reporting that there is nothing.
-              <div className="w-full h-full flex flex-col items-center justify-center gap-3">
-                <div className="w-16 h-16 rounded-sm bg-white/10 border border-white/20 flex items-center justify-center text-white">
-                  <Camera size={24} />
-                </div>
-                <p className="text-sm text-white/70 font-semibold">{t('noStoriesYet')}</p>
-                <button
-                  onClick={() => setComposing(true)}
-                  className="ui-pill ui-pill--primary ui-pill--keep-label"
-                >
-                  <Plus size={14} /> {t('newPostBtn')}
-                </button>
-              </div>
-            ) : (
-              <CoverflowGallery
-                // z-10, not the z-[70] this used to carry. The cards are absolutely
-                // positioned and spread sideways out of their own box, so at 70 they
-                // painted over the app chrome: the fixed header (z-50), the bottom nav
-                // (z-50) and the desktop sidebar rail (md:z-30) — the owner's report.
-                // 10 keeps them above this strip's own band and blur (z-0) while
-                // staying under every piece of chrome, and under the feed's sticky mode
-                // bar (z-20). It ties with the feed column below (z-10), which comes
-                // later in the DOM and so still overlaps this strip's bottom edge —
-                // the overlap Feed.tsx's own -mt-12 is there to create.
-                className="z-10 h-full w-full translate-y-2"
-                ariaLabel={t('storiesTab')}
-                slides={slides}
-                fitHeight
-                fitInset={8}
-                sideTilt={2.5}
-                duration={0.65}
-                showTitle
-                activeIndex={activeIndex}
-                onIndexChange={setActiveIndex}
-                // Pure black behind a card too, so a photo still decoding never
-                // flashes a pale panel against the band.
-                cardClassName="bg-black"
-                onSelect={(slide, _index, rect) => {
-                  setOriginRect(rect);
-                  setOpenId(slide.id);
-                }}
-                renderOverlay={(slide, isActive, distanceFromCenter) => {
-                  const story = byId.get(slide.id);
-                  if (!story) return null;
-                  const showAvatar = distanceFromCenter <= 1;
-                  // Both chips live along the top edge: the gallery draws the story's
-                  // caption along the bottom one, and a reaction count sitting there
-                  // too would land on top of it.
-                  return (
-                    <div className="pointer-events-none absolute inset-x-3 top-0 flex -translate-y-1/2 items-start justify-center">
-                      {showAvatar && (
-                        <Avatar
-                          src={story.avatar_url}
-                          className="h-8 w-8 overflow-hidden rounded-full border-2 border-accent bg-surface shadow-md"
-                        />
-                      )}
-                      {isActive && (story.reactions_count ?? 0) > 0 && (
-                        <span className="absolute right-0 top-0 flex items-center gap-1 rounded-sm bg-black/40 px-1.5 py-0.5 text-xs font-bold text-white">
-                          <Heart size={10} className="fill-white" />
-                          {story.reactions_count}
-                        </span>
-                      )}
-                    </div>
-                  );
-                }}
-              />
-            )}
+  // Stable handlers: the gallery's cards are memoised, and a new function on every render
+  // would re-render all of them on every midpoint the strip crosses.
+  const openSlide = useCallback((slide: CoverflowSlide, _index: number, rect: DOMRect | null) => {
+    setOriginRect(rect);
+    setOpenId(slide.id);
+  }, []);
+  const renderAvatar = useCallback((slide: CoverflowSlide) => (
+    <Avatar src={byId.get(slide.id)?.avatar_url} className="rounded-full" />
+  ), [byId]);
+
+  return (
+    <>
+      {/* The frame — the full-width band and the column the cards sit in — is shared with
+          HomeFeedShell, which draws this same gallery before Home has any data. Posting a story
+          is normally the `+` in the feed's mode bar; the band's own composer button only
+          appears inline in its empty state. */}
+      <StoriesStripFrame>
+        {!ready ? (
+          <StoriesStripSkeletonCards />
+        ) : slides.length === 0 ? (
+          // Stories expire two days after they are posted, so an empty strip is a
+          // normal state rather than an error — it asks for the next one instead
+          // of just reporting that there is nothing.
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2 sm:gap-3">
+            <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-sm bg-white/10 border border-white/20 flex items-center justify-center text-white">
+              <Camera size={24} />
+            </div>
+            <p className="text-sm text-white/70 font-semibold">{t('noStoriesYet')}</p>
+            <button
+              onClick={() => setComposing(true)}
+              className="ui-pill ui-pill--primary ui-pill--keep-label"
+            >
+              <Plus size={14} /> {t('newPostBtn')}
+            </button>
           </div>
-        </div>
-      </div>
+        ) : (
+          <CoverflowGallery
+            ariaLabel={t('storiesTab')}
+            slides={slides}
+            labels={labels}
+            activeIndex={activeIndex ?? homeIndex}
+            onIndexChange={setActiveIndex}
+            onSelect={openSlide}
+            onSwipeUp={nextUnseen}
+            renderAvatar={renderAvatar}
+          />
+        )}
+      </StoriesStripFrame>
 
       <StoryLightbox
         // Filtered, not raw: the lightbox pages between stories, so passing
@@ -334,6 +339,6 @@ export function StoriesCoverflow() {
       />
 
       <StoryComposer open={composing} onClose={() => setComposing(false)} />
-    </div>
+    </>
   );
 }

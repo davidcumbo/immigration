@@ -13,13 +13,17 @@ import {
   fetchSavedEntry,
   fetchSavedItemsByIds,
   fetchSavedItemsPage,
+  fetchSavedMarketItemIds,
   fetchSavedSummary,
   removeFromCollection,
   renameCollection,
+  saveMarketItem,
   setCollectionCover,
   unsaveItems,
+  unsaveMarketItem,
   type SavedCollection,
 } from '../lib/savedCollections';
+import { dismissSavePrompt, promptSaveToCollection } from '../lib/savePrompt';
 import { presentSavedItem, type SavedFilter, type SavedItemRef, type SavedItemView } from '../lib/savedItems';
 import { fetchPlaybackTokens, isPlaybackTokenUsable, type ShortPlaybackToken } from '../lib/shortsClient';
 
@@ -234,6 +238,49 @@ export function useUnsaveItems() {
     mutationFn: (savedItemIds: string[]) => unsaveItems(viewerId as string, savedItemIds),
     // The feed's bookmark flags are a separate cache; un-saving a post here must clear them.
     onSettled: () => invalidateSaved(queryClient, viewerId, { feed: true }),
+  });
+}
+
+/** Which market products are in the viewer's cart — the bookmark state of a whole grid in one read. */
+export function useSavedMarketItemIds() {
+  const viewerId = useViewerId();
+  const query = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.savedItems.marketIds(viewerId),
+    queryFn: () => fetchSavedMarketItemIds(viewerId as string),
+    enabled: !!viewerId,
+  });
+  const ids = useMemo(() => new Set(query.data ?? []), [query.data]);
+  return { ids, count: query.data?.length ?? 0, isLoading: query.isLoading };
+}
+
+/**
+ * The market's bookmark: saving puts the product in the cart (creating it on the first one) and
+ * raises the "Guardado · Guardar na coleção" prompt like every other save button; un-saving
+ * takes it out of the cart with it. The grid's ids are updated at once, before the refetch.
+ */
+export function useToggleMarketSaved() {
+  const viewerId = useViewerId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ itemId, saved, cartName }: { itemId: string; saved: boolean; cartName: string }) => {
+      if (saved) {
+        await unsaveMarketItem(viewerId as string, itemId);
+        return { saved: false, collectionId: null as string | null };
+      }
+      const result = await saveMarketItem(itemId, cartName);
+      return { saved: true, collectionId: result.collectionId };
+    },
+    onSuccess: (result, { itemId }) => {
+      // The ids are what the cart holds: a save at the 20-collection cap (no cart) adds nothing.
+      queryClient.setQueryData<string[]>(queryKeys.savedItems.marketIds(viewerId), (current) => {
+        const rest = (current ?? []).filter((id) => id !== itemId);
+        return result.saved && result.collectionId ? [itemId, ...rest] : rest;
+      });
+      if (result.saved) promptSaveToCollection({ type: 'market_item', targetId: itemId });
+      else dismissSavePrompt({ type: 'market_item', targetId: itemId });
+    },
+    onSettled: () => invalidateSaved(queryClient, viewerId),
   });
 }
 

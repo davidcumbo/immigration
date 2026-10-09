@@ -92,6 +92,26 @@ async function validateMagicBytesClient(file: File, expectedType: string): Promi
   return false;
 }
 
+/** Image formats a picked photo may have before the platform re-encodes it (crop + prepareUpload). */
+const PICKABLE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/heic']);
+/** Same ceiling as the Worker's upload route (MAX_UPLOAD_BYTES): a bigger photo is refused there anyway. */
+export const PICKED_IMAGE_MAX_BYTES = 25 * 1024 * 1024;
+
+export type PickedImageProblem = 'not_image' | 'unsupported' | 'too_large' | 'corrupt';
+
+/**
+ * The platform's check for a photo the moment it is picked — before any crop or preview — using
+ * the same signature table as the upload path above. A courtesy that explains the problem early;
+ * the Worker measures the bytes again when the photo is uploaded (worker/imageProfile.ts).
+ */
+export async function checkPickedImage(file: File): Promise<PickedImageProblem | null> {
+  if (!file.type.startsWith('image/')) return 'not_image';
+  if (!PICKABLE_IMAGE_TYPES.has(file.type)) return 'unsupported';
+  if (file.size > PICKED_IMAGE_MAX_BYTES) return 'too_large';
+  if (file.size === 0 || !(await validateMagicBytesClient(file, file.type))) return 'corrupt';
+  return null;
+}
+
 /**
  * Compresses whatever is about to be uploaded — the ONE place every upload passes through,
  * so a new screen that uploads a photo or a clip gets this without having to remember it.

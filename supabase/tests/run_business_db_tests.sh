@@ -66,3 +66,7 @@ grep -q "ALL TALENTS TESTS PASSED" "$WORK/talents.log"
 echo "running verification review, policies and preferences suite"
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/business_review_policies_authorization.sql" 2>&1 | tee "$WORK/review.log"
 grep -q "ALL REVIEW AND POLICY TESTS PASSED" "$WORK/review.log"
+
+echo "running HIMMIH BUY suite"
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/business_market_authorization.sql" 2>&1 | tee "$WORK/market.log"
+grep -q "ALL MARKET TESTS PASSED" "$WORK/market.log"

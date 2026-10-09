@@ -7,6 +7,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, getYouTubeId, extractYouTubeUrl, formatRelativeTime } from '../lib/utils';
 import { REPORT_REASONS } from '../lib/reportReasons';
 import { markNotInterested } from '../lib/recommendations/client';
+import { recordRecEvent } from '../lib/recommendations/signals';
+import { recordDiscoveryDismissal } from '../lib/discovery/sessionState';
 import { supabase } from '../lib/supabase';
 import { sanitizeHtmlWithPublicIds } from '../lib/sanitize';
 import { Session } from '@supabase/supabase-js';
@@ -28,6 +30,7 @@ import { useCanvasEntry } from '../hooks/useCanvasCatalog';
 import { resolveCanvasUrl } from '../lib/canvas/catalog';
 import type { Poll } from '../lib/pollDraft';
 import type { ReferencedArticle } from '../lib/postReference';
+import { VerifiedBadge } from './VerifiedBadge';
 
 // Interaction panels are sizeable and closed for almost every feed render.
 // Download each one only after its action is selected.
@@ -91,7 +94,13 @@ const PostCardImpl: React.FC<{
   onDeleted?: (postId: string) => void;
   /** Above-the-fold card (first item in the feed): images load eager instead of lazy. */
   priority?: boolean;
-}> = ({ post, session, className, onDeleted, priority = false }) => {
+  /**
+   * The post comes from an account this reader does not follow — a suggestion, and labelled as
+   * one (lib/discovery/). It also makes the card's "não me interessa" count as feedback ON
+   * SUGGESTIONS, which is what lets the discovery cadence come down for this reader.
+   */
+  suggested?: boolean;
+}> = ({ post, session, className, onDeleted, priority = false, suggested = false }) => {
   const navigate = useNavigate();
   const { t, language } = useLanguage();
   const { openBooking } = useBooking();
@@ -479,6 +488,13 @@ const PostCardImpl: React.FC<{
     setIsDismissing(true);
     try {
       await markNotInterested(scope, key, scope === 'entity' ? 'post' : undefined, reason);
+      // Refusing a SUGGESTED post is the clearest instruction the discovery cadence receives,
+      // and it has to count now rather than on the next visit: the event below is what the
+      // engine learns from over the week, the counter is what the next screenful reads.
+      if (suggested) {
+        recordDiscoveryDismissal();
+        recordRecEvent({ type: 'suggestion_dismiss', kind: 'post', id: post.id }, 'home_feed');
+      }
       addToast(t('recHidden') || 'Não voltaremos a mostrar isto', 'success');
     } catch {
       // A failed dismissal is not worth an error dialog over a working feed, but it must
@@ -853,11 +869,6 @@ const PostCardImpl: React.FC<{
                   iconClassName="w-3 h-3 text-muted-foreground"
                 />
               </div>
-              {post.author.isVerified && (
-                <div className="absolute -bottom-0.5 -right-0.5 bg-surface rounded-full p-0.5">
-                  <CheckCircle2 className="w-3 h-3 text-accent fill-accent stroke-surface stroke-1" />
-                </div>
-              )}
             </div>
             <div className="flex h-6 min-w-0 items-center gap-1.5 leading-none">
               <span
@@ -866,6 +877,7 @@ const PostCardImpl: React.FC<{
               >
                 {post.author.name}
               </span>
+              {post.author.isVerified && <VerifiedBadge size={15} label={t('verified') || 'Verificado'} />}
               <span className="text-muted-foreground text-xs shrink-0">•</span>
               <span className="text-xs font-medium text-muted-foreground shrink-0">
                 {formatTime(post.timestamp)}
@@ -902,6 +914,17 @@ const PostCardImpl: React.FC<{
             </button>
           </div>
         </div>
+
+        {/* Suggested, and said so — the reader can tell at a glance why someone they do not
+            follow is in their feed. On its OWN line, measured: inside the header row it took a
+            third of the author's name at 320px (155 -> 104px) and still truncated itself to
+            "Sug...". The card's menu already carries the "não me interessa" that teaches the
+            budget to show fewer of these. */}
+        {suggested && (
+          <p className="mx-auto mb-1 max-w-full truncate px-2 text-center text-[11px] font-medium leading-none text-muted-foreground">
+            {t('recSuggestedForYou')}
+          </p>
+        )}
 
       <div className="ui-card ui-card--flush aspect-[4/5] flex flex-col">
       {/* The card's own heading block: the moderation notice and the post's title share

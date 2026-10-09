@@ -13,6 +13,7 @@ import { socialApi, messageApi } from '../lib/socialApi';
 import { fetchContinents as fetchContinentsReference, fetchCountriesByContinent } from '../lib/referenceGeo';
 import { sanitizeHtml } from '../lib/sanitize';
 import { useBooking } from '../lib/BookingContext';
+import { bookingErrorMessageKey } from '../lib/bookings';
 import { useToast } from '../lib/ToastContext';
 import { businessCache } from '../lib/businessCache';
 import { fetchBusinessSuggestions, mapSuggestedServices } from '../lib/businessSuggestionsClient';
@@ -37,12 +38,19 @@ import { interactiveMenuQueryOptions } from '../lib/interactiveMenuQuery';
 import { saveInteractiveMenu } from '../lib/interactiveMenuSave';
 import { InteractiveMenuEditor } from './InteractiveMenuEditor';
 import { FollowBusinessButton } from './FollowBusinessButton';
+import { useRefreshOnVisible } from '../hooks/useRefreshOnVisible';
 
 /** One of this page's own advertising submissions, as shown in the professional panel. */
 import { BusinessShortsTab } from './shorts/BusinessShortsTab';
-import { PostSkeleton } from './ui/Skeleton';
+import { PostGridSkeleton } from './ui/Skeleton';
 import { PostCard } from './PostCard';
-import { Session } from '@supabase/supabase-js';
+import { useAuth } from '../lib/AuthContext';
+import { fetchFeedOverlay } from '../lib/feedOverlayClient';
+import { mergeAnsweredIds } from '../lib/feedOverlay';
+import { VerifiedBadge } from './VerifiedBadge';
+
+/** Posts per page on a business's grid; "Ver mais" asks for the next. */
+const BUSINESS_POSTS_PAGE_SIZE = 30;
 
 interface Service {
   id: string;
@@ -243,31 +251,21 @@ function PostItem({
 }
 
 export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
-  const [session, setSession] = useState<Session | null>(null);
-
-  React.useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-    });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-    });
-
-    return () => {
-      subscription.unsubscribe();
-    };
-  }, []);
+  // The viewer, as the session already knows them. This page used to find out again on every
+  // visit: its own auth listener, two `auth.getUser()` round trips to the Auth server, and two
+  // reads of the viewer's own profile (profiles_private for the ads' targeting, profiles for
+  // the name on a request) — all of which AuthContext has loaded once, at sign-in.
+  const { session, user: viewer, profile: viewerProfile } = useAuth();
+  const currentUserId = viewer?.id ?? null;
+  const userProfile = viewerProfile ?? null;
+  const currentUserProfile = viewerProfile ?? null;
 
   const [showAllCategories, setShowAllCategories] = useState(false);
   const [ads, setAds] = useState<any[]>([]);
   const [currentAdIndex, setCurrentAdIndex] = useState(0);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const [userProfile, setUserProfile] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<'posts' | 'shorts' | 'services' | 'reviews' | 'appointments' | 'menu'>('posts');
   const [isOwner, setIsOwner] = useState(false);
   const [isCheckingOwnership, setIsCheckingOwnership] = useState(true);
-  const [currentUserProfile, setCurrentUserProfile] = useState<any>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [showEditConfirmation, setShowEditConfirmation] = useState(false);
   const [showMenuEditor, setShowMenuEditor] = useState(false);
@@ -325,14 +323,16 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const [groupSearchQuery, setGroupSearchQuery] = useState('');
   const [editor, setEditor] = useState<Editor | null>(null);
 
+  // The community groups a post can be shared to. Only the owner's post composer lists them,
+  // so they are read when it opens — not on every visit to the page, by every visitor.
   React.useEffect(() => {
-    // Fetch all community groups
-    const fetchGroups = async () => {
-      const { data } = await supabase.from('community_groups').select('id, name').order('name');
-      if (data) setAllCommunityGroups(data);
-    };
-    fetchGroups();
-  }, []);
+    if (!showCreatePost || allCommunityGroups.length > 0) return;
+    let cancelled = false;
+    supabase.from('community_groups').select('id, name').order('name').then(({ data }) => {
+      if (!cancelled && data) setAllCommunityGroups(data);
+    });
+    return () => { cancelled = true; };
+  }, [showCreatePost, allCommunityGroups.length]);
 
   React.useEffect(() => {
     const youtubeUrl = extractYouTubeUrl(newPostContent);
@@ -344,7 +344,12 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [posts, setPosts] = useState<any[]>([]);
-  const [loadingPosts, setLoadingPosts] = useState(false);
+  const postsRef = React.useRef(posts);
+  postsRef.current = posts;
+  // True from the start: the grid shows its skeleton, not "no posts yet", until the first page answers.
+  const [loadingPosts, setLoadingPosts] = useState(true);
+  const [loadingMorePosts, setLoadingMorePosts] = useState(false);
+  const [hasMorePosts, setHasMorePosts] = useState(false);
   const [reviews, setReviews] = useState<any[]>([]);
   const [loadingReviews, setLoadingReviews] = useState(false);
   const [businessNotifications, setBusinessNotifications] = useState<any[]>([]);
@@ -388,24 +393,12 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const { openBooking } = useBooking();
   const { addToast } = useToast();
 
+  // Whose page this is, decided from the session — again if the session arrives after the page.
   React.useEffect(() => {
-    supabase.auth.getUser().then(async ({ data: { user } }) => {
-      setCurrentUserId(user?.id || null);
-      if (user?.id) {
-        const { data: profileData } = await supabase
-          .from('profiles_private')
-          .select('*')
-          .eq('id', user.id)
-          .single();
-        if (profileData) setUserProfile(profileData);
-      }
-    });
-
     checkOwnership();
-    fetchSavedPosts();
-    fetchStampedPosts();
-    fetchRepostedPosts();
+  }, [profile.id, viewer?.id]);
 
+  React.useEffect(() => {
     // Handle tab parameter and auto-scroll. The Professional Hub deep-links
     // here (Content -> posts/shorts), so any known tab is honoured, not just
     // 'menu'; only 'menu' gets the scroll-into-view treatment.
@@ -628,45 +621,24 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     }
   }, [activeTab, profile.id, isOwner]);
 
-  // Real-time subscriptions only for owners
-  React.useEffect(() => {
-    if (!isOwner) return;
+  // Appointments stay current without a Realtime channel (owner's rule, 2026-10-05: Realtime
+  // is for chats only). An owner used to hold one here for as long as their page was open —
+  // on every tab, appointments or not — and half of it never delivered anything: `bookings`
+  // was never in the supabase_realtime publication, so only the notifications half fired.
+  // Now the two lists are re-read when the owner comes back to the tab and, while the
+  // appointments tab is the one on screen, once a minute. Nothing runs on any other tab.
+  useRefreshOnVisible(
+    () => {
+      // Silent: a background re-read must not swap a list the owner is reading for a spinner.
+      fetchBusinessNotifications({ silent: true });
+      fetchBookings();
+    },
+    { enabled: isOwner && activeTab === 'appointments', pollMs: 60_000 },
+  );
 
-    // One channel, both tables. Two channels meant two Realtime subscriptions
-    // per owner, and Realtime re-evaluates the table's RLS policies once per
-    // WAL record per subscription — the dominant cost on this instance.
-    // `bookings` is not in the supabase_realtime publication, so that half only
-    // starts delivering if it is added there; the handler is harmless until then.
-    const businessSubscription = supabase
-      .channel(`business_${profile.id}`)
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'bookings',
-        filter: `business_id=eq.${profile.id}`
-      }, () => {
-        fetchBookings();
-      })
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'notifications',
-        filter: `business_id=eq.${profile.id}`
-      }, () => {
-        fetchBusinessNotifications();
-      })
-      .subscribe();
-
-    return () => {
-      // removeChannel deregisters the channel as well as closing it; plain
-      // unsubscribe() left one dead channel per visited business page.
-      void supabase.removeChannel(businessSubscription);
-    };
-  }, [isOwner, profile.id]);
-
-  const fetchBusinessNotifications = async () => {
+  const fetchBusinessNotifications = async ({ silent = false }: { silent?: boolean } = {}) => {
     try {
-      setLoadingNotifications(true);
+      if (!silent) setLoadingNotifications(true);
       const { data, error } = await supabase
         .from('notifications')
         .select('*')
@@ -835,82 +807,75 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       fetchBookings();
     } catch (err) {
       console.error('Error updating booking status:', err);
-      addToast(t('errorUpdatingStatus'), 'error');
+      addToast(t(bookingErrorMessageKey(err, 'errorUpdatingStatus')), 'error');
     }
   };
 
-  const fetchPosts = async () => {
+  /**
+   * The business's posts, newest first, BUSINESS_POSTS_PAGE_SIZE at a time ("Ver mais" asks for
+   * the next). It used to read every post the business had ever published on each visit.
+   */
+  const fetchPosts = async (more = false) => {
     try {
-      setLoadingPosts(true);
+      if (more) setLoadingMorePosts(true);
+      else setLoadingPosts(true);
+      const from = more ? postsRef.current.length : 0;
       const { data, error } = await supabase
         .from('posts')
         .select(`*, ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}`)
         .eq('business_id', profile.id)
-        .order('created_at', { ascending: false });
-      
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, from + BUSINESS_POSTS_PAGE_SIZE - 1);
+
       if (error) throw error;
-      const postsData = data || [];
-      setPosts(postsData);
-      businessCache.set(`posts_${profile.id}`, postsData);
+      const page = data || [];
+      if (more) {
+        setPosts((current) => {
+          const listed = new Set(current.map((post) => post.id));
+          return [...current, ...page.filter((post) => !listed.has(post.id))];
+        });
+      } else {
+        setPosts(page);
+        businessCache.set(`posts_${profile.id}`, page);
+      }
+      setHasMorePosts(page.length === BUSINESS_POSTS_PAGE_SIZE);
     } catch (err) {
       console.error('Error fetching business posts:', err);
     } finally {
       setLoadingPosts(false);
+      setLoadingMorePosts(false);
     }
   };
 
-  const fetchSavedPosts = async () => {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) return;
-
-      const { data, error } = await supabase
-        .from('saved_items')
-        .select('post_id')
-        .eq('user_id', session.user.id)
-        .eq('item_type', 'post');
-      
-      if (error) throw error;
-      setSavedPostIds(new Set(data?.map(s => s.post_id) || []));
-    } catch (err) {
-      console.error('Error fetching saved posts:', err);
-    }
-  };
-
-  const fetchStampedPosts = async () => {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) return;
-
-      const { data, error } = await supabase
-        .from('stamps')
-        .select('post_id')
-        .eq('author_id', session.user.id);
-      
-      if (error) throw error;
-      setStampedPostIds(new Set(data?.map(s => s.post_id) || []));
-    } catch (err) {
-      console.error('Error fetching stamped posts:', err);
-    }
-  };
-
-  const fetchRepostedPosts = async () => {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) return;
-
-      const { data, error } = await supabase
-        .from('reposts')
-        .select('post_id')
-        .eq('author_id', session.user.id);
-
-      if (error) throw error;
-      setRepostedPostIds(new Set(data?.map(r => r.post_id) || []));
-    } catch (err) {
-      console.error('Error fetching reposted posts:', err);
-    }
-  };
-
+  /**
+   * The viewer's likes, reposts and saves on the posts listed here, asked about those posts
+   * only — one read (feed_viewer_overlay, lib/feedOverlayClient.ts). This page used to download
+   * every like, repost and save the viewer had ever made, anywhere on the platform, on every
+   * visit to any business page.
+   */
+  const askedInteractionIdsRef = React.useRef<Set<string>>(new Set());
+  React.useEffect(() => {
+    askedInteractionIdsRef.current = new Set();
+  }, [profile.id, viewer?.id]);
+  React.useEffect(() => {
+    const viewerId = viewer?.id;
+    if (!viewerId) return;
+    const ask = posts.map((post) => post.id as string).filter((id) => !askedInteractionIdsRef.current.has(id));
+    if (ask.length === 0) return;
+    ask.forEach((id) => askedInteractionIdsRef.current.add(id));
+    fetchFeedOverlay({ viewerId, postIds: ask, authorIds: [], rank: false, storyRank: false })
+      .then((answer) => {
+        setStampedPostIds((current) => mergeAnsweredIds(current, ask, answer.stamped, true));
+        setRepostedPostIds((current) => mergeAnsweredIds(current, ask, answer.reposted, true));
+        setSavedPostIds((current) => mergeAnsweredIds(current, ask, answer.saved, true));
+      })
+      .catch((err) => {
+        // Asked again with the next page or the next visit; the buttons stay neutral meanwhile.
+        ask.forEach((id) => askedInteractionIdsRef.current.delete(id));
+        console.error('Error fetching post interactions:', err);
+      });
+  }, [posts, viewer?.id]);
   const handleToggleSave = async (postId: string) => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -1095,33 +1060,13 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     }
   };
 
-  const checkOwnership = async () => {
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const isPageOwner = user.id === profile.ownerId;
-        setIsOwner(isPageOwner);
-        
-        // Fetch current user's profile for requests
-        const { data: profileData } = await supabase
-          .from('profiles')
-          .select('full_name')
-          .eq('id', user.id)
-          .single();
-        
-        if (profileData) {
-          setCurrentUserProfile(profileData);
-        }
-
-        if (isPageOwner) {
-          fetchActivationRequestStatus(user.id, profile.id);
-        }
-      }
-    } catch (err) {
-      console.error('Error checking ownership:', err);
-    } finally {
-      setIsCheckingOwnership(false);
+  const checkOwnership = () => {
+    const isPageOwner = !!viewer && viewer.id === profile.ownerId;
+    setIsOwner(isPageOwner);
+    if (viewer && isPageOwner) {
+      fetchActivationRequestStatus(viewer.id, profile.id);
     }
+    setIsCheckingOwnership(false);
   };
 
   const fetchActivationRequestStatus = async (userId: string, businessId: string) => {
@@ -1410,6 +1355,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 avatar={profile.avatar}
                 backgroundImage={(coverCanvasEntry && resolveCanvasUrl(coverCanvasEntry, 'preview')) || profile.cover || profile.avatar}
                 verified={profile.isVerified}
+                verifiedLabel={t('verified') || 'Verificado'}
                 subtitle={translateValue(profile.categories[0]) || t('specialist')}
                 backLabel={t('back') || 'Voltar'}
                 optionsLabel={t('userOptions') || 'Opções'}
@@ -1517,12 +1463,10 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         </button>
                       </div>
                     )}
-                    {loadingPosts ? (
-                      <div className="grid grid-cols-3 gap-[2px] bg-background sm:gap-1">
-                        {Array.from({ length: 9 }).map((_, index) => (
-                          <div key={index} className="aspect-square animate-pulse bg-surface-2" />
-                        ))}
-                      </div>
+                    {/* The skeleton only stands in for posts not yet known: a refresh of posts
+                        already on screen (kept from the last visit) never blanks the grid. */}
+                    {loadingPosts && posts.length === 0 ? (
+                      <PostGridSkeleton />
                     ) : posts.length === 0 ? (
                       <div className="flex min-h-64 flex-col items-center justify-center border-b border-border px-6 text-center">
                         <span className="mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-border text-foreground">
@@ -1567,6 +1511,19 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             </span>
                           </button>
                         ))}
+                      </div>
+                    )}
+                    {!loadingPosts && hasMorePosts && (
+                      <div className="px-3 py-4 sm:px-0">
+                        <button
+                          type="button"
+                          onClick={() => void fetchPosts(true)}
+                          disabled={loadingMorePosts}
+                          className="ui-pill ui-pill--keep-label w-full"
+                        >
+                          {loadingMorePosts && <Loader2 size={14} className="animate-spin shrink-0" />}
+                          {t('seeMore') || 'Ver mais'}
+                        </button>
                       </div>
                     )}
                   </div>
@@ -1949,9 +1906,9 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         <Avatar src={spec.logo_url || spec.avatar} className="w-full h-full" />
                       </div>
                       <div className="min-w-0">
-                        <p className="ui-row-title">
-                          {spec.business_name || spec.name}
-                          {spec.is_verified && <CheckCircle size={10} className="text-accent fill-current" />}
+                        <p className="ui-row-title flex items-center gap-1.5">
+                          <span className="truncate">{spec.business_name || spec.name}</span>
+                          {spec.is_verified && <VerifiedBadge size={15} label={t('verified') || 'Verificado'} />}
                         </p>
                         <p className="text-xs text-muted-foreground truncate font-bold mt-0.5">
                           {spec.categories?.[0] ? translateValue(spec.categories[0]) : 'Especialista'}

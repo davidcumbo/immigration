@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useScrollLock } from '../lib/scrollLock';
 import { ArrowRight, Award, Baby, Book, BookOpen, Building2, Calendar, Check, ExternalLink, GraduationCap, Heart, Languages, Mail, MapPin, Phone, Users, Wrench, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useSearchParams } from 'react-router-dom';
@@ -63,7 +64,9 @@ function Empty({reset,title,text}:{reset:()=>void;title:string;text:string}){ret
 
 function DetailModal({institution:i,onClose}:{institution:Institution;onClose:()=>void}){
   const {t}=useLanguage(); const Icon=icons[i.category]||GraduationCap;
-  useEffect(()=>{const old=document.body.style.overflow;document.body.style.overflow='hidden';const key=(e:KeyboardEvent)=>e.key==='Escape'&&onClose();document.addEventListener('keydown',key);return()=>{document.body.style.overflow=old;document.removeEventListener('keydown',key)}},[onClose]);
+  useScrollLock(true,'EducationDetailModal');
+  const onCloseRef=useRef(onClose); onCloseRef.current=onClose;
+  useEffect(()=>{const key=(e:KeyboardEvent)=>e.key==='Escape'&&onCloseRef.current();document.addEventListener('keydown',key);return()=>document.removeEventListener('keydown',key)},[]);
   return <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-5" onClick={e=>e.stopPropagation()}><motion.button aria-label="Fechar" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} onClick={onClose} className="absolute inset-0 h-full w-full cursor-default bg-black/80 backdrop-blur-sm"/><motion.section initial={{opacity:0,y:24}} animate={{opacity:1,y:0}} exit={{opacity:0,y:24}} role="dialog" aria-modal="true" aria-labelledby="institution-title" className="ui-liquid-dialog ui-liquid-dialog--sheet relative flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden sm:max-h-[90vh]">
     <header className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-5 py-5 sm:px-7"><div className="flex min-w-0 gap-4"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-accent/20 bg-accent/10 text-accent"><Icon size={22}/></div><div className="min-w-0"><h2 id="institution-title" className="truncate text-lg font-bold sm:text-xl">{i.name}</h2><p className="mt-1.5 flex items-center gap-1.5 text-sm text-muted-foreground"><MapPin size={14} className="text-accent"/>{i.city}, {i.country}</p></div></div><button onClick={onClose} aria-label="Fechar" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-surface-2 hover:text-foreground"><X size={19}/></button></header>
     <div className="custom-scrollbar flex-1 overflow-y-auto"><div className="grid lg:grid-cols-[minmax(0,1fr)_320px]"><div className="space-y-8 p-5 sm:p-7 lg:border-r lg:border-border">

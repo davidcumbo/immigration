@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { acquireScrollLock } from '../lib/scrollLock';
 import {
-  Ban, CalendarClock, CheckCircle2, CircleAlert, CircleDot, CircleSlash, Clock, Loader2, MoreHorizontal, PauseCircle, PencilLine, X, XCircle,
+  Ban, CalendarClock, CheckCircle2, CircleAlert, CircleDot, CircleSlash, Clock, Loader2, MoreHorizontal, PauseCircle, PencilLine, Play, X, XCircle,
 } from 'lucide-react';
 import { CTA_LABELS, STATUS_LABELS } from './format';
-import { mediaUrl } from './api';
+import { mediaUrl, videoUrl } from './api';
 import { useAdsT } from './i18n';
 
 // ── Layout ─────────────────────────────────────────────────────────────────────────────
@@ -241,11 +242,12 @@ export function Dialog({ open, title, onClose, children, footer, wide = false, s
       }
     };
     document.addEventListener('keydown', onKey);
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    // The page behind is held by the platform's counted scroll lock (lib/scrollLock.ts),
+    // released with this effect — never a saved-and-restored inline style.
+    const releaseScrollLock = acquireScrollLock('AdsModal');
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = overflow;
+      releaseScrollLock();
       previous?.focus?.();
     };
   }, [open]);
@@ -276,6 +278,25 @@ export interface PreviewCreative {
   cta: string;
   destination_host?: string | null;
   media_key?: string | null;
+  /** A VIDEO creative's poster image; `media_key` is then the MP4. */
+  poster_key?: string | null;
+  format?: string | null;
+  width?: number | null;
+  height?: number | null;
+}
+
+/** The still that stands for a creative: its image, or a video's poster. */
+export function creativeStillUrl(creative: { media_key?: string | null; poster_key?: string | null }): string | undefined {
+  return mediaUrl(creative.poster_key ?? creative.media_key);
+}
+
+/** The "this is a video" mark laid over a poster. */
+export function VideoBadge({ className = '', small = false }: { className?: string; small?: boolean }) {
+  return (
+    <span aria-hidden="true" className={`pointer-events-none flex ${small ? 'h-5 w-5' : 'h-7 w-7'} items-center justify-center rounded-full bg-black/60 text-white ${className}`}>
+      <Play className={`ml-0.5 ${small ? 'h-2.5 w-2.5' : 'h-3.5 w-3.5'}`} fill="currentColor" />
+    </span>
+  );
 }
 
 /**
@@ -289,7 +310,10 @@ export interface PreviewCreative {
  */
 export function AdPreview({ creative, advertiser, compact = false }: { creative: PreviewCreative; advertiser: string; compact?: boolean }) {
   const { t } = useAdsT();
-  const src = mediaUrl(creative.media_key);
+  const src = creativeStillUrl(creative);
+  // A video creative plays here (staff review it in full before approving it); the compact card
+  // in pickers shows its poster with the video mark.
+  const video = creative.format === 'VIDEO' ? videoUrl(creative.media_key) : undefined;
   return (
     <article className="overflow-hidden rounded-lg border border-ads-border bg-ads-surface" aria-label={t('preview.aria')}>
       <header className="flex items-center justify-between px-3 py-2">
@@ -302,8 +326,11 @@ export function AdPreview({ creative, advertiser, compact = false }: { creative:
         </span>
       </header>
       {!compact && creative.primary_text && <p className="whitespace-pre-line px-3 pb-2 text-sm text-ads-text-2">{creative.primary_text}</p>}
-      <div className="aspect-[1.91/1] w-full bg-ads-surface-2">
-        {src ? <img src={src} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" /> : null}
+      <div className="relative aspect-[1.91/1] w-full bg-ads-surface-2">
+        {video && !compact
+          ? <video src={video} poster={src} controls muted playsInline preload="none" className="h-full w-full bg-black object-contain" />
+          : src ? <img src={src} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" /> : null}
+        {video && compact && <VideoBadge className="absolute left-2 top-2" />}
       </div>
       <footer className="flex items-center justify-between gap-3 px-3 py-2.5">
         <div className="min-w-0">

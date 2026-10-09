@@ -3,16 +3,23 @@ import { useSearchParams } from 'react-router-dom';
 import { ImagePlus, LayoutGrid, List, Plus, Search } from 'lucide-react';
 import { useAds, useRpc } from '../AdsContext';
 import { useCrumb } from '../AdsManagerShell';
-import { mediaUrl, rpc, uploadCreativeImage } from '../api';
+import { mediaUrl, rpc, uploadCreativeImage, uploadCreativeVideo, VideoPreparationError, videoUrl } from '../api';
 import { CTA_LABELS, formatDate, policyFlagLabel } from '../format';
 import { adsDestinationHost } from '../../lib/adsDestination';
-import { Card, Dialog, EmptyState, ErrorNote, Field, Notice, PageHeader, Segmented, Spinner } from '../ui';
+import { Card, creativeStillUrl, Dialog, EmptyState, ErrorNote, Field, Notice, PageHeader, Segmented, Spinner, VideoBadge } from '../ui';
 import { PlacementPreview } from '../PlacementPreview';
 import { useAdsT } from '../i18n';
 import type { AdRow, CreativeRow } from '../types';
 
 export type { CreativeRow };
 
+
+/** "Image", or "Video · 0:15" — the kind of creative, with a video's length. */
+export function creativeTypeLabel(creative: { format: string; duration_ms?: number | null }, t: (key: string) => string): string {
+  if (creative.format !== 'VIDEO') return t('creatives.imageType');
+  const seconds = Math.round((creative.duration_ms ?? 0) / 1000);
+  return seconds > 0 ? `${t('creatives.videoType')} · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : t('creatives.videoType');
+}
 
 export function ratioLabel(width: number | null, height: number | null): string {
   if (!width || !height) return '—';
@@ -34,15 +41,28 @@ export function CreativeForm({ accountId, advertiser, initial, onSaved, onCancel
   accountId: string; advertiser: string; initial?: CreativeRow | null; onSaved(id: string): void; onCancel?(): void;
 }) {
   const { t } = useAdsT();
+  const { bootstrap } = useAds();
+  // The server's own ceilings (ads_settings), so the video is prepared to what the Worker accepts.
+  const videoMaxBytes = Number(bootstrap?.config.settings?.['creative.video_max_bytes'] ?? 31457280);
+  const videoMaxSeconds = Number(bootstrap?.config.settings?.['creative.video_max_seconds'] ?? 30);
   const [name, setName] = useState(initial?.name ?? '');
   const [headline, setHeadline] = useState(initial?.headline ?? '');
   const [primaryText, setPrimaryText] = useState(initial?.primary_text ?? '');
   const [cta, setCta] = useState(initial?.cta ?? 'LEARN_MORE');
   const [destination, setDestination] = useState(initial?.destination_url ?? 'https://');
-  const [asset, setAsset] = useState<{ id: string; media_key: string } | null>(
-    initial?.media_asset_id && initial.media_key ? { id: initial.media_asset_id, media_key: initial.media_key } : null,
+  const [asset, setAsset] = useState<{
+    id: string; media_key: string; poster_key?: string | null; duration_ms?: number | null; width?: number | null; height?: number | null;
+  } | null>(
+    initial?.media_asset_id && initial.media_key
+      ? {
+          id: initial.media_asset_id, media_key: initial.media_key, poster_key: initial.poster_key ?? null,
+          duration_ms: initial.duration_ms ?? null, width: initial.width, height: initial.height,
+        }
+      : null,
   );
   const [uploading, setUploading] = useState(false);
+  /** Percent of the video prepared on this device and sent, while it is. */
+  const [progress, setProgress] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [flags, setFlags] = useState<string[]>([]);
@@ -51,27 +71,47 @@ export function CreativeForm({ accountId, advertiser, initial, onSaved, onCancel
 
   async function onFile(file: File | undefined) {
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      setError(t('creatives.tooLarge'));
+    const isVideo = file.type.startsWith('video/');
+    // A camera photo is compressed on this device before it is sent, so only a file no phone
+    // produces is refused here; the Worker enforces the real limits on what arrives.
+    if (!isVideo && file.size > 40 * 1024 * 1024) {
+      setError(t('creatives.fileTooLarge'));
       return;
     }
     setUploading(true);
     setError(null);
     try {
-      const uploaded = await uploadCreativeImage(accountId, file);
-      setAsset({ id: uploaded.id, media_key: uploaded.media_key });
+      if (isVideo) {
+        setProgress(0);
+        const uploaded = await uploadCreativeVideo(accountId, file, {
+          maxBytes: videoMaxBytes,
+          maxSeconds: videoMaxSeconds,
+          onProgress: (fraction) => setProgress(Math.round(fraction * 100)),
+        });
+        setAsset({
+          id: uploaded.id, media_key: uploaded.media_key, poster_key: uploaded.poster.media_key,
+          duration_ms: uploaded.duration_ms ?? null, width: uploaded.width, height: uploaded.height,
+        });
+      } else {
+        const uploaded = await uploadCreativeImage(accountId, file);
+        setAsset({ id: uploaded.id, media_key: uploaded.media_key, width: uploaded.width, height: uploaded.height });
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('creatives.uploadFailed'));
+      setError(err instanceof VideoPreparationError
+        ? (err.code === 'tooLong' ? t('creatives.videoTooLong', { seconds: videoMaxSeconds }) : t('creatives.videoNotPrepared'))
+        : err instanceof Error ? err.message : t('creatives.uploadFailed'));
     } finally {
       setUploading(false);
+      setProgress(null);
       if (fileInput.current) fileInput.current.value = '';
     }
   }
+  const assetVideo = videoUrl(asset?.media_key);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!host) { setError(t('creatives.needHttps')); return; }
-    if (!asset) { setError(t('creatives.needImage')); return; }
+    if (!asset) { setError(t('creatives.needMedia')); return; }
     setBusy(true);
     setError(null);
     try {
@@ -91,11 +131,18 @@ export function CreativeForm({ accountId, advertiser, initial, onSaved, onCancel
   return (
     <form className="grid gap-6 lg:grid-cols-[1fr_20rem]" onSubmit={submit}>
       <div className="space-y-4">
-        <Field label={t('creatives.image')} hint={t('creatives.imageHint')}>
-          <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" id="creative-file" onChange={(e) => onFile(e.target.files?.[0])} />
-          <label htmlFor="creative-file" className="ads-btn cursor-pointer">
-            <ImagePlus className="h-4 w-4" aria-hidden="true" />{uploading ? t('creatives.uploading') : asset ? t('creatives.replaceImage') : t('creatives.uploadImage')}
+        <Field label={t('creatives.media')} hint={t('creatives.mediaHint', { seconds: videoMaxSeconds })}>
+          <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,video/mp4,video/quicktime" className="sr-only" id="creative-file" disabled={uploading} onChange={(e) => onFile(e.target.files?.[0])} />
+          <label htmlFor="creative-file" className="ads-btn cursor-pointer" aria-disabled={uploading}>
+            <ImagePlus className="h-4 w-4" aria-hidden="true" />
+            {uploading
+              ? (progress !== null ? t('creatives.preparingVideo', { percent: progress }) : t('creatives.uploading'))
+              : asset ? t('creatives.replaceMedia') : t('creatives.uploadMedia')}
           </label>
+          {assetVideo && !uploading && (
+            <video src={assetVideo} poster={mediaUrl(asset?.poster_key) ?? undefined} controls muted playsInline preload="metadata"
+              className="mt-3 max-h-56 rounded-md border border-ads-border bg-black" />
+          )}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('creatives.headline')} htmlFor="cr-headline" hint={`${headline.length}/60`}>
@@ -128,7 +175,10 @@ export function CreativeForm({ accountId, advertiser, initial, onSaved, onCancel
       </div>
       <div>
         <p className="ads-label">{t('preview.byPlacement')}</p>
-        <PlacementPreview advertiser={advertiser} creative={{ headline, primary_text: primaryText, cta, destination_host: host, media_key: asset?.media_key }} />
+        <PlacementPreview advertiser={advertiser} creative={{
+          headline, primary_text: primaryText, cta, destination_host: host, media_key: asset?.media_key, poster_key: asset?.poster_key,
+          format: assetVideo ? 'VIDEO' : 'IMAGE', width: asset?.width, height: asset?.height,
+        }} />
       </div>
     </form>
   );
@@ -181,13 +231,16 @@ export function Creatives() {
         ) : view === 'grid' ? (
           <ul className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {rows.map((cr) => {
-              const src = mediaUrl(cr.media_key);
+              const src = creativeStillUrl(cr);
               return (
                 <li key={cr.id} className="overflow-hidden rounded-lg border border-ads-border bg-ads-surface">
-                  <div className="aspect-[1.91/1] bg-ads-surface-2">{src && <img src={src} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />}</div>
+                  <div className="relative aspect-[1.91/1] bg-ads-surface-2">
+                    {src && <img src={src} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />}
+                    {cr.format === 'VIDEO' && <VideoBadge className="absolute left-2 top-2" />}
+                  </div>
                   <div className="space-y-1 p-3">
                     <p className="truncate text-sm font-semibold text-ads-text">{cr.name}</p>
-                    <p className="text-xs text-ads-muted">{t('creatives.imageType')} · {ratioLabel(cr.width, cr.height)} · {tn('creatives.usedIn', usage.get(cr.id) ?? 0)}</p>
+                    <p className="text-xs text-ads-muted">{creativeTypeLabel(cr, t)} · {ratioLabel(cr.width, cr.height)} · {tn('creatives.usedIn', usage.get(cr.id) ?? 0)}</p>
                     <div className="flex items-center justify-between gap-2 pt-1">
                       <ReviewBadge status={cr.review_status} />
                       {canWrite && <button type="button" className="text-xs font-semibold text-ads-accent-text hover:underline" onClick={() => setEditing(cr)}>{t('common.edit')}</button>}
@@ -205,16 +258,19 @@ export function Creatives() {
               <thead><tr><th>{t('search.creative')}</th><th>{t('col.type')}</th><th>{t('col.review')}</th><th className="num">{t('col.usedIn')}</th><th>{t('col.destination')}</th><th>{t('col.updated')}</th>{canWrite && <th><span className="sr-only">{t('col.actions')}</span></th>}</tr></thead>
               <tbody>
                 {rows.map((cr) => {
-                  const src = mediaUrl(cr.media_key);
+                  const src = creativeStillUrl(cr);
                   return (
                     <tr key={cr.id}>
                       <td>
                         <span className="flex items-center gap-3">
-                          <span className="h-9 w-16 shrink-0 overflow-hidden rounded bg-ads-surface-2">{src && <img src={src} alt="" className="h-full w-full object-cover" loading="lazy" />}</span>
+                          <span className="relative h-9 w-16 shrink-0 overflow-hidden rounded bg-ads-surface-2">
+                            {src && <img src={src} alt="" className="h-full w-full object-cover" loading="lazy" />}
+                            {cr.format === 'VIDEO' && <VideoBadge small className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />}
+                          </span>
                           <span className="min-w-0"><span className="block truncate font-semibold text-ads-text">{cr.name}</span><span className="block truncate text-xs text-ads-muted">{cr.headline}</span></span>
                         </span>
                       </td>
-                      <td className="whitespace-nowrap">{t('creatives.imageType')} · {ratioLabel(cr.width, cr.height)}</td>
+                      <td className="whitespace-nowrap">{creativeTypeLabel(cr, t)} · {ratioLabel(cr.width, cr.height)}</td>
                       <td><ReviewBadge status={cr.review_status} /></td>
                       <td className="num">{usage.get(cr.id) ?? 0}</td>
                       <td className="max-w-[12rem] truncate">{cr.destination_host}</td>

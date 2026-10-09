@@ -28,13 +28,16 @@ describe('AuthContext exposes a fast session-only loading flag', () => {
     expect(AUTH_CONTEXT_SOURCE).toMatch(/loading:\s*boolean/);
   });
 
-  it('clears sessionLoading immediately after getSession() resolves, before awaiting profile/worker', () => {
+  it('clears sessionLoading immediately after getSession() resolves, before awaiting the account', () => {
+    // The profile and worker rows (and the first pulse) now arrive together through
+    // loadAccount — one request, see lib/sessionAccount.ts — but the order of events is the
+    // same: first paint is unblocked before that request is even started.
     const getSessionCall = AUTH_CONTEXT_SOURCE.indexOf('supabase.auth.getSession().then');
     const setSessionLoadingFalse = AUTH_CONTEXT_SOURCE.indexOf('setSessionLoading(false)', getSessionCall);
-    const profileWorkerFetch = AUTH_CONTEXT_SOURCE.indexOf('Promise.all([', getSessionCall);
+    const accountLoad = AUTH_CONTEXT_SOURCE.indexOf("loadAccount(session, 'BOOT')", getSessionCall);
     expect(getSessionCall).toBeGreaterThan(-1);
     expect(setSessionLoadingFalse).toBeGreaterThan(getSessionCall);
-    expect(profileWorkerFetch).toBeGreaterThan(setSessionLoadingFalse);
+    expect(accountLoad).toBeGreaterThan(setSessionLoadingFalse);
   });
 
   it('exposes sessionLoading through the Provider value', () => {

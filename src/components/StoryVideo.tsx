@@ -46,6 +46,17 @@ interface StoryVideoProps {
    * autoplay would.
    */
   holdPaused?: boolean;
+  /**
+   * A public clip played instead of the story's own token route — a sponsored video (HIMMIH Ads:
+   * the Stories slide and the Feed card), served same-origin from /media. `storyId` then only
+   * keys the element, and `token` is not used.
+   */
+  publicSrc?: string;
+  /** The failure message and its button, in the reader's language (they default to Portuguese). */
+  failedLabel?: string;
+  retryLabel?: string;
+  /** Playback started or resumed — the moment a sponsored slide hands its timer to the video. */
+  onPlay?: () => void;
 }
 
 /**
@@ -80,8 +91,12 @@ export function StoryVideo({
   onProgress,
   onEnded,
   holdPaused = false,
+  publicSrc,
+  failedLabel = 'Não foi possível reproduzir este vídeo.',
+  retryLabel = 'Tentar novamente',
+  onPlay,
 }: StoryVideoProps) {
-  const src = storyVideoUrl(storyId, token);
+  const src = publicSrc ?? storyVideoUrl(storyId, token);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [paused, setPaused] = useState(true);
   // Asked to play and has nothing to show yet. Without this the tap on "play" looked like
@@ -268,7 +283,7 @@ export function StoryVideo({
         // Nothing but the header until the viewer asks for the video. With no autoplay there
         // is no reason to spend anyone's mobile data on a story they may never open.
         preload="metadata"
-        onPlay={() => setPaused(false)}
+        onPlay={() => { setPaused(false); onPlay?.(); }}
         onPause={() => setPaused(true)}
         onPlaying={() => { setBuffering(false); attempts.current = 0; }}
         onWaiting={() => { if (wantsPlay.current) setBuffering(true); }}
@@ -290,13 +305,13 @@ export function StoryVideo({
 
       {failed && (
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/60 px-8 text-center">
-          <p className="text-sm font-semibold text-error">Não foi possível reproduzir este vídeo.</p>
+          <p className="text-sm font-semibold text-error">{failedLabel}</p>
           <button
             type="button"
             onClick={retryNow}
             className="rounded-full border border-white/40 px-4 py-1.5 text-xs font-semibold text-white hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           >
-            Tentar novamente
+            {retryLabel}
           </button>
         </div>
       )}

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { BadgeCheck, Bookmark, Briefcase, Building2, CalendarClock, Eye, FileText, Globe, IdCard, Loader2, MapPin, Pencil, Plane, Send, Sparkles } from 'lucide-react';
+import { Bookmark, Briefcase, Building2, CalendarClock, Eye, FileText, Globe, IdCard, Loader2, MapPin, Pencil, Plane, Send, Sparkles } from 'lucide-react';
 import { dismissSavePrompt, promptSaveToCollection } from '../lib/savePrompt';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
@@ -14,6 +14,7 @@ import { UiEmptyState } from '../components/ui/Surface';
 import { JobCardSkeleton } from '../components/ui/Skeleton';
 import { TalentTabs } from '../components/talentProfile/TalentTabs';
 import type { TalentProfile } from '../talentProfile/model';
+import { VerifiedBadge } from '../components/VerifiedBadge';
 
 /**
  * immitrip.com/jobs — HIMMIH Talent, the internal jobs board that replaces the legacy one.
@@ -160,7 +161,7 @@ function OrganizationLine({ organization }: { organization: PublicJob['organizat
     <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
       <Building2 size={14} className="text-accent" aria-hidden="true" />
       <span className="truncate">{organization.name}</span>
-      {organization.verified && <BadgeCheck size={14} className="text-accent" aria-label={t('talentVerified')} />}
+      {organization.verified && <VerifiedBadge size={15} label={t('talentVerified')} />}
     </p>
   );
 }

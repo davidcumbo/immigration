@@ -1,8 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useScrollLock } from '../lib/scrollLock';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { recordRecEvent } from '../lib/recommendations/signals';
 import { PageHeader } from '../components/ui/PageHeader';
+import { Skeleton } from '../components/ui/Skeleton';
 import { safeExternalHref } from '../lib/safeUrl';
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
@@ -71,6 +73,16 @@ import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from '../components/useImageCropper';
 import { useToast } from '../lib/ToastContext';
 import { useReconnectEffect } from '../lib/networkStatus';
+import { useAuth } from '../lib/AuthContext';
+import { useRefreshOnVisible } from '../hooks/useRefreshOnVisible';
+import { appendInOrder, createSenderNameCache, isUsableRealtimeRow } from '../lib/groupChatRealtime';
+import { fetchTopicMessageCounts } from '../lib/groupTopicCountsClient';
+import { openConversationChannel } from '../lib/chatHub/transport';
+import { groupRowFromEvent } from '../lib/chatHub/rows';
+import type { ChatMessageEvent } from '../lib/chatHub/protocol';
+
+/** Unique channel names: a re-subscribe must never be handed the channel still closing. */
+let groupChannelSerial = 0;
 
 interface Message {
   id: string;
@@ -133,6 +145,12 @@ function ChatImage({ src, onOpen }: { src: string; onOpen: () => void }) {
  */
 const GROUP_MESSAGE_PAGE_SIZE = 30;
 
+/** The newest videos the group panel shows (its badge counts all of them). */
+const GROUP_VIDEOS_LIMIT = 24;
+
+/** Members listed per page in the "manage members" modal; "Ver mais" asks for the next. */
+const MEMBERS_PAGE_SIZE = 50;
+
 interface GroupMessageCursor {
   createdAt: string;
   id: string;
@@ -158,6 +176,32 @@ const TOPIC_COLORS = [
 
 const emojis = ['😀', '😂', '😍', '🤔', '👍', '🔥', '❤️', '✨', '🌍', '✈️', '🏠', '💼'];
 
+/**
+ * Voice notes. The recorder is asked for a container the device can actually produce (iOS
+ * Safari records AAC in MP4; Chrome and Firefox record Opus in WebM or Ogg) and the Blob is
+ * labelled with the bare type the recorder REPORTS. Before this, every recording was stamped
+ * `audio/ogg; codecs=opus` whatever the bytes were, and the Worker's allow-list — bare media
+ * types, matched against the bytes — refused it on every iPhone ("Unsupported file type").
+ * Small by construction: ~32 kbps and two minutes at most keeps a note around half a megabyte,
+ * under the Worker's 2 MB audio cap, so a chat never carries heavy audio.
+ */
+const VOICE_NOTE_MAX_SECONDS = 120;
+const VOICE_NOTE_BITS_PER_SECOND = 32_000;
+const VOICE_NOTE_MAX_BYTES = 2 * 1024 * 1024;
+const VOICE_NOTE_CONTAINERS = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg'] as const;
+const VOICE_NOTE_EXTENSIONS: Record<string, string> = { 'audio/mp4': 'm4a', 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3' };
+
+function pickVoiceNoteMimeType(): string | undefined {
+  if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return undefined;
+  return VOICE_NOTE_CONTAINERS.find((type) => MediaRecorder.isTypeSupported(type));
+}
+
+/** The bare media type of a recording: what the recorder reports, without codec parameters. */
+function voiceNoteType(recorder: MediaRecorder, requested: string | undefined): string {
+  const reported = (recorder.mimeType || requested || '').split(';')[0].trim().toLowerCase();
+  return reported || 'audio/webm';
+}
+
 export function ChatGroupPage() {
   const queryClient = useQueryClient();
   const { id } = useParams();
@@ -165,14 +209,28 @@ export function ChatGroupPage() {
   const location = useLocation();
   const { t } = useLanguage();
   const { addToast } = useToast();
+  // Who is looking comes from the session the app already holds. This page used to ask the
+  // Auth server (`auth.getUser()`, a network round trip) and re-read the profile row every
+  // time it loaded a page of messages, switched topic — and once per INCOMING message, for
+  // every member with the group open. See appendGroupMessage below.
+  const { user: authUser, profile: authProfile } = useAuth();
+  const viewerIdRef = useRef<string | null>(authUser?.id ?? null);
+  viewerIdRef.current = authUser?.id ?? null;
+  // Display names of everyone whose messages this page has loaded. An arriving message
+  // from any of them is drawn without a request — see appendGroupMessage.
+  const [senderNames] = useState(() => createSenderNameCache(async (senderId) => {
+    const { data } = await supabase.from('profiles').select('full_name').eq('id', senderId).maybeSingle();
+    return data?.full_name ?? null;
+  }));
+  const rememberSenderNames = (rows: any[]) => {
+    rows.forEach((row) => senderNames.remember(row?.sender_id, row?.sender?.full_name));
+  };
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState('');
   const [isFullChat, setIsFullChat] = useState(false);
 
-  useEffect(() => {
-    document.body.style.overflow = isFullChat ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
-  }, [isFullChat]);
+  // Full-chat mode holds the platform's counted scroll lock (lib/scrollLock.ts).
+  useScrollLock(isFullChat, 'ChatGroupFullChat');
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
@@ -182,12 +240,14 @@ export function ChatGroupPage() {
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  /** Seconds recorded so far, outside React state so the cap can stop the recorder without a stale closure. */
+  const recordingSecondsRef = useRef(0);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const [isGlobalTranslationActive, setIsGlobalTranslationActive] = useState(false);
   const [showPinnedModal, setShowPinnedModal] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [showSOSModal, setShowSOSModal] = useState(false);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(() => authUser?.id ?? null);
   const [savedMessageIds, setSavedMessageIds] = useState<Set<string>>(new Set());
   const [isMember, setIsMember] = useState<boolean | null>(null);
   const [isJoining, setIsJoining] = useState(false);
@@ -202,8 +262,9 @@ export function ChatGroupPage() {
   const [activeTab, setActiveTab] = useState<'content' | 'topics'>('topics');
   const [ads, setAds] = useState<any[]>([]);
   const [currentAdIndex, setCurrentAdIndex] = useState(0);
-  const [userProfile, setUserProfile] = useState<any>(null);
+  const [userProfile, setUserProfile] = useState<any>(() => authProfile ?? null);
   const [groupVideos, setGroupVideos] = useState<any[]>([]);
+  const [groupVideosTotal, setGroupVideosTotal] = useState(0);
   const [loadingVideos, setLoadingVideos] = useState(false);
   const [selectedVideo, setSelectedVideo] = useState<any>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -390,7 +451,7 @@ export function ChatGroupPage() {
   const [newTopicName, setNewTopicName] = useState('');
   const [selectedColor, setSelectedColor] = useState('#1d9bf0');
   const [isCreatingTopic, setIsCreatingTopic] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(() => authUser?.email === 'edximmigration7@gmail.com');
   const [showChatHeaderMenu, setShowChatHeaderMenu] = useState(false);
   const [showDeleteChatModal, setShowDeleteChatModal] = useState(false);
   const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
@@ -405,6 +466,8 @@ export function ChatGroupPage() {
   const [showMembersModal, setShowMembersModal] = useState(false);
   const [groupMembersList, setGroupMembersList] = useState<any[]>([]);
   const [loadingMembers, setLoadingMembers] = useState(false);
+  const [loadingMoreMembers, setLoadingMoreMembers] = useState(false);
+  const [hasMoreMembers, setHasMoreMembers] = useState(false);
   const [groupCreatorId, setGroupCreatorId] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -493,38 +556,42 @@ export function ChatGroupPage() {
     }
   };
 
-  const fetchMembersList = async () => {
+  /**
+   * The members modal's list, MEMBERS_PAGE_SIZE at a time, each member with their name and
+   * avatar in the same request (group_members.user_id references profiles).
+   *
+   * It used to read every member of the group and then every one of their profiles — two
+   * unbounded reads, on a list that grows with the group. And the second one asked for
+   * `profiles.email`, a column signed-in accounts may not read: the whole request failed, its
+   * error went unchecked, and every member was listed as an anonymous "Utilizador".
+   */
+  const fetchMembersList = async (from = 0) => {
     if (!id) return;
-    setLoadingMembers(true);
+    if (from === 0) setLoadingMembers(true);
+    else setLoadingMoreMembers(true);
     try {
-      const { data: rawMembers, error } = await supabase
+      const { data, error } = await supabase
         .from('group_members')
-        .select('*')
-        .eq('group_id', id);
+        .select('id, user_id, role, joined_at, profile:profiles!group_members_user_id_fkey(full_name, avatar_url)')
+        .eq('group_id', id)
+        .order('joined_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, from + MEMBERS_PAGE_SIZE - 1);
 
       if (error) throw error;
-
-      if (rawMembers && rawMembers.length > 0) {
-        const userIds = rawMembers.map(m => m.user_id);
-        const { data: profilesData } = await supabase
-          .from('profiles')
-          .select('id, full_name, avatar_url, country, email')
-          .in('id', userIds);
-
-        const profileMap = new Map(profilesData?.map(p => [p.id, p]) || []);
-        const formatted = rawMembers.map(m => ({
-          ...m,
-          profile: profileMap.get(m.user_id) || { full_name: t('userSingular') }
-        }));
-        setGroupMembersList(formatted);
-      } else {
-        setGroupMembersList([]);
-      }
+      const page = data || [];
+      setGroupMembersList((current) => {
+        if (from === 0) return page;
+        const listed = new Set(current.map((member) => member.id));
+        return [...current, ...page.filter((member) => !listed.has(member.id))];
+      });
+      setHasMoreMembers(page.length === MEMBERS_PAGE_SIZE);
     } catch (err) {
       console.error('Error fetching members list:', err);
       addToast(t('toastErrLoadMembers'), 'error');
     } finally {
       setLoadingMembers(false);
+      setLoadingMoreMembers(false);
     }
   };
 
@@ -576,89 +643,137 @@ export function ChatGroupPage() {
     }
   };
 
+  // The viewer and their profile, kept in step with the session (they can arrive a moment
+  // after this page mounts, and change on sign-in). No request: AuthContext already has both.
   useEffect(() => {
-    supabase.auth.getUser().then(async ({ data: { user } }) => {
-      setCurrentUserId(user?.id || null);
-      setIsAdmin(user?.email === 'edximmigration7@gmail.com');
-      
-      if (user?.id) {
-        const { data: profile } = await supabase
-          .from('profiles_private')
-          .select('*')
-          .eq('id', user.id)
-          .single();
-        if (profile) setUserProfile(profile);
+    setCurrentUserId(authUser?.id || null);
+    setIsAdmin(authUser?.email === 'edximmigration7@gmail.com');
+  }, [authUser?.id, authUser?.email]);
+
+  useEffect(() => {
+    if (authProfile) setUserProfile(authProfile);
+  }, [authProfile]);
+
+  // The Realtime handlers below outlive the render that created them. They read "what is
+  // true now" from these refs instead of closing over it — which is what lets the channel
+  // stay subscribed while the reader moves between topics.
+  const currentTopicIdRef = useRef<string | null>(currentTopicId);
+  currentTopicIdRef.current = currentTopicId;
+  const messagesRef = useRef<Message[]>(messages);
+  messagesRef.current = messages;
+  const groupLoadersRef = useRef<{
+    fetchTopics: () => void | Promise<void>;
+    appendGroupMessage: (row: any, payloadWasTruncated: boolean) => void | Promise<void>;
+  } | null>(null);
+
+  /**
+   * Everything that belongs to the GROUP, for as long as this group is open: its topics,
+   * its videos, and its one Realtime channel.
+   *
+   * This used to live in a single effect keyed on the group AND the topic, so every topic
+   * switch re-read the topics (three requests, one of them every message's topic id),
+   * re-read the videos, asked the Auth server who the viewer was, re-read the viewer's
+   * profile, and tore down and re-joined both channels. None of that changes when the
+   * reader opens another topic; only the message list does — see the next effect.
+   */
+  useEffect(() => {
+    if (!id) return;
+    fetchTopics();
+    fetchGroupVideos();
+
+    const handleGlobalClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (!target.closest('.message-bubble')) {
+        setActiveMessageMenuId(null);
       }
-    });
+    };
+    document.addEventListener('click', handleGlobalClick);
 
-    if (id) {
-      fetchMessages();
-      fetchTopics();
-      fetchGroupVideos();
-      
-      const handleGlobalClick = (e: MouseEvent) => {
-        const target = e.target as HTMLElement;
-        if (!target.closest('.message-bubble')) {
-          setActiveMessageMenuId(null);
-        }
-      };
-      document.addEventListener('click', handleGlobalClick);
+    // An arriving message, from either transport: the topic's count, and the bubble when the
+    // reader is looking at that topic.
+    const onArrival = (row: any, payloadWasTruncated: boolean) => {
+      const topicKey = row.topic_id || 'general';
+      setTopicMessageCounts(prev => ({
+        ...prev,
+        [topicKey]: (prev[topicKey] || 0) + 1
+      }));
+      if (topicKey === (currentTopicIdRef.current || 'general')) {
+        // Draws the row the payload already carries — see appendGroupMessage.
+        void groupLoadersRef.current?.appendGroupMessage(row, payloadWasTruncated);
+      }
+    };
 
-      const subscription = supabase
-        .channel(`group-${id}`)
-        .on('postgres_changes', { 
-          event: 'INSERT', 
-          schema: 'public', 
+    // One channel for the group. Both subscriptions are filtered to it, so the database
+    // only authorises this reader for changes that happen in this group. Opened when the
+    // chat hub does not serve this reader (today), or beside the hub in its compare stage.
+    let legacy: ReturnType<typeof supabase.channel> | null = null;
+    const openLegacy = () => {
+      if (legacy) return;
+      legacy = supabase
+        .channel(`group_${id}_${(groupChannelSerial += 1)}`)
+        .on('postgres_changes', {
+          event: 'INSERT',
+          schema: 'public',
           table: 'messages',
           filter: `group_id=eq.${id}`
         }, (payload) => {
-          const topicKey = payload.new.topic_id || 'general';
-          setTopicMessageCounts(prev => ({
-            ...prev,
-            [topicKey]: (prev[topicKey] || 0) + 1
-          }));
-
-          const activeTopic = currentTopicId || 'general';
-          const msgTopic = payload.new.topic_id || 'general';
-          if (msgTopic === activeTopic) {
-            // Appends the one new row instead of re-reading the whole topic.
-            // The old fetchMessages() call here meant an active group
-            // re-transferred its entire history once per message sent.
-            void appendGroupMessage(payload.new.id);
-          }
+          const payloadWasTruncated = Boolean((payload as { errors?: unknown[] | null }).errors?.length);
+          onArrival(payload.new, payloadWasTruncated);
         })
-        .subscribe();
-
-      const topicsSubscription = supabase
-        .channel(`topics-${id}`)
         .on('postgres_changes', {
           event: '*',
           schema: 'public',
           table: 'group_topics',
           filter: `group_id=eq.${id}`
         }, () => {
-          fetchTopics();
+          void groupLoadersRef.current?.fetchTopics();
         })
         .subscribe();
+    };
 
-      return () => {
-        // removeChannel rather than unsubscribe(): unsubscribe closes the topic
-        // but leaves the channel registered on the client, so re-entering a
-        // group or switching topics accumulated dead channel objects.
-        void supabase.removeChannel(subscription);
-        void supabase.removeChannel(topicsSubscription);
-        document.removeEventListener('click', handleGlobalClick);
-      };
-    }
+    // The chat hub (lib/chatHub/transport.ts): a WebSocket to a Durable Object shard, fed by the
+    // Worker after each accepted send. The ticket route decides per reader whether it serves;
+    // "legacy" keeps exactly today's channel, "dual" runs both into the same reducer.
+    const viewerId = viewerIdRef.current;
+    const hub = viewerId
+      ? openConversationChannel({ kind: 'group', groupId: id, viewerId }, {
+          onMode: (mode) => { if (mode !== 'hub') openLegacy(); },
+          onEvent: (event: ChatMessageEvent) => {
+            if (!('anon' in event.from)) senderNames.remember(event.from.id, event.from.name);
+            const row = groupRowFromEvent(event);
+            onArrival(row, row.__truncated === true);
+          },
+          onTopics: () => { void groupLoadersRef.current?.fetchTopics(); },
+        })
+      : null;
+    if (!hub) openLegacy();
+
+    return () => {
+      hub?.close();
+      // removeChannel rather than unsubscribe(): unsubscribe closes the topic
+      // but leaves the channel registered on the client, so re-entering a
+      // group accumulated dead channel objects.
+      if (legacy) void supabase.removeChannel(legacy);
+      document.removeEventListener('click', handleGlobalClick);
+    };
+  }, [id]);
+
+  // The one thing that DOES change with the topic: which messages are on screen.
+  useEffect(() => {
+    if (id) fetchMessages();
   }, [id, currentTopicId]);
 
-  // Both channels above auto-reconnect their own socket after a drop, but a
-  // message/topic change during the gap is simply missed — resubscribing
-  // does not replay it. Both fetch functions self-guard on !id.
+  // The channel above auto-reconnects its own socket after a drop, but a message or topic
+  // change during the gap is simply missed — resubscribing does not replay it. Two things
+  // open such a gap: the device going offline, and the tab sitting in the background
+  // (mobile browsers suspend sockets there). Both catch up the same way: read only what is
+  // NEWER than the newest message on screen, so a reader who had scrolled back through the
+  // history is not thrown to the bottom for a gap in which nothing was said.
   useReconnectEffect(() => {
-    void fetchMessages();
+    void catchUpGroupMessages();
     void fetchTopics();
   });
+  useRefreshOnVisible(() => { void catchUpGroupMessages(); }, { enabled: Boolean(id), minGapMs: 30_000 });
 
   useEffect(() => {
     if (currentTopicId) {
@@ -714,20 +829,10 @@ export function ChatGroupPage() {
 
       setTopics(fetchedTopics);
 
-      // Fetch message counts per topic in this group
-      const { data: topicMsgs } = await supabase
-        .from('messages')
-        .select('topic_id')
-        .eq('group_id', id);
-
-      if (topicMsgs) {
-        const counts: Record<string, number> = {};
-        topicMsgs.forEach((msg) => {
-          const key = msg.topic_id || 'general';
-          counts[key] = (counts[key] || 0) + 1;
-        });
-        setTopicMessageCounts(counts);
-      }
+      // Message counts per topic in this group — counted by the database, one row per
+      // topic, instead of by downloading every message's topic id (lib/groupTopicCounts.ts).
+      const counts = await fetchTopicMessageCounts(id);
+      if (counts) setTopicMessageCounts(counts);
     } catch (err) {
       console.error('Error fetching topics:', err);
     }
@@ -809,15 +914,23 @@ export function ChatGroupPage() {
     return Boolean(currentUserId && activeTopic.created_by && activeTopic.created_by === currentUserId);
   }, [activeTopic, isAdmin, isCreator, currentUserId]);
 
+  /**
+   * The group's video panel: the newest GROUP_VIDEOS_LIMIT posts shared to the group that carry
+   * a YouTube link, and how many there are in all — one request (the count comes back with the
+   * rows). It used to read EVERY post ever shared to the group, with its text and author, on
+   * every open of the group, and keep the ones with a video in the browser.
+   */
   const fetchGroupVideos = async () => {
     if (!id) return;
     try {
       setLoadingVideos(true);
-      const { data, error } = await supabase
+      // `posts!inner`: the filter on the post's youtube_url below then filters the shared rows
+      // themselves, not just the embedded post.
+      const { data, error, count } = await supabase
         .from('post_community_groups')
         .select(`
           post_id,
-          posts (
+          posts!inner (
             id,
             youtube_url,
             title,
@@ -836,51 +949,26 @@ export function ChatGroupPage() {
               logo_url
             )
           )
-        `)
+        `, { count: 'exact' })
         .eq('group_id', id)
-        .order('created_at', { ascending: false });
+        .not('posts.youtube_url', 'is', null)
+        .order('created_at', { ascending: false })
+        .limit(GROUP_VIDEOS_LIMIT);
 
       if (error) {
-        // Fallback for different join syntax if fkey names are different
-        const { data: fallbackData, error: fallbackError } = await supabase
-          .from('post_community_groups')
-          .select(`
-            post_id,
-            posts (
-              id,
-              youtube_url,
-              title,
-              content,
-              author_id,
-              business_id,
-              author:profiles(id, full_name, avatar_url, country),
-              business:business_profiles(id, business_name, logo_url)
-            )
-          `)
-          .eq('group_id', id)
-          .order('created_at', { ascending: false });
-        
-        if (fallbackError) {
-          if (fallbackError.code === 'PGRST116' || fallbackError.message?.includes('does not exist')) {
-            setGroupVideos([]);
-            return;
-          }
-          throw fallbackError;
+        if (error.code === 'PGRST116' || error.message?.includes('does not exist')) {
+          setGroupVideos([]);
+          setGroupVideosTotal(0);
+          return;
         }
-        
-        const videos = fallbackData
-          ?.map((item: any) => item.posts)
-          .filter((post: any) => post && post.youtube_url);
-        
-        setGroupVideos(videos || []);
-        return;
+        throw error;
       }
 
-      const videos = data
-        ?.map((item: any) => item.posts)
+      const videos = (data ?? [])
+        .map((item: any) => item.posts)
         .filter((post: any) => post && post.youtube_url);
-      
-      setGroupVideos(videos || []);
+      setGroupVideos(videos);
+      setGroupVideosTotal(count ?? videos.length);
     } catch (err) {
       console.error('Error fetching group videos:', err);
     } finally {
@@ -917,8 +1005,8 @@ export function ChatGroupPage() {
    * tsvector maintained for search, never read by this UI, and `select('*')`
    * was transferring it for every row of every load.
    */
-  const groupMessagesQuery = (cursor: GroupMessageCursor | null) => {
-    let query = supabase
+  const activeTopicQuery = () => {
+    const query = supabase
       .from('messages')
       .select(`
         id, sender_id, text, created_at, type, media_url, is_anonymous, reply_to, topic_id,
@@ -926,11 +1014,13 @@ export function ChatGroupPage() {
       `)
       .eq('group_id', id!);
 
-    if (currentTopicId && currentTopicId !== 'general') {
-      query = query.eq('topic_id', currentTopicId);
-    } else {
-      query = query.is('topic_id', null);
-    }
+    return currentTopicId && currentTopicId !== 'general'
+      ? query.eq('topic_id', currentTopicId)
+      : query.is('topic_id', null);
+  };
+
+  const groupMessagesQuery = (cursor: GroupMessageCursor | null) => {
+    let query = activeTopicQuery();
 
     if (cursor) {
       query = query.or(
@@ -959,14 +1049,14 @@ export function ChatGroupPage() {
       const { data, error } = await groupMessagesQuery(null);
       if (error) throw error;
 
-      const { data: { user } } = await supabase.auth.getUser();
       const rows = data || [];
+      rememberSenderNames(rows);
 
       // Reverse the newest-first page into the chronological order rendered.
       const formattedMessages = rows
         .slice()
         .reverse()
-        .map((msg: any) => formatGroupMessage(msg, user?.id));
+        .map((msg: any) => formatGroupMessage(msg, viewerIdRef.current));
 
       setMessages(formattedMessages);
       const oldest = rows[rows.length - 1] as any;
@@ -994,9 +1084,9 @@ export function ChatGroupPage() {
       const { data, error } = await groupMessagesQuery(groupMessageCursor);
       if (error) throw error;
 
-      const { data: { user } } = await supabase.auth.getUser();
       const rows = data || [];
-      const older = rows.slice().reverse().map((msg: any) => formatGroupMessage(msg, user?.id));
+      rememberSenderNames(rows);
+      const older = rows.slice().reverse().map((msg: any) => formatGroupMessage(msg, viewerIdRef.current));
 
       suppressGroupAutoScrollRef.current = true;
       setMessages((previous) => {
@@ -1025,36 +1115,87 @@ export function ChatGroupPage() {
   };
 
   /**
-   * Appends a single realtime message.
+   * Appends a single realtime message — normally without asking the server anything.
    *
-   * The INSERT payload carries the row but not the joined sender profile, which
-   * is why this re-reads — but it reads ONE row by id, not the whole topic. The
-   * previous handler called fetchMessages() per incoming message, so an active
-   * group re-transferred its entire history on every message sent.
+   * The INSERT payload carries the whole row. The one thing it lacks is the sender's
+   * display name, which comes from the cache of everyone already seen in this chat
+   * (lib/groupChatRealtime.ts): free for a member whose messages are on screen, one small
+   * request — once — for someone speaking for the first time.
+   *
+   * This used to re-read the row by id AND ask the Auth server who the viewer was, for
+   * every arriving message, in every member's browser: one message into a busy room was
+   * two requests times the number of people in it. (Before that it re-read the whole
+   * topic.) The re-read survives only as the fallback for a payload Realtime had to
+   * truncate.
    */
-  const appendGroupMessage = async (messageId: string) => {
+  const appendGroupMessage = async (row: any, payloadWasTruncated: boolean) => {
     try {
-      const { data, error } = await supabase
-        .from('messages')
-        .select(`
-          id, sender_id, text, created_at, type, media_url, is_anonymous, reply_to, topic_id,
-          sender:profiles(full_name)
-        `)
-        .eq('id', messageId)
-        .maybeSingle();
+      let source: any;
+      if (payloadWasTruncated || !isUsableRealtimeRow(row)) {
+        if (!row?.id) return;
+        const { data, error } = await supabase
+          .from('messages')
+          .select(`
+            id, sender_id, text, created_at, type, media_url, is_anonymous, reply_to, topic_id,
+            sender:profiles(full_name)
+          `)
+          .eq('id', row.id)
+          .maybeSingle();
 
-      if (error || !data) return;
+        if (error || !data) return;
+        rememberSenderNames([data]);
+        source = data;
+      } else {
+        // An anonymous message is drawn without a name, so there is nothing to look up.
+        const fullName = row.is_anonymous ? null : await senderNames.resolve(row.sender_id);
+        source = { ...row, sender: { full_name: fullName } };
+      }
 
-      const { data: { user } } = await supabase.auth.getUser();
-      const formatted = formatGroupMessage(data, user?.id);
-
-      setMessages((previous) =>
-        previous.some((m) => m.id === formatted.id) ? previous : [...previous, formatted]
-      );
+      const formatted = formatGroupMessage(source, viewerIdRef.current);
+      setMessages((previous) => appendInOrder(previous, formatted));
     } catch (err) {
       console.error('Error appending realtime group message:', err);
     }
   };
+
+  /**
+   * Reads only what is newer than the newest message on screen and appends it.
+   *
+   * For the moments Realtime could not have delivered (see the reconnect/visibility hooks
+   * above). Usually returns nothing. If a whole page or more was missed, stitching is not
+   * worth it: the topic is simply re-read from its newest page.
+   */
+  const catchUpGroupMessages = async () => {
+    if (!id) return;
+    const newestOnScreen = [...messagesRef.current].reverse().find((message) => message.created_at);
+    if (!newestOnScreen?.created_at) {
+      void fetchMessages();
+      return;
+    }
+    try {
+      const { data, error } = await activeTopicQuery()
+        .gt('created_at', newestOnScreen.created_at)
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .limit(GROUP_MESSAGE_PAGE_SIZE);
+      if (error) throw error;
+
+      const rows = data || [];
+      if (rows.length === 0) return;
+      if (rows.length >= GROUP_MESSAGE_PAGE_SIZE) {
+        void fetchMessages();
+        return;
+      }
+      rememberSenderNames(rows);
+      const arrived = rows.map((msg: any) => formatGroupMessage(msg, viewerIdRef.current));
+      setMessages((previous) => arrived.reduce((list, message) => appendInOrder(list, message), previous));
+    } catch (err) {
+      console.error('Error catching up group messages:', err);
+    }
+  };
+
+  // Hands the Realtime handlers (subscribed once per group, above) this render's versions.
+  groupLoadersRef.current = { fetchTopics, appendGroupMessage };
 
   const handleCreateTopic = async () => {
     if (!newTopicName.trim() || !id) return;
@@ -1274,13 +1415,17 @@ export function ChatGroupPage() {
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
+      const mimeType = pickVoiceNoteMimeType();
+      const recorder = new MediaRecorder(stream, {
+        ...(mimeType ? { mimeType } : {}),
+        audioBitsPerSecond: VOICE_NOTE_BITS_PER_SECOND,
+      });
       mediaRecorderRef.current = recorder;
       const chunks: BlobPart[] = [];
 
-      recorder.ondataavailable = (e) => chunks.push(e.data);
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
       recorder.onstop = () => {
-        const blob = new Blob(chunks, { type: 'audio/ogg; codecs=opus' });
+        const blob = new Blob(chunks, { type: voiceNoteType(recorder, mimeType) });
         setAudioBlob(blob);
         setAudioUrl(URL.createObjectURL(blob));
       };
@@ -1289,9 +1434,8 @@ export function ChatGroupPage() {
       setIsRecording(true);
       setIsPaused(false);
       setRecordingTime(0);
-      timerRef.current = setInterval(() => {
-        setRecordingTime((prev) => prev + 1);
-      }, 1000);
+      recordingSecondsRef.current = 0;
+      timerRef.current = setInterval(tickRecording, 1000);
     } catch (err) {
       console.error('Error starting recording:', err);
       addToast(t('toastErrMicrophone'), 'error');
@@ -1310,21 +1454,28 @@ export function ChatGroupPage() {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'paused') {
       mediaRecorderRef.current.resume();
       setIsPaused(false);
-      timerRef.current = setInterval(() => {
-        setRecordingTime((prev) => prev + 1);
-      }, 1000);
+      timerRef.current = setInterval(tickRecording, 1000);
     }
   };
 
   const stopRecording = () => {
-    if (mediaRecorderRef.current) {
-      mediaRecorderRef.current.stop();
-      mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
+    const recorder = mediaRecorderRef.current;
+    if (recorder) {
+      // `stop()` on a recorder that already stopped (the two-minute cap and a tap can race) throws.
+      if (recorder.state !== 'inactive') recorder.stop();
+      recorder.stream.getTracks().forEach(track => track.stop());
       setIsRecording(false);
       setIsPaused(false);
       if (timerRef.current) clearInterval(timerRef.current);
     }
   };
+
+  /** One second of recording; the cap stops the recorder so a note can never grow past the limit. */
+  function tickRecording() {
+    recordingSecondsRef.current += 1;
+    setRecordingTime(recordingSecondsRef.current);
+    if (recordingSecondsRef.current >= VOICE_NOTE_MAX_SECONDS) stopRecording();
+  }
 
   const deleteRecording = () => {
     // Shared cleanup for both "cancel" and "sent successfully" (handleSendAudio
@@ -1356,9 +1507,15 @@ export function ChatGroupPage() {
 
     if (!userId) return;
 
+    if (audioBlob.size > VOICE_NOTE_MAX_BYTES) {
+      addToast(`${t('errSendAudioPrefix')} ${t('voiceNoteTooLarge')}`, 'error');
+      return;
+    }
+
     setIsUploading(true);
     try {
-      const { url: publicUrl } = await uploadToR2('audios', audioBlob, { filename: 'audio.ogg' });
+      const extension = VOICE_NOTE_EXTENSIONS[audioBlob.type] ?? 'webm';
+      const { url: publicUrl } = await uploadToR2('audios', audioBlob, { filename: `audio.${extension}` });
 
       await groupMessageApi.send({
         groupId: id!,
@@ -1718,7 +1875,7 @@ export function ChatGroupPage() {
                       </div>
                     </div>
                     <span className="text-sm font-semibold text-accent bg-accent/10 px-2.5 py-0.5 rounded-full border border-accent/20">
-                      {groupVideos.length} {groupVideos.length === 1 ? 'Vídeo' : 'Vídeos'}
+                      {groupVideosTotal} {groupVideosTotal === 1 ? 'Vídeo' : 'Vídeos'}
                     </span>
                   </div>
 
@@ -2034,7 +2191,7 @@ export function ChatGroupPage() {
                                       <button
                                         onClick={() => {
                                           setShowChatHeaderMenu(false);
-                                          fetchMembersList();
+                                          void fetchMembersList(0);
                                           setShowMembersModal(true);
                                         }}
                                         className="w-full px-4 py-2.5 text-left text-xs font-bold hover:bg-surface-2 flex items-center gap-2.5 text-foreground transition-colors"
@@ -3210,9 +3367,20 @@ export function ChatGroupPage() {
 
               <div className="flex-1 overflow-y-auto space-y-3 pr-1 custom-scrollbar">
                 {loadingMembers ? (
-                  <div className="flex items-center justify-center py-12 text-muted-foreground gap-2">
-                    <Loader2 size={20} className="animate-spin text-accent" />
-                    <span className="text-xs">{t('loadingMembers')}</span>
+                  // Rows in the member row's own shape: avatar, name, "member since", button.
+                  <div className="space-y-3" aria-busy="true" aria-label={t('loadingMembers')}>
+                    {Array.from({ length: 4 }, (_, index) => (
+                      <div key={index} className="flex items-center justify-between gap-3 p-3 bg-surface-2 rounded-xl border border-border">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <Skeleton className="w-9 h-9 shrink-0 rounded-full" />
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <Skeleton className="h-3 w-32" />
+                            <Skeleton className="h-3.5 w-40" />
+                          </div>
+                        </div>
+                        <Skeleton className="h-8 w-20 rounded-lg" />
+                      </div>
+                    ))}
                   </div>
                 ) : groupMembersList.length === 0 ? (
                   <div className="text-center py-12 text-muted-foreground text-xs font-medium">
@@ -3256,7 +3424,7 @@ export function ChatGroupPage() {
                               )}
                             </div>
                             <div className="text-sm text-muted-foreground truncate">
-                              {profile.email || `Membro desde ${new Date(member.joined_at || Date.now()).toLocaleDateString()}`}
+                              {`Membro desde ${new Date(member.joined_at || Date.now()).toLocaleDateString()}`}
                             </div>
                           </div>
                         </div>
@@ -3274,6 +3442,19 @@ export function ChatGroupPage() {
                       </div>
                     );
                   })
+                )}
+                {/* The next page starts after the members listed now — so a member removed
+                    from this list moves the offset with it, and nobody is skipped. */}
+                {!loadingMembers && hasMoreMembers && (
+                  <button
+                    type="button"
+                    onClick={() => void fetchMembersList(groupMembersList.length)}
+                    disabled={loadingMoreMembers}
+                    className="ui-pill ui-pill--keep-label w-full"
+                  >
+                    {loadingMoreMembers && <Loader2 size={14} className="animate-spin shrink-0" />}
+                    {t('seeMore') || 'Ver mais'}
+                  </button>
                 )}
               </div>
             </motion.div>

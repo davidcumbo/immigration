@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Search, Target, Image as ImageIcon, Building2, CornerDownLeft } from 'lucide-react';
 import { useAds } from './AdsContext';
 import { rpc } from './api';
-import { ADS_NAV } from './nav';
+import { ADS_NAV, navVisible } from './nav';
+import { roleAllows } from './permissions';
 import type { CampaignListItem, CreativeRow } from './types';
 import { useAdsT } from './i18n';
 
@@ -25,6 +26,7 @@ export function CommandSearch({ autoFocus = false, shortcut = true, onNavigate }
   const [index, setIndex] = useState<{ account: string; campaigns: CampaignListItem[]; creatives: CreativeRow[] } | null>(null);
   const [advertisers, setAdvertisers] = useState<Result[]>([]);
   const isStaff = Boolean(bootstrap?.access.is_staff);
+  const role = account?.role;
 
   useEffect(() => {
     if (!shortcut) return undefined;
@@ -69,15 +71,17 @@ export function CommandSearch({ autoFocus = false, shortcut = true, onNavigate }
     if (!q) return [];
     // `item.label` is the page name in the reader's language, so a Portuguese reader typing
     // "campanhas" finds the Campaigns page — searching English names would find nothing.
-    const pages = ADS_NAV.filter((item) => item.section !== 'staff' || isStaff)
+    const pages = ADS_NAV.filter((item) => navVisible(item, role, isStaff))
       .filter((item) => item.label.toLowerCase().includes(q))
       .map((item) => ({ key: `page-${item.to}`, label: item.label, detail: t('search.goToPage'), to: item.to, kind: 'page' as const }));
-    const campaigns = (index?.campaigns ?? []).filter((c) => c.name.toLowerCase().includes(q)).slice(0, 6)
+    // Campaigns and creatives only for a role that works with them (not a billing manager).
+    const campaignWork = roleAllows(role, 'reports.read');
+    const campaigns = (campaignWork ? index?.campaigns ?? [] : []).filter((c) => c.name.toLowerCase().includes(q)).slice(0, 6)
       .map((c) => ({ key: `c-${c.id}`, label: c.name, detail: t('search.campaign'), to: `/campaigns/${c.id}`, kind: 'campaign' as const }));
-    const creatives = (index?.creatives ?? []).filter((c) => `${c.name} ${c.headline}`.toLowerCase().includes(q)).slice(0, 5)
+    const creatives = (campaignWork ? index?.creatives ?? [] : []).filter((c) => `${c.name} ${c.headline}`.toLowerCase().includes(q)).slice(0, 5)
       .map((c) => ({ key: `cr-${c.id}`, label: c.name, detail: t('search.creative'), to: '/creatives', kind: 'creative' as const }));
     return [...pages, ...campaigns, ...creatives, ...advertisers];
-  }, [query, index, advertisers, isStaff, t, language]);
+  }, [query, index, advertisers, isStaff, role, t, language]);
 
   function go(result: Result) {
     setOpen(false);

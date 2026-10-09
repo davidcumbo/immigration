@@ -20,6 +20,7 @@ import {
   type AccompanyStatus,
 } from '../lib/recommendations/accompany';
 import { recordRecEvent } from '../lib/recommendations/signals';
+import { isDiscoverySurface, recordDiscoveryEngagement } from '../lib/discovery/sessionState';
 
 interface ProfileCounts {
   companions_count: number | null;
@@ -121,6 +122,8 @@ export function useAccompanyRelationship(
     },
     onSuccess: () => {
       recordRecEvent({ type: 'follow', kind: 'profile', id: userId as string }, surface);
+      // Taking a suggestion earns more of them (lib/discovery/sessionState.ts).
+      if (isDiscoverySurface(surface)) recordDiscoveryEngagement();
     },
     onError: () => applyOptimistic(false),
     onSettled: () => {

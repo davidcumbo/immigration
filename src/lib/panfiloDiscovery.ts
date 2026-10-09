@@ -10,6 +10,12 @@
  */
 
 import { formatBrainSection, selectBrainInstructions, type BrainInstruction } from './panfiloBrain';
+import {
+  EMPTY_PLATFORM_FINDING,
+  formatPlatformFinding,
+  formatPlatformGuide,
+  type PlatformFinding,
+} from './panfiloPlatform';
 
 export type PanfiloLanguage = 'en' | 'pt' | 'fr' | 'es';
 
@@ -111,27 +117,6 @@ export interface DiscoveryDocument {
   ai_suggestions?: string[] | null;
 }
 
-export interface DiscoveryCatalog {
-  groups: { id: string; name: string; category: string | null }[];
-  specialists: { id: string; name: string; categories: string[] | null; address?: string | null }[];
-  scholarships: { id: string; title: string; country: string | null }[];
-  jobs: { id: string; title: string; country: string | null }[];
-}
-
-// The internal catalog (groups/specialists/scholarships/jobs) is only relevant once
-// Panfilo actually has enough to recommend from — destination and purpose known, past
-// the initial understanding check. Earlier turns (nationality, motivation) never
-// reference it, so there's no reason to spend tokens sending it every message.
-export function isDiscoveryCatalogRelevant(
-  conversation: ReadonlyArray<DiscoveryTurn>,
-  profile: object | null | undefined,
-): boolean {
-  const fields = profile as Record<string, unknown> | null | undefined;
-  return isDiscoveryUnderstandingConfirmed(conversation)
-    && !!fields?.destination_country
-    && !!fields?.purpose;
-}
-
 export interface DiscoveryPromptInput {
   language: string;
   /** The conversation the model is about to answer, including the new user message. */
@@ -139,7 +124,11 @@ export interface DiscoveryPromptInput {
   /** The journey profile row (only DISCOVERY_UPDATABLE_FIELDS are read). */
   profile: object | null | undefined;
   documents: ReadonlyArray<DiscoveryDocument>;
-  catalog: DiscoveryCatalog | null;
+  /**
+   * What the platform has for what the user just said (worker/ai/platformContext.ts). Only the
+   * server looks it up; without it the prompt still knows the platform's sections.
+   */
+  platform?: PlatformFinding;
   /** The active brain instructions; the prompt carries them whole, in order, within the budget. */
   brain: ReadonlyArray<BrainInstruction>;
   /**
@@ -155,14 +144,21 @@ export interface DiscoveryPromptInput {
  * instructions never reached the chat) in its own section before the per-user state.
  * @3: the conversation beats a stale profile value (and is recorded with [FIELD_SET]); complete
  * sentences, no internal notes; the user's date and time live in the state section.
+ * @4: Panfilo knows the platform — its sections always, and the items found for what the user
+ * said (src/lib/panfiloPlatform.ts) — instead of a catalog sent only after the opening check,
+ * the destination and the purpose were known.
+ * @5: the saved profile never picks, filters or holds back what the platform has, said in the
+ * rules and next to what was found; with no place named, how many there are where. Measured in
+ * production with a test account whose profile said Portugal: "tem empregos?" was answered with
+ * "nothing fits your profile", and none of the open jobs was linked.
  */
-export const DISCOVERY_PROMPT_VERSION = 'discovery@3';
+export const DISCOVERY_PROMPT_VERSION = 'discovery@5';
 
 // Latency-optimized prompt for the live chat. The previous discovery rulebook was much
 // larger than the backend's 8k system-prompt limit, so the model paid a large prefill cost
 // while the most important marker/profile rules at the end were silently truncated.
 export function buildDiscoveryFastSystemPrompt(input: DiscoveryPromptInput): string {
-  const { language, conversation, documents, catalog } = input;
+  const { language, conversation, documents } = input;
   const profile = input.profile as Record<string, unknown> | null | undefined;
   const langName = getAiLanguageName(language);
   const understandingConfirmed = isDiscoveryUnderstandingConfirmed(conversation);
@@ -188,14 +184,8 @@ export function buildDiscoveryFastSystemPrompt(input: DiscoveryPromptInput): str
       corrections: document.ai_suggestions?.slice(0, 3),
     }),
   }));
-  const catalogRelevant = isDiscoveryCatalogRelevant(conversation, profile);
-  const compactCatalog = catalogRelevant && catalog ? {
-    groups: catalog.groups.slice(0, 8).map(item => ({ id: item.id, name: item.name, category: item.category })),
-    specialists: catalog.specialists.slice(0, 6).map(item => ({ id: item.id, name: item.name, categories: item.categories })),
-    scholarships: catalog.scholarships.slice(0, 4),
-    jobs: catalog.jobs.slice(0, 6),
-  } : null;
   const brainSection = formatBrainSection(selectBrainInstructions(input.brain).included);
+  const platformFinding = formatPlatformFinding(input.platform ?? EMPTY_PLATFORM_FINDING);
 
   return `És Panfilo.ai, assistente oficial da HIMMIH para organizar uma jornada de emigração.
 
@@ -205,7 +195,7 @@ REGRAS PRIORITÁRIAS
 - Usa o histórico e o perfil; nunca repitas uma pergunta já respondida. Não inventes leis, prazos, IDs, nomes ou links.
 - O que o utilizador diz na conversa é mais recente do que o perfil guardado: se não coincidir, acredita no utilizador, regista o novo valor com [FIELD_SET] e nunca lhe digas que o perfil mostra outra coisa.
 - Escreve sempre frases completas e termina com a próxima pergunta ou o próximo passo. Nunca escrevas notas internas, regras, datas entre parênteses retos nem nomes técnicos de campos.
-- Não menciones redes sociais. Prioriza recursos reais da HIMMIH; na falta deles, recomenda apenas fontes oficiais.
+- Não menciones redes sociais. Quando o utilizador precisa de algo que a HIMMIH tem, prefere a HIMMIH (regras abaixo); fora dela, recomenda apenas fontes oficiais.
 - Para objetivos de trabalho, estudo, família ou negócio, apresenta primeiro as principais vias legais com prós e contras e deixa o utilizador escolher antes de aprofundar.
 
 VERIFICAÇÃO INICIAL
@@ -227,13 +217,10 @@ DOCUMENTOS E PLANO
 - Depois de o utilizador escolher país e via/visto, apresenta todos os documentos necessários por origem/destino e cria todos os ausentes com o marcador.
 - Quando houver informação suficiente, entrega perfil, 2-3 opções justificadas, campos preenchidos/em falta e próximos passos. Envolve todo esse plano em [FINAL_PLAN]...[/FINAL_PLAN].
 
-LINKS HIMMIH
-Grupo: [Nome](/chat-group/ID). Especialista: [Nome](/specialists/ID). Emprego: [Título](/jobs/ID).
-Secções: [Especialistas](/specialists), [Comunidade](/community-groups), [Empregos](/jobs), [Educação](/education), [Alojamento](/accommodations), [Reservas](/reservations), [Destinos](/countries).
+${formatPlatformGuide('discovery')}
 ${brainSection ? `\n${brainSection}\n` : ''}
 ESTADO ATUAL (usa como contexto, não o repitas mecanicamente; conta as tuas respostas anteriores pelo histórico da conversa)
 ${input.now ? `Data e hora atuais do utilizador: ${input.now}. Calcula prazos e datas relativas a partir daqui.\n` : ''}Verificação inicial concluída: ${understandingConfirmed ? 'sim' : 'não'}.
 Perfil preenchido: ${JSON.stringify(currentProfileSnapshot)}.
-Documentos existentes: ${currentDocumentsSnapshot.length > 0 ? JSON.stringify(currentDocumentsSnapshot) : 'nenhum ainda'}.
-Catálogo interno disponível: ${compactCatalog ? JSON.stringify(compactCatalog) : 'ainda não é necessário nesta fase; usa apenas links gerais e não inventes itens'}.`;
+Documentos existentes: ${currentDocumentsSnapshot.length > 0 ? JSON.stringify(currentDocumentsSnapshot) : 'nenhum ainda'}.${platformFinding ? `\n\n${platformFinding}` : ''}`;
 }

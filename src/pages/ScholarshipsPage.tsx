@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { GraduationCap, MapPin, Calendar, Search, Filter, ChevronRight, ExternalLink, Loader2, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -6,51 +6,46 @@ import { useParams } from 'react-router-dom';
 import { cn } from '../lib/utils';
 import { safeExternalHref } from '../lib/safeUrl';
 import { useLanguage } from '../lib/LanguageContext';
-import { supabase } from '../lib/supabase';
 import { ScholarshipCardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
+import { DirectoryFooter } from '../components/ui/DirectoryFooter';
 import { queryKeys } from '../lib/queryKeys';
 import { publicContentQueryOptions } from '../lib/queryOptions';
-
-interface Scholarship {
-  id: string;
-  title: string;
-  provider: string;
-  country: string;
-  education_level: string;
-  deadline: string;
-  // Free-text column in the DB; consumers compare against 'total' and fall back to partial.
-  funding_type: string;
-  requirements: string;
-  link: string;
-}
+import { useDirectoryList } from '../hooks/useDirectoryList';
+import {
+  fetchScholarship, fetchScholarshipsByIds, fetchScholarshipsPage, matchesLevel, type Scholarship,
+} from '../lib/scholarshipsDirectory';
 
 export function ScholarshipsPage() {
   const { id: scholarshipId } = useParams();
   const { t } = useLanguage();
   const [selectedLevel, setSelectedLevel] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
-  const { data: scholarships = [], isLoading: loading } = useQuery({
-    ...publicContentQueryOptions(),
-    queryKey: queryKeys.catalog.scholarships(),
-    queryFn: async (): Promise<Scholarship[]> => {
-      const { data, error } = await supabase
-        .from('scholarships')
-        .select('*')
-        .order('deadline', { ascending: true });
-      if (error) throw error;
-      return (data || []) as Scholarship[];
-    },
+  // A page at a time, searched on the server (hooks/useDirectoryList.ts); the level is applied
+  // by the database while browsing, and to what a search found.
+  const directory = useDirectoryList<Scholarship>({
+    queryKey: [...queryKeys.catalog.scholarships(), selectedLevel],
+    search: searchTerm,
+    searchType: 'scholarship',
+    browse: (range) => fetchScholarshipsPage(range, selectedLevel),
+    hydrate: fetchScholarshipsByIds,
   });
+  const loading = directory.isLoading;
   const [selectedScholarship, setSelectedScholarship] = useState<Scholarship | null>(null);
 
+  // A link straight to one scholarship opens it, whether or not it is on the page loaded.
+  const linked = useQuery({
+    ...publicContentQueryOptions(),
+    queryKey: [...queryKeys.catalog.scholarships(), 'one', scholarshipId],
+    queryFn: () => fetchScholarship(scholarshipId!),
+    enabled: Boolean(scholarshipId) && !directory.items.some((s) => s.id === scholarshipId),
+  });
   useEffect(() => {
-    if (scholarshipId && scholarships.length > 0) {
-      const scholarship = scholarships.find(s => s.id === scholarshipId);
-      if (scholarship) setSelectedScholarship(scholarship);
-    }
-  }, [scholarshipId, scholarships]);
+    if (!scholarshipId) return;
+    const scholarship = directory.items.find((s) => s.id === scholarshipId) ?? linked.data;
+    if (scholarship) setSelectedScholarship(scholarship);
+  }, [scholarshipId, directory.items, linked.data]);
 
   const LEVELS = [
     { id: 'all', label: t('all') },
@@ -60,15 +55,10 @@ export function ScholarshipsPage() {
     { id: 'cursos-profissionais', label: t('cursosProfissionais') },
   ];
 
-  const filteredScholarships = scholarships.filter(s => {
-    const levelMatch = selectedLevel === 'all' || s.education_level.toLowerCase().includes(selectedLevel.toLowerCase());
-    const normalizedSearch = searchTerm.trim().toLowerCase();
-    const searchMatch = !normalizedSearch
-      || s.title.toLowerCase().includes(normalizedSearch)
-      || s.provider.toLowerCase().includes(normalizedSearch)
-      || s.country.toLowerCase().includes(normalizedSearch);
-    return levelMatch && searchMatch;
-  });
+  const filteredScholarships = useMemo(
+    () => directory.items.filter((s) => matchesLevel(s, selectedLevel)),
+    [directory.items, selectedLevel],
+  );
 
   return (
     <div className="ui-page min-h-screen bg-background" data-loading={loading}>
@@ -104,8 +94,9 @@ export function ScholarshipsPage() {
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {filteredScholarships.length === 0 ? (
+          // Dimmed while the answer for new text or a level is on its way; the cards stay put.
+          <div aria-busy={directory.isUpdating} className={cn('grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3 transition-opacity', directory.isUpdating && 'opacity-60')}>
+            {filteredScholarships.length === 0 && !directory.isError ? (
               <div className="col-span-full py-32 text-center flex flex-col items-center justify-center bg-surface rounded-sm border border-dashed border-border">
                 <div className="w-24 h-24 rounded-sm bg-surface-2 flex items-center justify-center text-muted-foreground mb-8 border border-border opacity-40">
                   <GraduationCap size={64} />
@@ -120,7 +111,7 @@ export function ScholarshipsPage() {
                   layout
                   initial={{ opacity: 0, y: 30 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.1 }}
+                  transition={{ delay: Math.min(index, 6) * 0.08 }}
                   className="group bg-surface rounded-sm overflow-hidden border border-border hover:border-accent/30 transition-all hover:bg-surface-2 duration-300 p-8 flex flex-col"
                 >
                   <div className="flex items-center justify-between mb-8">
@@ -187,6 +178,7 @@ export function ScholarshipsPage() {
             )}
           </div>
         )}
+        <DirectoryFooter {...directory} />
       </div>
 
       <AnimatePresence>

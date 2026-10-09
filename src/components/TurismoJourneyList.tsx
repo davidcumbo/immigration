@@ -12,6 +12,11 @@ import { JourneyShareModal } from './JourneyShareModal';
 import { useQueryClient } from '@tanstack/react-query';
 import { turismoJourneyDetailQueryOptions } from '../lib/turismoJourneyQuery';
 import { UiField } from './ui/Surface';
+import { Skeleton } from './ui/Skeleton';
+import { DirectoryFooter } from './ui/DirectoryFooter';
+import { useDirectoryList } from '../hooks/useDirectoryList';
+import { queryKeys } from '../lib/queryKeys';
+import { fetchJourney, fetchJourneysByIds, fetchJourneysPage } from '../lib/journeysDirectory';
 
 interface TurismoJourneyListProps {
   onActiveJourneyChange?: (hasActive: boolean) => void;
@@ -33,9 +38,17 @@ export function TurismoJourneyList({
   const queryClient = useQueryClient();
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   
-  // View states
-  const [journeys, setJourneys] = useState<TurismoJourney[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  // The grid, a page at a time (hooks/useDirectoryList.ts) — it used to read every journey.
+  const directory = useDirectoryList<TurismoJourney>({
+    queryKey: queryKeys.turismo.journeys(currentUserId),
+    search: '',
+    searchType: 'turismo_journey',
+    browse: fetchJourneysPage,
+    hydrate: fetchJourneysByIds,
+  });
+  const journeys = directory.items;
+  const isLoading = directory.isLoading;
+  const refreshJourneys = () => queryClient.invalidateQueries({ queryKey: ['turismo', 'journeys'] });
   const [localActiveJourney, setLocalActiveJourney] = useState<TurismoJourney | null>(null);
   const activeJourney = propActiveJourney !== undefined ? propActiveJourney : localActiveJourney;
   const setActiveJourney = (journey: TurismoJourney | null) => {
@@ -76,8 +89,35 @@ export function TurismoJourneyList({
 
   useEffect(() => {
     getCurrentUser();
-    fetchJourneys();
   }, []);
+
+  // A link straight to one journey (`?journey=`) opens it, whatever page the grid is on.
+  const linkedJourneyId = searchParams.get('journey');
+  useEffect(() => {
+    if (!linkedJourneyId) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const found = await fetchJourney(linkedJourneyId);
+        if (!found || cancelled) return;
+        const { data: stepsData } = await supabase
+          .from('turismo_journey_steps')
+          .select('*, turismo_journey_sub_steps(*)')
+          .eq('journey_id', found.id)
+          .order('created_at', { ascending: true })
+          .order('created_at', { foreignTable: 'turismo_journey_sub_steps', ascending: true });
+        if (cancelled) return;
+        setActiveJourney(found);
+        setActiveSteps(stepsData || []);
+        setActiveTab('map');
+        setIsDescriptionExpanded(false);
+      } catch (err) {
+        console.error('Error opening the linked journey:', err);
+      }
+    })();
+    return () => { cancelled = true; };
+    // setActiveJourney is a fresh closure each render; the link is what this follows.
+  }, [linkedJourneyId]);
 
   useEffect(() => {
     onActiveJourneyChange?.(activeJourney !== null);
@@ -90,63 +130,6 @@ export function TurismoJourneyList({
   const getCurrentUser = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (user) setCurrentUserId(user.id);
-  };
-
-  const fetchJourneys = async () => {
-    setIsLoading(true);
-    try {
-      // Query journeys and try to join profiles
-      const { data, error } = await supabase
-        .from('turismo_journeys')
-        .select(`
-          *,
-          profiles:user_id (
-            full_name,
-            avatar_url
-          )
-        `)
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-
-      const formatted = (data || []).map((j: any) => ({
-        id: j.id,
-        user_id: j.user_id,
-        title: j.title,
-        description: j.description,
-        objective: j.objective,
-        media_url: j.media_url,
-        status: j.status,
-        created_at: j.created_at,
-        updated_at: j.updated_at,
-        user_name: j.profiles?.full_name,
-        user_avatar: j.profiles?.avatar_url,
-      }));
-
-      setJourneys(formatted);
-
-      const searchJourneyId = searchParams.get('journey');
-      if (searchJourneyId) {
-        const found = formatted.find(j => j.id === searchJourneyId);
-        if (found) {
-          const { data: stepsData } = await supabase
-            .from('turismo_journey_steps')
-            .select('*, turismo_journey_sub_steps(*)')
-            .eq('journey_id', found.id)
-            .order('created_at', { ascending: true })
-            .order('created_at', { foreignTable: 'turismo_journey_sub_steps', ascending: true });
-          
-          setActiveJourney(found);
-          setActiveSteps(stepsData || []);
-          setActiveTab('map');
-          setIsDescriptionExpanded(false);
-        }
-      }
-    } catch (err) {
-      console.error('Error fetching journeys:', err);
-    } finally {
-      setIsLoading(false);
-    }
   };
 
   // Open single journey
@@ -299,7 +282,7 @@ export function TurismoJourneyList({
       setEditingJourney(null);
       setEditingSteps([]);
       await queryClient.invalidateQueries({ queryKey: ['turismo', 'journey-detail', journeyId] });
-      fetchJourneys();
+      void refreshJourneys();
       
       if (activeJourney && activeJourney.id === journeyId) {
         // Refresh active view if editing current
@@ -328,7 +311,7 @@ export function TurismoJourneyList({
 
       if (error) throw error;
 
-      setJourneys(prev => prev.filter(j => j.id !== id));
+      void refreshJourneys();
       queryClient.removeQueries({ queryKey: ['turismo', 'journey-detail', id] });
       if (activeJourney?.id === id) {
         setActiveJourney(null);
@@ -947,13 +930,19 @@ export function TurismoJourneyList({
           </div>
 
           {isLoading ? (
-            <div className="flex flex-col items-center justify-center py-24 gap-4">
-              <Loader2 className="animate-spin text-accent" size={32} />
-              <p className="text-sm text-muted-foreground font-semibold">
-                {t('loadingInteractiveJourneys')}
-              </p>
+            <div aria-busy="true" aria-label={t('loadingInteractiveJourneys')} className="grid grid-cols-1 gap-3 min-[430px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+              {Array.from({ length: 8 }, (_, i) => (
+                <div key={i} aria-hidden="true" className="ui-card ui-card--flush flex flex-col">
+                  <Skeleton className="aspect-[4/3] w-full rounded-none sm:aspect-[16/11]" />
+                  <div className="space-y-2 p-3 sm:p-3.5">
+                    <div className="flex items-center gap-1.5"><Skeleton className="h-4 w-4 rounded-full" /><Skeleton className="h-3 w-24" /></div>
+                    <Skeleton className="h-4 w-4/5" />
+                    <Skeleton className="h-3 w-3/5" />
+                  </div>
+                </div>
+              ))}
             </div>
-          ) : journeys.length === 0 ? (
+          ) : journeys.length === 0 && !directory.isError ? (
             <div className="mx-auto max-w-md rounded-lg border border-dashed border-border px-4 py-16 text-center sm:py-20">
               <div className="w-14 h-14 rounded-full bg-accent/10 border border-accent/20 flex items-center justify-center mx-auto mb-4 text-accent">
                 <Compass size={24} />
@@ -1084,6 +1073,7 @@ export function TurismoJourneyList({
               })}
             </div>
           )}
+          <DirectoryFooter {...directory} />
         </div>
       )}
 

@@ -10,7 +10,8 @@
  * that here would be a second article renderer to keep in sync.
  */
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useScrollLock } from '../lib/scrollLock';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { X, ArrowRight, Clock, Rss } from 'lucide-react';
@@ -41,21 +42,19 @@ interface NewsPreviewModalProps {
 export function NewsPreviewModal({ news, onClose, onRead }: NewsPreviewModalProps) {
   const { t } = useLanguage();
 
-  // Escape closes, and the page behind is locked so a scroll gesture over the sheet does
-  // not run the feed underneath it.
+  // Escape closes, and the page behind is held by the platform's counted scroll lock
+  // (lib/scrollLock.ts) so a scroll gesture over the sheet does not run the feed underneath it.
+  useScrollLock(Boolean(news), 'NewsPreviewModal');
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     if (!news) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') onCloseRef.current();
     };
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [news, onClose]);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [news]);
 
   if (typeof document === 'undefined') return null;
 

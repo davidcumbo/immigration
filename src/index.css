@@ -349,16 +349,21 @@
   }
 }
 
-/* A modal is an exclusive interaction surface. Native :has() keeps the page
-   underneath stationary without a global observer, timers or event handlers.
-   The final selector also covers legacy form modals while they are migrated to
-   semantic dialog markup. Internal modal scrollers continue to work. */
-html:has([aria-modal="true"]),
-body:has([aria-modal="true"]),
-html:has([role="dialog"]),
-body:has([role="dialog"]),
-html:has([class~="fixed"][class~="inset-0"][class*="z-"]),
-body:has([class~="fixed"][class~="inset-0"][class*="z-"]),
+/* The document stops scrolling for exactly as long as something holds the platform's scroll
+   lock — src/lib/scrollLock.ts, reference-counted, released on unmount, on every route change
+   and by a guard that clears leftovers. That attribute is the only JS-driven lock.
+   The :has() arms keep today's declarative lock for genuinely modal surfaces (aria-modal="true"
+   or a full-screen fixed layer) that have not migrated to the hook yet. They deliberately
+   exclude anything inside an aria-hidden subtree (a drawer parked off-screen) and never key
+   on role="dialog" alone: a non-modal floating region used to freeze every page while it was
+   open — even once hidden by a viewport change — with nothing visible to close.
+   Internal modal scrollers continue to work. */
+html[data-scroll-locked],
+body[data-scroll-locked],
+html:has([aria-modal="true"]:not([aria-hidden="true"] *)),
+body:has([aria-modal="true"]:not([aria-hidden="true"] *)),
+html:has([class~="fixed"][class~="inset-0"][class*="z-"]:not([aria-hidden="true"]):not([aria-hidden="true"] *)),
+body:has([class~="fixed"][class~="inset-0"][class*="z-"]:not([aria-hidden="true"]):not([aria-hidden="true"] *)),
 html:has(.fixed.inset-0 form),
 body:has(.fixed.inset-0 form) {
   overflow: hidden;
@@ -798,9 +803,9 @@ body.no-nav main {
   max-width: none !important;
 }
 
-body.no-nav {
-  overflow: hidden !important;
-}
+/* `no-nav` only hides the chrome. The page itself is frozen by the scroll lock the viewer
+   holds (src/lib/scrollLock.ts), never by this class: an `!important` overflow here used to
+   outlive the viewer when two surfaces disagreed about who owned it. */
 
 @media (max-width: 767px) {
   body[data-mobile-menu-open] .mobile-filter-trigger {
@@ -869,4 +874,35 @@ body.no-nav {
 @media (max-width: 767px), (pointer: coarse) {
   .suggestion-rail { scrollbar-width: none; }
   .suggestion-rail::-webkit-scrollbar { display: none; height: 0; }
+}
+
+/* An interstitial between Shorts shares the feed card actions, with a larger portrait. */
+.shorts-people-suggestions {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 100%; min-height: 0; gap: 12px;
+  padding: max(64px, env(safe-area-inset-top)) 0 max(32px, env(safe-area-inset-bottom));
+}
+.shorts-people-rail {
+  display: flex; width: 100%; flex: 1; min-height: 0; max-height: 420px;
+  gap: 16px; padding: 0 max(20px, calc((100% - min(74vw, 288px)) / 2)) 4px;
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory;
+}
+:is(#root, body) .shorts-people-rail .suggestion-card {
+  height: 100%; width: min(74vw, 288px); padding: 16px;
+  scroll-snap-align: center; --suggestion-action-height: 32px; --suggestion-action-size: 12px;
+}
+.shorts-people-rail .suggestion-card > a:first-of-type {
+  height: 45%; max-height: 180px; aspect-ratio: 1; margin-bottom: 10px;
+}
+.shorts-people-rail .suggestion-card > a:first-of-type > :is(img, div) { height: 100%; width: 100%; }
+:is(#root, body) .shorts-people-rail .suggestion-card p { font-size: clamp(14px, 4vw, 18px); }
+:is(#root, body) .shorts-people-rail .suggestion-card p + p { font-size: 12px; margin-top: 4px; }
+
+:is(#root, body) .shorts-people-suggestions h2 { margin: 0; color: #fff; font-size: clamp(16px, 4vw, 22px); white-space: nowrap; text-wrap: nowrap; }
+
+.shorts-community-rail .suggestion-card > a:first-of-type { width: 100%; aspect-ratio: auto; }
+@media (max-height: 500px) {
+  .shorts-people-suggestions { padding-top: 56px; padding-bottom: 12px; gap: 8px; }
+  :is(#root, body) .shorts-people-rail .suggestion-card { padding: 10px; }
+  .shorts-people-rail .suggestion-card > a:first-of-type { height: 32%; margin-bottom: 4px; }
 }

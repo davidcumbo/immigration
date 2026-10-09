@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useState } from 'react';
+import { useScrollLock } from '../../lib/scrollLock';
 import { createPortal } from 'react-dom';
 import { Filter, Search, X, type LucideIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -89,18 +90,15 @@ export function FilterDialog({ title, children, triggerLabel = 'Filtros', trigge
     setHeaderTarget(document.getElementById('page-header-filter-actions'));
   }, []);
 
+  // The page behind the filter dialog is held by the platform's counted scroll lock (lib/scrollLock.ts).
+  useScrollLock(open, 'FilterDialog');
   useEffect(() => {
     if (!open) return;
-    const previousOverflow = document.body.style.overflow;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false);
     };
-    document.body.style.overflow = 'hidden';
     document.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener('keydown', closeOnEscape);
-    };
+    return () => document.removeEventListener('keydown', closeOnEscape);
   }, [open]);
 
   // In the page's own bar the trigger is always shown: a round glass control on a phone, the

@@ -1,0 +1,425 @@
+/* The signed-out landing at `/` — Instagram's "Join Instagram" screen, measured from the owner's
+   screenshot (2026-10-06, 1125×2436 @3x = a 375pt-wide phone) and redrawn in the platform's
+   colours. Every position in the collage is that screenshot's point value times `--u`, one
+   reference point: the phone's width / 375, held down on short screens so the buttons still fit.
+
+   `:is(#root, body)` weight throughout: the page sits in `main.ui-page`, whose compatibility
+   layer would otherwise turn the two links into 38px pills and round the cards to 14px. */
+
+:is(#root, body) .landing {
+  --u: min(calc(min(100vw, 430px) / 375), calc(100dvh / 760));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  overflow: hidden;
+  color: var(--color-foreground);
+  background: var(--color-background);
+}
+
+:is(#root, body) .landing .landing-top {
+  display: flex;
+  justify-content: flex-end;
+  padding: max(12px, env(safe-area-inset-top)) 16px 0;
+}
+
+/* The collage and its words sit low, just above the buttons, as in the reference. */
+:is(#root, body) .landing .landing-body {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 16px 0 48px;
+}
+
+/* ── The collage (reference points, origin at the screenshot's y = 205pt) ── */
+:is(#root, body) .landing .landing-collage {
+  position: relative;
+  flex: none;
+  width: calc(375 * var(--u));
+  height: calc(260 * var(--u));
+  margin: 0 auto;
+}
+:is(#root, body) .landing .landing-card {
+  position: absolute;
+  margin: 0;
+  overflow: hidden;
+  background: var(--color-surface-2);
+}
+:is(#root, body) .landing .landing-card img {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+  -webkit-user-drag: none;
+}
+:is(#root, body) .landing .landing-card--center {
+  z-index: 2;
+  left: calc(117 * var(--u));
+  top: calc(7 * var(--u));
+  width: calc(137 * var(--u));
+  height: calc(243 * var(--u));
+  border-radius: calc(18 * var(--u));
+  animation: landing-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+:is(#root, body) .landing .landing-card--left,
+:is(#root, body) .landing .landing-card--right {
+  z-index: 1;
+  top: calc(47.5 * var(--u));
+  width: calc(94 * var(--u));
+  height: calc(166 * var(--u));
+  border-radius: calc(14 * var(--u));
+}
+:is(#root, body) .landing .landing-card--left {
+  left: calc(66 * var(--u));
+  transform: rotate(-6deg);
+  animation: landing-fan-left 800ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+:is(#root, body) .landing .landing-card--right {
+  left: calc(212 * var(--u));
+  transform: rotate(6deg);
+  animation: landing-fan-right 800ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+/* The story chrome on the front card: progress bar, reply field, like. */
+:is(#root, body) .landing .landing-progress {
+  position: absolute;
+  top: calc(10 * var(--u));
+  left: calc(10 * var(--u));
+  right: calc(10 * var(--u));
+  height: calc(2.5 * var(--u));
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.45);
+}
+:is(#root, body) .landing .landing-progress > span {
+  display: block;
+  width: 55%;
+  height: 100%;
+  border-radius: inherit;
+  background: #ffffff;
+  transform-origin: left center;
+  animation: landing-progress 1800ms cubic-bezier(0.22, 1, 0.36, 1) 500ms both;
+}
+:is(#root, body) .landing .landing-reply {
+  position: absolute;
+  left: calc(10 * var(--u));
+  bottom: calc(13 * var(--u));
+  width: calc(90 * var(--u));
+  height: calc(16 * var(--u));
+  border: calc(1.5 * var(--u)) solid rgba(255, 255, 255, 0.95);
+  border-radius: 999px;
+}
+:is(#root, body) .landing .landing-like {
+  position: absolute;
+  right: calc(9 * var(--u));
+  bottom: calc(12 * var(--u));
+  width: calc(17 * var(--u));
+  height: calc(17 * var(--u));
+  color: #ffffff;
+}
+
+/* Stickers — the reference's four, in the platform's colours. */
+:is(#root, body) .landing .landing-sticker {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: landing-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+:is(#root, body) .landing .landing-bubble {
+  left: calc(89 * var(--u));
+  top: calc(10 * var(--u));
+  width: calc(60 * var(--u));
+  height: calc(45 * var(--u));
+  gap: calc(3 * var(--u));
+  border-radius: calc(22 * var(--u));
+  color: #000000;
+  background: #ffffff;
+  rotate: -7deg;
+  animation-delay: 420ms;
+}
+:is(#root, body) .landing .landing-bubble svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); }
+:is(#root, body) .landing .landing-blue { color: #1d9bf0; }
+:is(#root, body) .landing .landing-bubble-tail {
+  left: calc(121 * var(--u));
+  top: calc(59.5 * var(--u));
+  width: calc(5 * var(--u));
+  height: calc(5 * var(--u));
+  border-radius: 999px;
+  background: #ffffff;
+  animation-delay: 480ms;
+}
+:is(#root, body) .landing .landing-heart {
+  left: calc(43 * var(--u));
+  top: calc(132 * var(--u));
+  width: calc(36 * var(--u));
+  height: calc(33 * var(--u));
+  color: #1d9bf0;
+  rotate: -16deg;
+  animation-delay: 540ms;
+}
+:is(#root, body) .landing .landing-heart svg { width: 100%; height: 100%; }
+:is(#root, body) .landing .landing-badge {
+  left: calc(288 * var(--u));
+  top: calc(72 * var(--u));
+  width: calc(40 * var(--u));
+  height: calc(24 * var(--u));
+  gap: calc(2 * var(--u));
+  border-radius: 999px;
+  /* Lettering on the blue is black (AGENTS.md). */
+  color: #000000;
+  background: #1d9bf0;
+  animation-delay: 600ms;
+}
+:is(#root, body) .landing .landing-badge svg { width: calc(12 * var(--u)); height: calc(12 * var(--u)); }
+:is(#root, body) .landing .landing-ring {
+  left: calc(286 * var(--u));
+  top: calc(140 * var(--u));
+  width: calc(45 * var(--u));
+  height: calc(45 * var(--u));
+  padding: calc(2.2 * var(--u));
+  border: calc(2.2 * var(--u)) solid #1d9bf0;
+  border-radius: 999px;
+  background: var(--color-background);
+  animation-delay: 660ms;
+}
+:is(#root, body) .landing .landing-ring img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  object-fit: cover;
+}
+
+/* Emigration and travel, in the corners the reference leaves empty. Blue ink on white paper,
+   tilted as a stamp lands — legible on the black page and over a photo alike. */
+:is(#root, body) .landing .landing-stamp--visa {
+  left: calc(22 * var(--u));
+  top: calc(201 * var(--u));
+  padding: calc(2.5 * var(--u));
+  border: calc(2.2 * var(--u)) solid #1d9bf0;
+  border-radius: calc(6 * var(--u));
+  color: #1d9bf0;
+  background: #ffffff;
+  rotate: -9deg;
+  animation-delay: 720ms;
+}
+:is(#root, body) .landing .landing-stamp-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(2.5 * var(--u)) calc(7 * var(--u)) calc(3 * var(--u));
+  border: calc(1 * var(--u)) solid #1d9bf0;
+  border-radius: calc(3.5 * var(--u));
+}
+:is(#root, body) .landing .landing-stamp-small {
+  font-size: calc(7 * var(--u));
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.32em;
+  /* The tracking adds space after the last letter too; this centres the word optically. */
+  margin-right: -0.32em;
+}
+:is(#root, body) .landing .landing-stamp-big {
+  font-size: calc(12.5 * var(--u));
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+:is(#root, body) .landing .landing-stamp--round {
+  left: calc(262 * var(--u));
+  top: calc(-12 * var(--u));
+  width: calc(58 * var(--u));
+  height: calc(58 * var(--u));
+  color: #1d9bf0;
+  rotate: 12deg;
+  animation-delay: 780ms;
+}
+:is(#root, body) .landing .landing-stamp--round svg { display: block; width: 100%; height: 100%; overflow: visible; }
+:is(#root, body) .landing .landing-stamp-arc {
+  fill: currentColor;
+  font-size: 12.5px;
+  font-weight: 900;
+  letter-spacing: 1.2px;
+}
+:is(#root, body) .landing .landing-stamp-arc--small { font-size: 8.5px; letter-spacing: 1.5px; }
+/* A boarding pass with the two punched notches of a ticket. */
+:is(#root, body) .landing .landing-ticket {
+  left: calc(264 * var(--u));
+  top: calc(199 * var(--u));
+  flex-direction: column;
+  gap: calc(1 * var(--u));
+  width: calc(80 * var(--u));
+  height: calc(34 * var(--u));
+  border-radius: calc(6 * var(--u));
+  color: #000000;
+  background: #ffffff;
+  -webkit-mask:
+    radial-gradient(circle at 0 50%, transparent calc(4 * var(--u)), #000 calc(4.5 * var(--u))) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 50%, transparent calc(4 * var(--u)), #000 calc(4.5 * var(--u))) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle at 0 50%, transparent calc(4 * var(--u)), #000 calc(4.5 * var(--u))) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 50%, transparent calc(4 * var(--u)), #000 calc(4.5 * var(--u))) right / 51% 100% no-repeat;
+  rotate: 7deg;
+  animation-delay: 840ms;
+}
+:is(#root, body) .landing .landing-ticket-route {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--u));
+  font-size: calc(11.5 * var(--u));
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+:is(#root, body) .landing .landing-ticket-route b { font-weight: 900; }
+:is(#root, body) .landing .landing-ticket-route svg { width: calc(11 * var(--u)); height: calc(11 * var(--u)); }
+:is(#root, body) .landing .landing-ticket-label {
+  color: #52525a;
+  font-size: calc(6 * var(--u));
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+:is(#root, body) .landing .landing-tag {
+  left: calc(10 * var(--u));
+  top: calc(64 * var(--u));
+  width: calc(34 * var(--u));
+  height: calc(34 * var(--u));
+  border-radius: 999px;
+  color: #000000;
+  background: #ffffff;
+  rotate: -10deg;
+  animation-delay: 900ms;
+}
+:is(#root, body) .landing .landing-tag svg { width: calc(17 * var(--u)); height: calc(17 * var(--u)); }
+/* On the white page a white sticker has no edge of its own: the theme's hairline gives it one. */
+:root[data-theme="light"] :is(#root, body) .landing :is(.landing-bubble, .landing-bubble-tail, .landing-tag, .landing-ticket) {
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+/* ── Words ── */
+:is(#root, body) .landing .landing-copy {
+  margin-top: 22px;
+  padding: 0 24px;
+  text-align: center;
+  animation: landing-fade 600ms cubic-bezier(0.22, 1, 0.36, 1) 250ms both;
+}
+:is(#root, body) .landing .landing-copy h1 {
+  margin: 0;
+  color: var(--color-foreground);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+:is(#root, body) .landing .landing-copy p {
+  max-width: 343px;
+  margin: 8px auto 0;
+  color: var(--color-foreground);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+/* ── Buttons and brand ── */
+:is(#root, body) .landing .landing-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 0 16px calc(14px + env(safe-area-inset-bottom));
+  animation: landing-fade 600ms cubic-bezier(0.22, 1, 0.36, 1) 350ms both;
+}
+:is(#root, body) .landing .landing-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 17px;
+  line-height: 1;
+  text-decoration: none;
+  transition: background-color 150ms, transform 120ms;
+}
+:is(#root, body) .landing .landing-btn:active { transform: scale(0.985); }
+/* Blue with black, bold lettering (AGENTS.md contrast rule). */
+:is(#root, body) .landing .landing-btn--primary { color: #000000; background: #1d9bf0; font-weight: 700; }
+:is(#root, body) .landing .landing-btn--primary:hover { background: #1a8cd8; }
+:is(#root, body) .landing .landing-btn--secondary { color: var(--color-foreground); background: var(--color-surface-2); font-weight: 600; }
+:is(#root, body) .landing .landing-btn--secondary:hover { background: var(--color-border); }
+
+:is(#root, body) .landing .landing-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 7px;
+  color: var(--color-foreground);
+}
+:is(#root, body) .landing .landing-brand img { width: auto; height: 15px; }
+:is(#root, body) .landing .landing-brand span { font-size: 16px; font-weight: 700; letter-spacing: 0.06em; }
+
+:is(#root, body) .landing .landing-legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+}
+:is(#root, body) .landing .landing-legal a {
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-decoration: none;
+}
+:is(#root, body) .landing .landing-legal a:hover { color: var(--color-foreground); text-decoration: underline; }
+
+/* A tablet or a computer: the same screen, larger, centred as one column. */
+@media (min-width: 768px) {
+  :is(#root, body) .landing {
+    --u: min(1.3px, calc(100dvh / 640));
+    justify-content: center;
+  }
+  :is(#root, body) .landing .landing-top { position: absolute; top: 0; right: 0; padding: 20px 24px 0; z-index: 5; }
+  :is(#root, body) .landing .landing-body { flex: none; padding: 40px 0 36px; }
+  :is(#root, body) .landing .landing-actions { max-width: 400px; padding-bottom: 32px; }
+}
+
+@keyframes landing-rise {
+  from { opacity: 0; transform: translateY(calc(18 * var(--u))) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes landing-fan-left {
+  from { opacity: 0; transform: translateX(calc(46 * var(--u))) rotate(0deg) scale(0.9); }
+  to { opacity: 1; transform: rotate(-6deg); }
+}
+@keyframes landing-fan-right {
+  from { opacity: 0; transform: translateX(calc(-46 * var(--u))) rotate(0deg) scale(0.9); }
+  to { opacity: 1; transform: rotate(6deg); }
+}
+@keyframes landing-pop {
+  from { opacity: 0; scale: 0.4; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes landing-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes landing-fade {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(#root, body) .landing *,
+  :is(#root, body) .landing .landing-card,
+  :is(#root, body) .landing .landing-sticker { animation: none !important; }
+}

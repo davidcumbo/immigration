@@ -24,6 +24,8 @@ export interface CreativeRow {
   id: string; name: string; format: string; headline: string; primary_text: string | null; cta: string;
   destination_url: string; destination_host: string; review_status: 'PENDING' | 'APPROVED' | 'REJECTED'; review_note: string | null;
   policy_review: string[] | null; media_asset_id: string | null; media_key: string | null; width: number | null; height: number | null;
+  /** A VIDEO creative: the poster image it opens on, and its length. */
+  poster_key?: string | null; duration_ms?: number | null;
   updated_at?: string;
 }
 
@@ -60,7 +62,8 @@ export interface AdRow {
   id: string; status: string; created_at: string; ad_set_id: string;
   campaign: { id: string; name: string; status: string };
   creative: { id: string; name: string; format: string; headline: string; primary_text: string | null; cta: string; destination_host: string;
-    review_status: string; media_key: string | null; width: number | null; height: number | null };
+    review_status: string; media_key: string | null; width: number | null; height: number | null;
+    poster_key?: string | null; duration_ms?: number | null };
 }
 
 export interface SeriesPoint { day: string; impressions: number; clicks: number; spend_cents: number; conversions: number }

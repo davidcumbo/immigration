@@ -21,8 +21,12 @@
   "compatibility_flags": ["nodejs_compat"],
 
   // Internal binding to the backend Worker deployed from wrangler.jsonc.
+  // REALTIME is the chat hub's own Worker (wrangler.realtime.jsonc): functions/api/[[path]].ts
+  // forwards only the WebSocket upgrade /api/realtime/connect to it; everything else stays on API.
+  // Bind it only after immigration-realtime has been deployed once.
   "services": [
-    { "binding": "API", "service": "immigration" }
+    { "binding": "API", "service": "immigration" },
+    { "binding": "REALTIME", "service": "immigration-realtime" }
   ],
 
   // Cross-script binding to the backend Worker's RateLimiter Durable Object, so functions/api

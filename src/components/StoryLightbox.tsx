@@ -25,6 +25,12 @@ import { releaseUnseenSlots } from '../lib/ads/delivery';
 import { trackAdOpen } from '../lib/ads/exposure';
 import type { AdSlotChoice } from '../lib/ads/types';
 import { StoryAdSlide } from './ads/StoryAdSlide';
+import { markStorySeen } from '../lib/storySeen';
+import { StoryEndSlide } from './StoryEndSlide';
+import { fetchCompanions } from '../lib/recommendations/accompany';
+import { queryKeys } from '../lib/queryKeys';
+import { sensitiveQueryOptions } from '../lib/queryOptions';
+import { fetchStoryComments, type StoryCommentRow } from '../lib/storyCommentsClient';
 
 // Opened by very few stories on screen (only poll stories, and only their
 // creator ever taps into it) — same lazy pattern PostCard uses for its own
@@ -293,7 +299,7 @@ export function StoryLightbox({
   const stories = frozenStories.current;
 
   const { t, language } = useLanguage();
-  const { user, session } = useAuth();
+  const { user, session, profile } = useAuth();
   const { addToast } = useToast();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -331,7 +337,41 @@ export function StoryLightbox({
   // Closing the viewer lets go of the sponsored slides the reader never reached (delivery.ts):
   // left counted, they would keep the Feed underneath from showing those ads.
   const viewerOpen = activeId !== null;
+
+  // The end page (StoryEndSlide): the member, and a few of the companions waiting for their
+  // story — one small read (list_companions, block-filtered server-side), only while a viewer
+  // with that page is open, per viewer, never persisted.
+  const endMe = useMemo(
+    () => ({ name: profile?.full_name || t('user'), avatarUrl: (profile?.avatar_url as string | null | undefined) ?? null }),
+    [profile?.full_name, profile?.avatar_url, t],
+  );
+  const { data: endCompanionRows } = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: [...queryKeys.accompany.companions(user?.id, user?.id ?? ''), 'story-end'] as const,
+    queryFn: () => fetchCompanions(user?.id as string, 4),
+    enabled: endPrompt && viewerOpen && Boolean(user?.id),
+  });
+  const endCompanions = useMemo(
+    () => (endCompanionRows ?? []).slice(0, 4).map((c) => ({ id: c.id, name: c.fullName, avatarUrl: c.avatarUrl })),
+    [endCompanionRows],
+  );
   useEffect(() => (viewerOpen ? () => releaseUnseenSlots('STORIES') : undefined), [viewerOpen]);
+
+  // The latest comment shown over the story on screen: the same cached Worker route the thread
+  // itself reads (storyCommentsClient), for the ACTIVE story only, kept a minute — light.
+  const peekStoryId = viewerOpen ? activeId : null;
+  const { data: peekThread } = useQuery({
+    queryKey: ['story-comments-peek', peekStoryId],
+    queryFn: () => fetchStoryComments(peekStoryId as string, session?.access_token as string),
+    enabled: Boolean(peekStoryId && session?.access_token),
+    staleTime: 60_000,
+  });
+  const lastComment = useMemo(() => {
+    const rows = peekThread ?? [];
+    let latest: StoryCommentRow | null = null;
+    for (const row of rows) if (!latest || row.created_at > latest.created_at) latest = row;
+    return latest;
+  }, [peekThread]);
 
   const goToProfile = (userId: string) => {
     onClose();
@@ -684,6 +724,11 @@ export function StoryLightbox({
       // past the last one, when there is one.
       const lastSlot = endPrompt ? slides.length : slides.length - 1;
       const next = (offSlideRef.current ?? storySlide) + dir;
+      // From the end page, "next" carries on to the first story again (the owner, 2026-10-09).
+      if (endPrompt && dir > 0 && next > lastSlot) {
+        el.scrollTo({ top: 0, behavior: 'auto' });
+        return;
+      }
       if (next < 0 || next > lastSlot) return;
       el.scrollTo({ top: next * el.clientHeight, behavior: 'smooth' });
     },
@@ -716,9 +761,18 @@ export function StoryLightbox({
       ? AUTO_ADVANCE_MS.poll
       : AUTO_ADVANCE_MS.image;
 
+  // A sponsored VIDEO slide runs on the timer like an image ad until the reader plays it; from
+  // then on its bar is the video's own playback, and its end turns the page (StoryAdSlide).
+  const [adVideoPlaying, setAdVideoPlaying] = useState(false);
+  const [adVideoProgress, setAdVideoProgress] = useState(0);
+  useEffect(() => {
+    setAdVideoPlaying(false);
+    setAdVideoProgress(0);
+  }, [offSlide]);
+
   const timedProgress = useAutoAdvanceProgress({
-    // A sponsored slide runs on the timer whatever the story behind it is.
-    active: !!story && (onAd || !isVideoStory),
+    // A sponsored slide runs on the timer whatever the story behind it is — unless its video plays.
+    active: !!story && (onAd ? !adVideoPlaying : !isVideoStory),
     durationMs: autoAdvanceDurationMs,
     paused: advancePaused,
     // Different on the end slide, so stepping BACK to the last story restarts its timer at
@@ -734,7 +788,9 @@ export function StoryLightbox({
   const [videoProgress, setVideoProgress] = useState(0);
   useEffect(() => { setVideoProgress(0); }, [story?.id]);
 
-  const activeProgress = onAd ? timedProgress : isVideoStory ? videoProgress : timedProgress;
+  const activeProgress = onAd
+    ? (adVideoPlaying ? adVideoProgress : timedProgress)
+    : isVideoStory ? videoProgress : timedProgress;
 
   /** The reader opened a sponsored slide's CTA: the ad's own page, out of the viewer. */
   const openAd = (choice: AdSlotChoice) => {
@@ -779,6 +835,8 @@ export function StoryLightbox({
   // to say so somewhere.
   useEffect(() => {
     if (!story) return;
+    // This device has now seen it: the Home strip opens on the newest story NOT seen yet.
+    markStorySeen(story.id);
     supabase.rpc('increment_turismo_views', { post_id: story.id }).then(({ error }) => {
       if (error) console.error('increment_turismo_views failed', error);
     }, (error) => console.error('increment_turismo_views failed', error));
@@ -1023,6 +1081,12 @@ export function StoryLightbox({
                       onClose={onClose}
                       onOpen={openAd}
                       onMenuOpenChange={setAdMenuOpen}
+                      muted={muted}
+                      onToggleMute={() => setMuted((m) => !m)}
+                      holdPaused={holding || adMenuOpen}
+                      onVideoPlay={() => setAdVideoPlaying(true)}
+                      onVideoProgress={setAdVideoProgress}
+                      onVideoEnded={advanceOrClose}
                     />
                   );
                 }
@@ -1203,48 +1267,26 @@ export function StoryLightbox({
                 );
               })}
 
-              {/* The end-of-tray slide: one more snap position past the last story. Built on
-                  the platform's own primitives (ui-pill, theme tokens) rather than the
-                  viewer's black-on-photo chrome, since there is no photo behind it — the same
-                  picker button the story composer's empty state uses. The photo library
-                  itself can never be listed from a web page (a browser only ever exposes
-                  files the reader chooses, through its own picker), so the button opens that
-                  picker — which on a phone IS the reader's gallery — and the chosen file
-                  goes straight into the composer. */}
+              {/* The end-of-tray slide: one more snap position past the last story — the
+                  member's own photo with their companions asking for news (StoryEndSlide, the
+                  owner's reference, 2026-10-09). The photo library itself can never be listed
+                  from a web page (a browser only ever exposes files the reader chooses, through
+                  its own picker), so its buttons open that picker — which on a phone IS the
+                  reader's gallery — and the chosen file goes straight into the composer. */}
               {endPrompt && (
                 <div
                   style={slideHeight ? { height: slideHeight } : undefined}
                   className="relative h-full w-full snap-start"
                 >
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 bg-background px-6 text-center will-change-transform [backface-visibility:hidden]">
-                  <button
-                    onClick={onClose}
-                    aria-label={t('close')}
-                    className="absolute right-3 top-3 p-1 text-foreground transition-opacity hover:opacity-70"
-                  >
-                    <X size={20} />
-                  </button>
-                  <div className="flex flex-col items-center gap-1.5">
-                    <h2 className="ui-section-label">{t('storyEndTitle')}</h2>
-                    <p className="text-sm font-semibold text-muted-foreground">{t('storyEndSubtitle')}</p>
-                  </div>
-                  <label className="ui-pill ui-pill--primary ui-pill--keep-label w-full max-w-xs cursor-pointer">
-                    <Plus size={13} />
-                    <span>{t('selectPhotoOrVideo')}</span>
-                    <input
-                      type="file"
-                      accept={STORY_VIDEO_FORMAT.acceptAttributeWithImages}
-                      className="hidden"
-                      onChange={(e) => {
-                        const picked = e.target.files?.[0];
-                        e.target.value = '';
-                        if (!picked) return;
-                        setComposerFile(picked);
-                        setComposerOpen(true);
-                      }}
-                    />
-                  </label>
-                  <p className="text-xs font-semibold text-muted-foreground">{t('storyEndPrivacy')}</p>
+                <div className="absolute inset-0 will-change-transform [backface-visibility:hidden]">
+                  <StoryEndSlide
+                    me={endMe}
+                    companions={endCompanions}
+                    active={atEnd}
+                    onClose={onClose}
+                    onNext={() => go(1)}
+                    t={t}
+                  />
                   <div
                     data-cube-shade
                     aria-hidden
@@ -1260,6 +1302,24 @@ export function StoryLightbox({
                 /turismo keeps its own close button outside its per-story map. Clicking one
                 scrolls the container (see `go`) rather than jumping straight to a
                 different activeId, so a click settles exactly like a real swipe would. */}
+            {/* The story's latest comment, over its lower left corner, when it has one — tap
+                it for the full thread (the owner's reference, 2026-10-09). */}
+            {!atEnd && !adSlide && lastComment && (
+              <button
+                type="button"
+                onClick={() => setCommentsOpen(true)}
+                className="absolute bottom-3 left-3 z-[45] flex max-w-[78%] items-center gap-2 text-left"
+              >
+                <Avatar
+                  src={lastComment.avatar_url}
+                  className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-white/25"
+                />
+                <span className="min-w-0 truncate rounded-[20px] rounded-bl-[6px] bg-black/55 px-4 py-2 text-sm font-semibold text-white backdrop-blur-md">
+                  {lastComment.content}
+                </span>
+              </button>
+            )}
+
             {slides.length > 1 && (
               <>
                 <button
@@ -1294,7 +1354,45 @@ export function StoryLightbox({
                   else's — and a changed card height is exactly what leaves `scrollTop`
                   pointing between two slides (see the ResizeObserver above). */}
               <div className="flex h-16 items-center">
-              {atEnd || adSlide ? null : isOwner ? (
+              {atEnd ? (
+                // The end page's "share a story": here, where a story's comment field sits, and
+                // drawn like it (the owner, 2026-10-09). Both open the device's own picker.
+                <div className="flex w-full items-center gap-3">
+                  <label
+                    aria-label={t('selectPhotoOrVideo')}
+                    className="relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/40 text-white"
+                  >
+                    <Plus size={20} />
+                    <input
+                      type="file"
+                      accept={STORY_VIDEO_FORMAT.acceptAttributeWithImages}
+                      className="sr-only"
+                      onChange={(e) => {
+                        const picked = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!picked) return;
+                        setComposerFile(picked);
+                        setComposerOpen(true);
+                      }}
+                    />
+                  </label>
+                  <label className="relative min-w-0 flex-1 cursor-pointer truncate rounded-full border border-white/40 bg-transparent px-4 py-2.5 text-left text-sm font-semibold text-white/60">
+                    {t('storyEndPlaceholder')}
+                    <input
+                      type="file"
+                      accept={STORY_VIDEO_FORMAT.acceptAttributeWithImages}
+                      className="sr-only"
+                      onChange={(e) => {
+                        const picked = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!picked) return;
+                        setComposerFile(picked);
+                        setComposerOpen(true);
+                      }}
+                    />
+                  </label>
+                </div>
+              ) : adSlide ? null : isOwner ? (
                 <button
                   onClick={() => setViewersOpen(true)}
                   onPointerDown={onViewersPointerDown}

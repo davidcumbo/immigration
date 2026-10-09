@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Bookmark, Loader2, MoreHorizontal, X } from 'lucide-react';
+import { ArrowLeft, Bookmark, Loader2, MoreHorizontal, ShoppingCart, X } from 'lucide-react';
 import { UiEmptyState, UiSectionLabel } from '../components/ui/Surface';
 import { SavedGridSkeleton, SavedItemsGrid } from '../components/saved/SavedItemsGrid';
 import {
@@ -16,7 +16,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { useAuth } from '../lib/AuthContext';
 import { openMessages } from '../lib/desktopMessages';
-import { canCreateCollection } from '../lib/savedCollections';
+import { canCreateCollection, findCartCollection } from '../lib/savedCollections';
 import {
   SAVED_FILTERS,
   isSavedFilter,
@@ -43,6 +43,7 @@ const FILTER_LABEL_KEY: Record<SavedFilter, string> = {
   all: 'savedFilterAll',
   posts: 'savedFilterPosts',
   videos: 'savedFilterVideos',
+  products: 'savedFilterProducts',
   jobs: 'savedFilterJobs',
   stays: 'savedFilterStays',
   journeys: 'savedFilterJourneys',
@@ -155,28 +156,43 @@ type PageDialog = 'options' | 'edit' | 'delete' | 'unsave' | 'add-items' | 'add-
  * /saved/all and /saved/:collectionId — the items themselves: filter chips, the grid, and
  * Instagram's select mode (long-press a tile, or Opções › Selecionar) to add a selection to a
  * collection, take it out of this one, or un-save it.
+ *
+ * /saved/cart is the market's cart button: it resolves to the person's "Carrinho" collection
+ * (the one `kind = 'cart'`, created by the first product saved), and says the cart is empty
+ * when there is none yet instead of "this collection no longer exists".
  */
 export function SavedCollectionPage() {
-  const { collectionId } = useParams<{ collectionId?: string }>();
+  const { collectionId: routeId } = useParams<{ collectionId?: string }>();
   const { t } = useLanguage();
   const { addToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const errorText = useSavedErrorText();
-  const isAll = !collectionId;
+  const isAll = !routeId;
+  const isCart = routeId === 'cart';
 
   const collectionsQuery = useSavedCollections();
   const summaryQuery = useSavedSummary();
   const collections = collectionsQuery.data ?? [];
-  const collection = isAll ? null : collections.find((c) => c.id === collectionId) ?? null;
+  const collection = isAll
+    ? null
+    : isCart
+      ? findCartCollection(collections)
+      : collections.find((c) => c.id === routeId) ?? null;
+  const collectionId = collection?.id ?? (isCart ? undefined : routeId);
   const missing = !isAll && collectionsQuery.isSuccess && !collection;
+  // The cart holds products only (owner's rule): no type chips, and the grid is always the
+  // products filter — whichever route reached it, /saved/cart or /saved/<its id>.
+  const isCartCollection = isCart || collection?.kind === 'cart';
 
   // `?filter=jobs` opens straight on one kind (HIMMIH Talent's "Saved jobs" links here).
   const [filter, setFilter] = useState<SavedFilter>(() => {
     const requested = new URLSearchParams(location.search).get('filter');
     return isSavedFilter(requested) ? requested : 'all';
   });
-  const { query, views, tokens } = useSavedGrid(missing ? '' : collectionId ?? 'all', filter);
+  const activeFilter: SavedFilter = isCartCollection ? 'products' : filter;
+  // The cart's id is known only once the collections are: until then the grid waits ('').
+  const { query, views, tokens } = useSavedGrid(missing ? '' : isCart ? collection?.id ?? '' : collectionId ?? 'all', activeFilter);
 
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -284,17 +300,18 @@ export function SavedCollectionPage() {
           onSelect: () => setDialog('create'),
         }]
       : [
-          { id: 'add', label: t('savedAddItems'), onSelect: () => setDialog('add-items') },
+          // The cart is filled by the market, never by hand: no "Adicionar itens" there.
+          ...(isCartCollection ? [] : [{ id: 'add', label: t('savedAddItems'), onSelect: () => setDialog('add-items') }]),
           { id: 'edit', label: t('savedEditCollection'), onSelect: () => setDialog('edit') },
           { id: 'delete', label: t('savedDeleteCollection'), onSelect: () => setDialog('delete') },
         ]),
   ];
 
-  const loading = query.isLoading || (!isAll && collectionsQuery.isLoading);
+  const loading = query.isLoading || (!isAll && collectionsQuery.isLoading) || (isCart && !missing && !collection);
 
   // The group's label, iOS-style: how many things are in it, or which kind is being shown.
   const total = isAll ? summaryQuery.data?.count : collection?.itemCount;
-  const sectionLabel = filter !== 'all'
+  const sectionLabel = !isCartCollection && filter !== 'all'
     ? t(FILTER_LABEL_KEY[filter])
     : total !== undefined
       ? formatSavedCount(t, total)
@@ -322,7 +339,18 @@ export function SavedCollectionPage() {
         )}
       </header>
 
-      {missing ? (
+      {missing && isCart ? (
+        <UiEmptyState
+          icon={<ShoppingCart size={26} />}
+          title={t('marketCartEmptyTitle')}
+          desc={t('marketCartEmptyDesc')}
+          action={
+            <button type="button" className="ui-pill ui-pill--primary ui-pill--keep-label" onClick={() => navigate('/market')}>
+              {t('goToMarket')}
+            </button>
+          }
+        />
+      ) : missing ? (
         <UiEmptyState
           icon={<Bookmark size={26} />}
           title={t('savedCollectionNotFound')}
@@ -332,21 +360,35 @@ export function SavedCollectionPage() {
             </button>
           }
         />
+      ) : isCart && collectionsQuery.isError ? (
+        // The cart is found through the collections list; when that read fails there is nothing
+        // to show but the failure and a retry (the grid is not even asked yet).
+        <UiEmptyState
+          icon={<Bookmark size={26} />}
+          title={t('savedLoadFailed')}
+          action={
+            <button type="button" className="ui-pill ui-pill--keep-label" onClick={() => void collectionsQuery.refetch()}>
+              {t('retry')}
+            </button>
+          }
+        />
       ) : (
         <>
-          <div className="saved-filters" role="toolbar" aria-label={t('savedFilterAll')}>
-            {SAVED_FILTERS.map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={filter === value}
-                onClick={() => setFilter(value)}
-                className={filter === value ? 'ui-chip ui-chip--on' : 'ui-chip'}
-              >
-                {t(FILTER_LABEL_KEY[value])}
-              </button>
-            ))}
-          </div>
+          {!isCartCollection && (
+            <div className="saved-filters" role="toolbar" aria-label={t('savedFilterAll')}>
+              {SAVED_FILTERS.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={filter === value}
+                  onClick={() => setFilter(value)}
+                  className={filter === value ? 'ui-chip ui-chip--on' : 'ui-chip'}
+                >
+                  {t(FILTER_LABEL_KEY[value])}
+                </button>
+              ))}
+            </div>
+          )}
 
           {query.isError ? (
             <UiEmptyState
@@ -364,7 +406,18 @@ export function SavedCollectionPage() {
               <section className="ui-card"><SavedGridSkeleton /></section>
             </>
           ) : views.length === 0 ? (
-            filter !== 'all' ? (
+            isCartCollection ? (
+              <UiEmptyState
+                icon={<ShoppingCart size={26} />}
+                title={t('marketCartEmptyTitle')}
+                desc={t('marketCartEmptyDesc')}
+                action={
+                  <button type="button" className="ui-pill ui-pill--primary ui-pill--keep-label" onClick={() => navigate('/market')}>
+                    {t('goToMarket')}
+                  </button>
+                }
+              />
+            ) : filter !== 'all' ? (
               <UiEmptyState icon={<Bookmark size={26} />} title={t('savedFilterEmpty')} />
             ) : isAll ? (
               <UiEmptyState icon={<Bookmark size={26} />} title={t('savedEmptyTitle')} desc={t('savedEmptyDesc')} />

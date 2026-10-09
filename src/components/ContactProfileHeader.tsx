@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, MoreHorizontal } from 'lucide-react';
+import { ArrowLeft, MoreHorizontal } from 'lucide-react';
 import { Avatar } from './Avatar';
+import { VerifiedBadge } from './VerifiedBadge';
 import './contactProfile.css';
 
 interface ContactProfileHeaderProps {
@@ -8,6 +9,8 @@ interface ContactProfileHeaderProps {
   avatar?: string | null;
   backgroundImage?: string | null;
   verified?: boolean;
+  /** What a screen reader says for the seal ("Verificado"). */
+  verifiedLabel?: string;
   subtitle?: React.ReactNode;
   toolbarContent?: React.ReactNode;
   actions: React.ReactNode;
@@ -19,7 +22,7 @@ interface ContactProfileHeaderProps {
 }
 
 /** Presentation only: callers retain permissions and existing action handlers. */
-export function ContactProfileHeader({ name, avatar, backgroundImage, verified, subtitle, toolbarContent, actions, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
+export function ContactProfileHeader({ name, avatar, backgroundImage, verified, verifiedLabel, subtitle, toolbarContent, actions, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
   const [open, setOpen] = useState(false);
   const [failedPoster, setFailedPoster] = useState<string | null>(null);
   const visiblePoster = backgroundImage && failedPoster !== backgroundImage ? backgroundImage : null;
@@ -116,7 +119,7 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, verified, 
       <div className="contact-profile-identity">
         <div className="contact-profile-avatar ui-liquid">
           <Avatar key={avatar} src={avatar} alt={name} className="h-full w-full rounded-full object-cover" />
-          {verified && <span className="contact-profile-verified"><Check size={18} strokeWidth={3} /></span>}
+          {verified && <span className="contact-profile-verified"><VerifiedBadge ring label={verifiedLabel} /></span>}
         </div>
         <h1>{name}</h1>
         {subtitle && <div className="contact-profile-subtitle">{subtitle}</div>}

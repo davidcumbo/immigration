@@ -84,7 +84,8 @@ reset role;
 select pg_temp.act('R'); set local role authenticated;
 select pg_temp.check(jsonb_array_length(public.business_talent_search(pg_temp.id('OA'))) = 1, 'only the discoverable profile is listed');
 select pg_temp.check(public.business_talent_search(pg_temp.id('OA')) -> 0 ->> 'full_name' = 'Fatima Diallo', 'card');
-select pg_temp.check(not (public.business_talent_search(pg_temp.id('OA'))::text ~* 'phone|email|reference|Dr\. N|912'), 'cards carry no contacts or references');
+-- The phone is matched with its spacing ("912 345"): a bare "912" also appears, now and then, inside a random uuid.
+select pg_temp.check(not (public.business_talent_search(pg_temp.id('OA'))::text ~* 'phone|email|reference|Dr\. N|912 345'), 'cards carry no contacts or references');
 select pg_temp.check(jsonb_array_length(public.business_talent_search(pg_temp.id('OA'), 'intensive')) = 1, 'skill match');
 select pg_temp.check(jsonb_array_length(public.business_talent_search(pg_temp.id('OA'), '%')) = 0, 'LIKE wildcards are literal');
 select pg_temp.check(jsonb_array_length(public.business_talent_search(pg_temp.id('OA'), null, 'PT', 'CA', 'wol', true)) = 1, 'all filters match');

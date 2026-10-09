@@ -1,0 +1,5 @@
+node_modules/
+# The API token lives here. Never commit it.
+.env
+# Snapshots of the zone taken before each `--apply` (what `npm run rollback` restores from).
+backups/

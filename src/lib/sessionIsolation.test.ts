@@ -18,7 +18,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { shouldPurgeCachedUserData } from './sessionIsolation';
-import { cacheGet, cacheSet, purgeAllUserData } from './userCache';
+import { cacheGet, cacheSet, forgetRetiredSecrets, purgeAllUserData } from './userCache';
 import { queryClient } from './queryClient';
 import { MEDIA_AUTH_QUERY_ROOTS, PERSISTED_PUBLIC_QUERY_ROOTS, isPersistablePublicQueryKey } from './queryPolicy';
 import { PRIVATE_QUERY_ROOTS, queryKeys } from './queryKeys';
@@ -83,6 +83,27 @@ describe('Test 1 — logout', () => {
     expect(localStorage.getItem('panfilo_chat_messages')).toBeNull();
     expect(localStorage.getItem('diaspora_relationship_matches')).toBeNull();
     expect(localStorage.getItem('edx_feed_cache')).toBeNull();
+  });
+
+  it('removes a Gemini API key an earlier version stored — a secret must not reach the next account', () => {
+    localStorage.setItem('GEMINI_API_KEY', 'AIza-someone-elses-key');
+
+    runSessionPurge();
+
+    expect(localStorage.getItem('GEMINI_API_KEY')).toBeNull();
+  });
+
+  it('forgets that key at startup too, without waiting for a sign-out', () => {
+    localStorage.setItem('GEMINI_API_KEY', 'AIza-someone-elses-key');
+    localStorage.setItem('theme', 'light');
+    cacheSet(USER_A, 'profile-summary', { name: 'User A' });
+
+    forgetRetiredSecrets();
+
+    expect(localStorage.getItem('GEMINI_API_KEY')).toBeNull();
+    // Nothing else is touched: this runs on every load, for a signed-in user too.
+    expect(localStorage.getItem('theme')).toBe('light');
+    expect(cacheGet(USER_A, 'profile-summary')).not.toBeNull();
   });
 
   it('does not disturb non-personal browser preferences', () => {

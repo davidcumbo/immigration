@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   ArrowLeft, Mail, Globe, MapPin, Calendar, Hash, Languages, Users, Building2,
   Sparkles, Coins, FileText, AlertTriangle, MessageSquare, CheckCircle2, XCircle,
-  AlertCircle, Plus, ShieldCheck, User as UserIcon, Camera, Crosshair, Plane,
+  AlertCircle, Plus, User as UserIcon, Camera, Crosshair, Plane,
   ExternalLink, Loader2, Clock, Crown, UserCog, X
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -13,6 +13,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 import { createWorker } from '../lib/financeClient';
+import { VerifiedBadge } from './VerifiedBadge';
 
 interface AdminUserDetailProps {
   userId: string;
@@ -748,7 +749,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-foreground flex items-center gap-2">
                         {biz.business_name || biz.name || '—'}
-                        {biz.is_verified && <ShieldCheck size={14} className="text-accent" />}
+                        {biz.is_verified && <VerifiedBadge size={15} label={t('verified') || 'Verificado'} />}
                       </p>
                       <p className="text-xs text-muted-foreground mt-1">
                         {biz.category || '—'} · {formatDate(biz.created_at)}

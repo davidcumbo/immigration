@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BadgeCheck, Briefcase, Building2, Handshake, KeyRound, Lock, Moon, Sun, Users } from 'lucide-react';
+import { BadgeCheck, Briefcase, Building2, Handshake, KeyRound, Lock, Moon, Store, Sun, Users } from 'lucide-react';
 import { BusinessLogo } from '../Brand';
 import { useBusinessTheme } from '../theme';
 import { useBusinessT } from '../i18n';
@@ -12,6 +12,7 @@ const FEATURES = [
   { icon: Building2, key: 'organizations' },
   { icon: Users, key: 'team' },
   { icon: Briefcase, key: 'talent' },
+  { icon: Store, key: 'market' },
   { icon: Handshake, key: 'partners' },
 ];
 

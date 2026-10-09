@@ -1,11 +1,11 @@
-import React, { Suspense, lazy, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { motion, useInView } from 'motion/react';
 import type { Session } from '@supabase/supabase-js';
-import { BadgeCheck, MoreHorizontal } from 'lucide-react';
+import { BadgeCheck, MoreHorizontal, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
-import { trackAdOpen, useAdExposure } from '../lib/ads/exposure';
+import { trackAdOpen, trackAdVideoComplete, useAdExposure } from '../lib/ads/exposure';
 import {
   isAdHidden,
   readHiddenAds,
@@ -15,10 +15,65 @@ import {
 } from '../lib/ads/readerState';
 import type { FeedAd } from '../lib/feedAds';
 import { AD_MARK_STYLE, adCtaLabel, advertiserInitial } from './ads/adCopy';
+import { StoryVideo } from './StoryVideo';
 
 // The menu and its sheets (why / hide / report) are downloaded the first time someone opens them,
 // never with the Feed itself.
 const AdMenu = lazy(() => import('./ads/AdMenu').then((m) => ({ default: m.AdMenu })));
+
+/** A public ad clip has no token to renew: a failed load simply retries the same URL. */
+const noRetryToken = () => {};
+
+/**
+ * A video ad's frame in the Feed card. Its own component so its in-view observer starts with the
+ * element there — including when an ad hidden and brought back with "Undo" mounts again.
+ */
+function FeedAdVideo({ ad, viewerId }: { ad: FeedAd; viewerId: string | null }) {
+  const { t } = useLanguage();
+  const { unit } = ad;
+  // A video only holds a player while some of it is on screen; scrolled away it rewinds to its poster.
+  const frameRef = useRef<HTMLDivElement>(null);
+  const inView = useInView(frameRef);
+  // The reader started it, so it plays with sound — StoryVideo's own default — until they mute it.
+  const [muted, setMuted] = useState(false);
+  if (!unit.video) return null;
+  return (
+    <div ref={frameRef} className="relative min-h-0 flex-1 overflow-hidden bg-black">
+      <StoryVideo
+        storyId={`ad-${unit.id}`}
+        publicSrc={unit.video.url}
+        posterUrl={unit.video.poster}
+        token={undefined}
+        active={inView}
+        muted={muted}
+        onError={noRetryToken}
+        alt={unit.headline}
+        playLabel={t('playStoryVideo')}
+        onEnded={() => trackAdVideoComplete(ad, viewerId)}
+        failedLabel={t('adsVideoFailed')}
+        retryLabel={t('retry')}
+        // Cropped to the card like an image ad; the ad's page shows the whole frame.
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+      {inView && (
+        <button
+          type="button"
+          onClick={() => setMuted((m) => !m)}
+          aria-label={muted ? t('unmute') : t('mute')}
+          aria-pressed={!muted}
+          className="absolute bottom-3 right-3 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/75"
+        >
+          {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+        </button>
+      )}
+      {ad.preview && (
+        <span className="pointer-events-none absolute left-3 top-3 z-20 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-bold text-white">
+          {t('adsPreviewBadge')}
+        </span>
+      )}
+    </div>
+  );
+}
 
 interface AdFeedCardProps {
   ad: FeedAd;
@@ -40,6 +95,11 @@ interface AdFeedCardProps {
  * goes before leaving. That tap is reported as CLICK (never billed); the CTA on that page is the
  * LINK_CLICK a CPC campaign pays for.
  *
+ * A VIDEO ad shows its poster with a play control and plays only when the reader taps it — the
+ * platform's rule everywhere outside Shorts: nothing in the Feed moves or spends data on its own.
+ * It plays through StoryVideo (the video stories' player), so its media is not a link: the text
+ * above and the strip below open the ad's page instead, and the clip's end is VIDEO_COMPLETE.
+ *
  * Every text is rendered as text, never as HTML — ad copy is third-party input.
  */
 export function AdFeedCard({ ad, session, className }: AdFeedCardProps) {
@@ -50,7 +110,9 @@ export function AdFeedCard({ ad, session, className }: AdFeedCardProps) {
   const [menuLoaded, setMenuLoaded] = useState(false);
   useHiddenAdsVersion();
   const hidden = isAdHidden(readHiddenAds(viewerId), ad.unit);
-  const exposureRef = useAdExposure<HTMLAnchorElement>(hidden ? null : ad, viewerId);
+  const exposureRef = useAdExposure<Element>(hidden ? null : ad, viewerId);
+  // The card is measured whichever element it is: the link (an image ad) or the frame (a video ad).
+  const measure = useCallback((element: Element | null) => { exposureRef.current = element; }, [exposureRef]);
   const { unit } = ad;
 
   if (hidden) {
@@ -117,8 +179,43 @@ export function AdFeedCard({ ad, session, className }: AdFeedCardProps) {
         </button>
       </div>
 
+      {unit.video ? (
+        <div ref={measure} className="ui-card ui-card--flush flex aspect-[4/5] flex-col overflow-hidden">
+          {/* The same page as the strip below; one tab stop for the card is enough. */}
+          {unit.body && (
+            <Link
+              to={`/publicidade/${unit.id}?p=${ad.placement}`}
+              state={{ adReasons: ad.reasons }}
+              onClick={() => trackAdOpen(ad, viewerId)}
+              tabIndex={-1}
+              aria-hidden="true"
+              className="block px-[14px] pb-2 pt-[14px]"
+            >
+              <p className="ui-row-desc line-clamp-3 whitespace-pre-line">{unit.body}</p>
+            </Link>
+          )}
+
+          <FeedAdVideo ad={ad} viewerId={viewerId} />
+
+          <Link
+            to={`/publicidade/${unit.id}?p=${ad.placement}`}
+            state={{ adReasons: ad.reasons }}
+            onClick={() => trackAdOpen(ad, viewerId)}
+            aria-label={`${t('sponsored')} · ${unit.advertiser.name} · ${unit.headline}`}
+            className="flex items-center gap-3 border-t border-border px-[14px] py-3"
+          >
+            <div className="min-w-0 flex-1">
+              <span className="ui-row-title line-clamp-2">{unit.headline}</span>
+              <span className="ui-row-desc block truncate">{unit.destinationHost}</span>
+            </div>
+            <span className="ui-pill ui-pill--primary ui-pill--keep-label shrink-0 !font-bold !text-black">
+              {adCtaLabel(t, unit.cta)}
+            </span>
+          </Link>
+        </div>
+      ) : (
       <Link
-        ref={exposureRef}
+        ref={measure}
         to={`/publicidade/${unit.id}?p=${ad.placement}`}
         // The page explains "why this ad" with the reasons this slot was chosen for, when it has them.
         state={{ adReasons: ad.reasons }}
@@ -165,6 +262,7 @@ export function AdFeedCard({ ad, session, className }: AdFeedCardProps) {
           </span>
         </div>
       </Link>
+      )}
 
       {menuLoaded && (
         <Suspense fallback={null}>

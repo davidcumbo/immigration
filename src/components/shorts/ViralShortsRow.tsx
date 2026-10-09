@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Clapperboard, Heart } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useLanguage } from '../../lib/LanguageContext';
 import { FEED_FRESHNESS } from '../../lib/feedQuery';
+import { homeAggregatorFeedsStrips } from '../../lib/homeAggregatorClient';
 import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
 import {
   fetchPlaybackTokens,
@@ -22,8 +23,16 @@ interface ViralShortsRowProps {
   className?: string;
 }
 
-/** One row's worth, deep enough to scroll a few screens without paging it. */
-const ROW_LIMIT = 12;
+/**
+ * At most six Shorts in the feed (owner's rule, 2026-10-06), and a seventh card, "Ver mais",
+ * that opens the Shorts page itself. The feed is a sampler, not a second Shorts player: more
+ * than a handful of posters here only buys requests (a playback token per poster) for cards
+ * most readers scroll past.
+ */
+export const VIRAL_ROW_LIMIT = 6;
+
+/** The tile's size, shared by the posters, their skeleton and the "Ver mais" card, so nothing moves when they swap. */
+const TILE_CLASS = 'h-[166px] w-[108px] flex-shrink-0 sm:h-[236px] sm:w-[154px]';
 
 /**
  * The Home Feed's Shorts discovery strip: high-performing clips as a horizontal row of
@@ -61,12 +70,19 @@ export function ViralShortsRow({ enabled, onSelect, className }: ViralShortsRowP
   // the RPC still allows a previously watched Short back in on the next load.
   const openedRef = useRef<string[]>([]);
 
-  const { data: shorts = [], isLoading } = useQuery({
+  // Not fetched while the Home aggregator answers for this row: its page seeds this query and
+  // primes the playback tokens (hooks/useHomeFeed.ts seedHomeStrips), so the row costs nothing.
+  const { data: fetchedShorts = [], isLoading } = useQuery({
     queryKey: ['shorts-viral-row'],
-    queryFn: () => fetchViralShorts(ROW_LIMIT, openedRef.current),
-    enabled,
+    queryFn: () => fetchViralShorts(VIRAL_ROW_LIMIT, openedRef.current),
+    enabled: enabled && !homeAggregatorFeedsStrips(),
     ...FEED_FRESHNESS,
   });
+  // Capped here too: a cached answer from before the cap may hold more.
+  const shorts = useMemo(
+    () => (fetchedShorts.length > VIRAL_ROW_LIMIT ? fetchedShorts.slice(0, VIRAL_ROW_LIMIT) : fetchedShorts),
+    [fetchedShorts],
+  );
 
   const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>({});
 
@@ -162,10 +178,11 @@ export function ViralShortsRow({ enabled, onSelect, className }: ViralShortsRowP
           style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x pan-y' }}
         >
           {isLoading && shorts.length === 0
-            ? Array.from({ length: 4 }, (_, i) => (
+            ? Array.from({ length: VIRAL_ROW_LIMIT }, (_, i) => (
                 <div
                   key={`skeleton-${i}`}
-                  className="ui-card ui-card--flush h-[166px] w-[108px] flex-shrink-0 animate-pulse bg-surface-2 sm:h-[236px] sm:w-[154px]"
+                  aria-hidden="true"
+                  className={cn('ui-card ui-card--flush animate-pulse bg-surface-2', TILE_CLASS)}
                 />
               ))
             : shorts.map((short) => {
@@ -186,7 +203,10 @@ export function ViralShortsRow({ enabled, onSelect, className }: ViralShortsRowP
                     aria-label={short.page_name ?? t('viralShortsTitle')}
                     // Mobile is large enough to read while still showing roughly three
                     // discoveries per row. The sm: desktop dimensions stay untouched.
-                    className="ui-card ui-card--flush group/item relative block h-[166px] w-[108px] flex-shrink-0 cursor-pointer snap-start transition-colors hover:border-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent sm:h-[236px] sm:w-[154px]"
+                    className={cn(
+                      'ui-card ui-card--flush group/item relative block cursor-pointer snap-start transition-colors hover:border-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+                      TILE_CLASS,
+                    )}
                   >
                     {posterUrl ? (
                       <img
@@ -228,6 +248,26 @@ export function ViralShortsRow({ enabled, onSelect, className }: ViralShortsRowP
                   </Link>
                 );
               })}
+
+          {/* The last card: the Shorts page itself, where the rest of them are. Drawn from the
+              first frame (it needs no data), the same size as a poster, so the row never
+              changes length when the posters land. */}
+          <Link
+            to="/shorts"
+            aria-label={`${t('seeMore') || 'Ver mais'} — ${t('viralShortsTitle') || 'Shorts'}`}
+            className={cn(
+              'ui-card ui-card--flush relative flex snap-start flex-col items-center justify-center gap-3 bg-surface-2 text-foreground transition-colors hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+              TILE_CLASS,
+            )}
+          >
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent text-black sm:h-14 sm:w-14">
+              <Clapperboard size={20} strokeWidth={2.4} />
+            </span>
+            <span className="flex items-center gap-0.5 text-sm font-black text-foreground">
+              {t('seeMore') || 'Ver mais'}
+              <ChevronRight size={14} strokeWidth={2.6} />
+            </span>
+          </Link>
         </div>
       </div>
     </div>

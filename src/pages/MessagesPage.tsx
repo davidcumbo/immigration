@@ -52,6 +52,7 @@ import {
   type OutgoingMessageIntent,
 } from '../lib/messagePayload';
 import { useReconnectEffect } from '../lib/networkStatus';
+import { useRefreshOnVisible } from '../hooks/useRefreshOnVisible';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
@@ -67,6 +68,29 @@ import {
   toChronological,
   type MessageCursor,
 } from '../lib/messagePagination';
+import {
+  applyIncomingToConversations,
+  counterpartOf,
+  inboxRealtimeBindings,
+  markConversationRead,
+  normalizeIncomingMessage,
+  reconcileThread,
+  type MessageTable,
+} from '../lib/messageInbox';
+import { patchSessionPulse, refreshSessionPulse } from '../lib/sessionPulse';
+import { openConversationChannel } from '../lib/chatHub/transport';
+import { pairRowFromEvent } from '../lib/chatHub/rows';
+import type { ChatMessageEvent } from '../lib/chatHub/protocol';
+import { fetchSupportContactId } from '../lib/supportContact';
+import { fetchInboxSummary } from '../lib/inboxSummaryClient';
+
+/**
+ * Makes each inbox channel's name unique. supabase-js hands back the EXISTING channel when
+ * asked for a topic it already holds — and `removeChannel` is asynchronous, so a remount
+ * (the desktop dock re-keys this page; StrictMode re-runs effects) can ask for the name
+ * again while the old channel is still closing, and then fail to attach listeners to it.
+ */
+let inboxChannelSerial = 0;
 
 /**
  * Explicit column lists replace the previous `select('*')`.
@@ -311,6 +335,14 @@ export function MessagesPage({
   const [userToBusinessMap, setUserToBusinessMap] = useState<Map<string, string>>(new Map());
   const [conversations, setConversations] = useState<Conversation[]>(() => cachedConversations || []);
   const [selectedConv, setSelectedConv] = useState<Conversation | null>(() => initialSelected);
+  // What the Realtime handlers and the async fetches need to know "right now". They outlive
+  // the render that created them, so they read these instead of a captured value — which is
+  // also what lets the inbox channel stay subscribed across a conversation switch.
+  const selectedConvRef = useRef<Conversation | null>(selectedConv);
+  selectedConvRef.current = selectedConv;
+  const conversationsRef = useRef<Conversation[]>(conversations);
+  conversationsRef.current = conversations;
+  const userId = user?.id ?? null;
   const [conversationSearch, setConversationSearch] = useState(() => {
     const cached = user ? getRouteUiState(user.id, '/messages', 'search') : undefined;
     return typeof cached === 'string' ? cached : '';
@@ -337,6 +369,8 @@ export function MessagesPage({
   };
   const [replyingTo, setReplyingTo] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>(() => initialThread?.messages || []);
+  const messagesRef = useRef<any[]>(messages);
+  messagesRef.current = messages;
   const [newMessage, setNewMessage] = useState(() => {
     const draft = user && initialSelected
       ? getRouteUiState(user.id, '/messages', 'draft:' + initialSelected.id)
@@ -643,18 +677,12 @@ export function MessagesPage({
   }, [queryClient, user]);
 
   const fetchAdminId = async () => {
-    const cached = queryClient.getQueryData<string | null>(queryKeys.messages.supportContact());
-    if (cached !== undefined && cached !== null) {
-      setAdminId(cached);
-      return cached;
-    }
     // Was a lookup by hardcoded email on profiles. profiles.email is admin-only
     // now, and every user opening Messages ran this — so the support account id
-    // comes from an RPC that resolves it server-side instead.
-    const { data } = await supabase.rpc('support_contact_id');
-    const id = (data as string | null) ?? null;
+    // comes from an RPC that resolves it server-side instead (lib/supportContact.ts,
+    // which also caches it for the session).
+    const id = await fetchSupportContactId(queryClient);
     if (id) setAdminId(id);
-    queryClient.setQueryData(queryKeys.messages.supportContact(), id);
     // Returned as well as stored: setAdminId only lands on the next render, and
     // fetchConversations runs immediately after this in the same async flow.
     return id;
@@ -669,45 +697,27 @@ export function MessagesPage({
       if (showInitialLoading) setLoading(true);
       const convs: Conversation[] = [];
 
-      // 1. Fetch all messages from both tables to find unique interactions
-      const [adminMsgsRes, directMsgsRes] = await Promise.all([
-        supabase
-          .from('admin_user_messages')
-          .select('id, sender_id, receiver_id, message, created_at')
-          .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`)
-          .order('created_at', { ascending: false }),
-        supabase
-          .from('direct_messages')
-          .select('id, sender_id, receiver_id, content, created_at, business_id')
-          .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`)
-          .order('created_at', { ascending: false })
-      ]);
-
-      if (adminMsgsRes.error) throw adminMsgsRes.error;
-      if (directMsgsRes.error) throw directMsgsRes.error;
-
-      // Merge and sort all messages to find the absolute latest for each contact
-      const allMsgs = [
-        ...(adminMsgsRes.data || []).map(m => ({ ...m, type: 'admin' as const })),
-        ...(directMsgsRes.data || []).map(m => ({ ...m, type: 'direct' as const, message: m.content }))
-      ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      // 1. One entry per contact: latest message, its time, the business page the thread is
+      //    about, and the unread count. This used to be derived here from every message the
+      //    viewer had ever sent or received (both tables) plus every unread row (both tables
+      //    again) — four requests that grew with the age of the account. The database now
+      //    returns the summary itself; see lib/inboxSummary.ts.
+      const inbox = await fetchInboxSummary(userId);
 
       const userIds = new Set<string>();
-      const lastMessagesMap = new Map<string, any>();
-      const businessMap = new Map<string, string>(); 
+      const lastMessagesMap = new Map<string, { message: string | null; created_at: string | null }>();
+      const businessMap = new Map<string, string>();
       const contactBusinessIds = new Set<string>();
+      const unreadCounts = new Map<string, number>();
 
-      allMsgs.forEach((msg: any) => {
-        const otherId = msg.sender_id === userId ? msg.receiver_id : msg.sender_id;
-        if (!userIds.has(otherId)) {
-          userIds.add(otherId);
-          lastMessagesMap.set(otherId, msg);
-        }
-        
+      inbox.forEach((entry) => {
+        userIds.add(entry.otherId);
+        lastMessagesMap.set(entry.otherId, { message: entry.lastMessage, created_at: entry.lastMessageAt });
+        unreadCounts.set(entry.otherId, entry.unreadCount);
         // If there's a business_id in any message with this contact, track it
-        if (msg.business_id) {
-          businessMap.set(otherId, msg.business_id);
-          contactBusinessIds.add(msg.business_id);
+        if (entry.businessId) {
+          businessMap.set(entry.otherId, entry.businessId);
+          contactBusinessIds.add(entry.businessId);
         }
       });
 
@@ -725,8 +735,10 @@ export function MessagesPage({
       }
 
       if (userIds.size > 0) {
-        // Fetch profiles and business profiles in parallel
-        const [profilesRes, businessByOwnerRes, businessByIdRes] = await Promise.all([
+        // Fetch profiles and business profiles in parallel — with the viewer's own business
+        // pages alongside them: that read depends on none of the others, and used to wait
+        // its turn behind three sequential round trips.
+        const [profilesRes, businessByOwnerRes, businessByIdRes, myBusinessesRes] = await Promise.all([
           supabase
             .from('profiles')
             .select('id, full_name, avatar_url')
@@ -738,7 +750,11 @@ export function MessagesPage({
           contactBusinessIds.size > 0 ? supabase
             .from('business_profiles')
             .select('id, business_name, logo_url, owner_id')
-            .in('id', Array.from(contactBusinessIds)) : Promise.resolve({ data: [] })
+            .in('id', Array.from(contactBusinessIds)) : Promise.resolve({ data: [] }),
+          supabase
+            .from('business_profiles')
+            .select('id')
+            .eq('owner_id', userId),
         ]);
 
         if (profilesRes.error) throw profilesRes.error;
@@ -748,33 +764,7 @@ export function MessagesPage({
           ...(businessByIdRes.data || [])
         ];
 
-        // Fetch unread counts
-        const { data: unreadAdmin } = await supabase
-          .from('admin_user_messages')
-          .select('sender_id')
-          .eq('receiver_id', userId)
-          .eq('is_read', false);
-          
-        const { data: unreadDirect } = await supabase
-          .from('direct_messages')
-          .select('sender_id')
-          .eq('receiver_id', userId)
-          .eq('is_read', false);
-
-        const unreadCounts = new Map<string, number>();
-        unreadAdmin?.forEach(msg => {
-          unreadCounts.set(msg.sender_id, (unreadCounts.get(msg.sender_id) || 0) + 1);
-        });
-        unreadDirect?.forEach(msg => {
-          unreadCounts.set(msg.sender_id, (unreadCounts.get(msg.sender_id) || 0) + 1);
-        });
-
-        // Pre-fetch my business IDs
-        const { data: myBusinesses } = await supabase
-          .from('business_profiles')
-          .select('id')
-          .eq('owner_id', userId);
-        const myBusinessIds = new Set(myBusinesses?.map(b => b.id) || []);
+        const myBusinessIds = new Set(myBusinessesRes.data?.map(b => b.id) || []);
 
         profilesRes.data?.forEach(profile => {
           const lastMsg = lastMessagesMap.get(profile.id);
@@ -870,81 +860,185 @@ export function MessagesPage({
     }
   };
 
+  // Always the latest closure: the Realtime handler and the refresh hooks below call this
+  // long after the render that created them.
+  const latestFetchConversations = useRef(fetchConversations);
+  latestFetchConversations.current = fetchConversations;
+
+  /**
+   * Marks everything this contact sent the viewer as read — at most once at a time per
+   * conversation, and only when there is something to mark.
+   *
+   * Opening a conversation used to issue both UPDATEs unconditionally, on every open and
+   * again on every re-run of the effect it lived in (which, because that effect was keyed
+   * on the `user` object, included every tab refocus). Both callers below now have evidence
+   * first: the list says the conversation has unread messages, or the page just fetched
+   * shows one.
+   */
+  const markingReadRef = useRef<Set<string>>(new Set());
+  const markThreadRead = (conversationId: string) => {
+    if (!userId || markingReadRef.current.has(conversationId)) return;
+    markingReadRef.current.add(conversationId);
+
+    // The dot goes out as the thread opens; the writes follow. If one fails, the next
+    // reconcile of the list simply puts the count back.
+    const applyRead = (list: Conversation[]) => markConversationRead(list, conversationId);
+    setConversations(applyRead);
+    queryClient.setQueryData<Conversation[]>(
+      queryKeys.messages.conversations(userId),
+      (current) => (current ? applyRead(current) : current),
+    );
+
+    void Promise.all([
+      supabase.from('admin_user_messages').update({ is_read: true }).eq('receiver_id', userId).eq('sender_id', conversationId).eq('is_read', false),
+      supabase.from('direct_messages').update({ is_read: true }).eq('receiver_id', userId).eq('sender_id', conversationId).eq('is_read', false),
+    ]).finally(() => {
+      markingReadRef.current.delete(conversationId);
+      // The navigation badge is the server's answer, not this list's guess: ask it now that
+      // the rows are written, rather than leave the badge lit until the next pulse.
+      void refreshSessionPulse({ force: true });
+    });
+  };
+
+  /**
+   * The inbox's ONE Realtime channel: four filtered subscriptions, held for as long as the
+   * inbox is open — and not a moment longer (owner's rule, 2026-10-05: Realtime is for
+   * chats only; see lib/messageInbox.ts for why each subscription carries a filter).
+   *
+   * It replaces two things:
+   *   - a pair of UNFILTERED channels per open conversation, torn down and re-created on
+   *     every conversation switch and — because their effect was keyed on the `user`
+   *     object — on every tab refocus;
+   *   - the app-wide channel that used to patch these caches from every page, so that the
+   *     inbox was current when it was next opened. That one is gone (hooks/useUnreadCounts.ts);
+   *     the inbox now reconciles itself when it opens instead.
+   *
+   * Keyed on the account id alone, so it survives switching conversations: the handler reads
+   * the open conversation from a ref rather than closing over it.
+   */
   useEffect(() => {
-    if (selectedConv && user) {
-      const cachedThread = queryClient.getQueryData<CachedMessageThread>(
-        queryKeys.messages.thread(user.id, selectedConv.id),
-      );
-      if (!cachedThread) void fetchMessages();
-      fetchBookings(); // Fetch bookings info for count/badge
-      
-      const adminSubscription = supabase
-        .channel(`admin_chat_${user.id}_${selectedConv.id}`)
-        .on('postgres_changes', { 
-          event: 'INSERT', 
-          schema: 'public', 
-          table: 'admin_user_messages'
-        }, (payload) => {
-          const newMsg = payload.new;
-          const isFromSelected = (newMsg.sender_id === user.id && newMsg.receiver_id === selectedConv.id) ||
-                                (newMsg.sender_id === selectedConv.id && newMsg.receiver_id === user.id);
-          
-          if (isFromSelected) {
-            // appendRealtimeMessage de-duplicates on (source, id) and returns the
-            // SAME array when the message is already present, so a repeated
-            // delivery cannot re-render the thread. It also caps retention, which
-            // the previous unbounded concat did not.
-            setMessages(prev => appendRealtimeMessage(prev, { ...newMsg, type: 'admin', message: newMsg.message }));
-            if (newMsg.receiver_id === user.id) {
-              supabase.from('admin_user_messages').update({ is_read: true }).eq('id', newMsg.id).then();
-            }
-          }
-        })
-        .subscribe();
+    if (!userId) return;
+    let listRefetchTimer: ReturnType<typeof setTimeout> | null = null;
 
-      const directSubscription = supabase
-        .channel(`direct_chat_${user.id}_${selectedConv.id}`)
-        .on('postgres_changes', { 
-          event: 'INSERT', 
-          schema: 'public', 
-          table: 'direct_messages'
-        }, (payload) => {
-          const newMsg = payload.new;
-          const isFromSelected = (newMsg.sender_id === user.id && newMsg.receiver_id === selectedConv.id) ||
-                                (newMsg.sender_id === selectedConv.id && newMsg.receiver_id === user.id);
-          
-          if (isFromSelected) {
-            setMessages(prev => appendRealtimeMessage(prev, { ...newMsg, type: 'direct', message: newMsg.content }));
-            if (newMsg.receiver_id === user.id) {
-              supabase.from('direct_messages').update({ is_read: true }).eq('id', newMsg.id).then();
-            }
-          }
-        })
-        .subscribe();
+    const onInsert = (table: MessageTable) => (payload: { new: Record<string, any> }) => {
+      const incoming = normalizeIncomingMessage(table, payload.new);
+      const otherId = counterpartOf(incoming, userId);
+      const openConversation = selectedConvRef.current;
+      const isOpenThread = openConversation?.id === otherId;
+      const addressedToViewer = incoming.receiver_id === userId;
 
-      // Mark messages as read
-      Promise.all([
-        supabase.from('admin_user_messages').update({ is_read: true }).eq('receiver_id', user.id).eq('sender_id', selectedConv.id).eq('is_read', false),
-        supabase.from('direct_messages').update({ is_read: true }).eq('receiver_id', user.id).eq('sender_id', selectedConv.id).eq('is_read', false)
-      ]);
+      if (isOpenThread) {
+        // appendRealtimeMessage de-duplicates on (source, id) and returns the
+        // SAME array when the message is already present, so a repeated
+        // delivery — or the echo of a message this tab sent optimistically —
+        // cannot re-render the thread. It also caps retention.
+        setMessages(prev => appendRealtimeMessage(prev, incoming));
+        // It arrived on screen, so it is read.
+        if (addressedToViewer) {
+          supabase.from(table).update({ is_read: true }).eq('id', incoming.id).then();
+        }
+      } else {
+        // Not on screen: add it to that thread's cached copy, if it has one, so opening it
+        // paints the message at once instead of waiting on the reconcile.
+        queryClient.setQueryData<CachedMessageThread>(
+          queryKeys.messages.thread(userId, otherId),
+          (current) => (current?.messages
+            ? { ...current, messages: appendRealtimeMessage(current.messages, incoming) }
+            : current),
+        );
+        if (addressedToViewer) patchSessionPulse({ unreadMessages: true });
+      }
 
-      return () => {
-        // removeChannel, not unsubscribe: unsubscribe() closes the socket topic
-        // but leaves the channel object registered on the Supabase client. These
-        // channels are keyed by the selected conversation, so switching chats
-        // repeatedly accumulated one dead channel object per switch for the life
-        // of the tab. removeChannel unsubscribes AND deregisters.
-        void supabase.removeChannel(adminSubscription);
-        void supabase.removeChannel(directSubscription);
-      };
-    }
-  }, [selectedConv, user, adminId, queryClient]);
+      const context = { viewerId: userId, openConversationId: openConversation?.id ?? null };
+      if (applyIncomingToConversations(conversationsRef.current, incoming, context).known) {
+        setConversations(prev => applyIncomingToConversations(prev, incoming, context).conversations);
+        queryClient.setQueryData<Conversation[]>(
+          queryKeys.messages.conversations(userId),
+          (current) => (current ? applyIncomingToConversations(current, incoming, context).conversations : current),
+        );
+      } else if (!listRefetchTimer) {
+        // Someone who is not in the list yet wrote: the row needs a name and an avatar the
+        // payload does not carry, so re-read the list — once, however many messages arrive
+        // in the same breath.
+        listRefetchTimer = setTimeout(() => {
+          listRefetchTimer = null;
+          void latestFetchConversations.current(userId, undefined, false);
+        }, 400);
+      }
+    };
 
-  // Both channels above auto-reconnect their own socket after a drop, but a
-  // message sent to/from this conversation during the gap is simply missed —
-  // resubscribing does not replay it. fetchMessages() self-guards on
-  // !user/!selectedConv, so this is a no-op with nothing open.
-  useReconnectEffect(() => { void fetchMessages(); });
+    // Today's four filtered subscriptions — opened when the chat hub does not serve this
+    // account, or beside it in the hub's compare stage (both feed onInsert; it dedupes by id).
+    let legacy: ReturnType<typeof supabase.channel> | null = null;
+    const openLegacy = () => {
+      if (legacy) return;
+      legacy = supabase.channel(`inbox_${userId}_${(inboxChannelSerial += 1)}`);
+      for (const binding of inboxRealtimeBindings(userId)) {
+        legacy.on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: binding.table, filter: binding.filter },
+          onInsert(binding.table),
+        );
+      }
+      legacy.subscribe();
+    };
+
+    // The chat hub (lib/chatHub/transport.ts): the account's mailbox object receives both pair
+    // tables' events as the Worker publishes them. Decided per account by the ticket route.
+    const hub = openConversationChannel({ kind: 'inbox', userId }, {
+      onMode: (mode) => { if (mode !== 'hub') openLegacy(); },
+      onEvent: (event: ChatMessageEvent) => {
+        const table: MessageTable = event.table === 'admin_user_messages' ? 'admin_user_messages' : 'direct_messages';
+        onInsert(table)({ new: pairRowFromEvent(event) });
+      },
+    });
+
+    return () => {
+      if (listRefetchTimer) clearTimeout(listRefetchTimer);
+      hub.close();
+      // removeChannel, not unsubscribe: unsubscribe() closes the socket topic but leaves
+      // the channel object registered on the Supabase client. removeChannel deregisters it
+      // as well — and, with no channel left, closes the socket itself, so leaving the inbox
+      // really does leave Realtime.
+      if (legacy) void supabase.removeChannel(legacy);
+    };
+  }, [userId, queryClient]);
+
+  // Opening a conversation: whatever is cached is already on screen (see the effect that
+  // restores it, above); this reconciles it with the server. It used to trust a cached
+  // thread outright, which was only safe while an app-wide channel kept every cached thread
+  // patched from every page. Keyed on ids, not objects, so a refreshed list handing back a
+  // new object for the same conversation does not read the thread and its bookings again.
+  useEffect(() => {
+    if (!selectedConv || !user) return;
+    const hasCachedThread = Boolean(
+      queryClient.getQueryData<CachedMessageThread>(queryKeys.messages.thread(user.id, selectedConv.id)),
+    );
+    void fetchMessages({ skeleton: !hasCachedThread });
+    fetchBookings(); // Fetch bookings info for count/badge
+  }, [selectedConv?.id, user?.id, queryClient]);
+
+  // The list says this conversation has unread messages and it is the one on screen.
+  const selectedUnreadCount = selectedConv
+    ? conversations.find((conversation) => conversation.id === selectedConv.id)?.unreadCount || 0
+    : 0;
+  useEffect(() => {
+    if (selectedConv && selectedUnreadCount > 0) markThreadRead(selectedConv.id);
+  }, [selectedConv?.id, selectedUnreadCount]);
+
+  // The channel above auto-reconnects its own socket after a drop, but whatever was sent
+  // during the gap is simply missed — resubscribing does not replay it. Two situations
+  // open such a gap, and each re-runs the same two reads this page does when it opens:
+  //   - the device was offline and came back;
+  //   - the tab was in the background (mobile browsers suspend sockets there) and is
+  //     looked at again. Throttled, so flicking between tabs is not a burst of reads.
+  // fetchMessages() self-guards on !user/!selectedConv, so it is a no-op with nothing open.
+  const reconcileInbox = () => {
+    void fetchMessages();
+    if (userId) void latestFetchConversations.current(userId, undefined, false);
+  };
+  useReconnectEffect(reconcileInbox);
+  useRefreshOnVisible(reconcileInbox, { enabled: Boolean(userId), minGapMs: 30_000 });
 
   /**
    * Keeps the newest message in view.
@@ -1011,23 +1105,52 @@ export function MessagesPage({
     return mergeMessagePage([adminRows, directRows], MESSAGE_PAGE_SIZE);
   };
 
-  const fetchMessages = async () => {
+  const fetchMessages = async ({ skeleton }: { skeleton?: boolean } = {}) => {
     if (!user || !selectedConv) return;
+    const conversationId = selectedConv.id;
+    const stillOpen = () => selectedConvRef.current?.id === conversationId;
 
     try {
       // Reconciliation must never replace a renderable cached thread with a
       // skeleton. Only a conversation with no usable snapshot is initial load.
-      setLoadingMessages(messages.length === 0);
+      setLoadingMessages(skeleton ?? messages.length === 0);
       const page = await fetchMessagePage(null);
       if (!page) return;
+      const fetched = toChronological(page.items);
 
-      setMessages(toChronological(page.items));
-      setMessageCursor(page.nextCursor);
-      setHasMoreMessages(page.hasMore);
+      // The reader moved to another conversation while this was in the air. Painting it
+      // now would show one contact's messages under another's name — so it goes into
+      // this conversation's own cache instead, where the next open will find it.
+      if (!stillOpen()) {
+        queryClient.setQueryData<CachedMessageThread>(
+          queryKeys.messages.thread(user.id, conversationId),
+          { messages: fetched, cursor: page.nextCursor, hasMore: page.hasMore },
+        );
+        return;
+      }
+
+      // reconcileThread keeps what the newest page cannot contain — a message still being
+      // sent, one that arrived over Realtime after the page was read, and older pages the
+      // reader already scrolled back through. In that last case the cursor on screen still
+      // describes the oldest row shown, so it is left alone.
+      //
+      // Read from the ref, not from a state updater: the cursor decision below needs the
+      // result NOW, and React runs an updater later, during the next render.
+      const reconciled = reconcileThread(messagesRef.current, fetched, page.hasMore);
+      setMessages(reconciled.messages);
+      if (!reconciled.keptOlderHistory) {
+        setMessageCursor(page.nextCursor);
+        setHasMoreMessages(page.hasMore);
+      }
+
+      // Evidence, not assumption: the page just read shows something unread from this contact.
+      if (fetched.some((row: any) => row.receiver_id === user.id && row.is_read === false)) {
+        markThreadRead(conversationId);
+      }
     } catch (err) {
       console.error('Error fetching messages:', err);
     } finally {
-      setLoadingMessages(false);
+      if (stillOpen()) setLoadingMessages(false);
     }
   };
 

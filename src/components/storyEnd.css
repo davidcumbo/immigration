@@ -1,0 +1,284 @@
+/* The last page of the stories viewer (StoryEndSlide): the member's own photo, large, in the
+   middle of a page blurred from that same photo, a bubble over it where their companions ask for
+   news, a few of those companions "waiting for your story", reactions rising, and the way to post
+   one at the bottom — the layout of the owner's reference (a Facebook profile-photo story,
+   2026-10-09), in this platform's colours: the accent blue with black, bold lettering on it, dark
+   glass elsewhere, no red anywhere (the reference's red bubble and hearts are blue here).
+
+   Every rule is `:is(#root, body) .story-end…`: the viewer is portalled into <body>, and the
+   global button/heading sizing in index.css must not reach these elements. */
+
+:is(#root, body) .story-end {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  color: #ffffff;
+  background: #131315;
+}
+
+/* The member's photo, blurred over the whole page and darkened towards the bottom bar. */
+:is(#root, body) .story-end-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+:is(#root, body) .story-end-backdrop img {
+  position: absolute;
+  inset: -12%;
+  width: 124%;
+  height: 124%;
+  object-fit: cover;
+  filter: blur(48px) saturate(1.25) brightness(0.62);
+}
+:is(#root, body) .story-end-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.1) 45%, rgba(0, 0, 0, 0.62) 100%);
+}
+
+/* ── Header: only the close button (the owner: no name at the top) ───────────────────────── */
+:is(#root, body) .story-end-head {
+  position: absolute;
+  z-index: 4;
+  top: calc(env(safe-area-inset-top, 0px) + 18px);
+  right: 10px;
+}
+:is(#root, body) .story-end-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: #ffffff;
+  background: none;
+  cursor: pointer;
+}
+:is(#root, body) .story-end-close svg { width: 28px; height: 28px; }
+:is(#root, body) .story-end-close:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
+
+/* ── Stamps and emojis around the photo (StoryEndStamps) ──────────────────────────────────── */
+:is(#root, body) .story-end {
+  /* The photo's size: the photo, and every floater placed around it, read it from here. */
+  --photo: min(52vw, 220px);
+}
+:is(#root, body) .story-end-float {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* Where stamps may land: over the notes (room for the tallest, three-line note left free) and
+   under the companions' faces. Each band is a size container, so a stamp never outgrows it. */
+:is(#root, body) .story-end-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  container-type: size;
+}
+:is(#root, body) .story-end-band--top {
+  top: 0;
+  height: max(0px, calc(50% - var(--photo) / 2 - 200px));
+}
+:is(#root, body) .story-end-band--bottom {
+  top: calc(50% + var(--photo) / 2 + 126px);
+  bottom: 0;
+}
+:is(#root, body) .story-end-floater {
+  position: absolute;
+  z-index: 1;
+  top: var(--y);
+  left: var(--x);
+  translate: -50% -50%;
+  opacity: 0;
+  will-change: transform, opacity;
+  /* TICK × LIVE in StoryEndStamps: each floater lives exactly this long. */
+  animation: story-end-rise 5460ms linear both;
+  animation-delay: var(--delay, 0ms);
+}
+:is(#root, body) .story-end:not(.is-active) .story-end-floater { animation-play-state: paused; }
+/* Africa's always lie on top of the others (the owner). */
+:is(#root, body) .story-end-floater--africa { z-index: 2; }
+:is(#root, body) .story-end-floater--stamp { animation-name: story-end-stamp-in; }
+/* Too little room in a band (a short phone): no stamps there rather than stamps on the notes. */
+@container (max-height: 44px) {
+  :is(#root, body) .story-end-floater--stamp { display: none; }
+}
+/* A 3D emoji (Fluent Emoji, self-hosted WebP). */
+:is(#root, body) .story-end-emoji {
+  /* The global img max-width: 100% would shrink it inside its 0-wide box. */
+  max-width: none;
+  width: calc(var(--size) * 1.15);
+  height: calc(var(--size) * 1.15);
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));
+}
+@keyframes story-end-rise {
+  0% { opacity: 0; transform: translateY(14px) scale(0.7); }
+  10% { opacity: 1; transform: translateY(0) scale(1); }
+  88% { opacity: 0.95; transform: translateY(-16px) scale(1); }
+  100% { opacity: 0; transform: translateY(-18px) scale(1); }
+}
+/* A stamp lands, stays still while it shows and fades: its lettering is drawn at rest, sharp,
+   and its scale never passes 1, so it is never drawn big and shrunk. */
+@keyframes story-end-stamp-in {
+  0% { opacity: 0; transform: scale(0.86); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+  6% { opacity: 1; transform: scale(1); }
+  90% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+/* Africa's stamps big, the others small (the stamps themselves: stamps/stamps.css). */
+:is(#root, body) .story-end-floater--africa .se { --se-h: 92px; }
+/* A short band (a small phone): every stamp sits in its middle, so none reaches the faces. */
+@container (max-height: 130px) {
+  :is(#root, body) .story-end-floater--stamp { top: 50%; }
+}
+
+/* ── The bubble and the member's photo ───────────────────────────────────────────────────── */
+:is(#root, body) .story-end-center {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+:is(#root, body) .story-end-bubble {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: calc(100% + 42px);
+  width: max-content;
+  max-width: min(330px, calc(100vw - 40px));
+  padding: 16px 24px 20px;
+  border-radius: 34px;
+  color: var(--ink-fg);
+  background: var(--ink);
+  /* A light rim and a soft top highlight on the colour, a deep shadow under it. */
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.35),
+    inset 0 10px 18px -12px rgba(255, 255, 255, 0.55),
+    0 18px 40px -8px rgba(0, 0, 0, 0.5);
+  text-align: center;
+  transform: translateX(-50%);
+  transition: background-color 0.45s ease, color 0.45s ease;
+}
+:is(#root, body) .story-end-bubble-quote {
+  position: absolute;
+  top: -18px;
+  left: 18px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  color: var(--ink);
+  background: #ffffff;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1;
+  padding-top: 10px;
+  transition: color 0.45s ease;
+}
+:is(#root, body) .story-end-bubble-label {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+:is(#root, body) .story-end-bubble-text {
+  margin: 10px 0 0;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.18;
+  animation: story-end-fade 0.4s ease-out both;
+}
+/* The thought-bubble tail: a round dot under the bubble, a smaller one after, in its colour. */
+:is(#root, body) .story-end-bubble-dot {
+  position: absolute;
+  border-radius: 999px;
+  background: var(--ink);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.28);
+  transition: background-color 0.45s ease;
+}
+:is(#root, body) .story-end-bubble-dot--big { left: 26%; bottom: -16px; width: 24px; height: 24px; }
+:is(#root, body) .story-end-bubble-dot--small { left: calc(26% + 26px); bottom: -32px; width: 12px; height: 12px; }
+@keyframes story-end-fade {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+:is(#root, body) .story-end-photo {
+  position: relative;
+  /* Explicit height: aspect-ratio alone lets a tall photo stretch the circle into a pill. */
+  width: var(--photo);
+  height: var(--photo);
+  flex: none;
+  border-radius: 999px;
+  background: #131315;
+  box-shadow: 0 0 0 6px rgba(19, 19, 21, 0.85), 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+:is(#root, body) .story-end-photo > img,
+:is(#root, body) .story-end-photo > div:not(.story-end-bubble):not(.story-end-waiting) {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 999px;
+}
+:is(#root, body) .story-end-photo > img { display: block; }
+
+/* The companions waiting: their faces and a label, centred in the free space under the photo
+   (the owner, 2026-10-09: "há muito espaço na parte inferior do avatar"). */
+:is(#root, body) .story-end-waiting {
+  position: absolute;
+  top: calc(100% + 28px);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  transform: translateX(-50%);
+}
+:is(#root, body) .story-end-waiting-label {
+  order: 2;
+  max-width: none;
+  white-space: nowrap;
+  padding: 8px 14px;
+  border: 1px solid #34353a;
+  border-radius: 18px;
+  color: #ffffff;
+  background: rgba(19, 19, 21, 0.84);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+}
+:is(#root, body) .story-end-faces { display: flex; }
+:is(#root, body) .story-end-face {
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #34353a;
+  box-shadow: 0 0 0 2px #131315;
+}
+:is(#root, body) .story-end-face + .story-end-face { margin-left: -14px; }
+:is(#root, body) .story-end-face > * { width: 100%; height: 100%; border-radius: 999px; }
+:is(#root, body) .story-end-face > img { display: block; }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(#root, body) .story-end-bubble-text { animation: none; }
+}

@@ -7,11 +7,13 @@
  * person can act on.
  */
 
-import { supabase } from './supabase';
+import { AUTH_STORAGE_KEY, supabase } from './supabase';
 import { socialApi } from './socialApi';
 import type { Json } from './database.types';
 import type { ShortsConfig, ShortsSurface } from './shortsConfig';
 import { DEFAULT_SHORTS_CONFIG, SHORTS_PLAYBACK } from './shortsConfig';
+import { CONTENT_TAGS_MESSAGES, contentTagsErrorFrom } from './paths/contentTags';
+import { busyRetryDelayMs, engagementPipelineState, sendToPipeline } from './engagementPipeline';
 
 export interface ShortFeedItem {
   id: string;
@@ -90,6 +92,9 @@ export interface ShortPlaybackToken {
 export function shortsErrorMessage(error: unknown, fallback = 'Ocorreu um erro. Tenta novamente.'): string {
   const err = error as { code?: string; message?: string } | null;
   if (!err) return fallback;
+  // The two required Paths fields (migration 20261006120000).
+  const tagsError = contentTagsErrorFrom(err);
+  if (tagsError) return CONTENT_TAGS_MESSAGES[tagsError][1];
   switch (err.code) {
     case '42501': return 'Não tens permissão para esta ação.';
     case 'S0001': return 'A publicação de Shorts está desativada de momento.';
@@ -138,6 +143,11 @@ export async function fetchForYouFeed(limit: number, exclude: string[]): Promise
 // clip already watched still shows up — see shorts_browse_feed's own comment
 // for why the swipe feed's shorts_for_you_feed is wrong for this surface.
 export async function fetchBrowseFeed(limit: number, before: string | null): Promise<ShortFeedItem[]> {
+  // Stays on the direct RPC on purpose (2026-10-09). An edge route for this grid was written and
+  // withdrawn the same day: measured, it is the cheapest Shorts read there is (6.97 ms, a plain
+  // ORDER BY published_at with no ranking to save) and the edge version did not reduce database
+  // calls (1 → 1) while losing muted authors and ending pagination early. Its real scaling fix is an
+  // index on published_at, not a route.
   const { data, error } = await supabase.rpc('shorts_browse_feed', {
     p_limit: limit,
     p_before: before,
@@ -155,12 +165,47 @@ export async function fetchBrowseFeed(limit: number, before: string | null): Pro
  * not history: pass what this page load has already shown.
  */
 export async function fetchViralShorts(limit: number, exclude: string[]): Promise<ShortFeedItem[]> {
+  const edge = await fetchViralShortsFromEdge(limit, exclude);
+  if (edge) return edge;
   const { data, error } = await supabase.rpc('shorts_viral_feed', {
     p_limit: limit,
     p_exclude: exclude,
   });
   if (error) throw error;
   return (data ?? []) as unknown as ShortFeedItem[];
+}
+
+/**
+ * The same ranking, done at the edge (worker/shortsFeed.ts) from the shared pool the Worker's cron
+ * already keeps, so `shorts_viral_feed` stops running once per viewer in Postgres. Measured on
+ * production 2026-10-09: that function was 10 873 calls at 17.5 ms, 190 198 ms of database time.
+ *
+ * Returns null — never throws, never an empty array — for every reason the edge might not answer:
+ * the SHORTS_EDGE switch off or this account outside its share (404 SHORTS_EDGE_OFF), a leaf the
+ * Worker could not read, a network failure, or a 200 that is not JSON (which in practice means the
+ * SPA shell answered the route instead of the Worker, the same trap documented on the playback-token
+ * path). Null means "fall back to the direct RPC", so the feed is never empty because of this.
+ *
+ * `exclude` is session dedup, bounded here as the route bounds it: a longer list would only grow the
+ * query string past what is useful.
+ */
+const EDGE_VIRAL_MAX_EXCLUDE = 200;
+
+async function fetchViralShortsFromEdge(limit: number, exclude: string[]): Promise<ShortFeedItem[] | null> {
+  try {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (exclude.length > 0) params.set('exclude', exclude.slice(0, EDGE_VIRAL_MAX_EXCLUDE).join(','));
+    const res = await fetch(`/api/shorts/viral?${params.toString()}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json', ...(await authHeader()) },
+    });
+    if (!res.ok) return null;
+    const body: unknown = await res.json();
+    if (!Array.isArray(body)) return null;
+    return body as ShortFeedItem[];
+  } catch {
+    return null;
+  }
 }
 
 export async function fetchFollowingFeed(limit: number, before: string | null): Promise<ShortFeedItem[]> {
@@ -183,6 +228,12 @@ export async function fetchPageShorts(businessPageId: string, limit: number, bef
 }
 
 export async function fetchShortById(shortId: string): Promise<ShortFeedItem | null> {
+  // Stays on the direct RPC on purpose (2026-10-09). An edge route was written and withdrawn the
+  // same day: `shorts_get_one` is one primary-key lookup (9.6 ms) and the edge version was 1 → 1
+  // calls on the hot path and 1 → 2 for everything per-viewer. Worse, `[]` is truthy, so an edge
+  // answer of "nothing shareable" would have stopped this fallback from running — and the author's
+  // own draft, a followers-only Short the author does not follow, and a moderator's view of a
+  // blocked author all live ONLY on this per-viewer path.
   const { data, error } = await supabase.rpc('shorts_get_one', { p_short_id: shortId });
   if (error) throw error;
   const rows = (data ?? []) as unknown as ShortFeedItem[];
@@ -223,6 +274,23 @@ const inFlightTokenRequests = new Map<string, Promise<Record<string, ShortPlayba
 /** Drops a cached token so the next request re-mints it (used after a 403 on the media). */
 export function invalidatePlaybackToken(shortId: string): void {
   playbackTokenCache.delete(shortId);
+}
+
+/**
+ * Tokens minted by the Home aggregator together with the row they belong to
+ * (lib/homeAggregatorClient.ts): the row then asks this cache and finds them, so showing the
+ * row costs no second request. A token that is not usable (malformed, already expiring) is
+ * ignored rather than trusted.
+ */
+export function primePlaybackTokens(tokens: Record<string, ShortPlaybackToken>): number {
+  let primed = 0;
+  for (const [id, token] of Object.entries(tokens)) {
+    if (isPlaybackTokenUsable(token)) {
+      playbackTokenCache.set(id, token);
+      primed += 1;
+    }
+  }
+  return primed;
 }
 
 /**
@@ -377,14 +445,49 @@ export function shortMediaUrl(
 }
 
 // --- Engagement -----------------------------------------------------------------------
+/**
+ * Sends one Short's batch. Through the Worker's queue when the server routes this account there
+ * (lib/engagementPipeline.ts decides from its answers), straight to the database otherwise.
+ *
+ * Fire-and-forget by design: losing a batch of telemetry must never interrupt playback or
+ * surface an error to someone who is just watching a video.
+ */
 export async function recordShortEngagement(
   shortId: string,
   events: ShortEngagementEvent[],
   surface: ShortsSurface
 ): Promise<void> {
   if (events.length === 0) return;
-  // Fire-and-forget by design: losing a batch of telemetry must never interrupt playback
-  // or surface an error to someone who is just watching a video.
+  if (engagementPipelineState() !== 'off') {
+    let token: string | undefined;
+    try {
+      token = (await supabase.auth.getSession()).data.session?.access_token;
+    } catch {
+      token = undefined;
+    }
+    if (token) {
+      const batch = { shortId, surface, events };
+      const id = crypto.randomUUID();
+      const transport = { fetch: (...args: Parameters<typeof fetch>) => fetch(...args), now: Date.now };
+      const outcome = await sendToPipeline(batch, token, id, transport);
+      if (outcome === 'accepted' || outcome === 'drop') return;
+      if (outcome === 'busy') {
+        // Once more, a few seconds later, with the same id; then the batch is let go. Never
+        // onto the direct RPC: a busy queue is the moment the database must be spared.
+        setTimeout(() => { void sendToPipeline(batch, token, id, transport); }, busyRetryDelayMs());
+        return;
+      }
+      // 'off': this account is not routed through the queue — the direct call below.
+    }
+  }
+  await recordShortEngagementDirect(shortId, events, surface);
+}
+
+async function recordShortEngagementDirect(
+  shortId: string,
+  events: ShortEngagementEvent[],
+  surface: ShortsSurface
+): Promise<void> {
   const { error } = await supabase.rpc('shorts_record_engagement', {
     p_short_id: shortId,
     // The RPC takes jsonb; the generated Json type has an index signature our interface
@@ -393,6 +496,62 @@ export async function recordShortEngagement(
     p_surface: surface,
   });
   if (error && import.meta.env.DEV) console.warn('shorts engagement failed', error);
+}
+
+/** The session's access token, read synchronously from where the auth client keeps it. */
+function storedAccessToken(): string | null {
+  for (const storage of [() => window.localStorage, () => window.sessionStorage]) {
+    try {
+      const raw = storage().getItem(AUTH_STORAGE_KEY);
+      const token = raw ? (JSON.parse(raw) as { access_token?: unknown }).access_token : null;
+      if (typeof token === 'string' && token) return token;
+    } catch {
+      // Storage blocked, or not a session: try the next one.
+    }
+  }
+  return null;
+}
+
+/**
+ * The same batch as recordShortEngagement, for a page that is going away (hidden or closed).
+ *
+ * An ordinary request is cancelled when the page closes — Safari on the iPhone above all — and
+ * since a Short's events are now sent once, as the viewer moves on, the batch of the Short
+ * being watched when the app is closed would be lost whole. This one leaves with `keepalive`,
+ * which the browser completes on its own. The token is read synchronously: an asynchronous
+ * read could resolve after the page is gone.
+ */
+export function recordShortEngagementOnExit(
+  shortId: string,
+  events: ShortEngagementEvent[],
+  surface: ShortsSurface
+): void {
+  if (events.length === 0) return;
+  const token = typeof window === 'undefined' ? null : storedAccessToken();
+  // The page gets one request and no second chance, so the queue is used only once it has
+  // already accepted a batch in this tab; until then, exactly the request this always sent.
+  if (token && engagementPipelineState() === 'serving') {
+    void sendToPipeline(
+      { shortId, surface, events },
+      token,
+      crypto.randomUUID(),
+      { fetch: (...args: Parameters<typeof fetch>) => fetch(...args), now: Date.now },
+      { keepalive: true },
+    ).catch(() => undefined);
+    return;
+  }
+  const url = import.meta.env.VITE_SUPABASE_URL;
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  if (!token || !url || !key) {
+    void recordShortEngagementDirect(shortId, events, surface);
+    return;
+  }
+  void fetch(`${url}/rest/v1/rpc/shorts_record_engagement`, {
+    method: 'POST',
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ p_short_id: shortId, p_events: events, p_surface: surface }),
+  }).catch(() => undefined);
 }
 
 // Writes go through the Worker's rate-limited /api/social/short-like and
@@ -436,8 +595,13 @@ export async function publishShort(input: {
   caption: string | null;
   category: string | null;
   countryId: string | null;
-  visibility: 'public' | 'followers' | 'private';
+  // "private" removed 2026-10-09; see the note in ShortComposer. The database still accepts the
+  // value for the one Short that predates the removal, but nothing here can send it any more.
+  visibility: 'public' | 'followers';
   language: string | null;
+  /** Required (Paths). Validated and normalised again by the database. */
+  hashtags: string[];
+  routePhrase: string;
 }): Promise<{ status: string; moderation_status: string }> {
   const { data, error } = await supabase.rpc('shorts_publish', {
     p_short_id: input.shortId,
@@ -446,6 +610,8 @@ export async function publishShort(input: {
     p_country_id: input.countryId,
     p_visibility: input.visibility,
     p_language: input.language,
+    p_hashtags: input.hashtags,
+    p_route_phrase: input.routePhrase,
   });
   if (error) throw error;
   return data as unknown as { status: string; moderation_status: string };

@@ -26,6 +26,7 @@ export function testUnit(overrides: Partial<AdUnit> = {}): AdUnit {
     destinationUrl: 'https://escola.example/cursos',
     destinationHost: 'escola.example',
     image: { url: '/media/ads/acc/img.webp', width: 1080, height: 1080 },
+    video: null,
     placements: ['FEED'],
     billingEvent: 'CPM',
     bidCents: 500,

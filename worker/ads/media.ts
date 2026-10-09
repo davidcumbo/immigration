@@ -212,3 +212,76 @@ export function inspectAdImage(input: Uint8Array): InspectedImage {
     bytes: result.bytes,
   };
 }
+
+// ── Video (HIMMIH Ads video creatives) ────────────────────────────────────────────────────
+// The container, codec, size, frame rate and bitrate of an advertiser's video are judged by the
+// same delivery profile as every other video on the platform (`checkDeliveryProfile` in
+// worker/shorts.ts, read from the bytes by `probeMp4`). What is specific to ads lives here: the
+// ceilings, and taking the uploader's metadata out before anyone downloads the file.
+
+/** Byte ceiling for an advertiser's video; the Manager compresses to fit (prepareVideoForDelivery). */
+export const AD_VIDEO_MAX_BYTES = 30 * 1024 * 1024;
+/** Matches the `creative.video_max_seconds` setting (30); the database re-checks against the setting. */
+export const AD_VIDEO_MAX_SECONDS = 30;
+/** 9:16 through 16:9, with a little slack either side for encoder padding. */
+export const AD_VIDEO_MIN_ASPECT = 0.55;
+export const AD_VIDEO_MAX_ASPECT = 1.8;
+
+export class AdVideoError extends Error {}
+
+/** An MP4/QuickTime container by its own bytes (`ftyp` box first), whatever the request says. */
+export function isMp4Container(bytes: Uint8Array): boolean {
+  return bytes.length >= 12 && ascii(bytes, 4, 4) === "ftyp";
+}
+
+/** Boxes that may carry the uploader's metadata (location, device, software, names). */
+const MP4_METADATA_BOXES = new Set(["udta", "meta"]);
+/** Containers whose children are searched for those boxes. */
+const MP4_CONTAINERS = new Set(["moov", "trak", "mdia", "minf"]);
+
+/**
+ * Takes the uploader's metadata out of an MP4 — camera model, software, the location a phone
+ * records in `udta/©xyz` — by renaming every `udta`/`meta` box (top level, in `moov`, in each
+ * track) to `free`. Box sizes and every offset stay exactly as they were, so the sample tables
+ * still point at the right bytes and the file still starts playing before it has fully arrived;
+ * a player skips `free` boxes by definition. Works IN PLACE and returns the same array: a video
+ * is up to 30 MB, and a second copy of it is memory a Worker cannot spare (128 MB in all).
+ */
+export function stripMp4Metadata(bytes: Uint8Array): Uint8Array {
+  const free = [0x66, 0x72, 0x65, 0x65]; // "free"
+  const walk = (start: number, end: number, depth: number) => {
+    let offset = start;
+    while (offset + 8 <= end) {
+      let size = u32be(bytes, offset);
+      const type = ascii(bytes, offset + 4, 4);
+      let header = 8;
+      if (size === 1) {
+        if (offset + 16 > end) return;
+        const high = u32be(bytes, offset + 8);
+        const low = u32be(bytes, offset + 12);
+        size = high * 0x1_0000_0000 + low;
+        header = 16;
+      } else if (size === 0) {
+        size = end - offset;
+      }
+      if (size < header || offset + size > end) return; // a malformed box: leave the rest as it is
+      if (MP4_METADATA_BOXES.has(type)) bytes.set(free, offset + 4);
+      else if (MP4_CONTAINERS.has(type) && depth < 4) walk(offset + header, offset + size, depth + 1);
+      offset += size;
+    }
+  };
+  walk(0, bytes.length, 0);
+  return bytes;
+}
+
+/** The ads rules on a probed video: length and shape. The delivery profile is checked separately. */
+export function checkAdVideoShape(width: number, height: number, durationSeconds: number): void {
+  if (!(durationSeconds > 0) || durationSeconds > AD_VIDEO_MAX_SECONDS) {
+    throw new AdVideoError(`Videos must be ${AD_VIDEO_MAX_SECONDS} seconds or shorter.`);
+  }
+  if (!(width > 0) || !(height > 0)) throw new AdVideoError("The video could not be read.");
+  const aspect = width / height;
+  if (aspect < AD_VIDEO_MIN_ASPECT || aspect > AD_VIDEO_MAX_ASPECT) {
+    throw new AdVideoError("Use a video between 9:16 and 16:9.");
+  }
+}

@@ -6296,48 +6296,93 @@ export type Database = {
       }
       market_items: {
         Row: {
+          brand: string | null
           category: string
+          condition: string
           created_at: string
+          created_by: string | null
+          currency: string
           description: string
           id: string
           image: string
+          imported_from: string | null
           is_digital: boolean
+          is_imported: boolean
+          local_contact: boolean
+          location_city: string | null
+          location_country: string | null
           name: string
+          organization_id: string | null
+          pickup_available: boolean
           price: number
+          published_at: string | null
           rating: number | null
           sales_count: number
           seller_id: string
+          shipping_options: Json
           status: string
+          stock: number | null
+          subcategory: string
           updated_at: string
         }
         Insert: {
+          brand?: string | null
           category: string
+          condition?: string
           created_at?: string
+          created_by?: string | null
+          currency?: string
           description: string
           id?: string
           image: string
+          imported_from?: string | null
           is_digital?: boolean
+          is_imported?: boolean
+          local_contact?: boolean
+          location_city?: string | null
+          location_country?: string | null
           name: string
+          organization_id?: string | null
+          pickup_available?: boolean
           price: number
+          published_at?: string | null
           rating?: number | null
           sales_count?: number
           seller_id: string
+          shipping_options?: Json
           status?: string
+          stock?: number | null
+          subcategory: string
           updated_at?: string
         }
         Update: {
+          brand?: string | null
           category?: string
+          condition?: string
           created_at?: string
+          created_by?: string | null
+          currency?: string
           description?: string
           id?: string
           image?: string
+          imported_from?: string | null
           is_digital?: boolean
+          is_imported?: boolean
+          local_contact?: boolean
+          location_city?: string | null
+          location_country?: string | null
           name?: string
+          organization_id?: string | null
+          pickup_available?: boolean
           price?: number
+          published_at?: string | null
           rating?: number | null
           sales_count?: number
           seller_id?: string
+          shipping_options?: Json
           status?: string
+          stock?: number | null
+          subcategory?: string
           updated_at?: string
         }
         Relationships: [
@@ -6360,44 +6405,68 @@ export type Database = {
       market_purchases: {
         Row: {
           buyer_id: string
+          cancel_reason: string | null
           contact_phone: string | null
           created_at: string
+          delivery_country: string | null
+          delivery_method: string | null
           id: string
           is_digital: boolean
           item_id: string | null
           item_name: string
+          organization_id: string | null
           price_paid: number
+          quantity: number
           seller_id: string
           shipping_address: string | null
           status: string
+          status_changed_at: string
+          tracking_code: string | null
+          unit_price: number | null
           updated_at: string
         }
         Insert: {
           buyer_id: string
+          cancel_reason?: string | null
           contact_phone?: string | null
           created_at?: string
+          delivery_country?: string | null
+          delivery_method?: string | null
           id?: string
           is_digital?: boolean
           item_id?: string | null
           item_name: string
+          organization_id?: string | null
           price_paid: number
+          quantity?: number
           seller_id: string
           shipping_address?: string | null
           status?: string
+          status_changed_at?: string
+          tracking_code?: string | null
+          unit_price?: number | null
           updated_at?: string
         }
         Update: {
           buyer_id?: string
+          cancel_reason?: string | null
           contact_phone?: string | null
           created_at?: string
+          delivery_country?: string | null
+          delivery_method?: string | null
           id?: string
           is_digital?: boolean
           item_id?: string | null
           item_name?: string
+          organization_id?: string | null
           price_paid?: number
+          quantity?: number
           seller_id?: string
           shipping_address?: string | null
           status?: string
+          status_changed_at?: string
+          tracking_code?: string | null
+          unit_price?: number | null
           updated_at?: string
         }
         Relationships: [
@@ -7842,6 +7911,7 @@ export type Database = {
           comments_count: number
           content: string | null
           created_at: string | null
+          hashtags: string[]
           id: string
           image_url: string | null
           is_turismo: boolean | null
@@ -7851,6 +7921,9 @@ export type Database = {
           moderation_note: string | null
           referenced_article_id: string | null
           reposts_count: number
+          route_destination_country_id: string | null
+          route_origin_country_id: string | null
+          route_phrase: string | null
           status: string
           text_align: string
           title: string | null
@@ -7864,6 +7937,7 @@ export type Database = {
           comments_count?: number
           content?: string | null
           created_at?: string | null
+          hashtags?: string[]
           id?: string
           image_url?: string | null
           is_turismo?: boolean | null
@@ -7873,6 +7947,9 @@ export type Database = {
           moderation_note?: string | null
           referenced_article_id?: string | null
           reposts_count?: number
+          route_destination_country_id?: string | null
+          route_origin_country_id?: string | null
+          route_phrase?: string | null
           status?: string
           text_align?: string
           title?: string | null
@@ -7886,6 +7963,7 @@ export type Database = {
           comments_count?: number
           content?: string | null
           created_at?: string | null
+          hashtags?: string[]
           id?: string
           image_url?: string | null
           is_turismo?: boolean | null
@@ -7895,6 +7973,9 @@ export type Database = {
           moderation_note?: string | null
           referenced_article_id?: string | null
           reposts_count?: number
+          route_destination_country_id?: string | null
+          route_origin_country_id?: string | null
+          route_phrase?: string | null
           status?: string
           text_align?: string
           title?: string | null
@@ -8673,6 +8754,7 @@ export type Database = {
           cover_saved_item_id: string | null
           created_at: string
           id: string
+          kind: string
           name: string
           updated_at: string
           user_id: string
@@ -8681,6 +8763,7 @@ export type Database = {
           cover_saved_item_id?: string | null
           created_at?: string
           id?: string
+          kind?: string
           name: string
           updated_at?: string
           user_id?: string
@@ -8689,6 +8772,7 @@ export type Database = {
           cover_saved_item_id?: string | null
           created_at?: string
           id?: string
+          kind?: string
           name?: string
           updated_at?: string
           user_id?: string
@@ -8712,6 +8796,7 @@ export type Database = {
           item_type: string
           job_id: string | null
           journey_id: string | null
+          market_item_id: string | null
           message_id: string | null
           post_id: string | null
           short_id: string | null
@@ -8725,6 +8810,7 @@ export type Database = {
           item_type: string
           job_id?: string | null
           journey_id?: string | null
+          market_item_id?: string | null
           message_id?: string | null
           post_id?: string | null
           short_id?: string | null
@@ -8738,6 +8824,7 @@ export type Database = {
           item_type?: string
           job_id?: string | null
           journey_id?: string | null
+          market_item_id?: string | null
           message_id?: string | null
           post_id?: string | null
           short_id?: string | null
@@ -8791,6 +8878,13 @@ export type Database = {
             columns: ["short_id"]
             isOneToOne: false
             referencedRelation: "shorts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "saved_items_market_item_id_fkey"
+            columns: ["market_item_id"]
+            isOneToOne: false
+            referencedRelation: "market_items"
             referencedColumns: ["id"]
           },
         ]
@@ -11913,6 +12007,10 @@ export type Database = {
         Args: { p_kind?: string; p_reason?: string; p_user_id: string }
         Returns: Json
       }
+      booking_taken_slots: {
+        Args: { p_date: string; p_service_id: string }
+        Returns: string[]
+      }
       cancel_my_registration: {
         Args: { p_registration_id: string }
         Returns: Json
@@ -12647,6 +12745,11 @@ export type Database = {
         Returns: string
       }
       current_user_id: { Args: never; Returns: string }
+      dating_discover: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      dating_matches: { Args: never; Returns: Json }
       deduct_ai_credits: { Args: { p_feature: string }; Returns: Json }
       delete_expired_topics: { Args: never; Returns: undefined }
       delete_expired_turism_post: { Args: never; Returns: number }
@@ -12661,6 +12764,15 @@ export type Database = {
       event_notification_params: { Args: { p_event_id: string }; Returns: Json }
       expire_credit_purchase: {
         Args: { p_stripe_session_id: string }
+        Returns: Json
+      }
+      feed_viewer_overlay: {
+        Args: {
+          p_author_ids: string[]
+          p_post_ids: string[]
+          p_rank_limit?: number
+          p_story_rank_limit?: number
+        }
         Returns: Json
       }
       fin_audit: {
@@ -13048,6 +13160,13 @@ export type Database = {
         }[]
       }
       get_user_stats: { Args: { p_user_id: string }; Returns: Json }
+      group_topic_message_counts: {
+        Args: { p_group_id: string }
+        Returns: {
+          message_count: number
+          topic_id: string | null
+        }[]
+      }
       has_pending_compliance: { Args: never; Returns: boolean }
       hub_add_client_note: {
         Args: { p_body: string; p_client_id: string }
@@ -13107,6 +13226,7 @@ export type Database = {
           created_at: string
           id: string
           item_count: number
+          kind: string
           name: string
           preview_saved_item_ids: string[]
           updated_at: string
@@ -13118,6 +13238,16 @@ export type Database = {
       }
       mark_event_no_shows: { Args: never; Returns: undefined }
       mark_no_show: { Args: { p_registration_id: string }; Returns: Json }
+      messages_inbox: {
+        Args: never
+        Returns: {
+          business_id: string | null
+          last_message: string | null
+          last_message_at: string | null
+          other_id: string | null
+          unread_count: number
+        }[]
+      }
       moderate_accommodation: {
         Args: { p_accommodation_id: string; p_note?: string; p_status: string }
         Returns: Json
@@ -13218,10 +13348,26 @@ export type Database = {
         Args: { column_name: string }
         Returns: number
       }
+      market_browse: {
+        Args: {
+          p_condition?: string | null
+          p_kind?: string | null
+          p_limit?: number
+          p_offset?: number
+          p_sort?: string
+          p_subcategory?: string | null
+        }
+        Returns: Json
+      }
+      market_get_item: { Args: { p_item_id: string }; Returns: Json }
+      market_items_by_ids: { Args: { p_ids: string[] }; Returns: Json }
+      market_my_purchases: { Args: never; Returns: Json }
       process_market_purchase: {
         Args: {
           contact_phone_param?: string
+          delivery_param?: string
           item_id_param: string
+          quantity_param?: number
           shipping_address_param?: string
         }
         Returns: Json
@@ -13266,6 +13412,10 @@ export type Database = {
       queue_event_rejection_notification: {
         Args: { p_registration_id: string }
         Returns: undefined
+      }
+      save_market_item: {
+        Args: { p_cart_name: string; p_item_id: string }
+        Returns: Json
       }
       rec_accompany_status: { Args: { p_user_id: string }; Returns: Json }
       rec_accompany_status_batch: {
@@ -13639,6 +13789,8 @@ export type Database = {
         Args: { p_limit?: number; p_prefix: string; p_types?: string[] }
         Returns: Json
       }
+      session_bootstrap: { Args: never; Returns: Json }
+      session_pulse: { Args: never; Returns: Json }
       shorts_abort_upload: {
         Args: { p_reason?: string; p_upload_id: string }
         Returns: Json
@@ -13962,7 +14114,9 @@ export type Database = {
           p_caption?: string
           p_category?: string
           p_country_id?: string
+          p_hashtags?: string[]
           p_language?: string
+          p_route_phrase?: string
           p_short_id: string
           p_visibility?: string
         }
@@ -14038,6 +14192,51 @@ export type Database = {
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      specialist_admin_review_verification: {
+        Args: { p_approve: boolean; p_note?: string; p_verification_id: string }
+        Returns: Json
+      }
+      specialist_admin_revoke_verification: {
+        Args: { p_reason: string; p_verification_id: string }
+        Returns: Json
+      }
+      specialist_admin_set_verification_policy: {
+        Args: { p_key: string; p_value: boolean }
+        Returns: Json
+      }
+      specialist_admin_verification_detail: {
+        Args: { p_verification_id: string }
+        Returns: Json
+      }
+      specialist_admin_verification_queue: { Args: never; Returns: Json }
+      specialist_request_verification: {
+        Args: {
+          p_accuracy_m?: number
+          p_business_id: string
+          p_country_code: string
+          p_latitude?: number
+          p_legal_name: string
+          p_located_at?: string
+          p_longitude?: number
+          p_registration_number?: string
+          p_tax_id: string
+          p_website_url?: string
+        }
+        Returns: Json
+      }
+      specialist_review_summaries: {
+        Args: { p_business_ids: string[] }
+        Returns: {
+          business_id: string
+          rating: number
+          reviews: number
+        }[]
+      }
+      specialist_verification_is_staff: { Args: never; Returns: boolean }
+      specialist_verification_state: {
+        Args: { p_business_id: string }
+        Returns: Json
+      }
       story_video_abort_upload: {
         Args: { p_reason?: string; p_upload_id: string }
         Returns: Json

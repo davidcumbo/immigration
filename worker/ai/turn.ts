@@ -2,10 +2,15 @@ import {
   DISCOVERY_PROMPT_VERSION,
   buildDiscoveryFastSystemPrompt,
   getDiscoveryOpening,
-  isDiscoveryCatalogRelevant,
-  type DiscoveryCatalog,
 } from "../../src/lib/panfiloDiscovery";
 import { selectBrainInstructions, type BrainInstruction } from "../../src/lib/panfiloBrain";
+import {
+  EMPTY_PLATFORM_FINDING,
+  allowedPlatformLinks,
+  keepKnownPlatformLinks,
+  knownItemTitles,
+  type PlatformFinding,
+} from "../../src/lib/panfiloPlatform";
 import { finalizeAssistantText, stripInternalContext } from "../../src/lib/panfiloText";
 import {
   INTERVIEW_PROMPT_VERSION,
@@ -137,6 +142,11 @@ export interface PreparedTurn {
    * which brain instructions it carried, so a refused or failed turn is never counted.
    */
   onReserved?: () => void;
+  /**
+   * The answer as stored and shown, from the text the model wrote — e.g. every internal link it
+   * may not keep turned back into words (panfiloPlatform.ts keepKnownPlatformLinks).
+   */
+  finalize?: (text: string) => string;
 }
 
 export interface TurnPlan {
@@ -405,7 +415,7 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
   const upstreamReader = call.upstream.body.getReader();
   const modelId = call.modelId;
-  const { promptChars, promptVersion, attachments } = prepared;
+  const { promptChars, promptVersion, attachments, finalize } = prepared;
 
   const pipeline = (async () => {
     const writer = writable.getWriter();
@@ -443,9 +453,11 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
 
     await send({ type: "start", ...ids });
     const result = await readUpstream(upstreamReader, sendDelta, () => clientGone, keepAlive);
-    // What is stored and shown: no internal context the model echoed, and an answer that ran out
-    // of room cut back to its last complete sentence instead of ending in the middle of a word.
-    const finalText = result.ended ? finalizeAssistantText(result.text, result.finishReason) : "";
+    // What is stored and shown: no internal context the model echoed, an answer that ran out of
+    // room cut back to its last complete sentence instead of ending in the middle of a word, and
+    // only the links the plan allows.
+    const cleaned = result.ended ? finalizeAssistantText(result.text, result.finishReason) : "";
+    const finalText = cleaned && finalize ? finalize(cleaned) : cleaned;
     const answered = result.ended && finalText.length > 0;
     if (result.finishReason === "length") {
       console.warn(JSON.stringify({ event: "ai_turn_truncated", assistant: plan.assistant, model: modelId, kept: answered }));
@@ -564,9 +576,40 @@ function textTurn(
 // Discovery: "Organizar a minha ideia com o Panfilo.ai".
 // ---------------------------------------------------------------------------------------
 
+/**
+ * The platform for what the user said: `userMessages` are their own messages, oldest first, the
+ * one being answered last (worker/ai/platformContext.ts). Never fails: no items is an answer.
+ */
+export type FindPlatform = (userMessages: string[]) => Promise<PlatformFinding>;
+
+/** The user's own messages of a conversation, oldest first, then the one being answered. */
+function userMessagesOf(history: readonly TurnHistoryMessage[], message: string): string[] {
+  return [...history.filter((m) => m.role === "user").map((m) => m.content), message];
+}
+
+/**
+ * Keeps only the platform links this answer may carry: sections, the items it was given, and items
+ * already linked earlier — and drops a listed item that does not exist (keepKnownPlatformLinks).
+ */
+function platformLinkCheck(finding: PlatformFinding, history: readonly TurnHistoryMessage[]): (text: string) => string {
+  const earlier = history.filter((m) => m.role === "assistant").map((m) => m.content);
+  const allowed = allowedPlatformLinks(finding.items, earlier);
+  const titles = knownItemTitles(finding.items, earlier);
+  return (text) => {
+    const kept = keepKnownPlatformLinks(text, allowed, titles);
+    if (kept !== text) {
+      console.warn(JSON.stringify({
+        event: "ai_turn_unknown_link_removed",
+        linesDropped: text.split("\n").length - kept.split("\n").length,
+      }));
+    }
+    return kept;
+  };
+}
+
 export interface DiscoveryPlanDeps extends TextModelDeps {
   loadState: () => Promise<DiscoveryState | null>;
-  loadCatalog: () => Promise<DiscoveryCatalog | null>;
+  findPlatform: FindPlatform;
   loadLegacy: () => Promise<LegacyMessage[] | null>;
   /** Records the instructions the prompt carried (feature "discovery_chat"). */
   logBrainUsage: (included: ReadonlyArray<BrainInstruction>) => Promise<void>;
@@ -585,24 +628,32 @@ export function discoveryPlan(input: { language: string; now: string }, d: Disco
     headLimit: DISCOVERY_HEAD_LIMIT,
     loadLegacy: d.loadLegacy,
     prepare: async (history, message, head) => {
-      const state = await statePromise;
+      // What the platform has for what the user said is looked up from their own messages —
+      // never from the profile — while the profile, documents and brain finish loading.
+      const [state, platform] = await Promise.all([
+        statePromise,
+        d.findPlatform(userMessagesOf([...head, ...history], message)).catch(() => EMPTY_PLATFORM_FINDING),
+      ]);
       if (!state) return d.error(503, MESSAGES.unavailable);
-      // The state lines (understanding check, catalog) read the opening too; the model gets the newest messages.
+      // The state lines (understanding check) read the opening too; the model gets the newest messages.
       const conversation: TurnHistoryMessage[] = [...head, ...history, { role: "user", content: message }];
-      const catalog = isDiscoveryCatalogRelevant(conversation, state.profile) ? await d.loadCatalog() : null;
       const brain = brainForPrompt(state.brain, "discovery");
       const system = buildDiscoveryFastSystemPrompt({
         language: input.language,
         conversation,
         profile: state.profile,
         documents: state.documents,
-        catalog,
+        platform,
         brain,
         now: input.now,
       });
       const turn = textTurn(d, { system, history, message, promptVersion: DISCOVERY_PROMPT_VERSION });
       if (turn instanceof Response) return turn;
-      return { ...turn, onReserved: () => d.waitUntil(d.logBrainUsage(brain)) };
+      return {
+        ...turn,
+        onReserved: () => d.waitUntil(d.logBrainUsage(brain)),
+        finalize: platformLinkCheck(platform, [...head, ...history]),
+      };
     },
   };
 }
@@ -623,6 +674,8 @@ export interface InterviewPlanDeps extends TextModelDeps {
   readFile: (key: string) => Promise<Uint8Array | null | "too_large">;
   visionModelId: string;
   callVision: (body: unknown) => Promise<VisionCall>;
+  /** Only the questions mode looks anything up: the officer of the simulation recommends nothing. */
+  findPlatform: FindPlatform;
 }
 
 export function interviewPlan(
@@ -638,14 +691,21 @@ export function interviewPlan(
     historyLimit: INTERVIEW_HISTORY_LIMIT,
     loadLegacy: d.loadLegacy,
     prepare: async (history, message) => {
-      const [profile, allBrain] = await Promise.all([profilePromise, brainPromise]);
+      const doubts = input.mode === "doubts" && !input.documentId;
+      const [profile, allBrain, platform] = await Promise.all([
+        profilePromise,
+        brainPromise,
+        doubts ? d.findPlatform(userMessagesOf(history, message)).catch(() => EMPTY_PLATFORM_FINDING) : Promise.resolve(EMPTY_PLATFORM_FINDING),
+      ]);
       if (!profile || !allBrain) return d.error(503, MESSAGES.unavailable);
       const brain = brainForPrompt(allBrain, "interview");
-      const system = buildInterviewSystemPrompt(input.mode, input.role, input.language, profile, brain, input.now);
+      const system = buildInterviewSystemPrompt(input.mode, input.role, input.language, profile, brain, input.now, doubts ? platform : undefined);
       const onReserved = () => d.waitUntil(d.logBrainUsage(brain));
+      // Every answer, the officer's too, keeps only links that exist.
+      const finalize = platformLinkCheck(platform, history);
       if (!input.documentId) {
         const turn = textTurn(d, { system, history, message, promptVersion: INTERVIEW_PROMPT_VERSION, temperature: 0.5 });
-        return turn instanceof Response ? turn : { ...turn, onReserved };
+        return turn instanceof Response ? turn : { ...turn, onReserved, finalize };
       }
 
       // The candidate hands over a document: the server reads the file itself.
@@ -681,6 +741,7 @@ export function interviewPlan(
         promptChars,
         attachments: [{ documentId: document.id, title: document.title }],
         onReserved,
+        finalize,
         call: async () => {
           const vision = await d.callVision({
             systemInstruction: { parts: [{ text: AI_SERVER_SAFETY_RULES }] },

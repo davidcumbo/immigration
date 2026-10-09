@@ -265,8 +265,10 @@ insert into results select 'cold-start surfaces still return candidates',
 select public.rec_record_events(jsonb_build_array(
   jsonb_build_object('type','search','query','visto de trabalho em portugal'),
   jsonb_build_object('type','search','query','emprego portugal salario'),
+  -- Jobs live in talent_jobs since the legacy board was retired (20261004220000), and the
+  -- recommendation classifiers read them from there.
   jsonb_build_object('type','job_view','kind','job',
-                     'id',(select id from public.jobs order by created_at desc limit 1))
+                     'id',(select id from public.talent_jobs order by created_at desc limit 1))
 ), 'test');
 insert into results select 'search moves topic affinity',
   case when (select count(*) from public.user_affinity_scores
@@ -658,10 +660,16 @@ insert into results select 'fatigue hoist: communities still exclude a fatigued 
     where (i->>'id')::uuid = (select id from public.community_groups limit 1)
   ) then 'PASS' else 'FAIL' end;
 
--- Booked-service exclusion.
+-- Booked-service exclusion. Since 20261005310000 a customer can only REQUEST a booking
+-- (pending, on a day and hour the service offers): confirming it is the business's
+-- decision. So the confirmed booking is put in place through the trusted server path
+-- (no JWT, which the guards step aside for), and the checks below run as A again.
+select set_config('request.jwt.claims', '', true);
+select set_config('request.jwt.claim.sub', '', true);
 with svc as (select id, business_id from public.services where status='active' limit 1)
-insert into public.bookings (user_id, business_id, service_id, status)
-select '${a}', business_id, id, 'approved' from svc where svc.id is not null;
+insert into public.bookings (user_id, business_id, service_id, status, booking_date, booking_time)
+select '${a}', business_id, id, 'approved', current_date + 400, time '03:17' from svc where svc.id is not null;
+${actAs(a)}
 insert into results select 'an already-booked service is excluded from services recs',
   case when (select count(*) from public.services where status='active') = 0 or not exists (
     select 1 from jsonb_array_elements(public.rec_surface_services(50,0)->'items') i

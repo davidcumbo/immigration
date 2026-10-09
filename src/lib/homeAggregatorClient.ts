@@ -1,0 +1,155 @@
+/**
+ * Client of the Home aggregator (worker/feed/): one request for the whole Home page.
+ *
+ * The server decides who is served (HOME_AGGREGATOR and its rollout share); this module
+ * learns it from the answers, exactly like lib/engagementPipeline.ts does for telemetry:
+ *
+ *   200  served — and remembered for an hour, so the strips around the feed stop asking for
+ *        their own data on the next open (they are seeded from this answer instead)
+ *   404  AGGREGATOR_OFF — today's requests, and ask again in ten minutes
+ *   429 / 5xx / network — today's requests for THIS load; the next load asks again
+ *
+ * The memory lives in localStorage because the strips mount before the feed's first answer
+ * arrives: without it, every first open after a page load would still fire their requests.
+ * Wrapped in try/catch throughout — storage can be absent or throw.
+ */
+
+import type { FeedOverlayAnswer } from './feedOverlay';
+
+export const HOME_PAGE_ROUTE = '/api/home/page';
+const STORAGE_KEY = 'himmih.home.aggregator';
+/** How long a "served" or "off" answer is trusted across page loads. */
+export const AGGREGATOR_MEMORY_MS = 60 * 60_000;
+export const AGGREGATOR_OFF_RECHECK_MS = 10 * 60_000;
+
+export type AggregatorState = 'unknown' | 'serving' | 'off';
+
+export interface HomeShortRow { id: string; [column: string]: unknown }
+
+export interface HomePagePayload {
+  cursor: string | null;
+  page: {
+    posts: Record<string, unknown>[];
+    turismo: Record<string, unknown>[];
+    journeys: Record<string, unknown>[];
+    events: Record<string, unknown>[];
+    help: Record<string, unknown>[];
+  };
+  overlay: { stamped: string[]; reposted: string[]; saved: string[]; blocked: string[]; order: string[]; story_order: string[] };
+  stories: Array<Record<string, unknown> & { id: string; user_id: string }>;
+  shorts: { rows: HomeShortRow[]; tokens: Record<string, { exp: number; sig: string }>; ttl: number };
+  reasons: Record<string, string>;
+  personalized: boolean;
+  generatedAt: string;
+}
+
+let memory: { state: AggregatorState; until: number } | null = null;
+
+function readStorage(): { state: AggregatorState; until: number } | null {
+  try {
+    const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { state?: unknown; until?: unknown };
+    if ((parsed.state === 'serving' || parsed.state === 'off') && typeof parsed.until === 'number') {
+      return { state: parsed.state, until: parsed.until };
+    }
+  } catch { /* no storage, or not ours */ }
+  return null;
+}
+
+function remember(state: AggregatorState, ttlMs: number, now: number): void {
+  memory = { state, until: now + ttlMs };
+  try {
+    globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(memory));
+  } catch { /* best effort */ }
+}
+
+/** What the last answer said, if it is still worth trusting. */
+export function homeAggregatorState(now: number = Date.now()): AggregatorState {
+  const current = memory ?? readStorage();
+  if (!current || current.until <= now) return 'unknown';
+  memory = current;
+  return current.state;
+}
+
+/** The strips around the feed ask for nothing of their own while the aggregator feeds them. */
+export function homeAggregatorFeedsStrips(now: number = Date.now()): boolean {
+  return homeAggregatorState(now) === 'serving';
+}
+
+/** Test-only. */
+export function resetHomeAggregator(): void {
+  memory = null;
+  try { globalThis.localStorage?.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+}
+
+export type HomePageOutcome =
+  | { kind: 'served'; payload: HomePagePayload }
+  | { kind: 'off' }
+  | { kind: 'unavailable' };
+
+export interface HomeTransport { fetch: typeof fetch; now: () => number }
+
+function isPayload(value: unknown): value is HomePagePayload {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  const page = v.page as Record<string, unknown> | undefined;
+  const overlay = v.overlay as Record<string, unknown> | undefined;
+  const shorts = v.shorts as Record<string, unknown> | undefined;
+  return !!page && Array.isArray(page.posts) && Array.isArray(page.turismo) && Array.isArray(page.journeys)
+    && Array.isArray(page.events) && Array.isArray(page.help)
+    && !!overlay && Array.isArray(overlay.order) && Array.isArray(overlay.story_order)
+    && Array.isArray(v.stories) && !!shorts && Array.isArray(shorts.rows) && typeof shorts.tokens === 'object'
+    && (v.cursor === null || typeof v.cursor === 'string');
+}
+
+/**
+ * One page. `cursor` is the opaque cursor the previous page returned (null for the first page);
+ * `excludeShorts` are Shorts already shown this session, so the row rotates.
+ */
+export async function fetchHomePage(
+  token: string,
+  cursor: string | null,
+  excludeShorts: readonly string[],
+  transport: HomeTransport,
+): Promise<HomePageOutcome> {
+  const params = new URLSearchParams();
+  if (cursor) params.set('cursor', cursor);
+  if (excludeShorts.length > 0) params.set('exclude', excludeShorts.slice(0, 60).join(','));
+  const query = params.toString();
+  let response: Response;
+  try {
+    response = await transport.fetch(`${HOME_PAGE_ROUTE}${query ? `?${query}` : ''}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    return { kind: 'unavailable' };
+  }
+  const now = transport.now();
+  if (response.status === 404 || response.status === 405) {
+    remember('off', AGGREGATOR_OFF_RECHECK_MS, now);
+    return { kind: 'off' };
+  }
+  if (!response.ok) return { kind: 'unavailable' };
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    return { kind: 'unavailable' };
+  }
+  if (!isPayload(body)) return { kind: 'unavailable' };
+  remember('serving', AGGREGATOR_MEMORY_MS, now);
+  return { kind: 'served', payload: body };
+}
+
+/** The aggregator's overlay as the feed's overlay answer (lib/feedOverlay.ts). */
+export function overlayAnswerOf(payload: HomePagePayload): FeedOverlayAnswer {
+  return {
+    stamped: payload.overlay.stamped,
+    reposted: payload.overlay.reposted,
+    saved: payload.overlay.saved,
+    blocked: payload.overlay.blocked,
+    order: payload.overlay.order.length > 0 ? payload.overlay.order : null,
+    storyOrder: payload.overlay.story_order.length > 0 ? payload.overlay.story_order : null,
+  };
+}

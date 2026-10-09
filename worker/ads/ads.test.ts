@@ -532,3 +532,178 @@ describe('Stripe deposit events', () => {
     expect(await handleAdsStripeEvent(refund, makeEnv())).toBe('not_ads');
   });
 });
+
+// ── Media profile and video creatives (AGENTS.md "Media Uploads") ─────────────────────────
+
+/** A fake bucket that also answers ranged reads, as probeMp4 needs. */
+function mediaEnv(overrides: Partial<AdsEnv> = {}) {
+  const env = makeEnv(overrides);
+  (env.MEDIA as unknown as { get: unknown }).get = async (key: string, options?: { range?: { offset: number; length: number } }) => {
+    const bytes = env.stored.get(key);
+    if (!bytes) return null;
+    const offset = options?.range?.offset ?? 0;
+    const length = options?.range?.length ?? bytes.byteLength - offset;
+    const slice = bytes.slice(offset, offset + length);
+    return { arrayBuffer: async () => slice.buffer.slice(slice.byteOffset, slice.byteOffset + slice.byteLength) };
+  };
+  return env;
+}
+
+function mp4Box(type: string, ...payloads: Uint8Array[]): Uint8Array {
+  const body = payloads.reduce((total, part) => total + part.byteLength, 0);
+  const out = new Uint8Array(8 + body);
+  new DataView(out.buffer).setUint32(0, 8 + body);
+  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+  let offset = 8;
+  for (const part of payloads) { out.set(part, offset); offset += part.byteLength; }
+  return out;
+}
+function mp4U32(value: number): Uint8Array { const out = new Uint8Array(4); new DataView(out.buffer).setUint32(0, value); return out; }
+function mp4Concat(...parts: Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.byteLength, 0));
+  let offset = 0;
+  for (const part of parts) { out.set(part, offset); offset += part.byteLength; }
+  return out;
+}
+function mp4Track(width: number, height: number, codec = 'avc1'): Uint8Array {
+  const matrix = new Uint8Array(36);
+  new DataView(matrix.buffer).setInt32(0, 65536);
+  new DataView(matrix.buffer).setInt32(32, 0x40000000);
+  const tkhd = mp4Box('tkhd', mp4Concat(mp4U32(0), mp4U32(0), mp4U32(0), mp4U32(1), mp4U32(0), mp4U32(0)), new Uint8Array(16), matrix,
+    mp4U32(width * 65536), mp4U32(height * 65536));
+  const stbl = mp4Box('stbl', mp4Box('stsd', mp4U32(0), mp4U32(1), mp4Box(codec, new Uint8Array(70))), mp4Box('stsz', mp4U32(0), mp4U32(0), mp4U32(300)));
+  const mdia = mp4Box('mdia', mp4Box('mdhd', mp4Concat(mp4U32(0), mp4U32(0), mp4U32(0), mp4U32(600), mp4U32(6000), mp4U32(0))), mp4Box('minf', stbl));
+  return mp4Box('trak', tkhd, mdia);
+}
+/** ftyp + moov (mvhd, a video track, a `udta` carrying a location) + mdat. */
+function mp4(options: { seconds?: number; width?: number; height?: number; codec?: string; moovAtEnd?: boolean; fragmented?: boolean } = {}) {
+  const { seconds = 15, width = 720, height = 1280, codec = 'avc1', moovAtEnd = false, fragmented = false } = options;
+  const ftyp = mp4Box('ftyp', new TextEncoder().encode('isom'), mp4U32(512), new TextEncoder().encode('isomavc1'));
+  const mvhd = mp4Box('mvhd', mp4Concat(mp4U32(0), mp4U32(0), mp4U32(0), mp4U32(600), mp4U32(seconds * 600), new Uint8Array(80)));
+  const udta = mp4Box('udta', mp4Box('©xyz', new TextEncoder().encode('+38.7223-009.1393/')));
+  const mvex = fragmented ? [mp4Box('mvex', mp4Box('trex', mp4U32(0), mp4U32(1), mp4U32(1), mp4U32(512), mp4U32(0), mp4U32(0)))] : [];
+  const moov = mp4Box('moov', mvhd, mp4Track(width, height, codec), ...mvex, udta);
+  const mdat = mp4Box('mdat', new Uint8Array(4096));
+  return moovAtEnd ? mp4Concat(ftyp, mdat, moov) : mp4Concat(ftyp, moov, mdat);
+}
+
+describe('creative image upload follows the platform image profile', () => {
+  async function uploadImage(file: Uint8Array, env: ReturnType<typeof makeEnv>) {
+    const { cookie, csrf } = await sessionCookieHeader();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id: 'asset-1' }), { status: 200 })));
+    const form = new FormData();
+    form.set('account_id', ACCOUNT);
+    form.set('file', new File([file], 'photo.png', { type: 'image/png' }));
+    const request = new Request(`${ADS}/api/ads/creatives/upload`, { method: 'POST', headers: { Origin: ADS, Cookie: cookie, 'X-CSRF-Token': csrf }, body: form });
+    return handleAdsRequest(request, new URL(request.url), env, makeDeps());
+  }
+
+  it('re-encodes an out-of-profile image on the server and stores THAT, never the original', async () => {
+    const normalized = png(1600, 1600);
+    const images = { input: () => ({ transform: () => ({ output: async () => ({ response: () => new Response(normalized) }) }) }) };
+    const env = makeEnv({ IMAGES: images as unknown as AdsEnv['IMAGES'] });
+    const response = await uploadImage(png(3000, 3000), env);
+    expect(response?.status).toBe(200);
+    expect(env.stored.get(env.puts[0])!.byteLength).toBe(inspectAdImage(normalized).bytes.byteLength);
+  });
+
+  it('refuses an out-of-profile image it cannot re-encode — nothing is stored', async () => {
+    const env = makeEnv();
+    const response = await uploadImage(png(3000, 3000), env);
+    expect(response?.status).toBe(415);
+    expect(env.puts).toHaveLength(0);
+  });
+});
+
+describe('creative video upload route', () => {
+  const POSTER = '33333333-3333-4333-8333-333333333333';
+  async function uploadVideo(file: Uint8Array, env = mediaEnv(), options: { poster?: string | null; db?: (url: string, body: unknown) => Response } = {}) {
+    const { cookie, csrf } = await sessionCookieHeader();
+    const calls: Array<{ url: string; body: any }> = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const body = init?.body ? JSON.parse(String(init.body)) : null;
+      calls.push({ url: String(input), body });
+      return options.db ? options.db(String(input), body) : new Response(JSON.stringify({ id: 'video-1' }), { status: 200 });
+    }));
+    // The MP4 is the body; the account and the poster are in the query (see the route).
+    const query = new URLSearchParams({ account_id: ACCOUNT });
+    if (options.poster !== null) query.set('poster_asset_id', options.poster ?? POSTER);
+    const request = new Request(`${ADS}/api/ads/creatives/upload-video?${query}`, {
+      method: 'POST',
+      headers: { Origin: ADS, Cookie: cookie, 'X-CSRF-Token': csrf, 'Content-Type': 'video/mp4' },
+      body: file,
+    });
+    return { env, calls, response: await handleAdsRequest(request, new URL(request.url), env, makeDeps()) };
+  }
+
+  it('refuses a video larger than the ceiling before reading it all', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    const query = new URLSearchParams({ account_id: ACCOUNT, poster_asset_id: POSTER });
+    const request = new Request(`${ADS}/api/ads/creatives/upload-video?${query}`, {
+      method: 'POST',
+      headers: { Origin: ADS, Cookie: cookie, 'X-CSRF-Token': csrf, 'Content-Type': 'video/mp4' },
+      body: mp4(),
+    });
+    const env = mediaEnv();
+    const deps = { ...makeDeps(), readBoundedBody: async () => { throw new RangeError('Request body too large.'); } };
+    const response = await handleAdsRequest(request, new URL(request.url), env, deps);
+    expect(response?.status).toBe(413);
+    expect(env.puts).toHaveLength(0);
+  });
+
+  it('refuses an account or poster that is not an id', async () => {
+    for (const poster of ['not-an-id', '']) {
+      const { env, response } = await uploadVideo(mp4(), mediaEnv(), { poster });
+      expect(response?.status, poster).toBe(400);
+      expect(env.puts).toHaveLength(0);
+    }
+  });
+
+  it('stores a delivery-profile video without the uploader location and registers its duration and poster', async () => {
+    const { env, calls, response } = await uploadVideo(mp4());
+    expect(response?.status).toBe(200);
+    expect(env.puts[0]).toMatch(new RegExp(`^ads/${ACCOUNT}/[0-9a-f-]{36}\\.mp4$`));
+    expect(text(env.stored.get(env.puts[0])!)).not.toContain('udta');
+    expect(text(env.stored.get(env.puts[0])!)).toContain('free');
+    const register = calls.find((call) => call.url.includes('/rpc/ads_register_video_asset'));
+    expect(register?.body).toMatchObject({ p_account_id: ACCOUNT, p_width: 720, p_height: 1280, p_duration_ms: 15000, p_poster_asset_id: POSTER });
+    expect(await response!.json()).toMatchObject({ data: { duration_ms: 15000 } });
+  });
+
+  it('refuses a file that is not an MP4 before anything is stored', async () => {
+    const { env, response } = await uploadVideo(new TextEncoder().encode('<html><script>alert(1)</script></html>'));
+    expect(response?.status).toBe(415);
+    expect(env.puts).toHaveLength(0);
+  });
+
+  it('refuses a video without a poster', async () => {
+    const { env, response } = await uploadVideo(mp4(), mediaEnv(), { poster: null });
+    expect(response?.status).toBe(400);
+    expect(env.puts).toHaveLength(0);
+  });
+
+  const refused: Array<[string, Uint8Array]> = [
+    ['a fragmented file', mp4({ fragmented: true })],
+    ['an index at the end (no fast start)', mp4({ moovAtEnd: true })],
+    ['a codec phones cannot all play (HEVC)', mp4({ codec: 'hvc1' })],
+    ['more than 720p', mp4({ width: 1080, height: 1920 })],
+    ['longer than the ads limit', mp4({ seconds: 45 })],
+    ['a shape outside 9:16..16:9', mp4({ width: 720, height: 240 })],
+  ];
+  for (const [label, file] of refused) {
+    it(`deletes ${label} instead of keeping it`, async () => {
+      const { env, calls, response } = await uploadVideo(file);
+      expect(response?.status).toBe(415);
+      expect(env.deletes).toEqual(env.puts);
+      expect(calls.some((call) => call.url.includes('ads_register_video_asset'))).toBe(false);
+    });
+  }
+
+  it('removes the object again when the database refuses the registration', async () => {
+    const { env, response } = await uploadVideo(mp4(), mediaEnv(), {
+      db: () => new Response(JSON.stringify({ code: '22023', message: 'ads: the poster must be an image uploaded to this account' }), { status: 400 }),
+    });
+    expect(response?.status).toBe(400);
+    expect(env.deletes).toEqual(env.puts);
+  });
+});

@@ -33,14 +33,17 @@ import {
   sha256Hex,
 } from "../sso/core";
 import { BUSINESS_SESSION_COOKIE, businessSessionCodec as codec, type BusinessSession } from "./session";
+import { IMAGE_HARD_LIMITS, IMAGE_PROFILES, judgeImage, measureImage, normalizeImage, storedImageType, type ImagesBinding } from "../imageProfile";
 
 export interface BusinessEnv {
   SUPABASE_URL: string;
   SUPABASE_ANON_KEY: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   SIGNING_SECRET: string;
-  /** The platform bucket: Business reads private/talent-cv/* and writes partner-offers/* only. */
+  /** The platform bucket: Business reads private/talent-cv/* and writes partner-offers/* and market-listings/* only. */
   MEDIA?: R2Bucket;
+  /** Cloudflare Images: re-encodes a product photo that is outside the image profile. */
+  IMAGES?: ImagesBinding;
 }
 
 /** Existing, reviewed helpers from worker/index.ts (the same set handed to Ads). */
@@ -50,12 +53,14 @@ export interface BusinessDeps {
   getBearerToken(request: Request): string | null;
   allowRateLimit(key: string, kind: string, windowSeconds: number, max: number, cost?: number): Promise<boolean>;
   readBoundedJson<T>(request: Request, maxBytes: number): Promise<T>;
+  /** The whole body, refused (RangeError) past `maxBytes` whatever the headers say. */
+  readBoundedBody(request: Request, maxBytes: number): Promise<Uint8Array>;
 }
 
 const RPC_TIMEOUT_MS = 10_000;
 const MAX_RPC_BODY_BYTES = 16 * 1024;
 
-type RateClass = "read" | "write" | "create" | "sensitive" | "invite" | "admin" | "talent_write" | "cv" | "partner_write" | "upload" | "talent_search";
+type RateClass = "read" | "write" | "create" | "sensitive" | "invite" | "admin" | "talent_write" | "cv" | "partner_write" | "market_write" | "upload" | "talent_search";
 
 /** [max, windowSeconds] per user per class. */
 export const BUSINESS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchange_ip", readonly [number, number]> = {
@@ -68,6 +73,8 @@ export const BUSINESS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchang
   talent_write: [120, 3600],
   cv: [120, 3600],
   partner_write: [120, 3600],
+  // A shop's day: products saved, orders moved. Generous for real work, a ceiling against scripts.
+  market_write: [240, 3600],
   upload: [30, 3600],
   // Talents search and profile views: generous for real recruiting, a ceiling against harvesting.
   talent_search: [300, 3600],
@@ -123,6 +130,16 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_admin_partner_queue: "admin",
   business_admin_review_partner: "admin",
   business_admin_review_offer: "admin",
+  // HIMMIH BUY: the organization's shop (products, stock, orders).
+  business_market_summary: "read",
+  business_market_list_listings: "read",
+  business_market_get_listing: "read",
+  business_market_save_listing: "market_write",
+  business_market_set_listing_status: "market_write",
+  business_market_list_orders: "read",
+  business_market_get_order: "read",
+  business_market_set_order_status: "market_write",
+  business_market_add_order_note: "market_write",
   business_admin_queue: "admin",
   business_admin_verification_detail: "admin",
   business_admin_review_verification: "admin",
@@ -439,6 +456,27 @@ async function handleTalentCv(request: Request, url: URL, env: BusinessEnv, deps
   });
 }
 
+// ── Uploads ──────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The "file" field of a multipart body read through the bounded reader: the bytes are counted
+ * as they arrive, so a body larger than `maxBytes` is refused whatever Content-Length claimed.
+ */
+async function readUploadedFile(request: Request, deps: BusinessDeps, maxBytes: number): Promise<unknown> {
+  let body: Uint8Array;
+  try {
+    body = await deps.readBoundedBody(request, maxBytes);
+  } catch (error) {
+    throw new BusinessHttpError(error instanceof RangeError ? 413 : 400, error instanceof RangeError ? "Request too large." : "Invalid request.");
+  }
+  try {
+    const form = await new Response(body, { headers: { "Content-Type": request.headers.get("Content-Type") || "" } }).formData();
+    return form.get("file");
+  } catch {
+    throw new BusinessHttpError(400, "Invalid request.");
+  }
+}
+
 // ── HIMMIH Partners: offer images ────────────────────────────────────────────────────────
 
 const PARTNER_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
@@ -475,12 +513,7 @@ async function handlePartnerImage(request: Request, url: URL, env: BusinessEnv, 
     throw new BusinessHttpError(mapped.status, mapped.error);
   }
 
-  let file: unknown;
-  try {
-    file = (await request.formData()).get("file");
-  } catch {
-    throw new BusinessHttpError(400, "Invalid request.");
-  }
+  const file = await readUploadedFile(request, deps, PARTNER_IMAGE_MAX_BYTES + 64 * 1024);
   if (!(file instanceof File) || file.size === 0 || file.size > PARTNER_IMAGE_MAX_BYTES) {
     throw new BusinessHttpError(413, "Choose a JPEG, PNG or WebP image of 5 MB or less.");
   }
@@ -491,6 +524,69 @@ async function handlePartnerImage(request: Request, url: URL, env: BusinessEnv, 
   const key = `partner-offers/${org.toLowerCase()}/${crypto.randomUUID()}.${kind.ext}`;
   await env.MEDIA.put(key, file.stream(), { httpMetadata: { contentType: file.type } });
   logEvent("business_partner_image_uploaded", { user: session.uid, org });
+  return jsonResponse(deps, { data: { url: `/media/${key}` } }, 200, setCookie ? { "Set-Cookie": setCookie } : {});
+}
+
+// ── HIMMIH BUY: product photos ───────────────────────────────────────────────────────────
+
+const MARKET_IMAGE_MESSAGE = "Choose a JPEG, PNG or WebP image of 15 MB or less.";
+/** Stored bytes a member may add to a shop per day (the per-upload ceiling is the profile's 2 MB). */
+const MARKET_UPLOAD_DAILY_BYTES = 200 * 1024 * 1024;
+
+/**
+ * POST /api/biz/market/image?org=… (multipart, field "file") — a photo for a product of the
+ * organization. Same-origin + session + CSRF like every write; the database decides whether the
+ * caller may manage that organization's products (business_market_can_upload). What is stored is
+ * decided by what the file MEASURES (worker/imageProfile.ts, as the social upload route does): a
+ * readable image inside the standard profile is kept as sent, one outside it is re-encoded here
+ * through the IMAGES binding, and anything else — unreadable, a decompression bomb, a file that
+ * cannot be re-encoded — is refused; the oversized original is never a fallback. The object lands
+ * under market-listings/<org>/<uuid>.<ext>, the only path business_market_save_listing accepts
+ * for that organization.
+ */
+async function handleMarketImage(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
+  await rateLimit(deps, session.uid, "upload");
+  const org = url.searchParams.get("org") || "";
+  if (!UUID_RE.test(org)) throw new BusinessHttpError(400, "Invalid request.");
+  const declared = Number(request.headers.get("Content-Length") || "0");
+  if (!declared || declared > IMAGE_HARD_LIMITS.MAX_INPUT_BYTES + 64 * 1024) throw new BusinessHttpError(413, "Request too large.");
+  const type = (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+  if (type !== "multipart/form-data") throw new BusinessHttpError(415, "Invalid request.");
+  if (!env.MEDIA) throw new BusinessHttpError(503, "HIMMIH Business is not configured yet.");
+
+  const allowed = await userRpc(env, session.at, "business_market_can_upload", { p_org_id: org });
+  if (!allowed.ok) {
+    const mapped = mapBusinessRpcError(allowed.status, allowed.data);
+    throw new BusinessHttpError(mapped.status, mapped.error);
+  }
+
+  const file = await readUploadedFile(request, deps, IMAGE_HARD_LIMITS.MAX_INPUT_BYTES + 64 * 1024);
+  if (!(file instanceof File) || file.size === 0 || file.size > IMAGE_HARD_LIMITS.MAX_INPUT_BYTES) {
+    throw new BusinessHttpError(413, MARKET_IMAGE_MESSAGE);
+  }
+  if (!(await deps.allowRateLimit(session.uid, "business-upload-bytes", 86400, MARKET_UPLOAD_DAILY_BYTES, file.size))) {
+    throw new BusinessHttpError(429, "Too many requests. Please wait a moment and try again.");
+  }
+  const profile = IMAGE_PROFILES.standard;
+  let bytes = new Uint8Array(await file.arrayBuffer());
+  let measured = measureImage(bytes);
+  // A product photo is a still picture: an animation is refused before any decoder sees it.
+  if (measured?.format === "gif") throw new BusinessHttpError(415, MARKET_IMAGE_MESSAGE);
+  const verdict = judgeImage(measured, bytes.byteLength, profile);
+  if (verdict.action === "reject") throw new BusinessHttpError(415, MARKET_IMAGE_MESSAGE);
+  if (verdict.action === "normalize") {
+    const normalized = await normalizeImage(env.IMAGES, bytes, profile);
+    if (!normalized) throw new BusinessHttpError(415, "This image could not be optimized. Send a smaller JPEG or PNG.");
+    bytes = normalized;
+    measured = measureImage(bytes);
+  }
+  const stored = measured ? storedImageType(measured.format) : null;
+  if (!stored) throw new BusinessHttpError(415, MARKET_IMAGE_MESSAGE);
+
+  const key = `market-listings/${org.toLowerCase()}/${crypto.randomUUID()}.${stored.extension}`;
+  await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: stored.contentType } });
+  logEvent("business_market_image_uploaded", { user: session.uid, org, format: measured?.format, normalized: verdict.action === "normalize" });
   return jsonResponse(deps, { data: { url: `/media/${key}` } }, 200, setCookie ? { "Set-Cookie": setCookie } : {});
 }
 
@@ -531,6 +627,7 @@ export async function handleBusinessRequest(request: Request, url: URL, env: Bus
     if (pathname === "/api/biz/session/logout" && request.method === "POST") return await handleLogout(request, url, env, deps);
     if (pathname === "/api/biz/talent/cv" && request.method === "GET") return await handleTalentCv(request, url, env, deps);
     if (pathname === "/api/biz/partners/image" && request.method === "POST") return await handlePartnerImage(request, url, env, deps);
+    if (pathname === "/api/biz/market/image" && request.method === "POST") return await handleMarketImage(request, url, env, deps);
     if (pathname.startsWith("/api/biz/rpc/") && request.method === "POST") {
       return await handleRpc(pathname.slice("/api/biz/rpc/".length), request, url, env, deps);
     }

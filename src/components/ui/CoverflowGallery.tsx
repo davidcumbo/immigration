@@ -1,384 +1,737 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  animate,
+  motion,
+  useMotionValue,
+  useMotionValueEvent,
+  useReducedMotion,
+  useSpring,
+  useTransform,
+  type MotionValue,
+} from 'motion/react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import './coverflowGallery.css';
 
 export interface CoverflowSlide {
   /** Stable id — handed back to the caller by `onSelect`. */
   id: string;
   src: string;
   alt?: string;
-  title?: string;
+  /** The name over the card's photo — the only words a card carries. */
+  title: string;
+}
+
+export interface CoverflowLabels {
+  previous: string;
+  next: string;
+  /** "Story 3 of 7" — for assistive tech only; the cards show no counter. */
+  counter: (current: number, total: number) => string;
 }
 
 export interface CoverflowGalleryProps {
   slides: CoverflowSlide[];
-  /** Height of the centre card, in px. Ignored while `fitHeight` is on. */
-  cardHeight?: number;
-  /** Width of the centre card. Defaults to `height * aspectRatio`. */
-  cardWidth?: number;
-  /** w/h of a card. 0.72 is the 283x393 proportion of the reference preset. */
-  aspectRatio?: number;
-  /** Size the cards off the container's own height instead of `cardHeight`. */
-  fitHeight?: boolean;
-  /** Breathing room kept above + below the card while `fitHeight` is on. */
-  fitInset?: number;
-  /** Degrees each step away from centre turns around the Y axis. */
-  tilt?: number;
-  /** Degrees each step away from centre rolls around the Z axis. */
-  sideTilt?: number;
-  /** Horizontal offset per step, as a fraction of the card's width. */
-  spread?: number;
-  /** How visible the off-centre cards stay, 0-100. */
-  opacity?: number;
-  /** Seconds a card takes to move. */
-  duration?: number;
-  autoplay?: boolean;
-  autoplayDirection?: 'leftToRight' | 'rightToLeft';
-  /** Seconds each card holds before autoplay advances. */
-  autoplayDelay?: number;
-  /** Renders `slide.title` at the bottom-left of the card, over a scrim. */
-  showTitle?: boolean;
+  labels: CoverflowLabels;
   /** Slide to centre. Optional: without it the gallery is fully uncontrolled. */
   activeIndex?: number;
-  /** Fires whenever the centred slide changes, by click, swipe, key or autoplay. */
+  /** Fires whenever the centred slide changes, by tap, drag, key or wheel. */
   onIndexChange?: (index: number) => void;
   /**
-   * Fires when the centre card is clicked. Without it, that click advances instead.
-   *
-   * `originRect` is where that card sits on screen at the moment of the click,
-   * so a caller opening a viewer can grow it out of the card the reader tapped
-   * rather than fading it in from nowhere.
+   * Fires when the centre card is tapped (or Enter/Space on the strip). `originRect` is where
+   * the card sits on screen at that moment, so a viewer can grow out of it rather than fade in
+   * from nowhere.
    */
   onSelect?: (slide: CoverflowSlide, index: number, originRect: DOMRect | null) => void;
-  /** Extra content drawn inside each card, above the image and below the scrim. */
-  renderOverlay?: (slide: CoverflowSlide, isActive: boolean, distanceFromCenter: number) => React.ReactNode;
+  /** The author's avatar, drawn over the card's photo. */
+  renderAvatar?: (slide: CoverflowSlide) => React.ReactNode;
+  /**
+   * The centre card swiped UP (the owner, 2026-10-09: "deslizar um card para cima para vir o
+   * seguinte"). The caller decides which slide comes next; the card lifts with the finger.
+   */
+  onSwipeUp?: (slide: CoverflowSlide, index: number) => void;
   className?: string;
-  cardClassName?: string;
   ariaLabel?: string;
 }
 
-// Fixed internals — these are the depth/feel of the effect itself, not per-caller
-// knobs. In a preserve-3d context paint order follows 3D position rather than
-// z-index, so the centre card is pushed nearest the viewer and its neighbours
-// fall back behind it on their own.
-const PERSPECTIVE = 1600;
-const SCALE_STEP = 0.16;
-// How many cards render on each side of centre — 2*MAX_VISIBLE+1 shown at once
-// (always odd, symmetric around the centre card). A short list already caps
-// this on its own: `ax` (steps from centre) can't exceed floor(n/2) once the
-// circular wraparound picks the shortest path both ways, so raising this only
-// changes anything once there are enough slides to reach it — e.g. a 30-story
-// strip now shows 9 at a time in the stack instead of 5, with the rest still
-// reachable by swiping/clicking through.
-const MAX_VISIBLE = 4;
-const DEPTH = 240;
-const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
-/** Horizontal travel, in px, before a drag counts as a swipe instead of a tap. */
-const SWIPE_THRESHOLD = 40;
+// ── Geometry, measured from the reference video (see coverflowGallery.css) ──────────────────
+/** Centre-to-centre distance of the k-th card from the middle, in card widths (projected). */
+const SPREAD = [0, 0.766, 1.315, 1.76, 2.1];
+/** Outer-edge heights in the video: 219 and 174 px against the centre card's 256. */
+const SCALE = [1, 0.83, 0.66, 0.56, 0.5];
+/**
+ * How visible each card is, the centre's 1 down to 0 past the third card. Two cards show on
+ * each side and, where the strip is wide enough, a sliver of a third. It also dims them: the
+ * band behind is black, so a card at 0.75 reads as a card 25 % darker — and, as in the video's
+ * glass cards, the one behind shows faintly through it. One compositor property per card, no
+ * veil element to repaint.
+ */
+const OPACITY = [1, 0.75, 0.46, 0.2, 0];
+/** Past this distance a card is fully hidden and its styles stop changing. */
+const FAR = OPACITY.length - 1;
+/** Degrees a side card turns about Y, inner edge receding (the video's outer edge is ~8 % taller). */
+const TILT = 26;
+const PERSPECTIVE = 900;
+/** Cards further than this from the centre are not drawn (nor are their photos loaded). */
+const MAX_NEAR = 3;
+/** The pointer-follow tilt of the active card, in degrees at the card's edge. */
+const HOVER_TILT = 7;
+/** Movement, in px, before a press stops being a tap. */
+const TAP_SLOP = 6;
+/** How far up the centre card must be swiped to bring on the next story. */
+const SWIPE_UP_PX = 44;
+/** The reference's move: a critically damped spring, ~0.3 s to 90 %, no visible overshoot. */
+const SPRING = { type: 'spring' as const, stiffness: 260, damping: 32, mass: 1, restDelta: 0.001, restSpeed: 0.01 };
+/** How far (in seconds of travel) a release projects the gesture's velocity. */
+const FLING_PROJECTION_S = 0.1;
+/** The most cards one fling may travel. */
+const MAX_FLING = 2;
+/** How much of a step a card takes to dissolve at the far end of a loop and reappear at the other. */
+const CROSS = 0.5;
+/** The phone size of a card, should the stylesheet's own (`--cf-w` / `--cf-h`) be unreadable. */
+const FALLBACK_SIZE = { w: 82, h: 115 };
 
-function usePrefersReducedMotion() {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setReduced(mq.matches);
-    const onChange = () => setReduced(mq.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-  return reduced;
+function at(table: number[], a: number): number {
+  if (a <= 0) return table[0];
+  const i = Math.floor(a);
+  if (i >= table.length - 1) return table[table.length - 1];
+  return table[i] + (table[i + 1] - table[i]) * (a - i);
+}
+
+function mod(v: number, n: number): number {
+  return ((v % n) + n) % n;
 }
 
 /**
- * A 3D coverflow: the centre card stands upright in the spotlight while its
- * neighbours tilt back in perspective. Click a side card (or swipe, or use the
- * arrow keys) to bring it to centre; clicking the centre card calls `onSelect`.
+ * Signed distance of slide `i` from the continuous position `p`, the shortest way round, in
+ * (−n/2, n/2]: on an even loop the card exactly opposite the centre sits on the RIGHT.
+ */
+function relOf(i: number, p: number, n: number, loop: boolean): number {
+  const rel = i - p;
+  if (!loop || n < 2) return rel;
+  const r = mod(rel, n);
+  return r > n / 2 ? r - n : r;
+}
+
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
+/**
+ * How much of a card is drawn where `relOf` puts it, on a loop. A card crossing from one end of
+ * the strip to the other must never be seen flying across it:
+ * - odd length: no card rests at the crossing point (n/2 is a half step), so a card fades out
+ *   in the half step before it and back in after it;
+ * - even length: one card RESTS opposite the centre, on the right (4 stories: 1 left, 2 right).
+ *   Leaving that spot it dissolves there while its copy appears at the left end (`ghostWeight`),
+ *   over the half step after the crossing point.
+ */
+function primaryWeight(r: number, n: number, loop: boolean): number {
+  if (!loop) return 1;
+  const half = n / 2;
+  if (n % 2 === 1) return clamp01((half - Math.abs(r)) / CROSS);
+  return r > -half && r < -half + CROSS ? (r + half) / CROSS : 1;
+}
+/** The copy's share, at the far RIGHT end, while a card on an even loop dissolves across. */
+function ghostWeight(r: number, n: number): number {
+  const half = n / 2;
+  return r > -half && r < -half + CROSS ? 1 - (r + half) / CROSS : 0;
+}
+
+function transformFor(relRaw: number, w: number, hx: number, hy: number, lift = 0): string {
+  // Beyond FAR the card is hidden: the same string every frame, so nothing is written to it.
+  const rel = Math.max(-FAR, Math.min(FAR, relRaw));
+  const a = Math.abs(rel);
+  const s = rel < 0 ? -1 : 1;
+  const x = s * w * at(SPREAD, a);
+  const scale = at(SCALE, a);
+  const tilt = -s * (a < 1 ? TILT * a : TILT);
+  const hover = a < 1 ? 1 - a : 0;
+  const ry = hx * HOVER_TILT * hover;
+  const rx = -hy * HOVER_TILT * hover;
+  const y = a < 1 ? lift * (1 - a) : 0;
+  return `translate(-50%, -50%) translateX(${x.toFixed(2)}px) translateY(${y.toFixed(1)}px) perspective(${PERSPECTIVE}px) rotateX(${rx.toFixed(2)}deg) rotateY(${(tilt + ry).toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+}
+
+/**
+ * The card's size is the stylesheet's: `--cf-w` / `--cf-h` on `.cf`, one pair per breakpoint
+ * (coverflowGallery.css). The loading skeleton draws with the very same two values, so the
+ * loaded strip lands exactly on it.
+ */
+function readCardSize(el: HTMLElement): { w: number; h: number } | null {
+  const style = getComputedStyle(el);
+  const w = parseFloat(style.getPropertyValue('--cf-w'));
+  const h = parseFloat(style.getPropertyValue('--cf-h'));
+  return w > 0 && h > 0 ? { w, h } : null;
+}
+
+let hoverQuery: MediaQueryList | null = null;
+/** A mouse or trackpad, not a finger. Read from one MediaQueryList, never re-created per event. */
+function supportsHover(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  hoverQuery ??= window.matchMedia('(hover: hover) and (pointer: fine)');
+  return hoverQuery.matches;
+}
+
+/** A photo appears once it has decoded, instead of popping in half-drawn. */
+function markLoaded(e: React.SyntheticEvent<HTMLImageElement>) {
+  e.currentTarget.dataset.loaded = 'true';
+}
+
+/**
+ * The side arrows also show while the KEYBOARD is in the strip — not because a mouse click left
+ * focus there. The root carries `data-keyboard` for that (see the stylesheet: a `:has()` rule
+ * would re-style every card whenever one mounts a photo mid-swipe).
+ */
+function markKeyboardFocus(e: React.FocusEvent<HTMLDivElement>) {
+  let keyboard = false;
+  try { keyboard = (e.target as Element).matches(':focus-visible'); } catch { /* no :focus-visible */ }
+  e.currentTarget.toggleAttribute('data-keyboard', keyboard);
+}
+function clearKeyboardFocus(e: React.FocusEvent<HTMLDivElement>) {
+  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) e.currentTarget.removeAttribute('data-keyboard');
+}
+
+interface CardProps {
+  index: number;
+  slide: CoverflowSlide;
+  n: number;
+  loop: boolean;
+  width: number;
+  progress: MotionValue<number>;
+  hoverX: MotionValue<number>;
+  hoverY: MotionValue<number>;
+  /** How far the centre card is being swiped up, px (negative). */
+  lift: MotionValue<number>;
+  isActive: boolean;
+  near: boolean;
+  /** An even loop short enough for its opposite card to be on screen: draw the crossing copy. */
+  ghost: boolean;
+  /**
+   * The centre card and its two neighbours carry their name; further out a name would sit half
+   * under the next card, so it fades away (at a midpoint crossing, never per frame).
+   */
+  showName: boolean;
+  /** "Story 3 of 7" on the active card, for assistive tech; undefined on the others. */
+  counterLabel?: string;
+  renderAvatar?: (slide: CoverflowSlide) => React.ReactNode;
+  onTap: (index: number) => void;
+  cardRef: (el: HTMLDivElement | null) => void;
+}
+
+/**
+ * One card: the story's photo, the author's avatar and name over it — nothing else (the owner,
+ * 2026-10-08). Its place, size, turn, opacity and stacking order are functions of the strip's
+ * continuous position, written by motion values straight to the element's style — React renders
+ * a card only when it becomes or stops being the active one, or its photo is mounted, never
+ * while it moves. Each value is written only when it changes: the stacking order at a midpoint,
+ * visibility and hit-testing at their thresholds, nothing at all for a card past FAR.
+ */
+const Card = React.memo(function Card({
+  index, slide, n, loop, ghost, width, progress, hoverX, hoverY, lift, isActive, near, showName,
+  counterLabel, renderAvatar, onTap, cardRef,
+}: CardProps) {
+  const inputs = [progress, hoverX, hoverY, lift] as MotionValue<number>[];
+  const transform = useTransform(inputs, ([p, hx, hy, l]: number[]) => transformFor(relOf(index, p, n, loop), width, hx, hy, l));
+  const opacity = useTransform(progress, (p) => {
+    const r = relOf(index, p, n, loop);
+    return at(OPACITY, Math.abs(r)) * primaryWeight(r, n, loop);
+  });
+  const zIndex = useTransform(progress, (p) => 50 - 10 * Math.min(FAR, Math.abs(Math.round(relOf(index, p, n, loop)))));
+  const visibility = useTransform(opacity, (o) => (o > 0.02 ? 'visible' : 'hidden'));
+  const pointerEvents = useTransform(progress, (p) => (Math.abs(relOf(index, p, n, loop)) < 2.5 ? 'auto' : 'none'));
+
+  // The crossing copy, at the far right end (relOf + n) — only ever seen mid-move.
+  const ghostTransform = useTransform(inputs, ([p, hx, hy]: number[]) => {
+    const r = relOf(index, p, n, loop);
+    return ghost && ghostWeight(r, n) > 0 ? transformFor(r + n, width, hx, hy) : 'none';
+  });
+  const ghostOpacity = useTransform(progress, (p) => {
+    if (!ghost) return 0;
+    const r = relOf(index, p, n, loop);
+    return at(OPACITY, Math.abs(r + n)) * ghostWeight(r, n);
+  });
+  const ghostZ = useTransform(progress, (p) => 50 - 10 * Math.min(FAR, Math.abs(Math.round(relOf(index, p, n, loop) + n))));
+  const ghostVisibility = useTransform(ghostOpacity, (o) => (o > 0.02 ? 'visible' : 'hidden'));
+
+  const face = (
+    <>
+      {near && slide.src && (
+        <img
+          className="cf-photo"
+          src={slide.src}
+          alt={slide.alt ?? slide.title}
+          draggable={false}
+          referrerPolicy="no-referrer"
+          decoding="async"
+          fetchPriority={isActive ? 'high' : 'auto'}
+          onLoad={markLoaded}
+        />
+      )}
+      <div className="cf-scrim" aria-hidden="true" />
+      {near && renderAvatar && <span className="cf-avatar" aria-hidden="true">{renderAvatar(slide)}</span>}
+      <p className={cn('cf-name', !showName && 'cf-name--far')}>{slide.title}</p>
+    </>
+  );
+
+  return (
+    <>
+      <motion.div
+        ref={cardRef}
+        className={cn('cf-card', isActive && 'cf-card--active')}
+        style={{ transform, opacity, visibility, pointerEvents, zIndex }}
+        aria-hidden={!near}
+        aria-current={isActive ? 'true' : undefined}
+        onClick={() => onTap(index)}
+      >
+        {face}
+        {counterLabel && <span className="sr-only">{counterLabel}</span>}
+      </motion.div>
+      {ghost && (
+        <motion.div
+          className="cf-card"
+          style={{ transform: ghostTransform, opacity: ghostOpacity, visibility: ghostVisibility, zIndex: ghostZ, pointerEvents: 'none' }}
+          aria-hidden="true"
+        >
+          {face}
+        </motion.div>
+      )}
+    </>
+  );
+});
+
+/**
+ * The coverflow of the Home stories strip, after the owner's reference video: the centre card
+ * upright, the neighbours smaller, dimmer and turned away in perspective. The list loops, so the
+ * stories sit on both sides of the centre however few there are. Each card is the
+ * story's photo with the author's avatar and name over it. See coverflowGallery.css for the
+ * measured numbers.
  *
- * Deliberately presentation-only — it knows nothing about what it is showing,
- * so callers supply the slides and whatever overlay belongs on top of them.
- * Adapted from Originkit's Coverflow Gallery, with the Framer-specific plumbing
- * dropped and the fixed pixel geometry made proportional to the card size, so
- * the same component works at feed-strip scale and at full-page scale.
+ * Deliberately presentation-only — it knows nothing about what it is showing; the caller maps
+ * its records onto `CoverflowSlide`s and receives taps back.
+ *
+ * Motion: one continuous position (`progress`, in slides) drives every card through motion
+ * values, so a drag follows the finger one-to-one at the display's refresh rate without a
+ * React render, and a release hands the gesture's velocity to the same spring a tap uses —
+ * nothing "sticks" or snaps back before moving on. A press on the stage while a move is in
+ * flight takes over from wherever the cards are.
  */
 export function CoverflowGallery({
   slides,
-  cardHeight = 393,
-  cardWidth,
-  aspectRatio = 0.72,
-  fitHeight = false,
-  fitInset = 24,
-  tilt = 12,
-  sideTilt = 8,
-  spread = 0.85,
-  opacity = 60,
-  duration = 0.6,
-  autoplay = false,
-  autoplayDirection = 'rightToLeft',
-  autoplayDelay = 4,
-  showTitle = false,
+  labels,
   activeIndex: controlledIndex,
   onIndexChange,
   onSelect,
-  renderOverlay,
+  renderAvatar,
+  onSwipeUp,
   className,
-  cardClassName,
   ariaLabel,
 }: CoverflowGalleryProps) {
-  const rootRef = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(controlledIndex ?? 0);
-  const [measured, setMeasured] = useState<number | null>(null);
-  const [layoutReady, setLayoutReady] = useState(!fitHeight);
-  const reduceMotion = usePrefersReducedMotion();
-
   const n = slides.length;
+  // Any list of two or more loops, so the stories sit on both sides of the centre however few
+  // there are (the owner, 2026-10-09: 3 stories → one left, one right).
+  const loop = n >= 2;
+  // An even loop puts one card exactly opposite the centre; while that spot is on screen the
+  // card needs its crossing copy (see primaryWeight).
+  const ghost = loop && n % 2 === 0 && n / 2 <= FAR - 0.5;
+  const reduceMotion = !!useReducedMotion();
 
-  useEffect(() => {
-    if (controlledIndex !== undefined) setActive(controlledIndex);
-  }, [controlledIndex]);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
 
-  // Keep the centred slide valid when the list itself changes underneath us.
-  useEffect(() => {
-    setActive((a) => (n === 0 ? 0 : Math.max(0, Math.min(n - 1, a))));
-  }, [n]);
+  // The latest callbacks and slides, read by stable handlers (so the cards' props do not
+  // change identity on every parent render).
+  const slidesRef = useRef(slides);
+  slidesRef.current = slides;
+  const onSelectRef = useRef(onSelect);
+  onSelectRef.current = onSelect;
+  const onIndexChangeRef = useRef(onIndexChange);
+  onIndexChangeRef.current = onIndexChange;
+  const onSwipeUpRef = useRef(onSwipeUp);
+  onSwipeUpRef.current = onSwipeUp;
+  /** The centre card's lift while it is swiped up. */
+  const lift = useMotionValue(0);
 
-  // `fitHeight` sizes the cards off however much room the container was given,
-  // which is what lets one fixed-height strip stay correct across breakpoints
-  // without the caller restating the card size at each one.
+  // The strip's continuous position, in slides. Integers are rest positions.
+  const progress = useMotionValue(controlledIndex ?? 0);
+  const [active, setActive] = useState(controlledIndex ?? 0);
+  const activeRef = useRef(active);
+  /** The last index this component reported, so its echo through the parent is not a command. */
+  const reportedRef = useRef<number | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  // The pointer-follow tilt of the active card (desktop, hover-capable pointers only).
+  const hoverXRaw = useMotionValue(0);
+  const hoverYRaw = useMotionValue(0);
+  const hoverX = useSpring(hoverXRaw, { stiffness: 160, damping: 22 });
+  const hoverY = useSpring(hoverYRaw, { stiffness: 160, damping: 22 });
+
+  // The card size is read from the stylesheet (one pair per breakpoint), again whenever the
+  // strip's width changes — crossing the breakpoint changes the pair.
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   useLayoutEffect(() => {
-    if (!fitHeight) return;
     const el = rootRef.current;
     if (!el) return;
-    const update = () => setMeasured(el.clientHeight);
-    update();
+    const measure = () => {
+      if (el.clientWidth === 0) return;
+      const next = readCardSize(el) ?? FALLBACK_SIZE;
+      setSize((prev) => (prev && prev.w === next.w && prev.h === next.h ? prev : next));
+    };
+    measure();
     if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(update);
+    const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [fitHeight]);
+  }, [n > 0]);
+  const w = size?.w ?? FALLBACK_SIZE.w;
+  const h = size?.h ?? FALLBACK_SIZE.h;
 
-  // A container that has not been laid out yet reports a height of 0 — during
-  // the first frames of a load, while a stylesheet is still arriving, or under
-  // a display:none ancestor. That is not a measurement, and treating it as one
-  // fell through to `cardHeight`: the 393px default, several times the strip's
-  // own height, painted over the page until the observer corrected it a frame
-  // or two later — the "carousel opens huge, then snaps small" flash. Wait for
-  // a real height instead. Without a ResizeObserver there is no second chance
-  // to measure, so there `cardHeight` stays the best guess available.
-  const awaitingMeasure = fitHeight && !measured && typeof ResizeObserver !== 'undefined';
-  const sizedHeight = fitHeight && measured ? Math.max(120, measured - fitInset * 2) : cardHeight;
-  // Collapsed, not merely hidden: a hidden stack at full size still contributes
-  // its absolutely positioned spread (±MAX_VISIBLE cards) to the document's
-  // scrollable width, which is a horizontal scrollbar flashing in and out.
-  const height = awaitingMeasure ? 0 : sizedHeight;
-  const width = awaitingMeasure ? 0 : (cardWidth ?? Math.round(sizedHeight * aspectRatio));
+  // The rounded position is the "active" slide: it changes only when the strip crosses a
+  // midpoint — never on every frame.
+  useMotionValueEvent(progress, 'change', (p) => {
+    const rounded = Math.round(p);
+    const next = n === 0 ? 0 : loop ? mod(rounded, n) : Math.max(0, Math.min(n - 1, rounded));
+    if (next !== activeRef.current) {
+      activeRef.current = next;
+      reportedRef.current = next;
+      setActive(next);
+      onIndexChangeRef.current?.(next);
+    }
+  });
 
-  // The measured layout is painted once without motion, and only then does
-  // motion come on for the moves a reader actually makes. This is the same gate
-  // that used to hang off `measured === null`, which let a 0 through as if it
-  // were a real height — so transitions switched on over placeholder geometry
-  // and the stack visibly flew into place as the feed opened. Keyed to
-  // `awaitingMeasure` it flips only after a height the cards were truly sized
-  // from, one frame later.
-  useEffect(() => {
-    if (layoutReady || awaitingMeasure) return;
-    const frame = window.requestAnimationFrame(() => setLayoutReady(true));
-    return () => window.cancelAnimationFrame(frame);
-  }, [awaitingMeasure, layoutReady]);
+  const animationRef = useRef<{ stop: () => void } | null>(null);
+  /** Where the strip is heading, so a second press on "next" mid-move goes one further. */
+  const targetRef = useRef<number | null>(null);
+  const stopAnimation = useCallback(() => {
+    animationRef.current?.stop();
+    animationRef.current = null;
+    targetRef.current = null;
+  }, []);
 
-  // Input lock while a card is mid-move: without it, rapid clicks and held keys
-  // stack up and the strip reads as jittery rather than as one smooth move.
-  const moveMs = Math.max(50, (reduceMotion ? 0 : duration) * 1000);
-  const lockRef = useRef(false);
-  const lockTimer = useRef<number | null>(null);
-  useEffect(() => () => { if (lockTimer.current) window.clearTimeout(lockTimer.current); }, []);
-
-  const commit = useCallback((next: number) => {
-    lockRef.current = true;
-    if (lockTimer.current) window.clearTimeout(lockTimer.current);
-    lockTimer.current = window.setTimeout(() => { lockRef.current = false; }, moveMs);
-    setActive(next);
-    onIndexChange?.(next);
-  }, [moveMs, onIndexChange]);
+  /** Moves the strip to rest at `target` (a position in slides, not yet wrapped). */
+  const go = useCallback((target: number, velocity = 0) => {
+    stopAnimation();
+    if (n === 0) return;
+    const bounded = loop ? target : Math.max(0, Math.min(n - 1, target));
+    const settle = () => {
+      // Back into [0, n) once at rest; the cards cannot tell the difference, and the
+      // position stays small however long someone keeps swiping one way.
+      if (loop) progress.set(mod(progress.get(), n));
+    };
+    if (reduceMotion) {
+      progress.set(bounded);
+      settle();
+      return;
+    }
+    targetRef.current = bounded;
+    animationRef.current = animate(progress, bounded, {
+      ...SPRING,
+      velocity,
+      onComplete: () => { animationRef.current = null; targetRef.current = null; settle(); },
+    });
+  }, [loop, n, progress, reduceMotion, stopAnimation]);
 
   const step = useCallback((dir: number) => {
-    if (lockRef.current || n < 2) return;
-    commit((((active + dir) % n) + n) % n);
-  }, [active, commit, n]);
+    if (n < 2) return;
+    go((targetRef.current ?? Math.round(progress.get())) + dir);
+  }, [go, n, progress]);
 
-  // Where each card currently sits on screen, so `onSelect` can hand its caller
-  // an origin to grow a viewer out of.
-  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const rectOf = (i: number) => cardRefs.current[i]?.getBoundingClientRect() ?? null;
+  /** Brings slide `i` to the centre by the shortest way round. */
+  const goToIndex = useCallback((i: number) => {
+    const p = progress.get();
+    go(p + relOf(i, p, n, loop));
+  }, [go, loop, n, progress]);
 
-  const handleCardClick = useCallback((i: number) => {
-    if (lockRef.current) return;
-    if (i !== active) { commit(i); return; }
-    if (onSelect) { onSelect(slides[i], i, rectOf(i)); return; }
-    step(1);
-  }, [active, commit, onSelect, slides, step]);
+  const gesture = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    p: number;
+    intent: 'x' | 'y' | 'up' | null;
+    /** The press began on the centre card (the only one that can be swiped up). */
+    fromActive: boolean;
+    samples: { t: number; p: number }[];
+  } | null>(null);
 
-  // Autoplay. The reduced-motion check covers it too: a strip that keeps moving
-  // on its own is exactly what that preference is asking us not to do.
+  // Driven from outside (the viewer paging through stories, the newest story arriving):
+  // follow, by the shortest way. The parent also hands back every index this component
+  // reported itself; that echo arrives a frame or two late and is not a command — acting on
+  // it mid-drag would start a spring that fights the finger.
   useEffect(() => {
-    if (!autoplay || reduceMotion || n < 2) return;
-    const dir = autoplayDirection === 'leftToRight' ? -1 : 1;
-    const id = window.setInterval(() => step(dir), Math.max(0.3, autoplayDelay) * 1000);
-    return () => window.clearInterval(id);
-  }, [autoplay, autoplayDirection, autoplayDelay, reduceMotion, n, step]);
+    if (controlledIndex === undefined || n === 0) return;
+    const target = mod(controlledIndex, n);
+    if (target === reportedRef.current) return;
+    if (gesture.current?.intent === 'x') return;
+    if (target !== activeRef.current) goToIndex(target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [controlledIndex, n]);
 
-  const onKeyDown = useCallback((e: React.KeyboardEvent) => {
+  // Keep the position valid when the list itself changes underneath us.
+  useEffect(() => {
+    if (n === 0) return;
+    const p = progress.get();
+    const clamped = loop ? mod(p, n) : Math.max(0, Math.min(n - 1, Math.round(p)));
+    if (clamped !== p) progress.set(clamped);
+    const next = mod(Math.round(progress.get()), n);
+    if (next !== activeRef.current) { activeRef.current = next; setActive(next); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [n, loop]);
+
+  useEffect(() => () => stopAnimation(), [stopAnimation]);
+
+  const rectOf = (i: number) => cardRefs.current[i]?.getBoundingClientRect() ?? null;
+  const select = useCallback((i: number) => {
+    const slide = slidesRef.current[i];
+    if (!onSelectRef.current || !slide) return;
+    onSelectRef.current(slide, i, rectOf(i));
+  }, []);
+
+  // ── The drag ────────────────────────────────────────────────────────────────────────────
+  const swipedRef = useRef(false);
+  const stepPx = w * SPREAD[1];
+  /** The stage's box, read when the mouse enters it (not on every move: that forces layout). */
+  const stageRectRef = useRef<DOMRect | null>(null);
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    stopAnimation();
+    swipedRef.current = false;
+    gesture.current = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      p: progress.get(),
+      intent: null,
+      fromActive: !!(e.target as Element | null)?.closest?.('.cf-card--active'),
+      samples: [{ t: e.timeStamp, p: progress.get() }],
+    };
+  };
+
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const g = gesture.current;
+    if (!g || g.id !== e.pointerId) {
+      // Not pressing: the active card leans towards a hovering mouse.
+      if (e.pointerType === 'mouse' && !reduceMotion && supportsHover()) {
+        const r = stageRectRef.current;
+        if (r && r.width > 0) {
+          const cx = r.left + r.width / 2;
+          const cy = r.top + r.height / 2;
+          hoverXRaw.set(Math.max(-0.5, Math.min(0.5, (e.clientX - cx) / w)));
+          hoverYRaw.set(Math.max(-0.5, Math.min(0.5, (e.clientY - cy) / h)));
+        }
+      }
+      return;
+    }
+    const dx = e.clientX - g.x;
+    const dy = e.clientY - g.y;
+    if (g.intent === null) {
+      if (Math.abs(dx) > TAP_SLOP && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        g.intent = 'x';
+        // The drag starts from here: the slop is not added as a jump.
+        g.x = e.clientX;
+        g.y = e.clientY;
+        g.p = progress.get();
+        g.samples = [{ t: e.timeStamp, p: g.p }];
+        setDragging(true);
+        hoverXRaw.set(0);
+        hoverYRaw.set(0);
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* not every pointer can be captured */ }
+      } else if (Math.abs(dy) > TAP_SLOP) {
+        if (dy < 0 && g.fromActive && onSwipeUpRef.current && n > 1) {
+          // Up, on the centre card: it lifts with the finger (that card does not pan the page).
+          g.intent = 'up';
+          g.y = e.clientY;
+          try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* not every pointer can be captured */ }
+        } else {
+          // Vertical: the page scrolls; this press is over for us.
+          g.intent = 'y';
+          gesture.current = null;
+        }
+      }
+      return;
+    }
+    if (g.intent === 'up') {
+      lift.set(Math.min(0, dy));
+      return;
+    }
+    if (g.intent !== 'x') return;
+    let p = g.p - dx / stepPx;
+    if (!loop) {
+      // Rubber-band past either end rather than stopping dead.
+      if (p < 0) p = p * 0.35;
+      else if (p > n - 1) p = n - 1 + (p - (n - 1)) * 0.35;
+    }
+    progress.set(p);
+    g.samples.push({ t: e.timeStamp, p });
+    if (g.samples.length > 6) g.samples.shift();
+  };
+
+  const endGesture = (e: React.PointerEvent<HTMLDivElement>) => {
+    const g = gesture.current;
+    if (!g || g.id !== e.pointerId) return;
+    gesture.current = null;
+    if (g.intent === 'up') {
+      swipedRef.current = true;
+      try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* already released */ }
+      const done = lift.get() < -SWIPE_UP_PX;
+      if (reduceMotion) lift.set(0);
+      else animate(lift, 0, SPRING);
+      const i = activeRef.current;
+      const slide = slidesRef.current[i];
+      if (done && slide) onSwipeUpRef.current?.(slide, i);
+      return;
+    }
+    if (g.intent !== 'x') return;
+    setDragging(false);
+    swipedRef.current = true;
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* already released */ }
+    // Velocity over the last ~30–80 ms of the gesture, in slides per second.
+    const last = g.samples[g.samples.length - 1];
+    let velocity = 0;
+    for (let i = g.samples.length - 2; i >= 0; i--) {
+      const s = g.samples[i];
+      if (last.t - s.t >= 30 || i === 0) {
+        velocity = last.t > s.t ? ((last.p - s.p) / (last.t - s.t)) * 1000 : 0;
+        break;
+      }
+    }
+    const p = progress.get();
+    const start = Math.round(g.p);
+    let target = Math.round(p + velocity * FLING_PROJECTION_S);
+    target = Math.max(start - MAX_FLING, Math.min(start + MAX_FLING, target));
+    go(target, velocity);
+  };
+
+  const onStagePointerEnter = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse') stageRectRef.current = e.currentTarget.getBoundingClientRect();
+  };
+  const onStagePointerLeave = () => {
+    hoverXRaw.set(0);
+    hoverYRaw.set(0);
+  };
+
+  // Trackpads and horizontal mouse wheels nudge the strip; a pause snaps it to rest.
+  const wheelTimer = useRef<number | null>(null);
+  const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || n < 2) return;
+    stopAnimation();
+    let p = progress.get() + e.deltaX / stepPx;
+    if (!loop) p = Math.max(-0.3, Math.min(n - 1 + 0.3, p));
+    progress.set(p);
+    if (wheelTimer.current) window.clearTimeout(wheelTimer.current);
+    wheelTimer.current = window.setTimeout(() => go(Math.round(progress.get())), 120);
+  };
+  useEffect(() => () => { if (wheelTimer.current) window.clearTimeout(wheelTimer.current); }, []);
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
-    // Enter/Space is the keyboard equivalent of clicking the centre card —
-    // without it, arrow keys can reach a slide that can never be opened.
-    else if (onSelect && (e.key === 'Enter' || e.key === ' ')) {
+    // Enter/Space on the strip itself opens the active story; on a button inside it (the
+    // arrows) they press that button, as they should.
+    else if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
       e.preventDefault();
-      onSelect(slides[active], active, rectOf(active));
-    }
-  }, [step, onSelect, slides, active]);
-
-  // Touch swipe. The stage keeps `touch-action: pan-y` so a vertical drag still
-  // scrolls the page — only a gesture that is clearly horizontal moves a card,
-  // and that same gesture suppresses the click it would otherwise end in.
-  const dragRef = useRef<{ x: number; y: number } | null>(null);
-  const swipedRef = useRef(false);
-
-  const onPointerDown = (e: React.PointerEvent) => {
-    dragRef.current = { x: e.clientX, y: e.clientY };
-    swipedRef.current = false;
-  };
-
-  const onPointerUp = (e: React.PointerEvent) => {
-    const start = dragRef.current;
-    dragRef.current = null;
-    if (!start) return;
-    const dx = e.clientX - start.x;
-    const dy = e.clientY - start.y;
-    if (Math.abs(dx) > SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(dy)) {
-      swipedRef.current = true;
-      step(dx < 0 ? 1 : -1);
+      select(activeRef.current);
     }
   };
 
-  // Cards glide to their new position/scale/opacity on every move — a click, a
-  // swipe, a key, or a caller-driven activeIndex change — but never on the
-  // first painted layout, which `layoutReady` holds still, and never at all
-  // under a reduced-motion preference.
-  const transitionCss = reduceMotion || !layoutReady
-    ? 'none'
-    : `transform ${duration}s ${EASE}, opacity ${duration}s ${EASE}`;
-  // 100% = the off-centre cards stay fully visible, 0% = they disappear. The
-  // overlay that darkens them is the inverse of that.
-  const dim = 1 - Math.max(0, Math.min(100, opacity)) / 100;
+  const onTap = useCallback((i: number) => {
+    if (swipedRef.current) { swipedRef.current = false; return; }
+    if (i === activeRef.current) select(i);
+    else goToIndex(i);
+  }, [goToIndex, select]);
+
+  // Photos (and avatars) are mounted for the cards near the centre only: the rest are not
+  // drawn, so their bytes are never fetched until a swipe brings them close.
+  const near = useMemo(() => {
+    const set = new Set<number>();
+    for (let i = 0; i < n; i++) if (Math.abs(relOf(i, active, n, loop)) <= MAX_NEAR) set.add(i);
+    return set;
+  }, [active, n, loop]);
+
+  const cardRefSetters = useMemo(
+    () => slides.map((_, i) => (el: HTMLDivElement | null) => { cardRefs.current[i] = el; }),
+    [slides],
+  );
 
   if (n === 0) return null;
 
   return (
     <div
       ref={rootRef}
-      className={cn('relative flex items-center justify-center overflow-visible outline-none', className)}
-      style={{
-        perspective: `${PERSPECTIVE}px`,
-        touchAction: 'pan-y',
-        // `visibility` rather than an unmount: the element still takes part in
-        // layout while hidden, so it keeps reporting a height and the observer
-        // above still fires — unmounting it would leave nothing to measure.
-        visibility: awaitingMeasure ? 'hidden' : 'visible',
-      }}
+      className={cn('cf', onSwipeUp && 'cf--swipe-up', className)}
+      // Measured once before anything moves; until then the cards are not shown at a guess.
+      style={{ visibility: size === null ? 'hidden' : 'visible' }}
       tabIndex={0}
       role="group"
       aria-roledescription="carousel"
       aria-label={ariaLabel}
       onKeyDown={onKeyDown}
-      onPointerDown={onPointerDown}
-      onPointerUp={onPointerUp}
-      onPointerCancel={() => { dragRef.current = null; }}
+      onFocus={markKeyboardFocus}
+      onBlur={clearKeyboardFocus}
     >
-      <div className="relative" style={{ width, height, transformStyle: 'preserve-3d' }}>
+      <div
+        ref={stageRef}
+        className="cf-stage"
+        data-dragging={dragging || undefined}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endGesture}
+        onPointerCancel={endGesture}
+        onPointerEnter={onStagePointerEnter}
+        onPointerLeave={onStagePointerLeave}
+        onWheel={onWheel}
+      >
         {slides.map((slide, i) => {
-          // Shortest way round the loop, so the first and last cards are
-          // neighbours rather than a full list apart.
-          let rel = i - active;
-          if (rel > n / 2) rel -= n;
-          if (rel < -n / 2) rel += n;
-
-          const ax = Math.abs(rel);
-          const visible = ax <= MAX_VISIBLE;
-          const isActive = rel === 0;
-          const scale = Math.max(0.4, 1 - ax * SCALE_STEP);
-          // The immediate neighbours darken by the configured `dim`, same as
-          // before; cards further out (only reachable now that MAX_VISIBLE > 2)
-          // ramp on past that, down to almost fully shadowed at the outermost
-          // step — a soft falloff toward the edges instead of one flat dim
-          // level for every off-centre card regardless of distance.
-          const cardDim = isActive
-            ? 0
-            : Math.min(0.92, dim + (ax - 1) * ((0.92 - dim) / Math.max(1, MAX_VISIBLE - 1)));
-
+          const isActive = i === active;
           return (
-            <div
+            <Card
               key={slide.id}
-              ref={(el) => { cardRefs.current[i] = el; }}
-              onClick={() => {
-                if (swipedRef.current) { swipedRef.current = false; return; }
-                handleCardClick(i);
-              }}
-              aria-hidden={!visible}
-              aria-label={slide.title}
-              className={cn(
-                'absolute left-1/2 top-1/2 overflow-visible rounded-sm bg-surface-2',
-                !isActive && 'cursor-pointer',
-                isActive && onSelect && 'cursor-pointer',
-                cardClassName
-              )}
-              style={{
-                width,
-                height,
-                transformStyle: 'preserve-3d',
-                transformOrigin: 'center center',
-                transform: `translate(-50%, -50%) translateX(${rel * width * spread}px) translateZ(${-ax * DEPTH}px) rotateY(${-rel * tilt}deg) rotateZ(${rel * sideTilt}deg) scale(${scale})`,
-                transition: transitionCss,
-                opacity: visible ? 1 : 0,
-                pointerEvents: visible ? 'auto' : 'none',
-                zIndex: visible ? MAX_VISIBLE + 1 - ax : 0,
-                backfaceVisibility: 'hidden',
-                willChange: reduceMotion ? undefined : 'transform, opacity',
-              }}
-            >
-              {slide.src && (
-                <img
-                  src={slide.src}
-                  alt={slide.alt ?? slide.title ?? ''}
-                  draggable={false}
-                  referrerPolicy="no-referrer"
-                  className="absolute inset-0 h-full w-full select-none rounded-sm object-cover"
-                />
-              )}
-
-              {(showTitle || renderOverlay) && (
-                <div className="pointer-events-none absolute inset-0 rounded-sm bg-gradient-to-b from-black/30 via-transparent to-black/80" />
-              )}
-
-              {renderOverlay?.(slide, isActive, ax)}
-
-              {showTitle && slide.title && (
-                <div className="absolute bottom-3 left-3 right-3 pointer-events-none">
-                  <p className="m-0 line-clamp-2 text-center text-xs font-semibold leading-tight text-white drop-shadow-md whitespace-pre-line">
-                    {slide.title}
-                  </p>
-                </div>
-              )}
-
-              {/* Darkens everything but the centre card, the effect's own focus cue. */}
-              <div
-                className="pointer-events-none absolute inset-0 rounded-sm bg-black"
-                style={{
-                  opacity: cardDim,
-                  transition: transitionCss,
-                }}
-              />
-            </div>
+              index={i}
+              slide={slide}
+              n={n}
+              loop={loop}
+              width={w}
+              progress={progress}
+              hoverX={hoverX}
+              hoverY={hoverY}
+              lift={lift}
+              isActive={isActive}
+              near={near.has(i)}
+              ghost={ghost}
+              showName={Math.abs(relOf(i, active, n, loop)) <= 1}
+              counterLabel={isActive && n > 1 ? labels.counter(i + 1, n) : undefined}
+              renderAvatar={renderAvatar}
+              onTap={onTap}
+              cardRef={cardRefSetters[i]}
+            />
           );
         })}
+
+        {/* With a mouse (hover-capable pointers only, see the stylesheet) two arrows appear at
+            the stage's sides while the pointer is over the strip — the owner's request. A press
+            on them must not start a drag. */}
+        {n > 1 && (
+          <>
+            <button
+              type="button"
+              className="cf-arrow cf-arrow--prev"
+              aria-label={labels.previous}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => step(-1)}
+            >
+              <ChevronLeft aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="cf-arrow cf-arrow--next"
+              aria-label={labels.next}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => step(1)}
+            >
+              <ChevronRight aria-hidden="true" />
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

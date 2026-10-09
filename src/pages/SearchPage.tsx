@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Search as SearchIcon, Users, Briefcase, ArrowRight, FileText, GraduationCap, Home, User,
   MapPin, ShoppingBag, Calendar, Globe, Video, HeartHandshake, Newspaper, Compass, Loader2,
-  AlertTriangle, ThumbsUp, Eye, MessageCircle, Clapperboard, BadgeCheck, Play,
+  AlertTriangle, ThumbsUp, Eye, MessageCircle, Clapperboard, Play,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -32,6 +32,7 @@ import {
   type SearchGroup,
   type SearchResult,
 } from '../lib/searchClient';
+import { VerifiedBadge } from '../components/VerifiedBadge';
 
 /**
  * Unified search.
@@ -715,7 +716,7 @@ function SpecialistRow({
         <Link to={result.link} onClick={() => onOpen(result)} className="block">
           <div className="flex items-center gap-1.5">
             <h3 className="truncate text-sm font-semibold text-foreground">{result.title}</h3>
-            {verified && <BadgeCheck size={14} className="shrink-0 text-accent" />}
+            {verified && <VerifiedBadge size={15} label={t('verified') || 'Verificado'} />}
           </div>
         </Link>
         <p className="mt-0.5 flex items-center gap-1 truncate text-xs font-bold text-muted-foreground">

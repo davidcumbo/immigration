@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useScrollLock } from '../lib/scrollLock';
 import { safeExternalHref } from '../lib/safeUrl';
 import { Plus, X, ChevronLeft, ChevronRight, Camera, Video, MapPin, Globe, User, MessageSquare, Check, Copy, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -11,7 +12,6 @@ import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from './useImageCropper';
 import { getAdsFromCache, saveAdsToCache } from '../lib/adsCache';
-import { StoriesCoverflow } from './StoriesCoverflow';
 
 interface PublicityScreen {
   id: string;
@@ -309,7 +309,9 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
     setTimeout(() => setCopySuccess(null), 2000);
   };
 
-  // Handle full-screen modal visibility for TikTok pattern
+  // Full-screen viewer: `no-nav` hides the app bars (index.css); the page itself is held by the
+  // platform's counted scroll lock (lib/scrollLock.ts), not by the class.
+  useScrollLock(Boolean(selectedPublicity), 'StoriesViewer');
   useEffect(() => {
     if (selectedPublicity) {
       document.body.classList.add('no-nav');
@@ -326,13 +328,10 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
     return distA - distB;
   });
 
-  // The feed strip is the stories coverflow (the newest platform stories), not
-  // the publicity carousel below — that carousel now only renders for the admin
-  // full-page publicity manager (isFullPage). It replaced the map/camera strip
-  // (PinCameraStrip), which lives on at /pins/map and /pins/camera.
-  if (!isFullPage) {
-    return <StoriesCoverflow />;
-  }
+  // This is the admin's full-page publicity manager (AdminPage renders it with isFullPage).
+  // The Home feed's stories gallery is StoriesCoverflow, which Feed.tsx imports directly —
+  // it no longer passes through here, so this manager's code (uploads, cropper) stays out of
+  // the Home download and the gallery's stays out of the admin's.
 
   return (
     <div className={cn("mb-6 relative group/carousel", isFullPage && "mb-0")}>

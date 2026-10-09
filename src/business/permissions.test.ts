@@ -4,10 +4,18 @@ import { describe, expect, it } from 'vitest';
 import { ROLE_PERMISSIONS, roleAllows, type BusinessPermission } from './permissions';
 import { ORG_ROLES } from './types';
 
-/** Parses public.business_role_allows from the migration, so the UI mirror cannot drift. */
+/**
+ * Parses public.business_role_allows from the LAST migration that defines it (a product that adds
+ * permissions replaces the whole function), so the UI mirror cannot drift.
+ */
 function sqlRules(): Record<string, string[]> {
-  const sql = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/20261004200000_himmih_business_core.sql'), 'utf8');
-  const body = sql.slice(sql.indexOf('function public.business_role_allows'), sql.indexOf('function public.business_member_role'));
+  const dir = path.join(process.cwd(), 'supabase/migrations');
+  const marker = 'function public.business_role_allows(';
+  const file = fs.readdirSync(dir).sort().reverse().find((name) => fs.readFileSync(path.join(dir, name), 'utf8').includes(marker));
+  expect(file, 'a migration defining business_role_allows').toBeDefined();
+  const sql = fs.readFileSync(path.join(dir, file!), 'utf8');
+  const start = sql.indexOf(marker);
+  const body = sql.slice(start, sql.indexOf('\n$$;', start));
   const rules: Record<string, string[]> = {};
   for (const match of body.matchAll(/when '([a-z.]+)'\s+then (.+)/g)) {
     const [, perm, expr] = match;

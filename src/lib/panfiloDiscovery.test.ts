@@ -5,10 +5,8 @@ import {
   buildDiscoveryFastSystemPrompt,
   getAiLanguageName,
   getDiscoveryOpening,
-  isDiscoveryCatalogRelevant,
   isDiscoveryUnderstandingConfirmed,
   isPanfiloLanguage,
-  type DiscoveryCatalog,
 } from './panfiloDiscovery';
 
 describe('parseDocumentReview', () => {
@@ -34,12 +32,7 @@ const CONFIRMED = [
   { role: 'user' as const, content: ' Sim ' },
 ];
 
-const CATALOG: DiscoveryCatalog = {
-  groups: Array.from({ length: 10 }, (_, i) => ({ id: `g${i}`, name: `Grupo ${i}`, category: null })),
-  specialists: [{ id: 's1', name: 'Advogada', categories: ['vistos'], address: 'Lisboa' }],
-  scholarships: [],
-  jobs: [],
-};
+const JOB = '/jobs/2b7c3e3a-1d2f-4c5b-9a8e-7f6d5c4b3a21';
 
 const build = (overrides: Partial<Parameters<typeof buildDiscoveryFastSystemPrompt>[0]> = {}) =>
   buildDiscoveryFastSystemPrompt({
@@ -47,7 +40,6 @@ const build = (overrides: Partial<Parameters<typeof buildDiscoveryFastSystemProm
     conversation: [{ role: 'user', content: 'Olá' }],
     profile: null,
     documents: [],
-    catalog: null,
     brain: [],
     ...overrides,
   });
@@ -78,17 +70,45 @@ describe('discovery prompt', () => {
     expect(build()).toContain('Documentos existentes: nenhum ainda.');
   });
 
-  it('sends the catalog only once Panfilo can recommend from it, trimmed', () => {
-    const profile = { destination_country: 'Portugal', purpose: 'Estudar' };
-    expect(isDiscoveryCatalogRelevant(CONFIRMED, profile)).toBe(true);
-    expect(isDiscoveryCatalogRelevant(CONFIRMED, { destination_country: 'Portugal' })).toBe(false);
-    expect(isDiscoveryCatalogRelevant([{ role: 'user', content: 'Sim' }], profile)).toBe(false);
+  it('knows the platform from the first message — nothing waits for the check, a destination or a purpose', () => {
+    const prompt = build();
+    expect(prompt).toContain('[Empregos](/jobs)');
+    expect(prompt).toContain('[Alojamento](/accommodations)');
+    expect(prompt).toContain('COMO RECOMENDAR A HIMMIH');
+    expect(prompt).toContain('o perfil guardado nunca decide o que recomendas');
+    expect(prompt).not.toContain('ENCONTRADO NA HIMMIH PARA');
+  });
 
-    const prompt = build({ conversation: CONFIRMED, profile, catalog: CATALOG });
-    expect(prompt).toContain('"g7"');
-    expect(prompt).not.toContain('"g8"');
-    expect(prompt).not.toContain('Lisboa');
-    expect(build({ catalog: CATALOG })).toContain('Catálogo interno disponível: ainda não é necessário nesta fase');
+  it('tells the model, right after the saved profile, that the profile played no part in what was found', () => {
+    // Production, 2026-10-06: profile "Portugal / Soldador", the user asked "tem empregos?" and was
+    // told nothing fit "o teu destino, Portugal" — with 9 open jobs, none of them linked.
+    const prompt = build({
+      profile: { destination_country: 'Portugal', current_job_title: 'Soldador' },
+      platform: {
+        needs: ['jobs'],
+        items: [{ kind: 'job', title: 'Pedreiro (M/F)', link: JOB, facts: ['Paris, França'] }],
+        spread: [{ need: 'jobs', total: 9, capped: false, places: [{ where: 'Paris, França', count: 5 }, { where: 'Cabinda, Angola', count: 4 }] }],
+      },
+    });
+    const found = prompt.slice(prompt.indexOf('ENCONTRADO NA HIMMIH PARA'));
+    expect(prompt).toMatch(/Perfil preenchido: \{[^\n]*"destination_country":"Portugal"/);
+    expect(prompt.indexOf('ENCONTRADO NA HIMMIH PARA')).toBeGreaterThan(prompt.indexOf('Perfil preenchido:'));
+    expect(found).toContain('O perfil guardado não entrou na procura e não serve para filtrar, esconder ou afastar nenhum destes itens.');
+    expect(found).toContain('- Vagas de emprego abertas na plataforma, em todos os lugares: 9 — Paris, França (5); Cabinda, Angola (4).');
+  });
+
+  it('lists what was found for this message at the end, with the state, links exactly as given', () => {
+    const prompt = build({
+      platform: { needs: ['jobs'], items: [{ kind: 'job', title: 'Pedreiro (M/F)', link: JOB, facts: ['Paris, França', 'Obras SA (verificada)'] }] },
+    });
+    expect(prompt).toContain(`- Vaga: [Pedreiro (M/F)](${JOB}) — Paris, França · Obras SA (verificada)`);
+    expect(prompt.indexOf('ENCONTRADO NA HIMMIH PARA')).toBeGreaterThan(prompt.indexOf('ESTADO ATUAL'));
+  });
+
+  it('says so when it looked and nothing fits, so Panfilo never invents an item', () => {
+    const prompt = build({ platform: { needs: ['jobs', 'housing'], items: [] } });
+    expect(prompt).toContain('- Procurei vagas de emprego para o que o utilizador disse e não há nenhum que corresponda.');
+    expect(prompt).toContain('- Procurei alojamento para o que o utilizador disse e não há nenhum que corresponda.');
   });
 
   it('carries the admin brain whole, in the order it was written, between the rules and the user state', () => {
@@ -102,7 +122,7 @@ describe('discovery prompt', () => {
     expect(prompt).toContain(long.trim());
     expect(prompt.indexOf('[UPDATE: Primeira]\nLei nova em vigor.')).toBeLessThan(prompt.indexOf('[VISA_RULE: Segunda]'));
     const section = prompt.indexOf('INSTRUÇÕES DO ADMINISTRADOR (Panfilo.ai Brain)');
-    expect(section).toBeGreaterThan(prompt.indexOf('LINKS HIMMIH'));
+    expect(section).toBeGreaterThan(prompt.indexOf('COMO RECOMENDAR A HIMMIH'));
     expect(section).toBeLessThan(prompt.indexOf('ESTADO ATUAL'));
   });
 
@@ -134,7 +154,7 @@ describe('discovery prompt', () => {
   it('has no brain section at all when the brain is empty', () => {
     const prompt = build();
     expect(prompt).not.toContain('INSTRUÇÕES DO ADMINISTRADOR');
-    expect(prompt).toContain('[Destinos](/countries).\n\nESTADO ATUAL');
+    expect(prompt).toContain('a não ser que o utilizador o peça.\n\nESTADO ATUAL');
   });
 
   it('answers in the account language, falling back to English and Portuguese like the page', () => {

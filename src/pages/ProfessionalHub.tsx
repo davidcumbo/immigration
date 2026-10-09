@@ -3,9 +3,10 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Calendar, Package, MessageSquare, Image as ImageIcon,
   Wallet, BarChart2, Building2, ExternalLink, Settings as SettingsIcon,
-  BadgeCheck, MapPin, Loader2,
+  MapPin, Loader2,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useLanguage } from '../lib/LanguageContext';
 import {
   HUB_SECTIONS, isHubSection, useHubBusinessProfile,
@@ -145,11 +146,11 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
                   )}
                   <StatusBadge
                     tone={business.is_verified ? 'accent' : 'neutral'}
-                    icon={business.is_verified ? <BadgeCheck size={11} /> : undefined}
+                    icon={business.is_verified ? <VerifiedBadge size={13} /> : undefined}
                     label={
                       business.is_verified
                         ? t('hubVerified') || 'Verificado'
-                        : t('hubPendingVerification') || 'Verificação pendente'
+                        : t('verifyStatusUnverified') || 'Não verificada'
                     }
                   />
                   {business.status && business.status !== 'active' && (

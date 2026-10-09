@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Bell, CalendarCheck, CheckCircle, ChevronRight, Clock, FileText, Trash2, UserPlus } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, Bell, CalendarCheck, CheckCircle, ChevronRight, Clock, FileText, RotateCw, Trash2, UserPlus } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { CardSkeleton } from '../components/ui/Skeleton';
+import { Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { FilterDialog } from '../components/ui/PageFilters';
 import { useAuth } from '../lib/AuthContext';
@@ -12,16 +12,29 @@ import { supabase } from '../lib/supabase';
 import { cn } from '../lib/utils';
 import { queryKeys } from '../lib/queryKeys';
 import { useReconnectEffect } from '../lib/networkStatus';
+import { patchSessionPulse, useSessionPulse } from '../lib/sessionPulse';
+import {
+  NOTIFICATIONS_PAGE_SIZE,
+  NOTIFICATION_COLUMNS,
+  appendNotificationPage,
+  mergeNotificationHead,
+  nextNotificationCursor,
+  olderThanFilter,
+  type NotificationItem,
+} from '../lib/notificationsList';
 
-type Notification = { id: string; title: string | null; content: string | null; message?: string | null; type: string; created_at: string; is_read: boolean; link_path: string | null };
+type Notification = NotificationItem;
 type Period = 'today' | 'recent' | 'older';
 type FilterValue = 'all' | 'unread';
 
+/** Older notifications start loading this far before the reader reaches the end of the list. */
+const LOAD_MORE_MARGIN = '0px 0px 800px 0px';
+
 const copy = {
-  en: { filter: 'Filter', all: 'All', unread: 'Unread', today: 'Today', recent: 'Last 7 days', older: 'Earlier', clear: 'Clear notifications', emptyFiltered: 'No unread notifications', back: 'Go back', remove: 'Delete notification' },
-  pt: { filter: 'Filtro', all: 'Todas', unread: 'Não lidas', today: 'Hoje', recent: 'Últimos 7 dias', older: 'Anteriores', clear: 'Limpar notificações', emptyFiltered: 'Sem notificações não lidas', back: 'Voltar', remove: 'Eliminar notificação' },
-  fr: { filter: 'Filtrer', all: 'Toutes', unread: 'Non lues', today: 'Aujourd’hui', recent: '7 derniers jours', older: 'Précédentes', clear: 'Effacer les notifications', emptyFiltered: 'Aucune notification non lue', back: 'Retour', remove: 'Supprimer la notification' },
-  es: { filter: 'Filtro', all: 'Todas', unread: 'No leídas', today: 'Hoy', recent: 'Últimos 7 días', older: 'Anteriores', clear: 'Borrar notificaciones', emptyFiltered: 'No hay notificaciones sin leer', back: 'Volver', remove: 'Eliminar notificación' },
+  en: { filter: 'Filter', all: 'All', unread: 'Unread', today: 'Today', recent: 'Last 7 days', older: 'Earlier', clear: 'Clear notifications', emptyFiltered: 'No unread notifications', back: 'Go back', remove: 'Delete notification', loadOlderFailed: 'Older notifications could not be loaded.', retry: 'Try again' },
+  pt: { filter: 'Filtro', all: 'Todas', unread: 'Não lidas', today: 'Hoje', recent: 'Últimos 7 dias', older: 'Anteriores', clear: 'Limpar notificações', emptyFiltered: 'Sem notificações não lidas', back: 'Voltar', remove: 'Eliminar notificação', loadOlderFailed: 'Não foi possível carregar notificações anteriores.', retry: 'Tentar novamente' },
+  fr: { filter: 'Filtrer', all: 'Toutes', unread: 'Non lues', today: 'Aujourd’hui', recent: '7 derniers jours', older: 'Précédentes', clear: 'Effacer les notifications', emptyFiltered: 'Aucune notification non lue', back: 'Retour', remove: 'Supprimer la notification', loadOlderFailed: 'Impossible de charger les notifications précédentes.', retry: 'Réessayer' },
+  es: { filter: 'Filtro', all: 'Todas', unread: 'No leídas', today: 'Hoy', recent: 'Últimos 7 días', older: 'Anteriores', clear: 'Borrar notificaciones', emptyFiltered: 'No hay notificaciones sin leer', back: 'Volver', remove: 'Eliminar notificación', loadOlderFailed: 'No se pudieron cargar las notificaciones anteriores.', retry: 'Reintentar' },
 } as const;
 
 function getPeriod(createdAt: string): Period {
@@ -39,42 +52,107 @@ export function NotificationsPage() {
   const { session } = useAuth();
   const userId = session?.user?.id;
   const queryClient = useQueryClient();
+  const { unreadNotifications } = useSessionPulse();
   const cachedNotifications = userId
     ? queryClient.getQueryData<Notification[]>(queryKeys.notifications.list(userId))
     : undefined;
   const [notifications, setNotifications] = useState<Notification[]>(() => cachedNotifications || []);
   const [loading, setLoading] = useState(() => !cachedNotifications);
+  // Whether older notifications may exist beyond the ones listed. A list kept from earlier in
+  // this session is assumed to go on if it filled a page; the next scroll finds out.
+  const [hasMore, setHasMore] = useState(() => (cachedNotifications?.length ?? 0) >= NOTIFICATIONS_PAGE_SIZE);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderFailed, setOlderFailed] = useState(false);
+  const loaderRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const labels = copy[language] ?? copy.pt;
 
-  useEffect(() => {
-    if (queryClient.getQueryData(queryKeys.notifications.list(userId))) {
-      setLoading(false);
-    } else {
-      void fetchNotifications();
-    }
+  // The latest list for the async readers below, which outlive the render that started them.
+  const notificationsRef = useRef(notifications);
+  notificationsRef.current = notifications;
+  const hasMoreRef = useRef(hasMore);
+  hasMoreRef.current = hasMore;
+  const loadingOlderRef = useRef(false);
+
+  /** One page of this account's notifications, newest first, strictly older than `after`. */
+  const readPage = async (after: ReturnType<typeof nextNotificationCursor>) => {
+    let query = supabase
+      .from('notifications')
+      .select(NOTIFICATION_COLUMNS)
+      .eq('user_id', userId!);
+    if (after) query = query.or(olderThanFilter(after));
+    const { data, error } = await query
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(NOTIFICATIONS_PAGE_SIZE);
+    if (error) throw error;
+    return (data || []) as Notification[];
+  };
+
+  /**
+   * The newest page: on opening, when the pulse says something arrived, and back online. It
+   * becomes the top of the list; what is listed below it stays (lib/notificationsList.ts).
+   */
+  const fetchHead = async () => {
     if (!userId) return;
-    const subscription = supabase.channel(`notifications_page_${userId}`).on('postgres_changes', {
-      event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}`,
-    }, (payload) => {
-      // Was `() => void fetchNotifications()` — a full re-select of every
-      // notification this user has ever had, on every single new arrival. A
-      // burst of a few notifications used to cost a few full-table refetches;
-      // this inserts the one row Postgres already handed us in the payload.
-      const incoming = payload.new as Notification;
-      setNotifications((previous) =>
-        previous.some((item) => item.id === incoming.id)
-          ? previous
-          // Marked read immediately: this mirrors fetchNotifications' own
-          // "seen while the page is open" behaviour below, just scoped to the
-          // one row that arrived instead of an UPDATE across every unread row.
-          : [{ ...incoming, is_read: true }, ...previous]
-      );
-      void supabase.from('notifications').update({ is_read: true }).eq('id', incoming.id);
-    }).subscribe();
-    // removeChannel deregisters the channel as well as closing it.
-    return () => { void supabase.removeChannel(subscription); };
-  }, [queryClient, userId]);
+    try {
+      const head = await readPage(null);
+      const merged = mergeNotificationHead(notificationsRef.current, head);
+      setNotifications(merged);
+      // A full head with nothing kept below it may go on; a short one is everything there is.
+      setHasMore(head.length >= NOTIFICATIONS_PAGE_SIZE && (merged.length === head.length || hasMoreRef.current));
+      if (head.some(item => !item.is_read)) {
+        await supabase.from('notifications').update({ is_read: true }).eq('user_id', userId).eq('is_read', false);
+      }
+      // Everything unread is now on screen and marked read: the bell's dot goes out at
+      // once, without waiting for the next pulse to confirm it.
+      patchSessionPulse({ unreadNotifications: false });
+    } catch (error) { console.error('Error fetching notifications:', error); }
+    finally { setLoading(false); }
+  };
+
+  /** The next older page, as the reader nears the end of the list. */
+  const fetchOlder = async () => {
+    const cursor = nextNotificationCursor(notificationsRef.current);
+    if (!userId || !cursor || loadingOlderRef.current) return;
+    loadingOlderRef.current = true;
+    setLoadingOlder(true);
+    try {
+      const page = await readPage(cursor);
+      setNotifications(current => appendNotificationPage(current, page));
+      setHasMore(page.length >= NOTIFICATIONS_PAGE_SIZE);
+      setOlderFailed(false);
+    } catch (error) {
+      // Stops the automatic loading — the observer below would otherwise ask again at once,
+      // and again — and offers a retry instead.
+      console.error('Error fetching older notifications:', error);
+      setOlderFailed(true);
+    } finally {
+      loadingOlderRef.current = false;
+      setLoadingOlder(false);
+    }
+  };
+  const fetchOlderRef = useRef(fetchOlder);
+  fetchOlderRef.current = fetchOlder;
+
+  // No Realtime channel here — notifications are not a chat (owner's rule, 2026-10-05:
+  // Realtime is for chats only). Two things keep this list current instead:
+  //   - opening the page reads its newest page (a list kept from earlier paints first);
+  //   - while the page stays open, the session pulse (lib/sessionPulseStore.ts) notices a
+  //     new arrival within a minute and this effect reads the newest page again.
+  // The pulse is a request the tab makes anyway, so a page left open costs nothing extra
+  // until something actually arrives.
+  const loadedForRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!userId) return;
+    if (loadedForRef.current !== userId) {
+      loadedForRef.current = userId;
+      if (queryClient.getQueryData(queryKeys.notifications.list(userId))) setLoading(false);
+      void fetchHead();
+      return;
+    }
+    if (unreadNotifications) void fetchHead();
+  }, [queryClient, userId, unreadNotifications]);
 
   // Private viewer snapshot: memory-only, never on the persistence allowlist.
   useEffect(() => {
@@ -82,26 +160,24 @@ export function NotificationsPage() {
     queryClient.setQueryData(queryKeys.notifications.list(userId), notifications);
   }, [notifications, queryClient, userId]);
 
-  // The Realtime channel above auto-reconnects its own socket after a drop,
-  // but an INSERT that happened during the gap is simply missed — the
-  // channel resubscribing does not replay it. Re-running the same fetch this
-  // effect already does once on mount is what catches up on anything missed
-  // while this device was offline.
-  useReconnectEffect(() => { void fetchNotifications(); });
+  // Whatever arrived while this device was offline: the newest page again, rather than
+  // waiting for the next pulse to point at it.
+  useReconnectEffect(() => { void fetchHead(); });
 
-  const fetchNotifications = async () => {
-    try {
-      const { data: { session: currentSession } } = await supabase.auth.getSession();
-      if (!currentSession) return;
-      const { data, error } = await supabase.from('notifications').select('*').eq('user_id', currentSession.user.id).order('created_at', { ascending: false });
-      if (error) throw error;
-      setNotifications((data || []) as Notification[]);
-      if (data?.some(item => !item.is_read)) {
-        await supabase.from('notifications').update({ is_read: true }).eq('user_id', currentSession.user.id).eq('is_read', false);
-      }
-    } catch (error) { console.error('Error fetching notifications:', error); }
-    finally { setLoading(false); }
-  };
+  // Older pages, well before the reader reaches the end. Re-created after every page, and
+  // `observe()` reports the current state at once, so a short page that leaves the end of
+  // the list in range asks again by itself. Not in the "unread" view: opening this page marks
+  // everything read, so older pages hold nothing that view would show.
+  useEffect(() => {
+    const node = loaderRef.current;
+    if (!node || loading || !hasMore || olderFailed || filter !== 'all' || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => { if (entries[0]?.isIntersecting) void fetchOlderRef.current(); },
+      { rootMargin: LOAD_MORE_MARGIN },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [filter, hasMore, loading, olderFailed, notifications.length]);
 
   const deleteNotification = async (id: string) => {
     try {
@@ -117,6 +193,7 @@ export function NotificationsPage() {
       const { error } = await supabase.from('notifications').delete().eq('user_id', userId);
       if (error) throw error;
       setNotifications([]);
+      setHasMore(false);
     } catch (error) { console.error('Error clearing notifications:', error); }
   };
 
@@ -144,7 +221,7 @@ export function NotificationsPage() {
         {/* Same horizontal inset as the bar above — it's page content, not header chrome. */}
         <p className="mx-4 sm:mx-6 text-sm font-semibold text-muted-foreground mb-6">{t('notificationsSubtitle')}</p>
 
-        {loading ? <div className="space-y-3 px-4 pt-7 sm:px-6" aria-busy="true"><CardSkeleton /><CardSkeleton /><CardSkeleton /></div> : visibleCount === 0 ? <div className="px-6 py-24 text-center">
+        {loading ? <NotificationsSkeleton /> : visibleCount === 0 ? <div className="px-6 py-24 text-center">
           <div className="mx-auto mb-5 grid size-16 place-items-center rounded-full bg-surface-2 text-muted-foreground"><Bell size={30} /></div>
           <h2 className="mb-2 text-lg font-bold text-foreground">{filter === 'unread' ? labels.emptyFiltered : (t('noNotifications') || 'Sem notificações')}</h2>
           <p className="mx-auto max-w-sm text-sm text-muted-foreground">{t('noNotificationsDesc')}</p>
@@ -155,10 +232,43 @@ export function NotificationsPage() {
               {grouped[period].map(item => <NotificationRow key={item.id} notification={item} locale={locale} removeLabel={labels.remove} onOpen={() => item.link_path && navigate(item.link_path)} onDelete={() => void deleteNotification(item.id)} />)}
             </AnimatePresence></div>
           </section>)}
+          {/* The end of the list: older pages load from here. While one is on its way, a row
+              in the row's own shape stands where the first of them will be. */}
+          <div ref={loaderRef} className="pb-6">
+            {loadingOlder && <div className="divide-y divide-border/70" aria-hidden="true"><NotificationRowSkeleton /></div>}
+            {olderFailed && !loadingOlder && <div role="alert" className="flex flex-col items-center gap-3 py-6 text-center">
+              <p className="flex items-center gap-2 text-sm font-semibold text-error"><AlertCircle size={16} className="shrink-0" />{labels.loadOlderFailed}</p>
+              <button type="button" onClick={() => { setOlderFailed(false); void fetchOlderRef.current(); }} className="ui-pill ui-pill--keep-label"><RotateCw size={14} className="shrink-0" />{labels.retry}</button>
+            </div>}
+          </div>
         </div>}
       </div>
     </main>
   );
+}
+
+/** One row while it loads: the round icon, two lines of text and the time, in the row's own box. */
+function NotificationRowSkeleton() {
+  return <div className="flex min-h-24 gap-3 py-4 sm:gap-4">
+    <Skeleton className="size-12 shrink-0 rounded-full sm:size-14" />
+    <div className="min-w-0 flex-1 space-y-2 self-center pr-12">
+      <Skeleton className="h-4 w-4/5" />
+      <Skeleton className="h-4 w-3/5" />
+      <Skeleton className="h-3.5 w-12" />
+    </div>
+  </div>;
+}
+
+/** The list before its first page: a section heading and rows, where the loaded ones will be. */
+function NotificationsSkeleton() {
+  return <div className="px-4 sm:px-6" aria-busy="true">
+    <section className="pt-7" aria-hidden="true">
+      <div className="mb-2 flex h-7 items-center"><Skeleton className="h-5 w-24" /></div>
+      <div className="divide-y divide-border/70">
+        {Array.from({ length: 6 }, (_, index) => <NotificationRowSkeleton key={index} />)}
+      </div>
+    </section>
+  </div>;
 }
 
 function NotificationRow({ notification, locale, removeLabel, onOpen, onDelete }: { notification: Notification; locale: string; removeLabel: string; onOpen: () => void; onDelete: () => void }) {
@@ -171,7 +281,7 @@ function NotificationRow({ notification, locale, removeLabel, onOpen, onDelete }
     : '';
   return <motion.article layout exit={{ opacity: 0, x: 20 }} className={cn('group relative flex min-h-24 gap-3 py-4 sm:gap-4', notification.link_path && 'cursor-pointer')} onClick={onOpen}>
     <div className={cn('relative grid size-12 shrink-0 place-items-center rounded-full border border-border bg-surface-2 text-foreground sm:size-14', !notification.is_read && 'border-accent/50')}><Icon size={24} strokeWidth={1.8} />{!notification.is_read && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-background bg-accent" />}</div>
-    <div className="min-w-0 flex-1 self-center pr-12"><p className="mb-1 text-[15px] leading-snug text-foreground sm:text-base">{notification.title && <strong className="font-bold">{notification.title}. </strong>}<span className="text-muted-foreground">{notification.content || notification.message || ''}</span></p>{hasValidDate && <time className="text-sm font-medium text-muted-foreground" dateTime={notification.created_at}>{time}</time>}</div>
+    <div className="min-w-0 flex-1 self-center pr-12"><p className="mb-1 text-[15px] leading-snug text-foreground sm:text-base">{notification.title && <strong className="font-bold">{notification.title}. </strong>}<span className="text-muted-foreground">{notification.content || ''}</span></p>{hasValidDate && <time className="text-sm font-medium text-muted-foreground" dateTime={notification.created_at}>{time}</time>}</div>
     <div className="absolute right-0 top-1/2 flex -translate-y-1/2 items-center"><button type="button" aria-label={removeLabel} onClick={event => { event.stopPropagation(); onDelete(); }} className="grid size-9 place-items-center rounded-full text-muted-foreground opacity-70 transition-all hover:bg-surface-2 hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100"><Trash2 size={17} /></button>{notification.link_path && <ChevronRight size={18} className="text-muted-foreground sm:hidden" />}</div>
   </motion.article>;
 }

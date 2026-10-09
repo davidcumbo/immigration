@@ -1,847 +1,414 @@
-import React, { useState, useEffect } from 'react';
-import { ShoppingBag, Star, Tag, Search, CreditCard, ChevronRight, Store, Calendar, TrendingUp, DollarSign, Wallet, ArrowRight, Download, Package, Check, X, ShieldAlert, Award, FileText, Sparkles, Plus, Trash2, Upload, Filter } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
+import { Building2, CircleAlert, Download, Loader2, Package, ShoppingBag, ShoppingCart, Store, X } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
-import { uploadToR2 } from '../lib/storage';
-import { useImageCropper } from '../components/useImageCropper';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
-import { Avatar } from '../components/Avatar';
 import { PageHeader } from '../components/ui/PageHeader';
-import { UiField } from '../components/ui/Surface';
+import { UiEmptyState, UiField, UiSectionLabel, UiTabStrip } from '../components/ui/Surface';
 import { Skeleton } from '../components/ui/Skeleton';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
-import { useQueryClient } from '@tanstack/react-query';
+import { DirectoryFooter } from '../components/ui/DirectoryFooter';
+import { VerifiedBadge } from '../components/VerifiedBadge';
 import { queryKeys } from '../lib/queryKeys';
-import { publicContentQueryOptions } from '../lib/queryOptions';
-import { COIN_NAME, COIN_SYMBOL } from '../lib/panfiloCoins';
+import { publicContentQueryOptions, sensitiveQueryOptions } from '../lib/queryOptions';
+import { useDirectoryList } from '../hooks/useDirectoryList';
+import { useRouteUiState } from '../hooks/useRouteUiState';
+import { businessOrigin, navigateToTrustedBusinessOrigin } from '../lib/businessHandoff';
+import { fetchMarketItem, fetchMarketItemsByIds, fetchMarketPage, fetchMarketWallet, fetchMyPurchases, type MarketItem } from '../lib/marketDirectory';
+import {
+  CONDITION_LABEL_KEY, DEFAULT_MARKET_FILTERS, MARKET_CATEGORIES, MARKET_CONDITIONS, MARKET_FALLBACK_IMAGE, MARKET_KINDS,
+  MARKET_ORDER_QUANTITY_MAX, MARKET_SORTS, ORDER_STATUS_LABEL_KEY, SORT_LABEL_KEY, formatListingPrice, isMarketCondition, isMarketKind,
+  isMarketSort, matchesMarketFilters, stripLeadingEmoji, type MarketBrowseFilters,
+} from '../lib/marketListing';
+import { CART_COLLECTION_ROUTE, toSavedCollectionError } from '../lib/savedCollections';
+import { useSavedMarketItemIds, useToggleMarketSaved } from '../hooks/useSavedCollections';
 import { CoinAmount } from '../components/CoinAmount';
-import { useNavigate, useParams } from 'react-router-dom';
+import { MarketProductCard } from '../components/market/MarketProductCard';
+import { MarketCategoryStrip } from '../components/market/MarketCategoryStrip';
+import { MARKET_CART_CONTROL_ID, flyToCart } from '../components/market/flyToCart';
+import { MarketDeliveryRows, MarketDetailRows, MarketPrice, MarketRating, MarketTags, useMarketText } from '../components/market/MarketListingFacts';
+import '../components/market/market.css';
 
-interface MarketItem {
-  id: string;
-  name: string;
-  price: number;
-  category: 'apparel' | 'guides' | 'services' | 'gastronomy' | 'art';
-  displayCategory?: string;
-  currency?: string;
-  description: string;
-  image: string;
-  seller: {
-    name: string;
-    avatar?: string;
-    isVerified: boolean;
-    id: string;
-  };
-  rating: number;
-  salesCount: number;
-  isDigital: boolean;
-}
+/**
+ * HIMMIH BUY on immitrip.com: the catalogue and the buying. Every product is sold by an
+ * organization on HIMMIH Business — listing, stock and orders are managed there
+ * (business.immitrip.com/market), so this page carries no form and no shop: one call per page
+ * of the catalogue, one for a product, one for the buyer's own orders, and the purchase.
+ */
+type MarketTab = 'browse' | 'purchases';
+const MARKET_TABS: readonly MarketTab[] = ['browse', 'purchases'];
+const isMarketTab = (value: unknown): value is MarketTab => typeof value === 'string' && (MARKET_TABS as readonly string[]).includes(value);
 
-const ECOMMERCE_CATEGORIES = [
-  { id: 'tenis_sapatilhas', dbCategory: 'apparel' as const, labelKey: 'catSneakers' },
-  { id: 'telemoveis_tecnologia', dbCategory: 'art' as const, labelKey: 'catPhones' },
-  { id: 'moda_masculina', dbCategory: 'guides' as const, labelKey: 'catMensFashion' },
-  { id: 'moda_feminina', dbCategory: 'services' as const, labelKey: 'catWomensFashion' },
-  { id: 'relogios_acessorios', dbCategory: 'gastronomy' as const, labelKey: 'catWatches' },
-  { id: 'computadores_tablets', dbCategory: 'art' as const, labelKey: 'catComputers' },
-  { id: 'eletrodomesticos_cozinha', dbCategory: 'gastronomy' as const, labelKey: 'catAppliances' },
-  { id: 'perfumes_cosmeticos', dbCategory: 'services' as const, labelKey: 'catPerfumes' },
-  { id: 'saude_suplementos', dbCategory: 'services' as const, labelKey: 'catHealth' },
-  { id: 'desporto_fitness', dbCategory: 'apparel' as const, labelKey: 'catSports' },
-  { id: 'consolas_jogos', dbCategory: 'art' as const, labelKey: 'catGaming' },
-  { id: 'joias_bijuteria', dbCategory: 'guides' as const, labelKey: 'catJewellery' },
-  { id: 'livros_ebooks', dbCategory: 'guides' as const, labelKey: 'catBooks' },
-  { id: 'casa_jardim_decoracao', dbCategory: 'gastronomy' as const, labelKey: 'catHomeGarden' },
-  { id: 'malas_mochilas', dbCategory: 'apparel' as const, labelKey: 'catBags' },
-  { id: 'calcado_feminino', dbCategory: 'apparel' as const, labelKey: 'catWomensFootwear' },
-  { id: 'auscultadores_colunas', dbCategory: 'art' as const, labelKey: 'catHeadphones' },
-  { id: 'brinquedos_hobbies', dbCategory: 'art' as const, labelKey: 'catToys' },
-  { id: 'animais_estimacao', dbCategory: 'gastronomy' as const, labelKey: 'catPets' },
-  { id: 'ferramentas_bricolage', dbCategory: 'services' as const, labelKey: 'catTools' },
-  { id: 'camaras_fotografia', dbCategory: 'art' as const, labelKey: 'catCameras' },
-  { id: 'acessorios_carros', dbCategory: 'services' as const, labelKey: 'catCarAccessories' },
-  { id: 'oculos_acessorios', dbCategory: 'apparel' as const, labelKey: 'catGlasses' },
-  { id: 'bebes_criancas', dbCategory: 'guides' as const, labelKey: 'catBabies' },
-  { id: 'outros', dbCategory: 'apparel' as const, labelKey: 'catOtherProducts' }
-];
+const fallbackImage = MARKET_FALLBACK_IMAGE;
 
-const ECOMMERCE_CURRENCIES = [
-  { id: 'E', symbol: COIN_SYMBOL, labelKey: 'currencyEmigrantCoins', rate: 1.0 },
-  { id: 'EUR', symbol: '€', labelKey: 'currencyEur', rate: 10.0 },
-  { id: 'USD', symbol: '$', labelKey: 'currencyUsd', rate: 9.5 },
-  { id: 'GBP', symbol: '£', labelKey: 'currencyGbp', rate: 12.0 },
-  { id: 'CHF', symbol: 'CHF', labelKey: 'currencyChf', rate: 10.5 },
-  { id: 'BRL', symbol: 'R$', labelKey: 'currencyBrl', rate: 1.6 },
-  { id: 'AOA', symbol: 'Kz', labelKey: 'currencyAoa', rate: 0.01 },
-  { id: 'XOF', symbol: 'FCFA', labelKey: 'currencyXof', rate: 0.015 },
-  { id: 'MZN', symbol: 'MT', labelKey: 'currencyMzn', rate: 0.14 },
-  { id: 'CAD', symbol: 'C$', labelKey: 'currencyCad', rate: 7.0 },
-  { id: 'AUD', symbol: 'A$', labelKey: 'currencyAud', rate: 6.5 },
-  { id: 'JPY', symbol: '¥', labelKey: 'currencyJpy', rate: 0.06 }
-];
-
-const getCurrencyObj = (curId: string | undefined) => {
-  return ECOMMERCE_CURRENCIES.find(c => c.id === curId) || ECOMMERCE_CURRENCIES[0];
-};
-
-const formatPriceInCurrency = (priceInCoins: number, curId: string | undefined) => {
-  const cur = getCurrencyObj(curId);
-  const displayVal = priceInCoins / cur.rate;
-  return `${cur.symbol} ${displayVal.toFixed(cur.id === 'E' ? 1 : 2)}`;
-};
-
-const mapDbCategoryToSubcategory = (dbCat: string): string => {
-  if (dbCat === 'apparel') return 'tenis_sapatilhas';
-  if (dbCat === 'art') return 'telemoveis_tecnologia';
-  if (dbCat === 'guides') return 'moda_masculina';
-  if (dbCat === 'services') return 'moda_feminina';
-  if (dbCat === 'gastronomy') return 'relogios_acessorios';
-  return dbCat;
-};
-
-const getCategoryLabelKey = (displayCategory: string | undefined, dbCategory: string) => {
-  const catId = displayCategory || mapDbCategoryToSubcategory(dbCategory);
-  const catObj = ECOMMERCE_CATEGORIES.find(c => c.id === catId);
-  return catObj ? catObj.labelKey : 'catOtherProductsPlain';
-};
-
-interface PurchaseRecord {
-  id: string;
-  itemId: string;
-  itemName: string;
-  price: number;
-  date: string;
-  sellerName: string;
-  image: string;
-  isDigital: boolean;
-}
-
-interface SaleRecord {
-  id: string;
-  itemName: string;
-  price: number;
-  date: string;
-  buyerName: string;
-}
-
-const PRESET_IMAGES = [
-  { url: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=600', nameKey: 'catSneakersPlain' },
-  { url: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?q=80&w=600', nameKey: 'catPhonesPlain' },
-  { url: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?q=80&w=600', nameKey: 'catMensFashionPlain' },
-  { url: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?q=80&w=600', nameKey: 'catWomensFashionPlain' },
-  { url: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?q=80&w=600', nameKey: 'catWatchesPlain' },
-  { url: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?q=80&w=600', nameKey: 'catOtherProductsPlain' },
-];
-
-const INITIAL_ITEMS: MarketItem[] = [
-  {
-    id: 'm1',
-    name: 'Sapatilhas Nike Air Max Aura Premium',
-    price: 120.0,
-    category: 'apparel',
-    description: 'Sapatilhas de corrida premium com amortecimento de ar, ideais para o dia a dia ou prática desportiva. Conforto extraordinário e durabilidade.',
-    image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=600',
-    seller: {
-      name: 'SportZone Premium',
-      isVerified: true,
-      id: 'edx_consulting',
-    },
-    rating: 5.0,
-    salesCount: 142,
-    isDigital: false,
-  },
-  {
-    id: 'm2',
-    name: 'Smartphone Pro Max 256GB Desbloqueado',
-    price: 1199.0,
-    category: 'art',
-    description: 'Último modelo com ecrã Super Retina XDR, câmara profissional de 48MP e bateria de longa duração. Totalmente desbloqueado para qualquer operadora.',
-    image: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?q=80&w=600',
-    seller: {
-      name: 'TechStore PT',
-      isVerified: true,
-      id: 'maria_castro',
-    },
-    rating: 4.9,
-    salesCount: 68,
-    isDigital: false,
-  },
-  {
-    id: 'm3',
-    name: 'Blazer Masculino Slim Fit Premium',
-    price: 85.0,
-    category: 'guides',
-    description: 'Blazer clássico com corte moderno ajustado. Perfeito para eventos formais, reuniões ou looks casuais sofisticados.',
-    image: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?q=80&w=600',
-    seller: {
-      name: 'ModaHomem Oficial',
-      isVerified: true,
-      id: 'seller_translate',
-    },
-    rating: 4.8,
-    salesCount: 35,
-    isDigital: false,
-  },
-  {
-    id: 'm4',
-    name: 'Vestido Floral de Verão Fluído',
-    price: 39.90,
-    category: 'services',
-    description: 'Vestido leve e fresco com padrão floral elegante, perfeito para dias ensolarados, passeios ou saídas à noite.',
-    image: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?q=80&w=600',
-    seller: {
-      name: 'Chic Boutique',
-      isVerified: false,
-      id: 'seller_dsh',
-    },
-    rating: 4.7,
-    salesCount: 19,
-    isDigital: false,
-  },
-  {
-    id: 'm5',
-    name: 'Smartwatch Sport Inteligente GPS',
-    price: 59.0,
-    category: 'gastronomy',
-    description: 'Mede o ritmo cardíaco, passos, calorias, qualidade do sono e tem GPS integrado. Compatível com Android e iOS.',
-    image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?q=80&w=600',
-    seller: {
-      name: 'SmartGadgets',
-      isVerified: true,
-      id: 'seller_transexpress',
-    },
-    rating: 4.9,
-    salesCount: 27,
-    isDigital: false,
-  },
-  {
-    id: 'm6',
-    name: 'Ténis Casual Streetwear Branco Unissexo',
-    price: 49.90,
-    category: 'apparel',
-    description: 'Ténis minimalistas brancos, fáceis de combinar com qualquer estilo de roupa. Fabricados em pele sintética de alta qualidade.',
-    image: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?q=80&w=600',
-    seller: {
-      name: 'CalçadoModerno',
-      isVerified: true,
-      id: 'zuri_lang',
-    },
-    rating: 4.9,
-    salesCount: 52,
-    isDigital: false,
+function formatDate(iso: string, language: string): string {
+  try {
+    return new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(iso));
+  } catch {
+    return iso.slice(0, 10);
   }
-];
+}
 
-export function MarketPage() {
-  const { t, language } = useLanguage();
-  const { session, profile: userProfile } = useAuth();
+/** What a failed save says: the collections' own error texts (same as the Guardados dialogs). */
+function useSaveErrorText() {
+  const { t } = useLanguage();
+  return (error: unknown) => {
+    switch (toSavedCollectionError(error).code) {
+      case 'LIMIT': return t('savedLimitReached');
+      case 'LOCKED': return t('accountLockedApi');
+      case 'RATE_LIMITED': return t('savedRateLimited');
+      default: return t('savedActionFailed');
+    }
+  };
+}
+
+/**
+ * The market's cart state and toggle (the save, drawn as a cart), shared by the grid and the listing page. Signed-out
+ * readers get `canSave = false` and no request is made.
+ */
+function useMarketSaving() {
+  const { t } = useLanguage();
+  const { session } = useAuth();
   const { addToast } = useToast();
-  const navigate = useNavigate();
-  // `/market/:id` is the item detail page (see the itemId branch before the main return,
-  // below). `/market` alone leaves this undefined and renders the browse/sell/shop tabs
-  // exactly as before — same page component handling both, matching how JobsPage and
-  // AccommodationsPage split a list route from its `:id` route.
-  const { id: itemId } = useParams<{ id?: string }>();
-  const queryClient = useQueryClient();
-  const marketItemsKey = queryKeys.market.list();
-  const cachedMarketItems = queryClient.getQueryData<MarketItem[]>(marketItemsKey);
+  const errorText = useSaveErrorText();
+  const savedIds = useSavedMarketItemIds();
+  const toggle = useToggleMarketSaved();
+  const [pendingId, setPendingId] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<'browse' | 'sell' | 'my-shop' | 'purchases'>('browse');
-  const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  
-  // Real Database Wallet Balance & Stats
-  const [walletBalance, setWalletBalance] = useState<number>(0);
-  const [walletStats, setWalletStats] = useState({ total_spent: 0, total_earned: 0 });
-
-  // Real Database Market Items List
-  const [marketItems, setMarketItems] = useState<MarketItem[]>(() => cachedMarketItems || []);
-  const [isLoadingItems, setIsLoadingItems] = useState(() => !cachedMarketItems);
-
-  // Real Database Purchase Records
-  const [purchasedItems, setPurchasedItems] = useState<PurchaseRecord[]>([]);
-  const [isLoadingPurchases, setIsLoadingPurchases] = useState(false);
-
-  // Real Database Sales Records (for "My Shop" stats)
-  const [salesRecords, setSalesRecords] = useState<SaleRecord[]>([]);
-
-  // New Item Listing Form State
-  const [newItemName, setNewItemName] = useState('');
-  const [newItemPrice, setNewItemPrice] = useState('');
-  const [newItemCategory, setNewItemCategory] = useState<string>('tenis_sapatilhas');
-  const [newItemCurrency, setNewItemCurrency] = useState<string>('E');
-  const [newItemDesc, setNewItemDesc] = useState('');
-  const [newItemImage, setNewItemImage] = useState(PRESET_IMAGES[0].url);
-  const [isDigital, setIsDigital] = useState(false);
-  const [customImageActive, setCustomImageActive] = useState(true); // Default to custom upload
-  const [customImageUrl, setCustomImageUrl] = useState('');
-  const [isUploading, setIsUploading] = useState(false);
-  const [dragActive, setDragActive] = useState(false);
-  const { requestCrop, cropper } = useImageCropper();
-
-  const handleFileUpload = async (file: File) => {
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      addToast(t('toastSelectImageFilesOnly'), 'error');
-      return;
-    }
-
-    // The item cover is shown in an aspect-video frame, so it is framed 16:9 here.
-    const cropped = await requestCrop(file, 'cover');
-    if (!cropped) return;
-
-    setIsUploading(true);
-    try {
-      const { url: publicUrl } = await uploadToR2('market', cropped);
-      setCustomImageUrl(publicUrl);
-      setCustomImageActive(true);
-      addToast(t('toastCoverUploaded'), 'success');
-    } catch (err: any) {
-      console.error('Exceção no upload:', err);
-      addToast(t('toastErrUnexpectedUpload'), 'error');
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
-  const handleDrag = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.type === "dragenter" || e.type === "dragover") {
-      setDragActive(true);
-    } else if (e.type === "dragleave") {
-      setDragActive(false);
-    }
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragActive(false);
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      handleFileUpload(e.dataTransfer.files[0]);
-    }
-  };
-
-  // Selected item for Checkout modal
-  const [selectedItemForCheckout, setSelectedItemForCheckout] = useState<MarketItem | null>(null);
-  const [checkoutShippingAddress, setCheckoutShippingAddress] = useState('');
-  const [checkoutContactPhone, setCheckoutContactPhone] = useState('');
-  const [isProcessingCheckout, setIsProcessingCheckout] = useState(false);
-
-  // --- DATABASE DATA FETCHING FUNCTIONS ---
-  
-  const fetchWallet = async () => {
-    if (!session?.user?.id) return;
-    try {
-      const { data, error } = await supabase
-        .from('market_wallets')
-        .select('balance, total_spent, total_earned')
-        .eq('id', session.user.id)
-        .maybeSingle();
-
-      if (error) {
-        console.error('Erro ao buscar carteira:', error);
-      } else if (data) {
-        setWalletBalance(Number(data.balance));
-        setWalletStats({
-          total_spent: Number(data.total_spent || 0),
-          total_earned: Number(data.total_earned || 0)
-        });
-      }
-      // No client-side wallet creation. This used to fall back to
-      // `insert({ balance: 750 })` — the browser deciding what a wallet starts
-      // with. RLS was already refusing it; the row is created server-side by
-      // the handle_new_profile_wallet trigger, and it opens empty.
-    } catch (err) {
-      console.error('Exceção ao buscar carteira:', err);
-    }
-  };
-
-  const fetchMarketItems = async (force = false) => {
-    setIsLoadingItems(!queryClient.getQueryData(marketItemsKey));
-    try {
-      if (force) await queryClient.invalidateQueries({ queryKey: marketItemsKey });
-      const items = await queryClient.fetchQuery({
-        ...publicContentQueryOptions(),
-        queryKey: marketItemsKey,
-        queryFn: async (): Promise<MarketItem[]> => {
-          const { data, error } = await supabase
-            .from('market_items')
-            .select(`
-          id,
-          name,
-          price,
-          category,
-          description,
-          image,
-          seller_id,
-          rating,
-          sales_count,
-          is_digital,
-          status,
-          seller:profiles(id, full_name, username, avatar_url)
-            `)
-            .order('created_at', { ascending: false });
-          if (error) throw error;
-          return (data || []).map((d: any) => {
-          let desc = d.description || '';
-          let displayCategory = mapDbCategoryToSubcategory(d.category);
-          let currency = 'E';
-          
-          const metaMatch = desc.match(/\[cat:([a-z_]+)\]\[cur:([A-Z]+)\]$/);
-          if (metaMatch) {
-            displayCategory = metaMatch[1];
-            currency = metaMatch[2];
-            desc = desc.replace(/\n\n\[cat:[a-z_]+\]\[cur:[A-Z]+\]$/, '');
-          } else {
-            const catMatch = desc.match(/\[cat:([a-z_]+)\]$/);
-            if (catMatch) {
-              displayCategory = catMatch[1];
-              desc = desc.replace(/\n\n\[cat:[a-z_]+\]$/, '');
-            }
-            const curMatch = desc.match(/\[cur:([A-Z]+)\]$/);
-            if (curMatch) {
-              currency = curMatch[2];
-              desc = desc.replace(/\n\n\[cur:[A-Z]+\]$/, '');
-            }
-          }
-          
-          return {
-            id: d.id,
-            name: d.name,
-            price: Number(d.price),
-            category: d.category,
-            displayCategory,
-            currency,
-            description: desc,
-            image: d.image || PRESET_IMAGES[0].url,
-            seller: {
-              id: d.seller_id,
-              name: d.seller?.full_name || d.seller?.username || 'Emigrante',
-              avatar: d.seller?.avatar_url,
-              isVerified: d.seller_id === 'edx_consulting' || d.seller_id === 'maria_castro' || (d.seller?.username && d.seller.username.toLowerCase().includes('admin')),
-            },
-            rating: Number(d.rating || 5.0),
-            salesCount: d.sales_count || 0,
-            isDigital: d.is_digital,
-          };
-          });
-        },
-      });
-      setMarketItems(items);
-    } catch (err) {
-      console.error('Exceção ao buscar produtos:', err);
-    } finally {
-      setIsLoadingItems(false);
-    }
-  };
-
-  const fetchPurchases = async () => {
-    if (!session?.user?.id) return;
-    setIsLoadingPurchases(true);
-    try {
-      const { data, error } = await supabase
-        .from('market_purchases')
-        .select(`
-          id,
-          item_id,
-          item_name,
-          price_paid,
-          is_digital,
-          created_at,
-          seller:profiles!seller_id(full_name, username),
-          item:market_items(image)
-        `)
-        .eq('buyer_id', session.user.id)
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        console.error('Erro ao carregar compras:', error);
-      } else if (data) {
-        const records: PurchaseRecord[] = data.map((d: any) => ({
-          id: d.id,
-          itemId: d.item_id,
-          itemName: d.item_name,
-          price: Number(d.price_paid),
-          date: new Date(d.created_at).toLocaleDateString('pt-PT'),
-          sellerName: d.seller?.full_name || d.seller?.username || 'Vendedor',
-          image: d.item?.image || PRESET_IMAGES[0].url,
-          isDigital: d.is_digital,
-        }));
-        setPurchasedItems(records);
-      }
-    } catch (err) {
-      console.error('Exceção ao carregar compras:', err);
-    } finally {
-      setIsLoadingPurchases(false);
-    }
-  };
-
-  const fetchSales = async () => {
-    if (!session?.user?.id) return;
-    try {
-      const { data, error } = await supabase
-        .from('market_purchases')
-        .select(`
-          id,
-          item_name,
-          price_paid,
-          created_at,
-          buyer:profiles!buyer_id(full_name, username)
-        `)
-        .eq('seller_id', session.user.id)
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        console.error('Erro ao carregar histórico de vendas:', error);
-      } else if (data) {
-        const records: SaleRecord[] = data.map((d: any) => ({
-          id: d.id,
-          itemName: d.item_name,
-          price: Number(d.price_paid),
-          date: new Date(d.created_at).toLocaleDateString('pt-PT'),
-          buyerName: d.buyer?.full_name || d.buyer?.username || 'Comprador'
-        }));
-        setSalesRecords(records);
-      }
-    } catch (err) {
-      console.error('Exceção ao carregar histórico de vendas:', err);
-    }
-  };
-
-  // Sync data with Supabase on component mount & user auth state change
-  useEffect(() => {
-    if (session?.user?.id) {
-      fetchWallet();
-      fetchMarketItems();
-      fetchPurchases();
-      fetchSales();
-    } else {
-      // Fetch public items even if logged out
-      fetchMarketItems();
-    }
-  }, [session?.user?.id]);
-
-  // Handle the free PanfiloCoins drop using the security definer RPC
-  // Create Listing directly in market_items table
-  const handleCreateListing = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!session) {
-      addToast(t('toastLoginToCreateAds'), 'error');
-      return;
-    }
-    if (!newItemName || !newItemPrice || !newItemDesc) {
-      addToast(t('toastFillRequiredFields'), 'error');
-      return;
-    }
-
-    if (customImageActive && !customImageUrl) {
-      addToast(t('toastUploadCoverOrPreset'), 'error');
-      return;
-    }
-
-    const priceNum = parseFloat(newItemPrice);
-    if (isNaN(priceNum) || priceNum <= 0) {
-      addToast(t('toastEnterValidPrice'), 'error');
-      return;
-    }
-
-    const imageUrl = customImageActive ? customImageUrl : newItemImage;
-
-    const catObj = ECOMMERCE_CATEGORIES.find(c => c.id === newItemCategory);
-    const dbCategory = catObj ? catObj.dbCategory : 'apparel';
-    const curObj = getCurrencyObj(newItemCurrency);
-    const priceInCoins = priceNum * curObj.rate;
-    const descriptionWithMeta = `${newItemDesc}\n\n[cat:${newItemCategory}][cur:${newItemCurrency}]`;
-
-    try {
-      const { error } = await supabase
-        .from('market_items')
-        .insert({
-          name: newItemName,
-          price: priceInCoins,
-          category: dbCategory,
-          description: descriptionWithMeta,
-          image: imageUrl,
-          seller_id: session.user.id,
-          is_digital: isDigital,
-          status: 'active'
-        });
-
-      if (error) {
-        console.error('Erro ao inserir item:', error);
-        addToast(t('errCreateAdPrefix') + error.message, 'error');
-      } else {
-        addToast(t('toastProductListed'), 'success');
-        
-        // Reset form
-        setNewItemName('');
-        setNewItemPrice('');
-        setNewItemCurrency('E');
-        setNewItemDesc('');
-        setIsDigital(false);
-        setCustomImageActive(true);
-        setCustomImageUrl('');
-        
-        // Refresh items & stats
-        fetchMarketItems(true);
-        
-        // Redirect to Browse
-        setActiveTab('browse');
-      }
-    } catch (err: any) {
-      console.error('Exceção ao criar anúncio:', err);
-      addToast(t('toastErrUnexpectedAdvertise'), 'error');
-    }
-  };
-
-  // Remove own item directly in market_items table (governed by RLS)
-  const handleRemoveItem = async (itemId: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!session) return;
-    if (!confirm(t('confirmRemoveListing'))) return;
-    
-    try {
-      const { error } = await supabase
-        .from('market_items')
-        .delete()
-        .eq('id', itemId)
-        .eq('seller_id', session.user.id);
-
-      if (error) {
-        console.error('Erro ao excluir item:', error);
-        addToast(t('errRemoveListingPrefix') + error.message, 'error');
-      } else {
-        addToast(t('toastListingRemoved'), 'success');
-        fetchMarketItems(true);
-      }
-    } catch (err) {
-      console.error('Exceção ao excluir item:', err);
-      addToast(t('toastErrUnexpectedRemoveItem'), 'error');
-    }
-  };
-
-  // Buy Item Action (opens checkout)
-  const handleOpenCheckout = (item: MarketItem) => {
+  /** `source` is the product's picture: adding to the cart makes it leap to the bar's cart. */
+  const toggleSaved = async (item: MarketItem, source?: HTMLElement | null) => {
     if (!session) {
       addToast(t('toastLoginToBuy'), 'error');
       return;
     }
-    if (item.seller.id === session.user.id) {
+    if (pendingId) return;
+    const saved = savedIds.ids.has(item.id);
+    if (!saved) flyToCart(source);
+    setPendingId(item.id);
+    try {
+      const result = await toggle.mutateAsync({ itemId: item.id, saved, cartName: t('savedCartName') });
+      if (result.saved && !result.collectionId) addToast(t('savedLimitReached'), 'error');
+    } catch (error) {
+      addToast(errorText(error), 'error');
+    } finally {
+      setPendingId(null);
+    }
+  };
+
+  return { canSave: !!session, savedIds: savedIds.ids, savedCount: savedIds.count, pendingId, toggleSaved };
+}
+
+/** The cart in the bar: the round control every page's bar uses, with how many products it holds. */
+function CartControl({ count }: { count: number }) {
+  const { t } = useLanguage();
+  return (
+    <Link id={MARKET_CART_CONTROL_ID} to={CART_COLLECTION_ROUTE} className="ui-control market-cart" aria-label={t('marketCartOpen')} title={t('marketCartOpen')}>
+      <ShoppingCart size={20} />
+      {count > 0 && <span className="market-cart-count" aria-hidden="true">{count > 99 ? '99+' : count}</span>}
+    </Link>
+  );
+}
+
+/** Selling happens in HIMMIH Business: the shop opens there, with its own sign-in handoff. */
+function SellControl() {
+  const { t } = useLanguage();
+  return (
+    <button type="button" className="ui-control" aria-label={t('marketSellOnBusiness')} title={t('marketSellOnBusiness')}
+      onClick={() => navigateToTrustedBusinessOrigin(`${businessOrigin()}/market`)}>
+      <Store size={20} />
+    </button>
+  );
+}
+
+/** The organization behind a product: its name and whether HIMMIH verified it. */
+function OrganizationLine({ item }: { item: MarketItem }) {
+  const { t } = useLanguage();
+  if (!item.organization) return null;
+  return (
+    <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+      <Building2 size={14} className="text-accent" aria-hidden="true" />
+      <span className="truncate">{item.organization.name}</span>
+      {item.organization.verified && <VerifiedBadge size={15} label={t('marketVerifiedOrg')} />}
+    </p>
+  );
+}
+
+export function MarketPage() {
+  const { t, language } = useLanguage();
+  const { session } = useAuth();
+  const { addToast } = useToast();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const text = useMarketText();
+  // `/market/:id` is the listing page (the itemId branch below); `/market` alone is the market.
+  const { id: itemId } = useParams<{ id?: string }>();
+  // The listing page's picture: where "fly to cart" starts from there.
+  const hero = useRef<HTMLDivElement>(null);
+  const myId = session?.user?.id ?? null;
+
+  const [activeTab, setActiveTab] = useRouteUiState<MarketTab>(myId, '/market', 'tab', 'browse', isMarketTab);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filters, setFilters] = useState<MarketBrowseFilters>(DEFAULT_MARKET_FILTERS);
+  const setFilter = <K extends keyof MarketBrowseFilters>(key: K, value: MarketBrowseFilters[K]) =>
+    setFilters((current) => ({ ...current, [key]: value }));
+
+  const saving = useMarketSaving();
+
+  // The catalogue, a page at a time and searched on the server (hooks/useDirectoryList.ts): the
+  // filters chosen are applied by the database while browsing, and to what a search found.
+  const directory = useDirectoryList<MarketItem>({
+    queryKey: [...queryKeys.market.list(), filters.subcategory, filters.sort, filters.condition, filters.kind],
+    search: searchQuery,
+    searchType: 'market_item',
+    browse: (range) => fetchMarketPage(range, filters, fallbackImage),
+    hydrate: (ids) => fetchMarketItemsByIds(ids, fallbackImage),
+    enabled: !itemId && activeTab === 'browse',
+  });
+  const purchases = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: [...queryKeys.market.list(), 'purchases', myId],
+    queryFn: () => fetchMyPurchases(fallbackImage),
+    enabled: Boolean(myId) && activeTab === 'purchases' && !itemId,
+  });
+  // One listing's page, read by its id — whatever page of the market was loaded.
+  const listing = useQuery({
+    ...publicContentQueryOptions(),
+    queryKey: [...queryKeys.market.list(), 'one', itemId],
+    queryFn: () => fetchMarketItem(itemId!, fallbackImage),
+    enabled: Boolean(itemId),
+  });
+  const refreshMarket = () => queryClient.invalidateQueries({ queryKey: queryKeys.market.list() });
+
+  // Checkout: the wallet is read only when a purchase is being confirmed, not on every visit.
+  const [checkoutItem, setCheckoutItem] = useState<MarketItem | null>(null);
+  const [quantity, setQuantity] = useState(1);
+  const [deliveryChoice, setDeliveryChoice] = useState('');
+  const [shippingAddress, setShippingAddress] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [processing, setProcessing] = useState(false);
+  const wallet = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: [...queryKeys.market.list(), 'wallet', myId],
+    queryFn: () => fetchMarketWallet(myId!),
+    enabled: Boolean(myId) && Boolean(checkoutItem),
+  });
+  // null = not known (still loading, or the read failed): a purchase is never confirmed on an
+  // unknown balance. A person whose wallet row does not exist yet has nothing to spend.
+  const walletBalance = wallet.data ? wallet.data.balance : wallet.isSuccess ? 0 : null;
+  const total = checkoutItem ? Math.round(checkoutItem.price * quantity * 100) / 100 : 0;
+  const maxQuantity = (item: MarketItem) => (item.isDigital ? 1 : Math.max(1, Math.min(MARKET_ORDER_QUANTITY_MAX, item.stock ?? MARKET_ORDER_QUANTITY_MAX)));
+
+  const openCheckout = (item: MarketItem) => {
+    if (!session) {
+      addToast(t('toastLoginToBuy'), 'error');
+      return;
+    }
+    if (item.isMine) {
       addToast(t('toastCannotBuyOwnProduct'), 'error');
       return;
     }
-
-    if (walletBalance < item.price) {
-      addToast(t('toastInsufficientCoins'), 'error');
-      return;
-    }
-
-    setSelectedItemForCheckout(item);
-    setCheckoutShippingAddress('');
-    setCheckoutContactPhone('');
+    setCheckoutItem(item);
+    setQuantity(1);
+    setDeliveryChoice(item.shipping[0] ? `ship:${item.shipping[0].to}` : item.pickupAvailable ? 'pickup' : item.localContact ? 'local' : '');
+    setShippingAddress('');
+    setContactPhone('');
   };
 
-  // Process checkout transaction via the secure process_market_purchase RPC
-  const handleProcessPurchase = async () => {
-    if (!session) return;
-    if (!selectedItemForCheckout) return;
-
-    if (!selectedItemForCheckout.isDigital && !checkoutShippingAddress) {
+  const processPurchase = async () => {
+    if (!session || !checkoutItem) return;
+    if (!checkoutItem.isDigital && shippingAddress.trim().length < 5) {
       addToast(t('toastFillShippingAddress'), 'error');
       return;
     }
-
-    setIsProcessingCheckout(true);
-
+    if (walletBalance === null) {
+      addToast(t('toastErrConnection'), 'error');
+      return;
+    }
+    if (walletBalance < total) {
+      addToast(t('toastInsufficientCoins'), 'error');
+      return;
+    }
+    setProcessing(true);
     try {
-      const { data, error } = await supabase.rpc('process_market_purchase', {
-        item_id_param: selectedItemForCheckout.id,
-        shipping_address_param: selectedItemForCheckout.isDigital ? null : checkoutShippingAddress,
-        contact_phone_param: selectedItemForCheckout.isDigital ? null : checkoutContactPhone
+      const { error } = await supabase.rpc('process_market_purchase', {
+        item_id_param: checkoutItem.id,
+        shipping_address_param: checkoutItem.isDigital ? undefined : shippingAddress.trim(),
+        contact_phone_param: checkoutItem.isDigital ? undefined : contactPhone.trim() || undefined,
+        quantity_param: checkoutItem.isDigital ? 1 : quantity,
+        delivery_param: checkoutItem.isDigital ? undefined : deliveryChoice || undefined,
       });
-
       if (error) {
         console.error('Erro no RPC process_market_purchase:', error);
         addToast(t('errPurchaseFailedPrefix') + error.message, 'error');
-      } else {
-        addToast(`${t('purchaseCompletePrefix')} ${selectedItemForCheckout.name}`, 'success');
-        
-        // Refresh all local databases & dashboards
-        await Promise.all([
-          fetchWallet(),
-          fetchMarketItems(true),
-          fetchPurchases(),
-          fetchSales()
-        ]);
-        
-        setSelectedItemForCheckout(null);
-        setActiveTab('purchases');
+        return;
       }
-    } catch (err: any) {
-      console.error('Exceção ao efetuar checkout:', err);
+      addToast(`${t('purchaseCompletePrefix')} ${checkoutItem.name}`, 'success');
+      void refreshMarket();
+      setCheckoutItem(null);
+      if (itemId) navigate('/market');
+      setActiveTab('purchases');
+    } catch (error) {
+      console.error('Exceção ao efetuar checkout:', error);
       addToast(t('toastErrConnection'), 'error');
     } finally {
-      setIsProcessingCheckout(false);
+      setProcessing(false);
     }
   };
 
-  // Filter & Search Items
-  const filteredItems = marketItems.filter(item => {
-    const matchesCategory = categoryFilter === 'all' || (item.displayCategory || item.category) === categoryFilter;
-    const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          item.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          item.seller.name.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
+  // A search answers for the text; the filters chosen still apply to what it found.
+  const items = directory.items.filter((item) => matchesMarketFilters(item, filters));
 
-  // Separate user items
-  const userItems = marketItems.filter(item => item.seller.id === session?.user?.id);
-  const totalUserSalesValue = salesRecords.reduce((acc, curr) => acc + curr.price, 0);
+  const deliveryOptions = (item: MarketItem) => [
+    ...item.shipping.map((option) => ({
+      id: `ship:${option.to}`,
+      label: `${t('marketShipsTo')} ${text.country(option.to)} · ${text.shippingCost(option, item.currency)} · ${text.days(option.days)}`,
+    })),
+    ...(item.pickupAvailable ? [{ id: 'pickup', label: t('marketPickup') }] : []),
+    ...(item.localContact ? [{ id: 'local', label: t('marketLocalContactShort') }] : []),
+  ];
 
-  // The purchase-confirmation dialog. A payment confirmation IS a normal modal (the
-  // platform uses the same pattern for bookings and credit purchases) — only the item
-  // DETAIL view was asked to stop being one. Extracted to a variable, not duplicated,
-  // because both the browse-tab return below and the standalone detail page (itemId
-  // branch, right below) need to mount it: whichever one is on screen when "Comprar" is
-  // pressed is the one that should show the confirmation.
+  // The purchase confirmation IS a dialog (the platform confirms bookings and credit purchases
+  // the same way). Both the market and the listing page mount it: whichever is on screen when
+  // "Comprar" is pressed shows it.
   const checkoutModal = (
     <AnimatePresence>
-      {selectedItemForCheckout && (
+      {checkoutItem && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={() => setSelectedItemForCheckout(null)}
+            onClick={() => setCheckoutItem(null)}
             className="absolute inset-0 bg-black/85 backdrop-blur-sm"
           />
-
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className="ui-card ui-card--flush ui-liquid-dialog relative w-full max-w-md text-left flex flex-col"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('confirmPayment')}
+            className="ui-card ui-card--flush ui-liquid-dialog relative flex max-h-[min(88vh,760px)] w-full max-w-md flex-col overflow-hidden text-left"
           >
-            {/* Checkout Header */}
-            <div className="p-4 border-b border-border flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <CreditCard size={16} className="text-accent" />
-                <h3 className="ui-section-label">{t('confirmPayment')}</h3>
-              </div>
-              <button
-                onClick={() => setSelectedItemForCheckout(null)}
-                className="p-1.5 hover:bg-surface-2 rounded text-muted-foreground hover:text-foreground transition-colors"
-              >
-                <X size={14} />
+            <header className="ui-sheet-head">
+              <h2 className="ui-section-label">{t('confirmPayment')}</h2>
+              <button type="button" onClick={() => setCheckoutItem(null)} className="ui-control" aria-label={t('cancel')}>
+                <X size={18} />
               </button>
-            </div>
+            </header>
 
-            {/* Product Brief */}
-            <div className="p-4 border-b border-border flex gap-3 items-center">
-              <div className="w-14 h-14 bg-surface rounded-sm overflow-hidden border border-border shrink-0">
-                <img src={selectedItemForCheckout.image} alt={selectedItemForCheckout.name} className="w-full h-full object-cover" />
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <div className="ui-row ui-row--media">
+                <span className="ui-row-thumb"><img src={checkoutItem.image} alt="" /></span>
+                <div className="min-w-0">
+                  <p className="ui-row-title truncate">{checkoutItem.name}</p>
+                  {checkoutItem.organization && <p className="ui-row-desc">{t('marketSoldBy')} {checkoutItem.organization.name}</p>}
+                </div>
+                <span />
               </div>
-              <div className="min-w-0">
-                <span className="text-xs font-semibold text-muted-foreground">
-                  {selectedItemForCheckout.isDigital ? 'Produto Digital' : 'Produto Físico'}
-                </span>
-                <p className="ui-row-title">{selectedItemForCheckout.name}</p>
-                <p className="text-sm text-muted-foreground truncate">Por: {selectedItemForCheckout.seller.name}</p>
-              </div>
-            </div>
 
-            {/* Checkout Inputs (Address for Physical Item) */}
-            <div className="p-5 space-y-4">
-              {!selectedItemForCheckout.isDigital ? (
-                <div className="space-y-3">
+              {!checkoutItem.isDigital ? (
+                <>
+                  {maxQuantity(checkoutItem) > 1 && (
+                    <UiField label={t('marketQuantity')}>
+                      <select value={quantity} onChange={(event) => setQuantity(Number(event.target.value) || 1)}>
+                        {Array.from({ length: maxQuantity(checkoutItem) }, (_, index) => index + 1).map((value) => (
+                          <option key={value} value={value}>{value}</option>
+                        ))}
+                      </select>
+                    </UiField>
+                  )}
+                  {deliveryOptions(checkoutItem).length > 0 && (
+                    <UiField label={t('marketDeliveryOption')}>
+                      <select value={deliveryChoice} onChange={(event) => setDeliveryChoice(event.target.value)}>
+                        {deliveryOptions(checkoutItem).map((option) => (
+                          <option key={option.id} value={option.id}>{option.label}</option>
+                        ))}
+                      </select>
+                    </UiField>
+                  )}
                   <UiField label={<>{t('deliveryAddress')} <span className="text-accent">*</span></>}>
                     <input
                       type="text"
                       required
-                      value={checkoutShippingAddress}
-                      onChange={(e) => setCheckoutShippingAddress(e.target.value)}
+                      value={shippingAddress}
+                      onChange={(event) => setShippingAddress(event.target.value)}
                       placeholder={t('addressPlaceholder')}
-                      className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
+                      autoComplete="street-address"
                     />
                   </UiField>
-                  <UiField label={<>{t('contactPhoneLabel')} <span className="text-accent">*</span></>}>
+                  <UiField label={t('contactPhoneLabel')}>
                     <input
                       type="tel"
-                      required
-                      value={checkoutContactPhone}
-                      onChange={(e) => setCheckoutContactPhone(e.target.value)}
+                      value={contactPhone}
+                      onChange={(event) => setContactPhone(event.target.value)}
                       placeholder="+351 912 345 678"
-                      className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
+                      autoComplete="tel"
                     />
                   </UiField>
-                </div>
+                  {deliveryChoice.startsWith('ship:') && <p className="market-hint">{t('marketShippingPaidToSeller')}</p>}
+                </>
               ) : (
-                <div className="ui-card ui-card--flush ui-card--padded flex gap-3 text-left">
-                  <Award size={18} className="text-accent shrink-0 mt-0.5" />
-                  <div className="text-sm leading-relaxed text-muted-foreground">
-                    <span className="font-bold text-foreground block">{t('instantActivation')}</span>
-                    {t('digitalAvailableImmediately')}
+                <div className="ui-row">
+                  <div className="min-w-0">
+                    <p className="ui-row-title">{t('instantActivation')}</p>
+                    <p className="ui-row-desc">{t('digitalAvailableImmediately')}</p>
                   </div>
+                  <span />
                 </div>
               )}
 
-              {/* Ledger / Price Breakdowns */}
-              <div className="ui-card ui-card--flush ui-card--padded bg-surface-2/50 space-y-2">
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground font-semibold">{t('productPrice')}</span>
-                  <span className="font-bold text-foreground">
-                    {selectedItemForCheckout.currency && selectedItemForCheckout.currency !== 'E' ? (
-                      `${formatPriceInCurrency(selectedItemForCheckout.price, selectedItemForCheckout.currency)} (E ${selectedItemForCheckout.price.toFixed(1)})`
-                    ) : (
-                      `E ${selectedItemForCheckout.price.toFixed(1)}`
-                    )}
+              <div className="ui-row">
+                <p className="ui-row-title">{t('productPrice')}</p>
+                <span className="ui-row-title tabular-nums">{formatListingPrice(checkoutItem.price, checkoutItem.currency)}{quantity > 1 ? ` × ${quantity}` : ''}</span>
+              </div>
+              <div className="ui-row">
+                <p className="ui-row-title">{t('networkFeePanfilo')}</p>
+                <span className="ui-row-desc">{t('freeUppercase')}</span>
+              </div>
+              <div className="ui-row">
+                <p className="ui-row-title">{t('totalToDebit')}</p>
+                <span className="ui-row-title"><CoinAmount value={total} decimals={1} className="font-semibold text-accent" /></span>
+              </div>
+              <div className="ui-row">
+                <p className="ui-row-title">{t('yourCurrentBalance')}</p>
+                {wallet.isLoading ? (
+                  <Loader2 size={16} className="animate-spin text-muted-foreground" aria-hidden="true" />
+                ) : (
+                  <span className="ui-row-title">
+                    <CoinAmount value={walletBalance ?? 0} className={cn(walletBalance !== null && walletBalance < total && 'text-error')} />
                   </span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground font-semibold">{t('networkFeePanfilo')}</span>
-                  <span className="font-bold text-accent">{t('freeUppercase')}</span>
-                </div>
-                <div className="h-[1px] bg-border my-1" />
-                <div className="flex justify-between text-xs">
-                  <span className="text-foreground font-semibold">{t('totalToDebit')}</span>
-                  <CoinAmount value={selectedItemForCheckout.price} decimals={1} className="font-semibold text-accent" />
-                </div>
+                )}
               </div>
-
-              {/* Wallet Balance Check */}
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground font-semibold">{t('yourCurrentBalance')}</span>
-                <CoinAmount value={walletBalance} className="font-semibold text-foreground" />
-              </div>
+              {walletBalance !== null && walletBalance < total && (
+                <p className="market-error" role="alert">
+                  <CircleAlert size={14} aria-hidden="true" />
+                  {t('toastInsufficientCoins')}
+                </p>
+              )}
+              {wallet.isError && (
+                <p className="market-error" role="alert">
+                  <CircleAlert size={14} aria-hidden="true" />
+                  {t('toastErrConnection')}
+                </p>
+              )}
             </div>
 
-            {/* Checkout Actions */}
-            <div className="p-4 border-t border-border flex justify-end gap-3">
+            <div className="flex justify-end gap-2 border-t border-border p-4">
+              <button type="button" onClick={() => setCheckoutItem(null)} className="ui-pill ui-pill--keep-label">{t('cancel')}</button>
               <button
                 type="button"
-                onClick={() => setSelectedItemForCheckout(null)}
-                className="ui-pill"
+                onClick={() => void processPurchase()}
+                disabled={processing || walletBalance === null || walletBalance < total}
+                className="ui-pill ui-pill--primary ui-pill--keep-label"
               >
-                {t('cancel')}
-              </button>
-              <button
-                onClick={handleProcessPurchase}
-                disabled={isProcessingCheckout}
-                className="ui-pill ui-pill--primary"
-              >
-                {isProcessingCheckout ? (
-                  <>
-                    <div className="w-3.5 h-3.5 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                    <span>{t('processingLabel')}</span>
-                  </>
-                ) : (
-                  <span>{t('confirmPurchase')}</span>
-                )}
+                {processing && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
+                {processing ? t('processingLabel') : t('confirmPurchase')}
               </button>
             </div>
           </motion.div>
@@ -850,902 +417,328 @@ export function MarketPage() {
     </AnimatePresence>
   );
 
-  // --- The item detail PAGE (/market/:id) ------------------------------------------------
-  //
-  // Was a modal ("ITEM DETAIL MODAL", opened by a card click) — moved to a real,
-  // navigable, back-button-able page: a search result, a shared link or a browser back/
-  // forward press must all land on real content, not on the browse tab with a dialog that
-  // never opens because the state that drove it lives on a page the visitor never loaded.
-  // Content and fields are unchanged from that modal — every one of them came from the
-  // listing form (name, price, currency, category, description, image, seller, rating,
-  // sales count, digital/physical) and nothing else was invented for this page.
+  const bar = <><SellControl /><CartControl count={saving.savedCount} /></>;
+
+  // ── the listing page (/market/:id) — Amazon's shape: picture, buy box, delivery, details ──
   if (itemId) {
-    const item = marketItems.find((candidate) => candidate.id === itemId) ?? null;
+    const item = listing.data ?? null;
 
     if (!item) {
       return (
-        <div className="mx-auto min-h-screen max-w-3xl bg-background px-4 text-foreground sm:px-6 lg:px-8">
-          <PageHeader backTo="/market" icon={<ShoppingBag className="shrink-0 text-accent" size={28} />} title={t('market') || 'Mercado'} />
-          {isLoadingItems ? (
-            <div className="space-y-4 py-8">
-              <Skeleton className="aspect-video w-full rounded-sm" />
-              <Skeleton className="h-6 w-2/3" />
-              <Skeleton className="h-4 w-1/3" />
+        <div className="ui-shell ui-shell--wide">
+          <PageHeader backTo="/market" title={t('migrantMarketTitle')} right={bar} />
+          {listing.isLoading ? (
+            <div className="market-detail" aria-busy="true">
+              <section className="ui-card"><Skeleton className="aspect-square w-full rounded-none" /></section>
+              <div>
+                <section className="ui-card ui-card--padded space-y-3">
+                  <Skeleton className="h-5 w-3/4" />
+                  <Skeleton className="h-4 w-1/3" />
+                  <Skeleton className="h-8 w-1/2" />
+                  <Skeleton className="h-10 w-full" />
+                </section>
+              </div>
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full border border-border bg-surface-2">
-                <ShoppingBag size={28} className="text-muted-foreground" />
-              </div>
-              <h3 className="ui-section-label">{t('listingNotFound') || 'Anúncio não encontrado'}</h3>
-              <p className="max-w-sm text-sm font-semibold text-muted-foreground">
-                {t('listingNotFoundDesc') || 'Este anúncio já não está disponível.'}
-              </p>
-            </div>
+            <UiEmptyState
+              icon={<ShoppingBag size={26} />}
+              title={t('listingNotFound')}
+              desc={t('listingNotFoundDesc')}
+              action={<Link to="/market" className="ui-pill ui-pill--keep-label">{t('goToMarket')}</Link>}
+            />
           )}
         </div>
       );
     }
 
-    const isOwnListing = item.seller.id === session?.user?.id;
+    const isSaved = saving.savedIds.has(item.id);
+    const stockLine = text.stockLine(item);
 
     return (
-      <div className="mx-auto min-h-screen max-w-5xl bg-background px-4 pb-24 text-foreground sm:px-6 lg:px-8">
-        <PageHeader backTo="/market" icon={<ShoppingBag className="shrink-0 text-accent" size={28} />} title={item.name} />
+      <div className="ui-shell ui-shell--wide">
+        <PageHeader backTo="/market" title={t('migrantMarketTitle')} right={bar} />
 
-        <div className="grid grid-cols-1 gap-8 py-4 lg:grid-cols-2 lg:gap-10">
-          {/* Hero image */}
-          <div className="ui-card ui-card--flush relative aspect-square w-full lg:aspect-[4/5]">
-            <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
-            <div className="absolute left-3 top-3 flex gap-1.5">
-              <span className={cn(
-                'rounded-sm px-2.5 py-1 text-xs font-semibold text-foreground',
-                item.isDigital ? 'bg-blue-600/95' : 'bg-accent/95',
-              )}>
-                {item.isDigital ? 'Produto Digital' : 'Produto Físico'}
-              </span>
-              <span className="rounded-sm border border-accent/20 bg-black/90 px-2.5 py-1 text-xs font-semibold text-accent">
-                <Star size={12} className="fill-current" /> {item.rating}
-              </span>
+        <div className="market-detail">
+          <section className="ui-card">
+            <div ref={hero} className="market-hero">
+              <img src={item.image} alt={item.name} decoding="async" referrerPolicy="no-referrer" />
+              <MarketTags item={item} />
             </div>
-          </div>
+          </section>
 
-          {/* Buy box — the Amazon-shaped column: title, price, seller, one clear CTA */}
-          <div className="flex flex-col gap-5">
-            <div className="space-y-2">
-              <span className="inline-block rounded-sm border border-accent/20 bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent">
-                {t(getCategoryLabelKey(item.displayCategory, item.category))}
-              </span>
-              <h1 className="text-lg font-semibold leading-snug tracking-tight text-foreground">{item.name}</h1>
-              <div className="flex items-center gap-3 text-sm font-semibold text-muted-foreground">
-                <span><Star size={12} className="fill-current" /> {item.rating} {t('outOfFiveStars')}</span>
-                <span>·</span>
-                <span>{item.salesCount} vendas</span>
+          <div>
+            <section className="ui-card ui-card--padded">
+              <p className="ui-row-desc">{text.category(item)}</p>
+              <p className="ui-row-title mt-1 break-words">{item.name}</p>
+              <div className="mt-2"><MarketRating item={item} /></div>
+            </section>
+
+            <UiSectionLabel>{t('salePrice')}</UiSectionLabel>
+            <section className="ui-card">
+              <div className="ui-row">
+                <MarketPrice item={item} large />
+                <span />
               </div>
-            </div>
-
-            <div className="ui-card ui-card--flush ui-card--padded">
-              <span className="block text-xs font-bold text-muted-foreground">{t('salePrice')}</span>
-              {item.currency && item.currency !== 'E' ? (
-                <div className="mt-1 space-y-0.5">
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-sm font-semibold text-accent">{getCurrencyObj(item.currency).symbol}</span>
-                    <span className="text-3xl font-semibold tracking-tighter text-foreground">
-                      {(item.price / getCurrencyObj(item.currency).rate).toFixed(2)}
-                    </span>
-                    <span className="ml-1 text-sm font-semibold text-muted-foreground">
-                      {t(getCurrencyObj(item.currency).labelKey).split(' (')[0]}
-                    </span>
-                  </div>
-                  <div className="text-sm font-bold text-muted-foreground">
-                    {t('equivalentTo')} <CoinAmount value={item.price} decimals={1} className="text-accent" /> {COIN_NAME}
-                  </div>
-                </div>
-              ) : (
-                <div className="mt-1 flex items-baseline gap-1">
-                  <span className="text-[0.7em] font-normal text-accent opacity-60">{COIN_SYMBOL}</span>
-                  <span className="text-3xl font-semibold tracking-tighter text-foreground">{item.price.toFixed(1)}</span>
-                  <span className="ml-1 text-sm font-semibold text-muted-foreground">{COIN_NAME}</span>
+              {stockLine && (
+                <div className="ui-row">
+                  <p className={cn('ui-row-desc', !item.available && 'market-unavailable')}>{stockLine}</p>
+                  <span />
                 </div>
               )}
-              <p className="mt-2 text-xs font-bold text-accent">{t('noHiddenCosts')}</p>
-            </div>
-
-            {isOwnListing ? (
-              <button
-                disabled
-                className="ui-pill w-full cursor-not-allowed"
-              >
-                {t('yourListing')}
-              </button>
-            ) : (
-              <button
-                onClick={() => handleOpenCheckout(item)}
-                className="flex w-full items-center justify-center gap-1.5 rounded-sm bg-cta px-6 py-3 text-xs font-semibold text-cta-foreground transition-all hover:bg-cta-hover"
-              >
-                <span>
-                  Adquirir por {item.currency && item.currency !== 'E' ? formatPriceInCurrency(item.price, item.currency) : `E ${item.price.toFixed(1)}`}
-                </span>
-                <ArrowRight size={13} />
-              </button>
-            )}
-
-            {/* Seller info */}
-            <div className="space-y-1.5 border-t border-border pt-4">
-              <h4 className="ui-section-label">{t('sellerInformation')}</h4>
-              <div className="flex items-center justify-between pt-1">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface-2 text-xs font-semibold text-foreground">
-                    {item.seller.name.charAt(0)}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-1">
-                      <span className="text-xs font-bold leading-none text-foreground">{item.seller.name}</span>
-                      {item.seller.isVerified && <Check size={14} className="text-accent" />}
-                    </div>
-                    <span className="text-xs font-bold text-muted-foreground">{t('registeredSeller')}</span>
-                  </div>
-                </div>
-                {item.seller.isVerified && (
-                  <span className="rounded-sm border border-accent/20 bg-accent/5 px-2 py-1 text-xs font-semibold text-accent">
-                    {t('verifiedByTeam')}
-                  </span>
+              <div className="market-buy-actions">
+                {item.isMine ? (
+                  <span className="ui-pill ui-pill--keep-label cursor-default">{t('marketOwnOrganization')}</span>
+                ) : !item.available ? (
+                  <span className="ui-pill ui-pill--keep-label cursor-default">{t('marketUnavailable')}</span>
+                ) : (
+                  <>
+                    <button type="button" onClick={() => openCheckout(item)} className="ui-pill ui-pill--primary ui-pill--keep-label">
+                      {t('marketBuyNow')}
+                    </button>
+                    {saving.canSave && (
+                      <button
+                        type="button"
+                        onClick={() => void saving.toggleSaved(item, hero.current)}
+                        disabled={saving.pendingId === item.id}
+                        aria-pressed={isSaved}
+                        className="ui-pill ui-pill--keep-label"
+                      >
+                        {saving.pendingId === item.id
+                          ? <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                          : <ShoppingCart size={16} aria-hidden="true" fill={isSaved ? 'currentColor' : 'none'} />}
+                        {isSaved ? t('marketInCart') : t('marketSaveToCart')}
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
-            </div>
+              <div className="ui-row">
+                <p className="ui-row-desc">{t('noHiddenCosts')}</p>
+                <span />
+              </div>
+            </section>
+
+            <UiSectionLabel>{t('marketDelivery')}</UiSectionLabel>
+            <section className="ui-card"><MarketDeliveryRows item={item} /></section>
+
+            <UiSectionLabel>{t('marketDetails')}</UiSectionLabel>
+            <section className="ui-card"><MarketDetailRows item={item} /></section>
+
+            {item.organization && (
+              <>
+                <UiSectionLabel>{t('marketSoldBy')}</UiSectionLabel>
+                <section className="ui-card">
+                  <div className="ui-row ui-row--media">
+                    <span className="ui-row-thumb ui-row-thumb--round"><Building2 size={18} /></span>
+                    <div className="min-w-0">
+                      <OrganizationLine item={item} />
+                      <p className="ui-row-desc">{item.organization.verified ? t('marketVerifiedOrg') : t('marketOrgOnBusiness')}</p>
+                    </div>
+                    <span />
+                  </div>
+                </section>
+              </>
+            )}
           </div>
         </div>
 
-        {/* Description — full, unclipped, its own section below the fold like a real
-            product page, not a few lines squeezed under a scroll cap. */}
-        <div className="space-y-2 border-t border-border py-6">
-          <h4 className="ui-section-label">{t('productServiceDescription')}</h4>
-          <p className="whitespace-pre-line text-sm font-semibold leading-relaxed text-muted-foreground">
-            {item.description}
-          </p>
-        </div>
+        <UiSectionLabel>{t('productServiceDescription')}</UiSectionLabel>
+        <section className="ui-card ui-card--padded">
+          <p className="market-description">{item.description}</p>
+        </section>
 
         {checkoutModal}
       </div>
     );
   }
 
+  // ── the market ─────────────────────────────────────────────────────────────────────────
+  const sectionLabel = directory.searching
+    ? t('marketResults')
+    : filters.subcategory !== 'all'
+      ? stripLeadingEmoji(t(MARKET_CATEGORIES.find((c) => c.id === filters.subcategory)?.labelKey ?? 'catOtherProductsPlain'))
+      : t(SORT_LABEL_KEY[filters.sort]);
+
   return (
     <div className="ui-shell ui-shell--wide">
-      {/* Header */}
-      <PageHeader
-        backTo="/"
-        title={t('migrantMarketTitle')}
+      <PageHeader backTo="/" title={t('migrantMarketTitle')} right={bar} />
+
+      <UiTabStrip<MarketTab>
+        className="mb-[14px]"
+        label={t('migrantMarketTitle')}
+        value={activeTab}
+        onChange={setActiveTab}
+        tabs={[
+          { id: 'browse', label: t('exploreMarket'), icon: Store },
+          { id: 'purchases', label: t('myPurchases'), icon: Package },
+        ]}
       />
 
-      {/* The wallet used to sit beside this banner in a third column. It lives
-          on its own page now, so the banner takes the full width rather than
-          leaving a gap where the balance was. */}
-      <div className="mb-8">
-
-        {/* Welcome and store introduction */}
-        <div className="ui-card ui-card--flush ui-card--padded flex flex-col justify-between relative">
-          <div className="absolute right-0 bottom-0 opacity-10 pointer-events-none translate-x-12 translate-y-12">
-            <ShoppingBag size={240} className="text-accent" />
-          </div>
-          <div className="relative z-10 space-y-2">
-            <div className="flex items-center gap-2 text-accent text-xs font-semibold">
-              <Sparkles size={14} />
-              <span>{t('marketCentralTitle')}</span>
-            </div>
-            <h1 className="text-xl md:text-2xl font-semibold text-foreground tracking-tight">
-              {t('migrantMarketUpper')}
-            </h1>
-            <p className="text-xs text-muted-foreground max-w-xl leading-relaxed">
-              {t('marketEcosystemDescShort')} <span className="text-accent font-bold">HIMMIH</span>. {t('marketEcosystemDescLong')}
-            </p>
-          </div>
-          
-        </div>
-
-      </div>
-
       {activeTab === 'browse' && (
-        <PageFilterBar
-          label={language === 'pt' ? 'Filtrar por:' : 'Filters:'}
-          searchValue={searchQuery}
-          onSearchChange={setSearchQuery}
-          searchPlaceholder={language === 'pt' ? 'Pesquisar itens, guias...' : 'Search items, guides...'}
-          className="mb-6"
-        >
-          <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={filterSelectClassName}>
-            <option value="all">{language === 'pt' ? t('allProducts') : 'All Products'}</option>
-            {ECOMMERCE_CATEGORIES.map(cat => (
-              <option key={cat.id} value={cat.id}>{t(cat.labelKey)}</option>
-            ))}
-          </select>
-        </PageFilterBar>
+        <>
+          <PageFilterBar
+            label={t('filters')}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder={t('marketSearchPlaceholder')}
+          >
+            <select
+              value={filters.sort}
+              onChange={(event) => { if (isMarketSort(event.target.value)) setFilter('sort', event.target.value); }}
+              className={filterSelectClassName}
+              aria-label={t('marketSortLabel')}
+            >
+              {MARKET_SORTS.map((sort) => <option key={sort} value={sort}>{t(SORT_LABEL_KEY[sort])}</option>)}
+            </select>
+            <select
+              value={filters.subcategory}
+              onChange={(event) => setFilter('subcategory', event.target.value)}
+              className={filterSelectClassName}
+              aria-label={t('category')}
+            >
+              <option value="all">{t('allProducts')}</option>
+              {MARKET_CATEGORIES.map((category) => (
+                <option key={category.id} value={category.id}>{stripLeadingEmoji(t(category.labelKey))}</option>
+              ))}
+            </select>
+            <select
+              value={filters.condition}
+              onChange={(event) => setFilter('condition', isMarketCondition(event.target.value) ? event.target.value : 'all')}
+              className={filterSelectClassName}
+              aria-label={t('marketConditionLabel')}
+            >
+              <option value="all">{t('marketConditionAny')}</option>
+              {MARKET_CONDITIONS.map((value) => <option key={value} value={value}>{t(CONDITION_LABEL_KEY[value])}</option>)}
+            </select>
+            <select
+              value={filters.kind}
+              onChange={(event) => { if (isMarketKind(event.target.value)) setFilter('kind', event.target.value); }}
+              className={filterSelectClassName}
+              aria-label={t('marketKindLabel')}
+            >
+              {MARKET_KINDS.map((kind) => (
+                <option key={kind} value={kind}>
+                  {kind === 'all' ? t('marketKindAll') : kind === 'physical' ? t('marketKindPhysical') : t('marketKindDigital')}
+                </option>
+              ))}
+            </select>
+          </PageFilterBar>
+
+          {/* Shop by category: the Apple Store's strip — a picture and a name per category. */}
+          <MarketCategoryStrip value={filters.subcategory} onChange={(subcategory) => setFilter('subcategory', subcategory)} />
+
+          <UiSectionLabel>{sectionLabel}</UiSectionLabel>
+          {directory.isLoading ? (
+            <div className="market-grid" aria-busy="true" aria-label={t('searchingRealAds')}>
+              {Array.from({ length: 8 }, (_, index) => (
+                <div key={index} className="market-cell" aria-hidden="true">
+                  <Skeleton className="aspect-square w-full rounded-2xl" />
+                  <div className="market-cell-body">
+                    <Skeleton className="h-3.5 w-5/6" />
+                    <Skeleton className="h-3.5 w-1/2" />
+                    <Skeleton className="h-5 w-2/5" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : items.length === 0 && !directory.isError ? (
+            <UiEmptyState
+              icon={<ShoppingBag size={26} />}
+              title={t('noProductFound')}
+              desc={t('noResultsForFilter')}
+              action={
+                <button type="button" onClick={() => navigateToTrustedBusinessOrigin(`${businessOrigin()}/market`)} className="ui-pill ui-pill--primary ui-pill--keep-label">
+                  {t('marketSellOnBusiness')}
+                </button>
+              }
+            />
+          ) : (
+            <div className={cn('market-grid transition-opacity', directory.isUpdating && 'opacity-60')} aria-busy={directory.isUpdating}>
+              {items.map((item) => (
+                <MarketProductCard
+                  key={item.id}
+                  item={item}
+                  isOwn={item.isMine}
+                  saved={saving.savedIds.has(item.id)}
+                  canSave={saving.canSave}
+                  saving={saving.pendingId === item.id}
+                  onToggleSave={(target, source) => void saving.toggleSaved(target, source)}
+                />
+              ))}
+            </div>
+          )}
+          <DirectoryFooter {...directory} />
+        </>
       )}
 
-      {/* Tabs Controller Block */}
-      <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border mb-6">
-        {[
-          { id: 'browse', labelKey: 'exploreMarket', icon: Store },
-          { id: 'sell', labelKey: 'publishListing', icon: Plus },
-          { id: 'my-shop', labelKey: 'mySellerPanel', icon: TrendingUp },
-          { id: 'purchases', labelKey: 'myPurchases', icon: Package, count: purchasedItems.length }
-        ].map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id as any)}
-            className={cn(
-              "shrink-0 flex items-center gap-2 px-4 py-3 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap",
-              activeTab === tab.id
-                ? "border-accent text-accent"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <tab.icon size={14} />
-            <span>{t(tab.labelKey)}</span>
-            {!!tab.count && (
-              <span className={cn(
-                "px-1.5 py-0.5 rounded-sm text-xs font-bold leading-none",
-                activeTab === tab.id ? "bg-accent text-accent-foreground" : "bg-surface-2 text-muted-foreground"
-              )}>
-                {tab.count}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
-
-      {/* RENDER TAB CONTENTS */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activeTab}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          transition={{ duration: 0.2 }}
-        >
-          {/* TAB 1: BROWSE PRODUCTS */}
-          {activeTab === 'browse' && (
-            <div className="space-y-6">
-              {/* Products list grid */}
-              {isLoadingItems ? (
-                <div className="ui-card ui-card--flush text-center py-24 flex flex-col items-center justify-center">
-                  <div className="w-10 h-10 border-4 border-accent border-t-transparent rounded-full animate-spin mb-4" />
-                  <p className="text-xs font-semibold text-muted-foreground">{t('searchingRealAds')}</p>
-                </div>
-              ) : filteredItems.length === 0 ? (
-                <div className="ui-card ui-card--flush text-center py-16">
-                  <ShoppingBag className="text-accent mx-auto mb-4" size={32} />
-                  <h3 className="ui-section-label">{t('noProductFound')}</h3>
-                  <p className="text-sm text-muted-foreground font-semibold max-w-sm mx-auto mb-4">
-                    {t('noResultsForFilter')}
-                  </p>
-                  <button
-                    onClick={() => setActiveTab('sell')}
-                    className="ui-pill ui-pill--primary"
-                  >
-                    {t('beFirstToPost')}
-                  </button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1">
-                  {filteredItems.map(item => (
-                    <div 
-                      key={item.id}
-                      className="ui-card ui-card--flush flex flex-col justify-between group hover:border-accent/40 transition-all"
-                    >
-                      {/* Product image block */}
-                      <div 
-                        onClick={() => navigate(`/market/${item.id}`)}
-                        className="h-48 bg-background relative overflow-hidden border-b border-border cursor-pointer"
-                      >
-                        <img 
-                          src={item.image} 
-                          alt={item.name} 
-                          className="w-full h-full object-cover opacity-80 group-hover:opacity-100 group-hover:scale-105 transition-all duration-300"
-                        />
-                        <div className="absolute top-2 right-2 flex gap-1">
-                          <span className={cn(
-                            "px-2 py-0.5 text-xs font-semibold rounded-sm text-foreground",
-                            item.isDigital ? "bg-blue-600/80" : "bg-accent/80"
-                          )}>
-                            {item.isDigital ? 'Digital' : 'Físico'}
-                          </span>
-                          <span className="px-2 py-0.5 text-xs font-semibold rounded-sm bg-black/70 text-accent">
-                            <Star size={12} className="fill-current" /> {item.rating}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Content details */}
-                      <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
-                        <div
-                          onClick={() => navigate(`/market/${item.id}`)}
-                          className="space-y-1.5 cursor-pointer"
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-semibold text-muted-foreground">
-                              {t(getCategoryLabelKey(item.displayCategory, item.category))}
-                            </span>
-                            <span className="text-sm text-muted-foreground font-bold">
-                              {item.salesCount} vendas
-                            </span>
-                          </div>
-                          
-                          <p className="ui-row-title">
-                            {item.name}
-                          </p>
-                          
-                          <p className="text-sm text-muted-foreground line-clamp-2 leading-relaxed">
-                            {item.description}
-                          </p>
-                        </div>
-
-                        {/* Price and Action row */}
-                        <div className="pt-4 border-t border-border flex items-center justify-between mt-auto">
-                          <div>
-                            <span className="text-xs font-bold text-muted-foreground block">{t('priceLabel')}</span>
-                            <div className="flex flex-col">
-                              <div className="flex items-baseline gap-1">
-                                {item.currency && item.currency !== 'E' ? (
-                                  <>
-                                    <span className="text-sm font-semibold text-accent">
-                                      {getCurrencyObj(item.currency).symbol}
-                                    </span>
-                                    <span className="text-lg font-semibold text-foreground tracking-tighter">
-                                      {(item.price / getCurrencyObj(item.currency).rate).toFixed(2)}
-                                    </span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <span className="text-[0.7em] font-normal text-accent opacity-60">{COIN_SYMBOL}</span>
-                                    <span className="text-lg font-semibold text-foreground tracking-tighter">
-                                      {item.price.toFixed(1)}
-                                    </span>
-                                  </>
-                                )}
-                              </div>
-                              {item.currency && item.currency !== 'E' && (
-                                <span className="text-xs text-muted-foreground font-bold -mt-0.5">
-                                  Equiv. <CoinAmount value={item.price} decimals={1} />
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
-                          {item.seller.id === session?.user.id ? (
-                            <button 
-                              disabled
-                              className="ui-chip ui-chip--sm cursor-not-allowed"
-                            >
-                              {t('yourItem')}
-                            </button>
-                          ) : (
-                            <button
-                              onClick={() => handleOpenCheckout(item)}
-                              className="ui-pill ui-pill--primary"
-                            >
-                              <span>{t('acquire')}</span>
-                              <ArrowRight size={12} />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Footer Seller profile card */}
-                      <div className="px-4 py-2 bg-surface-2 border-t border-border flex items-center justify-between text-sm text-muted-foreground">
-                        <div className="flex items-center gap-1.5 truncate">
-                          <span className="shrink-0">{t('byLabel')}</span>
-                          <span className="font-bold text-foreground truncate">{item.seller.name}</span>
-                          {item.seller.isVerified && (
-                            <Check size={14} className="text-accent shrink-0" />
-                          )}
-                        </div>
-                        {item.seller.id === session?.user.id && (
-                          <button 
-                            onClick={(e) => handleRemoveItem(item.id, e)}
-                            className="text-accent hover:text-accent p-1 rounded transition-colors shrink-0"
-                            title={t('removeAdvertisedProduct')}
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* TAB 2: SELL ITEM FORM */}
-          {activeTab === 'sell' && (
-            <div className="ui-card ui-card--flush ui-card--padded max-w-2xl mx-auto">
-              <div className="border-b border-border pb-4 mb-6">
-                <div className="flex items-center gap-2 text-accent text-xs font-bold">
-                  <Store size={14} />
-                  <span>{t('advertiseNewProduct')}</span>
-                </div>
-                <h2 className="text-md font-semibold text-foreground mt-1">{t('createMarketListing')}</h2>
-                <p className="text-sm text-muted-foreground font-semibold mt-0.5">
-                  {t('publishServicesEarnCoins')}
-                </p>
-              </div>
-
-              <form onSubmit={handleCreateListing} className="space-y-5">
-                
-                {/* Item Name */}
-                <UiField label={<>{t('itemName')} <span className="text-accent">*</span></>}>
-                  <input 
-                    type="text"
-                    required
-                    value={newItemName}
-                    onChange={(e) => setNewItemName(e.target.value)}
-                    placeholder={t('itemNamePlaceholder')}
-                    className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
-                  />
-                </UiField>
-
-                {/* Grid Category & Price */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <UiField label={<>{t('category')} <span className="text-accent">*</span></>}>
-                    <select 
-                      value={newItemCategory}
-                      onChange={(e) => setNewItemCategory(e.target.value)}
-                      className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
-                    >
-                      {ECOMMERCE_CATEGORIES.map(cat => (
-                        <option key={cat.id} value={cat.id}>{t(cat.labelKey)}</option>
-                      ))}
-                    </select>
-                  </UiField>
-
-                  <UiField label={<>{t('priceAndCurrency')} <span className="text-accent">*</span></>}>
-                    <div className="flex gap-2">
-                      <select
-                        value={newItemCurrency}
-                        onChange={(e) => setNewItemCurrency(e.target.value)}
-                        className="rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
-                      >
-                        {ECOMMERCE_CURRENCIES.map(cur => (
-                          <option key={cur.id} value={cur.id} className="text-foreground bg-surface">
-                            {cur.symbol} ({cur.id})
-                          </option>
-                        ))}
-                      </select>
-                      <div className="relative flex-1">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-accent font-semibold text-xs">
-                          {getCurrencyObj(newItemCurrency).symbol}
-                        </span>
-                        <input 
-                          type="number"
-                          step="0.01"
-                          min="0.01"
-                          required
-                          value={newItemPrice}
-                          onChange={(e) => setNewItemPrice(e.target.value)}
-                          placeholder={t('pricePlaceholderExample')}
-                          className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none pl-8"
-                        />
-                      </div>
-                    </div>
-                    {newItemCurrency !== 'E' && newItemPrice && !isNaN(parseFloat(newItemPrice)) && (
-                      <div className="text-sm text-accent/80 font-bold flex items-center gap-1 mt-1">
-                        <span>{t('convertedToTransaction')}</span>
-                        <span className="font-semibold text-accent"><CoinAmount value={parseFloat(newItemPrice) * getCurrencyObj(newItemCurrency).rate} decimals={1} /> {COIN_NAME}</span>
-                      </div>
-                    )}
-                  </UiField>
-                </div>
-
-                {/* Digital Item Checkbox */}
-                <div className="p-4 flex items-center gap-3 bg-surface-2/40">
-                  <input 
-                    type="checkbox"
-                    id="isDigital"
-                    checked={isDigital}
-                    onChange={(e) => setIsDigital(e.target.checked)}
-                    className="w-4 h-4 text-accent bg-surface-2 border-border rounded focus:ring-0"
-                  />
-                  <div className="text-left">
-                    <label htmlFor="isDigital" className="ui-field-label ui-field-label--inline cursor-pointer block">
-                      {t('isDigitalItemQ')}
-                    </label>
-                    <span className="text-sm text-muted-foreground leading-relaxed block mt-0.5">
-                      {t('digitalItemsNoShipping')}
-                    </span>
+      {activeTab === 'purchases' && (
+        !myId ? (
+          <UiEmptyState icon={<Package size={26} />} title={t('toastLoginToBuy')} />
+        ) : (
+          <>
+            <UiSectionLabel>{t('myPurchaseHistory')}</UiSectionLabel>
+            {purchases.isLoading ? (
+              <section className="ui-card" aria-busy="true" aria-label={t('searchingPurchaseHistory')}>
+                {Array.from({ length: 3 }, (_, index) => (
+                  <div key={index} className="ui-row ui-row--media" aria-hidden="true">
+                    <Skeleton className="h-11 w-11 rounded-[10px]" />
+                    <div className="space-y-2"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-3 w-1/3" /></div>
+                    <span />
                   </div>
-                </div>
-
-                {/* Description */}
-                <UiField label={<>{t('detailedItemDescription')} <span className="text-accent">*</span></>}>
-                  <textarea 
-                    required
-                    rows={4}
-                    value={newItemDesc}
-                    onChange={(e) => setNewItemDesc(e.target.value)}
-                    placeholder={t('describeProductPlaceholder')}
-                    className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
-                  />
-                </UiField>
-
-                {/* Image Selection & Upload Section */}
-                <div className="space-y-3">
-                  <UiField label={<>{t('listingCoverImage')} <span className="text-accent">*</span></>}>
-                    <div className="flex gap-2">
-                      <button 
-                        type="button"
-                        onClick={() => setCustomImageActive(true)}
-                        className={cn(
-                          "text-xs font-semibold px-2.5 py-1 rounded-sm transition-colors",
-                          customImageActive ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
-                        )}
-                      >
-                        {t('doUpload')}
-                      </button>
-                      <button 
-                        type="button"
-                        onClick={() => setCustomImageActive(false)}
-                        className={cn(
-                          "text-xs font-semibold px-2.5 py-1 rounded-sm transition-colors",
-                          !customImageActive ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
-                        )}
-                      >
-                        {t('usePreset')}
-                      </button>
-                    </div>
-                  </UiField>
-
-                  {customImageActive ? (
-                    <div className="space-y-3">
-                      {customImageUrl ? (
-                        <div className="relative aspect-video">
-                          <img src={customImageUrl} alt={t('coverUploadedAlt')} className="w-full h-full object-cover" />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end justify-between p-3">
-                            <span className="text-xs font-semibold text-accent bg-black/80 px-2.5 py-1 rounded-sm border border-accent/20">
-                              {t('uploadComplete')}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => setCustomImageUrl('')}
-                              className="p-1.5 bg-cta hover:bg-cta text-cta-foreground rounded transition-colors"
-                              title={t('removeImage')}
-                            >
-                              <X size={14} />
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div
-                          onDragEnter={handleDrag}
-                          onDragOver={handleDrag}
-                          onDragLeave={handleDrag}
-                          onDrop={handleDrop}
-                          className={cn(
-                            "border-2 border-dashed rounded-sm p-8 text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[160px]",
-                            dragActive ? "border-accent bg-accent/5" : "border-border hover:border-muted-foreground bg-surface-2/30"
-                          )}
-                          onClick={() => document.getElementById('market-file-input')?.click()}
-                        >
-                          <input
-                            type="file"
-                            id="market-file-input"
-                            className="hidden"
-                            accept="image/*"
-                            onChange={(e) => {
-                              if (e.target.files && e.target.files[0]) {
-                                handleFileUpload(e.target.files[0]);
-                              }
-                            }}
-                          />
-                          {isUploading ? (
-                            <div className="flex flex-col items-center">
-                              <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin mb-3" />
-                              <p className="text-sm font-semibold text-accent">{t('sendingImage')}</p>
-                            </div>
-                          ) : (
-                            <>
-                              <Upload className="text-accent mb-3" size={32} />
-                              <p className="text-sm font-semibold text-foreground">
-                                {t('dragDropCoverImage')}
-                              </p>
-                              <p className="text-xs font-semibold text-muted-foreground mt-1">
-                                {t('orClickToSelectDevice')}
-                              </p>
-                              <p className="text-xs text-muted-foreground font-bold mt-2">
-                                {t('imageFormatsMax5mb')}
-                              </p>
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      <p className="text-xs text-muted-foreground font-semibold">{t('selectReadyImageTemplate')}</p>
-                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                        {PRESET_IMAGES.map((img, i) => (
-                          <button
-                            key={i}
-                            type="button"
-                            onClick={() => {
-                              setNewItemImage(img.url);
-                              setCustomImageActive(false);
-                            }}
-                            className={cn(
-                              "relative aspect-square rounded-sm overflow-hidden border bg-black group",
-                              (!customImageActive && newItemImage === img.url) ? "border-accent" : "border-border hover:border-muted-foreground"
-                            )}
-                            title={t(img.nameKey)}
-                          >
-                            <img src={img.url} alt={t(img.nameKey)} className="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" />
-                            {(!customImageActive && newItemImage === img.url) && (
-                              <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                                <Check size={24} className="text-accent" />
-                              </div>
-                            )}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Submit button */}
-                <div className="pt-4 border-t border-border flex justify-end gap-3">
-                  <button 
-                    type="button"
-                    onClick={() => setActiveTab('browse')}
-                    className="ui-pill"
-                  >
-                    {t('cancel')}
-                  </button>
-                  <button 
-                    type="submit"
-                    className="ui-pill ui-pill--primary"
-                  >
-                    {t('publishListing')}
-                  </button>
-                </div>
-              </form>
-            </div>
-          )}
-
-          {/* TAB 3: SELLER DASHBOARD */}
-          {activeTab === 'my-shop' && (
-            <div className="space-y-6">
-              
-              {/* Seller metrics grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                
-                <div className="ui-card ui-card--flush ui-card--padded">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-semibold text-muted-foreground">{t('totalAdvertised')}</span>
-                    <Store size={14} className="text-accent" />
-                  </div>
-                  <p className="ui-row-title">{userItems.length} Itens</p>
-                  <p className="text-sm text-muted-foreground font-semibold mt-1">{t('activeMarketListings')}</p>
-                </div>
-
-                <div className="ui-card ui-card--flush ui-card--padded">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-semibold text-muted-foreground">{t('salesMade')}</span>
-                    <ShoppingBag size={14} className="text-accent" />
-                  </div>
-                  <p className="ui-row-title">{salesRecords.length} Pedidos</p>
-                  <p className="text-sm text-muted-foreground font-semibold mt-1">{t('communityOrderSimulation')}</p>
-                </div>
-
-                <div className="ui-card ui-card--flush ui-card--padded border-accent/20 bg-gradient-to-br from-surface to-[#1e1c15]">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-semibold text-accent">{t('storeEarnings')}</span>
-                    <DollarSign size={14} className="text-accent" />
-                  </div>
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-[0.7em] font-normal text-accent opacity-60">{COIN_SYMBOL}</span>
-                    <p className="ui-row-title">{totalUserSalesValue.toFixed(1)}</p>
-                  </div>
-                  <p className="text-sm text-muted-foreground font-semibold mt-1">{t('volumeInEmigrantCoins')}</p>
-                </div>
-              </div>
-
-              {/* Lower grid: Listings and Orders */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                
-                {/* Active Listings Column */}
-                <div className="ui-card ui-card--flush ui-card--padded flex flex-col justify-between">
-                  <div>
-                    <div className="border-b border-border pb-3 mb-4 flex items-center justify-between">
-                      <h3 className="ui-section-label">{t('myActiveListings')}</h3>
-                      <button 
-                        onClick={() => setActiveTab('sell')}
-                        className="text-xs font-semibold text-accent hover:underline flex items-center gap-1"
-                      >
-                        <Plus size={10} />
-                        <span>{t('newItem')}</span>
-                      </button>
-                    </div>
-
-                    {userItems.length === 0 ? (
-                      <div className="text-center py-12 text-muted-foreground">
-                        <p className="text-sm font-semibold">{t('noItemsListedYet')}</p>
-                        <p className="text-sm mt-1 opacity-70">{t('publishToAppearHere')}</p>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        {userItems.map(item => (
-                          <div key={item.id} className="p-4 flex gap-3 items-center justify-between">
-                            <div className="flex items-center gap-3 min-w-0">
-                              <div className="w-10 h-10 bg-surface rounded-sm overflow-hidden shrink-0">
-                                <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
-                              </div>
-                              <div className="min-w-0">
-                                <p className="ui-row-title">{item.name}</p>
-                                <span className="text-xs font-semibold text-muted-foreground block mt-0.5">
-                                  {item.isDigital ? 'Digital' : 'Físico'} • {item.salesCount} vendas
-                                </span>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-3 shrink-0">
-                              <div className="text-right">
-                                <div className="flex items-baseline gap-0.5 justify-end">
-                                  {item.currency && item.currency !== 'E' ? (
-                                    <>
-                                      <span className="text-sm font-semibold text-accent">
-                                        {getCurrencyObj(item.currency).symbol}
-                                      </span>
-                                      <span className="text-sm font-semibold text-foreground">
-                                        {(item.price / getCurrencyObj(item.currency).rate).toFixed(2)}
-                                      </span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <span className="text-[0.7em] font-normal text-accent opacity-60">{COIN_SYMBOL}</span>
-                                      <span className="text-sm font-semibold text-foreground">{item.price.toFixed(1)}</span>
-                                    </>
-                                  )}
-                                </div>
-                                {item.currency && item.currency !== 'E' && (
-                                  <div className="text-xs text-muted-foreground font-bold">
-                                    <CoinAmount value={item.price} decimals={1} />
-                                  </div>
-                                )}
-                              </div>
-                              <button 
-                                onClick={(e) => handleRemoveItem(item.id, e)}
-                                className="text-accent hover:text-accent p-1.5 bg-surface rounded border border-border hover:border-accent/20 transition-all"
-                                title={t('removeItem')}
-                              >
-                                <Trash2 size={12} />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Simulated recent sales Column */}
-                <div className="ui-card ui-card--flush ui-card--padded flex flex-col justify-between">
-                  <div>
-                    <div className="border-b border-border pb-3 mb-4">
-                      <h3 className="ui-section-label">{t('salesHistory')}</h3>
-                    </div>
-
-                    {salesRecords.length === 0 ? (
-                      <div className="text-center py-12 text-muted-foreground">
-                        <p className="text-sm font-semibold">{t('noSalesYet')}</p>
-                        <p className="text-sm mt-1 opacity-70">{t('communitySimulatesPurchase')}</p>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        {salesRecords.map(sale => (
-                          <div key={sale.id} className="p-4 flex items-center justify-between text-xs">
-                            <div className="text-left space-y-0.5">
-                              <p className="font-semibold text-foreground">{sale.itemName}</p>
-                              <p className="text-sm text-muted-foreground">{t('byLabel')} <span className="font-bold text-foreground">{sale.buyerName}</span> • {sale.date}</p>
-                            </div>
-                            <div className="flex items-baseline gap-0.5 text-accent">
-                              <span className="text-sm font-semibold">+E</span>
-                              <span className="text-sm font-semibold">{sale.price.toFixed(1)}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 4: MY PURCHASES */}
-          {activeTab === 'purchases' && (
-            <div className="ui-card ui-card--flush ui-card--padded">
-              <div className="border-b border-border pb-3 mb-6">
-                <h3 className="ui-section-label">{t('myPurchaseHistory')}</h3>
-                <p className="text-sm text-muted-foreground font-semibold mt-0.5">
-                  {t('accessDigitalGuidesDesc')}
-                </p>
-              </div>
-
-              {isLoadingPurchases ? (
-                <div className="text-center py-24 flex flex-col items-center justify-center">
-                  <div className="w-10 h-10 border-4 border-accent border-t-transparent rounded-full animate-spin mb-4" />
-                  <p className="text-xs font-semibold text-muted-foreground">{t('searchingPurchaseHistory')}</p>
-                </div>
-              ) : purchasedItems.length === 0 ? (
-                <div className="text-center py-16 text-muted-foreground">
-                  <Package className="text-accent mx-auto mb-4" size={32} />
-                  <h3 className="ui-section-label">{t('noPurchasesMade')}</h3>
-                  <p className="text-sm text-muted-foreground font-semibold max-w-sm mx-auto">
-                    {t('noPurchasesDesc')}
-                  </p>
-                  <button 
-                    onClick={() => setActiveTab('browse')}
-                    className="ui-pill ui-pill--primary mt-6"
-                  >
+                ))}
+              </section>
+            ) : (purchases.data ?? []).length === 0 ? (
+              <UiEmptyState
+                icon={<Package size={26} />}
+                title={t('noPurchasesMade')}
+                desc={t('noPurchasesDesc')}
+                action={
+                  <button type="button" onClick={() => setActiveTab('browse')} className="ui-pill ui-pill--primary ui-pill--keep-label">
                     {t('goToMarket')}
                   </button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {purchasedItems.map(record => (
-                    <div 
-                      key={record.id}
-                      className="p-4 hover:border-accent/30 flex gap-4 transition-colors"
-                    >
-                      <div className="w-16 h-16 bg-surface border border-border rounded-sm overflow-hidden shrink-0">
-                        <img src={record.image} alt={record.itemName} className="w-full h-full object-cover" />
-                      </div>
-                      <div className="flex-1 min-w-0 flex flex-col justify-between">
-                        <div className="text-left space-y-0.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold px-1.5 py-0.5 rounded-sm bg-accent/10 text-accent border border-accent/20">
-                              {t('acquired')}
-                            </span>
-                            <span className="text-sm text-muted-foreground">{record.date}</span>
-                          </div>
-                          <p className="ui-row-title">{record.itemName}</p>
-                          <p className="text-sm text-muted-foreground">{t('sellerLabel')} <span className="font-bold text-foreground">{record.sellerName}</span></p>
-                        </div>
-
-                        <div className="pt-3 border-t border-border/50 flex items-center justify-between mt-2">
-                          <div className="flex items-baseline gap-0.5">
-                            <span className="text-[0.7em] font-normal text-accent opacity-60">{COIN_SYMBOL}</span>
-                            <span className="text-xs font-semibold text-foreground">{record.price.toFixed(1)}</span>
-                          </div>
-
-                          {record.isDigital ? (
-                            <button 
-                              onClick={() => {
-                                alert(`${t('simulatedDownloadPrefix')} ${record.itemName}.pdf ${t('simulatedDownloadSuffix')}`);
-                                addToast(t('toastGuideDownloaded'), 'success');
-                              }}
-                              className="ui-pill ui-pill--primary"
-                            >
-                              <Download size={11} />
-                              <span>{t('downloadGuide')}</span>
-                            </button>
-                          ) : (
-                            <div className="flex items-center gap-1 text-xs font-semibold text-accent">
-                              <Package size={11} />
-                              <span>{t('inTransit')}</span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
+                }
+              />
+            ) : (
+              <section className="ui-card">
+                {(purchases.data ?? []).map((record) => (
+                  <div key={record.id} className="ui-row ui-row--media">
+                    {record.itemId ? (
+                      <Link to={`/market/${record.itemId}`} className="ui-row-thumb"><img src={record.image} alt="" loading="lazy" /></Link>
+                    ) : (
+                      <span className="ui-row-thumb"><img src={record.image} alt="" loading="lazy" /></span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="ui-row-title truncate">{record.itemName}{record.quantity > 1 ? ` × ${record.quantity}` : ''}</p>
+                      <p className="ui-row-desc">
+                        {record.organizationName ? `${t('marketSoldBy')} ${record.organizationName} · ` : ''}{formatDate(record.createdAt, language)} · <CoinAmount value={record.price} decimals={1} />
+                        {record.trackingCode ? ` · ${t('marketTracking')} ${record.trackingCode}` : ''}
+                      </p>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </motion.div>
-      </AnimatePresence>
+                    {record.isDigital && record.status === 'delivered' ? (
+                      <button
+                        type="button"
+                        onClick={() => addToast(t('toastGuideDownloaded'), 'success')}
+                        className="ui-pill"
+                        aria-label={t('downloadGuide')}
+                        title={t('downloadGuide')}
+                      >
+                        <Download size={16} aria-hidden="true" />
+                        <span className="ui-pill-label">{t('downloadGuide')}</span>
+                      </button>
+                    ) : (
+                      <span className={cn('ui-chip ui-chip--sm', record.status === 'delivered' && 'ui-chip--accent')}>{t(ORDER_STATUS_LABEL_KEY[record.status])}</span>
+                    )}
+                  </div>
+                ))}
+              </section>
+            )}
+          </>
+        )
+      )}
 
       {checkoutModal}
-      {cropper}
     </div>
   );
 }
+
+export default MarketPage;

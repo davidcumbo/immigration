@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { cn } from "../../lib/utils";
 import { Bookmark, CheckCircle2, Languages, MessageCircle, MoreHorizontal, Repeat2, Share2 } from "lucide-react";
 
@@ -40,6 +41,63 @@ export function PostSkeleton() {
 }
 
 /**
+ * The Home Feed's list while its first page is on the way: three post cards, in the very
+ * container the loaded list uses, so the first real card lands exactly where the first
+ * skeleton was.
+ */
+export function FeedListSkeleton() {
+  return (
+    <>
+      <PostSkeleton />
+      <PostSkeleton />
+      <PostSkeleton />
+    </>
+  );
+}
+
+/**
+ * The rows of one Home sidebar section while it loads, in that section's own shape:
+ *   - `media`  — a 56px thumbnail beside a label and a two-line title (news, articles, stays);
+ *   - `text`   — a title, a meta line and a footer, no thumbnail (jobs);
+ *   - `person` — a 36px avatar beside a name and a category (specialists).
+ */
+export function RailRowsSkeleton({ variant, rows = 2 }: { variant: 'media' | 'text' | 'person'; rows?: number }) {
+  return (
+    <div aria-busy="true" className="divide-y divide-border/50">
+      {Array.from({ length: rows }, (_, i) => (
+        variant === 'person' ? (
+          <div key={i} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+            <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <Skeleton className="h-3.5 w-3/4" />
+              <Skeleton className="h-3 w-1/3" />
+            </div>
+          </div>
+        ) : variant === 'text' ? (
+          <div key={i} className="space-y-2 py-3 first:pt-0 last:pb-0">
+            <Skeleton className="h-3.5 w-4/5" />
+            <Skeleton className="h-3 w-1/3" />
+            <div className="flex items-center justify-between border-t border-border/30 pt-2">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-5 w-16 rounded-full" />
+            </div>
+          </div>
+        ) : (
+          <div key={i} className="flex gap-3 py-3 first:pt-0 last:pb-0">
+            <Skeleton className="h-14 w-14 shrink-0 rounded-sm" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <Skeleton className="h-4 w-20 rounded-full" />
+              <Skeleton className="h-3.5 w-full" />
+              <Skeleton className="h-3.5 w-2/3" />
+            </div>
+          </div>
+        )
+      ))}
+    </div>
+  );
+}
+
+/**
  * Stands in for the comment sheet's thread, so it is a comment's shape: the avatar,
  * a name-and-text block, a line of meta. It replaces a lone spinner in the middle of a
  * sheet that is otherwise made of rows.
@@ -61,46 +119,33 @@ export function CommentSkeleton() {
   );
 }
 
-export function ProfileSkeleton() {
-  return (
-    <section data-static-shell="profile-card" aria-busy="true" className="space-y-[14px]">
-      {/* Same height as the real cover it stands in for (ProfilePage / BusinessPage,
-          which in turn track the group banner in ChatGroupPage). */}
-      <div className="ui-card ui-card--flush h-32 md:h-48 w-full relative">
-        <Skeleton className="w-full h-full" />
-        <div className="absolute -bottom-12 left-8">
-          <Skeleton className="w-24 h-24 rounded-full border-4 border-surface" />
-        </div>
-      </div>
-      <div className="pt-16 px-8 space-y-4">
-        <Skeleton className="h-8 w-64" />
-        <Skeleton className="h-4 w-96" />
-        <div className="flex gap-3">
-          <button type="button" disabled className="ui-pill ui-pill--primary ui-pill--keep-label disabled:opacity-60">Seguir</button>
-          <button type="button" disabled className="ui-pill ui-pill--keep-label disabled:opacity-60">Mensagem</button>
-        </div>
-      </div>
-      <nav aria-label="Seções do perfil" className="flex overflow-x-auto border-y border-border bg-surface px-4">
-        {['Publicações', 'Sobre', 'Reposts'].map((label) => <button key={label} type="button" disabled className="min-h-12 px-4 text-sm font-bold text-muted-foreground">{label}</button>)}
-      </nav>
-    </section>
-  );
-}
-
+/**
+ * Any page while its code downloads, when RouteShell (RouteShell.tsx) has no shape of its own for
+ * it: the bar most pages draw (PageHeader — a control and the title, on the same line as theirs)
+ * and two cards. It holds nothing a page might not have: it used to show a disabled "Opções" button
+ * and two posts on every route, a feed's shapes on screens that have neither.
+ */
 export function StaticRouteShell() {
   return (
-    <main data-static-shell="route" aria-busy="true" className="min-h-[70vh] bg-background text-foreground">
-      <div className="mx-auto w-full max-w-6xl px-4 py-6">
-        <header className="mb-6 flex min-h-14 items-center justify-between border-b border-border pb-4">
-          <div className="space-y-2"><Skeleton className="h-6 w-40" /><Skeleton className="h-3 w-64 max-w-[65vw]" /></div>
-          <button type="button" disabled className="ui-pill ui-pill--keep-label disabled:opacity-60">Opções</button>
+    <div data-static-shell="route" aria-busy="true" className="ui-page">
+      <div className="ui-shell ui-shell--wide">
+        <header className="ui-bar">
+          <div className="ui-bar-side"><SkeletonBar className="h-[38px] w-[38px] rounded-full" /></div>
+          <h1>{textBar("w-32")}</h1>
+          <div className="ui-bar-side" />
         </header>
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <section className="space-y-4 lg:col-span-8"><PostSkeleton /><PostSkeleton /></section>
-          <aside className="hidden space-y-4 lg:col-span-4"><div className="ui-card ui-card--flush ui-card--padded min-h-48 space-y-3"><Skeleton className="h-5 w-32" /><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-4/5" /></div></aside>
-        </div>
+        <section className="ui-card ui-card--padded space-y-3">
+          <SkeletonBar className="h-4 w-1/2" />
+          <SkeletonBar className="h-3 w-full" />
+          <SkeletonBar className="h-3 w-4/5" />
+        </section>
+        <section className="ui-card ui-card--padded space-y-3">
+          <SkeletonBar className="h-4 w-2/5" />
+          <SkeletonBar className="h-3 w-full" />
+          <SkeletonBar className="h-3 w-3/5" />
+        </section>
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -395,46 +440,107 @@ export function CommunityGroupSkeleton() {
   );
 }
 
+/** A skeleton shape that may sit inside text: a span, so it is valid in a `p` or a heading. */
+export function SkeletonBar({ className, style }: { className?: string; style?: CSSProperties }) {
+  return <span className={cn("block animate-pulse rounded-sm bg-surface-2", className)} style={style} />;
+}
+
+/** A bar standing in for one line of text, inside the element that would hold that text. */
+export const textBar = (width: string) => <SkeletonBar className={cn("inline-block h-[0.7em] align-middle", width)} />;
+
+/**
+ * A profile's posts while they load, in the grid both profiles draw them in (ProfilePage's
+ * renderProfilePostGrid, BusinessPage's posts tab): three columns of square tiles, 2px apart.
+ */
+export function PostGridSkeleton() {
+  return (
+    <div className="grid grid-cols-3 gap-[2px] bg-background sm:gap-1">
+      {Array.from({ length: 9 }, (_, index) => (
+        <SkeletonBar key={index} className="aspect-square rounded-none" />
+      ))}
+    </div>
+  );
+}
+
+/** The Journey tabs' widths in Portuguese (Início … Mais), so the row slides and wraps like the real one. */
+const JOURNEY_TAB_WIDTHS = [86, 141, 133, 180, 226, 108, 121, 81];
+
+/**
+ * The Journey page while its data loads, drawn with the page's own pieces (MyJourneyPage): its bar,
+ * the name card, the "your process" card, the row of tabs and the first card under them. Each line
+ * of text is a bar inside the same element and class the page uses (`p.ui-row-title`, the card's
+ * `h1`…), so the line boxes, margins and wrapping are the page's own and nothing moves when the data
+ * lands. The shell before this one was a dashboard from before the redesign: on a phone it drew a
+ * 30px pill where the eight tabs go.
+ */
 export function JourneySkeleton() {
   return (
-    <div data-static-shell="journey" aria-busy="true" className="min-h-screen bg-background">
-      <header className="bg-surface dark:bg-background border-b border-border p-4">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <Skeleton className="w-12 h-12 rounded-full" />
-            <div className="space-y-2">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-3 w-24" />
+    <div data-static-shell="journey" aria-busy="true" className="ui-page min-h-screen bg-background text-foreground pb-20 relative overflow-hidden font-sans">
+      <div className="ui-shell ui-shell--wide" aria-hidden="true">
+        <header className="ui-bar">
+          <div className="ui-bar-side"><SkeletonBar className="h-[38px] w-[38px] rounded-full" /></div>
+          <h1>{textBar("w-32")}</h1>
+          <div className="ui-bar-side"><SkeletonBar className="h-[38px] w-[38px] rounded-full" /></div>
+        </header>
+
+        <section className="ui-card">
+          <div className="ui-row">
+            <div className="min-w-0">
+              <p className="ui-row-title">{textBar("w-36")}</p>
+              <p className="ui-row-desc">{textBar("w-44")}</p>
+            </div>
+            <span />
+          </div>
+        </section>
+
+        <section className="ui-card ui-card--padded mb-4">
+          <div>
+            <div className="flex min-w-0 items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <SkeletonBar className="h-[26px] w-[74px] shrink-0 rounded-full" />
+                <SkeletonBar className="h-2.5 w-24" />
+              </div>
+              <SkeletonBar className="h-2.5 w-20 shrink-0" />
+            </div>
+            <h1 className="mt-3 text-base font-bold tracking-tight text-foreground sm:text-lg">
+              {textBar("w-full")}
+              {textBar("w-2/3 sm:hidden")}
+            </h1>
+            <p className="mt-1 hidden text-sm text-muted-foreground md:block">{textBar("w-3/4")}</p>
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-background" />
+            <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="ui-section-label" style={{ margin: 0 }}>{textBar("w-28")}</p>
+                <p className="ui-row-title mt-1 truncate">{textBar("w-56")}</p>
+                <p className="mt-0.5 hidden truncate text-xs text-muted-foreground sm:block">{textBar("w-64")}</p>
+              </div>
+              <SkeletonBar className="h-[38px] w-[118px] shrink-0 self-start rounded-full sm:self-auto" />
             </div>
           </div>
-          <div className="hidden md:flex gap-4">
-            <Skeleton className="h-10 w-48 rounded-sm" />
-            <div className="space-y-2 w-48">
-              <Skeleton className="h-2 w-full" />
-              <Skeleton className="h-4 w-full" />
-            </div>
-          </div>
-        </div>
-      </header>
-      <div className="max-w-7xl mx-auto p-4 md:p-8 space-y-[14px]">
-        <div className="ui-segmented flex gap-1 overflow-hidden">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-12 flex-1 rounded-sm" />
+        </section>
+
+        <div className="ui-tabstrip mb-8">
+          {JOURNEY_TAB_WIDTHS.map((width) => (
+            <SkeletonBar key={width} className="h-[34px] shrink-0 rounded-full" style={{ width }} />
           ))}
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="space-y-[14px]">
-            <Skeleton className="h-64 rounded-sm border border-border" />
-            <Skeleton className="h-48 rounded-sm border border-border" />
-          </div>
-          <div className="lg:col-span-2 space-y-8">
-            <Skeleton className="h-32 rounded-sm border border-border" />
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <Skeleton className="h-48 rounded-sm border border-border" />
-              <Skeleton className="h-48 rounded-sm border border-border" />
+
+        <div className="space-y-8">
+          <section className="ui-card ui-card--padded">
+            <div className="mx-auto max-w-4xl">
+              <div className="flex items-start gap-3">
+                <SkeletonBar className="h-8 w-8 shrink-0 rounded-full" />
+                <div className="min-w-0 flex-1">
+                  <h2 className="ui-section-label">{textBar("w-56")}</h2>
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">{textBar("w-full")}{textBar("w-4/5")}</p>
+                </div>
+              </div>
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                <SkeletonBar className="h-[88px] rounded-xl" />
+                <SkeletonBar className="h-[88px] rounded-xl" />
+              </div>
             </div>
-            <Skeleton className="h-96 rounded-sm border border-border" />
-          </div>
+          </section>
         </div>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { BadgeCheck, Briefcase, CheckCircle2, Circle, Handshake, Link2, Megaphone, Users } from 'lucide-react';
+import { BadgeCheck, Briefcase, CheckCircle2, Circle, Handshake, Link2, Megaphone, Store, Users } from 'lucide-react';
 import { useBusiness, useRpc } from '../BusinessContext';
 import { PendingInvitations } from '../Invitations';
 import { Card, ErrorNote, OrgStatusBadge, PageHeader, Spinner, Stat, VerificationBadge } from '../ui';
@@ -9,9 +9,19 @@ import { useBusinessT } from '../i18n';
 
 const PRODUCTS = [
   { key: 'talent', flag: 'business.talent.enabled', icon: Briefcase, to: '/jobs' },
+  { key: 'market', flag: 'business.market.enabled', icon: Store, to: '/market' },
   { key: 'partners', flag: 'business.partners.enabled', icon: Handshake, to: '/partners' },
   { key: 'ads', flag: 'business.adsIntegration.enabled', icon: Megaphone, to: '/ads' },
 ] as const;
+
+/** Aggregates only: what is on sale and what waits to be shipped. */
+function MarketSummary() {
+  const { organization } = useBusiness();
+  const { t } = useBusinessT();
+  const data = useRpc<{ listings: { active?: number }; to_fulfil: number }>('business_market_summary', organization ? { p_org_id: organization.id } : null).data;
+  if (!data) return null;
+  return <span className="text-xs font-semibold text-biz-text-2">{t('overview.marketSummary', { products: data.listings.active ?? 0, orders: data.to_fulfil })}</span>;
+}
 
 /** Aggregates only (Business never loads campaigns or offers on its home page). */
 function AdsSummary() {
@@ -96,7 +106,7 @@ export function Overview() {
 
       <section aria-labelledby="biz-products">
         <h2 id="biz-products" className="mb-3 text-sm font-bold uppercase tracking-wider text-biz-muted">{t('overview.products')}</h2>
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {PRODUCTS.map(({ key, flag, icon: Icon, to }) => {
             const live = bootstrap?.flags[flag] === true;
             return (
@@ -111,6 +121,7 @@ export function Overview() {
                 <span className="text-sm text-biz-muted">{t(`product.${key}.body`)}</span>
                 {live && key === 'ads' && can('ads.link') && <AdsSummary />}
                 {live && key === 'partners' && can('partners.read') && <PartnersSummary />}
+                {live && key === 'market' && can('market.read') && <MarketSummary />}
               </Link>
             );
           })}

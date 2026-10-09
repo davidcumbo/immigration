@@ -15,6 +15,13 @@ jobs:
     name: Static checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # CI has no .env. The tests never reach the network, but fifteen of them import the real
+    # Supabase client, which refuses to be constructed without a URL — and the build needs the
+    # same two names to exist. `.invalid` can never resolve, so nothing here can touch a real
+    # project even by accident. (Hidden until 2026-10-05: the audit step failed first.)
+    env:
+      VITE_SUPABASE_URL: https://ci.supabase.invalid
+      VITE_SUPABASE_ANON_KEY: ci-placeholder-anon-key
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,22 +44,35 @@ jobs:
       - name: Type check
         run: npm run lint
 
+      # The root tsconfig excludes worker/, so until 2026-10-07 nothing type-checked the code
+      # that runs on every API request.
+      - name: Type check (Worker)
+        run: npm run lint:worker
+
       - name: Test
         run: npm test
 
       - name: Production build
         run: npm run build
 
-  # The authorization suites. These exercise RLS, grants and SECURITY DEFINER bodies, which
-  # only exist in Postgres — no amount of unit testing substitutes for them, and the one
-  # time they were allowed to sit red (path_content_tags.post_id) a real production bug
-  # hid inside the noise for weeks.
+  # The live-database authorization suites. These exercise RLS, grants and SECURITY DEFINER
+  # bodies in the PRODUCTION database (each inside BEGIN … ROLLBACK), through the Supabase
+  # Management API.
   #
-  # THE POINT OF THIS JOB: a regression here fails CI. There is no "known drift" tier.
+  # Their credential is deliberately NOT stored in GitHub (owner's decision, 2026-10-06). A
+  # Management API token controls the whole Supabase account — SQL as postgres, the
+  # service-role key, deleting the project — and in a repository secret any workflow step on
+  # any branch could read it. GitHub Free offers no protected environment for a private
+  # repository to fence it in. So these suites run locally before every production migration
+  # (AGENTS.md, "Security Inheritance"), and CI relies on the disposable-database suites below,
+  # which need no production credential at all.
   #
-  # Skipped without credentials rather than failed, because a fork PR legitimately cannot
-  # have them; the guard job below makes sure that skip can never be silent on a push to
-  # main, where the secret must be present.
+  # Without the secret this job reports a visible warning, never a silent green. If a
+  # credential is ever added here it must be a dedicated, least-privilege one — never the
+  # account token — with the actions below pinned by commit SHA.
+  #
+  # No `npm ci` in this job on purpose: the suites use only Node's built-ins, and a job that
+  # can hold a database credential must not run third-party install scripts first.
   database:
     name: Database authorization suites
     runs-on: ubuntu-latest
@@ -60,15 +80,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install locked dependencies
-        run: npm ci
 
       - name: Check for database credentials
         id: creds
@@ -79,7 +90,7 @@ jobs:
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::No SUPABASE_ACCESS_TOKEN; database authorization suites skipped."
+            echo "::warning::Live-database suites not run in CI (no production credential is stored in GitHub, by design). Run them locally before each production migration — see AGENTS.md."
           fi
 
       # Each suite is its own step so a failure names the surface that broke rather than
@@ -113,6 +124,14 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node supabase/tests/blocking_authorization.mjs
+
+      # Read-only (one SELECT of the schedules). Every pg_cron job runs on its own connection;
+      # jobs sharing a minute is how a 60-connection instance was taken down on 2026-08-07.
+      - name: Scheduled jobs never share a minute
+        if: steps.creds.outputs.available == 'true'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node supabase/tests/cron_spacing.mjs
 
   # HIMMIH Ads money and authorization rules, against a disposable Postgres built from the
   # real Ads migrations. Needs no production credentials, so it runs on every push and PR,
@@ -149,23 +168,42 @@ jobs:
           PGPASSWORD: postgres
         run: bash supabase/tests/run_ads_db_tests.sh
 
-  # A skipped database job is fine on a fork PR and is NOT fine on main. Without this, a
-  # missing or expired secret would turn every authorization suite into a silent no-op and
-  # the job would still show green — which is precisely the failure mode this whole file
-  # exists to prevent.
-  require-database-suites-on-main:
-    name: Database suites must run on main
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  # Integrity and privacy rules that live in the database — who may confirm a booking and one
+  # confirmed booking per service, day and hour; contacts in the relationships area only after
+  # mutual interest, with blocks applied — against a disposable Postgres holding those tables
+  # exactly as production had them, with the real migrations applied on top. Needs no
+  # production credentials, so it runs on every push and PR, forks included.
+  platform-database:
+    name: Platform integrity database suites
     runs-on: ubuntu-latest
-    needs: database
-    steps:
-      - name: Assert credentials were present
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: |
-          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
-            echo "::error::SUPABASE_ACCESS_TOKEN is not configured, so the database"
-            echo "::error::authorization suites did not run on main. Set the secret."
-            exit 1
-          fi
-          echo "Database authorization suites ran with credentials."
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Bookings integrity and relationships privacy
+        env:
+          PLATFORM_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/platform_test
+          PGPASSWORD: postgres
+        run: bash supabase/tests/run_platform_db_tests.sh
+
+      # The Shorts engagement pipeline (migrations 20261007100000/100500): the new direct path
+      # leaves exactly the state the previous one did; the queued path counts the same; delivery
+      # is idempotent and poison is contained per message. Same disposable database, new name.
+      - name: Shorts engagement pipeline
+        env:
+          ENGAGEMENT_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/engagement_test
+          PGPASSWORD: postgres
+        run: bash supabase/tests/run_engagement_db_tests.sh

@@ -1,0 +1,30 @@
+/*
+ * The verification seal (VerifiedBadge.tsx). Unlayered on purpose, like surface.css: a utility on
+ * the same element cannot repaint the seal by accident.
+ *
+ * The blue is the HIMMIH accent in both themes (#1d9bf0) and the check is black and heavy
+ * (AGENTS.md). No glow, no gradient, no shadow.
+ */
+.verified-badge {
+  display: inline-block;
+  flex: none;
+  overflow: visible;
+  vertical-align: -0.18em;
+}
+.verified-badge-seal {
+  fill: #1d9bf0;
+}
+.verified-badge-check {
+  fill: none;
+  stroke: #000000;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* A dark outline that lifts the seal off a photo. Painted under the fill, so only its outer half
+   shows and the rosette keeps its size. */
+.verified-badge--ring .verified-badge-seal {
+  stroke: rgba(18, 18, 18, 0.92);
+  stroke-width: 3;
+  paint-order: stroke;
+}

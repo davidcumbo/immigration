@@ -35,13 +35,16 @@ interface InfiniteQuerySite {
 }
 
 const SITES: InfiniteQuerySite[] = [
-  { file: 'src/components/Feed.tsx', queryKeyContains: 'queryKey: FEED_QUERY_KEY,', maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.feed' },
+  { file: 'src/hooks/useHomeFeed.ts', queryKeyContains: 'queryKey: FEED_QUERY_KEY,', maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.feed' },
   // The two video surfaces traded places: Home's second tab is now the YouTube videos
   // (the query /videos used to own) and the Shorts browse grid moved into its own
   // component, which /videos mounts. Both bounds moved with their query.
   { file: 'src/components/Feed.tsx', queryKeyContains: "'youtube-video-posts'", maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.feed' },
   { file: 'src/components/TurismoStories.tsx', queryKeyContains: "'turismo-posts'", maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.stories' },
   { file: 'src/components/shorts/ShortsBrowseGrid.tsx', queryKeyContains: 'queryKeys.feed.shortsGrid()', maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.shorts' },
+  // Every directory (specialists, services, accommodations, scholarships, market, journeys)
+  // pages through this one hook.
+  { file: 'src/hooks/useDirectoryList.ts', queryKeyContains: "queryKey: [...queryKey, 'directory'", maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.directory' },
 ];
 
 /** Extracts the `useInfiniteQuery({ ... })` call block containing `marker`. */
@@ -98,5 +101,6 @@ describe('every useInfiniteQuery call bounds its retained pages', () => {
     expect(INFINITE_QUERY_MAX_PAGES.shorts).toBeGreaterThan(0);
     expect(INFINITE_QUERY_MAX_PAGES.stories).toBeGreaterThan(0);
     expect(INFINITE_QUERY_MAX_PAGES.messages).toBeGreaterThan(0);
+    expect(INFINITE_QUERY_MAX_PAGES.directory).toBeGreaterThan(0);
   });
 });

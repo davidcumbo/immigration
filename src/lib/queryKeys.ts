@@ -143,6 +143,12 @@ export const queryKeys = {
     allForViewer: (viewerId: ViewerId) => viewerScoped(['feed-interactions'], viewerId),
     forViewer: (viewerId: ViewerId, pageCount: number) =>
       [...viewerScoped(['feed-interactions'], viewerId), 'pages', pageCount] as const,
+    /**
+     * The Home Feed's personal layer (lib/feedOverlay.ts): one entry per viewer that every
+     * loaded page adds to. Under the same prefix as the entries above, so the optimistic
+     * like/repost/save mutations, which write through `allForViewer`, update it too.
+     */
+    overlay: (viewerId: ViewerId) => [...viewerScoped(['feed-interactions'], viewerId), 'overlay'] as const,
   },
 
   shorts: {
@@ -167,6 +173,11 @@ export const queryKeys = {
     /** Coordinates are pre-quantised by the caller; see turismoStoriesClient. */
     nearby: (latitude: string, longitude: string) =>
       ['stories', 'nearby', latitude, longitude] as const,
+  },
+
+  /** The journeys grid: published journeys and the reader's own drafts, so viewer-scoped. */
+  turismo: {
+    journeys: (viewerId: ViewerId) => viewerScoped(['turismo', 'journeys'], viewerId),
   },
 
   messages: {
@@ -225,6 +236,15 @@ export const queryKeys = {
     services: (businessId: string) => ['business', 'services', businessId] as const,
     interactiveMenu: (businessId: string) => ['business', 'interactive-menu', businessId] as const,
     activationRequest: (businessId: string) => ['business', 'activation-request', businessId] as const,
+    /** The page's verification as its owner sees it (masked tax ID). Never persisted. */
+    verification: (businessId: string) => ['business', 'verification', businessId] as const,
+  },
+
+  /** HIMMIH staff: the specialist verification queue and one request in full. Never persisted. */
+  specialistVerification: {
+    all: ['specialist-verification'] as const,
+    queue: () => ['specialist-verification', 'queue'] as const,
+    detail: (verificationId: string) => ['specialist-verification', 'detail', verificationId] as const,
   },
 
   /**
@@ -318,6 +338,8 @@ export const queryKeys = {
     // post row satisfy a short query and vice versa. Two keys, no risk.
     contextualShort: (viewerId: ViewerId, shortId: string) =>
       viewerScoped(['paths', 'contextual-short', shortId], viewerId),
+    shortHub: (viewerId: ViewerId, shortId: string) =>
+      viewerScoped(['paths', 'short-hub', shortId], viewerId),
     detail: (viewerId: ViewerId, slug: string) =>
       viewerScoped(['paths', 'detail', slug], viewerId),
     adminOverview: (viewerId: ViewerId, days: number) =>
@@ -340,6 +362,10 @@ export const queryKeys = {
     dailyAccompany: (viewerId: ViewerId, dayStart: string) =>
       [...viewerScoped(['recommendations', 'daily-accompany'], viewerId), dayStart] as const,
     profile: (viewerId: ViewerId) => viewerScoped(['recommendations', 'profile'], viewerId),
+    /** The discovery mix's one read (lib/discovery/client.ts). Keyed on the local day, since
+     *  "accompanied today" is part of the answer. */
+    discoveryProfile: (viewerId: ViewerId, dayStart: string) =>
+      [...viewerScoped(['recommendations', 'discovery-profile'], viewerId), dayStart] as const,
     preferences: (viewerId: ViewerId) =>
       viewerScoped(['recommendations', 'preferences'], viewerId),
     /** One surface's ranked candidates. `limit` is in the key: a 5-item rail and a
@@ -415,6 +441,8 @@ export const queryKeys = {
     /** One saved thing, by what it is: its saved_items row and which collections hold it. */
     entry: (viewerId: ViewerId, type: string, targetId: string) =>
       [...viewerScoped(['saved-items'], viewerId), 'entry', type, targetId] as const,
+    /** The ids of every market product the viewer saved — the grid's bookmark state in one read. */
+    marketIds: (viewerId: ViewerId) => [...viewerScoped(['saved-items'], viewerId), 'market-ids'] as const,
   },
 
   admin: {
