@@ -59,8 +59,10 @@ begin
   if v->'followed_business_ids' <> jsonb_build_array('00000000-0000-0000-0000-00000000f001') then
     raise exception 'followed_business_ids: %', v->'followed_business_ids';
   end if;
-  if jsonb_array_length(v->'community_ids') <> 2 then
-    raise exception 'community_ids: %', v->'community_ids';
+  -- No community id list: the count is what the cadence reads, and shipping 100 uuids the
+  -- client never looks at is payload for nothing.
+  if v ? 'community_ids' then
+    raise exception 'community_ids is back in the payload';
   end if;
 
   -- The same function, a different caller: her graph is not in his answer.

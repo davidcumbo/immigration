@@ -216,25 +216,6 @@ export function Feed() {
   const feed = useHomeFeed({ session, t });
   const feedItems = feed.items;
 
-  // Feed and story impressions drive fatigue control for both recommendation surfaces.
-  // Recorded once a page is drawn, never for a skeleton. (signals.ts de-duplicates.)
-  useEffect(() => {
-    if (isAnonymous || feed.status !== 'ready') return;
-    recordImpressions(
-      'post',
-      feedItems.filter((item: any) => item?.type === 'post').slice(0, 20).map((item: any) => item.id as string),
-      'home_feed',
-    );
-    recordImpressions(
-      'story',
-      feedItems
-        .filter((item: any) => item?.type === 'turismo_group')
-        .flatMap((item: any) => (item.posts || []).map((story: any) => story.id as string))
-        .slice(0, 20),
-      'stories',
-    );
-  }, [feedItems, feed.status, isAnonymous]);
-
   // Sponsored cards (HIMMIH Ads, placement FEED — see feedAds.ts). The inventory is the one
   // edge-cached copy every visitor shares; matching it to this reader happens on the device.
   const feedAds = useFeedAds({ enabled: !isAnonymous, items: feedItems });
@@ -252,20 +233,20 @@ export function Feed() {
    */
   const mixEnabled = !isAnonymous && feedMode === 'text';
   const mix = useDiscoveryMix({ viewerId: session?.user.id, enabled: mixEnabled, items: feedItems });
-  const railsReady = mixEnabled && mix.ready;
-  const suggestedPeople = usePeopleSuggestions(
-    railsReady && mix.cooldownReady('people') && feedItems.length >= 3,
-  );
-  const suggestedCommunities = useCommunitySuggestions(
-    railsReady && mix.cooldownReady('communities') && feedItems.length >= 8,
-  );
   /**
-   * Classifying followed from suggested needs the read to have resolved. Until it has — and if
-   * it never does — the feed is composed exactly as it arrives: everything would otherwise
-   * read as "from a stranger", which would pull every story row out of the stream and hold it
-   * for a slot that may never come.
+   * The rails are asked for AS SOON AS the feed has items, not after the cadence read resolves.
+   * Their positions are decided once and never revisited (lib/discovery/blocks.ts), so a rail
+   * whose candidates arrive after the first page is drawn can only ever land further down — and
+   * waiting for two round trips instead of one meant it never made the first page at all.
+   * Once the cadence IS known, a rail inside its cooldown stops being asked for.
    */
-  const classifies = mixEnabled && mix.profile.resolved;
+  const railsWanted = (surface: 'people' | 'communities') => mixEnabled && (!mix.ready || mix.cooldownReady(surface));
+  const suggestedPeople = usePeopleSuggestions(railsWanted('people') && feedItems.length >= 3);
+  const suggestedCommunities = useCommunitySuggestions(railsWanted('communities') && feedItems.length >= 8);
+  // Whether followed can be told from suggested at all (hooks/useDiscoveryMix.ts): the read
+  // resolved, the reader did not opt out of personalization, and their follow set fits the
+  // payload's cap. Until then the feed is composed exactly as it arrives.
+  const classifies = mixEnabled && mix.classifies;
   const visibleItems = useMemo(
     () => composeDiscoveryMix(feedItems, {
       budget: mix.budget,
@@ -273,8 +254,8 @@ export function Feed() {
       mixer: mix.mixer,
       isFollowed: mix.isFollowed,
       classifies,
-      availablePeople: suggestedPeople.people.length,
-      availableCommunities: suggestedCommunities.communities.length,
+      availablePeople: mix.cooldownReady('people') ? suggestedPeople.people.length : 0,
+      availableCommunities: mix.cooldownReady('communities') ? suggestedCommunities.communities.length : 0,
       peoplePerRail: PEOPLE_PER_RAIL,
       communitiesPerRail: COMMUNITIES_PER_RAIL,
       adFor: (realCount: number) => adForFeedSlot(feedAds, realCount),
@@ -285,6 +266,30 @@ export function Feed() {
     [feedItems, feedAds, classifies, mix.budget, mix.isFollowed, mix.planner, mix.mixer,
       suggestedPeople.people, suggestedCommunities.communities],
   );
+
+  /**
+   * Feed and story impressions drive fatigue control for both recommendation surfaces, and the
+   * engine's 7-day record is what the discovery cadence reads. So they are counted over what the
+   * feed actually DRAWS, not over what was loaded: a story row the mix is holding back for a
+   * discovery slot has not been seen by anybody, and counting it would teach the budget that this
+   * reader ignores stories it never showed them. (signals.ts de-duplicates.)
+   */
+  useEffect(() => {
+    if (isAnonymous || feed.status !== 'ready') return;
+    recordImpressions(
+      'post',
+      visibleItems.filter((item: any) => item?.type === 'post').slice(0, 20).map((item: any) => item.id as string),
+      'home_feed',
+    );
+    recordImpressions(
+      'story',
+      visibleItems
+        .filter((item: any) => item?.type === 'turismo_group')
+        .flatMap((item: any) => (item.posts || []).map((story: any) => story.id as string))
+        .slice(0, 20),
+      'stories',
+    );
+  }, [visibleItems, feed.status, isAnonymous]);
 
   // --- YouTube videos (the "Vídeos" tab) ------------------------------------------------
   // The community's posts that carry a YouTube link, newest first. Its own query because it

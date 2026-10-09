@@ -85,10 +85,23 @@ describe('post mix', () => {
     expect(ids(withoutF1)).toBe('f2,s1');
   });
 
-  it('does nothing at all while it is disabled', () => {
+  it('leaves the order alone while it is disabled, but records what was drawn', () => {
     const items = [post('s1'), post('s2'), post('f1')];
     const mixer = createPostMixer<Item>();
     expect(mixer.arrange(items, options(budget, false))).toEqual(items);
-    expect(mixer.committed()).toEqual([]);
+    // The slots drawn before the follow sets arrived keep their items: switching on must not
+    // re-order posts the reader is already looking at.
+    expect(mixer.committed()).toEqual(['post:s1', 'post:s2', 'post:f1']);
+  });
+
+  it('applies the mix only below what was drawn when it is switched on mid-scroll', () => {
+    const mixer = createPostMixer<Item>();
+    const firstPaint = [post('s1'), post('s2'), post('f1')];
+    mixer.arrange(firstPaint, options(budget, false));
+    const withFollowSets = mixer.arrange([...firstPaint, post('f2'), post('s3'), post('f3')], options(budget));
+    // The first three slots are exactly what the reader already saw...
+    expect(ids(withFollowSets).startsWith('s1,s2,f1')).toBe(true);
+    // ...and the quota governs the rest.
+    expect(ids(withFollowSets)).toBe('s1,s2,f1,f2,f3,s3');
   });
 });

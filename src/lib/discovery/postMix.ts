@@ -45,7 +45,7 @@ export function createPostMixer<T extends { id: string; type: string }>(): PostM
   return {
     committed: () => frozen,
     arrange(items, options) {
-      if (!options.enabled || items.length === 0) return items as T[];
+      if (items.length === 0) return items as T[];
 
       const slots: number[] = [];
       const pool: T[] = [];
@@ -56,6 +56,22 @@ export function createPostMixer<T extends { id: string; type: string }>(): PostM
         }
       });
       if (pool.length === 0) return items as T[];
+
+      /**
+       * Disabled still COMMITS the arrival order.
+       *
+       * The follow sets arrive one request after the feed does, so the first screenful is
+       * drawn before this can tell followed from suggested. If those slots were left
+       * undecided, switching on would re-decide them — and re-order posts the reader is
+       * already looking at. Recording what they were given keeps them, and the mix then
+       * applies to the slots below, which is the whole contract of this module.
+       */
+      if (!options.enabled) {
+        pool.forEach((item, slot) => {
+          if (frozen[slot] === undefined) frozen[slot] = keyOf(item);
+        });
+        return items as T[];
+      }
 
       const byKey = new Map(pool.map((item) => [keyOf(item), item]));
       const used = new Set<string>();

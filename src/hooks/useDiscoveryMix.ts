@@ -37,6 +37,7 @@ import {
   subscribeDiscoverySession,
 } from '../lib/discovery/sessionState';
 import {
+  DISCOVERY_MIX_ENABLED,
   UNKNOWN_DISCOVERY_PROFILE,
   type DiscoveryBudget,
   type DiscoveryInventory,
@@ -52,6 +53,12 @@ export interface DiscoveryMix {
   inventory: DiscoveryInventory;
   /** The read resolved: rails wait for it rather than guess a cadence. */
   ready: boolean;
+  /**
+   * This reader's own behaviour may be used, and their follow set is known well enough to
+   * tell followed from suggested. False means: compose the feed as it arrives, do not label
+   * anything, and keep the blocks on the neutral cadence.
+   */
+  classifies: boolean;
   /** The item comes from an account this reader follows (or is their own). */
   isFollowed: (item: FeedItemLike) => boolean;
   /** Enough time has passed since this rail was last seen, under the current budget. */
@@ -99,7 +106,9 @@ export function useDiscoveryMix(options: {
     queryKey: queryKeys.recommendations.discoveryProfile(viewerId, day.start),
     queryFn: () => fetchDiscoveryProfile(viewerId!),
     enabled: enabled && Boolean(viewerId),
-    refetchInterval: 5 * 60_000,
+    // Its inputs move on the scale of minutes at best (a follow, a dismissal, a day boundary),
+    // and a tab in the background does not refetch at all (TanStack's default).
+    refetchInterval: 10 * 60_000,
   });
   const profile = profileQuery.data ?? UNKNOWN_DISCOVERY_PROFILE;
 
@@ -119,6 +128,11 @@ export function useDiscoveryMix(options: {
   );
 
   const personalized = enabled && Boolean(viewerId) && recConfig?.enabled !== false && profile.resolved;
+  /**
+   * Reordering the stream and labelling a post are statements about this reader, so both wait
+   * on the engine's own opt-out as well as on a follow set complete enough to be trusted.
+   */
+  const classifies = DISCOVERY_MIX_ENABLED && personalized && profile.followedComplete;
   const budget = useMemo(
     () => (personalized
       ? discoveryBudget({ profile, inventory, session, personalized: true })
@@ -162,6 +176,7 @@ export function useDiscoveryMix(options: {
     profile,
     inventory,
     ready: profileQuery.isFetched,
+    classifies,
     isFollowed,
     cooldownReady,
     planner: plannersRef.current.planner,
