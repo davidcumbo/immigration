@@ -707,6 +707,11 @@ export function StoryLightbox({
       // past the last one, when there is one.
       const lastSlot = endPrompt ? slides.length : slides.length - 1;
       const next = (offSlideRef.current ?? storySlide) + dir;
+      // From the end page, "next" carries on to the first story again (the owner, 2026-10-09).
+      if (endPrompt && dir > 0 && next > lastSlot) {
+        el.scrollTo({ top: 0, behavior: 'auto' });
+        return;
+      }
       if (next < 0 || next > lastSlot) return;
       el.scrollTo({ top: next * el.clientHeight, behavior: 'smooth' });
     },
@@ -1267,6 +1272,7 @@ export function StoryLightbox({
                       setComposerOpen(true);
                     }}
                     onClose={onClose}
+                    onNext={() => go(1)}
                     t={t}
                   />
                   <div
