@@ -1,6 +1,7 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { readSource } from '../test/readSource';
-import { countryName, formatListingPrice, listingPriceParts, matchesMarketFilters, parseListingMeta, parseShippingOptions, stripLeadingEmoji } from './marketListing';
+import { countryName, formatListingPrice, listingPriceParts, marketCategoryPath, matchesMarketFilters, parseListingMeta, parseShippingOptions, stripLeadingEmoji } from './marketListing';
 import {
   MARKET_CATEGORIES, MARKET_COUNTRY_CODES, MARKET_LISTING_TRANSITIONS, MARKET_ORDER_TRANSITIONS, SHIPPING_LIMITS,
   countryOptions, shippingOptionsFromDrafts, validateShippingOptions,
@@ -8,6 +9,18 @@ import {
 
 const MIGRATION = readSource('supabase/migrations/20261007160000_market_listing_details_and_cart.sql');
 const BUSINESS_MIGRATION = readSource('supabase/migrations/20261008120000_himmih_business_market.sql');
+
+describe('category pages', () => {
+  // route-audit checks literal link targets only; this pins the one a helper builds.
+  it('every category has its page under the route App.tsx declares', () => {
+    expect(marketCategoryPath('tenis_sapatilhas')).toBe('/market/category/tenis_sapatilhas');
+    for (const category of MARKET_CATEGORIES) expect(marketCategoryPath(category.id)).toMatch(/^\/market\/category\/[a-z_]+$/);
+    expect(readSource('src/App.tsx')).toContain('<Route path="/market/category/:categoryId" element={<MarketPage />} />');
+  });
+  it('every category has its picture in the grid', () => {
+    for (const category of MARKET_CATEGORIES) expect(existsSync(`public/market-categories/v1/${category.id}.webp`)).toBe(true);
+  });
+});
 
 describe('shipping destinations', () => {
   it('mirror the limits the database enforces', () => {

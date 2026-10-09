@@ -175,6 +175,7 @@ const es: Record<string, string> = {
   "marketSortPriceDesc": "Precio: de mayor a menor",
   "marketResults": "Resultados",
   "marketCategories": "Categorías",
+  "marketOtherCategories": "Otras categorías",
   "marketConditionLabel": "Estado",
   "marketConditionAny": "Cualquier estado",
   "marketConditionNew": "Nuevo",

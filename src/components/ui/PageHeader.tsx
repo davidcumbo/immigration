@@ -11,6 +11,7 @@ interface PageHeaderProps {
   subtitle?: React.ReactNode;
   backTo?: string;
   onBack?: () => void;
+  left?: React.ReactNode;
   right?: React.ReactNode;
   className?: string;
   showOnMobile?: boolean;
@@ -22,9 +23,9 @@ interface PageHeaderProps {
  * between the two sides, the subtitle under it. /profile/edit is the reference
  * screen — this is the same bar it uses, so a page gets that header for free.
  *
- * `icon` is still accepted (32 pages pass one) but is no longer rendered: the bar
- * has one control per side, and a third mark next to the title is what made the
- * old header read as a different screen from the editor.
+ * `icon` is still accepted (32 pages pass one) but is no longer rendered: a third
+ * mark next to the title is what made the old header read as a different screen
+ * from the editor. `left` puts a page's own control beside Back (HIMMIH BUY's shop).
  */
 /**
  * `showOnMobile` defaults to true: the reference screen draws its bar at every width,
@@ -32,7 +33,7 @@ interface PageHeaderProps {
  * which is a different header, so the page stopped matching the editor exactly there.
  * The strip hides itself when this bar is present (see surface.css).
  */
-export function PageHeader({ title, subtitle, backTo, onBack, right, className, showOnMobile = true, suppressMobileRightContainer = false }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, backTo, onBack, left, right, className, showOnMobile = true, suppressMobileRightContainer = false }: PageHeaderProps) {
   const control = 'ui-control';
 
   return (
@@ -48,6 +49,7 @@ export function PageHeader({ title, subtitle, backTo, onBack, right, className, 
               <ArrowLeft size={20} />
             </button>
           )}
+          {left}
         </div>
         <h1>{title}</h1>
         <div className="ui-bar-side">

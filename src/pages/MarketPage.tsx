@@ -1,35 +1,38 @@
 import { useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Building2, CircleAlert, Download, Loader2, Package, ShoppingBag, ShoppingCart, Store, X } from 'lucide-react';
+import { Building2, CircleAlert, Download, Loader2, Package, Search, ShoppingBag, ShoppingCart, Store, X } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
+import { Avatar } from '../components/Avatar';
 import { PageHeader } from '../components/ui/PageHeader';
 import { UiEmptyState, UiField, UiSectionLabel, UiTabStrip } from '../components/ui/Surface';
 import { Skeleton } from '../components/ui/Skeleton';
-import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
+import { FilterDialog, filterSelectClassName } from '../components/ui/PageFilters';
 import { DirectoryFooter } from '../components/ui/DirectoryFooter';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { queryKeys } from '../lib/queryKeys';
 import { publicContentQueryOptions, sensitiveQueryOptions } from '../lib/queryOptions';
 import { useDirectoryList } from '../hooks/useDirectoryList';
+import { useGoBack } from '../hooks/useGoBack';
 import { useRouteUiState } from '../hooks/useRouteUiState';
+import { SEARCH_MAX_QUERY_LENGTH } from '../lib/searchClient';
 import { businessOrigin, navigateToTrustedBusinessOrigin } from '../lib/businessHandoff';
 import { fetchMarketItem, fetchMarketItemsByIds, fetchMarketPage, fetchMarketWallet, fetchMyPurchases, type MarketItem } from '../lib/marketDirectory';
 import {
   CONDITION_LABEL_KEY, DEFAULT_MARKET_FILTERS, MARKET_CATEGORIES, MARKET_CONDITIONS, MARKET_FALLBACK_IMAGE, MARKET_KINDS,
   MARKET_ORDER_QUANTITY_MAX, MARKET_SORTS, ORDER_STATUS_LABEL_KEY, SORT_LABEL_KEY, formatListingPrice, isMarketCondition, isMarketKind,
-  isMarketSort, matchesMarketFilters, stripLeadingEmoji, type MarketBrowseFilters,
+  isMarketSort, marketCategoryPath, matchesMarketFilters, stripLeadingEmoji, type MarketBrowseFilters,
 } from '../lib/marketListing';
 import { CART_COLLECTION_ROUTE, toSavedCollectionError } from '../lib/savedCollections';
 import { useSavedMarketItemIds, useToggleMarketSaved } from '../hooks/useSavedCollections';
 import { CoinAmount } from '../components/CoinAmount';
 import { MarketProductCard } from '../components/market/MarketProductCard';
-import { MarketCategoryStrip } from '../components/market/MarketCategoryStrip';
+import { MarketCategoryGrid } from '../components/market/MarketCategoryGrid';
 import { MARKET_CART_CONTROL_ID, flyToCart } from '../components/market/flyToCart';
 import { MarketDeliveryRows, MarketDetailRows, MarketPrice, MarketRating, MarketTags, useMarketText } from '../components/market/MarketListingFacts';
 import '../components/market/market.css';
@@ -38,7 +41,11 @@ import '../components/market/market.css';
  * HIMMIH BUY on immitrip.com: the catalogue and the buying. Every product is sold by an
  * organization on HIMMIH Business — listing, stock and orders are managed there
  * (business.immitrip.com/market), so this page carries no form and no shop: one call per page
- * of the catalogue, one for a product, one for the buyer's own orders, and the purchase.
+ * of a category, one for a product, one for the buyer's own orders, and the purchase.
+ *
+ * Three screens: `/market` (the categories, and the buyer's orders), `/market/category/:categoryId`
+ * (that category's products and its search) and `/market/:id` (one product). React Router keeps this
+ * one component mounted between them, so the search survives a visit to a product and back.
  */
 type MarketTab = 'browse' | 'purchases';
 const MARKET_TABS: readonly MarketTab[] = ['browse', 'purchases'];
@@ -125,6 +132,46 @@ function SellControl() {
   );
 }
 
+/**
+ * A category's search, drawn exactly as the comment composer (CommentSection, owner's rule
+ * 2026-10-09): the reader's avatar, the field, the round blue control — the composer's look is
+ * restated for a page in market.css (`.market-search`). The results follow the typing; the control
+ * (or the keyboard's search key) puts the keyboard away so they show.
+ */
+function MarketSearchBar({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
+  const { t } = useLanguage();
+  const { session } = useAuth();
+  const field = useRef<HTMLInputElement>(null);
+  return (
+    <div role="search" className="market-search">
+      <div className="market-search-avatar">
+        <Avatar src={session?.user.user_metadata.avatar_url} className="w-full h-full" />
+      </div>
+      <input
+        ref={field}
+        type="text"
+        enterKeyHint="search"
+        maxLength={SEARCH_MAX_QUERY_LENGTH}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => event.key === 'Enter' && field.current?.blur()}
+        placeholder={label}
+        aria-label={label}
+        className="ui-input min-w-0 flex-1"
+      />
+      <button
+        type="button"
+        onClick={() => field.current?.blur()}
+        disabled={!value.trim()}
+        aria-label={t('search')}
+        className="ui-control ui-control--primary disabled:cursor-not-allowed"
+      >
+        <Search size={18} />
+      </button>
+    </div>
+  );
+}
+
 /** The organization behind a product: its name and whether HIMMIH verified it. */
 function OrganizationLine({ item }: { item: MarketItem }) {
   const { t } = useLanguage();
@@ -145,8 +192,10 @@ export function MarketPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const text = useMarketText();
-  // `/market/:id` is the listing page (the itemId branch below); `/market` alone is the market.
-  const { id: itemId } = useParams<{ id?: string }>();
+  // `/market/:id` is the listing page (the itemId branch below), `/market/category/:categoryId` a
+  // category's page, `/market` alone the categories and the buyer's orders.
+  const { id: itemId, categoryId } = useParams<{ id?: string; categoryId?: string }>();
+  const category = categoryId ? MARKET_CATEGORIES.find((entry) => entry.id === categoryId) ?? null : null;
   // The listing page's picture: where "fly to cart" starts from there.
   const hero = useRef<HTMLDivElement>(null);
   const myId = session?.user?.id ?? null;
@@ -156,24 +205,35 @@ export function MarketPage() {
   const [filters, setFilters] = useState<MarketBrowseFilters>(DEFAULT_MARKET_FILTERS);
   const setFilter = <K extends keyof MarketBrowseFilters>(key: K, value: MarketBrowseFilters[K]) =>
     setFilters((current) => ({ ...current, [key]: value }));
+  // The search and the filters belong to one category: another category, or the categories page,
+  // starts clean; a product opened in between keeps them for the way back.
+  const [scope, setScope] = useState<string | null>(category?.id ?? null);
+  const nextScope = itemId ? scope : category?.id ?? null;
+  if (nextScope !== scope) {
+    setScope(nextScope);
+    setSearchQuery('');
+    setFilters(DEFAULT_MARKET_FILTERS);
+  }
+  const categoryFilters: MarketBrowseFilters = { ...filters, subcategory: category?.id ?? 'all' };
 
   const saving = useMarketSaving();
 
-  // The catalogue, a page at a time and searched on the server (hooks/useDirectoryList.ts): the
-  // filters chosen are applied by the database while browsing, and to what a search found.
+  // A category's products, a page at a time and searched on the server (hooks/useDirectoryList.ts):
+  // the category and the filters are applied by the database while browsing, and to what a search
+  // found. Nothing is asked for on the categories page.
   const directory = useDirectoryList<MarketItem>({
-    queryKey: [...queryKeys.market.list(), filters.subcategory, filters.sort, filters.condition, filters.kind],
+    queryKey: [...queryKeys.market.list(), categoryFilters.subcategory, filters.sort, filters.condition, filters.kind],
     search: searchQuery,
     searchType: 'market_item',
-    browse: (range) => fetchMarketPage(range, filters, fallbackImage),
+    browse: (range) => fetchMarketPage(range, categoryFilters, fallbackImage),
     hydrate: (ids) => fetchMarketItemsByIds(ids, fallbackImage),
-    enabled: !itemId && activeTab === 'browse',
+    enabled: Boolean(category) && !itemId,
   });
   const purchases = useQuery({
     ...sensitiveQueryOptions(),
     queryKey: [...queryKeys.market.list(), 'purchases', myId],
     queryFn: () => fetchMyPurchases(fallbackImage),
-    enabled: Boolean(myId) && activeTab === 'purchases' && !itemId,
+    enabled: Boolean(myId) && activeTab === 'purchases' && !itemId && !categoryId,
   });
   // One listing's page, read by its id — whatever page of the market was loaded.
   const listing = useQuery({
@@ -183,6 +243,10 @@ export function MarketPage() {
     enabled: Boolean(itemId),
   });
   const refreshMarket = () => queryClient.invalidateQueries({ queryKey: queryKeys.market.list() });
+  // Back on a category or a product is the browser's (the page left keeps its place); opened from
+  // a link, a product falls back to its category and a category to the categories.
+  const backCategory = MARKET_CATEGORIES.find((entry) => entry.id === listing.data?.displayCategory);
+  const goBack = useGoBack(itemId && backCategory ? marketCategoryPath(backCategory.id) : '/market');
 
   // Checkout: the wallet is read only when a purchase is being confirmed, not on every visit.
   const [checkoutItem, setCheckoutItem] = useState<MarketItem | null>(null);
@@ -261,7 +325,7 @@ export function MarketPage() {
   };
 
   // A search answers for the text; the filters chosen still apply to what it found.
-  const items = directory.items.filter((item) => matchesMarketFilters(item, filters));
+  const items = directory.items.filter((item) => matchesMarketFilters(item, categoryFilters));
 
   const deliveryOptions = (item: MarketItem) => [
     ...item.shipping.map((option) => ({
@@ -417,7 +481,8 @@ export function MarketPage() {
     </AnimatePresence>
   );
 
-  const bar = <><SellControl /><CartControl count={saving.savedCount} /></>;
+  const leftControl = <SellControl />;
+  const bar = <CartControl count={saving.savedCount} />;
 
   // ── the listing page (/market/:id) — Amazon's shape: picture, buy box, delivery, details ──
   if (itemId) {
@@ -426,7 +491,7 @@ export function MarketPage() {
     if (!item) {
       return (
         <div className="ui-shell ui-shell--wide">
-          <PageHeader backTo="/market" title={t('migrantMarketTitle')} right={bar} />
+          <PageHeader className="market-bar" onBack={goBack} title={t('migrantMarketTitle')} left={leftControl} right={bar} />
           {listing.isLoading ? (
             <div className="market-detail" aria-busy="true">
               <section className="ui-card"><Skeleton className="aspect-square w-full rounded-none" /></section>
@@ -456,7 +521,7 @@ export function MarketPage() {
 
     return (
       <div className="ui-shell ui-shell--wide">
-        <PageHeader backTo="/market" title={t('migrantMarketTitle')} right={bar} />
+        <PageHeader className="market-bar" onBack={goBack} title={t('migrantMarketTitle')} left={leftControl} right={bar} />
 
         <div className="market-detail">
           <section className="ui-card">
@@ -552,16 +617,109 @@ export function MarketPage() {
     );
   }
 
-  // ── the market ─────────────────────────────────────────────────────────────────────────
-  const sectionLabel = directory.searching
-    ? t('marketResults')
-    : filters.subcategory !== 'all'
-      ? stripLeadingEmoji(t(MARKET_CATEGORIES.find((c) => c.id === filters.subcategory)?.labelKey ?? 'catOtherProductsPlain'))
-      : t(SORT_LABEL_KEY[filters.sort]);
+  // A category that does not exist (an old link, a typo) leads back to the categories.
+  if (categoryId && !category) return <Navigate to="/market" replace />;
 
+  // ── a category's page (/market/category/:categoryId): its search, its products, the others ──
+  if (category) {
+    const sectionLabel = directory.searching ? t('marketResults') : t(SORT_LABEL_KEY[filters.sort]);
+    // Opening another category keeps the previous one's rows on screen while its own load; none of
+    // them is in this category, so that moment is the loading state, not "nothing found".
+    const loadingRows = directory.isLoading || (directory.isUpdating && items.length === 0);
+
+    return (
+      <div className="ui-shell ui-shell--wide">
+        <PageHeader className="market-bar" onBack={goBack} title={stripLeadingEmoji(t(category.labelKey))} left={leftControl} right={bar} />
+        {/* The filters keep their dialog, its trigger in the bar; the category is the page itself. */}
+        <FilterDialog title={t('filters')} triggerLabel={t('filters')}>
+          <select
+            value={filters.sort}
+            onChange={(event) => { if (isMarketSort(event.target.value)) setFilter('sort', event.target.value); }}
+            className={filterSelectClassName}
+            aria-label={t('marketSortLabel')}
+          >
+            {MARKET_SORTS.map((sort) => <option key={sort} value={sort}>{t(SORT_LABEL_KEY[sort])}</option>)}
+          </select>
+          <select
+            value={filters.condition}
+            onChange={(event) => setFilter('condition', isMarketCondition(event.target.value) ? event.target.value : 'all')}
+            className={filterSelectClassName}
+            aria-label={t('marketConditionLabel')}
+          >
+            <option value="all">{t('marketConditionAny')}</option>
+            {MARKET_CONDITIONS.map((value) => <option key={value} value={value}>{t(CONDITION_LABEL_KEY[value])}</option>)}
+          </select>
+          <select
+            value={filters.kind}
+            onChange={(event) => { if (isMarketKind(event.target.value)) setFilter('kind', event.target.value); }}
+            className={filterSelectClassName}
+            aria-label={t('marketKindLabel')}
+          >
+            {MARKET_KINDS.map((kind) => (
+              <option key={kind} value={kind}>
+                {kind === 'all' ? t('marketKindAll') : kind === 'physical' ? t('marketKindPhysical') : t('marketKindDigital')}
+              </option>
+            ))}
+          </select>
+        </FilterDialog>
+
+        <MarketSearchBar value={searchQuery} onChange={setSearchQuery} label={t('marketSearchPlaceholder')} />
+
+        <UiSectionLabel>{sectionLabel}</UiSectionLabel>
+        {loadingRows ? (
+          <div className="market-grid" aria-busy="true" aria-label={t('searchingRealAds')}>
+            {Array.from({ length: 8 }, (_, index) => (
+              <div key={index} className="market-cell" aria-hidden="true">
+                <Skeleton className="aspect-square w-full rounded-2xl" />
+                <div className="market-cell-body">
+                  <Skeleton className="h-3.5 w-5/6" />
+                  <Skeleton className="h-3.5 w-1/2" />
+                  <Skeleton className="h-5 w-2/5" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : items.length === 0 && !directory.isError ? (
+          <UiEmptyState
+            icon={<ShoppingBag size={26} />}
+            title={t('noProductFound')}
+            desc={t('noResultsForFilter')}
+            action={
+              <button type="button" onClick={() => navigateToTrustedBusinessOrigin(`${businessOrigin()}/market`)} className="ui-pill ui-pill--primary ui-pill--keep-label">
+                {t('marketSellOnBusiness')}
+              </button>
+            }
+          />
+        ) : (
+          <div className={cn('market-grid transition-opacity', directory.isUpdating && 'opacity-60')} aria-busy={directory.isUpdating}>
+            {items.map((item) => (
+              <MarketProductCard
+                key={item.id}
+                item={item}
+                isOwn={item.isMine}
+                saved={saving.savedIds.has(item.id)}
+                canSave={saving.canSave}
+                saving={saving.pendingId === item.id}
+                onToggleSave={(target, source) => void saving.toggleSaved(target, source)}
+              />
+            ))}
+          </div>
+        )}
+        {!loadingRows && <DirectoryFooter {...directory} />}
+
+        {/* The other categories, at the foot of the page (owner's rule, 2026-10-09). */}
+        <UiSectionLabel>{t('marketOtherCategories')}</UiSectionLabel>
+        <MarketCategoryGrid label={t('marketOtherCategories')} exclude={category.id} />
+
+        {checkoutModal}
+      </div>
+    );
+  }
+
+  // ── the market's front page: the categories, and the buyer's orders ─────────────────────
   return (
     <div className="ui-shell ui-shell--wide">
-      <PageHeader backTo="/" title={t('migrantMarketTitle')} right={bar} />
+      <PageHeader className="market-bar" backTo="/" title={t('migrantMarketTitle')} left={leftControl} right={bar} />
 
       <UiTabStrip<MarketTab>
         className="mb-[14px]"
@@ -574,102 +732,7 @@ export function MarketPage() {
         ]}
       />
 
-      {activeTab === 'browse' && (
-        <>
-          <PageFilterBar
-            label={t('filters')}
-            searchValue={searchQuery}
-            onSearchChange={setSearchQuery}
-            searchPlaceholder={t('marketSearchPlaceholder')}
-          >
-            <select
-              value={filters.sort}
-              onChange={(event) => { if (isMarketSort(event.target.value)) setFilter('sort', event.target.value); }}
-              className={filterSelectClassName}
-              aria-label={t('marketSortLabel')}
-            >
-              {MARKET_SORTS.map((sort) => <option key={sort} value={sort}>{t(SORT_LABEL_KEY[sort])}</option>)}
-            </select>
-            <select
-              value={filters.subcategory}
-              onChange={(event) => setFilter('subcategory', event.target.value)}
-              className={filterSelectClassName}
-              aria-label={t('category')}
-            >
-              <option value="all">{t('allProducts')}</option>
-              {MARKET_CATEGORIES.map((category) => (
-                <option key={category.id} value={category.id}>{stripLeadingEmoji(t(category.labelKey))}</option>
-              ))}
-            </select>
-            <select
-              value={filters.condition}
-              onChange={(event) => setFilter('condition', isMarketCondition(event.target.value) ? event.target.value : 'all')}
-              className={filterSelectClassName}
-              aria-label={t('marketConditionLabel')}
-            >
-              <option value="all">{t('marketConditionAny')}</option>
-              {MARKET_CONDITIONS.map((value) => <option key={value} value={value}>{t(CONDITION_LABEL_KEY[value])}</option>)}
-            </select>
-            <select
-              value={filters.kind}
-              onChange={(event) => { if (isMarketKind(event.target.value)) setFilter('kind', event.target.value); }}
-              className={filterSelectClassName}
-              aria-label={t('marketKindLabel')}
-            >
-              {MARKET_KINDS.map((kind) => (
-                <option key={kind} value={kind}>
-                  {kind === 'all' ? t('marketKindAll') : kind === 'physical' ? t('marketKindPhysical') : t('marketKindDigital')}
-                </option>
-              ))}
-            </select>
-          </PageFilterBar>
-
-          {/* Shop by category: the Apple Store's strip — a picture and a name per category. */}
-          <MarketCategoryStrip value={filters.subcategory} onChange={(subcategory) => setFilter('subcategory', subcategory)} />
-
-          <UiSectionLabel>{sectionLabel}</UiSectionLabel>
-          {directory.isLoading ? (
-            <div className="market-grid" aria-busy="true" aria-label={t('searchingRealAds')}>
-              {Array.from({ length: 8 }, (_, index) => (
-                <div key={index} className="market-cell" aria-hidden="true">
-                  <Skeleton className="aspect-square w-full rounded-2xl" />
-                  <div className="market-cell-body">
-                    <Skeleton className="h-3.5 w-5/6" />
-                    <Skeleton className="h-3.5 w-1/2" />
-                    <Skeleton className="h-5 w-2/5" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : items.length === 0 && !directory.isError ? (
-            <UiEmptyState
-              icon={<ShoppingBag size={26} />}
-              title={t('noProductFound')}
-              desc={t('noResultsForFilter')}
-              action={
-                <button type="button" onClick={() => navigateToTrustedBusinessOrigin(`${businessOrigin()}/market`)} className="ui-pill ui-pill--primary ui-pill--keep-label">
-                  {t('marketSellOnBusiness')}
-                </button>
-              }
-            />
-          ) : (
-            <div className={cn('market-grid transition-opacity', directory.isUpdating && 'opacity-60')} aria-busy={directory.isUpdating}>
-              {items.map((item) => (
-                <MarketProductCard
-                  key={item.id}
-                  item={item}
-                  isOwn={item.isMine}
-                  saved={saving.savedIds.has(item.id)}
-                  canSave={saving.canSave}
-                  saving={saving.pendingId === item.id}
-                  onToggleSave={(target, source) => void saving.toggleSaved(target, source)}
-                />
-              ))}
-            </div>
-          )}
-          <DirectoryFooter {...directory} />
-        </>
-      )}
+      {activeTab === 'browse' && <MarketCategoryGrid label={t('marketCategories')} />}
 
       {activeTab === 'purchases' && (
         !myId ? (

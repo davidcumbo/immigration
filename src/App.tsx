@@ -658,6 +658,8 @@ function AppContent() {
               <Route path="/jobs/profile" element={session ? <TalentProfilePage /> : <Navigate to="/auth" replace />} />
               <Route path="/jobs/profile/:id" element={session ? <TalentProfileViewPage /> : <Navigate to="/auth" replace />} />
               <Route path="/market" element={<MarketPage />} />
+              <Route path="/market/category" element={<Navigate to="/market" replace />} />
+              <Route path="/market/category/:categoryId" element={<MarketPage />} />
               <Route path="/market/:id" element={<MarketPage />} />
               {/* A balance is never public: no session, no wallet. */}
               <Route path="/carteira" element={session ? <WalletPage /> : <Navigate to="/auth" replace />} />

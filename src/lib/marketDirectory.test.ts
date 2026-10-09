@@ -140,6 +140,16 @@ describe('the market page', () => {
     expect(PAGE).toContain("cartName: t('savedCartName')");
     expect(readSource('src/lib/savedCollections.ts')).toContain("supabase.rpc('save_market_item', { p_item_id: itemId, p_cart_name: cartName })");
   });
+  it('categories are pages (owner, 2026-10-09): the front page asks for no product, a category only for its own and only a listed id, its search is the comment composer', () => {
+    expect(PAGE).toContain('categoryId ? MARKET_CATEGORIES.find((entry) => entry.id === categoryId) ?? null : null');
+    expect(PAGE).toContain('enabled: Boolean(category) && !itemId,');
+    expect(PAGE).toContain("subcategory: category?.id ?? 'all'");
+    expect(PAGE).not.toMatch(/searchFilters|MarketCategoryStrip|PageFilterBar/);
+    expect(PAGE).toContain('className="ui-input min-w-0 flex-1"');
+    expect(PAGE).toContain('className="ui-control ui-control--primary');
+    expect(PAGE).toContain('maxLength={SEARCH_MAX_QUERY_LENGTH}');
+    expect(readSource('src/App.tsx')).toContain('<Route path="/market/category/:categoryId" element={<MarketPage />} />');
+  });
   it('the purchase sends the quantity and the delivery chosen; a product of the viewer\'s own organization is never bought', () => {
     expect(PAGE).toContain('quantity_param: checkoutItem.isDigital ? 1 : quantity,');
     expect(PAGE).toContain('delivery_param: checkoutItem.isDigital ? undefined : deliveryChoice || undefined,');

@@ -36,6 +36,7 @@ import {
   useShortPosterTokens,
   useUnsaveItems,
 } from '../hooks/useSavedCollections';
+import { useGoBack } from '../hooks/useGoBack';
 import { formatSavedCount } from '../components/saved/SavedMedia';
 import '../components/saved/saved.css';
 
@@ -216,10 +217,7 @@ export function SavedCollectionPage() {
     navigate(location.pathname, { replace: true, state: null });
   }, [collection, location.state, location.pathname, navigate]);
 
-  const goBack = () => {
-    if (((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0) navigate(-1);
-    else navigate('/saved');
-  };
+  const goBack = useGoBack('/saved');
 
   const stopSelecting = () => {
     setSelecting(false);

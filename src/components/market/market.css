@@ -23,40 +23,39 @@
   line-height: 1;
 }
 
-/* ── "shop by category": the Apple Store's strip (owner's rule, 2026-10-08) — a picture and a
-   name per category in one row that slides sideways; a round arrow pages it where there is a
-   pointer. The pictures are the platform's own files (public/market-categories/v1: transparent
-   224px WebP, ~10 KB each, cached for a year), loaded lazily beyond the sixth. */
-.market-categories-wrap { position: relative; margin: 0 0 14px; }
-.market-categories {
-  display: flex;
-  gap: 2px;
-  padding: 2px 0 4px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
+/* ── the categories (owner's rule, 2026-10-09): a grid with no frame at all — no border, no card,
+   no surface behind a tile — a picture and a name per category, each one the link to that
+   category's page. Three across on a phone, four from 480px, five from 640px, six from 900px. The
+   pictures are the platform's own files (public/market-categories/v1: transparent 224px WebP,
+   ~10 KB each, cached for a year). */
+.market-category-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
 }
-.market-categories::-webkit-scrollbar { display: none; }
+@media (min-width: 480px) { .market-category-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 640px) { .market-category-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 22px 12px; } }
+@media (min-width: 900px) { .market-category-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 body .market-category {
-  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  width: 96px;
-  padding: 8px 4px 10px;
+  padding: 4px 2px;
   border: 0;
   border-radius: 14px;
   color: var(--color-foreground);
   background: transparent;
-  scroll-snap-align: start;
-  cursor: pointer;
+  text-decoration: none;
 }
 .market-category-media {
   display: grid;
-  width: 72px;
-  height: 72px;
+  width: 100%;
+  max-width: 96px;
+  aspect-ratio: 1;
   place-items: center;
 }
 .market-category-media > img {
@@ -81,21 +80,49 @@ body .market-category {
   text-align: center;
   overflow-wrap: anywhere;
 }
-/* The chosen category: the card surface under it and its name in the accent. */
-body .market-category[aria-pressed="true"] { background: var(--color-surface); box-shadow: inset 0 0 0 1px var(--color-border); }
-body .market-category[aria-pressed="true"] .market-category-label { color: #1d9bf0; }
-/* The arrows sit on the row's edges, centred on the pictures (8px padding + half the picture).
-   `.market-categories-wrap >` out-ranks `body .ui-control`, whose display would otherwise keep the
-   arrow on a touch screen, where a finger slides the row. */
-.market-categories-wrap > .market-categories-arrow { position: absolute; top: 25px; z-index: 1; }
-.market-categories-wrap > .market-categories-arrow--prev { left: 0; }
-.market-categories-wrap > .market-categories-arrow--next { right: 0; }
-@media (hover: none) { .market-categories-wrap > .market-categories-arrow { display: none; } }
 @media (min-width: 640px) {
-  body .market-category { width: 128px; gap: 10px; }
-  .market-category-media { width: 100px; height: 100px; }
+  .market-category-media { max-width: 100px; }
   .market-category-label { font-size: 14px; }
-  .market-categories-wrap > .market-categories-arrow { top: 39px; }
+}
+
+/* ── the bar of every HIMMIH BUY screen: Back and the shop on the left, the cart (and the filters)
+   on the right. A side holding two controls is 84px, wider than the 38px `.ui-bar-side` keeps for
+   one, so each side here keeps all of its controls and a long category name ends in an ellipsis
+   instead of running under them. */
+body .ui-bar.market-bar > .ui-bar-side { min-width: max-content; }
+
+/* ── a category's search (owner's rule, 2026-10-09): exactly the comment composer (CommentSection)
+   — the reader's avatar, the field, the round blue control. The composer lives in a liquid dialog,
+   whose rules (surface.css §7–9) give it its look: a 34px control with a black icon (AGENTS.md:
+   black on the blue), the field as the glass's disc, the avatar round on the disc, the field's ring
+   1px out, the placeholder in the light slate. A page has none of those rules; they are restated
+   here for this bar only. */
+.market-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+body .market-search > .market-search-avatar {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--lg-disc);
+}
+:is(#root, body) .market-search > .ui-control { width: 34px; height: 34px; }
+:is(#root, body) .market-search > .ui-control > svg { width: 18px; height: 18px; }
+:is(#root, body) .market-search > .ui-control--primary { color: #000000; font-weight: 700; }
+:root:not([data-theme="light"]) .market-search { --color-muted-foreground: #d7dadc; }
+body .market-search > .ui-input::placeholder { color: var(--color-muted-foreground); opacity: 0.75; }
+body .market-search > .ui-input:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 1px; }
+/* index.css paints every field `--color-input !important` in its base layer, and a layered
+   !important outranks an unlayered one: the disc is stated in that same layer, as surface.css §8
+   does for dialogs. */
+@layer base {
+  :is(#root, body) .market-search > input.ui-input { background-color: var(--lg-disc) !important; }
 }
 
 /* ── the grid: eBay's product field (owner's rule, 2026-10-08) — cards without a frame, two
