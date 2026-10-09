@@ -1,20 +1,21 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Users, Search, MessageSquare, ChevronDown, ChevronUp, TrendingUp, UserPlus, Loader2, PlusCircle, X, Crown, Calendar, Clock } from 'lucide-react';
+import { Users, Search, MessageSquare, ChevronDown, ChevronUp, UserPlus, Loader2, PlusCircle, X, Crown, Calendar, Clock, ArrowRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { useCommunityData } from '../hooks/queries/useCommunity';
+import { useMyGroupIds } from '../hooks/useMyGroupIds';
 import { Skeleton, CardSkeleton } from '../components/ui/Skeleton';
-import { OTHER_DESTINATION_KEY, getDestinationLabel, getNationalityLabel } from '../lib/communityGeo';
+import { OTHER_DESTINATION_KEY, getDestinationLabel } from '../lib/communityGeo';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar } from '../components/ui/PageFilters';
 import { Avatar } from '../components/Avatar';
 import { CommunityHelpSection } from '../components/community/CommunityHelpSection';
 
 export function CommunityPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [expandedCountry, setExpandedCountry] = useState<string | null>(null);
@@ -22,6 +23,8 @@ export function CommunityPage() {
   const [isAdmin, setIsAdmin] = useState(false);
 
   const { data, isLoading } = useCommunityData();
+  // The groups this person already belongs to: theirs say "Abrir", the rest "Entrar no grupo".
+  const myGroupIds = useMyGroupIds();
 
   // Every community_help_* notification was minted with a '?help=<id>' deep
   // link before the dedicated /ajuda-comunidade/:id detail page existed.
@@ -47,10 +50,10 @@ export function CommunityPage() {
     checkAdmin();
   }, []);
 
-  const getSubGroupLabel = (countryId: string, group: { name: string; country_code: string; flag: string }) => {
-    if (countryId === OTHER_DESTINATION_KEY) return group.name;
-    return `${group.flag} ${getNationalityLabel(group.country_code)}`;
-  };
+  // A group is shown by its whole name, as the table has it — "Angolanos em Portugal", not
+  // "Angolanos" (the owner, 2026-10-09) — after its flag when it has one.
+  const getSubGroupLabel = (_countryId: string, group: { name: string; country_code: string; flag: string }) =>
+    group.flag ? `${group.flag} ${group.name}` : group.name;
 
   const countriesWithNames = useMemo(() => {
     if (!data?.countries) return [];
@@ -161,10 +164,8 @@ export function CommunityPage() {
                     </div>
                   </div>
                 </div>
+                {/* No "trending" figure here: it was a random number drawn on every load. */}
                 <div className="flex items-center gap-4">
-                  <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent rounded-sm text-xs font-semibold border border-accent/20">
-                    <TrendingUp size={12} /> {country.trending} {t('trending')}
-                  </div>
                   {isCountryExpanded(country) ? <X size={20} className="text-muted-foreground" /> : <ChevronDown size={24} className="text-muted-foreground" />}
                 </div>
               </button>
@@ -217,13 +218,15 @@ export function CommunityPage() {
                           <div key={group.id} className="bg-surface-2 border border-border rounded-sm p-4 hover:border-accent/30 transition-all group">
                             <h4 className="font-semibold text-sm mb-2 leading-tight group-hover:text-accent transition-colors text-foreground">{subGroupLabel}</h4>
                             <div className="flex items-center gap-3 text-xs font-semibold text-muted-foreground mb-3">
-                              <span className="flex items-center gap-1"><Users size={12} className="text-accent" /> {group.member_count} {t('members')}</span>
+                              <span className="flex items-center gap-1"><Users size={12} className="text-accent" /> {Number(group.member_count || 0).toLocaleString(language)} {t('members')}</span>
                             </div>
                             <button
-                              onClick={() => navigate(`/chat-group/${group.id}`, { state: { name: subGroupLabel } })}
+                              onClick={() => navigate(`/chat-group/${group.id}`, { state: { name: group.name } })}
                               className="w-full py-2.5 bg-cta text-cta-foreground border border-cta font-semibold rounded-sm text-sm flex items-center justify-center gap-2 hover:opacity-90 transition-all active:scale-95"
                             >
-                              <UserPlus size={16} /> {t('enterGroup')}
+                              {myGroupIds.has(group.id)
+                                ? <><ArrowRight size={16} /> {t('groupOpen') || 'Abrir'}</>
+                                : <><UserPlus size={16} /> {t('enterGroup')}</>}
                             </button>
                           </div>
                         );

@@ -649,6 +649,7 @@ const en: Record<string, string> = {
   "groupOptions": "Group options",
   "groupJoin": "Join",
   "groupJoined": "Joined",
+  "groupOpen": "Open",
   "groupNewTopic": "New topic",
   "generalTopicDescription": "The group's main channel, for conversations on any topic.",
   "groupMemberFallback": "Member",

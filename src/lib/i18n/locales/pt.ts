@@ -649,6 +649,7 @@ const pt: Record<string, string> = {
   "groupOptions": "Opções do grupo",
   "groupJoin": "Participar",
   "groupJoined": "Aderido",
+  "groupOpen": "Abrir",
   "groupNewTopic": "Novo tema",
   "generalTopicDescription": "O canal principal do grupo, para conversas de todos os temas.",
   "groupMemberFallback": "Membro",

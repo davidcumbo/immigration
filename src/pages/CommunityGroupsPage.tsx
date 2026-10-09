@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Users, MessageSquare, TrendingUp, ShieldCheck, Loader2 } from 'lucide-react';
+import { Users, MessageSquare, ShieldCheck, Loader2 } from 'lucide-react';
 import { CommunityGroupSkeleton } from '../components/ui/Skeleton';
 import { motion } from 'motion/react';
 import { cn } from '../lib/utils';
@@ -12,12 +12,13 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar } from '../components/ui/PageFilters';
 import { queryKeys } from '../lib/queryKeys';
 import { publicContentQueryOptions } from '../lib/queryOptions';
+import { useMyGroupIds } from '../hooks/useMyGroupIds';
 
 interface Group {
   id: string;
   name: string;
-  members: string;
-  activity: string;
+  /** members_count — kept by a trigger on group_members; never the seeded member_count. */
+  members: number;
   icon: string;
   description: string;
 }
@@ -34,13 +35,14 @@ export function CommunityGroupsPage() {
       return data.map((item: any) => ({
         id: item.id,
         name: item.name,
-        members: '0',
-        activity: t('high'),
+        members: typeof item.members_count === 'number' ? item.members_count : 0,
         icon: item.flag || '',
-        description: `${t('communityGroup')} ${item.name}`,
+        description: item.description || `${t('communityGroup')} ${item.name}`,
       }));
     },
   });
+  // The groups this person already belongs to: theirs say "Abrir", the rest "Entrar no grupo".
+  const myGroupIds = useMyGroupIds();
   const [isAdmin, setIsAdmin] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -143,16 +145,14 @@ export function CommunityGroupsPage() {
                   <div className="flex items-center gap-4">
                     <div className="flex items-center gap-1.5 font-semibold text-xs text-muted-foreground">
                       <Users size={14} className="text-muted-foreground" />
-                      <span>{group.members} {t('members')}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <TrendingUp size={14} className="text-accent" />
-                      <span className="text-xs font-semibold text-accent">{group.activity}</span>
+                      <span>{group.members.toLocaleString(language)} {t('members')}</span>
                     </div>
                   </div>
                   
                   <div className="flex items-center gap-2 text-accent group/btn transition-all">
-                    <span className="text-xs font-semibold group-hover/btn:mr-2 transition-all">{t('joinGroup') || 'Entrar no grupo'}</span>
+                    <span className="text-xs font-semibold group-hover/btn:mr-2 transition-all">
+                      {myGroupIds.has(group.id) ? (t('groupOpen') || 'Abrir') : (t('joinGroup') || 'Entrar no grupo')}
+                    </span>
                     <MessageSquare size={16} />
                   </div>
                 </div>

@@ -649,6 +649,7 @@ const es: Record<string, string> = {
   "groupOptions": "Opciones del grupo",
   "groupJoin": "Unirse",
   "groupJoined": "Unido",
+  "groupOpen": "Abrir",
   "groupNewTopic": "Nuevo tema",
   "generalTopicDescription": "El canal principal del grupo, para conversaciones de cualquier tema.",
   "groupMemberFallback": "Miembro",

@@ -323,6 +323,7 @@ export function ChatGroupPage() {
       recordRecEvent({ type: 'community_join', kind: 'community', id }, 'communities');
       void queryClient.invalidateQueries({ queryKey: queryKeys.recommendations.all });
       void queryClient.invalidateQueries({ queryKey: ['my-groups', currentUserId] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.community.myGroups(currentUserId) });
     } catch (err) {
       console.error('Error joining group:', err);
       addToast(t('toastErrJoinGroup'), 'error');
@@ -352,6 +353,7 @@ export function ChatGroupPage() {
       recordRecEvent({ type: 'community_leave', kind: 'community', id }, 'communities');
       void queryClient.invalidateQueries({ queryKey: queryKeys.recommendations.all });
       void queryClient.invalidateQueries({ queryKey: ['my-groups', currentUserId] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.community.myGroups(currentUserId) });
       addToast(t('toastLeftGroup'), 'success');
     } catch (err) {
       console.error('Error leaving group:', err);
@@ -465,7 +467,9 @@ export function ChatGroupPage() {
       if (data) {
         const destination = matchDestinationCountry(data.name || '');
         const nationalityLabel = getNationalityLabel(data.country_code);
-        const displayName = nationalityLabel || data.name || t('community') || 'Comunidade';
+        // The group's own name, whole, as the table has it ("Angolanos em Portugal") — the
+        // nationality alone ("Angolanos") only for a row that has no name.
+        const displayName = data.name || nationalityLabel || t('community') || 'Comunidade';
         setGroupName(displayName);
         // Every community_groups row carries its own flag (country flag for
         // nation-based groups, a themed emoji like 🤝/🌍/💻 for the rest) —
@@ -1473,8 +1477,9 @@ export function ChatGroupPage() {
       </div>
       {/* Reddit Style Header */}
       <div className="relative bg-transparent">
-        {/* Centered Banner Wrapper */}
-        <div className="max-w-7xl mx-auto px-1 sm:px-4 pt-4">
+        {/* Centered Banner Wrapper — close under the page bar (the owner, 2026-10-09): the bar's
+            own 18px margin less 8px, instead of that margin plus another 16px. */}
+        <div className="max-w-7xl mx-auto px-1 sm:px-4 -mt-2">
           {/* Banner Area */}
           <div 
             className="h-32 md:h-48 w-full transition-colors duration-500 relative rounded-lg overflow-hidden"
@@ -1543,24 +1548,33 @@ export function ChatGroupPage() {
         <div className="max-w-7xl mx-auto px-1 sm:px-4 pb-4">
           <div className="flex items-start gap-4 -mt-4 md:-mt-10">
             <div className="relative group">
+              {/* The group's flag fills the whole avatar (the owner, 2026-10-09). One small image
+                  (flagcdn, 160px for an 80px circle on a 2x screen); if it cannot be fetched, the
+                  group's own emoji is drawn as large as the circle, and only a group with neither
+                  shows its initial — never the browser's broken-image glyph. */}
               <div
                 className="w-20 h-20 rounded-full border-4 border-surface flex items-center justify-center text-accent-foreground text-3xl font-bold overflow-hidden bg-accent shrink-0"
                 style={{ backgroundColor: groupColor || '#1d9bf0' }}
+                data-testid="group-avatar"
               >
                 {(() => {
                   const code = groupCountryCode.toLowerCase() || flagEmojiToCountryCode(groupFlag);
-                  // A flag that cannot be fetched gives way to the group's emoji or initial —
-                  // never the browser's broken-image glyph.
-                  return code && !flagFailed ? (
-                    <img
-                      src={`https://flagcdn.com/w160/${code}.png`}
-                      alt=""
-                      onError={() => setFlagFailed(true)}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    groupFlag || groupName?.charAt(0)
-                  );
+                  if (code && !flagFailed) {
+                    return (
+                      <img
+                        src={`https://flagcdn.com/w160/${code}.png`}
+                        alt=""
+                        decoding="async"
+                        draggable={false}
+                        onError={() => setFlagFailed(true)}
+                        className="h-full w-full object-cover"
+                      />
+                    );
+                  }
+                  if (groupFlag) {
+                    return <span className="block scale-[1.45] text-[56px] leading-none" aria-hidden="true">{groupFlag}</span>;
+                  }
+                  return groupName?.charAt(0);
                 })()}
               </div>
             </div>

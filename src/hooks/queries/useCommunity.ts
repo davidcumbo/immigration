@@ -24,7 +24,6 @@ export function useCommunityData() {
             flag: destination?.flag || '🌍',
             members: '0',
             groups: 0,
-            trending: Math.floor(Math.random() * 10).toString(),
             subGroups: [],
             leader: null,
             eventsOrganized: 0,
@@ -117,7 +116,6 @@ interface CountryGroup {
   flag: string;
   members: string;
   groups: number;
-  trending: string;
   subGroups: any[];
   leader: CommunityLeader | null;
   eventsOrganized: number;
