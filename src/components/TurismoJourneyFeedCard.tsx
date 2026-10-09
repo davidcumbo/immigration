@@ -13,6 +13,7 @@ import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useQueryClient } from '@tanstack/react-query';
 import { turismoJourneyDetailQueryOptions } from '../lib/turismoJourneyQuery';
+import { writeJourneyState, type JourneyCounts } from '../lib/journeyViewerState';
 import { VerifiedBadge } from './VerifiedBadge';
 
 interface TurismoJourneyFeedCardProps {
@@ -46,6 +47,7 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { t, language } = useLanguage();
+  const viewerId = session?.user.id ?? null;
   const [isStamped, setIsStamped] = useState(Boolean(journey.isStamped));
   const [stampsCount, setStampsCount] = useState(journey.likes || 0);
   const [commentsCount, setCommentsCount] = useState(journey.comments || 0);
@@ -55,54 +57,18 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
   const [showComments, setShowComments] = useState(false);
   const [showShareMenu, setShowShareMenu] = useState(false);
 
+  // The card draws what its page hands it and asks for nothing. The viewer's stamp/repost/save and
+  // the live counters come with the PAGE (lib/journeyViewerState.ts): one request for every journey
+  // card on it, or none at all on a Home the aggregator served. Each card used to make three reads
+  // of its own on mount — four on a profile — which is what this replaced.
   useEffect(() => {
-    let cancelled = false;
-
     setStampsCount(journey.likes || 0);
     setCommentsCount(journey.comments || 0);
     setRepostsCount(journey.reposts || 0);
     setIsStamped(Boolean(journey.isStamped));
     setIsReposted(Boolean(journey.isReposted));
     setIsSaved(Boolean(journey.isSaved));
-
-    const loadSocialState = async () => {
-      const socialDb = supabase as any;
-      const countersRequest = journey.likes === undefined || journey.comments === undefined || journey.reposts === undefined
-        ? socialDb
-            .from('turismo_journeys')
-            .select('likes_count, comments_count, reposts_count')
-            .eq('id', journey.id)
-            .maybeSingle()
-        : Promise.resolve({ data: null });
-
-      const requests: PromiseLike<any>[] = [countersRequest];
-      if (session) {
-        requests.push(
-          socialDb.from('turismo_journey_stamps').select('id').eq('journey_id', journey.id).eq('author_id', session.user.id).maybeSingle(),
-          socialDb.from('turismo_journey_reposts').select('id').eq('journey_id', journey.id).eq('author_id', session.user.id).maybeSingle(),
-          socialDb.from('saved_items').select('id').eq('journey_id', journey.id).eq('user_id', session.user.id).eq('item_type', 'journey').maybeSingle(),
-        );
-      }
-
-      const results = await Promise.all(requests);
-      if (cancelled) return;
-
-      const counters = results[0]?.data;
-      if (counters) {
-        setStampsCount(counters.likes_count || 0);
-        setCommentsCount(counters.comments_count || 0);
-        setRepostsCount(counters.reposts_count || 0);
-      }
-      if (session) {
-        setIsStamped(Boolean(results[1]?.data));
-        setIsReposted(Boolean(results[2]?.data));
-        setIsSaved(Boolean(results[3]?.data));
-      }
-    };
-
-    loadSocialState().catch((error) => console.error('Error loading journey engagement:', error));
-    return () => { cancelled = true; };
-  }, [journey.id, journey.likes, journey.comments, journey.reposts, journey.isStamped, journey.isReposted, journey.isSaved, session]);
+  }, [journey.id, journey.likes, journey.comments, journey.reposts, journey.isStamped, journey.isReposted, journey.isSaved]);
 
   const requireSession = () => {
     if (session) return true;
@@ -110,11 +76,17 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
     return false;
   };
 
+  const countsNow = (): JourneyCounts => ({ likes: stampsCount, comments: commentsCount, reposts: repostsCount });
+
   const handleStamp = async () => {
     if (!requireSession()) return;
     const wasStamped = isStamped;
+    const before = countsNow();
+    const after = { ...before, likes: Math.max(0, before.likes + (wasStamped ? -1 : 1)) };
     setIsStamped(!wasStamped);
-    setStampsCount((count) => Math.max(0, count + (wasStamped ? -1 : 1)));
+    setStampsCount(after.likes);
+    // Back into the page's state, so this card drawn again later shows the stamp.
+    writeJourneyState(queryClient, viewerId, journey.id, { stamped: !wasStamped, counts: after });
 
     try {
       const socialDb = supabase as any;
@@ -126,15 +98,19 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
     } catch (error) {
       console.error('Error stamping journey:', error);
       setIsStamped(wasStamped);
-      setStampsCount((count) => Math.max(0, count + (wasStamped ? 1 : -1)));
+      setStampsCount(before.likes);
+      writeJourneyState(queryClient, viewerId, journey.id, { stamped: wasStamped, counts: before });
     }
   };
 
   const handleRepost = async () => {
     if (!requireSession()) return;
     const wasReposted = isReposted;
+    const before = countsNow();
+    const after = { ...before, reposts: Math.max(0, before.reposts + (wasReposted ? -1 : 1)) };
     setIsReposted(!wasReposted);
-    setRepostsCount((count) => Math.max(0, count + (wasReposted ? -1 : 1)));
+    setRepostsCount(after.reposts);
+    writeJourneyState(queryClient, viewerId, journey.id, { reposted: !wasReposted, counts: after });
 
     try {
       const socialDb = supabase as any;
@@ -146,7 +122,8 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
     } catch (error) {
       console.error('Error reposting journey:', error);
       setIsReposted(wasReposted);
-      setRepostsCount((count) => Math.max(0, count + (wasReposted ? 1 : -1)));
+      setRepostsCount(before.reposts);
+      writeJourneyState(queryClient, viewerId, journey.id, { reposted: wasReposted, counts: before });
     }
   };
 
@@ -154,6 +131,7 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
     if (!requireSession()) return;
     const wasSaved = isSaved;
     setIsSaved(!wasSaved);
+    writeJourneyState(queryClient, viewerId, journey.id, { saved: !wasSaved });
 
     try {
       const socialDb = supabase as any;
@@ -167,6 +145,7 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
     } catch (error) {
       console.error('Error saving journey:', error);
       setIsSaved(wasSaved);
+      writeJourneyState(queryClient, viewerId, journey.id, { saved: wasSaved });
     }
   };
 

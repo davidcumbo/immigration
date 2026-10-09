@@ -28,7 +28,9 @@ vi.mock('../db/hyperdrive', () => ({
   edgeDbCall: (...args: Parameters<typeof edgeDbCall>) => edgeDbCall(...args),
 }));
 
-import { assembleHomePage, FOLLOWING_MERGE_MAX, HOME_PAGE_SIZE, HOME_SESSION_MAX_IDS } from './aggregator';
+import {
+  assembleHomePage, FOLLOWING_MERGE_MAX, HOME_PAGE_SIZE, HOME_SESSION_MAX_IDS, JOURNEY_OVERLOAD_RECHECK_MS, resetJourneyOverloadForTests,
+} from './aggregator';
 import { handleHomePage, homeAggregatorServes } from './api';
 import { LeafUnavailable, POOL_SIZES, invalidateViewerVector, refreshFeedPools } from './leaves';
 import { encodeCursor } from './ranker';
@@ -115,6 +117,7 @@ beforeEach(() => {
   redis.following = []; redis.seen = new Set();
   redis.followingList.mockClear(); redis.seenAmong.mockClear(); redis.markSeen.mockClear();
   resetEdgeTransportForTests();
+  resetJourneyOverloadForTests();
   edgeDbCall.mockReset();
   // The request path and the PostgREST refresh must never reach the edge: fail loudly if they do.
   edgeDbCall.mockImplementation(async () => { throw new Error('edgeDbCall reached on a PostgREST path'); });
@@ -199,6 +202,146 @@ describe('live counters', () => {
     const fallback = await assembleHomePage({ env: makeEnv(), token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(42) });
     expect(fallback.page.posts[0].likes_count).toBeUndefined();
     expect(legacyCalls.filter((c) => c === 'feed_viewer_overlay')).toHaveLength(1);
+  });
+});
+
+describe('journey cards ride the one overlay call (20261009261000)', () => {
+  const J1 = uuid(651);
+  const J2 = uuid(652);
+  const J3 = uuid(653);
+  const OTHER_VIEWERS_JOURNEY = uuid(659);
+  const pageWithJourneys = () => ({
+    posts: [],
+    journeys: [
+      { id: J1, user_id: uuid(6001), created_at: hoursAgo(3), likes_count: 1, comments_count: 0, reposts_count: 0 },
+      { id: J2, user_id: uuid(6002), created_at: hoursAgo(4), likes_count: 0, comments_count: 0, reposts_count: 0 },
+      { id: J3, user_id: uuid(6003), created_at: hoursAgo(5), likes_count: 9, comments_count: 9, reposts_count: 9 },
+      { id: J1, user_id: uuid(6001), created_at: hoursAgo(3) }, // a repeated row is asked about once
+      { id: 'not-a-uuid', user_id: uuid(6004), created_at: hoursAgo(6) },
+    ],
+    turismo: [], events: [], help: [],
+  });
+  /** The viewer's rows, as the tables hold them; the fake answers only about what it is asked, like the SQL. */
+  const STAMPED = new Set([J1, OTHER_VIEWERS_JOURNEY]);
+  const SAVED = new Set([J2]);
+  const LIVE: Record<string, [number, number, number]> = { [J1]: [5, 2, 1], [J2]: [7, 0, 3] }; // J3: not readable (a draft)
+  const lists = { stamped: [] as string[], reposted: [] as string[], saved: [] as string[], blocked: [] as string[] };
+  const journeyState = (asked: string[]) => ({
+    stamped: asked.filter((id) => STAMPED.has(id)),
+    reposted: [],
+    saved: asked.filter((id) => SAVED.has(id)),
+    counts: asked.filter((id) => LIVE[id]).map((id) => ({ id, likes_count: LIVE[id][0], comments_count: LIVE[id][1], reposts_count: LIVE[id][2] })),
+  });
+  /** The two overloads as PostgREST resolves them: by the argument names sent. */
+  const overloads = (sent: Array<Record<string, unknown>>, threeArgs: 'deployed' | 'missing' | ((asked: string[]) => unknown) = 'deployed') =>
+    (body: any) => {
+      sent.push(body);
+      const page = { ...lists, counts: [] };
+      if (!('p_journey_ids' in body)) return page;
+      if (threeArgs === 'missing') return Response.json({ code: 'PGRST202', message: 'Could not find the function public.feed_page_overlay(p_author_ids, p_journey_ids, p_post_ids)' }, { status: 404 });
+      return { ...page, journeys: threeArgs === 'deployed' ? journeyState(body.p_journey_ids) : threeArgs(body.p_journey_ids) };
+    };
+  const assemble = () => assembleHomePage({ env: makeEnv(), token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(42) });
+
+  it('asks ONCE, with the page’s journey ids, and carries the viewer’s journey state and their live counters', async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    const { calls, fetchMock } = fakeSupabase({ get_cached_feed_page: pageWithJourneys, feed_page_overlay: overloads(sent) });
+    vi.stubGlobal('fetch', fetchMock);
+    const payload = await assemble();
+
+    expect(calls.filter((c) => c === 'feed_page_overlay')).toHaveLength(1);
+    expect(calls).not.toContain('feed_viewer_overlay');
+    expect(calls).not.toContain('journey_viewer_state'); // the overlay answered it: no second call
+    expect(sent[0].p_journey_ids).toEqual([J1, J2, J3]); // uuids only, each once
+    expect(payload.overlay.journeys).toEqual({ stamped: [J1], reposted: [], saved: [J2] });
+    const byId = new Map(payload.page.journeys.map((row) => [row.id, row]));
+    expect(byId.get(J1)).toMatchObject({ likes_count: 5, comments_count: 2, reposts_count: 1 });
+    expect(byId.get(J2)).toMatchObject({ likes_count: 7, comments_count: 0, reposts_count: 3 });
+    expect(byId.get(J3)).toMatchObject({ likes_count: 9, comments_count: 9, reposts_count: 9 }); // no live answer: as cached
+  });
+
+  it('keeps an answer to the ids it asked about — a stray id in a list is dropped', async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    const { fetchMock } = fakeSupabase({
+      get_cached_feed_page: pageWithJourneys,
+      feed_page_overlay: overloads(sent, (asked) => ({ ...journeyState(asked), stamped: [...asked.filter((id) => STAMPED.has(id)), OTHER_VIEWERS_JOURNEY] })),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const payload = await assemble();
+    expect(payload.overlay.journeys?.stamped).toEqual([J1]);
+  });
+
+  it('a page without journeys calls the two-argument function exactly as before', async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    const { calls, fetchMock } = fakeSupabase({ feed_page_overlay: overloads(sent) });
+    vi.stubGlobal('fetch', fetchMock);
+    const payload = await assemble();
+    expect(calls.filter((c) => c === 'feed_page_overlay')).toHaveLength(1);
+    expect(Object.keys(sent[0]).sort()).toEqual(['p_author_ids', 'p_post_ids']);
+    expect(payload.overlay).not.toHaveProperty('journeys');
+  });
+
+  it('before the overload is deployed (404): the two-argument call, the page served, its journeys left for the client to ask about', async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    const { calls, fetchMock } = fakeSupabase({ get_cached_feed_page: pageWithJourneys, feed_page_overlay: overloads(sent, 'missing') });
+    vi.stubGlobal('fetch', fetchMock);
+    const payload = await assemble();
+    expect(sent.map((body) => Object.keys(body).sort().join(','))).toEqual(['p_author_ids,p_journey_ids,p_post_ids', 'p_author_ids,p_post_ids']);
+    expect(calls).not.toContain('feed_viewer_overlay');
+    expect(payload.overlay).not.toHaveProperty('journeys');
+    expect(payload.page.journeys.find((row) => row.id === J1)).toMatchObject({ likes_count: 1 }); // as cached
+  });
+
+  it('a 404 of the overload is remembered for a while: the next pages make ONE call, then it is tried again', async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    const { fetchMock } = fakeSupabase({ get_cached_feed_page: pageWithJourneys, feed_page_overlay: overloads(sent, 'missing') });
+    vi.stubGlobal('fetch', fetchMock);
+    const start = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
+    await assemble();
+    expect(sent).toHaveLength(2);
+    await assemble();
+    expect(sent.slice(2).map((body) => 'p_journey_ids' in body)).toEqual([false]); // one call, no 404 first
+    clock.mockReturnValue(start + JOURNEY_OVERLOAD_RECHECK_MS);
+    await assemble();
+    expect(sent.slice(3).map((body) => 'p_journey_ids' in body)).toEqual([true, false]); // tried again
+  });
+
+  const MALFORMED: Array<[string, unknown]> = [
+    ['missing', undefined],
+    ['null', null],
+    ['a list', []],
+    ['stamped not a list', { stamped: J1, reposted: [], saved: [], counts: [] }],
+    ['saved missing', { stamped: [], reposted: [], counts: [] }],
+    ['stamped not strings', { stamped: [1], reposted: [], saved: [], counts: [] }],
+    ['counts missing', { stamped: [J1], reposted: [], saved: [] }],
+  ];
+  for (const [label, journeys] of MALFORMED) {
+    it(`journeys ${label}: left out (the client asks), never an empty state and never a refused page`, async () => {
+      const { fetchMock } = fakeSupabase({
+        get_cached_feed_page: pageWithJourneys,
+        feed_page_overlay: (body) => ({ ...lists, counts: [], ...('p_journey_ids' in body && journeys !== undefined ? { journeys } : {}) }),
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      const payload = await assemble();
+      expect(payload.overlay).not.toHaveProperty('journeys');
+      expect(payload.page.journeys.find((row) => row.id === J1)).toMatchObject({ likes_count: 1 });
+    });
+  }
+
+  it('the block check still fails closed when the page has journeys: a broken answer is refused, not retried', async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    const { fetchMock } = fakeSupabase({
+      get_cached_feed_page: pageWithJourneys,
+      feed_page_overlay: (body) => { sent.push(body); return { stamped: [], reposted: [], saved: [], counts: [], journeys: journeyState(body.p_journey_ids ?? []) }; },
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(assemble()).rejects.toMatchObject({ name: 'LeafUnavailable', reason: 'failed', leaf: 'overlay' });
+    expect(sent).toHaveLength(1); // a 200 with no block list is a failure, not "the overload is missing"
+
+    const { fetchMock: down } = fakeSupabase({ get_cached_feed_page: pageWithJourneys, feed_page_overlay: () => new Response('boom', { status: 500 }) });
+    vi.stubGlobal('fetch', down);
+    await expect(assemble()).rejects.toMatchObject({ reason: 'failed', leaf: 'overlay' });
   });
 });
 

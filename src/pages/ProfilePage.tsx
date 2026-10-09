@@ -28,6 +28,7 @@ import { UserActionMenu } from '../components/UserActionMenu';
 import { AccompanyButton } from '../components/AccompanyButton';
 import { CompanionsListSheet } from '../components/CompanionsListSheet';
 import { TurismoJourneyFeedCard } from '../components/TurismoJourneyFeedCard';
+import { applyJourneyState, journeyViewerStateQueryOptions } from '../lib/journeyViewerState';
 import { useAuth } from '../lib/AuthContext';
 import { useAccompanyRelationship } from '../hooks/useAccompanyRelationship';
 import { fetchProfileView } from '../lib/profileViewClient';
@@ -632,6 +633,11 @@ export function ProfilePage() {
           description: j.description,
           objective: j.objective,
           image: j.media_url,
+          // The row already carries its counters: the card used to read them again, one
+          // request per card. journey_viewer_state's live numbers replace these when it answers.
+          likes: j.likes_count || 0,
+          comments: j.comments_count || 0,
+          reposts: j.reposts_count || 0,
           timestamp: j.created_at,
           status: j.status
         };
@@ -645,6 +651,23 @@ export function ProfilePage() {
     if (isOwnProfile) return userJourneys;
     return userJourneys.filter((j: any) => j.status === 'published' || !j.status);
   }, [userJourneys, isOwnProfile]);
+
+  // The viewer's stamps/reposts/saves on these journeys and their live counters: ONE request for
+  // the whole list (lib/journeyViewerState.ts), and only once the journey tab is on screen — the
+  // cards read nothing of their own, where each used to make four requests when it mounted.
+  const journeyStateQuery = journeyViewerStateQueryOptions(
+    session?.user?.id,
+    effectiveId,
+    filteredJourneys.map((journey: any) => journey.id),
+  );
+  const { data: journeyState } = useQuery({
+    ...journeyStateQuery,
+    enabled: journeyStateQuery.enabled && activeTab === 'journey',
+  });
+  const journeysWithState = React.useMemo(
+    () => applyJourneyState(filteredJourneys, journeyState),
+    [filteredJourneys, journeyState],
+  );
 
   const { data: rawUserBookings = [], isLoading: loadingBookings } = useQuery({
     ...sensitiveQueryOptions(),
@@ -1624,7 +1647,7 @@ export function ProfilePage() {
                         </div>
                       ) : filteredJourneys.length > 0 ? (
                         <div className="flex flex-col gap-1 sm:gap-[10px]">
-                          {filteredJourneys.map((journey: any) => (
+                          {journeysWithState.map((journey: any) => (
                             <div key={journey.id} className="relative">
                               {isOwnProfile && journey.status === 'draft' && (
                                 <div className="absolute top-2.5 right-2.5 z-20 bg-surface border border-border text-muted-foreground text-xs font-semibold px-2 py-0.5 rounded-sm">

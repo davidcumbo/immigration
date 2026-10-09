@@ -1,4 +1,5 @@
 import type { FeedInteractionState } from './feedInteractionMutations';
+import type { JourneyStateSets } from './journeyViewerState';
 
 /**
  * The viewer's personal layer over the Home Feed.
@@ -33,6 +34,12 @@ export interface FeedOverlay extends FeedInteractionState {
   coveredAuthorIds: Set<string>;
   /** Rankings by feed generation (the first page's fetch stamp). The last few only. */
   rankings: Record<string, FeedRanking>;
+  /**
+   * The viewer's state on the journey cards loaded so far (lib/journeyViewerState.ts): carried by
+   * the aggregator's overlay, or one journey_viewer_state request per page. Absent until a page
+   * with journeys has been answered for.
+   */
+  journeys?: JourneyStateSets;
 }
 
 /** What one `feed_viewer_overlay()` call (or its fallback) answers. */
@@ -142,6 +149,8 @@ export function mergeFeedOverlay(previous: FeedOverlay | undefined, answer: Feed
     coveredPostIds: covered(previous?.coveredPostIds, ask.postIds),
     coveredAuthorIds: covered(previous?.coveredAuthorIds, ask.authorIds),
     rankings,
+    // Journey answers are folded in by withJourneyAnswer; a post answer keeps them as they are.
+    ...(previous?.journeys ? { journeys: previous.journeys } : {}),
   };
 }
 
