@@ -69,6 +69,17 @@ export function isDiscoverySurface(surface: string | undefined): boolean {
   return Boolean(surface && DISCOVERY_SURFACES.has(surface));
 }
 
+/**
+ * Forgets this visit.
+ *
+ * Called when the account changes in the same tab: "this person dismissed three suggestions"
+ * is about one person, and carrying it into the next session would quietly suppress discovery
+ * for somebody who never asked for that.
+ */
+export function resetDiscoverySession(): void {
+  publish(EMPTY_DISCOVERY_SESSION);
+}
+
 /** Test seam. Not used in production code. */
 export function __resetDiscoverySessionForTest(): void {
   state = EMPTY_DISCOVERY_SESSION;

@@ -61,14 +61,14 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
 describe('Shorts suggestion playback integration', () => {
   it('pauses all videos on a suggestion and continues to the correct video', async () => {
-    await render(); activate(3);
+    await render(); activate(5);
     expect(host.querySelector('[data-suggestions]')?.getAttribute('data-active')).toBe('true');
     expect(host.querySelector('[data-player][data-active="true"]')).toBeNull();
-    expect(host.querySelector('[data-player="video-3"]')?.getAttribute('data-next')).toBe('true');
+    expect(host.querySelector('[data-player="video-5"]')?.getAttribute('data-next')).toBe('true');
     act(() => (host.querySelector('[data-suggestions]') as HTMLButtonElement).click());
-    expect(mocks.scroll).toHaveBeenLastCalledWith('4');
-    activate(4);
-    expect(host.querySelector('[data-player="video-3"]')?.getAttribute('data-active')).toBe('true');
+    expect(mocks.scroll).toHaveBeenLastCalledWith('6');
+    activate(6);
+    expect(host.querySelector('[data-player="video-5"]')?.getAttribute('data-active')).toBe('true');
     expect(mocks.tokens.mock.calls.flatMap(call => call[0]).every((id: string) => id.startsWith('video-'))).toBe(true);
   });
   it('does not shift an active video when recommendations arrive late', async () => {
@@ -82,7 +82,7 @@ describe('Shorts suggestion playback integration', () => {
     expect(rails.every((index) => index > 15)).toBe(true);
   });
   it('keeps the active slide stable when profiles are removed and resets between streams', async () => {
-    await render(); activate(3); mocks.people = []; await render();
+    await render(); activate(5); mocks.people = []; await render();
     expect(host.querySelector('[data-suggestions]')?.getAttribute('data-active')).toBe('true');
     await render('new-stream');
     expect(host.querySelector('[data-player="video-0"]')?.getAttribute('data-active')).toBe('true');
@@ -90,12 +90,12 @@ describe('Shorts suggestion playback integration', () => {
   });
   it('pauses on community suggestions and continues to the next raw video', async () => {
     mocks.groups = mocks.people.map(person => ({ ...person, flag: '', description: '', members: 3 }));
-    await render(); activate(7);
+    await render(); activate(11);
     expect(host.querySelector('[data-groups]')?.getAttribute('data-active')).toBe('true');
     expect(host.querySelector('[data-player][data-active="true"]')).toBeNull();
     act(() => (host.querySelector('[data-groups]') as HTMLButtonElement).click());
-    expect(mocks.scroll).toHaveBeenLastCalledWith('8');
-    activate(8); expect(host.querySelector('[data-player="video-6"]')?.getAttribute('data-active')).toBe('true');
+    expect(mocks.scroll).toHaveBeenLastCalledWith('12');
+    activate(12); expect(host.querySelector('[data-player="video-10"]')?.getAttribute('data-active')).toBe('true');
   });
   const sponsored = (id: string) => ({ unit: { id }, placement: 'SHORTS', reasons: [], slotKey: 'SHORTS:for_you#' + id, preview: false });
   it('puts a sponsored Short in the slot the ads engine picks, as one more card', async () => {

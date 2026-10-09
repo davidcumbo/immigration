@@ -46,8 +46,14 @@ const round3 = (value: number) => Math.round(value * 1000) / 1000;
 
 function derive(share: number, reasons: string[]): DiscoveryBudget {
   const targetShare = round3(clamp(share, DISCOVERY_SHARE_MIN, DISCOVERY_SHARE_MAX));
-  // One block per 1/share items, so the gap is what is left after the block itself.
-  const minGap = clamp(Math.round(1 / targetShare) - 1, 2, 14);
+  /**
+   * One block per 1/share items, so the gap is what is left after the block itself — with a
+   * FLOOR of four. The model's own figure is "1 a cada 5-6 posts"; without the floor the top of
+   * the band puts a block after every third item, which reads as a feed of suggestions with
+   * posts in between rather than the other way round. The band still does its work through
+   * maxBlocks and the per-kind caps.
+   */
+  const minGap = clamp(Math.round(1 / targetShare) - 1, 4, 14);
   const maxBlocks = clamp(Math.ceil(targetShare * VIEW_ITEMS), 2, 10);
   const caps: Record<DiscoveryKind, number> = {
     people: Math.max(1, Math.round(maxBlocks * 0.4)),

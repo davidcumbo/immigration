@@ -882,17 +882,6 @@ const PostCardImpl: React.FC<{
               <span className="text-xs font-medium text-muted-foreground shrink-0">
                 {formatTime(post.timestamp)}
               </span>
-              {/* Suggested, and said so: the reader can tell at a glance why someone they do
-                  not follow is in their feed. Secondary weight on purpose — it explains the
-                  card, it does not compete with the author's name. */}
-              {suggested && (
-                <>
-                  <span className="text-muted-foreground text-xs shrink-0">•</span>
-                  <span className="truncate text-xs font-medium text-muted-foreground">
-                    {t('recSuggestedForYou')}
-                  </span>
-                </>
-              )}
             </div>
           </div>
 
@@ -925,6 +914,17 @@ const PostCardImpl: React.FC<{
             </button>
           </div>
         </div>
+
+        {/* Suggested, and said so — the reader can tell at a glance why someone they do not
+            follow is in their feed. On its OWN line, measured: inside the header row it took a
+            third of the author's name at 320px (155 -> 104px) and still truncated itself to
+            "Sug...". The card's menu already carries the "não me interessa" that teaches the
+            budget to show fewer of these. */}
+        {suggested && (
+          <p className="mx-auto mb-1 max-w-full truncate px-2 text-center text-[11px] font-medium leading-none text-muted-foreground">
+            {t('recSuggestedForYou')}
+          </p>
+        )}
 
       <div className="ui-card ui-card--flush aspect-[4/5] flex flex-col">
       {/* The card's own heading block: the moderation notice and the post's title share

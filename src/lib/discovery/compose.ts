@@ -1,16 +1,17 @@
 /**
  * The Home Feed as the reader sees it, once the discovery mix has had its say.
  *
- * Three steps, in this order:
+ * Two steps, deliberately separate, because the ads engine has to see the same list the render
+ * walks (lib/ads/feedPlan.ts plans "a card after every 6th item" — if it counted a list that
+ * still held the story rows the mix pulled out, every sponsored card would land against a
+ * different post than the one it was planned for):
  *
- *   1. INVENTORY — story rows from accounts the reader does not follow leave the stream and
- *      wait for a discovery slot. The ones they do follow keep their place in the timeline,
- *      where lib/homeFeed.ts put them.
- *   2. THE STREAM — followed posts take the next slot while the suggested quota is spent
- *      (./postMix.ts). With nothing followed to promote this is a no-op.
- *   3. THE BLOCKS — the people rail, the community rail, a held-back story row or the Shorts
- *      strip, wherever ./blocks.ts says a block may go, plus the sponsored cards, which keep
- *      the plan the ads engine already gave them (lib/ads/feedPlan.ts).
+ *   1. prepareDiscoveryStream — the inventory and the stream. Story rows from accounts the
+ *      reader does not follow leave the stream and wait for a discovery slot; the posts are
+ *      ordered followed-first while the suggested quota is spent (./postMix.ts).
+ *   2. composeDiscoveryMix — the blocks between the items: the people rail, the community rail,
+ *      a held-back story row or the Shorts strip, wherever ./blocks.ts says one may go, plus
+ *      the sponsored cards the ads plan already decided.
  *
  * Pure, and separate from Feed.tsx on purpose: the component draws, and every rule about what
  * it draws is asserted here without a rendering harness.
@@ -21,40 +22,64 @@ import type { PostMixer } from './postMix';
 import type { FeedItemLike } from './followed';
 import type { DiscoveryBudget } from './types';
 
-export interface ComposeMixOptions<Ad> {
-  budget: DiscoveryBudget;
-  planner: BlockPlanner;
-  mixer: PostMixer<any>;
-  /** The item comes from an account this reader follows. */
-  isFollowed: (item: FeedItemLike) => boolean;
-  /**
-   * The follow sets have resolved, so followed and suggested can be told apart. While they
-   * have not, the feed is composed exactly as it arrived — everything would otherwise read as
-   * "from a stranger", which would pull every story row out of the stream and hold it for a
-   * slot that may never come.
-   */
-  classifies: boolean;
-  /** Rails that are loaded and may be shown (0 while their cooldown holds, or they are empty). */
-  availablePeople: number;
-  availableCommunities: number;
-  /** Items per rail, so a second rail of a kind knows whether it has anything left to show. */
-  peoplePerRail: number;
-  communitiesPerRail: number;
-  /** The sponsored card for the n-th item, if the ads engine placed one there. */
-  adFor: (realCount: number) => Ad | undefined;
+/**
+ * Remembers, per story row, whether it went into the stream or was held back for a slot.
+ *
+ * The follow sets arrive one request after the feed, so the first screenful can be drawn before
+ * a row can be classified. A row the reader has already been shown must not then be yanked out
+ * of the stream to wait for a discovery slot — so the first decision for a row is the only one.
+ */
+export interface StoryRouter {
+  /** True when this row waits for a discovery slot. `hold` is what the mix would like. */
+  route(id: string, hold: boolean): boolean;
 }
 
-/** Items the feed draws, with the rails, the held-back story rows and the strip folded in. */
-export function composeDiscoveryMix<Ad>(
+export function createStoryRouter(): StoryRouter {
+  const decided = new Map<string, boolean>();
+  return {
+    route(id, hold) {
+      const remembered = decided.get(id);
+      if (remembered !== undefined) return remembered;
+      decided.set(id, hold);
+      return hold;
+    },
+  };
+}
+
+export interface PrepareOptions {
+  budget: DiscoveryBudget;
+  mixer: PostMixer<any>;
+  router: StoryRouter;
+  /** The item comes from an account this reader follows (their own counts). */
+  isFollowed: (item: FeedItemLike) => boolean;
+  /** The item is the reader's OWN. */
+  isOwn: (item: FeedItemLike) => boolean;
+  /**
+   * The follow sets have resolved and may be used. While they have not, the feed is composed
+   * exactly as it arrives — everything would otherwise read as "from a stranger", which would
+   * pull every story row out of the stream and hold it for a slot that may never come.
+   */
+  classifies: boolean;
+}
+
+export interface PreparedStream {
+  /** What the feed draws, in order, before the blocks are folded in. */
+  stream: any[];
+  /** Story rows waiting for a discovery slot. */
+  held: any[];
+}
+
+export function prepareDiscoveryStream(
   items: readonly FeedItemLike[],
-  options: ComposeMixOptions<Ad>,
-): any[] {
-  const { budget, planner, mixer, isFollowed, classifies, adFor } = options;
+  options: PrepareOptions,
+): PreparedStream {
+  const { classifies, isFollowed, isOwn, router, mixer, budget } = options;
 
   const stream: any[] = [];
-  const suggestedStories: any[] = [];
+  const held: any[] = [];
   items.forEach((item: any) => {
-    if (classifies && item.type === 'turismo_group' && !isFollowed(item)) suggestedStories.push(item);
+    const wouldHold = classifies && item.type === 'turismo_group' && !isFollowed(item);
+    if (item.type === 'turismo_group' && router.route(String(item.id), wouldHold)) held.push(item);
     else stream.push(item);
   });
 
@@ -63,14 +88,41 @@ export function composeDiscoveryMix<Ad>(
     enabled: classifies,
     isMixable: (item: any) => item.type === 'post',
     isDiscovery: (item: any) => !isFollowed(item),
+    // The reader's OWN posts are not discovery, but they are not something to promote either:
+    // hoisting a person's months-old post above everything newer is not a feed anybody wants.
+    isPromotable: (item: any) => isFollowed(item) && !isOwn(item),
   });
+
+  return { stream: arranged, held };
+}
+
+export interface ComposeMixOptions<Ad> {
+  budget: DiscoveryBudget;
+  planner: BlockPlanner;
+  /** Rails that are loaded and may be shown (0 while their cooldown holds, or they are empty). */
+  availablePeople: number;
+  availableCommunities: number;
+  /** Items per rail, so a second rail of a kind knows whether it has anything left to show. */
+  peoplePerRail: number;
+  communitiesPerRail: number;
+  /** The sponsored card for the n-th item of `prepared.stream`, if the ads engine placed one. */
+  adFor: (realCount: number) => Ad | undefined;
+}
+
+/** Items the feed draws, with the rails, the held-back story rows and the strip folded in. */
+export function composeDiscoveryMix<Ad>(
+  prepared: PreparedStream,
+  options: ComposeMixOptions<Ad>,
+): any[] {
+  const { planner, adFor } = options;
+  const { stream, held } = prepared;
 
   const out: any[] = [];
   const rails = { people: 0, communities: 0 };
   let storyCursor = 0;
   let strips = 0;
 
-  arranged.forEach((item: any, index: number) => {
+  stream.forEach((item: any, index: number) => {
     out.push(item);
     const realCount = index + 1;
     const ad = adFor(realCount);
@@ -78,7 +130,7 @@ export function composeDiscoveryMix<Ad>(
       available: {
         people: Math.max(0, options.availablePeople - rails.people * options.peoplePerRail),
         communities: Math.max(0, options.availableCommunities - rails.communities * options.communitiesPerRail),
-        stories: suggestedStories.length - storyCursor,
+        stories: held.length - storyCursor,
         // ONE strip per feed. ViralShortsRow serves every strip from the same shared query, so
         // a second one would repeat the same six posters — and giving it an exclusion of its
         // own would put another request on the feed's path.
@@ -95,7 +147,7 @@ export function composeDiscoveryMix<Ad>(
       out.push({ id: `community-slot-${index}`, type: 'community_suggestions', slot: rails.communities });
       rails.communities += 1;
     } else if (kind === 'stories') {
-      const row = suggestedStories[storyCursor];
+      const row = held[storyCursor];
       storyCursor += 1;
       if (row) out.push(row);
     } else if (kind === 'shorts') {
@@ -108,7 +160,7 @@ export function composeDiscoveryMix<Ad>(
 
   // A feed too short to have reached a discovery slot still gets the strip, as it always has:
   // it is the one place on Home that leads to Shorts at all.
-  if (arranged.length > 0 && strips === 0) {
+  if (stream.length > 0 && strips === 0) {
     out.push({ id: 'viral-shorts-row', type: 'viral_shorts' });
   }
   return out;
