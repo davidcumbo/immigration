@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { MonitorPlay, Play } from 'lucide-react';
 import { Avatar } from '../Avatar';
 import { useLanguage } from '../../lib/LanguageContext';
-import { formatRelativeTime } from '../../lib/utils';
+import { cn, formatRelativeTime } from '../../lib/utils';
 import { youtubeIdOf, youtubeThumbnail, youtubeThumbnailSrcSet, type VideoWatchState } from '../../lib/youtube';
 import { Skeleton } from '../ui/Skeleton';
 
@@ -34,13 +34,22 @@ interface YouTubeVideoGridProps {
   videoLabel: string;
 }
 
+/**
+ * Two columns at every width — on a phone as on the computer (the owner, 2026-10-09: "2 colunas
+ * no telemóvel", exactly as the desktop screen shows them). Below 360px a column is ~145px, so
+ * the avatar, the gap beside it and the play badge step down one size to leave the title room.
+ */
+const GRID = 'grid grid-cols-2 gap-x-4 gap-y-6 px-1 sm:px-0';
+const INFO_ROW = 'mt-2.5 flex min-w-0 gap-2 px-0.5 min-[360px]:gap-3';
+const AVATAR = 'h-7 w-7 shrink-0 rounded-full min-[360px]:h-9 min-[360px]:w-9';
+
 /** The cards' shape while the first page is on its way — nothing moves when it lands. */
 function VideoCardSkeleton() {
   return (
     <div aria-hidden="true">
       <Skeleton className="aspect-video w-full rounded-2xl" />
-      <div className="mt-2.5 flex gap-3 px-0.5">
-        <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
+      <div className={INFO_ROW}>
+        <Skeleton className={AVATAR} />
         <div className="flex-1 space-y-2 pt-0.5">
           <Skeleton className="h-4 w-full" />
           <Skeleton className="h-3 w-2/3" />
@@ -67,7 +76,7 @@ export function YouTubeVideoGrid({
 
   if (loading) {
     return (
-      <div className="grid grid-cols-1 gap-x-4 gap-y-6 px-1 sm:grid-cols-2 sm:px-0">
+      <div className={GRID}>
         {Array.from({ length: 4 }, (_, i) => <VideoCardSkeleton key={i} />)}
       </div>
     );
@@ -91,7 +100,7 @@ export function YouTubeVideoGrid({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-x-4 gap-y-6 px-1 sm:grid-cols-2 sm:px-0">
+    <div className={GRID}>
       {videos.map((video) => {
         const videoId = youtubeIdOf(video.youtube_url);
         if (!videoId) return null;
@@ -115,33 +124,35 @@ export function YouTubeVideoGrid({
               <img
                 src={youtubeThumbnail(videoId, 'hq')}
                 srcSet={youtubeThumbnailSrcSet(videoId)}
-                sizes="(min-width: 640px) 240px, 100vw"
+                sizes="(min-width: 640px) 240px, 50vw"
                 alt=""
                 loading="lazy"
                 decoding="async"
                 referrerPolicy="no-referrer"
                 className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
               />
-              <span className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-colors group-hover:bg-[#1d9bf0] group-hover:text-black" aria-hidden="true">
+              <span className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-colors group-hover:bg-[#1d9bf0] group-hover:text-black min-[360px]:h-9 min-[360px]:w-9" aria-hidden="true">
                 <Play size={15} fill="currentColor" strokeWidth={0} className="ml-0.5" />
               </span>
             </Link>
-            <div className="mt-2.5 flex min-w-0 gap-3 px-0.5">
-              <Link to={authorPath} className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-border" aria-label={authorName}>
+            <div className={INFO_ROW}>
+              <Link to={authorPath} className={cn(AVATAR, 'overflow-hidden border border-border')} aria-label={authorName}>
                 <Avatar src={avatar} className="h-full w-full object-cover" />
               </Link>
               <div className="min-w-0 flex-1">
                 <Link
                   to={'/post/' + video.id}
                   state={watchState}
-                  className="line-clamp-2 text-[15px] font-bold leading-snug text-foreground hover:text-accent"
+                  className="line-clamp-2 text-[14px] font-bold leading-snug text-foreground hover:text-accent min-[360px]:text-[15px]"
                 >
                   {title}
                 </Link>
-                <p className="mt-1 truncate text-xs font-semibold text-muted-foreground">
+                {/* A div, not a <p>: the page's `text-wrap: pretty` on paragraphs (index.css)
+                    outranks `truncate`, and a narrow column then broke this line in two. */}
+                <div className="mb-3 mt-1 truncate text-xs font-semibold text-muted-foreground">
                   <Link to={authorPath} className="text-muted-foreground hover:text-foreground">{authorName}</Link>
                   {video.created_at && <> · {formatRelativeTime(video.created_at, language)}</>}
-                </p>
+                </div>
               </div>
             </div>
           </article>
