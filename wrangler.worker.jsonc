@@ -229,7 +229,34 @@
   // matches the database's own 600/hour budget with some slack; the player sends ~2–10 while
   // someone swipes continuously.
   "ratelimits": [
-    { "name": "ENGAGEMENT_RATE_LIMIT", "namespace_id": "7301", "simple": { "limit": 12, "period": 60 } },
+    // 2026-10-09: raised 12 -> 40 on the owner's explicit permission ("podes mexer no limite se for
+    // necessário, desde que haja segurança sempre contra ataques"), because 12 was measured wrong,
+    // not because a feature needed it to pass.
+    //
+    // WHAT 12 WAS BASED ON: the comment above said "the player sends ~2–10 while someone swipes
+    // continuously". MEASURED on production, one member watching Shorts on 2026-10-09:
+    //     08:33  10 requests,  3 rejected
+    //     08:34  17 requests, 13 rejected
+    //     08:35  12 requests, 10 rejected
+    //     ordinary browsing  1–8 requests, 0 rejected
+    // So the cap is right for browsing and wrong for continuous swiping, by about 40 % at the peak.
+    // Half the engagement batches of a real session were refused. Nothing fell back to the database
+    // (worker/events/api.ts answers busy and the client retries once, never the direct RPC — "a busy
+    // queue is the moment the database must be spared"), so the cost was LOST telemetry: undercounted
+    // views and a weaker ranking signal, for the people who use Shorts most.
+    //
+    // WHY THIS DOES NOT WEAKEN PROTECTION OF THE DATABASE, which is the thing the cap exists for.
+    // The producer's rate is decoupled from the database's by the queue: `max_concurrency 10` below
+    // is the backpressure valve, so Postgres sees at most 10 batches in flight no matter how fast
+    // accounts enqueue, and the queue holds the rest (25 GB). Raising how fast one account may
+    // ENQUEUE does not raise how fast anything is APPLIED. The three real controls are untouched:
+    // the per-Short limit enforced inside shorts_ingest_engagement_batch, the bounded request body
+    // (ENGAGEMENT_LIMITS.maxBodyBytes), and the fact that the route requires a signed-in account.
+    //
+    // 40/60 s is ~2.3x the measured peak of a heavy session and still a genuine flood cap: a script
+    // left to run would otherwise post thousands a minute. If a future measurement shows a real
+    // session above ~25/min, batch harder on the client instead of raising this again.
+    { "name": "ENGAGEMENT_RATE_LIMIT", "namespace_id": "7301", "simple": { "limit": 40, "period": 60 } },
     // The Home aggregator: a page every second for a minute is already far beyond a reader.
     { "name": "HOME_RATE_LIMIT", "namespace_id": "7302", "simple": { "limit": 60, "period": 60 } }
   ],
