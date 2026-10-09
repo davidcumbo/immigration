@@ -5,15 +5,32 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePeopleSuggestionFrequency } from './usePeopleSuggestionFrequency';
 import { queryKeys } from '../lib/queryKeys';
-import { markPeopleSuggestionsSeen, peopleSuggestionDay } from '../lib/peopleSuggestions';
+import { markPeopleSuggestionsSeen } from '../lib/peopleSuggestions';
+import { DISCOVERY_SHARE_BASE } from '../lib/discovery/budget';
+import { UNKNOWN_DISCOVERY_PROFILE } from '../lib/discovery/types';
+import { __resetDiscoverySessionForTest } from '../lib/discovery/sessionState';
 
-const mocks = vi.hoisted(() => ({ fetch: vi.fn() }));
-vi.mock('../lib/recommendations/accompany', () => ({ fetchDailyAccompanyCount: mocks.fetch }));
+const mocks = vi.hoisted(() => ({ profile: vi.fn(), config: vi.fn() }));
+vi.mock('../lib/discovery/client', () => ({ fetchDiscoveryProfile: mocks.profile }));
+vi.mock('../lib/recommendations/client', () => ({ fetchRecConfig: mocks.config }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+const resolved = (overrides = {}) => ({
+  ...UNKNOWN_DISCOVERY_PROFILE,
+  // An ordinary network: big enough not to earn the "follows almost nobody" boost, small
+  // enough not to earn the step back, so the baseline share is what comes out.
+  accompanying: 30,
+  communities: 4,
+  addedToday: 0,
+  joinedToday: 0,
+  resolved: true,
+  ...overrides,
+});
+
 let client: QueryClient, root: ReturnType<typeof createRoot>, host: HTMLDivElement;
 let current: ReturnType<typeof usePeopleSuggestionFrequency>;
 function Probe({ viewer = 'alice', enabled = true }: { viewer?: string; enabled?: boolean }) {
-  current = usePeopleSuggestionFrequency(viewer, 100, enabled); return null;
+  current = usePeopleSuggestionFrequency(viewer, enabled); return null;
 }
 function render(viewer = 'alice', enabled = true) {
   act(() => root.render(React.createElement(QueryClientProvider, { client }, React.createElement(Probe, { viewer, enabled }))));
@@ -23,37 +40,64 @@ async function settle() {
 }
 beforeEach(() => {
   vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 8, 28, 12));
-  sessionStorage.clear(); mocks.fetch.mockReset(); mocks.fetch.mockResolvedValue(0);
+  sessionStorage.clear(); __resetDiscoverySessionForTest();
+  mocks.profile.mockReset(); mocks.profile.mockResolvedValue(resolved());
+  mocks.config.mockReset(); mocks.config.mockResolvedValue({ enabled: true, learning: true, surfaces: {} });
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
 });
 afterEach(() => { act(() => root.unmount()); client.clear(); host.remove(); vi.useRealTimers(); });
-describe('daily people suggestion integration', () => {
-  it('reads the authenticated viewer day, and keeps visible rails after marking exposure', async () => {
+
+describe('people rail frequency, from the discovery budget', () => {
+  it('asks once for this viewer, and keeps visible rails after marking exposure', async () => {
     render(); await settle();
-    const day = peopleSuggestionDay();
-    expect(mocks.fetch).toHaveBeenCalledWith('alice', day.start, day.end);
-    expect(current).toEqual({ addedToday: 0, enabled: true });
+    expect(mocks.profile).toHaveBeenCalledWith('alice');
+    expect(current.enabled).toBe(true);
+    expect(current.addedToday).toBe(0);
+    expect(current.budget.targetShare).toBe(DISCOVERY_SHARE_BASE);
+    // Marking the rail seen must not remove it — or the rails below it — from the feed the
+    // reader is still scrolling through.
     markPeopleSuggestionsSeen('alice'); render(); await settle();
     expect(current.enabled).toBe(true);
   });
+
   it('updates after the existing follow/unfollow recommendation invalidation', async () => {
-    render(); await settle(); mocks.fetch.mockResolvedValue(5);
+    render(); await settle();
+    mocks.profile.mockResolvedValue(resolved({ addedToday: 5 }));
     await act(async () => { await client.invalidateQueries({ queryKey: queryKeys.recommendations.all }); });
-    await settle(); expect(current.addedToday).toBe(5);
+    await settle();
+    expect(current.addedToday).toBe(5);
   });
-  it('does not reuse another account data, and starts a fresh count at midnight', async () => {
-    render(); await settle(); mocks.fetch.mockResolvedValue(2);
-    render('bob'); await settle(); expect(current.addedToday).toBe(2);
-    expect(mocks.fetch.mock.calls.at(-1)?.[0]).toBe('bob');
-    mocks.fetch.mockResolvedValue(0); vi.setSystemTime(new Date(2026, 8, 29, 0, 1));
+
+  it('does not reuse another account\'s answer, and starts a fresh day at midnight', async () => {
+    render(); await settle();
+    mocks.profile.mockResolvedValue(resolved({ addedToday: 2 }));
+    render('bob'); await settle();
+    expect(current.addedToday).toBe(2);
+    expect(mocks.profile.mock.calls.at(-1)?.[0]).toBe('bob');
+    mocks.profile.mockResolvedValue(resolved({ addedToday: 0 }));
+    vi.setSystemTime(new Date(2026, 8, 29, 0, 1));
     act(() => window.dispatchEvent(new Event('focus'))); await settle(); await settle();
-    expect(mocks.fetch.mock.calls.at(-1)).toEqual(['bob', peopleSuggestionDay().start, peopleSuggestionDay().end]);
     expect(current.addedToday).toBe(0);
   });
-  it('does not interpret a failed count as zero or query when disabled', async () => {
-    render('alice', false); await settle(); expect(mocks.fetch).not.toHaveBeenCalled();
-    mocks.fetch.mockRejectedValue(new Error('unavailable'));
-    render(); await settle(); await settle(); expect(current.addedToday).toBeNull();
+
+  it('does not read a failed answer as zero, and asks nothing while disabled', async () => {
+    render('alice', false); await settle();
+    expect(mocks.profile).not.toHaveBeenCalled();
+    mocks.profile.mockResolvedValue(UNKNOWN_DISCOVERY_PROFILE);
+    render(); await settle(); await settle();
+    expect(current.addedToday).toBeNull();
+    // An unknown profile is not a reason to hide suggestions: the cadence falls back to its
+    // neutral baseline instead.
+    expect(current.enabled).toBe(true);
+  });
+
+  it('waits out the budget\'s cooldown on a later visit', async () => {
+    markPeopleSuggestionsSeen('alice');
+    render(); await settle();
+    expect(current.enabled).toBe(false);
+    vi.setSystemTime(Date.now() + (current.budget.cooldownMinutes + 1) * 60_000);
+    act(() => window.dispatchEvent(new Event('focus'))); await settle();
+    expect(current.enabled).toBe(true);
   });
 });

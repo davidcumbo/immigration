@@ -7,6 +7,7 @@ import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { fetchRecommendations, markNotInterested } from '../lib/recommendations/client';
 import { fetchAccompanyStatusBatch } from '../lib/recommendations/accompany';
 import { recordRecEvent } from '../lib/recommendations/signals';
+import { recordDiscoveryDismissal } from '../lib/discovery/sessionState';
 import type { RecResult } from '../lib/recommendations/types';
 import { normalizePeopleSuggestions, PEOPLE_SUGGESTIONS_LIMIT } from '../lib/peopleSuggestions';
 
@@ -40,6 +41,8 @@ export function usePeopleSuggestions(enabled = true, surface = 'people') {
         ...previous, items: previous.items.filter((item) => item.id !== id),
       }));
       recordRecEvent({ type: 'suggestion_dismiss', kind: 'profile', id }, surface);
+      // The cadence has to react to this before the next visit (lib/discovery/).
+      recordDiscoveryDismissal();
     },
     onError: () => addToast(t('peopleDismissFailed'), 'error'),
   });

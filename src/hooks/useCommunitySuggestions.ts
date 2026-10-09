@@ -8,6 +8,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { fetchRecommendations, markNotInterested } from '../lib/recommendations/client';
 import { recordRecEvent } from '../lib/recommendations/signals';
+import { recordDiscoveryDismissal, recordDiscoveryEngagement } from '../lib/discovery/sessionState';
 import { COMMUNITY_SUGGESTIONS_LIMIT, normalizeCommunitySuggestions, type CommunitySuggestionsResult } from '../lib/communitySuggestions';
 
 export function useCommunitySuggestions(enabled = true, surface = 'communities') {
@@ -47,6 +48,7 @@ export function useCommunitySuggestions(enabled = true, surface = 'communities')
     onSuccess: async (_, id) => {
       await removeSuggestion(id);
       recordRecEvent({ type: 'suggestion_dismiss', kind: 'community', id }, surface);
+      recordDiscoveryDismissal();
     },
     onError: () => addToast(t('communityDismissFailed'), 'error'),
   });
@@ -60,6 +62,8 @@ export function useCommunitySuggestions(enabled = true, surface = 'communities')
     onSuccess: async (_, id) => {
       await removeSuggestion(id);
       recordRecEvent({ type: 'community_join', kind: 'community', id }, surface);
+      // Taking a suggestion earns more of them, for this visit and for the week.
+      recordDiscoveryEngagement();
       addToast(t('communitySuggestionJoined'), 'success');
       void client.invalidateQueries({ queryKey: queryKeys.recommendations.all });
       void client.invalidateQueries({ queryKey: queryKeys.community.all });

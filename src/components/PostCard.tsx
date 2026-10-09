@@ -7,6 +7,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, getYouTubeId, extractYouTubeUrl, formatRelativeTime } from '../lib/utils';
 import { REPORT_REASONS } from '../lib/reportReasons';
 import { markNotInterested } from '../lib/recommendations/client';
+import { recordRecEvent } from '../lib/recommendations/signals';
+import { recordDiscoveryDismissal } from '../lib/discovery/sessionState';
 import { supabase } from '../lib/supabase';
 import { sanitizeHtmlWithPublicIds } from '../lib/sanitize';
 import { Session } from '@supabase/supabase-js';
@@ -92,7 +94,13 @@ const PostCardImpl: React.FC<{
   onDeleted?: (postId: string) => void;
   /** Above-the-fold card (first item in the feed): images load eager instead of lazy. */
   priority?: boolean;
-}> = ({ post, session, className, onDeleted, priority = false }) => {
+  /**
+   * The post comes from an account this reader does not follow — a suggestion, and labelled as
+   * one (lib/discovery/). It also makes the card's "não me interessa" count as feedback ON
+   * SUGGESTIONS, which is what lets the discovery cadence come down for this reader.
+   */
+  suggested?: boolean;
+}> = ({ post, session, className, onDeleted, priority = false, suggested = false }) => {
   const navigate = useNavigate();
   const { t, language } = useLanguage();
   const { openBooking } = useBooking();
@@ -480,6 +488,13 @@ const PostCardImpl: React.FC<{
     setIsDismissing(true);
     try {
       await markNotInterested(scope, key, scope === 'entity' ? 'post' : undefined, reason);
+      // Refusing a SUGGESTED post is the clearest instruction the discovery cadence receives,
+      // and it has to count now rather than on the next visit: the event below is what the
+      // engine learns from over the week, the counter is what the next screenful reads.
+      if (suggested) {
+        recordDiscoveryDismissal();
+        recordRecEvent({ type: 'suggestion_dismiss', kind: 'post', id: post.id }, 'home_feed');
+      }
       addToast(t('recHidden') || 'Não voltaremos a mostrar isto', 'success');
     } catch {
       // A failed dismissal is not worth an error dialog over a working feed, but it must
@@ -867,6 +882,17 @@ const PostCardImpl: React.FC<{
               <span className="text-xs font-medium text-muted-foreground shrink-0">
                 {formatTime(post.timestamp)}
               </span>
+              {/* Suggested, and said so: the reader can tell at a glance why someone they do
+                  not follow is in their feed. Secondary weight on purpose — it explains the
+                  card, it does not compete with the author's name. */}
+              {suggested && (
+                <>
+                  <span className="text-muted-foreground text-xs shrink-0">•</span>
+                  <span className="truncate text-xs font-medium text-muted-foreground">
+                    {t('recSuggestedForYou')}
+                  </span>
+                </>
+              )}
             </div>
           </div>
 

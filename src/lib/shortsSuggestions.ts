@@ -1,5 +1,6 @@
-import { PEOPLE_PER_RAIL, peopleSuggestionPolicy, peopleSuggestionSlot, type SuggestedPerson } from './peopleSuggestions';
-import { COMMUNITIES_PER_RAIL, communitySuggestionPolicy, communitySuggestionSlot, type SuggestedCommunity } from './communitySuggestions';
+import { PEOPLE_PER_RAIL, type SuggestedPerson } from './peopleSuggestions';
+import { COMMUNITIES_PER_RAIL, type SuggestedCommunity } from './communitySuggestions';
+import type { DiscoveryBudget } from './discovery/types';
 import type { ShortFeedItem } from './shortsClient';
 import type { AdSlotChoice } from './ads/types';
 export type ShortSuggestionKind = 'people' | 'communities';
@@ -20,23 +21,35 @@ export function shortKeys(items: readonly ShortFeedItem[]) {
 }
 // Append only ahead of the viewer. Existing slots survive follow/join/dismiss and
 // asynchronous ranking updates, without moving the video being watched.
-function plan(previous: ShortSuggestionPlacement[], items: readonly ShortFeedItem[], entities: readonly { id: string }[], activeShortIndex: number, kind: ShortSuggestionKind, maxRails: number, perRail: number, slotAt: (count: number) => number | null) {
+//
+// How many rails and how far apart is the discovery budget's answer, the same one that places
+// suggested posts, story rows and the Shorts strip in the Home Feed (lib/discovery/): its cap
+// for this kind, and its gap — one rail per `minGap + 1` Shorts, never in the first few.
+function plan(previous: ShortSuggestionPlacement[], items: readonly ShortFeedItem[], entities: readonly { id: string }[], activeShortIndex: number, kind: ShortSuggestionKind, budget: DiscoveryBudget, perRail: number) {
   const keys = shortKeys(items), own = previous.filter(slot => slot.kind === kind);
   const used = new Set(own.flatMap(slot => slot.ids));
   const available = entities.filter(entity => !used.has(entity.id));
+  const maxRails = budget.caps[kind], gap = budget.minGap + 1;
   const next = [...previous]; let count = own.length;
   for (let index = Math.max(0, activeShortIndex); index < items.length - 1 && count < maxRails; index++) {
-    if (slotAt(index + 1) === null || !available.length) continue;
-    if (next.some(slot => { const position = keys.indexOf(slot.afterKey); return position >= 0 && Math.abs(position - index) < 5; })) continue;
+    // The lead is the gap itself: the viewer never swipes straight from the Short they are
+    // watching into a rail, and a fresh feed shows its first one after `gap` Shorts.
+    if (index + 1 < activeShortIndex + gap || !available.length) continue;
+    // Twice the gap from a rail of the SAME kind, one gap from any other: that is what makes
+    // people and communities alternate instead of one kind taking every early slot.
+    if (next.some(slot => {
+      const position = keys.indexOf(slot.afterKey);
+      return position >= 0 && Math.abs(position - index) < (slot.kind === kind ? gap * 2 : gap);
+    })) continue;
     next.push({ kind, afterKey: keys[index], ids: available.splice(0, perRail).map(entity => entity.id) }); count++;
   }
   return next.length === previous.length ? previous : next;
 }
-export function planShortSuggestions(previous: ShortSuggestionPlacement[], items: readonly ShortFeedItem[], people: readonly SuggestedPerson[], activeShortIndex: number, companions: number | null | undefined, addedToday: number | null) {
-  return plan(previous, items, people, activeShortIndex, 'people', peopleSuggestionPolicy(companions, addedToday).maxRails, PEOPLE_PER_RAIL, count => peopleSuggestionSlot(count, companions, addedToday));
+export function planShortSuggestions(previous: ShortSuggestionPlacement[], items: readonly ShortFeedItem[], people: readonly SuggestedPerson[], activeShortIndex: number, budget: DiscoveryBudget) {
+  return plan(previous, items, people, activeShortIndex, 'people', budget, PEOPLE_PER_RAIL);
 }
-export function planShortCommunitySuggestions(previous: ShortSuggestionPlacement[], items: readonly ShortFeedItem[], communities: readonly SuggestedCommunity[], activeShortIndex: number, joinedCount: number | null, joinedToday: number | null) {
-  return plan(previous, items, communities, activeShortIndex, 'communities', communitySuggestionPolicy(joinedCount, joinedToday).maxRails, COMMUNITIES_PER_RAIL, count => communitySuggestionSlot(count, joinedCount, joinedToday));
+export function planShortCommunitySuggestions(previous: ShortSuggestionPlacement[], items: readonly ShortFeedItem[], communities: readonly SuggestedCommunity[], activeShortIndex: number, budget: DiscoveryBudget) {
+  return plan(previous, items, communities, activeShortIndex, 'communities', budget, COMMUNITIES_PER_RAIL);
 }
 export function buildShortsTimeline(
   items: readonly ShortFeedItem[],

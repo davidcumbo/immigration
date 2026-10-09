@@ -30,6 +30,7 @@ MIGRATIONS=(
   20261006140000_specialist_verification.sql
   20261007150000_person_name_normalization.sql
   20261007160000_market_listing_details_and_cart.sql
+  20261009100000_rec_discovery_profile.sql
 )
 
 "${PSQL[@]}" "$ADMIN_URL" -c "drop database if exists ${DB_NAME}" -c "create database ${DB_NAME}"
@@ -60,6 +61,7 @@ extract 20260724000003_security_hardening.sql '^CREATE OR REPLACE FUNCTION publi
 
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/ads_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/platform_local_shim.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/discovery_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$WORK/rate_limit.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$WORK/real_functions.sql" >/dev/null
 for migration in "${MIGRATIONS[@]}"; do
@@ -79,3 +81,4 @@ run_suite specialist_verification.sql "ALL SPECIALIST VERIFICATION TESTS PASSED"
 run_suite search_directory_text.sql "ALL SEARCH DIRECTORY TEXT TESTS PASSED"
 run_suite person_name_normalization.sql "ALL PERSON NAME TESTS PASSED"
 run_suite market_cart.sql "ALL MARKET CART TESTS PASSED"
+run_suite discovery_profile.sql "ALL DISCOVERY PROFILE TESTS PASSED"

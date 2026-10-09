@@ -4,11 +4,28 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ShortsFeed } from './ShortsFeed';
 import type { ShortFeedItem } from '../../lib/shortsClient';
+import { discoveryBudget } from '../../lib/discovery/budget';
+import { EMPTY_DISCOVERY_INVENTORY, EMPTY_DISCOVERY_SESSION, UNKNOWN_DISCOVERY_PROFILE } from '../../lib/discovery/types';
+
+/**
+ * The cadence the rails below are planned with is the REAL one: the budget a reader who
+ * follows nobody gets, which is the common case on this platform and the top of the band —
+ * one rail per three Shorts, twice that between two rails of the same kind, so people and
+ * communities alternate (lib/discovery/budget.ts, lib/shortsSuggestions.ts).
+ */
+const railBudget = () => discoveryBudget({
+  profile: { ...UNKNOWN_DISCOVERY_PROFILE, accompanying: 0, communities: 0, resolved: true },
+  inventory: { ...EMPTY_DISCOVERY_INVENTORY, discovery: 20, exhausted: true },
+  session: { ...EMPTY_DISCOVERY_SESSION, depth: 50 },
+  personalized: true,
+});
 const mocks = vi.hoisted(() => ({ viewer: 'alice' as string | undefined, enabled: true, people: [] as any[], groups: [] as any[], tokens: vi.fn(), scroll: vi.fn(), ad: vi.fn() }));
 vi.mock('../../lib/AuthContext', () => ({ useAuth: () => ({ session: mocks.viewer ? { user: { id: mocks.viewer } } : null, profile: { accompanying_count: 0 } }) }));
-vi.mock('../../hooks/usePeopleSuggestionFrequency', () => ({ usePeopleSuggestionFrequency: () => ({ enabled: mocks.enabled, addedToday: 0 }) }));
+// The cadence itself is the real one (lib/discovery/budget.ts): these two hooks only answer
+// whether the rail may be shown, and with which budget it is planned.
+vi.mock('../../hooks/usePeopleSuggestionFrequency', () => ({ usePeopleSuggestionFrequency: () => ({ enabled: mocks.enabled, addedToday: 0, budget: railBudget() }) }));
 vi.mock('../../hooks/usePeopleSuggestions', () => ({ usePeopleSuggestions: () => ({ people: mocks.people, dismiss: vi.fn() }) }));
-vi.mock('../../hooks/useCommunitySuggestionFrequency', () => ({ useCommunitySuggestionFrequency: () => ({ enabled: mocks.enabled, joinedToday: 0 }) }));
+vi.mock('../../hooks/useCommunitySuggestionFrequency', () => ({ useCommunitySuggestionFrequency: () => ({ enabled: mocks.enabled, joinedToday: 0, budget: railBudget() }) }));
 vi.mock('../../hooks/useCommunitySuggestions', () => ({ useCommunitySuggestions: () => ({ communities: mocks.groups, joinedCount: 0, join: vi.fn(), dismiss: vi.fn(), busy: false }) }));
 // The ads engine is stood in for: adAt(n) is 'the ad after the n-th Short', the placement rule is real.
 vi.mock('../../lib/sponsoredShorts', async () => ({ ...(await vi.importActual<object>('../../lib/sponsoredShorts')), useSponsoredShorts: () => ({ adAt: (n: number) => mocks.ad(n) }) }));
@@ -58,7 +75,11 @@ describe('Shorts suggestion playback integration', () => {
     mocks.enabled = false; await render(); activate(15);
     mocks.enabled = true; await render();
     expect(host.querySelector('[data-index="15"] [data-player="video-15"]')?.getAttribute('data-active')).toBe('true');
-    expect(host.querySelectorAll('[data-kind="people"]')).toHaveLength(1);
+    // Every rail is AHEAD of the video being watched — how many there are is the budget's
+    // business, that none of them landed behind the viewer is this test's.
+    const rails = [...host.querySelectorAll('[data-kind="people"]')].map((node) => Number(node.getAttribute('data-index')));
+    expect(rails.length).toBeGreaterThan(0);
+    expect(rails.every((index) => index > 15)).toBe(true);
   });
   it('keeps the active slide stable when profiles are removed and resets between streams', async () => {
     await render(); activate(3); mocks.people = []; await render();
@@ -69,12 +90,12 @@ describe('Shorts suggestion playback integration', () => {
   });
   it('pauses on community suggestions and continues to the next raw video', async () => {
     mocks.groups = mocks.people.map(person => ({ ...person, flag: '', description: '', members: 3 }));
-    await render(); activate(9);
+    await render(); activate(7);
     expect(host.querySelector('[data-groups]')?.getAttribute('data-active')).toBe('true');
     expect(host.querySelector('[data-player][data-active="true"]')).toBeNull();
     act(() => (host.querySelector('[data-groups]') as HTMLButtonElement).click());
-    expect(mocks.scroll).toHaveBeenLastCalledWith('10');
-    activate(10); expect(host.querySelector('[data-player="video-8"]')?.getAttribute('data-active')).toBe('true');
+    expect(mocks.scroll).toHaveBeenLastCalledWith('8');
+    activate(8); expect(host.querySelector('[data-player="video-6"]')?.getAttribute('data-active')).toBe('true');
   });
   const sponsored = (id: string) => ({ unit: { id }, placement: 'SHORTS', reasons: [], slotKey: 'SHORTS:for_you#' + id, preview: false });
   it('puts a sponsored Short in the slot the ads engine picks, as one more card', async () => {

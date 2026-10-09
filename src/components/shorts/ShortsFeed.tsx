@@ -66,7 +66,7 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
 
   const { session, profile } = useAuth();
   const viewerId = session?.user.id;
-  const visit = usePeopleSuggestionFrequency(viewerId, profile?.accompanying_count, Boolean(viewerId));
+  const visit = usePeopleSuggestionFrequency(viewerId, Boolean(viewerId));
   const suggestions = usePeopleSuggestions(Boolean(viewerId) && visit.enabled && items.length >= 3, 'shorts');
   const communityVisit = useCommunitySuggestionFrequency(viewerId, Boolean(viewerId));
   const groups = useCommunitySuggestions(Boolean(viewerId) && communityVisit.enabled && items.length >= 8, 'shorts');
@@ -107,10 +107,10 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
     if (!viewerId) return;
     const earliest = Math.max(activeShortIndex, furthestShortRef.current);
     setPlacements(previous => {
-      const withPeople = visit.enabled ? planShortSuggestions(previous, items, suggestions.people, earliest, profile?.accompanying_count, visit.addedToday) : previous;
-      return communityVisit.enabled ? planShortCommunitySuggestions(withPeople, items, groups.communities, earliest, groups.joinedCount, communityVisit.joinedToday) : withPeople;
+      const withPeople = visit.enabled ? planShortSuggestions(previous, items, suggestions.people, earliest, visit.budget) : previous;
+      return communityVisit.enabled ? planShortCommunitySuggestions(withPeople, items, groups.communities, earliest, communityVisit.budget) : withPeople;
     });
-  }, [items, suggestions.people, visit.enabled, visit.addedToday, viewerId, profile?.accompanying_count, activeShortIndex, communityVisit.enabled, communityVisit.joinedToday, groups.communities, groups.joinedCount]);
+  }, [items, suggestions.people, visit.enabled, visit.budget, viewerId, activeShortIndex, communityVisit.enabled, communityVisit.budget, groups.communities]);
 
   useEffect(() => {
     if (!viewerId) return;
