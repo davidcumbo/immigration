@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Plus, Video } from 'lucide-react';
+import { ArrowLeft, Loader2, Plus, Video } from 'lucide-react';
 import { useAuth } from '../lib/AuthContext';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { DEFAULT_SHORTS_CONFIG, SHORTS_PLAYBACK } from '../lib/shortsConfig';
@@ -10,8 +10,10 @@ import {
   fetchFollowingFeed, fetchForYouFeed, fetchShortById, fetchShortsConfig,
 } from '../lib/shortsClient';
 import { ShortsFeed } from '../components/shorts/ShortsFeed';
-import { ShortComposer } from '../components/shorts/ShortComposer';
 import { cn } from '../lib/utils';
+
+// The composer (and the camera inside it) is fetched only when someone taps to publish.
+const ShortComposer = lazy(() => import('../components/shorts/ShortComposer'));
 
 type Tab = 'for_you' | 'following';
 
@@ -172,11 +174,17 @@ export function ShortsPage() {
       )}
 
       {composing && (
-        <ShortComposer
-          config={config}
-          onClose={() => setComposing(false)}
-          onPublished={() => setFeedNonce((nonce) => nonce + 1)}
-        />
+        <Suspense fallback={(
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70">
+            <Loader2 size={28} className="animate-spin text-white" aria-hidden="true" />
+          </div>
+        )}>
+          <ShortComposer
+            config={config}
+            onClose={() => setComposing(false)}
+            onPublished={() => setFeedNonce((nonce) => nonce + 1)}
+          />
+        </Suspense>
       )}
       </div>
     </div>

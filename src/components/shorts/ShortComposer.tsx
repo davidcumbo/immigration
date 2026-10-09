@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle, Check, CheckCircle2, Clock, Film, Loader2, Pause, Play, RefreshCw, Smartphone, Upload, Zap,
+  AlertCircle, Check, CheckCircle2, Clock, Film, Loader2, Pause, Play, RefreshCw, Smartphone, Upload, Video, Zap,
 } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { SHORTS_FORMAT, formatShortDuration } from '../../lib/shortsConfig';
@@ -17,6 +17,10 @@ import { Modal } from '../ui/Modal';
 import { UiSegmented } from '../ui/Surface';
 import { ContentTagFields } from '../paths/ContentTagFields';
 import { cleanRoutePhrase, hashtagsError, parseHashtags, routePhraseError } from '../../lib/paths/contentTags';
+import type { RecordedClip } from './ShortCamera';
+
+// The camera is its own chunk, fetched only when someone actually opens it.
+const ShortCamera = lazy(() => import('./ShortCamera'));
 
 interface ShortComposerProps {
   config: ShortsConfig;
@@ -24,7 +28,7 @@ interface ShortComposerProps {
   onPublished: () => void;
 }
 
-type Stage = 'pick' | 'details' | 'uploading' | 'published';
+type Stage = 'camera' | 'pick' | 'details' | 'uploading' | 'published';
 /** What the upload is doing, shown as three steps the creator can follow. */
 type Phase = 'optimize' | 'upload' | 'validate';
 type Visibility = 'public' | 'followers';
@@ -32,6 +36,14 @@ type Visibility = 'public' | 'followers';
 const VISIBILITIES: readonly Visibility[] = ['public', 'followers'];
 const PHASES: readonly Phase[] = ['optimize', 'upload', 'validate'];
 const MB = 1024 * 1024;
+
+/** The browser can open a camera and record from it. Whether it can also convert is asked by the camera. */
+const canRecord = () =>
+  typeof window !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia) && typeof MediaRecorder !== 'undefined';
+
+/** On a phone the composer opens on the camera, as the camera apps do; elsewhere on the file picker. */
+const firstStage = (): Stage =>
+  canRecord() && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches ? 'camera' : 'pick';
 
 /** The blue pill of the platform: black, heavy lettering on #1d9bf0 (AGENTS.md). */
 const PRIMARY = 'inline-flex items-center justify-center gap-2 rounded-full bg-[#1d9bf0] px-5 text-sm !font-black !text-black transition-colors hover:bg-[#1a8cd8] disabled:opacity-50';
@@ -55,7 +67,10 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
     [config.publishable_pages]
   );
   const [pageId, setPageId] = useState<string>(pages[0]?.id ?? '');
-  const [stage, setStage] = useState<Stage>('pick');
+  const [stage, setStage] = useState<Stage>(firstStage);
+  // Where the camera's X leads: back to what the creator came from, or out when it opened first.
+  const [cameraReturn, setCameraReturn] = useState<'close' | 'pick' | 'details'>('close');
+  const cameraAvailable = useMemo(canRecord, []);
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [meta, setMeta] = useState<{ durationSeconds: number; width: number; height: number } | null>(null);
@@ -84,6 +99,8 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
   const [result, setResult] = useState<{ status: string } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [playing, setPlaying] = useState(false);
+  // The video in hand was recorded here, not picked from the gallery.
+  const [recorded, setRecorded] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
   const uploadIdRef = useRef<string | null>(null);
@@ -103,15 +120,21 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
   const handleFile = useCallback(async (picked: File | null) => {
     if (!picked) return;
     setError(null);
+    // A file chosen from the camera's gallery button that cannot be used is explained on the
+    // picker — the camera has nowhere to show it.
+    const fail = (message: string) => {
+      setError(message);
+      setStage((current) => (current === 'camera' ? 'pick' : current));
+    };
 
     if (!SHORTS_FORMAT.acceptedMimeTypes.includes(picked.type as 'video/mp4' | 'video/quicktime')) {
-      setError(t('shortComposerErrFormat'));
+      fail(t('shortComposerErrFormat'));
       return;
     }
     // The camera original — it is compressed before upload, and the configured limit is
     // applied to that result in handlePublish, not to what was picked.
     if (picked.size > SHORTS_FORMAT.maxPickBytes) {
-      setError(t('shortComposerErrTooBig').replace('{mb}', String(Math.round(SHORTS_FORMAT.maxPickBytes / MB))));
+      fail(t('shortComposerErrTooBig').replace('{mb}', String(Math.round(SHORTS_FORMAT.maxPickBytes / MB))));
       return;
     }
 
@@ -120,24 +143,51 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
       // here so a 4-minute clip fails in a second instead of after a 90 MB upload.
       const inspected = await inspectVideoFile(picked);
       if (inspected.durationSeconds > limits.max_duration_seconds) {
-        setError(t('shortComposerErrTooLong').replace('{duration}', formatShortDuration(limits.max_duration_seconds)));
+        fail(t('shortComposerErrTooLong').replace('{duration}', formatShortDuration(limits.max_duration_seconds)));
         return;
       }
       if (inspected.durationSeconds <= 0) {
-        setError(t('shortComposerErrDuration'));
+        fail(t('shortComposerErrDuration'));
         return;
       }
       setMeta(inspected);
       setFile(picked);
+      setRecorded(false);
       setPlaying(false);
       idempotencyKeyRef.current = crypto.randomUUID();
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setPreviewUrl(URL.createObjectURL(picked));
       setStage('details');
     } catch (err) {
-      setError(err instanceof ShortUploadError ? err.message : t('shortComposerErrRead'));
+      fail(err instanceof ShortUploadError ? err.message : t('shortComposerErrRead'));
     }
   }, [limits, previewUrl, t]);
+
+  /**
+   * A take from the camera. Its length and frame come from the recorder itself: a browser's
+   * WebM recording carries no duration a <video> element can read, and the camera already
+   * stopped it at the platform's limit. The conversion before upload is the same as for any
+   * other file, and the server measures the result as it measures everything.
+   */
+  const handleRecorded = useCallback((clip: RecordedClip) => {
+    setError(null);
+    setMeta({ durationSeconds: clip.durationSeconds, width: clip.width, height: clip.height });
+    setFile(clip.file);
+    setRecorded(true);
+    setPlaying(false);
+    preparedRef.current = null;
+    idempotencyKeyRef.current = crypto.randomUUID();
+    setPreviewUrl(URL.createObjectURL(clip.file));
+    setStage('details');
+  }, []);
+
+  const openCamera = useCallback((from: 'pick' | 'details') => {
+    setError(null);
+    videoRef.current?.pause();
+    setPlaying(false);
+    setCameraReturn(from);
+    setStage('camera');
+  }, []);
 
   const handlePublish = useCallback(async () => {
     if (!file || !pageId) return;
@@ -178,6 +228,12 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
       }
       setCompressing(null);
       const upload = prepared.file;
+      // A camera recording that needed converting (WebM, or Opus sound) and could not be
+      // converted would only be refused by the server after the whole upload; say so now.
+      if (recorded && (prepared.mode === 'original' || prepared.notCompressed)) {
+        preparedRef.current = null;
+        throw new ShortUploadError(t('shortComposerErrRecording'));
+      }
       if (upload.size > limits.max_source_bytes) {
         throw new ShortUploadError(t('shortComposerErrCompressedTooBig').replace('{mb}', String(Math.round(limits.max_source_bytes / MB))));
       }
@@ -226,7 +282,7 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
     } finally {
       abortRef.current = null;
     }
-  }, [file, pageId, caption, category, visibility, onPublished, tagsValid, hashtags, routePhrase, limits, t]);
+  }, [file, recorded, pageId, caption, category, visibility, onPublished, tagsValid, hashtags, routePhrase, limits, t]);
 
   const stopUpload = useCallback(() => {
     abortRef.current?.abort();
@@ -256,6 +312,7 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(null);
     setFile(null);
+    setRecorded(false);
     setMeta(null);
     setCaption('');
     setCategory('');
@@ -268,7 +325,8 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
     setError(null);
     preparedRef.current = null;
     idempotencyKeyRef.current = crypto.randomUUID();
-    setStage('pick');
+    setCameraReturn('close');
+    setStage(firstStage());
   }, [previewUrl]);
 
   const togglePreview = useCallback(() => {
@@ -287,6 +345,38 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
         footer={<button type="button" onClick={onClose} className={cn(PRIMARY, 'h-10')}>{t('close')}</button>}>
         <p className="text-sm font-semibold leading-relaxed text-muted-foreground">{t('shortComposerNoPagesBody')}</p>
       </Modal>
+    );
+  }
+
+  // The camera is the whole screen; the gallery button needs a file input to click.
+  if (stage === 'camera') {
+    return (
+      <>
+        <Suspense fallback={(
+          <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black text-white">
+            <Loader2 size={32} className="animate-spin" aria-label={t('shortCameraStarting')} />
+          </div>
+        )}>
+          <ShortCamera
+            maxSeconds={limits.max_duration_seconds}
+            onCaptured={handleRecorded}
+            onPickFile={() => fileInputRef.current?.click()}
+            onClose={() => (cameraReturn === 'close' ? onClose() : setStage(cameraReturn))}
+          />
+        </Suspense>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept={SHORTS_FORMAT.acceptAttribute}
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(event) => {
+            void handleFile(event.target.files?.[0] ?? null);
+            event.target.value = '';
+          }}
+        />
+      </>
     );
   }
 
@@ -382,6 +472,14 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
                 }}
               />
             </label>
+            {cameraAvailable && (
+              <div className="flex flex-col items-center gap-3">
+                <span className="text-xs font-bold uppercase text-muted-foreground">{t('shortComposerOr')}</span>
+                <button type="button" onClick={() => openCamera('pick')} className={cn(SECONDARY, 'h-10')}>
+                  <Video size={16} aria-hidden="true" />{t('shortComposerRecord')}
+                </button>
+              </div>
+            )}
             <ul className="grid gap-2 text-sm font-semibold text-muted-foreground sm:grid-cols-2">
               <li className="flex items-center gap-2"><Film size={16} className="shrink-0 text-[#1d9bf0]" aria-hidden="true" />{t('shortComposerReqFormat')}</li>
               <li className="flex items-center gap-2"><Clock size={16} className="shrink-0 text-[#1d9bf0]" aria-hidden="true" />
@@ -431,13 +529,21 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
                   <li className="ui-chip ui-chip--sm">{formatShortDuration(meta.durationSeconds)}</li>
                   <li className="ui-chip ui-chip--sm">{meta.width}×{meta.height}</li>
                   {file && <li className="ui-chip ui-chip--sm">{(file.size / MB).toFixed(1)} MB</li>}
+                  {recorded && <li className="ui-chip ui-chip--sm">{t('shortComposerRecorded')}</li>}
                 </ul>
               )}
               {horizontal && <p className="text-xs font-semibold text-muted-foreground md:text-center">{t('shortComposerHorizontal')}</p>}
               {stage === 'details' && (
-                <button type="button" onClick={() => fileInputRef.current?.click()} className={cn(SECONDARY, 'h-9 self-start md:self-center')}>
-                  <RefreshCw size={14} aria-hidden="true" />{t('shortComposerChange')}
-                </button>
+                <div className="flex flex-wrap gap-2 md:justify-center">
+                  <button type="button" onClick={() => fileInputRef.current?.click()} className={cn(SECONDARY, 'h-9')}>
+                    <RefreshCw size={14} aria-hidden="true" />{t('shortComposerChange')}
+                  </button>
+                  {cameraAvailable && (
+                    <button type="button" onClick={() => openCamera('details')} className={cn(SECONDARY, 'h-9')}>
+                      <Video size={14} aria-hidden="true" />{t(recorded ? 'shortComposerRecordAgain' : 'shortComposerRecord')}
+                    </button>
+                  )}
+                </div>
               )}
               </div>
               <input
