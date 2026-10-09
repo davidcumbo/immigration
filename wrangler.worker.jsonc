@@ -256,7 +256,16 @@
     // 40/60 s is ~2.3x the measured peak of a heavy session and still a genuine flood cap: a script
     // left to run would otherwise post thousands a minute. If a future measurement shows a real
     // session above ~25/min, batch harder on the client instead of raising this again.
-    { "name": "ENGAGEMENT_RATE_LIMIT", "namespace_id": "7301", "simple": { "limit": 40, "period": 60 } },
+    // 2026-10-09, later: the 12 -> 40 change above DID NOT TAKE EFFECT on namespace 7301. Two hours
+    // after Worker 95e1b2af (limit 40) was live, with every later version also carrying 40, one
+    // member's minutes were: 10:44Z 28 requests / 12 rejected, 10:45Z 38 / 32, 10:46Z 35 / 19 —
+    // impossible under a 40/60 s cap, consistent with ~12. wrangler's own readout of the uploaded
+    // config said "40 requests/60s", so the config was sent; the platform kept the namespace's
+    // original limit. Cloudflare documents the namespace_id as the identity of the rate limit and
+    // says the API is "eventually consistent", but two hours is not propagation. Fix = a NEW
+    // namespace_id: a fresh namespace is created with this limit, and its counters start empty.
+    // Keep 7301 retired — do not reuse it for anything.
+    { "name": "ENGAGEMENT_RATE_LIMIT", "namespace_id": "7303", "simple": { "limit": 40, "period": 60 } },
     // The Home aggregator: a page every second for a minute is already far beyond a reader.
     { "name": "HOME_RATE_LIMIT", "namespace_id": "7302", "simple": { "limit": 60, "period": 60 } }
   ],
