@@ -11,18 +11,22 @@ import { CardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar } from '../components/ui/PageFilters';
 import { UiEmptyState } from '../components/ui/Surface';
+import { CountryFlag } from '../components/ui/CountryFlag';
+import { OTHER_DESTINATION_KEY } from '../lib/communityGeo';
+import { sectionsByDestination } from '../lib/groupsByDestination';
+
+/** The columns the page shows — host_country_code puts each group under its destination country. */
+const MY_GROUP_COLUMNS = 'id, name, flag, host_country_code';
 
 interface CommunityGroup {
   id: string;
   name: string;
-  description: string | null;
   flag: string | null;
-  member_count: number;
-  created_at: string;
+  host_country_code: string | null;
 }
 
 export default function MyGroups() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { user } = useAuth();
   const [searchQuery, setSearchQuery] = React.useState('');
   const getStorageKey = (userId?: string) => userId ? `pinned_group_ids_${userId}` : 'pinned_group_ids';
@@ -69,7 +73,7 @@ export default function MyGroups() {
         // 2. Fetch groups created by the user
         const { data: createdData, error: createdError } = await supabase
           .from('community_groups')
-          .select('id, name, description, flag, member_count, created_at')
+          .select(MY_GROUP_COLUMNS)
           .eq('created_by', user.id);
 
         if (createdError) console.warn('Error fetching created groups in MyGroups:', createdError);
@@ -84,7 +88,7 @@ export default function MyGroups() {
         if (missingIds.length > 0) {
           const { data: fetchedJoined, error: joinedError } = await supabase
             .from('community_groups')
-            .select('id, name, description, flag, member_count, created_at')
+            .select(MY_GROUP_COLUMNS)
             .in('id', missingIds);
 
           if (joinedError) console.warn('Error fetching missing joined groups:', joinedError);
@@ -130,22 +134,21 @@ export default function MyGroups() {
     }
   };
 
-  const filteredGroups = groups?.filter(group => 
-    group.name.toLowerCase().includes(searchQuery.toLowerCase())
-  ) || [];
-
-  const sortedGroups = React.useMemo(() => {
-    return [...filteredGroups].sort((a, b) => {
-      const aPinned = pinnedIds.includes(a.id);
-      const bPinned = pinnedIds.includes(b.id);
-      if (aPinned && !bPinned) return -1;
-      if (!aPinned && bPinned) return 1;
-      if (aPinned && bPinned) {
-        return pinnedIds.indexOf(a.id) - pinnedIds.indexOf(b.id);
-      }
-      return 0;
-    });
-  }, [filteredGroups, pinnedIds]);
+  // By destination country, as the Comunidade page organizes every group (the owner, 2026-10-09:
+  // "por país (país de destino)"); pinned groups — and their country — first. The search keeps a
+  // whole country when its name matches ("Portugal"), otherwise the groups whose name does.
+  const sections = React.useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return sectionsByDestination(groups ?? [], pinnedIds)
+      .map((section) => {
+        const countryName = section.key === OTHER_DESTINATION_KEY ? t('otherCommunities') : section.label;
+        if (!query || countryName.toLowerCase().includes(query)) return section;
+        return { ...section, groups: section.groups.filter((group) => group.name.toLowerCase().includes(query)) };
+      })
+      .filter((section) => section.groups.length > 0);
+  }, [groups, pinnedIds, searchQuery, t]);
+  const groupsCountLabel = (count: number) =>
+    count === 1 ? t('communityGroupsOne') : t('communityGroupsMany').replace('{count}', count.toLocaleString(language));
 
   return (
     <div className="ui-page min-h-screen bg-background text-foreground pb-20">
@@ -191,7 +194,7 @@ export default function MyGroups() {
           className="mb-6"
         />
 
-        {/* Groups Grid */}
+        {/* The groups, by destination country */}
         {isLoading ? (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             {[1, 2, 3, 4].map(i => (
@@ -200,7 +203,7 @@ export default function MyGroups() {
           </div>
         ) : error ? (
           <UiEmptyState icon={<Users size={26} />} title={t('errorLoadingYourGroups')} />
-        ) : sortedGroups.length === 0 ? (
+        ) : sections.length === 0 ? (
           <UiEmptyState
             icon={<Users size={26} />}
             title={searchQuery ? t('noGroupsFound') : t('noGroupsJoined')}
@@ -209,64 +212,81 @@ export default function MyGroups() {
             )}
           />
         ) : (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            {sortedGroups.map((group, index) => {
-              const isPinned = pinnedIds.includes(group.id);
+          <div className="space-y-8">
+            {sections.map((section) => {
+              const isOther = section.key === OTHER_DESTINATION_KEY;
+              const headingId = `my-groups-country-${section.key}`;
               return (
-                <motion.div
-                  key={group.id}
-                  layout
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.03 }}
-                >
-                  <Link 
-                    to={`/chat-group/${group.id}`}
-                    state={{ name: group.name }}
-                    className={cn(
-                      "block p-6 bg-surface border rounded-sm transition-all group relative overflow-hidden",
-                      isPinned 
-                        ? "border-accent/60 bg-accent/5 hover:bg-accent/10" 
-                        : "border-border hover:border-accent/30 hover:bg-surface-2"
-                    )}
-                  >
-                    {isPinned && (
-                      <div className="absolute top-2 left-2 bg-accent text-accent-foreground text-xs font-semibold px-2 py-0.5 rounded-sm flex items-center gap-1 z-10">
-                        <Pin size={10} className="fill-black" />
-                        <span>{t('pinned')}</span>
-                      </div>
-                    )}
+                <section key={section.key} aria-labelledby={headingId} data-testid="my-groups-country">
+                  <h2 id={headingId} className="mb-3 flex items-center gap-2 text-base font-bold text-foreground">
+                    {isOther
+                      ? <span aria-hidden="true" className="shrink-0 leading-none">{section.flag}</span>
+                      : <CountryFlag code={section.key} emoji={section.flag} />}
+                    <span className="min-w-0 truncate">{isOther ? t('otherCommunities') : section.label}</span>
+                    <span className="ml-auto shrink-0 text-xs font-semibold text-muted-foreground">{groupsCountLabel(section.groups.length)}</span>
+                  </h2>
+                  <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                    {section.groups.map((group, index) => {
+                      const isPinned = pinnedIds.includes(group.id);
+                      return (
+                        <motion.div
+                          key={group.id}
+                          layout
+                          initial={{ opacity: 0, y: 20 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: index * 0.03 }}
+                        >
+                          <Link 
+                            to={`/chat-group/${group.id}`}
+                            state={{ name: group.name }}
+                            className={cn(
+                              "block p-6 bg-surface border rounded-sm transition-all group relative overflow-hidden",
+                              isPinned 
+                                ? "border-accent/60 bg-accent/5 hover:bg-accent/10" 
+                                : "border-border hover:border-accent/30 hover:bg-surface-2"
+                            )}
+                          >
+                            {isPinned && (
+                              <div className="absolute top-2 left-2 bg-accent text-accent-foreground text-xs font-semibold px-2 py-0.5 rounded-sm flex items-center gap-1 z-10">
+                                <Pin size={10} className="fill-black" />
+                                <span>{t('pinned')}</span>
+                              </div>
+                            )}
 
-                    <div className="flex items-center gap-4 relative z-10 mt-2">
-                      <div className="w-14 h-14 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-2xl shrink-0 group-hover:scale-105 transition-transform duration-500">
-                        {group.flag || '🌍'}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <h3 className="text-md font-semibold text-foreground group-hover:text-accent transition-colors truncate">
-                          {group.name}
-                        </h3>
-                        <div className="text-muted-foreground text-xs font-semibold opacity-80 mt-1 flex items-center gap-1.5">
-                          <MessageSquare size={12} className="text-accent" />
-                          <span>{t('clickToChat')}</span>
-                        </div>
-                      </div>
+                            <div className="flex items-center gap-4 relative z-10 mt-2">
+                              <div className="w-14 h-14 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-2xl shrink-0 group-hover:scale-105 transition-transform duration-500">
+                                {group.flag || '🌍'}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <h3 className="text-md font-semibold text-foreground group-hover:text-accent transition-colors truncate">
+                                  {group.name}
+                                </h3>
+                                <div className="text-muted-foreground text-xs font-semibold opacity-80 mt-1 flex items-center gap-1.5">
+                                  <MessageSquare size={12} className="text-accent" />
+                                  <span>{t('clickToChat')}</span>
+                                </div>
+                              </div>
 
-                      {/* Pin button */}
-                      <button
-                        onClick={(e) => togglePin(group.id, e)}
-                        title={isPinned ? "Desfixar grupo" : "Fixar grupo no topo (máx 4)"}
-                        className={cn(
-                          "p-2.5 rounded-sm border transition-all z-20 shrink-0",
-                          isPinned 
-                            ? "bg-cta text-cta-foreground border-cta hover:opacity-90" 
-                            : "bg-surface-2 text-slate-400 hover:text-foreground hover:bg-foreground/10 border-border"
-                        )}
-                      >
-                        <Pin size={16} className={cn(isPinned && "fill-black")} />
-                      </button>
-                    </div>
-                  </Link>
-                </motion.div>
+                              {/* Pin button */}
+                              <button
+                                onClick={(e) => togglePin(group.id, e)}
+                                title={isPinned ? "Desfixar grupo" : "Fixar grupo no topo (máx 4)"}
+                                className={cn(
+                                  "p-2.5 rounded-sm border transition-all z-20 shrink-0",
+                                  isPinned 
+                                    ? "bg-cta text-cta-foreground border-cta hover:opacity-90" 
+                                    : "bg-surface-2 text-slate-400 hover:text-foreground hover:bg-foreground/10 border-border"
+                                )}
+                              >
+                                <Pin size={16} className={cn(isPinned && "fill-black")} />
+                              </button>
+                            </div>
+                          </Link>
+                        </motion.div>
+                      );
+                    })}
+                  </div>
+                </section>
               );
             })}
           </div>
