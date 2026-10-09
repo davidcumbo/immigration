@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { MapPin, Briefcase, Star, CheckCircle2, MessageSquare, Calendar, MoreHorizontal, Grid, FileText, StarHalf, X, Clock, DollarSign, Check, PlusCircle, Send, Image as ImageIcon, Loader2, User, Trash2, Shield, Mail, Phone, Bookmark, Share2, Bell, CheckCircle, AlertCircle, AlertTriangle, Edit3, Globe, Zap, Package, Copy, Video, Search, LayoutDashboard, Settings as LucideSettings, Plus, Clapperboard, Megaphone, BarChart3 } from 'lucide-react';
+import { MapPin, Briefcase, Star, CheckCircle2, MessageSquare, Calendar, MoreHorizontal, Grid, FileText, StarHalf, X, Clock, DollarSign, Check, PlusCircle, Send, Image as ImageIcon, Loader2, User, Trash2, Shield, Mail, Phone, Bookmark, Share2, Share, MessageCircle, Bell, CheckCircle, AlertCircle, AlertTriangle, Edit3, Globe, Zap, Package, Copy, Video, Search, LayoutDashboard, Settings as LucideSettings, Plus, Clapperboard, Megaphone, BarChart3 } from 'lucide-react';
 import { ContactProfileHeader, ContactProfileAction } from './ContactProfileHeader';
 import { UiField, UiEmptyState } from './ui/Surface';
 import { Avatar } from './Avatar';
@@ -1413,18 +1413,20 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   <button type="button" onClick={handleEdit}><Edit3 size={18} />{t('editProfile') || 'Editar perfil'}</button>
                 ) : null}
                 actions={isOwner ? <>
-                  <ContactProfileAction icon={<PlusCircle />} label={t('createPost') || 'Nova publicação'} onClick={() => setShowCreatePost(true)} />
+                  <ContactProfileAction icon={<Plus />} label={t('createPost') || 'Nova publicação'} onClick={() => setShowCreatePost(true)} />
                   <ContactProfileAction icon={<LayoutDashboard />} label={t('hubOpenHub') || 'Hub Profissional'} disabled={isDeactivated} onClick={() => navigate('/dashboard')} />
-                  <ContactProfileAction icon={<Share2 />} label={t('share')} onClick={() => setActiveSharePostId('profile')} />
+                  <ContactProfileAction icon={<Share />} label={t('share')} onClick={() => setActiveSharePostId('profile')} />
+                  {/* Draws nothing for the owner, but still reads the follower count the toolbar shows. */}
+                  <FollowBusinessButton businessId={profile.id} isOwner showCount={false} onCountChange={setFollowerCount} />
                 </> : <>
+                  {/* One row of round buttons, as on the iOS 26 contact card (the owner, 2026-10-09):
+                      "Seguir" is one of them now, not a separate button under the row. */}
                   <ContactProfileAction icon={<Calendar />} label={t('bookNow')} onClick={() => handleBookClick()} />
-                  <ContactProfileAction icon={<MessageSquare />} label={t('message')} onClick={() => setShowContactModal(true)} />
-                  <ContactProfileAction icon={<Share2 />} label={t('share')} onClick={() => setActiveSharePostId('profile')} />
+                  <ContactProfileAction icon={<MessageCircle />} label={t('message')} onClick={() => setShowContactModal(true)} />
+                  <FollowBusinessButton businessId={profile.id} showCount={false} onCountChange={setFollowerCount} appearance="contact" />
+                  <ContactProfileAction icon={<Share />} label={t('share')} onClick={() => setActiveSharePostId('profile')} />
                 </>}
               >
-                <div className="flex justify-center">
-                  <FollowBusinessButton businessId={profile.id} isOwner={isOwner} showCount={false} onCountChange={setFollowerCount} />
-                </div>
                 {/* Below lg only: the sidebar's "Sobre" card isn't rendered there,
                     so this carries the same content. Above lg it would repeat it. */}
                 {(profile.bio || profile.location || profile.phone || profile.email) && (

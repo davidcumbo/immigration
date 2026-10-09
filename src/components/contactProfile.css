@@ -244,61 +244,68 @@
   overflow-wrap: anywhere;
 }
 .contact-profile-subtitle :is(p, button, span) { color: inherit; font-size: inherit; }
+/* The action buttons are the iOS 26 contact card's (the owner's reference, 2026-10-09: "bem
+   igual"): round liquid glass with the symbol alone, all in one row under the name. Measured on
+   that screenshot: 66px circles 13px apart on a 390px phone (each 17% of the width). They shrink
+   with the screen down to 54px and never wrap, so the row stays one row. */
 .contact-profile-actions {
   position: sticky;
+  --contact-action-size: clamp(54px, 16.9vw, 66px);
   top: calc(66px + env(safe-area-inset-top));
   z-index: 55;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
   align-items: center;
   width: 100%;
-  gap: 10px;
+  gap: clamp(10px, 3.3vw, 13px);
   margin: 22px 0 18px;
   padding: 0;
   background: none;
 }
 #root .contact-profile-action {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
+  width: var(--contact-action-size);
+  height: var(--contact-action-size);
   min-width: 0;
-  max-width: 100%;
-  height: 38px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  /* Glass: `ui-liquid`. 17px = the old 16px + the 1px border it traded. */
-  padding: 0 17px;
+  display: grid;
+  place-items: center;
+  /* Glass: `ui-liquid` — its layers inherit this radius, so the glass is a circle too. */
+  padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: 50%;
   color: #ffffff;
   transition: transform 150ms;
 }
 .contact-profile-action-icon {
   display: grid;
-  flex-shrink: 0;
   place-items: center;
 }
 .contact-profile-action-icon svg {
-  width: 17px;
-  height: 17px;
+  width: 26px;
+  height: 26px;
   color: #ffffff;
   fill: none;
-  stroke-width: 2.1;
+  stroke-width: 2;
 }
+/* No words under the circles, as in the reference: the name stays for screen readers (and is
+   the tooltip), drawn nowhere. */
 .contact-profile-action-label {
-  min-width: 0;
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: -0.1px;
-  line-height: 1;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+  clip: rect(0 0 0 0);
   white-space: nowrap;
+  border: 0;
 }
-.contact-profile-action:active { transform: scale(0.96); }
-.contact-profile-action:disabled { opacity: 0.42; cursor: not-allowed; }
+.contact-profile-action:active { transform: scale(0.94); }
+/* As iOS greys a button it cannot use (the mail one, for a contact without an email): the glass
+   stays, the symbol dims. */
+.contact-profile-action:disabled { cursor: not-allowed; }
+.contact-profile-action:disabled .contact-profile-action-icon { opacity: 0.38; }
 #root .contact-profile-page :is(button, a):focus-visible {
   outline: 2px solid #1d9bf0;
   outline-offset: 4px;
@@ -555,8 +562,6 @@
 }
 @media (max-width: 350px) {
   .contact-profile-actions { gap: 8px; }
-  #root .contact-profile-action { height: 36px; padding: 0 14px; }
-  .contact-profile-action-label { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   #root .contact-profile-action { transition: none; }

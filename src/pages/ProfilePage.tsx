@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, Shield, MoreHorizontal, Copy, Check, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe, BarChart3, ChevronRight, FileText, Plane } from 'lucide-react';
+import { User, Users, MapPin, Calendar, Pencil, Grid, MessageSquare, Share, Shield, MoreHorizontal, Copy, Check, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe, BarChart3, ChevronRight, FileText, Plane } from 'lucide-react';
 import { UiSectionLabel, UiEmptyState } from '../components/ui/Surface';
 import { ContactProfileHeader, ContactProfileAction } from '../components/ContactProfileHeader';
 import { Avatar } from '../components/Avatar';
@@ -1387,17 +1387,18 @@ export function ProfilePage() {
                 <button type="button" onClick={() => setShowUserActions(true)}><Shield size={18} />{t('userOptions') || 'Opções'}</button>
               )}
               actions={isOwnProfile ? <>
-                <ContactProfileAction icon={<Edit3 />} label={t('editProfile') || 'Editar perfil'} onClick={() => navigate('/profile/edit')} />
+                <ContactProfileAction icon={<Pencil />} label={t('editProfile') || 'Editar perfil'} onClick={() => navigate('/profile/edit')} />
                 {cvAction}
-                <ContactProfileAction icon={<Share2 />} label={t('share') || 'Partilhar'} onClick={() => setShowProfileShare(true)} />
+                <ContactProfileAction icon={<Share />} label={t('share') || 'Partilhar'} onClick={() => setShowProfileShare(true)} />
               </> : <>
+                {/* One row of round buttons, as on the iOS 26 contact card (the owner, 2026-10-09):
+                    "Acompanhar" is one of them now, not a separate button under the row. */}
+                <AccompanyButton userId={profile.id} userName={profile.full_name} surface="profile" appearance="contact" />
                 <ContactProfileAction icon={<MessageCircle />} label={t('message') || 'Mensagem'} onClick={() => openMessages(navigate, `/messages?type=user&id=${profile.id}`)} />
                 {cvAction}
-                <ContactProfileAction icon={<Share2 />} label={t('share') || 'Partilhar'} onClick={() => setShowProfileShare(true)} />
+                <ContactProfileAction icon={<Share />} label={t('share') || 'Partilhar'} onClick={() => setShowProfileShare(true)} />
               </>}
             >
-              {!isOwnProfile && <div className="flex justify-center"><AccompanyButton userId={profile.id} userName={profile.full_name} surface="profile" /></div>}
-
 
               {((profile.community_visas || 0) > 0 || (communityStats?.eventsAttended || 0) > 0) && (
                 <button type="button" onClick={() => isOwnProfile && navigate('/profile/community')} disabled={!isOwnProfile} className="contact-profile-card ui-liquid flex items-center justify-center gap-3 text-sm font-bold">

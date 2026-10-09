@@ -25,6 +25,7 @@ export function FollowBusinessButton({
   showCount = true,
   onCountChange,
   iconOnly = false,
+  appearance = 'pill',
 }: {
   businessId: string;
   isOwner?: boolean;
@@ -38,6 +39,12 @@ export function FollowBusinessButton({
    * existing call site (BusinessPage, suggestion rails) is completely unaffected.
    */
   iconOnly?: boolean;
+  /**
+   * `contact`: one of the profile header's round glass buttons (ContactProfileAction's circle,
+   * the owner's iOS 26 reference) — the symbol alone, the words as its accessible name and
+   * tooltip. Same follow, same count; only the drawing changes.
+   */
+  appearance?: 'pill' | 'contact';
 }) {
   const { user } = useAuth();
   const { t } = useLanguage();
@@ -110,6 +117,25 @@ export function FollowBusinessButton({
   // The owner sees the audience number, not a button to follow themselves.
   if (isOwner) {
     return showCount ? <div className={cn("flex items-center", className)}>{followers}</div> : null;
+  }
+
+  if (appearance === 'contact') {
+    const label = following ? t('followingButton') : t('follow');
+    return (
+      <button
+        type="button"
+        onClick={toggle}
+        disabled={busy}
+        aria-label={label}
+        title={label}
+        className="contact-profile-action ui-liquid"
+      >
+        <span className="contact-profile-action-icon" aria-hidden="true">
+          {busy ? <Loader2 className="animate-spin" /> : following ? <UserCheck /> : <UserPlus />}
+        </span>
+        <span className="contact-profile-action-label">{label}</span>
+      </button>
+    );
   }
 
   return (

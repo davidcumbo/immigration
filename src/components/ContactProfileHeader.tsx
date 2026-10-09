@@ -130,10 +130,16 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, verified, 
   );
 }
 
+/**
+ * One of the profile's round action buttons — the owner's reference (2026-10-09) is the iOS 26
+ * contact card: a circle of liquid glass with the symbol alone. The name is still there for
+ * whoever cannot see the symbol: it is the button's accessible name, and its tooltip.
+ * AccompanyButton and FollowBusinessButton draw the same circle (`appearance="contact"`).
+ */
 export function ContactProfileAction({ icon, label, onClick, disabled = false }: { icon: React.ReactNode; label: string; onClick: () => void; disabled?: boolean }) {
   return (
-    <button type="button" className="contact-profile-action ui-liquid" onClick={onClick} disabled={disabled}>
-      <span className="contact-profile-action-icon">{icon}</span>
+    <button type="button" className="contact-profile-action ui-liquid" onClick={onClick} disabled={disabled} title={label}>
+      <span className="contact-profile-action-icon" aria-hidden="true">{icon}</span>
       <span className="contact-profile-action-label">{label}</span>
     </button>
   );

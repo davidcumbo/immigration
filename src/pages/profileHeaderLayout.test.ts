@@ -75,6 +75,39 @@ describe('contact profile header', () => {
     expect(host.querySelector('h1')?.textContent).toBe(name);
     expect(host.querySelector('h1 img')).toBeNull();
   });
+  it('draws each action as a round button with the symbol alone, its name kept for screen readers and as tooltip', () => {
+    act(() => root.render(React.createElement(ContactProfileAction, { icon: React.createElement('svg'), label: 'Mensagem', onClick: vi.fn() })));
+    const button = host.querySelector('button')!;
+    expect(button.className).toBe('contact-profile-action ui-liquid');
+    expect(button.getAttribute('title')).toBe('Mensagem');
+    expect(button.querySelector('.contact-profile-action-icon')?.getAttribute('aria-hidden')).toBe('true');
+    expect(button.querySelector('.contact-profile-action-label')?.textContent).toBe('Mensagem');
+    // The owner's reference (2026-10-09): the iOS 26 contact card — 66px glass circles in one row,
+    // no words under them; a button that cannot be used keeps its glass and dims its symbol.
+    const css = readSource('src/components/contactProfile.css');
+    expect(css).toContain('--contact-action-size: clamp(54px, 16.9vw, 66px);');
+    expect(css).toMatch(/#root \.contact-profile-action \{[^}]*width: var\(--contact-action-size\);[^}]*height: var\(--contact-action-size\);[^}]*border-radius: 50%;/);
+    expect(css).toMatch(/\.contact-profile-actions \{[^}]*flex-wrap: nowrap;/);
+    expect(css).toMatch(/\.contact-profile-action-label \{[^}]*clip: rect\(0 0 0 0\);/);
+    expect(css).toContain('.contact-profile-action:disabled .contact-profile-action-icon { opacity: 0.38; }');
+  });
+
+  it('puts "Acompanhar" and "Seguir" in the row of circles, with their own state and handlers', () => {
+    const profile = readSource('src/pages/ProfilePage.tsx');
+    expect(profile).toContain('<AccompanyButton userId={profile.id} userName={profile.full_name} surface="profile" appearance="contact" />');
+    expect(profile).not.toContain('<div className="flex justify-center"><AccompanyButton');
+    const business = readSource('src/components/BusinessPage.tsx');
+    expect(business).toContain('<FollowBusinessButton businessId={profile.id} showCount={false} onCountChange={setFollowerCount} appearance="contact" />');
+    // The owner's toolbar still shows the follower count this component reads.
+    expect(business).toContain('<FollowBusinessButton businessId={profile.id} isOwner showCount={false} onCountChange={setFollowerCount} />');
+    for (const file of ['src/components/AccompanyButton.tsx', 'src/components/FollowBusinessButton.tsx']) {
+      const source = readSource(file);
+      expect(source, file).toContain("if (appearance === 'contact') {");
+      expect(source, file).toContain('className="contact-profile-action ui-liquid"');
+      expect(source, file).toContain('<span className="contact-profile-action-label">');
+    }
+  });
+
   it('preserves disabled actions and invokes an enabled action once', () => {
     const action = vi.fn();
     const props = { icon: null, label: 'Reservar', onClick: action };
