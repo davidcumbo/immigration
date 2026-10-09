@@ -1,9 +1,9 @@
-// Derives "country of residence" grouping for community_groups purely from the
-// existing free-text `name` column (e.g. "Angolanos em Portugal", "Indians in USA").
-// There is no destination-country column in the DB — every seeded group name ends
-// with its destination phrase, so matching is done by normalized SUFFIX check.
-// If a new nationality/group naming convention is ever introduced that doesn't end
-// with one of these phrases, it will simply fall into the OTHER bucket below.
+// The "country of residence" a community group belongs under ("Angolanos em Portugal" → Portugal).
+// Since 20261009245000 the database holds it: community_groups.host_country_code (ISO), set for
+// every group from its name by a trigger, or explicitly — and NULL for a group with no single
+// country ("… no Exterior", "Comunidade Global"). That link is the answer whenever the row carries
+// it. Only a row from before the link (a page or cache older than the column) falls back to the
+// old suffix match on the free-text `name` below.
 
 export const OTHER_DESTINATION_KEY = 'OTHER';
 
@@ -88,7 +88,38 @@ const DESTINATIONS: DestinationInfo[] = [
   { key: 'CV', label: 'Cabo Verde', flag: '🇨🇻', matchers: ['cabo verde', 'cape verde'] },
 ];
 
-export function matchDestinationCountry(groupName: string): { key: string; label: string; flag: string } | null {
+/** The flag emoji of an ISO code, from the code itself (regional indicator letters). */
+function flagOf(code: string): string {
+  return String.fromCodePoint(...[...code].map((letter) => 0x1f1e6 + letter.charCodeAt(0) - 65));
+}
+
+/** A country's Portuguese name from the browser (no bytes shipped), or the code itself. */
+function regionLabel(code: string): string {
+  try {
+    return new Intl.DisplayNames(['pt-PT'], { type: 'region' }).of(code) || code;
+  } catch {
+    return code;
+  }
+}
+
+function destinationByCode(code: string): { key: string; label: string; flag: string } | null {
+  const iso = code.trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(iso)) return null;
+  const known = DESTINATIONS.find((d) => d.key === iso);
+  return known ? { key: known.key, label: known.label, flag: known.flag } : { key: iso, label: regionLabel(iso), flag: flagOf(iso) };
+}
+
+/**
+ * Where a group is. `hostCode` is the row's community_groups.host_country_code: when the row
+ * carries the field it decides — a code is the country, NULL is "no single country" — and the name
+ * is not read. Without the field (undefined: a row from before the link) the name decides, as it
+ * always did. Called with a country's own name (AdminLeadershipTab), it matches that name.
+ */
+export function matchDestinationCountry(
+  groupName: string,
+  hostCode?: string | null,
+): { key: string; label: string; flag: string } | null {
+  if (hostCode !== undefined) return hostCode ? destinationByCode(hostCode) : null;
   if (!groupName) return null;
   const normalized = normalize(groupName);
   const match = DESTINATIONS.find((d) => d.matchers.some((m) => normalized.endsWith(m)));
@@ -97,7 +128,9 @@ export function matchDestinationCountry(groupName: string): { key: string; label
 
 export function getDestinationLabel(key: string): string {
   const dest = DESTINATIONS.find((d) => d.key === key);
-  return dest?.label || key;
+  if (dest) return dest.label;
+  // A country linked in the database that the list above never needed (a newer group).
+  return /^[A-Z]{2}$/.test(key) ? regionLabel(key) : key;
 }
 
 /** Name to match against `countries.name` for this destination key, if any. */

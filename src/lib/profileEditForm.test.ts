@@ -145,6 +145,15 @@ describe('geography: codes and city ids', () => {
     const loaded = profileEditFormFromRow(row);
     expect(profileEditChanges(loaded, profileEditFormFromRow(row))).toEqual({});
   });
+
+  it('sends the destination as a code alone — the database writes its name — and a cleared one as NULL', () => {
+    const loaded = profileEditFormFromRow({ ...row, destination_country_code: 'CA', destination_country: 'Canadá' });
+    expect(loaded.destination_country_code).toBe('CA');
+    const moved = profileEditChanges(loaded, { ...loaded, destination_country_code: 'FR' });
+    expect(moved).toEqual({ destination_country_code: 'FR' });
+    expect(moved).not.toHaveProperty('destination_country');
+    expect(profileEditChanges(loaded, { ...loaded, destination_country_code: '' })).toEqual({ destination_country_code: null });
+  });
 });
 
 describe('ProfileEditPage wiring', () => {

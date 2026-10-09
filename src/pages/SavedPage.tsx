@@ -9,16 +9,8 @@ import { useLanguage } from '../lib/LanguageContext';
 import { MAX_SAVED_COLLECTIONS, canCreateCollection } from '../lib/savedCollections';
 import type { SavedItemView } from '../lib/savedItems';
 import { useSavedCollections, useSavedSummary, useSavedViewsByIds } from '../hooks/useSavedCollections';
+import { useGoBack } from '../hooks/useGoBack';
 import '../components/saved/saved.css';
-
-/** Back to where the person came from, or to their profile when the page was opened directly. */
-function useGoBack(fallback: string) {
-  const navigate = useNavigate();
-  return () => {
-    if (((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0) navigate(-1);
-    else navigate(fallback);
-  };
-}
 
 function CollectionTile({ name, count, cover, onOpen }: {
   name: string;

@@ -123,6 +123,19 @@ export type RecReasonCode =
   | 'shared_community'
   /** "Companheiros em comum" — people the viewer accompanies who also accompany this one. */
   | 'mutual_companions'
+  /**
+   * The profile's places (20261009250000). A person or group from the viewer's origin, where the
+   * viewer lives ("Angolanos em Portugal" for an Angolan in Portugal) or where they are going.
+   */
+  | 'diaspora_here'
+  | 'diaspora_there'
+  /** People only: someone whose destination is the viewer's. */
+  | 'same_destination'
+  /** People only: someone in the viewer's city. */
+  | 'same_city'
+  /** Someone living in, or a group in, the viewer's destination country. */
+  | 'in_destination'
+  | 'same_origin'
   | 'country_and_topic'
   | 'country'
   | 'topic'

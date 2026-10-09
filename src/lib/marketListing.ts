@@ -42,6 +42,11 @@ export function categoryLabelKey(displayCategory: string | undefined, dbCategory
   return MARKET_CATEGORIES.find((c) => c.id === id)?.labelKey ?? 'catOtherProductsPlain';
 }
 
+/** A category's own page (owner's rule, 2026-10-09): its products and its search. */
+export function marketCategoryPath(categoryId: string): string {
+  return `/market/category/${encodeURIComponent(categoryId)}`;
+}
+
 /**
  * A listing the old form wrote carried its sub-category and currency at the END of the
  * description — "…\n\n[cat:tenis_sapatilhas][cur:E]". The database read those back into their own

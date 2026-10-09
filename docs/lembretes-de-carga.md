@@ -77,9 +77,30 @@ sociais). **Obrigatório antes de ligar:**
 - limitador ausente ou a falhar → 404 (não copiar o `if (env.HOME_RATE_LIMIT)` + `catch {}` de
   `worker/feed/api.ts`); o modo sombra valida positivamente a resposta do `rec_recommend`.
 
-**Pode fazer-se já, sem esperar:** o desempate por `id` (correcção), e o limitador com
-pré-verificação + incremento no FIM (acaba com a fila); `rec_classify_pending` para o tick dos
-`DB_JOBS`.
+**Pode fazer-se já, sem esperar:** o limitador com pré-verificação + incremento no FIM (acaba com
+a fila); `rec_classify_pending` para o tick dos `DB_JOBS`.
+
+**Feito (2026-10-09, migração 20261009250000):** o desempate por `id` — ordem total no pool, na
+página e no `jsonb_agg` de `rec_surface_people` e `rec_surface_communities` (provado: o mesmo
+pedido devolve o mesmo JSON, `supabase/tests/rec_profile_signals.mjs`); e o arranque frio do país
+em `rec_viewer_profile` passou a ler o código ISO do perfil em vez de percorrer os 244 nomes com
+`paths_normalize_text` (1,93 ms → 0,05 ms por chamada, em cada pedido de carril de quem tem país e
+ainda não tem país aprendido).
+
+**Sinais de lugar e o pool de pessoas (passo 4, 20261009250000).** Origem, cidade, diáspora e
+destino só são comparados dentro do pool de `rec_surface_people` — os **300 perfis mais recentes**
+(`limits.candidate_pool`). Com 28 perfis o pool é toda a gente; acima disso, um compatriota na
+mesma cidade que se registou antes dos 300 mais recentes deixa de ser visto.
+- **Fazer quando:** perfis activos > `candidate_pool` (300) — ou já no desenho da borda acima.
+- **O quê:** juntar ao pool um sub-pool limitado por correspondência (≤ 100 por sinal, por ordem
+  de `created_at`), com índices PARCIAIS (`WHERE … IS NOT NULL`) em `origin_country_code`,
+  `current_city_id` e `destination_country_code` — só pesam nos perfis que preencheram o campo.
+  No desenho da borda, o vector do visitante já leva os seus códigos (`viewerOriginCode`,
+  `viewerCityId`, `viewerCountryCode`, `viewerDestinationCode`).
+- **Comunidades:** o pool ordena primeiro os grupos da origem do visitante e os do país onde vive
+  ou para onde vai (`community_groups.origin_country_code` / `host_country_code`, 20261009245000),
+  sobre um scan de todos os grupos que já existia. Acima de ~5 000 grupos, índice em
+  `(origin_country_code)` e em `(host_country_code)` e sub-pool como nas pessoas.
 
 ## 3. Shorts "Para ti" na borda
 

@@ -171,6 +171,27 @@ describe('contact profile header', () => {
     expect(view).toContain('p.poster_background_id');
   });
 
+  // The destination country (owner, 2026-10-09: "Ponha também país de Destino") is rendered next
+  // to the origin and the current location, so the same rule holds: all four paths, or a visitor
+  // sees no destination where the owner sees one. The session view also carries the codes the
+  // editor writes, so its fallback seed never shows a place as blank.
+  it('exposes the destination on every read path the profile page uses', () => {
+    const page = readSource('src/pages/ProfilePage.tsx');
+    expect(page).toMatch(/\.select\('id, username, [^']*\bdestination_country\b[^']*'\)/);
+    expect(page).toContain("t('destinationCountry')");
+
+    const direct = latestMigrationDefinition(/CREATE OR REPLACE FUNCTION public\.get_profile_by_id\(/i, /\$function\$;|\$\$;/);
+    expect(direct).toContain("'destination_country', p.destination_country");
+
+    const cached = latestMigrationDefinition(/create or replace function public\.get_cached_profile_view\(/i, /\n\$\$;/);
+    expect(cached).toContain("'destination_country', p.destination_country");
+
+    const view = latestMigrationDefinition(/create or replace view public\.profiles_private\b/i, /;\s*\n/);
+    for (const column of ['destination_country_code', 'destination_country', 'country_code', 'origin_country_code', 'current_city_id', 'origin_city_id']) {
+      expect(view).toContain(`p.${column}`);
+    }
+  });
+
   it('draws every glass surface of the header with the platform liquid', () => {
     const source = readSource('src/components/ContactProfileHeader.tsx');
     for (const surface of ['contact-profile-control', 'contact-profile-options-panel', 'contact-profile-avatar', 'contact-profile-action']) {

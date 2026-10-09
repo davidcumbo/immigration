@@ -11,8 +11,14 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 describe('isScrollManagedRoute', () => {
   it('covers long cache-first routes', () => {
-    for (const route of ['/', '/profile', '/profile/user-1', '/notifications', '/search', '/market']) {
+    for (const route of ['/', '/profile', '/profile/user-1', '/notifications', '/search', '/market', '/market/category/tenis_sapatilhas']) {
       expect(isScrollManagedRoute(route)).toBe(true);
+    }
+  });
+
+  it('keeps a HIMMIH BUY product page out: it opens at its top, its category keeps its place', () => {
+    for (const route of ['/market/aaaaaaaa-0000-4000-8000-000000000001', '/market/category', '/market/category/x/y']) {
+      expect(isScrollManagedRoute(route)).toBe(false);
     }
   });
 

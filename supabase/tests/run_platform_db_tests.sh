@@ -32,6 +32,8 @@ MIGRATIONS=(
   20261007160000_market_listing_details_and_cart.sql
   20261009100000_rec_discovery_profile.sql
   20261009210000_geo_reference.sql
+  20261009240000_profile_destination_interests.sql
+  20261009245000_community_groups_iso_links.sql
   20261009260000_group_moderation_deletes.sql
 )
 
@@ -89,6 +91,7 @@ run_suite discovery_profile.sql "ALL DISCOVERY PROFILE TESTS PASSED"
 # The city backfill (20261009220000) runs INSIDE this suite, after it loads a city index: on its own
 # it refuses an empty index, which is exactly what a fresh test database has.
 run_suite geo_reference.sql "ALL GEO REFERENCE TESTS PASSED"
+run_suite community_groups_links.sql "ALL COMMUNITY GROUP LINK TESTS PASSED"
 # The group moderation policies must be safe to apply twice.
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261009260000_group_moderation_deletes.sql" >/dev/null
 run_suite group_moderation.sql "ALL GROUP MODERATION TESTS PASSED"
