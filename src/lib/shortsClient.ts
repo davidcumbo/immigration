@@ -143,6 +143,11 @@ export async function fetchForYouFeed(limit: number, exclude: string[]): Promise
 // clip already watched still shows up — see shorts_browse_feed's own comment
 // for why the swipe feed's shorts_for_you_feed is wrong for this surface.
 export async function fetchBrowseFeed(limit: number, before: string | null): Promise<ShortFeedItem[]> {
+  // Stays on the direct RPC on purpose (2026-10-09). An edge route for this grid was written and
+  // withdrawn the same day: measured, it is the cheapest Shorts read there is (6.97 ms, a plain
+  // ORDER BY published_at with no ranking to save) and the edge version did not reduce database
+  // calls (1 → 1) while losing muted authors and ending pagination early. Its real scaling fix is an
+  // index on published_at, not a route.
   const { data, error } = await supabase.rpc('shorts_browse_feed', {
     p_limit: limit,
     p_before: before,
@@ -223,6 +228,12 @@ export async function fetchPageShorts(businessPageId: string, limit: number, bef
 }
 
 export async function fetchShortById(shortId: string): Promise<ShortFeedItem | null> {
+  // Stays on the direct RPC on purpose (2026-10-09). An edge route was written and withdrawn the
+  // same day: `shorts_get_one` is one primary-key lookup (9.6 ms) and the edge version was 1 → 1
+  // calls on the hot path and 1 → 2 for everything per-viewer. Worse, `[]` is truthy, so an edge
+  // answer of "nothing shareable" would have stopped this fallback from running — and the author's
+  // own draft, a followers-only Short the author does not follow, and a moderator's view of a
+  // blocked author all live ONLY on this per-viewer path.
   const { data, error } = await supabase.rpc('shorts_get_one', { p_short_id: shortId });
   if (error) throw error;
   const rows = (data ?? []) as unknown as ShortFeedItem[];
@@ -584,7 +595,9 @@ export async function publishShort(input: {
   caption: string | null;
   category: string | null;
   countryId: string | null;
-  visibility: 'public' | 'followers' | 'private';
+  // "private" removed 2026-10-09; see the note in ShortComposer. The database still accepts the
+  // value for the one Short that predates the removal, but nothing here can send it any more.
+  visibility: 'public' | 'followers';
   language: string | null;
   /** Required (Paths). Validated and normalised again by the database. */
   hashtags: string[];

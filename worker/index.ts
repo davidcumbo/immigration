@@ -362,7 +362,6 @@ const POST_API_PATHS = new Set([
   "/api/shorts/delete",
   "/api/shorts/poster",
   "/api/shorts/playback-token",
-  "/api/shorts/viral",
   "/api/stories/upload/init",
   "/api/stories/upload/complete",
   "/api/stories/upload/abort",
@@ -403,6 +402,9 @@ const POST_API_PATHS = new Set([
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
 const GET_API_PATHS = new Set([
   "/api/search",
+  // GET-only (worker/shortsFeed.ts). Was filed under POST_API_PATHS on first release, so a POST to
+  // it answered 405 with `Allow: POST` — the wrong hint. Caught by the 2026-10-09 review.
+  "/api/shorts/viral",
   "/api/search/suggestions",
   "/api/reference/geo",
   "/api/home/sidebar",

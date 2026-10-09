@@ -183,12 +183,13 @@ describe('the feed it serves', () => {
     for (const item of items.filter((i) => i.id !== LIKED)) expect(item.viewer_liked).toBe(false);
   });
 
-  it('drops a blocked author', async () => {
+  it('drops a blocked author, and an author the vector excludes (blocks AND mutes)', async () => {
     const { fetchMock } = fakeSupabase();
     vi.stubGlobal('fetch', fetchMock);
     const res = await handleShortsViral(get('?limit=10'), makeEnv(), deps());
-    const items = await res.json() as any[];
-    expect(items.map((i) => i.author_user_id)).not.toContain(BLOCKED_AUTHOR);
+    const authors = (await res.json() as any[]).map((i) => i.author_user_id);
+    expect(authors).not.toContain(BLOCKED_AUTHOR);
+    expect(authors).not.toContain(EXCLUDED_BY_VECTOR);
   });
 
   it('honours exclude for session dedup', async () => {
@@ -244,7 +245,7 @@ describe('when something is unavailable', () => {
     expect(await res.json()).toMatchObject({ code: 'SHORTS_EDGE_OFF' });
   });
 
-  it('nor when the block check answers something that is not a list', async () => {
+  it('nor when the block check answers something that is not a list (callUserRpc turns bad JSON into {})', async () => {
     const { fetchMock } = fakeSupabase({ rec_blocked_among: () => ({ not: 'a list' }) });
     vi.stubGlobal('fetch', fetchMock);
     const res = await handleShortsViral(get('?limit=10'), makeEnv(), deps());

@@ -19,7 +19,8 @@
  *                        likedShorts / savedShorts / followedBusinesses, which is where
  *                        `rankViralShorts` gets viewer_liked / viewer_saved / viewer_following —
  *                        invalidated on the toggles the Worker handles itself, so a like the viewer
- *                        just made is not stale.
+ *                        just made is not stale. It also holds `excludedUsers` (blocks AND mutes),
+ *                        which the ranker applies — parity with the SQL feeds' rec_excluded_user_ids.
  *   loadRankerSettings   the shared ranking knobs, TTL 5 min.
  *   rankViralShorts      the same ranker the Home row uses, so the two surfaces cannot drift.
  *   rec_blocked_among    the per-viewer block check, once for the whole page.
@@ -33,6 +34,17 @@
  * the whole reason this route exists: both return `viewer_liked`, `viewer_saved` and
  * `viewer_following` computed from `auth.uid()`, and a shared entry holding those would show one
  * member's likes and saves to everyone else.
+ *
+ * WHAT WAS TRIED AND WITHDRAWN THE SAME DAY. Routes for the Search grid (shorts_browse_feed) and
+ * one Short by id (shorts_get_one) were written on 2026-10-09 and reverted before shipping, on an
+ * adversarial review that measured rather than argued: neither reduces database calls (1 → 1 on
+ * the hot path, 1 → 2 for per-viewer cases), browse is the cheapest feed there is (6.97 ms, no
+ * ranking to save; its real scaling defect is a missing index on published_at), and both carried
+ * real regressions — muted authors reappearing, the author and a moderator losing their own view,
+ * an existence oracle, a page that comes up short, and `[]` being truthy in the client so the
+ * fallback never fired. The shared SQL they relied on also leaked followers-only rows to any member
+ * while it was granted to `authenticated`; see migration 20261009180000. The viral route survived
+ * the same review: the vector path applies `excludedUsers` and an empty page is a true answer here.
  *
  * 404 SHORTS_EDGE_OFF while the switch excludes the caller, so the client falls back to today's
  * direct RPC with no error surface — the same shape the aggregator uses (404 AGGREGATOR_OFF).
@@ -103,7 +115,8 @@ function parseExclude(raw: string | null): string[] {
  *
  * `!result.ok` is part of "unknown" on purpose: `callUserRpc` resolves rather than throwing on a
  * non-2xx, so a 500 from PostgREST arrives here as a value, not as an exception. Treating only the
- * thrown case as a failure is what made an earlier version of this function fail OPEN.
+ * thrown case as a failure is what made an earlier version of this function fail OPEN. And
+ * `callUserRpc` turns an unparseable 2xx body into `{}`, so the answer must positively be an array.
  */
 async function blockedAmong(env: ShortsFeedEnv, token: string, authorIds: readonly string[]): Promise<Set<string> | null> {
   if (authorIds.length === 0) return new Set();
