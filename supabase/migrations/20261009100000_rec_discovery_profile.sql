@@ -48,7 +48,6 @@ DECLARE
   v_end timestamptz;
   v_followed uuid[];
   v_businesses uuid[];
-  v_groups uuid[];
   v_accompanying integer;
   v_communities integer;
   v_since timestamptz := now() - interval '7 days';
@@ -88,10 +87,6 @@ BEGIN
 
   SELECT count(*)::integer INTO v_communities
     FROM public.group_members WHERE user_id = v_uid;
-
-  SELECT COALESCE(array_agg(group_id), '{}'::uuid[]) INTO v_groups
-    FROM (SELECT group_id FROM public.group_members
-           WHERE user_id = v_uid ORDER BY joined_at DESC LIMIT 100) memberships;
 
   -- ── The week's record ────────────────────────────────────────────────────────────────
   -- Discovery surfaces only: a like on a friend's post says nothing about whether this
@@ -140,8 +135,7 @@ BEGIN
     'negatives', v_negatives,
     'exposures', v_exposures,
     'followed_user_ids', to_jsonb(v_followed),
-    'followed_business_ids', to_jsonb(v_businesses),
-    'community_ids', to_jsonb(v_groups)
+    'followed_business_ids', to_jsonb(v_businesses)
   );
 END;
 $function$;
@@ -149,7 +143,14 @@ $function$;
 REVOKE ALL ON FUNCTION public.rec_discovery_profile(timestamptz, timestamptz) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rec_discovery_profile(timestamptz, timestamptz) TO authenticated;
 
+-- PostgREST caches the schema. Without this it answers PGRST202 for a function it has not
+-- introspected yet, and every caller takes the frontend's three-read fallback until its next
+-- reload (which this project sees ~53 times a day for reasons of its own). The reload lands a
+-- few seconds after the notify.
+NOTIFY pgrst, 'reload schema';
+
 COMMENT ON FUNCTION public.rec_discovery_profile(timestamptz, timestamptz) IS
   'One read for the Home Feed discovery mix: the caller''s follow/membership sets (capped), '
   'their network sizes, what they followed or joined in their own day, and the engine''s '
-  '7-day record of how they treat suggestions. auth.uid() only; records nothing.';
+  '7-day record of how they treat suggestions (the most recent 2000 events). auth.uid() only; '
+  'records nothing.';

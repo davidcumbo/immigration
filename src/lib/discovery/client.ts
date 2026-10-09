@@ -45,17 +45,21 @@ function ids(value: unknown, cap: number): string[] {
 export function parseDiscoveryProfile(data: unknown): DiscoveryProfile {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return UNKNOWN_DISCOVERY_PROFILE;
   const row = data as Record<string, unknown>;
+  const accompanying = count(row.accompanying);
+  const followed = ids(row.followed_user_ids, FOLLOWED_USERS_CAP);
   return {
-    accompanying: count(row.accompanying),
+    accompanying,
     communities: count(row.communities),
     addedToday: count(row.added_today),
     joinedToday: count(row.joined_today),
     positives: count(row.positives),
     negatives: count(row.negatives),
     exposures: count(row.exposures),
-    followedUserIds: ids(row.followed_user_ids, FOLLOWED_USERS_CAP),
+    followedUserIds: followed,
     followedBusinessIds: ids(row.followed_business_ids, FOLLOWED_BUSINESSES_CAP),
-    communityIds: ids(row.community_ids, COMMUNITIES_CAP),
+    // The server sends the newest 500; a reader who accompanies more than that cannot be
+    // classified from this list, and the mix stands down rather than guess.
+    followedComplete: accompanying !== null && accompanying <= followed.length,
     resolved: true,
   };
 }
@@ -92,7 +96,8 @@ async function fallbackProfile(viewerId: string, day: { start: string; end: stri
     exposures: null,
     followedUserIds: followRows.map((row) => row.followed_id).filter(Boolean),
     followedBusinessIds: pages.error ? [] : (pages.data ?? []).map((row) => row.business_id).filter(Boolean),
-    communityIds: groupRows.map((row) => row.group_id).filter(Boolean),
+    // This read asked for at most the cap, so a reader at the cap may follow more.
+    followedComplete: followRows.length < FOLLOWED_USERS_CAP,
     resolved: true,
   };
 }

@@ -36,6 +36,16 @@
  * budget shows up BELOW, never above.
  */
 
+/**
+ * The one switch.
+ *
+ * Off, the Home Feed goes back to what it was before this engine existed: the stream exactly as
+ * it arrives, no label, no held-back story rows, and the blocks placed by the neutral baseline
+ * cadence. Modelled on PATHS_SIGNALS_VIA_REC_ENGINE — a constant, so turning it off is a
+ * one-line change and a deploy, which is the honest cost of a client-side mix.
+ */
+export const DISCOVERY_MIX_ENABLED = true;
+
 /** A thing the mix can insert between the stream's items. Posts are mixed, not inserted. */
 export type DiscoveryKind = 'people' | 'communities' | 'stories' | 'shorts';
 
@@ -66,7 +76,14 @@ export interface DiscoveryProfile {
   /** Authors whose content counts as "followed" for this reader. Capped server-side. */
   followedUserIds: readonly string[];
   followedBusinessIds: readonly string[];
-  communityIds: readonly string[];
+  /**
+   * The list COVERS this reader's whole follow set (it did not hit the server's cap).
+   *
+   * When it does not, 'followed' cannot be told from 'suggested' for the accounts left out,
+   * and the mix stands down entirely rather than labelling a friend's post "Sugerido para ti"
+   * and holding back their stories.
+   */
+  followedComplete: boolean;
   /** False when the read did not resolve: the mix then runs at its neutral baseline. */
   resolved: boolean;
 }
@@ -81,7 +98,7 @@ export const UNKNOWN_DISCOVERY_PROFILE: DiscoveryProfile = Object.freeze({
   exposures: null,
   followedUserIds: Object.freeze([]) as readonly string[],
   followedBusinessIds: Object.freeze([]) as readonly string[],
-  communityIds: Object.freeze([]) as readonly string[],
+  followedComplete: false,
   resolved: false,
 });
 

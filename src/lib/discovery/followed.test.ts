@@ -6,7 +6,6 @@ const profile: DiscoveryProfile = {
   ...UNKNOWN_DISCOVERY_PROFILE,
   followedUserIds: ['friend'],
   followedBusinessIds: ['page'],
-  communityIds: ['group'],
   resolved: true,
 };
 

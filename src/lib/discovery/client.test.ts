@@ -34,13 +34,23 @@ describe('discovery profile payload', () => {
       exposures: 80,
       followed_user_ids: Array.from({ length: FOLLOWED_USERS_CAP + 50 }, (_, index) => `u${index}`),
       followed_business_ids: ['b1'],
-      community_ids: ['g1'],
     });
     expect(parsed.accompanying).toBe(12);
     expect(parsed.addedToday).toBe(1);
     expect(parsed.exposures).toBe(80);
     expect(parsed.followedUserIds).toHaveLength(FOLLOWED_USERS_CAP);
+    // 12 accompanied, so the capped list still covers every one of them.
+    expect(parsed.followedComplete).toBe(true);
     expect(parsed.resolved).toBe(true);
+  });
+
+  it('stands down from classifying when the reader follows more than the cap carries', () => {
+    const parsed = parseDiscoveryProfile({
+      accompanying: 900,
+      followed_user_ids: Array.from({ length: FOLLOWED_USERS_CAP }, (_, index) => 'u' + index),
+    });
+    expect(parsed.followedUserIds).toHaveLength(FOLLOWED_USERS_CAP);
+    expect(parsed.followedComplete).toBe(false);
   });
 
   it('keeps a missing or impossible number unknown rather than calling it zero', () => {
@@ -85,6 +95,7 @@ describe('fetching the discovery profile', () => {
     expect(profile.joinedToday).toBe(0);
     expect(profile.followedUserIds).toEqual(['friend']);
     expect(profile.followedBusinessIds).toEqual(['b1']);
+    expect(profile.followedComplete).toBe(true);
     // The week's record is not reachable without the engine's own function.
     expect(profile.positives).toBeNull();
     expect(profile.resolved).toBe(true);
