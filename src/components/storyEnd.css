@@ -69,7 +69,7 @@
   /* They rise in the free lower part of the page, under the photo — never over the notes,
      the photo or the waiting faces (the owner, 2026-10-09). */
   z-index: 3;
-  top: 88%;
+  top: 93%;
   left: 50%;
   width: 0;
   height: 0;
@@ -81,41 +81,67 @@
   left: var(--x);
   opacity: 0;
   will-change: transform, opacity;
-  animation: story-end-rise 14s ease-out infinite;
+  animation: story-end-rise 29.7s ease-out infinite;
   animation-delay: var(--delay);
   animation-play-state: paused;
 }
 :is(#root, body) .story-end.is-active .story-end-floater { animation-play-state: running; }
-/* An emoji, the device's own (on a phone: the colourful, three-dimensional set). */
+/* A 3D emoji (Fluent Emoji, self-hosted WebP). */
 :is(#root, body) .story-end-emoji {
-  margin-left: calc(var(--size) / -2);
-  font-size: var(--size);
-  line-height: 1;
+  /* The floating layer is 0 px wide: the global img max-width: 100% would shrink it to nothing. */
+  max-width: none;
+  width: calc(var(--size) * 1.15);
+  height: calc(var(--size) * 1.15);
+  margin-left: calc(var(--size) * -0.575);
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));
 }
-/* A visa stamp: a double frame in its ink on dark glass, a Ndebele/kente zigzag band on top. */
+/* A passport stamp: ink on dark glass, a double frame, the state's name, the country big, the
+   entry line with today's date, the port — after the owner's reference sheet of stamps. */
 :is(#root, body) .story-end-stamp {
-  margin-left: -46px;
-  padding: 9px 12px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 108px;
+  margin-left: -56px;
+  padding: 7px 10px 6px;
   border: 3px double var(--ink);
   border-radius: 8px;
   color: var(--ink);
-  background:
-    linear-gradient(135deg, var(--ink) 25%, transparent 25%) 0 0 / 8px 5px repeat-x,
-    linear-gradient(225deg, var(--ink) 25%, transparent 25%) 0 0 / 8px 5px repeat-x,
-    rgba(19, 19, 21, 0.78);
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: 0.12em;
+  background: rgba(19, 19, 21, 0.8);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  font-family: 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif;
   line-height: 1;
+  text-align: center;
   white-space: nowrap;
   rotate: var(--tilt);
 }
+:is(#root, body) .story-end-stamp--oval { border-radius: 999px; padding: 8px 16px 7px; }
+:is(#root, body) .story-end-stamp--round {
+  justify-content: center;
+  width: 104px;
+  height: 104px;
+  min-width: 0;
+  margin-left: -52px;
+  padding: 0 6px;
+  border-radius: 999px;
+}
+:is(#root, body) .story-end-stamp .se-top { font-size: 8px; font-weight: 700; letter-spacing: 0.08em; }
+:is(#root, body) .story-end-stamp .se-main { font-size: 15px; font-weight: 900; letter-spacing: 0.04em; }
+:is(#root, body) .story-end-stamp .se-row {
+  padding: 2px 4px;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+:is(#root, body) .story-end-stamp .se-foot { font-size: 9px; font-weight: 800; letter-spacing: 0.12em; }
 @keyframes story-end-rise {
   0% { opacity: 0; transform: translateY(46px) scale(0.6); }
-  4% { opacity: 1; }
-  26% { opacity: 0.9; transform: translateY(-110px) scale(1); }
-  27%, 100% { opacity: 0; transform: translateY(-110px) scale(1); }
+  2% { opacity: 1; }
+  12% { opacity: 0.9; transform: translateY(-80px) scale(1); }
+  13%, 100% { opacity: 0; transform: translateY(-80px) scale(1); }
 }
 
 /* ── The bubble and the member's photo ───────────────────────────────────────────────────── */
@@ -217,18 +243,22 @@
 }
 :is(#root, body) .story-end-photo > img { display: block; }
 
-/* The companions waiting: a label and their faces, off the photo's lower right edge. */
+/* The companions waiting: their faces and a label, centred in the free space under the photo
+   (the owner, 2026-10-09: "há muito espaço na parte inferior do avatar"). */
 :is(#root, body) .story-end-waiting {
   position: absolute;
-  right: -20%;
-  bottom: -30%;
+  top: calc(100% + 28px);
+  left: 50%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  transform: translateX(-50%);
 }
 :is(#root, body) .story-end-waiting-label {
-  max-width: 136px;
+  order: 2;
+  max-width: none;
+  white-space: nowrap;
   padding: 8px 14px;
   border: 1px solid #34353a;
   border-radius: 18px;
@@ -241,14 +271,14 @@
 }
 :is(#root, body) .story-end-faces { display: flex; }
 :is(#root, body) .story-end-face {
-  width: 40px;
-  height: 40px;
+  width: 48px;
+  height: 48px;
   overflow: hidden;
   border-radius: 999px;
   background: #34353a;
   box-shadow: 0 0 0 2px #131315;
 }
-:is(#root, body) .story-end-face + .story-end-face { margin-left: -12px; }
+:is(#root, body) .story-end-face + .story-end-face { margin-left: -14px; }
 :is(#root, body) .story-end-face > * { width: 100%; height: 100%; border-radius: 999px; }
 :is(#root, body) .story-end-face > img { display: block; }
 

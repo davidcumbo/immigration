@@ -43,47 +43,71 @@ const NUDGE_MS = 3600;
  * ones, white on the deep ones).
  */
 const NUDGE_INKS = [
-  { bg: '#ec4899', fg: '#ffffff' }, // pink
-  { bg: '#a855f7', fg: '#ffffff' }, // purple
-  { bg: '#f472b6', fg: '#1a0b14' }, // rose
-  { bg: '#8b5cf6', fg: '#ffffff' }, // violet
-  { bg: '#d946ef', fg: '#ffffff' }, // fuchsia
-  { bg: '#c084fc', fg: '#1a0b14' }, // lilac
+  { bg: '#f472b6', fg: '#000000' }, // rose, black lettering — the owner's pick
 ] as const;
+
+/** A passport stamp of an African country, written in that country's own language (the owner). */
+interface Stamp {
+  /** Upper line: the state's name, as its stamp would say it. */
+  top: string;
+  /** The big word. */
+  main: string;
+  /** "Entry", in the stamp's language. */
+  entry: string;
+  /** The port of entry. */
+  city: string;
+  /** BCP 47 language, for the date line and the element's lang. */
+  lang: string;
+  shape: 'rect' | 'oval' | 'round';
+}
+
+const STAMPS: Stamp[] = [
+  { top: 'REPÚBLICA DE ANGOLA', main: 'ANGOLA', entry: 'ENTRADA', city: 'LUANDA', lang: 'pt-AO', shape: 'oval' },
+  { top: 'RÉPUBLIQUE DÉMOCRATIQUE', main: 'CONGO RDC', entry: 'ENTRÉE', city: 'KINSHASA', lang: 'fr-CD', shape: 'rect' },
+  { top: 'REPUBLIC OF', main: 'SOUTH AFRICA', entry: 'ARRIVAL', city: 'JOHANNESBURG', lang: 'en-ZA', shape: 'rect' },
+  { top: 'REPUBLIC OF', main: 'NAMIBIA', entry: 'ARRIVAL', city: 'WINDHOEK', lang: 'en-NA', shape: 'round' },
+  { top: 'ኢትዮጵያ', main: 'ETHIOPIA', entry: 'መግቢያ', city: 'ADDIS ABABA', lang: 'am-ET', shape: 'oval' },
+  { top: 'REPÚBLICA DE', main: 'MOÇAMBIQUE', entry: 'ENTRADA', city: 'MAPUTO', lang: 'pt-MZ', shape: 'rect' },
+  { top: 'RÉPUBLIQUE DU', main: 'SÉNÉGAL', entry: 'ENTRÉE', city: 'DAKAR', lang: 'fr-SN', shape: 'round' },
+  { top: 'JAMHURI YA', main: 'KENYA', entry: 'KARIBU', city: 'NAIROBI', lang: 'sw-KE', shape: 'oval' },
+  { top: 'المملكة المغربية', main: 'المغرب', entry: 'دخول', city: 'CASABLANCA', lang: 'ar-MA', shape: 'rect' },
+  { top: 'FEDERAL REPUBLIC OF', main: 'NIGERIA', entry: 'ARRIVAL', city: 'LAGOS', lang: 'en-NG', shape: 'round' },
+  { top: 'REPÚBLICA DE', main: 'CABO VERDE', entry: 'ENTRADA', city: 'PRAIA', lang: 'pt-CV', shape: 'oval' },
+  { top: 'REPUBLIC OF', main: 'GHANA', entry: 'ARRIVAL', city: 'ACCRA', lang: 'en-GH', shape: 'rect' },
+];
+
+/** Stamp inks — no green (the owner). */
+const INKS = ['#1d9bf0', '#ec4899', '#a855f7', '#8b5cf6', '#d946ef', '#6366f1'];
+
+/** Today's date as the stamp's own country writes it. */
+function stampDate(lang: string): string {
+  try {
+    return new Intl.DateTimeFormat(lang, { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date()).toUpperCase();
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
 
 type Floater =
   | { kind: 'emoji'; e: string; x: string; delay: string; size: string }
-  | { kind: 'stamp'; label: 'storyEndStampVisa' | 'storyEndStampApproved' | 'storyEndStampBoarding'; x: string; delay: string; tilt: string; color: string };
+  | { kind: 'stamp'; stamp: number; x: string; delay: string; tilt: string };
 
 /**
- * What rises over the photo, as on a story the companions are cheering (the owner, 2026-10-09:
- * many colours, warm emojis, visa stamps, planes, bags): the device's own emojis — on a phone
- * they ARE the polished, three-dimensional icons of the reference, and they cost nothing (text,
- * no image) — and visa stamps in several inks with a Ndebele/kente zigzag band. Transform and
- * opacity only, paused unless this page is on screen.
+ * What rises in the free lower part of the page, as on a story the companions are cheering (the
+ * owner, 2026-10-09): 3D emojis (Microsoft Fluent Emoji, MIT, self-hosted in
+ * public/story-end-emoji, 96 px WebP, ~3 KB each, cached for a year — the same on every phone)
+ * and passport stamps of African countries, each in its own language, drawn in CSS. Transform
+ * and opacity only, paused unless this page is on screen.
  */
-const FLOATERS: Floater[] = [
-  { kind: 'emoji', e: '😍', x: '-58px', delay: '0s', size: '36px' },
-  { kind: 'emoji', e: '✈️', x: '40px', delay: '0.7s', size: '38px' },
-  { kind: 'stamp', label: 'storyEndStampVisa', x: '-10px', delay: '1.4s', tilt: '-8deg', color: '#1d9bf0' },
-  { kind: 'emoji', e: '🥰', x: '74px', delay: '2.1s', size: '34px' },
-  { kind: 'emoji', e: '🧳', x: '-76px', delay: '2.8s', size: '34px' },
-  { kind: 'emoji', e: '❤️', x: '12px', delay: '3.5s', size: '32px' },
-  { kind: 'stamp', label: 'storyEndStampApproved', x: '-44px', delay: '4.2s', tilt: '7deg', color: '#22c55e' },
-  { kind: 'emoji', e: '🌍', x: '62px', delay: '4.9s', size: '36px' },
-  { kind: 'emoji', e: '🤩', x: '-24px', delay: '5.6s', size: '36px' },
-  { kind: 'emoji', e: '🛂', x: '30px', delay: '6.3s', size: '32px' },
-  { kind: 'stamp', label: 'storyEndStampBoarding', x: '54px', delay: '7s', tilt: '-5deg', color: '#a855f7' },
-  { kind: 'emoji', e: '🥳', x: '-66px', delay: '7.7s', size: '36px' },
-  { kind: 'emoji', e: '📸', x: '-6px', delay: '8.4s', size: '32px' },
-  { kind: 'emoji', e: '😘', x: '70px', delay: '9.1s', size: '34px' },
-  { kind: 'stamp', label: 'storyEndStampVisa', x: '-50px', delay: '9.8s', tilt: '6deg', color: '#ec4899' },
-  { kind: 'emoji', e: '🥵', x: '22px', delay: '10.5s', size: '34px' },
-  { kind: 'emoji', e: '🥁', x: '-34px', delay: '11.2s', size: '32px' },
-  { kind: 'stamp', label: 'storyEndStampApproved', x: '46px', delay: '11.9s', tilt: '-7deg', color: '#14b8a6' },
-  { kind: 'emoji', e: '🦁', x: '-70px', delay: '12.6s', size: '34px' },
-  { kind: 'emoji', e: '🗺️', x: '8px', delay: '13.3s', size: '32px' },
-];
+const EMOJIS = ['heart-eyes', 'plane', 'hearts', 'luggage', 'heart', 'globe', 'star-struck', 'passport', 'party', 'camera', 'kiss', 'hot', 'drum', 'lion', 'map'];
+const XS = ['-58px', '40px', '-10px', '72px', '-74px', '12px', '-44px', '60px', '-24px', '30px', '54px', '-66px'];
+const FLOATERS: Floater[] = Array.from({ length: 27 }, (_, i): Floater => {
+  const x = XS[i % XS.length];
+  const delay = `${(i * 1.1).toFixed(1)}s`;
+  // Every third one a stamp, cycling through the twelve countries.
+  if (i % 3 === 2) return { kind: 'stamp', stamp: Math.floor(i / 3) % STAMPS.length, x, delay, tilt: `${i % 2 ? 7 : -7}deg` };
+  return { kind: 'emoji', e: EMOJIS[(i - Math.floor(i / 3)) % EMOJIS.length], x, delay, size: `${32 + (i % 4) * 2}px` };
+});
 
 /**
  * The last page of the stories viewer, after the last story: the member's own photo, large, in
@@ -143,19 +167,27 @@ export function StoryEndSlide({ me, companions, active, onClose, onNext, t }: St
             f.kind === 'stamp' ? (
               <span
                 key={i}
-                className="story-end-floater story-end-stamp"
-                style={{ '--x': f.x, '--delay': f.delay, '--tilt': f.tilt, '--ink': f.color } as React.CSSProperties}
+                className={`story-end-floater story-end-stamp story-end-stamp--${STAMPS[f.stamp].shape}`}
+                style={{ '--x': f.x, '--delay': f.delay, '--tilt': f.tilt, '--ink': INKS[f.stamp % INKS.length] } as React.CSSProperties}
+                lang={STAMPS[f.stamp].lang}
               >
-                {t(f.label)}
+                <span className="se-top">{STAMPS[f.stamp].top}</span>
+                <span className="se-main">{STAMPS[f.stamp].main}</span>
+                <span className="se-row">✈ {STAMPS[f.stamp].entry} · {stampDate(STAMPS[f.stamp].lang)}</span>
+                <span className="se-foot">{STAMPS[f.stamp].city}</span>
               </span>
             ) : (
-              <span
+              <img
                 key={i}
                 className="story-end-floater story-end-emoji"
+                src={`/story-end-emoji/v1/${f.e}.webp`}
+                alt=""
+                width={96}
+                height={96}
+                decoding="async"
+                draggable={false}
                 style={{ '--x': f.x, '--delay': f.delay, '--size': f.size } as React.CSSProperties}
-              >
-                {f.e}
-              </span>
+              />
             ),
           )}
         </div>
