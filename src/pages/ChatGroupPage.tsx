@@ -535,7 +535,7 @@ export function ChatGroupPage() {
       
       if (error) throw error;
       if (data) {
-        const destination = matchDestinationCountry(data.name || '');
+        const destination = matchDestinationCountry(data.name || '', data.host_country_code);
         const nationalityLabel = getNationalityLabel(data.country_code);
         const displayName = nationalityLabel || data.name || "Comunidade";
         setGroupName(displayName);

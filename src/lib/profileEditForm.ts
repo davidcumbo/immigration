@@ -18,14 +18,14 @@
 
 /** Everything the editor reads, in one literal so supabase-js can type the row. */
 export const PROFILE_EDIT_SELECT =
-  'full_name, username, avatar_url, poster_url, poster_background_id, bio, profession, birth_date, gender, continent, country, country_code, current_city, current_city_id, origin_continent, origin_country, origin_country_code, origin_city, origin_city_id, spoken_languages, interests';
+  'full_name, username, avatar_url, poster_url, poster_background_id, bio, profession, birth_date, gender, continent, country, country_code, current_city, current_city_id, origin_continent, origin_country, origin_country_code, origin_city, origin_city_id, destination_country_code, spoken_languages, interests';
 
 export type ProfileEditTextColumn =
   | 'full_name' | 'username' | 'avatar_url' | 'poster_url' | 'poster_background_id'
   | 'bio' | 'profession' | 'birth_date' | 'gender'
   | 'continent' | 'country' | 'current_city'
   | 'origin_continent' | 'origin_country' | 'origin_city'
-  | 'country_code' | 'origin_country_code';
+  | 'country_code' | 'origin_country_code' | 'destination_country_code';
 export type ProfileEditListColumn = 'spoken_languages' | 'interests';
 /**
  * GeoNames city ids. Held in the form as text (an input's value is text, and '' is "none"); sent
@@ -39,7 +39,7 @@ const TEXT_COLUMNS: readonly ProfileEditTextColumn[] = [
   'bio', 'profession', 'birth_date', 'gender',
   'continent', 'country', 'current_city',
   'origin_continent', 'origin_country', 'origin_city',
-  'country_code', 'origin_country_code',
+  'country_code', 'origin_country_code', 'destination_country_code',
 ];
 const LIST_COLUMNS: readonly ProfileEditListColumn[] = ['spoken_languages', 'interests'];
 const ID_COLUMNS: readonly ProfileEditIdColumn[] = ['current_city_id', 'origin_city_id'];
@@ -54,7 +54,7 @@ const ID_COLUMNS: readonly ProfileEditIdColumn[] = ['current_city_id', 'origin_c
 const NULL_WHEN_EMPTY: ReadonlySet<ProfileEditTextColumn> = new Set([
   'username', 'birth_date', 'avatar_url', 'poster_url', 'poster_background_id',
   // ISO codes: a CHECK refuses '', and "no country" is NULL.
-  'country_code', 'origin_country_code',
+  'country_code', 'origin_country_code', 'destination_country_code',
 ]);
 
 export type ProfileEditForm = Record<ProfileEditTextColumn, string>
@@ -66,7 +66,8 @@ export const EMPTY_PROFILE_EDIT_FORM: ProfileEditForm = {
   bio: '', profession: '', birth_date: '', gender: '',
   continent: '', country: '', current_city: '',
   origin_continent: '', origin_country: '', origin_city: '',
-  country_code: '', origin_country_code: '', current_city_id: '', origin_city_id: '',
+  country_code: '', origin_country_code: '', destination_country_code: '',
+  current_city_id: '', origin_city_id: '',
   spoken_languages: [], interests: [],
 };
 

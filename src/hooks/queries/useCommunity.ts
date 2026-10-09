@@ -15,7 +15,8 @@ export function useCommunityData() {
 
       const grouped: { [key: string]: CountryGroup } = {};
       groupsRes.data.forEach((group: any) => {
-        const destination = matchDestinationCountry(group.name);
+        // The database link first (host_country_code); the name only for a row from before it.
+        const destination = matchDestinationCountry(group.name, group.host_country_code);
         const key = destination?.key || OTHER_DESTINATION_KEY;
         if (!grouped[key]) {
           grouped[key] = {

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, Shield, MoreHorizontal, Copy, Check, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe, BarChart3, ChevronRight, FileText } from 'lucide-react';
+import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, Shield, MoreHorizontal, Copy, Check, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe, BarChart3, ChevronRight, FileText, Plane } from 'lucide-react';
 import { UiSectionLabel, UiEmptyState } from '../components/ui/Surface';
 import { ContactProfileHeader, ContactProfileAction } from '../components/ContactProfileHeader';
 import { Avatar } from '../components/Avatar';
@@ -131,7 +131,7 @@ export function ProfilePage() {
         .from('profiles')
         // Named columns, not `*`: profiles is column-restricted, and a public
         // profile page has no business reading email or the moderation fields.
-        .select('id, username, full_name, created_at, role, avatar_url, poster_url, poster_background_id, continent, country, language, preferred_language, theme, gender, birth_date, bio, origin_continent, origin_country, origin_city, current_city, spoken_languages, profession, interests, platform_role, leadership_country_id, leadership_city, appointed_at, appointed_by, community_visas, leadership_country:countries!leadership_country_id(name)')
+        .select('id, username, full_name, created_at, role, avatar_url, poster_url, poster_background_id, continent, country, language, preferred_language, theme, gender, birth_date, bio, origin_continent, origin_country, origin_city, current_city, destination_country, spoken_languages, profession, interests, platform_role, leadership_country_id, leadership_city, appointed_at, appointed_by, community_visas, leadership_country:countries!leadership_country_id(name)')
         .eq('id', effectiveId)
         .single();
       if (error) throw error;
@@ -796,7 +796,7 @@ export function ProfilePage() {
 
   const hasAboutInfo = !!(
     profile.bio || profile.profession || profile.current_city || profile.country ||
-    profile.origin_city || profile.origin_country ||
+    profile.origin_city || profile.origin_country || profile.destination_country ||
     profile.spoken_languages?.length || profile.interests?.length
   );
 
@@ -880,6 +880,16 @@ export function ProfilePage() {
             <p className="text-sm font-semibold text-foreground">
               {[profile.origin_city, profile.origin_country].filter(Boolean).join(', ')}
             </p>
+          </div>
+        </div>
+      )}
+
+      {profile.destination_country && (
+        <div className="flex items-start gap-3">
+          <Plane size={16} className="text-muted-foreground shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-muted-foreground">{t('destinationCountry')}</p>
+            <p className="text-sm font-semibold text-foreground">{profile.destination_country}</p>
           </div>
         </div>
       )}
@@ -971,6 +981,12 @@ export function ProfilePage() {
         <div className="ui-field">
           <span className="ui-field-label ui-field-label--inline">{t('placeOfOrigin')}</span>
           <p className="ui-row-title">{[profile.origin_city, profile.origin_country].filter(Boolean).join(', ')}</p>
+        </div>
+      )}
+      {profile.destination_country && (
+        <div className="ui-field">
+          <span className="ui-field-label ui-field-label--inline">{t('destinationCountry')}</span>
+          <p className="ui-row-title">{profile.destination_country}</p>
         </div>
       )}
       {profile.spoken_languages?.length > 0 && (

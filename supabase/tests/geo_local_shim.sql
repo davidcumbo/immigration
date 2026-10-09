@@ -52,3 +52,23 @@ ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS origin_continent text,
   ADD COLUMN IF NOT EXISTS origin_country text,
   ADD COLUMN IF NOT EXISTS origin_city text;
+
+-- Step 4 (20261009240000): the interests the travel-only rewrite reads.
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS interests text[];
+
+-- Step 4 (20261009245000): community_groups as production has it, for the ISO links.
+CREATE TABLE IF NOT EXISTS public.community_groups (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL,
+  description text,
+  members_count integer DEFAULT 0,
+  created_at timestamptz DEFAULT now(),
+  country_code text,
+  flag text,
+  member_count integer DEFAULT 0,
+  color text,
+  banner_url text,
+  category text,
+  created_by uuid,
+  community_id uuid
+);

@@ -3456,6 +3456,8 @@ export type Database = {
           color: string | null
           community_id: string | null
           country_code: string | null
+          host_country_code: string | null
+          origin_country_code: string | null
           created_at: string | null
           created_by: string | null
           description: string | null
@@ -3471,6 +3473,8 @@ export type Database = {
           color?: string | null
           community_id?: string | null
           country_code?: string | null
+          host_country_code?: string | null
+          origin_country_code?: string | null
           created_at?: string | null
           created_by?: string | null
           description?: string | null
@@ -3486,6 +3490,8 @@ export type Database = {
           color?: string | null
           community_id?: string | null
           country_code?: string | null
+          host_country_code?: string | null
+          origin_country_code?: string | null
           created_at?: string | null
           created_by?: string | null
           description?: string | null
@@ -8154,6 +8160,8 @@ export type Database = {
           origin_continent: string | null
           origin_country: string | null
           origin_country_code: string | null
+          destination_country: string | null
+          destination_country_code: string | null
           platform_role: string
           poster_background_id: string | null
           poster_url: string | null
@@ -8196,6 +8204,8 @@ export type Database = {
           origin_continent?: string | null
           origin_country?: string | null
           origin_country_code?: string | null
+          destination_country?: string | null
+          destination_country_code?: string | null
           platform_role?: string
           poster_background_id?: string | null
           poster_url?: string | null
@@ -8238,6 +8248,8 @@ export type Database = {
           origin_continent?: string | null
           origin_country?: string | null
           origin_country_code?: string | null
+          destination_country?: string | null
+          destination_country_code?: string | null
           platform_role?: string
           poster_background_id?: string | null
           poster_url?: string | null

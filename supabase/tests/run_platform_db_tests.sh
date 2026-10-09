@@ -32,6 +32,8 @@ MIGRATIONS=(
   20261007160000_market_listing_details_and_cart.sql
   20261009100000_rec_discovery_profile.sql
   20261009210000_geo_reference.sql
+  20261009240000_profile_destination_interests.sql
+  20261009245000_community_groups_iso_links.sql
 )
 
 "${PSQL[@]}" "$ADMIN_URL" -c "drop database if exists ${DB_NAME}" -c "create database ${DB_NAME}"
@@ -87,3 +89,4 @@ run_suite discovery_profile.sql "ALL DISCOVERY PROFILE TESTS PASSED"
 # The city backfill (20261009220000) runs INSIDE this suite, after it loads a city index: on its own
 # it refuses an empty index, which is exactly what a fresh test database has.
 run_suite geo_reference.sql "ALL GEO REFERENCE TESTS PASSED"
+run_suite community_groups_links.sql "ALL COMMUNITY GROUP LINK TESTS PASSED"

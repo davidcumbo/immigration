@@ -21,6 +21,12 @@ const dictionary: Record<string, string> = {
   recReasonFollowed: 'Porque segue esta página',
   recReasonSharedCommunity: 'Porque participa em comunidades semelhantes',
   recReasonMutualCompanions: 'Porque tem companheiros em comum',
+  recReasonDiasporaHere: 'Da sua terra, onde vive',
+  recReasonDiasporaThere: 'Da sua terra, no seu destino',
+  recReasonSameDestination: 'Vai para o mesmo destino',
+  recReasonSameCity: 'Vive na sua cidade',
+  recReasonInDestination: 'No seu país de destino',
+  recReasonSameOrigin: 'Da sua terra',
   recReasonCountryAndTopic: 'Pelos seus interesses e destino',
   recReasonCountry: 'Pelo seu país de interesse',
   recReasonTopic: 'Pelos seus interesses',
@@ -70,6 +76,7 @@ describe('badge visibility', () => {
   it('shows the badge for every explanatory reason', () => {
     for (const reason of [
       'social', 'followed', 'shared_community', 'mutual_companions',
+      'diaspora_here', 'diaspora_there', 'same_destination', 'same_city', 'in_destination', 'same_origin',
       'country_and_topic', 'country', 'topic', 'discovery', 'popular',
     ] as RecReasonCode[]) {
       expect(hasVisibleReason(reason)).toBe(true);
@@ -79,7 +86,7 @@ describe('badge visibility', () => {
 
 describe('the closed vocabulary', () => {
   it('exposes every key so the locale test can assert all four languages have them', () => {
-    expect(RECOMMENDATION_REASON_KEYS.length).toBe(11);
+    expect(RECOMMENDATION_REASON_KEYS.length).toBe(17);
     for (const key of RECOMMENDATION_REASON_KEYS) {
       expect(key.startsWith('recReason')).toBe(true);
     }
@@ -88,6 +95,7 @@ describe('the closed vocabulary', () => {
   it('never produces text containing a score or an identifier', () => {
     for (const reason of [
       'social', 'followed', 'shared_community', 'mutual_companions',
+      'diaspora_here', 'diaspora_there', 'same_destination', 'same_city', 'in_destination', 'same_origin',
       'country_and_topic', 'country', 'topic', 'discovery', 'popular',
     ] as RecReasonCode[]) {
       const text = recommendationReasonText(reason, t);
