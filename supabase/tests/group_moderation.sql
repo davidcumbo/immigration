@@ -1,5 +1,5 @@
 -- Group moderation — who may delete a topic, remove a member, delete a message (migration
--- 20261009240000). Runs inside one transaction that is rolled back; ends with the PASSED notice
+-- 20261009260000). Runs inside one transaction that is rolled back; ends with the PASSED notice
 -- the runner greps. Impersonates people the way PostgREST does (set local role authenticated +
 -- request.jwt.claims), so it exercises the same path a request from the group page takes.
 begin;

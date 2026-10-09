@@ -1,4 +1,4 @@
--- Community groups, for the group moderation suite (migration 20261009240000).
+-- Community groups, for the group moderation suite (migration 20261009260000).
 --
 -- Loaded after the Ads, platform and discovery shims: auth.uid(), profiles, user_roles,
 -- is_admin(), has_pending_compliance() and worker_has_permission() come from them, and

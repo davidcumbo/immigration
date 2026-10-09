@@ -7,7 +7,7 @@ import { readSource } from '../test/readSource';
  * "as funcionalidades devem ser bem organizadas e reais").
  */
 const PAGE = readSource('src/pages/ChatGroupPage.tsx');
-const MIGRATION = readSource('supabase/migrations/20261009240000_group_moderation_deletes.sql');
+const MIGRATION = readSource('supabase/migrations/20261009260000_group_moderation_deletes.sql');
 
 function body(name: string): string {
   const start = PAGE.indexOf(`const ${name} = async`);
