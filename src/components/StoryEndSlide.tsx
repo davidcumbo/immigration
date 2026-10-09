@@ -89,8 +89,22 @@ function stampDate(lang: string): string {
 }
 
 type Floater =
-  | { kind: 'emoji'; e: string; x: string; delay: string; size: string }
-  | { kind: 'stamp'; stamp: number; x: string; delay: string; tilt: string };
+  | { kind: 'emoji'; e: string; left: string; top: string; delay: string; size: string }
+  | { kind: 'stamp'; stamp: number; left: string; top: string; delay: string; tilt: string };
+
+/**
+ * Where they appear, in % of the page: a band over the notes, both sides of the photo, and the
+ * floor under the companions — never on the notes' letters, the photo or the faces (the owner,
+ * 2026-10-09: "espalha … direita, esquerda, superior e inferior"). Stamps are wide, so they take
+ * only the top and bottom bands; emojis use the sides too.
+ */
+const WIDE_SLOTS = [
+  ['16%', '9%'], ['70%', '13%'], ['20%', '86%'], ['74%', '90%'], ['46%', '16%'], ['48%', '94%'],
+];
+const SLOTS = [
+  ['8%', '42%'], ['92%', '48%'], ['36%', '6%'], ['88%', '80%'], ['7%', '60%'], ['60%', '8%'],
+  ['93%', '66%'], ['12%', '80%'], ['84%', '7%'], ['6%', '12%'], ['40%', '88%'], ['94%', '56%'],
+];
 
 /**
  * What rises in the free lower part of the page, as on a story the companions are cheering (the
@@ -100,13 +114,16 @@ type Floater =
  * and opacity only, paused unless this page is on screen.
  */
 const EMOJIS = ['heart-eyes', 'plane', 'hearts', 'luggage', 'heart', 'globe', 'star-struck', 'passport', 'party', 'camera', 'kiss', 'hot', 'drum', 'lion', 'map'];
-const XS = ['-58px', '40px', '-10px', '72px', '-74px', '12px', '-44px', '60px', '-24px', '30px', '54px', '-66px'];
 const FLOATERS: Floater[] = Array.from({ length: 27 }, (_, i): Floater => {
-  const x = XS[i % XS.length];
   const delay = `${(i * 1.1).toFixed(1)}s`;
   // Every third one a stamp, cycling through the twelve countries.
-  if (i % 3 === 2) return { kind: 'stamp', stamp: Math.floor(i / 3) % STAMPS.length, x, delay, tilt: `${i % 2 ? 7 : -7}deg` };
-  return { kind: 'emoji', e: EMOJIS[(i - Math.floor(i / 3)) % EMOJIS.length], x, delay, size: `${32 + (i % 4) * 2}px` };
+  if (i % 3 === 2) {
+    const [left, top] = WIDE_SLOTS[Math.floor(i / 3) % WIDE_SLOTS.length];
+    return { kind: 'stamp', stamp: Math.floor(i / 3) % STAMPS.length, left, top, delay, tilt: `${i % 2 ? 7 : -7}deg` };
+  }
+  const [left, top] = SLOTS[(i - Math.floor(i / 3)) % SLOTS.length];
+  return { kind: 'emoji', e: EMOJIS[(i - Math.floor(i / 3)) % EMOJIS.length], left, top, delay, size: `${32 + (i % 4) * 3}px` };
+
 });
 
 /**
@@ -168,7 +185,7 @@ export function StoryEndSlide({ me, companions, active, onClose, onNext, t }: St
               <span
                 key={i}
                 className={`story-end-floater story-end-stamp story-end-stamp--${STAMPS[f.stamp].shape}`}
-                style={{ '--x': f.x, '--delay': f.delay, '--tilt': f.tilt, '--ink': INKS[f.stamp % INKS.length] } as React.CSSProperties}
+                style={{ '--left': f.left, '--top': f.top, '--delay': f.delay, '--tilt': f.tilt, '--ink': INKS[f.stamp % INKS.length] } as React.CSSProperties}
                 lang={STAMPS[f.stamp].lang}
               >
                 <span className="se-top">{STAMPS[f.stamp].top}</span>
@@ -186,7 +203,7 @@ export function StoryEndSlide({ me, companions, active, onClose, onNext, t }: St
                 height={96}
                 decoding="async"
                 draggable={false}
-                style={{ '--x': f.x, '--delay': f.delay, '--size': f.size } as React.CSSProperties}
+                style={{ '--left': f.left, '--top': f.top, '--delay': f.delay, '--size': f.size } as React.CSSProperties}
               />
             ),
           )}
