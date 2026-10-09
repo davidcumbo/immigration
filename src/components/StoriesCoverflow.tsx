@@ -259,6 +259,24 @@ export function StoriesCoverflow() {
     if (i >= 0) setActiveIndex(i);
   };
 
+  // Swiping the centre card UP brings on the next story in the queue: the newest one not seen
+  // yet, skipping the one swiped away (the owner, 2026-10-09). Skipped cards are remembered for
+  // this visit only — skipping is not seeing.
+  const skippedRef = useRef<Set<string>>(new Set());
+  const nextUnseen = useCallback((slide: CoverflowSlide) => {
+    skippedRef.current.add(slide.id);
+    const seen = new Set([...seenStoryIds(), ...skippedRef.current]);
+    const rest = activeStories.filter((story) => story.id !== slide.id && slides.some((s) => s.id === story.id));
+    let nextId = pickHomeStory(rest.filter((story) => !seen.has(story.id)), new Set());
+    if (!nextId) {
+      // Everything seen or skipped: start the queue again, newest first.
+      skippedRef.current = new Set([slide.id]);
+      nextId = pickHomeStory(rest, new Set());
+    }
+    const i = slides.findIndex((s) => s.id === nextId);
+    if (i >= 0) setActiveIndex(i);
+  }, [activeStories, slides]);
+
   // Stable handlers: the gallery's cards are memoised, and a new function on every render
   // would re-render all of them on every midpoint the strip crosses.
   const openSlide = useCallback((slide: CoverflowSlide, _index: number, rect: DOMRect | null) => {
@@ -302,6 +320,7 @@ export function StoriesCoverflow() {
             activeIndex={activeIndex ?? homeIndex}
             onIndexChange={setActiveIndex}
             onSelect={openSlide}
+            onSwipeUp={nextUnseen}
             renderAvatar={renderAvatar}
           />
         )}
