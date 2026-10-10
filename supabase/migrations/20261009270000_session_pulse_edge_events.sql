@@ -45,35 +45,62 @@
 --     for its send runs (2 s after the send), so the next pulse reads it as read. When it is not
 --     (a slow network, a lost fresh request), the Worker keeps an entry that says "unread
 --     messages: yes" for two minutes at most (TTL.SESSION_PULSE_UNREAD_MESSAGES), which bounds it.
---   * DELETE (rare: a sender deletes a message, an admin a conversation): announced from here.
+--   * DELETE (rare: an admin removing messages; a member deleting a support message they sent or
+--     received — members cannot delete direct messages): announced from here.
 --
 -- SCHEDULED NOTIFICATIONS. A notification scheduled for later is hidden from its owner until it is
 -- due, so its flag flips at a moment no write happens. When a statement touches a future-scheduled
 -- unread notification, the event carries that account's upcoming due times (at most 16); the Worker
 -- keeps them and never caches the flags past the next one.
 --
--- BOUNDS. At most 100 accounts per event, chunked. A statement that changes more than 5 000
--- accounts (more than the largest community broadcast, 20260821140000) sends nothing; those badges
--- correct within the safety TTL. Above 1 000 changed accounts the exact flip probe is skipped and
--- every changed account is announced (an extra announcement only costs that account one cache
--- miss), so a broadcast costs at most 50 events and no per-account probes. Due times for at most 20
--- accounts per statement. A statement touching more than 20 000 rows (a backfill) is not examined
--- at all, so the trigger's memory stays bounded; an account gaining more than 1 000 counting rows in
--- one statement is announced without the exact flip probe.
+-- BOUNDS. At most 100 accounts per event, chunked. Due times for at most 20 accounts per statement.
+-- A statement touching more than 20 000 rows (a backfill) is not examined at all, so the trigger's
+-- memory stays bounded; an account gaining more than 1 000 counting rows in one statement is
+-- announced without the exact flip probe. Then, by who is writing:
+--   * PER TRANSACTION, everyone: at most 32 events (a transaction-local counter,
+--     himmih.pulse_events). Each event is a pg_net row written inside this function's EXCEPTION
+--     block, i.e. one subtransaction XID per announcing statement, and a backend caches only 64
+--     before every other connection's snapshots slow down (subxid overflow). A loop that flips flags
+--     row by row (create_journey_document_reminders inserts one notification per user) therefore
+--     announces its first 32 flips and nothing after; those badges correct within the safety TTL.
+--   * A MEMBER's statement (auth.uid() is set: PostgREST with the member's token, directly or
+--     through a SECURITY DEFINER function such as follow_user or community_send_communication) is
+--     always probed, and spends that member's budget: per fixed 60-second window, one unit per
+--     account announced and at least 10 per event, 200 units (so at most 200 accounts or 20 events
+--     a minute). A member statement that changes more than 200 accounts, or would go over the
+--     budget, announces nothing. The budget lives in community_rate_limits (action
+--     'session_pulse_announce'), the same table and fixed windows as enforce_write_rate_limit(), one
+--     row per member (a new window's first announcement deletes that member's older windows).
+--   * A system statement (no token: cron, service paths) changing more than 5 000 accounts sends
+--     nothing; above 1 000 every changed account is announced without the per-account probe (an
+--     extra announcement only costs that account one cache miss). The product has unbounded
+--     writers: notify_new_event() notifies every profile of a country in one statement — a member's
+--     statement, so it is announced only up to the member budget.
+--
+-- WHO CAN MAKE IT SEND. Apply 20261009273000 first: before it, any member who created a business
+-- page could write and toggle notifications for any account, and every such statement would have
+-- been a signed event naming those accounts. After it, a member's own statements reach these tables
+-- only to mark their own notifications read (once per notification the platform wrote them: is_read
+-- can only become true), to delete their own notifications, and to delete a support message they
+-- sent or received. Everything else that announces is written by SECURITY DEFINER functions — under
+-- the member's token when the member called them (follow_user, the bookings trigger
+-- notify_owner_pending_booking, community broadcasts), so the member budget applies there as well.
 --
 -- TRUST. The same Vault secrets and the same signature as feed_notify_edge()
 -- (20261007121000_feed_db_events.sql): X-Himmih-Signature: t=<unix s>,v1=<hex HMAC-SHA256(secret,
 -- t || '.' || body)>, verified by the Worker before anything else. INERT until both secrets exist.
 --
 -- COST. Per statement on these tables: the touched rows read from the transition tables, then, for
--- each account whose contributing rows changed (up to 1 000), one or two index probes
--- (idx_direct_messages_unread, admin_user_messages_unread_idx, notifications_unread_idx,
+-- each account whose contributing rows changed (up to 1 000; 200 for a member), one or two index
+-- probes (idx_direct_messages_unread, admin_user_messages_unread_idx, notifications_unread_idx,
 -- compliance_demands_user_status) to tell a flip from no change. Only a flip reads Vault and
--- queues one row in pg_net's unlogged queue; the transaction itself does no network I/O. Each
--- event then costs pg_net's background worker a response row (0.51 ms) and a share of its
--- dequeue (1.5 ms) and cleanup (3.1 ms) batches (pg_stat_statements, 2026-10-10). Never raises: a
--- failed notification must never fail the write it describes (the cache then corrects itself
--- within its safety TTL).
+-- queues one row in pg_net's unlogged queue; a member's flip also upserts one community_rate_limits
+-- row. The transaction itself does no network I/O. Each event then costs pg_net's background worker
+-- a response row (0.51 ms) and a share of its dequeue (1.5 ms) and cleanup (3.1 ms) batches
+-- (pg_stat_statements, 2026-10-10). Never raises: a failed notification must never fail the write
+-- it describes (the cache then corrects itself within its safety TTL). lock_timeout 100 ms inside the
+-- function: two concurrent transactions of one member wait on the budget row for at most that long,
+-- then the second one simply announces nothing.
 --
 -- ROLLBACK (the Worker's pulse route keeps working; badges then lag by up to the safety TTL, so
 -- switch SESSION_PULSE_EDGE off first):
@@ -86,19 +113,53 @@
 --   drop trigger if exists session_pulse_edge_upd on public.compliance_demands;
 --   drop trigger if exists session_pulse_edge_del on public.compliance_demands;
 --   drop function if exists public.session_pulse_notify_edge();
+--   delete from public.community_rate_limits where action = 'session_pulse_announce';
+
+-- The member budget writes into this table (see BOUNDS); without it every member statement would
+-- silently announce nothing, so its absence must stop the migration instead.
+do $check$
+begin
+  if to_regclass('public.community_rate_limits') is null
+     or not exists (select 1 from pg_index x
+                     where x.indrelid = 'public.community_rate_limits'::regclass and x.indisunique
+                       and (select array_agg(a.attname::text order by k.ord)
+                              from unnest(x.indkey::int2[]) with ordinality k(attnum, ord)
+                              join pg_attribute a on a.attrelid = x.indrelid and a.attnum = k.attnum)
+                           = array['actor_id', 'action', 'window_start']) then
+    raise exception 'public.community_rate_limits with a unique (actor_id, action, window_start) is required';
+  end if;
+end
+$check$;
 
 create or replace function public.session_pulse_notify_edge()
 returns trigger
 language plpgsql
 security definer
 set search_path to 'pg_catalog', 'public'
+set lock_timeout to '100ms'
 as $function$
 declare
   c_chunk constant int := 100;
-  -- More than the largest statement the product writes (a community broadcast, 5 000 recipients).
+  -- System statements only (members are bounded by their budget below). The product has writers
+  -- with no recipient bound at all (notify_new_event: every profile of a country); above this,
+  -- nothing is sent and those badges correct within the safety TTL.
   c_max_members constant int := 5000;
-  -- Above this many changed accounts: announce them all, without the per-account flip probe.
+  -- System statements only: above this many changed accounts, announce them all without the probe.
   c_probe_members constant int := 1000;
+  -- Per transaction: every announcing statement writes inside this function's EXCEPTION block, one
+  -- subtransaction XID each; a backend caches 64. At most this many events per transaction.
+  c_max_tx_events constant int := 32;
+  -- Per member and fixed window: one unit per account announced, at least c_member_event_units per
+  -- event; over c_member_budget units, nothing more is announced for that member in that window.
+  c_member_window constant int := 60;
+  c_member_budget constant int := 200;
+  c_member_event_units constant int := 10;
+  v_actor uuid;
+  v_tx_events int;
+  v_send int;
+  v_units int;
+  v_spent int;
+  v_window timestamptz;
   v_probe boolean;
   c_max_due_members constant int := 20;
   c_max_due_times constant int := 16;
@@ -134,10 +195,20 @@ declare
   v_ts bigint;
   v_sig text;
 begin
-  -- (0) Too many rows for one event to describe: send nothing (the safety TTL corrects those badges).
-  --     The LIMIT keeps the count itself bounded however large the statement was. Nested IFs, not
-  --     one AND: plpgsql plans an expression whole, and a transition table this operation does not
-  --     have (old_rows on INSERT) would fail to plan, silently ending every event of that trigger.
+  -- (0) This transaction's announcements so far (a transaction-local setting, written in (7)). At
+  --     the cap nothing more is even examined. Unreadable or negative counts as spent: fail closed.
+  v_tx_events := coalesce(nullif(current_setting('himmih.pulse_events', true), ''), '0')::int;
+  if v_tx_events < 0 or v_tx_events >= c_max_tx_events then
+    return null;
+  end if;
+  -- The member behind this statement: the token PostgREST verified (also inside SECURITY DEFINER
+  -- functions it calls). Null for cron and service paths.
+  v_actor := auth.uid();
+
+  -- Too many rows for one event to describe: send nothing (the safety TTL corrects those badges).
+  -- The LIMIT keeps the count itself bounded however large the statement was. Nested IFs, not one
+  -- AND: plpgsql plans an expression whole, and a transition table this operation does not have
+  -- (old_rows on INSERT) would fail to plan, silently ending every event of that trigger.
   if tg_op in ('UPDATE', 'DELETE') then
     if (select count(*) from (select 1 from old_rows limit c_max_rows + 1) r) > c_max_rows then
       return null;
@@ -212,7 +283,15 @@ begin
   if jsonb_array_length(v_changes) > c_max_members then
     return null;
   end if;
-  v_probe := jsonb_array_length(v_changes) <= c_probe_members;
+  if v_actor is not null then
+    -- A member's statement: never more accounts than one window's budget, and always probed.
+    if jsonb_array_length(v_changes) > c_member_budget then
+      return null;
+    end if;
+    v_probe := true;
+  else
+    v_probe := jsonb_array_length(v_changes) <= c_probe_members;
+  end if;
 
   -- (3) Keep only the accounts whose flag FLIPPED. before = some row counted before this statement
   --     (a lost one, or one still counting that this statement did not add); after = some row counts now.
@@ -297,7 +376,36 @@ begin
     return null;
   end if;
 
-  -- (6) One signed event per chunk of accounts.
+  -- (6) What this statement may send: whole chunks, within what is left of the transaction's cap.
+  v_send := least(ceil(cardinality(v_members)::numeric / c_chunk)::int, c_max_tx_events - v_tx_events);
+  v_members := v_members[1 : v_send * c_chunk];
+
+  -- (7) A member's statement spends the member's budget first. Over it: nothing is announced, and
+  --     the row just written still took this subtransaction an XID, so it counts once toward the
+  --     transaction's cap. One row per member: the first announcement of a new window (the upsert
+  --     inserted, so the total is exactly what this statement spent) deletes that member's earlier
+  --     windows of this action — a random 1 % cleanup would leave ~100 rows per active member.
+  if v_actor is not null then
+    v_units := greatest(cardinality(v_members), v_send * c_member_event_units);
+    v_window := to_timestamp(floor(extract(epoch from now()) / c_member_window) * c_member_window);
+    insert into public.community_rate_limits as l (actor_id, action, window_start, hits)
+    values (v_actor, 'session_pulse_announce', v_window, v_units)
+    on conflict (actor_id, action, window_start) do update set hits = l.hits + excluded.hits
+    returning l.hits into v_spent;
+    if v_spent = v_units then
+      delete from public.community_rate_limits
+       where actor_id = v_actor and action = 'session_pulse_announce' and window_start < v_window;
+    end if;
+    if v_spent > c_member_budget then
+      perform set_config('himmih.pulse_events', (v_tx_events + 1)::text, true);
+      return null;
+    end if;
+  end if;
+  -- Counted before sending, so the next statement of this transaction sees it. If anything below
+  -- raises, the EXCEPTION block undoes the count together with the queued rows.
+  perform set_config('himmih.pulse_events', (v_tx_events + v_send)::text, true);
+
+  -- (8) One signed event per chunk of accounts.
   v_offset := 0;
   while v_offset < cardinality(v_members) and v_offset < c_max_members loop
     v_chunk := v_members[v_offset + 1 : v_offset + c_chunk];
@@ -336,7 +444,7 @@ $function$;
 revoke all on function public.session_pulse_notify_edge() from public, anon, authenticated;
 
 comment on function public.session_pulse_notify_edge() is
-  'AFTER statement trigger on notifications / compliance_demands (every write) and direct_messages / admin_user_messages (DELETE only; a message insert is announced by the Worker send route): posts the ids of the accounts whose session_pulse() flags flipped (and the due times of their scheduled notifications) to the Worker through pg_net, signed, so their cached pulse is dropped. Ids and times only. Inert until the vault secrets feed_webhook_url / feed_webhook_secret exist. Never raises.';
+  'AFTER statement trigger on notifications / compliance_demands (every write) and direct_messages / admin_user_messages (DELETE only; a message insert is announced by the Worker send route): posts the ids of the accounts whose session_pulse() flags flipped (and the due times of their scheduled notifications) to the Worker through pg_net, signed, so their cached pulse is dropped. Ids and times only. At most 32 events per transaction (setting himmih.pulse_events); a statement under a member''s token spends that member''s budget (community_rate_limits, action session_pulse_announce: 200 units a minute, one per account, at least 10 per event). Inert until the vault secrets feed_webhook_url / feed_webhook_secret exist. Never raises.';
 
 -- Transition tables require one trigger per event and no column list (PostgreSQL rule).
 -- Messages: DELETE only (see CHAT above). The INSERT/UPDATE drops are no-ops on production, where
