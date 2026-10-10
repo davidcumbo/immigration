@@ -44,7 +44,7 @@ const net = vi.hoisted(() => ({
   /** How long get_paginated_turismo_posts takes. */
   rowsDelayMs: 0,
   /** What /api/home/page serves (null: HOME_PAYLOAD), block-filtered as the Worker does. */
-  payload: null as null | Record<string, unknown>,
+  payload: null as null | HomePagePayload,
 }));
 
 function chain(): unknown {
@@ -141,7 +141,7 @@ function json(body: unknown, status = 200): Response {
  * authors it carried is blocked — as of the moment it was asked.
  */
 function servedPayload(): HomePagePayload {
-  const base = (net.payload ?? HOME_PAYLOAD) as HomePagePayload;
+  const base = net.payload ?? HOME_PAYLOAD;
   const stories = base.stories.filter((story) => !net.blocked.includes(story.user_id));
   return {
     ...base,

@@ -99,7 +99,7 @@ export function StoriesCoverflow() {
     status: storiesStatus,
     isFetchedAfterMount: storiesFetchedNow,
     isStale: storiesStale,
-  } = useQuery({
+  } = useQuery<TurismoStoryRow[]>({
     queryKey: ['turismo-stories-strip'],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_paginated_turismo_posts', {
