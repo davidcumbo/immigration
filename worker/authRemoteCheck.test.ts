@@ -78,7 +78,7 @@ beforeEach(async () => {
   worker = (await import('./index')).default as any;
   KID = `kid-${crypto.randomUUID()}`;
   keyPair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
-  jwk = await crypto.subtle.exportKey('jwk', keyPair.publicKey);
+  jwk = (await crypto.subtle.exportKey('jwk', keyPair.publicKey)) as JsonWebKey;
   delete (jwk as any).key_ops;
   delete (jwk as any).ext;
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -166,5 +166,199 @@ describe('AUTH_REMOTE_CHECK', () => {
       expect((await readRoute(token, e)).status).toBe(401);
       expect(calls.user, `${failure}: both requests must have asked Auth`).toBe(2);
     }
+  });
+});
+
+/**
+ * One confirmation per token at a time (worker/index.ts, authInFlight). A page opening fires several
+ * Worker requests together with the same token; when it had not been confirmed that minute, each one
+ * used to send its own GET /auth/v1/user (five statements on the database). Auth here answers after
+ * a delay, as it does in production, so the requests really overlap.
+ */
+type AuthAnswer = 'ok' | 'revoked' | 'timeout' | 'down';
+
+function stubSlowAuth(answerFor: (token: string) => AuthAnswer, delayMs = 30) {
+  const calls = { user: 0, tokens: [] as string[] };
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.includes('/.well-known/jwks.json')) {
+      return new Response(JSON.stringify({ keys: [{ ...jwk, kid: KID, alg: 'ES256', use: 'sig' }] }), { status: 200 });
+    }
+    if (url.includes('/auth/v1/user')) {
+      calls.user++;
+      const token = String((init?.headers as Record<string, string>)?.Authorization ?? '').replace(/^Bearer /, '');
+      calls.tokens.push(token);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      const answer = answerFor(token);
+      if (answer === 'ok') return new Response(JSON.stringify({ id: JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub }), { status: 200 });
+      if (answer === 'revoked') return new Response('{}', { status: 401 });
+      if (answer === 'down') return new Response('bad gateway', { status: 502 });
+      throw new DOMException('timeout', 'TimeoutError');
+    }
+    return new Response('null', { status: 200 });
+  }));
+  return calls;
+}
+
+const together = (count: number, send: () => Promise<Response>) => Promise.all(Array.from({ length: count }, send));
+const statuses = (responses: Response[]) => responses.map((response) => response.status);
+
+describe('concurrent confirmations of the SAME token share one Auth call', () => {
+  for (const mode of ['shared', 'always'] as const) {
+    it(`"${mode}": two simultaneous requests with one fresh token make exactly ONE /auth/v1/user call`, async () => {
+      const calls = stubSlowAuth(() => 'ok');
+      const token = await makeToken();
+      const e = env(mode);
+      const responses = await together(2, () => readRoute(token, e));
+      expect(statuses(responses).every((status) => status !== 401)).toBe(true);
+      expect(calls.user).toBe(1);
+    });
+
+    it(`"${mode}": ten simultaneous requests with one fresh token make exactly ONE /auth/v1/user call`, async () => {
+      const calls = stubSlowAuth(() => 'ok');
+      const token = await makeToken();
+      const e = env(mode);
+      const responses = await together(10, () => readRoute(token, e));
+      expect(statuses(responses).every((status) => status !== 401)).toBe(true);
+      expect(calls.user).toBe(1);
+      // And the verdict it left serves the next request of the minute without asking again.
+      await readRoute(token, e);
+      expect(calls.user).toBe(1);
+    });
+  }
+
+  it('"shared": the ten share one KV read and one KV write of the verdict as well', async () => {
+    stubSlowAuth(() => 'ok');
+    const kv = fakeKv();
+    const token = await makeToken();
+    await together(10, () => readRoute(token, env('shared', kv)));
+    const verdictKeys = (calls: unknown[][]) => calls.map(([key]) => String(key)).filter((key) => key.startsWith('auth:v1:'));
+    expect(verdictKeys(kv.get.mock.calls)).toHaveLength(1);
+    expect(verdictKeys(kv.put.mock.calls)).toHaveLength(1);
+    expect([...kv.store.keys()].every((key) => !key.includes(token.slice(0, 40)))).toBe(true);
+  });
+
+  it('different tokens are NOT merged: each is confirmed on its own and keeps its own verdict', async () => {
+    const first = await makeToken();
+    const second = await makeToken({ sub: '22222222-2222-4222-8222-222222222222' });
+    const third = await makeToken({ iat: Math.floor(Date.now() / 1000) - 5 }); // same account, another token
+    const calls = stubSlowAuth((token) => (token === second ? 'revoked' : 'ok'));
+    const e = env('shared');
+    const [a1, b1, c1, a2, b2, c2] = await Promise.all([
+      readRoute(first, e), readRoute(second, e), readRoute(third, e),
+      readRoute(first, e), readRoute(second, e), readRoute(third, e),
+    ]);
+    expect(calls.user).toBe(3);
+    expect(new Set(calls.tokens)).toEqual(new Set([first, second, third]));
+    expect([a1.status, a2.status, c1.status, c2.status].every((status) => status !== 401)).toBe(true);
+    expect([b1.status, b2.status]).toEqual([401, 401]);
+  });
+
+  it('a rejected token stays rejected: ten together are ONE Auth call and ten 401s, and it is not asked again that minute', async () => {
+    const calls = stubSlowAuth(() => 'revoked');
+    const kv = fakeKv();
+    const token = await makeToken();
+    const e = env('shared', kv);
+    expect(statuses(await together(10, () => readRoute(token, e)))).toEqual(Array(10).fill(401));
+    expect(calls.user).toBe(1);
+    expect(statuses(await together(3, () => readRoute(token, e)))).toEqual([401, 401, 401]);
+    expect(calls.user).toBe(1);
+    expect(kv.store.size).toBe(0); // a refusal is never shared as a yes
+  });
+
+  for (const failure of ['timeout', 'down'] as const) {
+    it(`an Auth ${failure} answers every waiter 401 and is NOT remembered: the next request asks again`, async () => {
+      let answer: AuthAnswer = failure;
+      const calls = stubSlowAuth(() => answer);
+      const token = await makeToken();
+      const e = env('shared');
+      expect(statuses(await together(5, () => readRoute(token, e)))).toEqual(Array(5).fill(401));
+      expect(calls.user).toBe(1);
+      answer = 'ok';
+      expect((await readRoute(token, e)).status).not.toBe(401);
+      expect(calls.user).toBe(2);
+    });
+  }
+
+  /**
+   * In workerd, when the request that started a confirmation is torn down with its Auth call
+   * outstanding, that call is cancelled and its promise never settles (scratchpad
+   * wave1r3/configs/workerd-xreq). Here: the first Auth call never answers.
+   */
+  function stubAuthFirstCallLost() {
+    const calls = { user: 0 };
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/.well-known/jwks.json')) {
+        return new Response(JSON.stringify({ keys: [{ ...jwk, kid: KID, alg: 'ES256', use: 'sig' }] }), { status: 200 });
+      }
+      if (url.includes('/auth/v1/user')) {
+        calls.user++;
+        if (calls.user === 1) return new Promise<Response>(() => {}); // lost with its request
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        const token = String((init?.headers as Record<string, string>)?.Authorization ?? '').replace(/^Bearer /, '');
+        return Response.json({ id: JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub });
+      }
+      return new Response('null', { status: 200 });
+    }));
+    return calls;
+  }
+
+  it('a confirmation that never answers delays a waiter by at most 3 s, then it confirms on its own; the token is never blocked', async () => {
+    const calls = stubAuthFirstCallLost();
+    const token = await makeToken();
+    const e = env('shared');
+    void readRoute(token, e); // the starter, whose Auth call is lost
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const startedAt = Date.now();
+    const waiter = await readRoute(token, e);
+    const waited = Date.now() - startedAt;
+    expect(waiter.status).not.toBe(401);
+    expect(waited).toBeGreaterThanOrEqual(2_800);
+    expect(waited).toBeLessThan(4_500);
+    expect(calls.user).toBe(2);
+    // Its own confirmation was remembered: the next request is immediate and asks nobody.
+    const next = Date.now();
+    expect((await readRoute(token, e)).status).not.toBe(401);
+    expect(Date.now() - next).toBeLessThan(1_000);
+    expect(calls.user).toBe(2);
+  }, 20_000);
+
+  it('a confirmation older than 3 s is never joined: late requests replace it at once, and share the replacement', async () => {
+    const calls = stubAuthFirstCallLost();
+    const token = await makeToken();
+    const e = env('shared');
+    void readRoute(token, e); // lost
+    await new Promise((resolve) => setTimeout(resolve, 3_100));
+    const startedAt = Date.now();
+    const late = await together(2, () => readRoute(token, e));
+    expect(Date.now() - startedAt).toBeLessThan(1_000);
+    expect(statuses(late).every((status) => status !== 401)).toBe(true);
+    expect(calls.user).toBe(2); // the lost one, then ONE replacement for both late requests
+  }, 20_000);
+
+  it('getUserIdFresh (money, storage) is unchanged: it confirms on its own, never joining a check in flight', async () => {
+    const calls = stubSlowAuth(() => 'ok');
+    const token = await makeToken();
+    const e = env('shared');
+    // Two uploads together: each confirms with Auth itself, as before this change.
+    await together(2, () => uploadRoute(token, e));
+    expect(calls.user).toBe(2);
+
+    // A read route's confirmation in flight is not borrowed by an upload with the same token.
+    vi.resetModules();
+    worker = (await import('./index')).default as any;
+    const fresh = stubSlowAuth(() => 'ok');
+    const other = await makeToken({ iat: Math.floor(Date.now() / 1000) - 7 });
+    await Promise.all([readRoute(other, e), uploadRoute(other, e)]);
+    expect(fresh.user).toBe(2);
+
+    // And in "local" mode it still asks Auth while a read route does not.
+    vi.resetModules();
+    worker = (await import('./index')).default as any;
+    const local = stubSlowAuth(() => 'ok');
+    const third = await makeToken({ iat: Math.floor(Date.now() / 1000) - 9 });
+    await Promise.all([readRoute(third, env('local')), uploadRoute(third, env('local'))]);
+    expect(local.user).toBe(1);
   });
 });

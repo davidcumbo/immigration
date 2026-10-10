@@ -20,9 +20,20 @@
  *                                        account may publish for) and can_moderate (its role) are not.
  *
  * The per-viewer parts are answered by THE SAME FUNCTIONS the browser called, with the caller's own
- * token, never stored anywhere: the database runs exactly the statement it ran before, so no part
- * costs it more than it did (measured; see below). Their viewer-independent fields (rec's surfaces,
- * the Shorts settings) ride inside that call for free — caching them apart would need a second call.
+ * token, never stored anywhere: for each part the database runs the statement it ran before. Their
+ * viewer-independent fields (rec's surfaces, the Shorts settings) ride inside that call for free —
+ * caching them apart would need a second call.
+ *
+ * WHAT IT COSTS, AND WHY IT SHIPS OFF (2026-10-10). The route confirms the caller's token with
+ * Supabase Auth (getUserId) and the direct read never did: one confirmation is GET /auth/v1/user,
+ * five statements on the database. It rides free only when another Worker request confirmed the same
+ * token in the last minute, or goes out with it in the same isolate (getUserId shares one confirmation
+ * among simultaneous requests). On 2026-10-09's real traffic that left CONFIG_BUNDLE "on" at +1.2 to
+ * +66 statements per member-hour above "off", never fewer; the shared support contact saved at most
+ * one read that day. So wrangler.worker.jsonc ships it "off", and switched off it answers 404 BEFORE
+ * confirming the token: the client's probe costs no Auth call and no statement.
+ * worker/configBundleAuth.test.ts pins those cases on the real Worker; docs/lembretes-de-carga.md
+ * §10 has the arithmetic and what would make it worth turning on.
  *
  * `shorts_get_config` was deliberately never cached (memory: project_redis_cache_layer): it mixes the
  * settings with per-user authorization state, and the shareable half is a cheap singleton read. Both
@@ -44,7 +55,8 @@
  * FAILURE IS NEVER VISIBLE. 404 CONFIG_BUNDLE_OFF while the switch excludes the caller or the rate
  * limiter is not bound; 400 for a parts list that is not exactly a set of known parts; 429 past the
  * flood cap; 503 for a limiter that throws or any answer that is not positively valid. On every one of
- * them the client keeps its direct RPC for that part.
+ * them the client keeps its direct RPC for that part. One part that fails fails the whole answer, so
+ * the client then reads every part it asked for directly.
  */
 import { cacheGetOrSet } from './cache/cache';
 import { cacheKeys } from './cache/keys';
@@ -93,6 +105,16 @@ export interface ConfigBundleDeps {
   getBearerToken: (request: Request) => string | null;
   getUserId: (token: string) => Promise<string | null>;
   json: (body: unknown, status?: number, extra?: Record<string, string>) => Response;
+}
+
+/**
+ * On for at least one account: the exact string "on", a share above 0 and the flood cap bound.
+ * Decided before the caller's token is confirmed, so a switched-off route costs no Auth call.
+ */
+export function configBundleOpen(env: ConfigBundleEnv): boolean {
+  return (env.CONFIG_BUNDLE ?? 'off').trim().toLowerCase() === 'on'
+    && parseRolloutPercent(env.CONFIG_BUNDLE_PERCENT, 100) > 0
+    && Boolean(env.CONFIG_RATE_LIMIT);
 }
 
 /** True only for the exact string "on", and only for accounts inside the rollout share. */
@@ -244,10 +266,13 @@ export async function loadViewerPart(env: ConfigBundleEnv, token: string, part: 
 }
 
 /**
- * The shared entry, loaded WITH THE CALLER'S TOKEN, never the service role: the cache answers what the
- * data is, never whether the caller may have it, so a tightened grant degrades the cache instead of
- * leaking through it (memory: project_redis_cache_layer). Global key, because support_contact_id() has
- * no auth.uid() and no role check — re-check that if its definition ever changes.
+ * The shared entry, loaded WITH THE CALLER'S TOKEN, never the service role, so a member whose grant
+ * was tightened cannot FILL the cache (memory: project_redis_cache_layer). An entry already cached is
+ * still served to every signed-in caller until it expires (≤ 300 s), whatever their grant — harmless
+ * only because the value is the same for everyone: support_contact_id() has no auth.uid() and no role
+ * check, hence the one global key. Re-check that if its definition ever changes. A null (no admin
+ * yet) is a valid answer and is cached like any other for up to 300 s; before this route the browser
+ * asked again on every call while it was null.
  */
 async function fetchSharedConfig(env: ConfigBundleEnv, token: string): Promise<SharedConfig> {
   const id = await callAsViewer(env, token, 'support', 'support_contact_id');
@@ -299,15 +324,21 @@ export async function handleConfigBundle(
   env: ConfigBundleEnv,
   deps: ConfigBundleDeps,
 ): Promise<Response> {
+  // Switched off for everyone, or without its flood cap (a route that would serve unlimited stays
+  // off): 404 BEFORE the token is confirmed. The client asks a switched-off route about once every
+  // ten minutes, and that probe must cost no Auth call and no database statement. It says only
+  // that the route is off — the same answer for every caller.
+  const off = () => deps.json({ error: 'Not found.', code: 'CONFIG_BUNDLE_OFF' }, 404);
+  // (The binding is tested again here only so TypeScript knows it is present below.)
+  if (!configBundleOpen(env) || !env.CONFIG_RATE_LIMIT) return off();
+
   const token = deps.getBearerToken(request);
   if (!token) return deps.json({ error: 'Invalid or expired session.', code: 'UNAUTHORIZED' }, 401);
   const userId = await deps.getUserId(token);
   if (!userId) return deps.json({ error: 'Invalid or expired session.', code: 'UNAUTHORIZED' }, 401);
 
-  // A route without its flood cap is not configured: it stays off rather than serving unlimited.
-  if (!configBundleServes(env, userId) || !env.CONFIG_RATE_LIMIT) {
-    return deps.json({ error: 'Not found.', code: 'CONFIG_BUNDLE_OFF' }, 404);
-  }
+  // The share of accounts, decided on the VERIFIED account.
+  if (!configBundleServes(env, userId)) return off();
 
   // Fails CLOSED: a limiter that cannot answer refuses, and the client reads its parts directly.
   let allowed: boolean;

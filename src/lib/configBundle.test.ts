@@ -140,6 +140,10 @@ describe('loadConfigPart', () => {
 
   const failures: Array<[string, () => Response | Error]> = [
     ['503', () => Response.json({ code: 'CONFIG_UNAVAILABLE' }, { status: 503 })],
+    // The status decides, not only the shape: an error answer carrying a valid-looking body is a failure.
+    ['a 500 whose body is a valid answer', () => Response.json({ v: 1, rec: PARTS.rec }, { status: 500 })],
+    ['a 503 whose body is a valid answer', () => Response.json({ v: 1, rec: PARTS.rec }, { status: 503 })],
+    ['a 206 whose body is a valid answer', () => Response.json({ v: 1, rec: PARTS.rec }, { status: 206 })],
     ['429', () => Response.json({ code: 'RATE_LIMITED' }, { status: 429 })],
     ['400', () => Response.json({ code: 'INVALID_PARTS' }, { status: 400 })],
     ['401', () => Response.json({ code: 'UNAUTHORIZED' }, { status: 401 })],

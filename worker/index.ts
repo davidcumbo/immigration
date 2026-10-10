@@ -925,23 +925,100 @@ async function sha256Hex(value: string): Promise<string> {
 }
 
 /** The shared verdict for a token ("shared" mode): KV, keyed by the token's digest, one minute. */
-async function sharedAuthVerdict(token: string, env: Env): Promise<string | null | undefined> {
+async function sharedAuthVerdict(digest: string, env: Env): Promise<string | null | undefined> {
   if (!env.CACHE_KV) return undefined;
   try {
-    const value = await env.CACHE_KV.get<{ u?: unknown }>(`${AUTH_KV_PREFIX}${await sha256Hex(token)}`, { type: "json", cacheTtl: 60 });
+    const value = await env.CACHE_KV.get<{ u?: unknown }>(`${AUTH_KV_PREFIX}${digest}`, { type: "json", cacheTtl: 60 });
     return value && typeof value.u === "string" ? value.u : undefined;
   } catch {
     return undefined;
   }
 }
 
-async function shareAuthVerdict(token: string, userId: string, env: Env): Promise<void> {
+async function shareAuthVerdict(digest: string, userId: string, env: Env): Promise<void> {
   if (!env.CACHE_KV) return;
   try {
-    await env.CACHE_KV.put(`${AUTH_KV_PREFIX}${await sha256Hex(token)}`, JSON.stringify({ u: userId }), { expirationTtl: 60 });
+    await env.CACHE_KV.put(`${AUTH_KV_PREFIX}${digest}`, JSON.stringify({ u: userId }), { expirationTtl: 60 });
   } catch {
     // A verdict that fails to share is confirmed again by the next isolate. Never an error.
   }
+}
+
+// ONE CONFIRMATION PER TOKEN AT A TIME (2026-10-10). Opening a page fires several Worker requests
+// at once with the same token — the Home aggregator, the sidebar, the configuration route — and
+// when that token had not been confirmed in the last minute, EACH of them used to send its own
+// GET /auth/v1/user: five statements on the database per call (sessions, mfa_amr_claims,
+// mfa_factors, identities, users), all for the same answer. Now the first one confirms and the
+// others, in the same isolate, wait for its answer.
+//   * Keyed by the token's SHA-256, never the token itself, and only ever joined by a request
+//     carrying that exact token: a verdict is never handed to a different token.
+//   * The entry is removed the moment the confirmation settles, BEFORE anyone waiting on it is
+//     resumed, whatever it answered. So nothing is remembered beyond authCache's existing rules:
+//     a definitive verdict for a minute (a refusal included); a timeout or a 5xx not at all — the
+//     next request after it asks again.
+//   * Bounded: past AUTH_IN_FLIGHT_MAX_ENTRIES distinct tokens being confirmed at the same moment,
+//     a request confirms on its own, exactly as before — never refused for want of a slot.
+//   * Bounded in time: a request joins a confirmation for at most AUTH_IN_FLIGHT_WAIT_MS after it
+//     started, then confirms on its own. Measured in workerd 1.20260820 (scratchpad
+//     wave1r3/configs/workerd-xreq): when the request that STARTED a confirmation is torn down with
+//     its Auth call outstanding, the runtime cancels that call and its promise never settles — the
+//     waiter, and every later request with that token, hung. (A client disconnect alone did not do
+//     it, directly or through a service binding: the call completed and the waiter was answered.)
+//     So a lost confirmation can delay a request by at most this much; it can never block a token.
+//   * Per isolate. Across isolates, "shared" mode's KV verdict covers a request that arrives after
+//     another isolate's confirmation finished; two isolates confirming at the same instant still
+//     make two calls.
+//   * getUserIdFresh (money, storage, AI) does NOT use it: it keeps confirming on its own.
+const AUTH_IN_FLIGHT_MAX_ENTRIES = 1_000;
+const AUTH_IN_FLIGHT_WAIT_MS = 3_000;    // Auth answers in tens of ms; FETCH_TIMEOUT.AUTH_MS is the caller's own bound
+const authInFlight = new Map<string, { promise: Promise<string | null>; startedAt: number }>();
+
+/** The promise's value if it settles within `ms`, else `{ settled: false }`. A rejection passes through. */
+function settleWithin<T>(promise: Promise<T>, ms: number): Promise<{ settled: true; value: T } | { settled: false }> {
+  let cancelTimer = () => {};
+  const expiry = new Promise<{ settled: false }>((resolve) => {
+    const timer = setTimeout(() => resolve({ settled: false }), ms);
+    cancelTimer = () => clearTimeout(timer);
+  });
+  return Promise.race([promise.then((value) => ({ settled: true as const, value })), expiry])
+    .finally(() => cancelTimer());
+}
+
+/** Drops confirmations too old to be joined, oldest first (the map keeps insertion order). */
+function sweepStaleConfirmations(now: number): void {
+  for (const [digest, entry] of authInFlight) {
+    if (now - entry.startedAt < AUTH_IN_FLIGHT_WAIT_MS) break;
+    authInFlight.delete(digest);
+  }
+}
+
+/** The confirmation itself — the steps getUserId always ran after a cache miss, unchanged. */
+async function confirmUserId(
+  token: string,
+  digest: string,
+  local: Awaited<ReturnType<typeof verifyAccessTokenLocally>>,
+  mode: AuthRemoteCheckMode,
+  env: Env,
+): Promise<string | null> {
+  if (local.state === "valid" && mode === "shared") {
+    // Another isolate's confirmation this minute is reused.
+    const shared = await sharedAuthVerdict(digest, env);
+    if (shared === local.sub) {
+      rememberAuthVerdict(token, shared);
+      return shared;
+    }
+  }
+
+  const remote = await fetchUserIdRemotely(token, env);
+
+  // Only a locally-verified token is worth remembering, and only a verdict Auth actually gave.
+  // Caching an "unknown" token's answer would let a caller pin a result for a token we could not
+  // authenticate ourselves; caching a timeout would lock a valid account out for a minute.
+  if (local.state === "valid" && remote.definitive) {
+    rememberAuthVerdict(token, remote.userId);
+    if (mode === "shared" && remote.userId === local.sub) await shareAuthVerdict(digest, remote.userId, env);
+  }
+  return remote.userId;
 }
 
 async function getUserId(token: string | null, env: Env): Promise<string | null> {
@@ -954,30 +1031,45 @@ async function getUserId(token: string | null, env: Env): Promise<string | null>
   const cached = authCache.get(token);
   if (cached && cached.expiresAt > Date.now()) return cached.userId;
 
+  // The signature and expiry verified here; `sub` is the account. In "local" mode that is the
+  // whole decision.
   const mode = authRemoteCheckMode(env);
-  if (local.state === "valid") {
-    // The signature and expiry verified here; `sub` is the account. In "local" mode that is the
-    // whole decision; in "shared" mode another isolate's confirmation this minute is reused.
-    if (mode === "local") return local.sub;
-    if (mode === "shared") {
-      const shared = await sharedAuthVerdict(token, env);
-      if (shared === local.sub) {
-        rememberAuthVerdict(token, shared);
-        return shared;
-      }
+  if (local.state === "valid" && mode === "local") return local.sub;
+
+  const digest = await sha256Hex(token);
+  // A confirmation that settled while the digest was computed has already left its verdict.
+  const settled = authCache.get(token);
+  if (settled && settled.expiresAt > Date.now()) return settled.userId;
+
+  const running = authInFlight.get(digest);
+  if (running) {
+    const waitMs = running.startedAt + AUTH_IN_FLIGHT_WAIT_MS - Date.now();
+    if (waitMs > 0) {
+      const joined = await settleWithin(running.promise, waitMs);
+      if (joined.settled) return joined.value;
+      // Not answered in time: that confirmation is lost or stuck. Nobody waits on it again, and
+      // this request confirms on its own, as every request did before this map existed.
+      if (authInFlight.get(digest) === running) authInFlight.delete(digest);
+      return confirmUserId(token, digest, local, mode, env);
     }
+    // Too old to join: it should have answered long ago. Replaced below.
+    authInFlight.delete(digest);
   }
 
-  const remote = await fetchUserIdRemotely(token, env);
-
-  // Only a locally-verified token is worth remembering, and only a verdict Auth actually gave.
-  // Caching an "unknown" token's answer would let a caller pin a result for a token we could not
-  // authenticate ourselves; caching a timeout would lock a valid account out for a minute.
-  if (local.state === "valid" && remote.definitive) {
-    rememberAuthVerdict(token, remote.userId);
-    if (mode === "shared" && remote.userId === local.sub) await shareAuthVerdict(token, remote.userId, env);
-  }
-  return remote.userId;
+  // From the lookup above to the set below nothing awaits, so two requests cannot both start one.
+  const forget = () => {
+    if (authInFlight.get(digest) === entry) authInFlight.delete(digest);
+  };
+  const entry: { promise: Promise<string | null>; startedAt: number } = {
+    startedAt: Date.now(),
+    promise: confirmUserId(token, digest, local, mode, env).then(
+      (userId) => { forget(); return userId; },
+      (error: unknown) => { forget(); throw error; },
+    ),
+  };
+  if (authInFlight.size >= AUTH_IN_FLIGHT_MAX_ENTRIES) sweepStaleConfirmations(entry.startedAt);
+  if (authInFlight.size < AUTH_IN_FLIGHT_MAX_ENTRIES) authInFlight.set(digest, entry);
+  return entry.promise;
 }
 
 /**

@@ -344,6 +344,9 @@
     // spend money or storage. Promote one step at a time; "shared" keeps today's semantics.
     // 2026-10-08: "shared" (same semantics as "always", one confirmation per token per minute
     // platform-wide instead of per isolate) — owner's "liga tudo já".
+    // 2026-10-10: in "always" and "shared", requests that arrive TOGETHER with the same token in one
+    // isolate share one confirmation (worker/index.ts, authInFlight). On 2026-10-09, 90 of the
+    // Worker's 230 Auth calls came < 100 ms after another for the same member, all in one colo.
     "AUTH_REMOTE_CHECK": "shared",
     // The edge database transport (worker/db/transport.ts, docs/runbooks/edge-db.md):
     // "off" (default: every service-role call goes to PostgREST as today) | "shadow" (the
@@ -446,15 +449,32 @@
     // GET /api/config/bundle?parts=… (worker/configBundle.ts): rec_get_config, paths_get_config,
     // shorts_get_config and support_contact_id through the Worker instead of browser → PostgREST,
     // only the parts asked for, the parts asked for together in one request. The per-viewer parts are
-    // the same functions called with the caller's own token, never cached, so the database runs the
-    // statements it ran before; the support contact — the one answer that is the same for everyone —
-    // comes from colo → KV (≤ 300 s old). No migration and no service-role key: the route needs only
-    // the CONFIG_RATE_LIMIT binding above (without it, 404 CONFIG_BUNDLE_OFF).
+    // the same functions called with the caller's own token, never cached; the support contact — the
+    // one answer that is the same for everyone — comes from colo → KV (≤ 300 s old). No migration
+    // and no service-role key: the route needs only the CONFIG_RATE_LIMIT binding above.
     //
-    // Every failure (404 off, 400, 429, 503, a network error, a body that is not exactly valid)
-    // sends the client back to its direct RPC for that part; a 404 is not asked again for ten
-    // minutes. Rollback: "off" and one Worker deploy.
-    "CONFIG_BUNDLE": "on",
+    // OFF, ON MEASUREMENT (2026-10-10): it costs the database MORE than the direct reads it replaces,
+    // so it does not ship on. The per-viewer parts run exactly the statements they ran before, but
+    // the route confirms the caller's token with Supabase Auth (getUserId) and the direct read never
+    // did: one confirmation is GET /auth/v1/user = five statements (sessions, mfa_amr_claims,
+    // mfa_factors, identities, users; 0.39 ms). A config read rides free only when another Worker
+    // request confirmed the same token in the last minute, or goes out with it in the same isolate.
+    // Production traffic of 2026-10-09 (138 config reads, 301 open minutes): 71 rode on an earlier
+    // confirmation, 58 went out together with other Worker requests (free in one isolate, +1 call
+    // each across isolates), 7 came shortly before one (about neutral, up to +1) and 2 had none
+    // within a minute either side (+1 each). The only saving, the shared support contact, was at
+    // most 1 read that day. Net, CONFIG_BUNDLE "on" vs "off": +1.2 to +66 statements per
+    // member-hour, never fewer (docs/lembretes-de-carga.md §10 has the arithmetic;
+    // worker/configBundleAuth.test.ts pins the cases on the real Worker).
+    //
+    // While "off" the route answers 404 CONFIG_BUNDLE_OFF BEFORE confirming the token — no Auth
+    // call, no database statement — and the client, after that 404, uses its direct RPCs and asks
+    // again at most every ten minutes per tab (a Pages Function, the per-IP limiter and a Worker
+    // invocation each time; nothing reaches Supabase). Turn it on only with a design that makes the
+    // read cheaper than the direct one, measured again (lembretes §10: B, or caching the per-viewer
+    // half safely). Every failure while on (400, 429, 503, a network error, a body that is not
+    // exactly valid) sends the client back to its direct RPC for that part.
+    "CONFIG_BUNDLE": "off",
     "CONFIG_BUNDLE_PERCENT": "100"
   },
 

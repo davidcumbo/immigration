@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   CONFIG_BUNDLE_ROUTE, CONFIG_PARTS, PATHS_KEYS, REC_OPTIONAL_KEYS, REC_REQUIRED_KEYS, SHARED_KEYS,
-  SHORTS_KEYS, SHORTS_LIMIT_KEYS, configBundleServes, handleConfigBundle, isSharedConfig, parseConfigParts,
+  SHORTS_KEYS, SHORTS_LIMIT_KEYS, configBundleOpen, configBundleServes, handleConfigBundle, isSharedConfig,
+  parseConfigParts,
 } from './configBundle';
 import { cacheKeys } from './cache/keys';
 
@@ -132,22 +133,49 @@ describe('the switch and the flood cap', () => {
     expect(configBundleServes(makeEnv(fakeKv(), { CONFIG_BUNDLE_PERCENT: '0' }), USER)).toBe(false);
   });
 
-  it('404 CONFIG_BUNDLE_OFF while off, with no database call, so the client falls back', async () => {
-    const { calls, fetchMock } = fakeSupabase();
-    vi.stubGlobal('fetch', fetchMock);
-    const res = await handleConfigBundle(get(), makeEnv(fakeKv(), { CONFIG_BUNDLE: 'off' }), deps());
-    expect(res.status).toBe(404);
-    expect(await res.json()).toMatchObject({ code: 'CONFIG_BUNDLE_OFF' });
-    expect(calls).toEqual([]);
+  it('is open for nobody unless "on", a share above 0 and the flood cap are all there', () => {
+    expect(configBundleOpen(makeEnv())).toBe(true);
+    expect(configBundleOpen(makeEnv(fakeKv(), { CONFIG_BUNDLE: 'off' }))).toBe(false);
+    expect(configBundleOpen(makeEnv(fakeKv(), { CONFIG_BUNDLE: undefined }))).toBe(false);
+    expect(configBundleOpen(makeEnv(fakeKv(), { CONFIG_BUNDLE_PERCENT: '0' }))).toBe(false);
+    expect(configBundleOpen(makeEnv(fakeKv(), { CONFIG_BUNDLE_PERCENT: 'x' }))).toBe(false);
+    expect(configBundleOpen(makeEnv(fakeKv(), { CONFIG_RATE_LIMIT: undefined }))).toBe(false);
   });
 
-  it('404 CONFIG_BUNDLE_OFF without the rate-limit binding: the route never serves unlimited', async () => {
-    const { calls, fetchMock } = fakeSupabase();
+  // The client asks a switched-off route about once every ten minutes per tab: that probe must cost
+  // no Auth confirmation (five statements on the database) and no database call.
+  for (const [label, overrides] of [
+    ['while off', { CONFIG_BUNDLE: 'off' }],
+    ['with a share of 0 %', { CONFIG_BUNDLE_PERCENT: '0' }],
+    ['without the rate-limit binding (the route never serves unlimited)', { CONFIG_RATE_LIMIT: undefined }],
+  ] as Array<[string, Record<string, unknown>]>) {
+    it(`404 CONFIG_BUNDLE_OFF ${label}, BEFORE the token is confirmed: no Auth, no database`, async () => {
+      const { calls, fetchMock } = fakeSupabase();
+      vi.stubGlobal('fetch', fetchMock);
+      const d = deps();
+      const getUserId = vi.spyOn(d, 'getUserId');
+      const res = await handleConfigBundle(get(), makeEnv(fakeKv(), overrides), d);
+      expect(res.status).toBe(404);
+      expect(await res.json()).toMatchObject({ code: 'CONFIG_BUNDLE_OFF' });
+      expect(getUserId).not.toHaveBeenCalled();
+      expect(calls).toEqual([]);
+    });
+  }
+
+  it('a partial share is decided on the VERIFIED account, after its token is confirmed', async () => {
+    const { fetchMock } = fakeSupabase();
     vi.stubGlobal('fetch', fetchMock);
-    const res = await handleConfigBundle(get(), makeEnv(fakeKv(), { CONFIG_RATE_LIMIT: undefined }), deps());
-    expect(res.status).toBe(404);
-    expect(await res.json()).toMatchObject({ code: 'CONFIG_BUNDLE_OFF' });
-    expect(calls).toEqual([]);
+    const env = makeEnv(fakeKv(), { CONFIG_BUNDLE_PERCENT: '50' });
+    const served = [USER, OTHER, SUPPORT, PAGE].map((id) => configBundleServes(env, id));
+    expect(served).toContain(true);
+    expect(served).toContain(false);
+    for (const id of [USER, OTHER, SUPPORT, PAGE]) {
+      const d = deps();
+      const getUserId = vi.spyOn(d, 'getUserId');
+      const res = await handleConfigBundle(get('rec', tokenFor(id)), env, d);
+      expect(getUserId).toHaveBeenCalledTimes(1);
+      expect(res.status).toBe(configBundleServes(env, id) ? 200 : 404);
+    }
   });
 
   it('429 past the per-account flood cap, keyed by the verified account', async () => {

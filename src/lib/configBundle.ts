@@ -20,6 +20,11 @@
  *
  * null always means "use your direct RPC". The answers are per viewer (rollout buckets, preferences,
  * owned pages, moderation role), so they live only in the promise of the request that fetched them.
+ *
+ * The Worker ships the route OFF (CONFIG_BUNDLE "off", 2026-10-10): through it a read costs the
+ * database a session confirmation the direct read never made (docs/lembretes-de-carga.md §10). So
+ * today every fetcher reads directly, after one 404 — answered before any Auth or database work —
+ * per ten minutes per tab.
  */
 
 import { supabase } from './supabase';
@@ -167,7 +172,9 @@ async function send(batch: Batch): Promise<Answers | null> {
     return null;
   }
   let answers: Answers | null = null;
-  if (response.ok) {
+  // Exactly 200, the only status the route answers with a body to use. An error status carrying a
+  // valid-looking body is still a failure.
+  if (response.status === 200) {
     try {
       // A 200 that is not JSON is the SPA shell answering the route instead of the Worker.
       answers = parseAnswers(await response.json(), parts);
