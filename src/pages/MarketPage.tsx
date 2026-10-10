@@ -1,14 +1,13 @@
 import { useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Building2, CircleAlert, Download, Loader2, Package, Search, ShoppingBag, ShoppingCart, Store, X } from 'lucide-react';
+import { Building2, ChevronRight, CircleAlert, Download, Loader2, Package, ShoppingBag, ShoppingCart, Store, X } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
-import { Avatar } from '../components/Avatar';
 import { PageHeader } from '../components/ui/PageHeader';
 import { UiEmptyState, UiField, UiSectionLabel, UiTabStrip } from '../components/ui/Surface';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -20,7 +19,6 @@ import { publicContentQueryOptions, sensitiveQueryOptions } from '../lib/queryOp
 import { useDirectoryList } from '../hooks/useDirectoryList';
 import { useGoBack } from '../hooks/useGoBack';
 import { useRouteUiState } from '../hooks/useRouteUiState';
-import { SEARCH_MAX_QUERY_LENGTH } from '../lib/searchClient';
 import { businessOrigin, navigateToTrustedBusinessOrigin } from '../lib/businessHandoff';
 import { fetchMarketItem, fetchMarketItemsByIds, fetchMarketPage, fetchMarketWallet, fetchMyPurchases, type MarketItem } from '../lib/marketDirectory';
 import {
@@ -28,13 +26,12 @@ import {
   MARKET_ORDER_QUANTITY_MAX, MARKET_SORTS, ORDER_STATUS_LABEL_KEY, SORT_LABEL_KEY, formatListingPrice, isMarketCondition, isMarketKind,
   isMarketSort, marketCategoryPath, matchesMarketFilters, stripLeadingEmoji, type MarketBrowseFilters,
 } from '../lib/marketListing';
-import { CART_COLLECTION_ROUTE, toSavedCollectionError } from '../lib/savedCollections';
-import { useSavedMarketItemIds, useToggleMarketSaved } from '../hooks/useSavedCollections';
 import { CoinAmount } from '../components/CoinAmount';
 import { MarketProductCard } from '../components/market/MarketProductCard';
 import { MarketCategoryGrid } from '../components/market/MarketCategoryGrid';
-import { MARKET_CART_CONTROL_ID, flyToCart } from '../components/market/flyToCart';
+import { CartControl, MarketSearchBar, SellControl, useMarketSaving } from '../components/market/marketControls';
 import { MarketDeliveryRows, MarketDetailRows, MarketPrice, MarketRating, MarketTags, useMarketText } from '../components/market/MarketListingFacts';
+import { organizationPath } from '../lib/organizationPage';
 import '../components/market/market.css';
 
 /**
@@ -59,117 +56,6 @@ function formatDate(iso: string, language: string): string {
   } catch {
     return iso.slice(0, 10);
   }
-}
-
-/** What a failed save says: the collections' own error texts (same as the Guardados dialogs). */
-function useSaveErrorText() {
-  const { t } = useLanguage();
-  return (error: unknown) => {
-    switch (toSavedCollectionError(error).code) {
-      case 'LIMIT': return t('savedLimitReached');
-      case 'LOCKED': return t('accountLockedApi');
-      case 'RATE_LIMITED': return t('savedRateLimited');
-      default: return t('savedActionFailed');
-    }
-  };
-}
-
-/**
- * The market's cart state and toggle (the save, drawn as a cart), shared by the grid and the listing page. Signed-out
- * readers get `canSave = false` and no request is made.
- */
-function useMarketSaving() {
-  const { t } = useLanguage();
-  const { session } = useAuth();
-  const { addToast } = useToast();
-  const errorText = useSaveErrorText();
-  const savedIds = useSavedMarketItemIds();
-  const toggle = useToggleMarketSaved();
-  const [pendingId, setPendingId] = useState<string | null>(null);
-
-  /** `source` is the product's picture: adding to the cart makes it leap to the bar's cart. */
-  const toggleSaved = async (item: MarketItem, source?: HTMLElement | null) => {
-    if (!session) {
-      addToast(t('toastLoginToBuy'), 'error');
-      return;
-    }
-    if (pendingId) return;
-    const saved = savedIds.ids.has(item.id);
-    if (!saved) flyToCart(source);
-    setPendingId(item.id);
-    try {
-      const result = await toggle.mutateAsync({ itemId: item.id, saved, cartName: t('savedCartName') });
-      if (result.saved && !result.collectionId) addToast(t('savedLimitReached'), 'error');
-    } catch (error) {
-      addToast(errorText(error), 'error');
-    } finally {
-      setPendingId(null);
-    }
-  };
-
-  return { canSave: !!session, savedIds: savedIds.ids, savedCount: savedIds.count, pendingId, toggleSaved };
-}
-
-/** The cart in the bar: the round control every page's bar uses, with how many products it holds. */
-function CartControl({ count }: { count: number }) {
-  const { t } = useLanguage();
-  return (
-    <Link id={MARKET_CART_CONTROL_ID} to={CART_COLLECTION_ROUTE} className="ui-control market-cart" aria-label={t('marketCartOpen')} title={t('marketCartOpen')}>
-      <ShoppingCart size={20} />
-      {count > 0 && <span className="market-cart-count" aria-hidden="true">{count > 99 ? '99+' : count}</span>}
-    </Link>
-  );
-}
-
-/** Selling happens in HIMMIH Business: the shop opens there, with its own sign-in handoff. */
-function SellControl() {
-  const { t } = useLanguage();
-  return (
-    <button type="button" className="ui-control" aria-label={t('marketSellOnBusiness')} title={t('marketSellOnBusiness')}
-      onClick={() => navigateToTrustedBusinessOrigin(`${businessOrigin()}/market`)}>
-      <Store size={20} />
-    </button>
-  );
-}
-
-/**
- * A category's search, drawn exactly as the comment composer (CommentSection, owner's rule
- * 2026-10-09): the reader's avatar, the field, the round blue control — the composer's look is
- * restated for a page in market.css (`.market-search`). The results follow the typing; the control
- * (or the keyboard's search key) hands focus to the results, which puts a phone's keyboard away and
- * tells a screen reader where they are. The text is cut at the Worker's limit here too: iOS counts
- * `maxLength` in characters as drawn, not in the UTF-16 units the Worker counts.
- */
-function MarketSearchBar({ value, onChange, onSubmit, label }: { value: string; onChange: (value: string) => void; onSubmit: () => void; label: string }) {
-  const { t } = useLanguage();
-  const { session } = useAuth();
-  return (
-    <div role="search" className="market-search">
-      <div className="market-search-avatar" aria-hidden="true">
-        <Avatar src={session?.user.user_metadata.avatar_url} className="w-full h-full" />
-      </div>
-      <input
-        type="text"
-        enterKeyHint="search"
-        maxLength={SEARCH_MAX_QUERY_LENGTH}
-        value={value}
-        onChange={(event) => onChange(event.target.value.slice(0, SEARCH_MAX_QUERY_LENGTH))}
-        onKeyDown={(event) => event.key === 'Enter' && onSubmit()}
-        placeholder={label}
-        aria-label={label}
-        className="ui-input min-w-0 flex-1"
-      />
-      <button
-        type="button"
-        onClick={onSubmit}
-        disabled={!value.trim()}
-        aria-label={t('search')}
-        className="ui-control ui-control--primary disabled:cursor-not-allowed"
-      >
-        <Search size={18} />
-      </button>
-    </div>
-  );
 }
 
 /** The organization behind a product: its name and whether HIMMIH verified it. */
@@ -595,14 +481,15 @@ export function MarketPage() {
               <>
                 <UiSectionLabel>{t('marketSoldBy')}</UiSectionLabel>
                 <section className="ui-card">
-                  <div className="ui-row ui-row--media">
+                  {/* The seller opens its own page: everything it sells, its jobs, what it is (owner, 2026-10-10). */}
+                  <Link to={organizationPath(item.organization.id)} className="ui-row ui-row--media market-org-row">
                     <span className="ui-row-thumb ui-row-thumb--round"><Building2 size={18} /></span>
                     <div className="min-w-0">
                       <OrganizationLine item={item} />
                       <p className="ui-row-desc">{item.organization.verified ? t('marketVerifiedOrg') : t('marketOrgOnBusiness')}</p>
                     </div>
-                    <span />
-                  </div>
+                    <ChevronRight size={18} className="text-muted-foreground" aria-hidden="true" />
+                  </Link>
                 </section>
               </>
             )}

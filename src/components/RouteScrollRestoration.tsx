@@ -16,7 +16,8 @@ export function isScrollManagedRoute(pathname: string): boolean {
   return LIST_ROUTES.has(pathname)
     || /^\/profile(?:\/[^/]+)?$/.test(pathname)
     || /^\/blog\/[^/]+$/.test(pathname)
-    || /^\/market\/category\/[a-z_]+$/.test(pathname);
+    || /^\/market\/category\/[a-z_]+$/.test(pathname)
+    || /^\/organization\/[0-9a-f-]{36}$/i.test(pathname);
 }
 
 type ScrollPoint = { x: number; y: number };

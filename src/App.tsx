@@ -88,6 +88,7 @@ const ShortsPage = lazy(routeImporters['/shorts']);
 const VideosPage = lazy(() => import('./pages/VideosPage').then(m => ({ default: m.VideosPage })));
 const AdDetailPage = lazy(() => import('./pages/AdDetailPage').then(m => ({ default: m.AdDetailPage })));
 const MarketPage = lazy(() => import('./pages/MarketPage').then(m => ({ default: m.MarketPage })));
+const OrganizationPage = lazy(() => import('./pages/OrganizationPage').then(m => ({ default: m.OrganizationPage })));
 const WalletPage = lazy(() => import('./pages/WalletPage').then(m => ({ default: m.WalletPage })));
 // HIMMIH Ads sign-in handoff: the signed-in user confirms, then a one-time code (never the
 // HIMMIH session) is sent to ads.immitrip.com. Renders its own signed-out state.
@@ -670,6 +671,8 @@ function AppContent() {
               <Route path="/market/category" element={<Navigate to="/market" replace />} />
               <Route path="/market/category/:categoryId" element={<MarketPage />} />
               <Route path="/market/:id" element={<MarketPage />} />
+              {/* An organization's own page: its products, its jobs, what it is (signed-in members). */}
+              <Route path="/organization/:id" element={<OrganizationPage />} />
               {/* A balance is never public: no session, no wallet. */}
               <Route path="/carteira" element={session ? <WalletPage /> : <Navigate to="/auth" replace />} />
               <Route path="/relationships" element={<RelationshipsPage />} />

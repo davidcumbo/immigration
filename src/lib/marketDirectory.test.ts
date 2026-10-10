@@ -116,6 +116,8 @@ describe('the buyer\'s orders', () => {
 describe('the market page', () => {
   const PAGE = readSource('src/pages/MarketPage.tsx');
   const FACTS = readSource('src/components/market/MarketListingFacts.tsx');
+  // The cart, the save behind it and the composer-style search are shared with the organization's page.
+  const CONTROLS = readSource('src/components/market/marketControls.tsx');
   it('reads a page at a time and searches on the server', () => {
     expect(PAGE).toContain("searchType: 'market_item',");
     expect(PAGE).not.toMatch(/\bmarketItems\b/);
@@ -136,8 +138,8 @@ describe('the market page', () => {
     expect(PAGE).not.toMatch(/useEffect\(/);
   });
   it('the cart in the bar opens the cart collection; saving goes through the one RPC', () => {
-    expect(PAGE).toContain('to={CART_COLLECTION_ROUTE}');
-    expect(PAGE).toContain("cartName: t('savedCartName')");
+    expect(CONTROLS).toContain('to={CART_COLLECTION_ROUTE}');
+    expect(CONTROLS).toContain("cartName: t('savedCartName')");
     expect(readSource('src/lib/savedCollections.ts')).toContain("supabase.rpc('save_market_item', { p_item_id: itemId, p_cart_name: cartName })");
   });
   it('categories are pages (owner, 2026-10-09): the front page asks for no product, a category only for its own and only a listed id, its search is the comment composer', () => {
@@ -145,9 +147,9 @@ describe('the market page', () => {
     expect(PAGE).toContain('enabled: Boolean(category) && !itemId,');
     expect(PAGE).toContain("subcategory: category?.id ?? 'all'");
     expect(PAGE).not.toMatch(/searchFilters|MarketCategoryStrip|PageFilterBar/);
-    expect(PAGE).toContain('className="ui-input min-w-0 flex-1"');
-    expect(PAGE).toContain('className="ui-control ui-control--primary');
-    expect(PAGE).toContain('maxLength={SEARCH_MAX_QUERY_LENGTH}');
+    expect(CONTROLS).toContain('className="ui-input min-w-0 flex-1"');
+    expect(CONTROLS).toContain('className="ui-control ui-control--primary');
+    expect(CONTROLS).toContain('maxLength={SEARCH_MAX_QUERY_LENGTH}');
     expect(readSource('src/App.tsx')).toContain('<Route path="/market/category/:categoryId" element={<MarketPage />} />');
     // The search answers for every category: an empty page of results with more behind it is no verdict.
     expect(PAGE).toContain('!(directory.searching && directory.hasMore)');

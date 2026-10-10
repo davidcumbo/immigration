@@ -1,0 +1,223 @@
+/* An organization's page on HIMMIH (src/pages/OrganizationPage.tsx), drawn after a shop front's page
+   (owner, 2026-10-10: "exactamente assim como na imagem"; every number below was measured on his two
+   screenshots, 375 pt wide, and is in CSS px at that width): the cover runs to the very top of the
+   screen with Back, the cart and the filters floating over it; its lower edge is a shallow hill (the
+   sheet below rises 8 px, its crest left of the centre); the logo straddles that edge; the name is large
+   with a round "about" button at the far end; three facts follow — a small tinted disc behind an
+   outlined icon, the value under it; then the search and, right after it, the products as tiles.
+   Unlayered like surface.css and market.css: no Tailwind utility sits on these elements for a property
+   this file sets. (surface.css also forces the platform radius on any element carrying a `rounded-*`
+   class — `body .ui-page [class*="rounded-"]` — so the cover, the logo and the tile skeletons here are
+   plain divs: a `rounded-sm` Skeleton would out-rank the radii below.) */
+
+/* ── the bar over the cover: transparent while the name is still on the page, glass once it is under it.
+   Its title is centred on the bar itself (out of the flow), so the right-hand capsule can be exactly as wide
+   as its controls and the bar stays 58px tall — the height the cover is pulled up by. */
+body .ui-bar.org-bar { transition: background-color 160ms ease; }
+body .ui-bar.org-bar.org-bar--quiet {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:is(#root, body) .ui-bar.market-bar.org-bar h1 {
+  position: absolute;
+  top: 50%;
+  left: 100px;
+  right: 100px;
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transform: translateY(-50%);
+  transition: opacity 160ms ease;
+}
+:is(#root, body) .ui-bar.market-bar.org-bar.org-bar--quiet h1 { opacity: 0; }
+body .ui-bar.market-bar.org-bar > .ui-bar-side { flex: 0 0 auto; min-width: 0; }
+/* On a phone the cart and the filters share one glass capsule, as the reference's heart and menu do. */
+@media (max-width: 639px) {
+  body .ui-bar.market-bar.org-bar > .ui-bar-side:last-child {
+    gap: 0;
+    border: 1px solid var(--ui-glass-border);
+    border-radius: 999px;
+    background: var(--ui-glass-bg);
+    -webkit-backdrop-filter: blur(28px) saturate(1.8);
+    backdrop-filter: blur(28px) saturate(1.8);
+    box-shadow: var(--ui-glass-highlight), var(--ui-glass-lift-sm);
+  }
+  body .ui-bar.market-bar.org-bar > .ui-bar-side:last-child :is(.ui-control, .ui-pill) {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (min-width: 640px) {
+  :is(#root, body) .ui-bar.market-bar.org-bar h1 { left: 240px; right: 240px; }
+}
+
+/* ── the cover: 375 × 152 at the sides (0.405 of the width, the status-bar zone included), from the top of
+   the page. The bar's own height is given back (its top margin, 10 + 38 + 10 of padding and control, then 18
+   of margin) so the picture starts under it, edge to edge on a phone. */
+.org-cover {
+  /* The hill's height is 2.133% of the cover's own width (8 px at 375, 18 px on the desktop band), so the
+     curve reads the same at every size; the px is for a browser without container units. */
+  --hill: 8px;
+  position: relative;
+  aspect-ratio: 375 / 152;
+  margin: calc(-1 * (var(--ui-bar-offset, 10px) + 76px)) calc(-1 * var(--ui-gutter, 4px)) 0;
+  overflow: hidden;
+  background: var(--color-surface-2);
+}
+@supports (width: 1cqw) {
+  .org-cover { container-type: inline-size; --hill: 2.133cqw; }
+}
+.org-cover > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* The hill: the page's own background rising into the picture — a full --hill at its crest (37% across), none at
+   the right edge, .96 of it at the left (the measured profile as a polygon: x in % of the width, y as a fraction
+   of --hill from the top of the strip; the right flank is smoothstep, the left a cubic). */
+.org-cover::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: calc(var(--hill) + 1px);
+  background: var(--color-background);
+  clip-path: polygon(
+    0 calc(var(--hill) * 0.963), 1.3% calc(var(--hill) * 0.863), 2.7% calc(var(--hill) * 0.771),
+    5.3% calc(var(--hill) * 0.606), 8.0% calc(var(--hill) * 0.467), 12.0% calc(var(--hill) * 0.301),
+    16.0% calc(var(--hill) * 0.180), 21.3% calc(var(--hill) * 0.076), 26.7% calc(var(--hill) * 0.022),
+    32.0% 0, 37.3% 0, 42.7% calc(var(--hill) * 0.020),
+    48.0% calc(var(--hill) * 0.077), 53.3% calc(var(--hill) * 0.162), 60.0% calc(var(--hill) * 0.298),
+    66.7% calc(var(--hill) * 0.452), 73.3% calc(var(--hill) * 0.611), 80.0% calc(var(--hill) * 0.759),
+    86.7% calc(var(--hill) * 0.883), 93.3% calc(var(--hill) * 0.968), 100% var(--hill),
+    100% 100%, 0 100%
+  );
+}
+/* From 640px the cover is a band inside the page, below the site's top bar: round at the top, the same hill
+   at the bottom (the owner: "a curva do cover deve aparecer no computador"). */
+@media (min-width: 640px) {
+  .org-cover { aspect-ratio: 16 / 5; margin: calc(-1 * (var(--ui-bar-offset, 10px) + 76px) + 12px) 0 0; border-radius: 20px 20px 0 0; }
+}
+
+/* ── the logo: 66 px with a 2 px hairline, 49 px up from the edge (the picture is a circle, the owner's
+   "o avatar deve ser círculo"), then the name row. */
+.org-head { position: relative; z-index: 1; margin-top: -49px; padding: 0 12px; }
+.org-logo {
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  overflow: hidden;
+  border: 2px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-foreground);
+  background: var(--color-surface-2);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.org-logo > img { width: 100%; height: 100%; object-fit: cover; }
+@media (min-width: 640px) {
+  .org-head { margin-top: -60px; padding: 0 20px; }
+  .org-logo { width: 96px; height: 96px; font-size: 32px; }
+}
+
+.org-name-row { display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: 6px; }
+.org-name {
+  margin: 0;
+  min-width: 0;
+  color: var(--color-foreground);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+/* The round "about" button at the far end of the name's row: 32 px, a chevron, the quiet surface. */
+body .org-info {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: var(--color-foreground);
+  background: var(--color-surface-2);
+  cursor: pointer;
+}
+body .org-info:active { transform: scale(0.94); }
+@media (min-width: 640px) { .org-name { font-size: 34px; } }
+
+/* ── the three facts: each column 88 px wide, spread across the page's 16 px margins (centres at 60, 187.5
+   and 315 on 375). A 32 px disc in the accent's tint; on it an outlined 25 px icon whose inside is the page's
+   own colour (a second copy of the icon underneath, thick-stroked and filled in that colour — a lone fill
+   would hide the lines inside an icon whose outline is drawn last); the value 8 px under it. */
+.org-facts {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 26px 0 20px;
+  padding: 0 12px;
+  list-style: none;
+}
+.org-facts > li { display: flex; flex: 0 0 88px; flex-direction: column; align-items: center; gap: 8px; min-width: 0; text-align: center; }
+.org-fact-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  color: var(--color-foreground);
+  background: rgba(29, 155, 240, 0.3);
+}
+.org-fact-icon > svg { grid-area: 1 / 1; width: 25px; height: 25px; fill: none; }
+.org-fact-icon > svg.org-fact-fill { fill: var(--color-background); stroke: var(--color-background); }
+.org-fact-value {
+  max-width: 100%;
+  color: var(--color-foreground);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 640px) {
+  .org-facts { justify-content: flex-start; gap: 56px; padding: 0 20px; }
+}
+
+/* The search sits on the page's 16 px margins like everything above it, and so does "Ver mais". */
+.org-page .market-search { margin: 0 12px 18px; }
+.org-more { padding: 0 12px; }
+@media (min-width: 640px) { .org-page .market-search { margin-inline: 4px; } .org-more { padding: 0 4px; } }
+/* A phone as narrow as 320 keeps four columns: tighter gaps and a size down so a word still fits. */
+@media (max-width: 359px) {
+  .org-page .market-grid--tiles { gap: 22px 10px; }
+  .org-page .market-cell--tile .market-cell-title { font-size: 11px; }
+}
+
+.org-empty { margin: 0 16px 14px; color: var(--color-muted-foreground); font-size: 14px; font-weight: 500; }
+
+.org-about-block { scroll-margin-top: 72px; }
+.org-about { display: grid; gap: 10px; }
+.org-description {
+  margin: 0;
+  color: var(--color-foreground);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+body .org-website {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  color: #1d9bf0;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}

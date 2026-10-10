@@ -194,6 +194,19 @@ continuarem com carga, é caso para o suporte do Supabase ou uma instância maio
 - O novo limite de telemetria dos Shorts (namespace 7303, 40/60 s) está por provar: confirmar no
   primeiro minuto real com > 12 pedidos e 0 rejeitados.
 
+## 10. A página da organização (`GET /api/org/page`)
+
+**Hoje:** uma chamada a `org_public_page` por página aberta (e por cada "Ver mais"), feita pelo
+Worker como o visitante: perfil, factos, categorias, 24 produtos e as vagas. Nada vai para uma
+cache partilhada, porque a resposta traz `is_mine` e `viewer_is_member`. A resposta segue como
+`private, max-age=30`, com limite de 60/min e 900/h por conta.
+
+**Fazer quando:** a rota passar de ~5 pedidos/s sustentados, ou `org_public_page` entrar no top 10
+de `pg_stat_statements`. Como: separar a parte igual para todos (perfil, factos, categorias e a
+primeira página de produtos sem `is_mine`) numa entrada KV por organização, com TTL curto e
+invalidação nas escritas do Business, da parte do visitante (`business_member_role`), uma chamada
+barata.
+
 ## Não esperar pela carga (pendentes de segurança/correcção)
 
 - **Realtime:** não está a replicar e oscila; retirá-lo a favor do hub de chat depois de o hub ser

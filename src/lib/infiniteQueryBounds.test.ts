@@ -45,6 +45,8 @@ const SITES: InfiniteQuerySite[] = [
   // Every directory (specialists, services, accommodations, scholarships, market, journeys)
   // pages through this one hook.
   { file: 'src/hooks/useDirectoryList.ts', queryKeyContains: "queryKey: [...queryKey, 'directory'", maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.directory' },
+  // An organization's page pages through its own products the same way.
+  { file: 'src/pages/OrganizationPage.tsx', queryKeyContains: "'organization', organizationId", maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.directory' },
 ];
 
 /** Extracts the `useInfiniteQuery({ ... })` call block containing `marker`. */

@@ -70,3 +70,7 @@ grep -q "ALL REVIEW AND POLICY TESTS PASSED" "$WORK/review.log"
 echo "running HIMMIH BUY suite"
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/business_market_authorization.sql" 2>&1 | tee "$WORK/market.log"
 grep -q "ALL MARKET TESTS PASSED" "$WORK/market.log"
+
+echo "running organization page suite"
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/business_org_page_authorization.sql" 2>&1 | tee "$WORK/orgpage.log"
+grep -q "ALL ORG PAGE TESTS PASSED" "$WORK/orgpage.log"

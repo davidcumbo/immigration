@@ -53,6 +53,9 @@ export interface OrganizationDetail {
   city: string | null;
   website_url: string | null;
   description: string | null;
+  /** The pictures of its page on HIMMIH: /media/org-branding/<org>/… or null. */
+  logo_url: string | null;
+  cover_url: string | null;
   status: OrgStatus;
   verification_status: VerificationStatus;
   created_at: string;

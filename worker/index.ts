@@ -169,6 +169,7 @@ import { HOME_PAGE_ROUTE, handleHomePage, type HomeApiEnv } from './feed/api';
 import { invalidateViewerVector, refreshFeedPools } from './feed/leaves';
 import { runDatabaseJobs } from './jobs/dbJobs';
 import { SHORTS_VIRAL_ROUTE, handleShortsViral } from './shortsFeed';
+import { ORG_PAGE_ROUTE, handleOrgPage } from './orgPage';
 import { DB_EVENT_ROUTE, handleDbEvent, type DbEventsEnv } from './events/dbEvents';
 import { FEED_QUEUE_NAME, consumeFeedEventBatch } from './events/feedConsumer';
 import {
@@ -414,6 +415,7 @@ const GET_API_PATHS = new Set([
   "/api/profile/view",
   "/api/social/story-comments",
   "/api/business/suggestions",
+  ORG_PAGE_ROUTE,
   "/api/paths/short-hub",
   "/api/ai/conversations",
   "/api/ai/conversation",
@@ -6395,6 +6397,14 @@ const handlers = {
       }
       if (pathname === "/api/social/story-comments" && request.method === "GET") {
         return await handleStoryComments(request, url, env);
+      }
+      if (pathname === ORG_PAGE_ROUTE && request.method === "GET") {
+        return await handleOrgPage(request, url, env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
+          json,
+        });
       }
       if (pathname === "/api/business/suggestions" && request.method === "GET") {
         return await handleBusinessSuggestions(request, url, env);

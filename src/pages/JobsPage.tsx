@@ -15,6 +15,7 @@ import { JobCardSkeleton } from '../components/ui/Skeleton';
 import { TalentTabs } from '../components/talentProfile/TalentTabs';
 import type { TalentProfile } from '../talentProfile/model';
 import { VerifiedBadge } from '../components/VerifiedBadge';
+import { organizationPath } from '../lib/organizationPage';
 
 /**
  * immitrip.com/jobs — HIMMIH Talent, the internal jobs board that replaces the legacy one.
@@ -155,14 +156,23 @@ function JobRequirements({ job }: { job: PublicJob }) {
   );
 }
 
-function OrganizationLine({ organization }: { organization: PublicJob['organization'] }) {
+function OrganizationLine({ organization, linked = false }: { organization: PublicJob['organization']; linked?: boolean }) {
   const { t } = useLanguage();
-  return (
-    <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+  const content = (
+    <>
       <Building2 size={14} className="text-accent" aria-hidden="true" />
       <span className="truncate">{organization.name}</span>
       {organization.verified && <VerifiedBadge size={15} label={t('talentVerified')} />}
-    </p>
+    </>
+  );
+  // On a job's own page the organization opens its page (owner, 2026-10-10). In the list the whole
+  // card is the job's button, and a link may not sit inside a button.
+  return linked && organization.id ? (
+    <Link to={organizationPath(organization.id)} className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-foreground hover:underline">
+      {content}
+    </Link>
+  ) : (
+    <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">{content}</p>
   );
 }
 
@@ -457,7 +467,7 @@ function JobDetail({ id }: { id: string }) {
       <article className="flex flex-col gap-4">
         <section className="ui-card ui-card--padded flex flex-col gap-3">
           <div className="flex items-start justify-between gap-3">
-            <OrganizationLine organization={job.organization} />
+            <OrganizationLine organization={job.organization} linked />
             <SaveJobButton jobId={job.id} />
           </div>
           <h1 className="text-xl font-bold leading-tight">{job.title}</h1>

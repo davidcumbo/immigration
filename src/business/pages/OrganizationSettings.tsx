@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Eye, EyeOff, Link2, Lock } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { Building2, Eye, EyeOff, Link2, Lock } from 'lucide-react';
 import { useBusiness, useRpc } from '../BusinessContext';
-import { rpc } from '../api';
+import { rpc, uploadOrganizationImage } from '../api';
 import { OrganizationForm, optional, organizationFormErrors, type OrganizationFormValue } from '../OrganizationForm';
 import { Card, Dialog, ErrorNote, Field, Notice, PageHeader, Spinner } from '../ui';
 import { countryName, countryOptions } from '../format';
@@ -198,6 +198,90 @@ function PageLinkCard({ org, onChanged }: { org: OrganizationDetail; onChanged()
   );
 }
 
+/**
+ * The pictures of the organization's page on HIMMIH: a round logo and a wide cover. Each upload is
+ * compressed here, measured by the Worker, then saved at once with the other picture as it is.
+ */
+function BrandingCard({ org, onChanged }: { org: OrganizationDetail; onChanged(): void }) {
+  const { t } = useBusinessT();
+  const logoInput = useRef<HTMLInputElement>(null);
+  const coverInput = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState<'logo' | 'cover' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(next: { logo: string | null; cover: string | null }) {
+    await rpc('business_set_org_branding', { p_org_id: org.id, p_logo_url: next.logo, p_cover_url: next.cover });
+    onChanged();
+  }
+
+  async function upload(slot: 'logo' | 'cover', file: File | undefined) {
+    if (!file) return;
+    setBusy(slot);
+    setError(null);
+    try {
+      const url = await uploadOrganizationImage(org.id, file);
+      await save(slot === 'logo' ? { logo: url, cover: org.cover_url } : { logo: org.logo_url, cover: url });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('error.generic'));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function remove(slot: 'logo' | 'cover') {
+    setBusy(slot);
+    setError(null);
+    try {
+      await save(slot === 'logo' ? { logo: null, cover: org.cover_url } : { logo: org.logo_url, cover: null });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('error.generic'));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const controls = (slot: 'logo' | 'cover', current: string | null, input: RefObject<HTMLInputElement | null>) => (
+    <div className="flex flex-wrap items-center gap-2">
+      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1}
+        aria-label={slot === 'logo' ? t('settings.logo') : t('settings.cover')}
+        onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void upload(slot, file); }} />
+      <button type="button" className="biz-btn" disabled={busy !== null} onClick={() => input.current?.click()}>
+        {busy === slot ? t('settings.uploadingPicture') : current ? t('settings.changePicture') : t('settings.uploadPicture')}
+      </button>
+      {current && (
+        <button type="button" className="biz-btn" disabled={busy !== null} onClick={() => void remove(slot)}>{t('settings.removePicture')}</button>
+      )}
+    </div>
+  );
+
+  return (
+    <Card title={t('settings.branding')} description={t('settings.brandingDescription')}>
+      <div className="flex flex-col gap-5">
+        <div>
+          <p className="mb-2 text-sm font-bold text-biz-text">{t('settings.cover')}</p>
+          <div className="mb-3 aspect-[16/6] w-full overflow-hidden rounded-xl border border-biz-border bg-biz-surface-2">
+            {org.cover_url && <img src={org.cover_url} alt="" className="h-full w-full object-cover" />}
+          </div>
+          {controls('cover', org.cover_url, coverInput)}
+        </div>
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-full border border-biz-border bg-biz-surface-2">
+            {org.logo_url
+              ? <img src={org.logo_url} alt="" className="h-full w-full object-cover" />
+              : <Building2 className="h-7 w-7 text-biz-muted" aria-hidden="true" />}
+          </div>
+          <div className="flex flex-col gap-2">
+            <p className="text-sm font-bold text-biz-text">{t('settings.logo')}</p>
+            {controls('logo', org.logo_url, logoInput)}
+          </div>
+        </div>
+        <p className="text-xs text-biz-muted">{t('settings.pictureHint')}</p>
+        <ErrorNote message={error} />
+      </div>
+    </Card>
+  );
+}
+
 function CloseCard({ org }: { org: OrganizationDetail }) {
   const { refresh } = useBusiness();
   const { t } = useBusinessT();
@@ -259,6 +343,7 @@ export function OrganizationSettings() {
           </dl>
         </Card>
       )}
+      {manage && <BrandingCard org={org} onChanged={detail.reload} />}
       <TaxIdCard org={org} onChanged={detail.reload} />
       {manage && <PageLinkCard org={org} onChanged={detail.reload} />}
       {can('org.close') && <CloseCard org={org} />}

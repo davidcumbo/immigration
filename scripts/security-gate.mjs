@@ -282,6 +282,17 @@ requireText('worker/ads/api.ts', [
 ]);
 requireText('src/ads/api.ts', ['prepareImageForUpload(', 'prepareVideoForDelivery(']);
 
+// HIMMIH Business pictures — product photos and an organization's logo and cover — go through one
+// measured store: profile judged on the bytes, re-encoded or refused, never the oversized original.
+requireText('worker/business/api.ts', [
+  'judgeImage(measured, bytes.byteLength, profile)', 'normalizeImage(env.IMAGES, bytes, profile)',
+  'IMAGE_HARD_LIMITS.MAX_INPUT_BYTES',
+  'permission: "business_market_can_upload", prefix: "market-listings"',
+  'permission: "business_org_can_brand", prefix: "org-branding"',
+]);
+requireCount('src/business/api.ts', "prepareImageForUpload(file, file.name || '", 2,
+  'Business product photos and organization pictures must be compressed before they are sent');
+
 // The browser side: one choke point for /api/upload, and compression inside it.
 requireText('src/lib/storage.ts', ['export async function prepareUpload', 'prepareImageForUpload(', 'prepareVideoForDelivery']);
 requireCount('src/lib/storage.ts', 'await prepareUpload(', 2,
