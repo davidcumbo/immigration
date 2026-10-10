@@ -10,7 +10,9 @@ export const HOME_STRIP_LIMIT = 12;
 
 /**
  * The longest a strip waits for the feed's first answer before it asks for its own data
- * (hooks/useHomeStripsGate.ts). The same 1.2 s the stories strip already holds its skeleton for,
- * so a strip that does end up fetching on its own starts exactly when its held copy is drawn.
+ * (hooks/useHomeStripsGate.ts). The stories strip's own skeleton deadline only starts once this
+ * wait is over, and it never draws a held story whose author no block check has cleared, unless
+ * the ranker vouched for it (components/StoriesCoverflow.tsx) — so waiting here can delay the
+ * strip, never make it draw something unchecked.
  */
 export const HOME_STRIPS_WAIT_MS = 1200;

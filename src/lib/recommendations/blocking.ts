@@ -60,20 +60,38 @@ export async function unblockUser(userId: string): Promise<void> {
  * either direction — so already-cached content can still be filtered per viewer without
  * folding a viewer-specific decision into the shared cache itself.
  *
- * Fails open (returns []) on error: this is a defence-in-depth filter layered on top of
- * server-side exclusion that already applies in most paths, not the sole enforcement —
- * a transient failure here must not take down the feed/story strip it filters.
+ * By default it fails open (returns []) on error: this is a defence-in-depth filter layered
+ * on top of server-side exclusion that already applies in most paths, not the sole
+ * enforcement — a transient failure here must not take down the feed it filters.
+ *
+ * `failClosed: true` throws instead, on an error or on any answer that is not an array of
+ * ids — for a caller that would otherwise draw content no server-side check has filtered
+ * (the Home stories strip drawing a copy held from the last visit). That caller decides
+ * what to draw without an answer; "nobody is blocked" is never assumed for it.
  */
-export async function fetchBlockedAmong(ids: (string | null | undefined)[]): Promise<Set<string>> {
+export async function fetchBlockedAmong(
+  ids: (string | null | undefined)[],
+  options: { failClosed?: boolean } = {},
+): Promise<Set<string>> {
   const candidates = Array.from(new Set(ids.filter((id): id is string => !!id)));
   if (candidates.length === 0) return new Set();
+  let data: unknown;
   try {
-    const { data, error } = await supabase.rpc('rec_blocked_among', { p_ids: candidates });
-    if (error || !Array.isArray(data)) return new Set();
-    return new Set(data as string[]);
-  } catch {
+    const answer = await supabase.rpc('rec_blocked_among', { p_ids: candidates });
+    if (answer.error) throw answer.error;
+    data = answer.data;
+  } catch (error) {
+    if (options.failClosed) throw error;
     return new Set();
   }
+  if (!Array.isArray(data)) {
+    if (options.failClosed) throw new Error('rec_blocked_among: unexpected answer');
+    return new Set();
+  }
+  if (options.failClosed && !data.every((id) => typeof id === 'string')) {
+    throw new Error('rec_blocked_among: unexpected answer');
+  }
+  return new Set(data as string[]);
 }
 
 /** The viewer's own list. Only people THEY acted on — never who blocked them. */
