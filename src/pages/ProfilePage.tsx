@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { User, Users, MapPin, Calendar, Pencil, Grid, MessageSquare, Share, Shield, MoreHorizontal, Copy, Check, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe, BarChart3, ChevronRight, FileText, Plane } from 'lucide-react';
 import { UiSectionLabel, UiEmptyState } from '../components/ui/Surface';
-import { ContactProfileHeader, ContactProfileAction, ContactProfileTabs } from '../components/ContactProfileHeader';
+import { ContactProfileHeader, ContactProfileAction } from '../components/ContactProfileHeader';
 import { Avatar } from '../components/Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
@@ -685,8 +685,9 @@ export function ProfilePage() {
     },
     enabled: !!effectiveId,
   });
-  const cvAction = publicCvId ? (
-    <ContactProfileAction icon={<FileText />} label={t('tpMyCv')} onClick={() => navigate(`/jobs/profile/${publicCvId}`)} />
+  // "Meu C.V" is in the "…" menu, not the row of circles (the owner, 2026-10-10).
+  const cvOption = publicCvId ? (
+    <button type="button" onClick={() => navigate(`/jobs/profile/${publicCvId}`)}><FileText size={18} />{t('tpMyCv')}</button>
   ) : null;
 
   const { data: userJoinedGroups } = useQuery({
@@ -1380,23 +1381,54 @@ export function ProfilePage() {
                   </button>
                 </div>
               }
-              options={isOwnProfile ? <>
-                <button type="button" onClick={() => setActiveTab('reservations')}><Ticket size={18} />{t('reservations') || 'Reservas'}</button>
-                <button type="button" onClick={() => navigate('/saved')}><Bookmark size={18} />{t('savedPageTitle')}</button>
-              </> : (
-                <button type="button" onClick={() => setShowUserActions(true)}><Shield size={18} />{t('userOptions') || 'Opções'}</button>
-              )}
-              actions={isOwnProfile ? <>
-                <ContactProfileAction icon={<Pencil />} label={t('editProfile') || 'Editar perfil'} onClick={() => navigate('/profile/edit')} />
-                {cvAction}
-                <ContactProfileAction icon={<Share />} label={t('share') || 'Partilhar'} onClick={() => setShowProfileShare(true)} />
-              </> : <>
-                {/* One row of round buttons, as on the iOS 26 contact card (the owner, 2026-10-09):
-                    "Acompanhar" is one of them now, not a separate button under the row. */}
-                <AccompanyButton userId={profile.id} userName={profile.full_name} surface="profile" appearance="contact" />
-                <ContactProfileAction icon={<MessageCircle />} label={t('message') || 'Mensagem'} onClick={() => openMessages(navigate, `/messages?type=user&id=${profile.id}`)} />
-                {cvAction}
-                <ContactProfileAction icon={<Share />} label={t('share') || 'Partilhar'} onClick={() => setShowProfileShare(true)} />
+              // The "…" menu (the owner, 2026-10-10): "Meu C.V", "Jornada" and "Partilhar" live here,
+              // not in the row of circles.
+              options={<>
+                {isOwnProfile && <>
+                  <button type="button" onClick={() => setActiveTab('reservations')}><Ticket size={18} />{t('reservations') || 'Reservas'}</button>
+                  <button type="button" onClick={() => navigate('/saved')}><Bookmark size={18} />{t('savedPageTitle')}</button>
+                </>}
+                {cvOption}
+                <button type="button" onClick={() => setActiveTab('journey')}><Compass size={18} />{t('journey') || 'Jornada'}</button>
+                <button type="button" onClick={() => setShowProfileShare(true)}><Share size={18} />{t('share') || 'Partilhar'}</button>
+                {!isOwnProfile && (
+                  <button type="button" onClick={() => setShowUserActions(true)}><Shield size={18} />{t('userOptions') || 'Opções'}</button>
+                )}
+              </>}
+              // ONE row of circles, as on the iOS 26 contact card (the owner, 2026-10-10): the
+              // actions, then the page's tabs — Publicações, Sobre, Reposts, Jornada — and it is
+              // this row that stops under the name while the page scrolls.
+              actionsLabel={t('profileNavigation') || 'Conteúdo do perfil'}
+              actions={<>
+                {isOwnProfile ? (
+                  <ContactProfileAction icon={<Pencil />} label={t('editProfile') || 'Editar perfil'} onClick={() => navigate('/profile/edit')} />
+                ) : <>
+                  <AccompanyButton userId={profile.id} userName={profile.full_name} surface="profile" appearance="contact" />
+                  <ContactProfileAction icon={<MessageCircle />} label={t('message') || 'Mensagem'} onClick={() => openMessages(navigate, `/messages?type=user&id=${profile.id}`)} />
+                </>}
+                {[
+                  { id: 'posts', label: t('posts') || 'Posts', icon: Grid, hideOnDesktop: false },
+                  // Desktop already shows this in the sidebar card — the tab
+                  // is only needed below lg:, where that sidebar isn't shown.
+                  { id: 'about', label: t('about') || 'Sobre', icon: User, hideOnDesktop: true },
+                  { id: 'reposts', label: t('reposts') || 'Reposts', icon: Repeat2, hideOnDesktop: false },
+                  { id: 'journey', label: t('journey') || 'Jornada', icon: Compass, hideOnDesktop: false },
+                  // Own-only sections are opened from the "…" menu; the tab
+                  // only joins the bar once selected, so it can stay highlighted.
+                  isOwnProfile && activeTab === 'reservations' && { id: 'reservations', label: t('reservations') || 'Reservas', icon: Ticket, hideOnDesktop: false }
+                ].filter((tab): tab is { id: string; label: string; icon: typeof Grid; hideOnDesktop: boolean } => !!tab).map((tab) => (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id as any)}
+                    title={tab.label}
+                    aria-label={tab.label}
+                    aria-current={activeTab === tab.id ? 'page' : undefined}
+                    className={cn('contact-profile-tab ui-liquid', tab.hideOnDesktop && 'contact-profile-tab--phone-only')}
+                  >
+                    <tab.icon aria-hidden="true" />
+                    <span className="contact-profile-tab-label">{tab.label}</span>
+                  </button>
+                ))}
               </>}
             >
 
@@ -1475,33 +1507,6 @@ export function ProfilePage() {
               )}
 
             </section></>)}
-              {/* One line of round glass tabs that stops under the toolbar while the page scrolls
-                  (the owner, 2026-10-09) — ContactProfileTabs, contactProfile.css. */}
-              <ContactProfileTabs label={t('profileNavigation') || 'Conteúdo do perfil'}>
-                  {[
-                    { id: 'posts', label: t('posts') || 'Posts', icon: Grid, hideOnDesktop: false },
-                    // Desktop already shows this in the sidebar card — the tab
-                    // is only needed below lg:, where that sidebar isn't shown.
-                    { id: 'about', label: t('about') || 'Sobre', icon: User, hideOnDesktop: true },
-                    { id: 'reposts', label: t('reposts') || 'Reposts', icon: Repeat2, hideOnDesktop: false },
-                    { id: 'journey', label: t('journey') || 'Jornada', icon: Compass, hideOnDesktop: false },
-                    // Own-only sections are opened from the "…" menu; the tab
-                    // only joins the bar once selected, so it can stay highlighted.
-                    isOwnProfile && activeTab === 'reservations' && { id: 'reservations', label: t('reservations') || 'Reservas', icon: Ticket, hideOnDesktop: false }
-                  ].filter((tab): tab is { id: string; label: string; icon: typeof Grid; hideOnDesktop: boolean } => !!tab).map((tab) => (
-                    <button
-                      key={tab.id}
-                      onClick={() => setActiveTab(tab.id as any)}
-                      title={tab.label}
-                      aria-label={tab.label}
-                      aria-current={activeTab === tab.id ? 'page' : undefined}
-                      className={cn('contact-profile-tab ui-liquid', tab.hideOnDesktop && 'contact-profile-tab--phone-only')}
-                    >
-                      <tab.icon aria-hidden="true" />
-                      <span className="contact-profile-tab-label">{tab.label}</span>
-                    </button>
-                  ))}
-              </ContactProfileTabs>
 
 
             {/* Dynamic Content Area inside Left Column */}

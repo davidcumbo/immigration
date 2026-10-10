@@ -199,18 +199,20 @@
   opacity: 0;
   visibility: hidden;
 }
-/* iOS 26's scroll edge: while condensed, a dark frosted band behind the toolbar, fading out
-   below it — and running on, without a seam, behind the tab row once that is stuck too. Dark
-   and flat as the platform is (AGENTS.md); it is not there before the name has gone. */
+/* iOS 26's scroll edge: while condensed, a frosted band behind the toolbar, fading out below
+   it — and running on, without a seam, behind the row of circles once that is stuck too. The
+   owner (2026-10-10): "deixando uma visibilidade fosca debaixo do nome e dos botões" — so it is
+   a band you SEE: dark frosted glass a shade above the black page, what passes under it blurred.
+   It is not there before the name has gone. */
 .contact-profile-toolbar::before,
 .contact-profile-tabs::before {
   content: "";
   position: absolute;
   z-index: -1;
   pointer-events: none;
-  background: rgba(0, 0, 0, 0.55);
-  -webkit-backdrop-filter: blur(20px) saturate(1.5);
-  backdrop-filter: blur(20px) saturate(1.5);
+  background: rgba(38, 38, 41, 0.72);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
   -webkit-mask-image: linear-gradient(#000 calc(100% - 18px), transparent);
   mask-image: linear-gradient(#000 calc(100% - 18px), transparent);
   opacity: 0;
@@ -235,7 +237,7 @@
 @media (prefers-reduced-transparency: reduce) {
   .contact-profile-toolbar::before,
   .contact-profile-tabs::before {
-    background: rgba(0, 0, 0, 0.94);
+    background: rgba(30, 30, 33, 0.97);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -567,6 +569,17 @@
   transition: transform 150ms;
 }
 #root .contact-profile-tab svg { width: 24px; height: 24px; stroke-width: 2; }
+/* The user profile's ONE row (the owner, 2026-10-10): the actions and the tabs share the line,
+   in the header's place under the name; every circle the same size, shrinking together. */
+.contact-profile-tabs--actions { margin: 22px auto 18px; }
+#root .contact-profile-tabs .contact-profile-action,
+#root .contact-profile-tabs .contact-profile-action-wrap {
+  flex: 0 1 clamp(54px, 16.9vw, 66px);
+  width: auto;
+  min-width: 44px;
+}
+#root .contact-profile-tabs .contact-profile-action { height: auto; aspect-ratio: 1; }
+#root .contact-profile-tabs .contact-profile-action-wrap > .contact-profile-action { width: 100%; }
 #root .contact-profile-tab:active { transform: scale(0.94); }
 /* The open tab: a flat blue disc, no glass over it (the veil would wash the blue out). */
 #root .contact-profile-tab[aria-current="page"] {
@@ -761,7 +774,7 @@
 }
 /* The scroll-edge band in daylight: frosted white, so the ink name and symbols stay on light. */
 :root[data-theme="light"] #root .contact-profile-page:not(:has(.contact-profile-header--poster)) :is(.contact-profile-toolbar, .contact-profile-tabs)::before {
-  background: rgba(255, 255, 255, 0.74);
+  background: rgba(242, 242, 246, 0.82);
 }
 /* The glass itself needs nothing here: with no cartaz the page carries no `data-liquid`, so
    its liquid surfaces take the theme's own daylight values from surface.css. */

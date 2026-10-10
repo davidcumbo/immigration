@@ -4,6 +4,17 @@ import { Avatar } from './Avatar';
 import { VerifiedBadge } from './VerifiedBadge';
 import './contactProfile.css';
 
+/**
+ * The area the header's observers watch: from `line` (px from the top of the screen) down to far
+ * below it. So "not intersecting" can only mean ABOVE the line — a jump that carries an element
+ * from below the screen straight past the line (a restored scroll position, a fast fling) still
+ * changes its state, and the observer still reports it. With the screen alone as the root, below
+ * and above were both "not intersecting", and such a jump went unreported.
+ */
+function watchedFrom(line: number): string {
+  return `-${line}px 0px 100000px 0px`;
+}
+
 interface ContactProfileHeaderProps {
   name: string;
   avatar?: string | null;
@@ -14,6 +25,12 @@ interface ContactProfileHeaderProps {
   subtitle?: React.ReactNode;
   toolbarContent?: React.ReactNode;
   actions: React.ReactNode;
+  /**
+   * When the action row also carries the page's tabs (the user profile, the owner 2026-10-10:
+   * "ponha os botões de publicação, repost, sobre e jornada na fila de círculos"), its name for
+   * screen readers: the row is then the sticky ContactProfileTabs, stopping under the name.
+   */
+  actionsLabel?: string;
   children: React.ReactNode;
   options?: React.ReactNode;
   optionsLabel: string;
@@ -22,7 +39,7 @@ interface ContactProfileHeaderProps {
 }
 
 /** Presentation only: callers retain permissions and existing action handlers. */
-export function ContactProfileHeader({ name, avatar, backgroundImage, verified, verifiedLabel, subtitle, toolbarContent, actions, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
+export function ContactProfileHeader({ name, avatar, backgroundImage, verified, verifiedLabel, subtitle, toolbarContent, actions, actionsLabel, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
   const [open, setOpen] = useState(false);
   const [failedPoster, setFailedPoster] = useState<string | null>(null);
   const visiblePoster = backgroundImage && failedPoster !== backgroundImage ? backgroundImage : null;
@@ -49,7 +66,7 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, verified, 
       const line = Math.max(0, Math.round((parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight));
       observer = new IntersectionObserver(([entry]) => {
         setCondensed(!entry.isIntersecting && entry.boundingClientRect.top < line);
-      }, { rootMargin: `-${line}px 0px 0px 0px` });
+      }, { rootMargin: watchedFrom(line) });
       observer.observe(heading);
     };
     watch();
@@ -155,7 +172,9 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, verified, 
         <h1 ref={title}>{name}</h1>
         {subtitle && <div className="contact-profile-subtitle">{subtitle}</div>}
       </div>
-      <div className="contact-profile-actions">{actions}</div>
+      {actionsLabel
+        ? <ContactProfileTabs label={actionsLabel} className="contact-profile-tabs--actions">{actions}</ContactProfileTabs>
+        : <div className="contact-profile-actions">{actions}</div>}
       <div className="contact-profile-details">{children}</div>
     </section>
   );
@@ -171,7 +190,7 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, verified, 
  * Stuck is read from a 1px mark just above the row: the row sticks once its natural top (the
  * mark's, plus the row's own top margin) reaches its sticky `top`.
  */
-export function ContactProfileTabs({ label, children }: { label: string; children: React.ReactNode }) {
+export function ContactProfileTabs({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   const nav = useRef<HTMLElement>(null);
   const mark = useRef<HTMLDivElement>(null);
   const [stuck, setStuck] = useState(false);
@@ -187,7 +206,7 @@ export function ContactProfileTabs({ label, children }: { label: string; childre
       const line = Math.max(0, Math.round((parseFloat(style.top) || 0) - (parseFloat(style.marginTop) || 0)));
       observer = new IntersectionObserver(([entry]) => {
         setStuck(!entry.isIntersecting && entry.boundingClientRect.top < line);
-      }, { rootMargin: `-${line}px 0px 0px 0px` });
+      }, { rootMargin: watchedFrom(line) });
       observer.observe(sentinel);
     };
     watch();
@@ -209,7 +228,7 @@ export function ContactProfileTabs({ label, children }: { label: string; childre
   return (
     <>
       <div ref={mark} className="contact-profile-tabs-mark" aria-hidden="true" />
-      <nav ref={nav} aria-label={label} className="contact-profile-tabs" data-stuck={stuck ? 'true' : undefined}>
+      <nav ref={nav} aria-label={label} className={className ? `contact-profile-tabs ${className}` : 'contact-profile-tabs'} data-stuck={stuck ? 'true' : undefined}>
         <div>{children}</div>
       </nav>
     </>

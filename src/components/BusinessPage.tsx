@@ -1409,13 +1409,15 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     </button>
                   </div>
                 }
-                options={isOwner ? (
-                  <button type="button" onClick={handleEdit}><Edit3 size={18} />{t('editProfile') || 'Editar perfil'}</button>
-                ) : null}
+                // "Partilhar" lives in the "…" menu, not the row of circles (the owner, 2026-10-10) —
+                // so visitors get the menu too.
+                options={<>
+                  {isOwner && <button type="button" onClick={handleEdit}><Edit3 size={18} />{t('editProfile') || 'Editar perfil'}</button>}
+                  <button type="button" onClick={() => setActiveSharePostId('profile')}><Share size={18} />{t('share')}</button>
+                </>}
                 actions={isOwner ? <>
                   <ContactProfileAction icon={<Plus />} label={t('createPost') || 'Nova publicação'} onClick={() => setShowCreatePost(true)} />
                   <ContactProfileAction icon={<LayoutDashboard />} label={t('hubOpenHub') || 'Hub Profissional'} disabled={isDeactivated} onClick={() => navigate('/dashboard')} />
-                  <ContactProfileAction icon={<Share />} label={t('share')} onClick={() => setActiveSharePostId('profile')} />
                   {/* Draws nothing for the owner, but still reads the follower count the toolbar shows. */}
                   <FollowBusinessButton businessId={profile.id} isOwner showCount={false} onCountChange={setFollowerCount} />
                 </> : <>
@@ -1424,7 +1426,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   <ContactProfileAction icon={<Calendar />} label={t('bookNow')} onClick={() => handleBookClick()} />
                   <ContactProfileAction icon={<MessageCircle />} label={t('message')} onClick={() => setShowContactModal(true)} />
                   <FollowBusinessButton businessId={profile.id} showCount={false} onCountChange={setFollowerCount} appearance="contact" />
-                  <ContactProfileAction icon={<Share />} label={t('share')} onClick={() => setActiveSharePostId('profile')} />
                 </>}
               >
                 {/* Below lg only: the sidebar's "Sobre" card isn't rendered there,

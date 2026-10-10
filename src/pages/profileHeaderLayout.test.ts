@@ -110,6 +110,35 @@ describe('contact profile header', () => {
     expect(readSource('src/pages/ProfilePage.tsx')).toContain("tab.hideOnDesktop && 'contact-profile-tab--phone-only'");
   });
 
+  it('gives the user profile ONE row of circles, and keeps share, CV and Jornada in the "…" menu', () => {
+    // The owner, 2026-10-10: "ponha os botões de publicação, repost, sobre e jornada na fila de
+    // círculos; remova partilhar (já existe nas opções) e meu CV (abaixo do botão de opções);
+    // jornada também nas opções".
+    const profile = readSource('src/pages/ProfilePage.tsx');
+    const actions = profile.slice(profile.indexOf('actionsLabel='), profile.indexOf('</ContactProfileHeader>'));
+    expect(actions).toContain("actionsLabel={t('profileNavigation') || 'Conteúdo do perfil'}");
+    for (const tab of ["id: 'posts'", "id: 'about'", "id: 'reposts'", "id: 'journey'"]) expect(actions).toContain(tab);
+    expect(actions).not.toContain('icon={<Share');
+    expect(actions).not.toContain('cvOption');
+    expect(profile).not.toContain('<ContactProfileTabs');
+    const options = profile.slice(profile.indexOf('options={<>'), profile.indexOf('actionsLabel='));
+    expect(options).toContain('{cvOption}');
+    expect(options).toContain("onClick={() => setActiveTab('journey')}");
+    expect(options).toContain('onClick={() => setShowProfileShare(true)}');
+    // The specialist: no share circle; "Partilhar" in its "…" menu, for visitors too.
+    const business = readSource('src/components/BusinessPage.tsx');
+    expect(business).not.toContain("icon={<Share />} label={t('share')}");
+    expect(business).toContain("<button type=\"button\" onClick={() => setActiveSharePostId('profile')}><Share size={18} />{t('share')}</button>");
+    // The header renders that row as the sticky ContactProfileTabs, in its own place under the name.
+    const header = readSource('src/components/ContactProfileHeader.tsx');
+    expect(header).toContain('<ContactProfileTabs label={actionsLabel} className="contact-profile-tabs--actions">{actions}</ContactProfileTabs>');
+    const css = readSource('src/components/contactProfile.css');
+    expect(css).toContain('.contact-profile-tabs--actions { margin: 22px auto 18px; }');
+    expect(css).toMatch(/#root \.contact-profile-tabs \.contact-profile-action,\s*#root \.contact-profile-tabs \.contact-profile-action-wrap \{[^}]*flex: 0 1 clamp\(54px, 16\.9vw, 66px\);/);
+    // A band you can see under the name and the circles: frosted, a shade above the black page.
+    expect(css).toContain('background: rgba(38, 38, 41, 0.72);');
+  });
+
   it('puts "Acompanhar" and "Seguir" in the row of circles, with their own state and handlers', () => {
     const profile = readSource('src/pages/ProfilePage.tsx');
     expect(profile).toContain('<AccompanyButton userId={profile.id} userName={profile.full_name} surface="profile" appearance="contact" />');
@@ -200,7 +229,9 @@ describe('contact profile header', () => {
       expect(source).toContain("backgroundImage={(");
       expect(source).toContain("resolveCanvasUrl(");
       expect(source).toContain("'preview')) || profile.");
-      expect(source).toContain('<ContactProfileTabs label={t(\'profileNavigation\')');
+      // The sticky row of circles: the user profile's is its header row (actions + tabs, the
+      // owner 2026-10-10); the specialist keeps its own tab row.
+      expect(source).toMatch(/actionsLabel=\{t\('profileNavigation'\)|<ContactProfileTabs label=\{t\('profileNavigation'\)/);
       expect(source).toContain('aria-current={activeTab');
     }
   });

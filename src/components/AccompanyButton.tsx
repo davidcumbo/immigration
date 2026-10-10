@@ -99,7 +99,7 @@ export function AccompanyButton({
   if (appearance === 'contact') {
     const stateLabel = rel.isAccompanying ? t('accompanying') || 'Acompanhando' : t('accompany') || 'Acompanhar';
     return (
-      <div ref={containerRef} className="relative">
+      <div ref={containerRef} className="contact-profile-action-wrap relative">
         <button
           type="button"
           onClick={handlePrimary}
