@@ -23,7 +23,7 @@ function latestMigrationDefinition(create: RegExp, terminator: RegExp): string {
   }
   return latest;
 }
-import { ContactProfileHeader, ContactProfileAction } from '../components/ContactProfileHeader';
+import { ContactProfileHeader, ContactProfileAction, ContactProfileTabs } from '../components/ContactProfileHeader';
 
 let host: HTMLDivElement;
 let root: Root;
@@ -146,13 +146,20 @@ describe('contact profile header', () => {
     expect(css).toContain('box-shadow: var(--lg-contour), var(--lg-lift)');
     expect(css).toContain('backdrop-filter: blur(var(--lg-blur))');
     expect(css).toContain('.contact-profile-header { display: contents; }');
-    // The owner, 2026-10-09: what stays at the top while the page scrolls is the TAB row — the
-    // toolbar and the action circles scroll away with the name, as on the iPhone.
-    expect(css).toContain('.contact-profile-tabs {\n  position: sticky');
-    expect(css).toContain('.contact-profile-toolbar {\n  position: relative;');
+    // The owner, 2026-10-09, with the iOS contact card scrolled: the toolbar (its side buttons,
+    // and the name once the big one has gone) stays at the top, the TAB row stops right under it,
+    // and the action circles scroll away with the name.
+    expect(css).toContain('.contact-profile-toolbar {\n  position: sticky;\n  top: var(--contact-toolbar-top);');
+    expect(css).toContain('.contact-profile-tabs {\n  position: sticky;');
+    expect(css).toContain('  top: var(--contact-tabs-top);');
     expect(css).toContain('.contact-profile-actions {\n  position: static;');
-    expect(css).toContain('top: var(--ui-bar-offset);');
-    expect(css).toContain('  .contact-profile-tabs { top: calc(2rem + env(safe-area-inset-top) + 10px); }');
+    expect(css).toContain('--contact-toolbar-top: max(0px, calc(env(safe-area-inset-top) - 10px));');
+    expect(css).toContain('--contact-tabs-top: calc(var(--contact-toolbar-top) + 62px);');
+    expect(css).toContain('  .contact-profile-page { --contact-toolbar-top: calc(2rem + env(safe-area-inset-top)); }');
+    // The frosted band shows only while condensed / stuck, and joins without a seam.
+    expect(css).toContain('.contact-profile-toolbar[data-condensed="true"]::before { opacity: 1; }');
+    expect(css).toContain('.contact-profile-tabs[data-stuck="true"]::before { opacity: 1; }');
+    expect(css).toContain('.contact-profile-page[data-tabs-stuck="true"] .contact-profile-toolbar::before {');
     // Sticky needs the window to be the scroller: the page clips sideways without becoming a
     // scroll box (it is as tall as its content, so a box of its own never scrolled and nothing
     // in it ever stuck).
@@ -193,7 +200,7 @@ describe('contact profile header', () => {
       expect(source).toContain("backgroundImage={(");
       expect(source).toContain("resolveCanvasUrl(");
       expect(source).toContain("'preview')) || profile.");
-      expect(source).toContain('className="contact-profile-tabs"');
+      expect(source).toContain('<ContactProfileTabs label={t(\'profileNavigation\')');
       expect(source).toContain('aria-current={activeTab');
     }
   });
@@ -264,6 +271,74 @@ describe('contact profile header', () => {
     for (const surface of ['contact-profile-control', 'contact-profile-options-panel', 'contact-profile-avatar', 'contact-profile-action']) {
       expect(source).toContain(`className="${surface} ui-liquid"`);
     }
+  });
+
+  // A stand-in IntersectionObserver: records each observer so a test can say what the page did.
+  function fakeObservers() {
+    const made: Array<{ fire: (entry: Partial<IntersectionObserverEntry>) => void; target?: Element; disconnected: boolean }> = [];
+    class FakeObserver {
+      target?: Element;
+      disconnected = false;
+      constructor(private cb: IntersectionObserverCallback) {
+        made.push(this as never);
+      }
+      fire(entry: Partial<IntersectionObserverEntry>) { this.cb([entry as IntersectionObserverEntry], this as never); }
+      observe(target: Element) { this.target = target; }
+      disconnect() { this.disconnected = true; }
+      unobserve() {}
+      takeRecords() { return []; }
+    }
+    vi.stubGlobal('IntersectionObserver', FakeObserver);
+    return made;
+  }
+
+  it('shows the name in the toolbar once the big one has scrolled under it, as the iOS card does', () => {
+    const observers = fakeObservers();
+    act(() => root.render(React.createElement(ContactProfileHeader, {
+      name: 'Bento Kiala', backLabel: 'Voltar', optionsLabel: 'Opções', onBack: vi.fn(),
+      actions: null, children: null, toolbarContent: React.createElement('span', null, '12 Posts'),
+    })));
+    const toolbar = host.querySelector('.contact-profile-toolbar')!;
+    const copy = toolbar.querySelector('.contact-profile-toolbar-title')!;
+    expect(copy.textContent).toBe('Bento Kiala');
+    expect(copy.getAttribute('aria-hidden')).toBe('true');
+    expect(toolbar.hasAttribute('data-condensed')).toBe(false);
+    // It watches the page's heading, the real name.
+    const watcher = observers.find((o) => o.target === host.querySelector('h1'))!;
+    expect(watcher).toBeTruthy();
+    act(() => watcher.fire({ isIntersecting: false, boundingClientRect: { top: -120 } as DOMRectReadOnly }));
+    expect(toolbar.getAttribute('data-condensed')).toBe('true');
+    act(() => watcher.fire({ isIntersecting: true, boundingClientRect: { top: 300 } as DOMRectReadOnly }));
+    expect(toolbar.hasAttribute('data-condensed')).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
+  it('marks the tab row, and the page, as stuck while the row is held under the toolbar', () => {
+    const observers = fakeObservers();
+    const page = document.createElement('div');
+    page.className = 'contact-profile-page';
+    host.appendChild(page);
+    const pageRoot = createRoot(page);
+    act(() => pageRoot.render(React.createElement(ContactProfileTabs, {
+      label: 'Conteúdo do perfil',
+      children: React.createElement('button', { type: 'button', 'aria-label': 'Publicações', 'aria-current': 'page' }),
+    })));
+    const nav = page.querySelector('nav')!;
+    expect(nav.getAttribute('aria-label')).toBe('Conteúdo do perfil');
+    expect(nav.className).toBe('contact-profile-tabs');
+    const mark = page.querySelector('.contact-profile-tabs-mark')!;
+    expect(mark.getAttribute('aria-hidden')).toBe('true');
+    const watcher = observers.find((o) => o.target === mark)!;
+    act(() => watcher.fire({ isIntersecting: false, boundingClientRect: { top: -40 } as DOMRectReadOnly }));
+    expect(nav.getAttribute('data-stuck')).toBe('true');
+    expect(page.dataset.tabsStuck).toBe('true');
+    act(() => watcher.fire({ isIntersecting: true, boundingClientRect: { top: 400 } as DOMRectReadOnly }));
+    expect(nav.hasAttribute('data-stuck')).toBe(false);
+    expect(page.dataset.tabsStuck).toBeUndefined();
+    act(() => watcher.fire({ isIntersecting: false, boundingClientRect: { top: -40 } as DOMRectReadOnly }));
+    act(() => pageRoot.unmount());
+    expect(page.dataset.tabsStuck).toBeUndefined();
+    vi.unstubAllGlobals();
   });
 
   it('marks the page as dark liquid only while a cartaz is shown, and clears it on unmount', () => {

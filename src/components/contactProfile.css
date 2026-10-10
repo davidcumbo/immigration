@@ -40,6 +40,12 @@
      `<main>` is not `.ui-page` (App.tsx's `isProfileSurfaceRoute`), so the token has to be
      declared here too or the toolbar would not land on /profile/edit's line. */
   --ui-bar-offset: max(10px, env(safe-area-inset-top));
+  /* Where the toolbar stops while the page scrolls: the top of the screen less its own 10px
+     padding, so its buttons stay where they started (under the notch, when there is one). From
+     768px the app's fixed navbar is above it, and it stops under that. The tab row stops
+     4px under the toolbar (58px tall). */
+  --contact-toolbar-top: max(0px, calc(env(safe-area-inset-top) - 10px));
+  --contact-tabs-top: calc(var(--contact-toolbar-top) + 62px);
   position: relative;
   isolation: isolate;
   min-height: 100dvh;
@@ -124,10 +130,13 @@
 .contact-profile-header--poster .contact-profile-identity h1 {
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.42);
 }
-/* The toolbar scrolls away with the name: the one row that stays at the top while the page
-   scrolls is the tab row (the owner, 2026-10-09). `relative` keeps its "…" panel's anchor. */
+/* The iOS contact card scrolled (the owner's reference, 2026-10-09: "os botões círculos da aba
+   param assim no topo com o nome e os botões laterais que já vivem no topo"): the toolbar stays
+   at the top with its side buttons, and once the big name has gone under it, it shows the name
+   between them; the tab row stops right under it. Their frosted band is below. */
 .contact-profile-toolbar {
-  position: relative;
+  position: sticky;
+  top: var(--contact-toolbar-top);
   z-index: 60;
   display: flex;
   align-items: center;
@@ -160,6 +169,82 @@
   flex: 1 1 auto;
   min-width: 0;
   margin: 0 7px;
+}
+/* The name in the toolbar once condensed: one line, centred between the side buttons. */
+.contact-profile-toolbar-title {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--contact-gutter) + 50px);
+  right: calc(var(--contact-gutter) + 50px);
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 22px;
+  letter-spacing: -0.3px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(calc(-50% + 6px));
+  transition: opacity 0.2s, transform 0.2s;
+  pointer-events: none;
+}
+.contact-profile-toolbar-content { transition: opacity 0.2s, visibility 0.2s; }
+.contact-profile-toolbar[data-condensed="true"] .contact-profile-toolbar-title {
+  opacity: 1;
+  transform: translateY(-50%);
+}
+.contact-profile-toolbar[data-condensed="true"] .contact-profile-toolbar-content {
+  opacity: 0;
+  visibility: hidden;
+}
+/* iOS 26's scroll edge: while condensed, a dark frosted band behind the toolbar, fading out
+   below it — and running on, without a seam, behind the tab row once that is stuck too. Dark
+   and flat as the platform is (AGENTS.md); it is not there before the name has gone. */
+.contact-profile-toolbar::before,
+.contact-profile-tabs::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  background: rgba(0, 0, 0, 0.55);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 18px), transparent);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.contact-profile-toolbar::before { inset: 0 0 -18px; }
+.contact-profile-toolbar[data-condensed="true"]::before { opacity: 1; }
+.contact-profile-page[data-tabs-stuck="true"] .contact-profile-toolbar::before {
+  bottom: 0;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.contact-profile-tabs::before {
+  top: -4px;
+  bottom: -18px;
+  left: calc(-1 * var(--contact-gutter));
+  right: calc(-1 * var(--contact-gutter));
+}
+.contact-profile-tabs[data-stuck="true"]::before { opacity: 1; }
+/* The 1px mark ContactProfileTabs watches to know the row is stuck; it takes no room. */
+.contact-profile-tabs-mark { height: 1px; margin-bottom: -1px; }
+@media (prefers-reduced-transparency: reduce) {
+  .contact-profile-toolbar::before,
+  .contact-profile-tabs::before {
+    background: rgba(0, 0, 0, 0.94);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .contact-profile-toolbar-title,
+  .contact-profile-toolbar-content,
+  .contact-profile-toolbar::before,
+  .contact-profile-tabs::before { transition: none; }
 }.contact-profile-options { position: relative; z-index: 45; }
 .contact-profile-options-panel {
   position: absolute;
@@ -453,12 +538,10 @@
    de abas"), just under the toolbar, floating as iOS 26 glass does over what passes beneath. */
 .contact-profile-tabs {
   position: sticky;
-  /* On a phone the profile has no app bar above it: the row stops where /profile/edit's bar
-     starts (`--ui-bar-offset`, 10px or the notch). */
-  top: var(--ui-bar-offset);
+  /* Right under the toolbar, which stays at the top too (`--contact-tabs-top`). */
+  top: var(--contact-tabs-top);
   z-index: 55;
   width: 100%;
-  max-width: 560px;
   margin: 24px auto 0;
   padding: 0;
 }
@@ -524,9 +607,9 @@
   /* The poster is `position: fixed`, so it is the one that offsets by the navbar's height. */
   .contact-profile-poster { top: calc(2rem + env(safe-area-inset-top)); }
   /* The window scrolls (the page is not a scroll box — see `.contact-profile-page`), and from
-     768px the app's navbar is fixed over it, 2rem plus the notch tall: the tab row stops 10px
-     under it. */
-  .contact-profile-tabs { top: calc(2rem + env(safe-area-inset-top) + 10px); }
+     768px the app's navbar is fixed over it, 2rem plus the notch tall: the toolbar stops under
+     it, and the tab row under the toolbar. */
+  .contact-profile-page { --contact-toolbar-top: calc(2rem + env(safe-area-inset-top)); }
 }
 @media (min-width: 1024px) {
   .contact-profile-page { --contact-gutter: 32px; }
@@ -556,6 +639,7 @@
   .contact-profile-columns > main { width: 100%; max-width: 640px; justify-self: center; }
   .contact-profile-actions { width: 100%; margin-right: 0; margin-left: 0; }
   .contact-profile-toolbar { margin-right: 0; margin-bottom: 40px; margin-left: 0; }
+  .contact-profile-tabs::before { left: 0; right: 0; }
 }
 :root[data-theme="light"] .contact-profile-sidebar {
   color-scheme: light;
@@ -661,6 +745,7 @@
   color: #111113;
 }
 :root[data-theme="light"] #root .contact-profile-page:not(:has(.contact-profile-header--poster)) :is(
+  .contact-profile-toolbar-title,
   .contact-profile-control,
   .contact-profile-action,
   .contact-profile-options-panel > :is(button, a),
@@ -673,6 +758,10 @@
 ) {
   color: #111113;
   text-shadow: none;
+}
+/* The scroll-edge band in daylight: frosted white, so the ink name and symbols stay on light. */
+:root[data-theme="light"] #root .contact-profile-page:not(:has(.contact-profile-header--poster)) :is(.contact-profile-toolbar, .contact-profile-tabs)::before {
+  background: rgba(255, 255, 255, 0.74);
 }
 /* The glass itself needs nothing here: with no cartaz the page carries no `data-liquid`, so
    its liquid surfaces take the theme's own daylight values from surface.css. */

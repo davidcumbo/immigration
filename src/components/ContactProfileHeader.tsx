@@ -30,7 +30,35 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, verified, 
   const trigger = useRef<HTMLButtonElement>(null);
   const poster = useRef<HTMLDivElement>(null);
   const header = useRef<HTMLElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const [condensed, setCondensed] = useState(false);
   const optionsId = useId();
+
+  // The iOS contact card scrolled (the owner's reference, 2026-10-09): once the big name has gone
+  // under the toolbar, the toolbar shows the name between its side buttons. "Under the toolbar"
+  // is measured where the toolbar stops — its sticky `top` plus its height — so the swap happens
+  // exactly as the name disappears behind it, at every width.
+  useEffect(() => {
+    const bar = toolbar.current;
+    const heading = title.current;
+    if (!bar || !heading || typeof IntersectionObserver === 'undefined') return;
+    let observer: IntersectionObserver | null = null;
+    const watch = () => {
+      observer?.disconnect();
+      const line = Math.max(0, Math.round((parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight));
+      observer = new IntersectionObserver(([entry]) => {
+        setCondensed(!entry.isIntersecting && entry.boundingClientRect.top < line);
+      }, { rootMargin: `-${line}px 0px 0px 0px` });
+      observer.observe(heading);
+    };
+    watch();
+    window.addEventListener('resize', watch, { passive: true });
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', watch);
+    };
+  }, []);
 
   // Over a cartaz the whole profile is dark liquid glass in either theme — its words are white on
   // a photo, and daylight glass under them would erase them. The page is the region to mark,
@@ -92,11 +120,14 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, verified, 
       )}
       {/* `ui-liquid` on every glass surface below: the platform's one liquid material
           (surface.css); contactProfile.css states only the shapes. */}
-      <div className="contact-profile-toolbar">
+      <div ref={toolbar} className="contact-profile-toolbar" data-condensed={condensed ? 'true' : undefined}>
         <button type="button" className="contact-profile-control ui-liquid" onClick={onBack} aria-label={backLabel}>
           <ArrowLeft size={20} />
         </button>
         {toolbarContent && <div className="contact-profile-toolbar-content">{toolbarContent}</div>}
+        {/* The name the toolbar shows once the big one has scrolled under it. A copy: the h1
+            below stays the page's heading, so this one is hidden from screen readers. */}
+        <div className="contact-profile-toolbar-title" aria-hidden="true">{name}</div>
         <div ref={container} className="contact-profile-options" onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
         }}>
@@ -121,12 +152,67 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, verified, 
           <Avatar key={avatar} src={avatar} alt={name} className="h-full w-full rounded-full object-cover" />
           {verified && <span className="contact-profile-verified"><VerifiedBadge ring label={verifiedLabel} /></span>}
         </div>
-        <h1>{name}</h1>
+        <h1 ref={title}>{name}</h1>
         {subtitle && <div className="contact-profile-subtitle">{subtitle}</div>}
       </div>
       <div className="contact-profile-actions">{actions}</div>
       <div className="contact-profile-details">{children}</div>
     </section>
+  );
+}
+
+/**
+ * The profile's tab row, on both profiles: round glass tabs on one line that stick just under the
+ * toolbar while the page scrolls (the owner, 2026-10-09: "os botões círculos da aba param assim
+ * no topo com o nome e os botões laterais"). Only while it is stuck does a frosted band sit behind
+ * it — iOS 26's scroll edge — so what scrolls underneath never fights the symbols; and the page is
+ * told (`data-tabs-stuck`), so the toolbar's band joins it without a seam.
+ *
+ * Stuck is read from a 1px mark just above the row: the row sticks once its natural top (the
+ * mark's, plus the row's own top margin) reaches its sticky `top`.
+ */
+export function ContactProfileTabs({ label, children }: { label: string; children: React.ReactNode }) {
+  const nav = useRef<HTMLElement>(null);
+  const mark = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
+
+  useEffect(() => {
+    const row = nav.current;
+    const sentinel = mark.current;
+    if (!row || !sentinel || typeof IntersectionObserver === 'undefined') return;
+    let observer: IntersectionObserver | null = null;
+    const watch = () => {
+      observer?.disconnect();
+      const style = getComputedStyle(row);
+      const line = Math.max(0, Math.round((parseFloat(style.top) || 0) - (parseFloat(style.marginTop) || 0)));
+      observer = new IntersectionObserver(([entry]) => {
+        setStuck(!entry.isIntersecting && entry.boundingClientRect.top < line);
+      }, { rootMargin: `-${line}px 0px 0px 0px` });
+      observer.observe(sentinel);
+    };
+    watch();
+    window.addEventListener('resize', watch, { passive: true });
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', watch);
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const page = nav.current?.closest<HTMLElement>('.contact-profile-page');
+    if (!page) return;
+    if (stuck) page.dataset.tabsStuck = 'true';
+    else delete page.dataset.tabsStuck;
+    return () => { delete page.dataset.tabsStuck; };
+  }, [stuck]);
+
+  return (
+    <>
+      <div ref={mark} className="contact-profile-tabs-mark" aria-hidden="true" />
+      <nav ref={nav} aria-label={label} className="contact-profile-tabs" data-stuck={stuck ? 'true' : undefined}>
+        <div>{children}</div>
+      </nav>
+    </>
   );
 }
 

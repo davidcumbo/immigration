@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { MapPin, Briefcase, Star, CheckCircle2, MessageSquare, Calendar, MoreHorizontal, Grid, FileText, StarHalf, X, Clock, DollarSign, Check, PlusCircle, Send, Image as ImageIcon, Loader2, User, Trash2, Shield, Mail, Phone, Bookmark, Share2, Share, MessageCircle, Bell, CheckCircle, AlertCircle, AlertTriangle, Edit3, Globe, Zap, Package, Copy, Video, Search, LayoutDashboard, Settings as LucideSettings, Plus, Clapperboard, Megaphone, BarChart3 } from 'lucide-react';
-import { ContactProfileHeader, ContactProfileAction } from './ContactProfileHeader';
+import { ContactProfileHeader, ContactProfileAction, ContactProfileTabs } from './ContactProfileHeader';
 import { UiField, UiEmptyState } from './ui/Surface';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
@@ -1443,10 +1443,9 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 {activeSharePostId === 'profile' && <ShareMenu url={window.location.href} title={profile.name} onClose={() => setActiveSharePostId(null)} />}
               </AnimatePresence>
 
-                              <nav aria-label={t('profileNavigation') || 'Conteúdo do especialista'} className="contact-profile-tabs">
-                  {/* One line of round glass tabs, the row that stays at the top while the page
-                      scrolls (the owner, 2026-10-09) — contactProfile.css. */}
-                  <div>
+                {/* One line of round glass tabs that stops under the toolbar while the page
+                    scrolls (the owner, 2026-10-09) — ContactProfileTabs, contactProfile.css. */}
+                <ContactProfileTabs label={t('profileNavigation') || 'Conteúdo do especialista'}>
                     {(['posts', 'shorts', 'services', ...((interactiveMenu || activeTab === 'menu') ? ['menu'] : []), 'reviews', ...(isOwner ? ['appointments'] : [])] as const).map((tab) => {
                       const label = tab === 'reviews' ? t('reviewsLabel') : t(tab);
                       return (
@@ -1471,8 +1470,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         </button>
                       );
                     })}
-                  </div>
-                </nav>
+                </ContactProfileTabs>
               {/* Dynamic Content Area inside Left Column */}
               <div className="mt-6">
                 <AnimatePresence mode="wait">

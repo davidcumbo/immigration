@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { User, Users, MapPin, Calendar, Pencil, Grid, MessageSquare, Share, Shield, MoreHorizontal, Copy, Check, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe, BarChart3, ChevronRight, FileText, Plane } from 'lucide-react';
 import { UiSectionLabel, UiEmptyState } from '../components/ui/Surface';
-import { ContactProfileHeader, ContactProfileAction } from '../components/ContactProfileHeader';
+import { ContactProfileHeader, ContactProfileAction, ContactProfileTabs } from '../components/ContactProfileHeader';
 import { Avatar } from '../components/Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
@@ -1475,13 +1475,9 @@ export function ProfilePage() {
               )}
 
             </section></>)}
-                          <nav
-                aria-label={t('profileNavigation') || 'Conteúdo do perfil'}
-                className="contact-profile-tabs"
-              >
-                {/* One line of round glass tabs, the row that stays at the top while the page
-                    scrolls (the owner, 2026-10-09) — contactProfile.css. */}
-                <div>
+              {/* One line of round glass tabs that stops under the toolbar while the page scrolls
+                  (the owner, 2026-10-09) — ContactProfileTabs, contactProfile.css. */}
+              <ContactProfileTabs label={t('profileNavigation') || 'Conteúdo do perfil'}>
                   {[
                     { id: 'posts', label: t('posts') || 'Posts', icon: Grid, hideOnDesktop: false },
                     // Desktop already shows this in the sidebar card — the tab
@@ -1505,8 +1501,7 @@ export function ProfilePage() {
                       <span className="contact-profile-tab-label">{tab.label}</span>
                     </button>
                   ))}
-                </div>
-              </nav>
+              </ContactProfileTabs>
 
 
             {/* Dynamic Content Area inside Left Column */}
