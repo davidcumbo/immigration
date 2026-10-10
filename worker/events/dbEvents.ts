@@ -29,7 +29,7 @@
  * inside a five-second window into one database call and one cache write.
  *
  * SESSION PULSE. The same route, the same signature, also carries `kind: "session_pulse"` events
- * (migration 20261009260000): the accounts whose unread/compliance flags may have changed, so
+ * (migration 20261009270000): the accounts whose unread/compliance flags may have changed, so
  * their cached pulse is dropped. Parsed and applied in worker/events/pulseEvents.ts.
  */
 
@@ -277,7 +277,7 @@ export async function handleDbEvent(request: Request, env: DbEventsEnv, deps: Db
     return deps.json({ error: 'Invalid request body.' }, 400);
   }
 
-  // Whose session pulse may have changed (worker/events/pulseEvents.ts, migration 20261009260000).
+  // Whose session pulse may have changed (worker/events/pulseEvents.ts, migration 20261009270000).
   // Same signature, same route, its own closed set of tables.
   if (isPulseEventBody(parsed)) {
     const pulseEvent = parsePulseEvent(parsed);

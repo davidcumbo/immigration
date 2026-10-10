@@ -9,7 +9,7 @@
  * another account's entry.
  *
  * HOW IT STAYS RIGHT. Not by its TTL. The database drops the entry within seconds of any write
- * that can flip one of the flags (migration 20261009260000: a statement trigger on the four tables
+ * that can flip one of the flags (migration 20261009270000: a statement trigger on the four tables
  * the flags are read from posts the affected account ids to /api/internal/db-event, and
  * worker/events/pulseEvents.ts deletes these keys). The browser also asks past the cache right
  * after its own writes (`?fresh=1`). TTL.SESSION_PULSE is the safety net for an event that never

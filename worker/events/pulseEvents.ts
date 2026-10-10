@@ -1,14 +1,16 @@
 /**
  * Session-pulse change events: the database telling the edge whose badge flags may have changed.
  *
- *   statement trigger on direct_messages / admin_user_messages / notifications / compliance_demands
+ *   statement trigger on notifications / compliance_demands (every write) and on
+ *   direct_messages / admin_user_messages (DELETE only)
  *     ─▶ pg_net ─▶ POST /api/internal/db-event (HMAC-signed, worker/events/dbEvents.ts)
  *     ─▶ here: drop those accounts' cached pulses (worker/cache/sessionPulse.ts)
+ *   a message sent through the Worker ─▶ invalidatePulseAfterSend (below), no database work
  *
- * The database half is migration 20261009260000. It sends one event per STATEMENT, not per row,
- * and only for the accounts whose flag actually flipped (a second unread message to someone who
- * already has one changes nothing and sends nothing), so a chat burst or a "mark everything read"
- * costs one event. Bulk statements are chunked to PULSE_EVENT_MAX_MEMBERS accounts per event.
+ * The database half is migration 20261009270000. It sends one event per STATEMENT, not per row,
+ * and only for the accounts whose flag actually flipped (a second unread notification to someone
+ * who already has one changes nothing and sends nothing), so a "mark everything read" costs one
+ * event. Bulk statements are chunked to PULSE_EVENT_MAX_MEMBERS accounts per event.
  *
  * TRUST. The signature has already been verified by handleDbEvent before anything here runs. The
  * payload is still treated as untrusted: the table and operation come from a closed set, every
@@ -97,6 +99,57 @@ export interface PulseEventOutcome {
 export interface PulseEventDeps {
   now: () => number;
   sleep: (ms: number) => Promise<void>;
+}
+
+/**
+ * A message was just written through the Worker's send route: drop the RECEIVER's cached pulse.
+ *
+ * WHY HERE AND NOT IN THE DATABASE. In an open conversation the app marks every incoming message
+ * read with its own UPDATE, so a database trigger on the message tables would see the receiver's
+ * flag flip on the insert and back on the read: two signed pg_net requests from the database host
+ * per chat message (rehearsed: 20 events for 10 messages). Every message the app sends goes through
+ * /api/social/message or /api/social/admin-message, which already knows the receiver once the
+ * insert has committed — so the drop costs one KV delete and no database work at all. The trigger
+ * keeps only DELETE on those tables (migration 20261009270000). The read that follows is not
+ * announced at all: an entry that says "unread messages: yes" lives two minutes at most
+ * (TTL.SESSION_PULSE_UNREAD_MESSAGES, worker/session/pulse.ts).
+ *
+ * The same 2 s delay as an event (a pulse that read the database just before the insert committed
+ * must not store its old answer after the delete) and the same single retry.
+ *
+ * COALESCED per isolate: while a delete for this receiver is already scheduled, a further send is
+ * covered by it — it committed before that delete runs — so a burst of messages to one person
+ * costs one KV delete per 2 s per isolate, not one per message. The sender's own rate limits
+ * (25 per 10 s, 90 per minute) bound the rest.
+ */
+const pendingSendDrops = new Map<string, number>();
+/** Bounded: past this many receivers with a drop in the air, sends are not coalesced (never skipped). */
+const PENDING_SEND_DROPS_MAX = 5_000;
+
+export async function invalidatePulseAfterSend(
+  env: RedisEnv,
+  table: 'direct_messages' | 'admin_user_messages',
+  receiverId: string,
+  deps: PulseEventDeps,
+): Promise<PulseEventOutcome | null> {
+  if (typeof receiverId !== 'string' || !UUID_RE.test(receiverId)) return null;
+  const id = receiverId.toLowerCase();
+  const now = deps.now();
+  const scheduledAt = pendingSendDrops.get(id);
+  if (scheduledAt !== undefined && scheduledAt > now) return null;
+  const runsAt = now + PULSE_INVALIDATE_DELAY_MS;
+  const tracked = pendingSendDrops.size < PENDING_SEND_DROPS_MAX || pendingSendDrops.has(id);
+  if (tracked) pendingSendDrops.set(id, runsAt);
+  try {
+    return await applyPulseEvent(env, { table, op: 'INSERT', members: [id], due: new Map() }, deps);
+  } finally {
+    if (tracked && pendingSendDrops.get(id) === runsAt) pendingSendDrops.delete(id);
+  }
+}
+
+/** Tests only: forget the coalescing state between cases. */
+export function resetPulseSendCoalescingForTests(): void {
+  pendingSendDrops.clear();
 }
 
 export async function applyPulseEvent(env: RedisEnv, event: PulseEvent, deps: PulseEventDeps): Promise<PulseEventOutcome> {

@@ -186,11 +186,20 @@ export const TTL = {
   /**
    * The caller's own badge flags (worker/session/pulse.ts). NOT the freshness of the badges: the
    * database drops the entry within seconds of any write that can flip a flag (migration
-   * 20261009260000 → /api/internal/db-event), and the browser asks past the cache right after its
+   * 20261009270000 → /api/internal/db-event), and the browser asks past the cache right after its
    * own writes. This is only the safety net for an event that never arrived — a lost event costs at
    * most ten minutes of a stale badge. Capped lower by the next scheduled notification's due time.
    */
   SESSION_PULSE: 10 * 60,
+  /**
+   * An entry that says "unread messages: yes" lives at most two minutes. Reading a message is the
+   * one flip nothing announces (the read UPDATE has no trigger — in an open conversation it would
+   * cost a pg_net request per chat message — and the reader's own `?fresh=1` refresh can be lost
+   * or race a send's drop), so this bounds how long a badge can stay lit after the last unread
+   * message was read. "No" entries keep the full safety TTL: a new message is announced by the
+   * send route.
+   */
+  SESSION_PULSE_UNREAD_MESSAGES: 2 * 60,
   /**
    * Just after a scheduled notification falls due, the flags are re-read every half minute for
    * two minutes, so a clock difference between the Worker and the database (or a transaction that

@@ -1,5 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import worker from './index';
+import { cacheKeys } from './cache/keys';
 import {
   normalizeContents,
   buildRestBody,
@@ -2537,6 +2538,86 @@ describe('Message writes (production hardening)', () => {
     const response = await post('/api/social/message', { receiverId: RECEIVER_ID, text: 'oi' });
     expect(response.status).toBe(423);
     expect(calls.some((c) => c.url.includes('/rest/v1/direct_messages'))).toBe(false);
+  });
+
+  describe('the receiver\x27s cached session pulse (the database does not announce message inserts)', () => {
+    const BYSTANDER_ID = '77777777-7777-7777-7777-777777777777';
+    const pulseKey = (id: string) => cacheKeys.sessionPulse(id);
+
+    function pulseKv() {
+      const store = new Map<string, string>();
+      for (const id of [RECEIVER_ID, BYSTANDER_ID]) {
+        store.set(pulseKey(id), JSON.stringify({ value: { unread_messages: false, unread_notifications: false, pending_compliance: false }, expiresAt: Date.now() + 600_000 }));
+      }
+      return {
+        store,
+        get: vi.fn(async (key: string) => { const raw = store.get(key); return raw ? JSON.parse(raw) : null; }),
+        put: vi.fn(async (key: string, value: string) => { store.set(key, value); }),
+        delete: vi.fn(async (key: string) => { store.delete(key); }),
+      };
+    }
+
+    async function send(path: string, body: unknown, overrides: Record<string, unknown> = {}) {
+      const kv = pulseKv();
+      const waits: Promise<unknown>[] = [];
+      const response = await worker.fetch(
+        new Request(`https://example.test${path}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TEST_JWT}` },
+          body: JSON.stringify(body),
+        }),
+        { ...messageEnv, CACHE_KV: kv, SESSION_PULSE_EDGE: 'on', ...overrides },
+        { waitUntil: (promise: Promise<unknown>) => { waits.push(promise); } } as any,
+      );
+      // The drop waits out the in-flight window (2 s) and may retry once (1.5 s).
+      await vi.advanceTimersByTimeAsync(5_000);
+      await Promise.all(waits);
+      return { response, kv, waits };
+    }
+
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('drops exactly the receiver\x27s entry after a committed direct message', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      stubMessageFetch({ userId: 'user-1' });
+      const { response, kv } = await send('/api/social/message', { id: MESSAGE_ID, receiverId: RECEIVER_ID, text: 'oi' });
+      expect(response.status).toBe(200);
+      expect(kv.delete.mock.calls.map((call) => call[0])).toEqual([pulseKey(RECEIVER_ID)]);
+      expect(kv.store.has(pulseKey(BYSTANDER_ID))).toBe(true);
+    });
+
+    it('drops it after a support (admin) message too', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      stubMessageFetch({ userId: 'user-1' });
+      const { response, kv } = await send('/api/social/admin-message', { id: MESSAGE_ID, receiverId: RECEIVER_ID, text: 'ajuda' });
+      expect(response.status).toBe(200);
+      expect(kv.store.has(pulseKey(RECEIVER_ID))).toBe(false);
+    });
+
+    it('drops it on an idempotent retry (23505): the first attempt may have died after commit', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      stubMessageFetch({ userId: 'user-1', insertStatus: 409, insertErrorBody: { code: '23505' } });
+      const { response, kv } = await send('/api/social/message', { id: MESSAGE_ID, receiverId: RECEIVER_ID, text: 'retry' });
+      expect(response.status).toBe(200);
+      expect(kv.store.has(pulseKey(RECEIVER_ID))).toBe(false);
+    });
+
+    it('leaves it alone when the insert was refused', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      stubMessageFetch({ userId: 'user-1', insertStatus: 403, insertErrorBody: { code: '42501' } });
+      const { response, kv } = await send('/api/social/message', { receiverId: RECEIVER_ID, text: 'oi' });
+      expect(response.status).toBe(403);
+      expect(kv.delete).not.toHaveBeenCalled();
+    });
+
+    it('does nothing while the pulse edge is off (no KV write is spent)', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      stubMessageFetch({ userId: 'user-1' });
+      const { response, kv, waits } = await send('/api/social/message', { receiverId: RECEIVER_ID, text: 'oi' }, { SESSION_PULSE_EDGE: undefined });
+      expect(response.status).toBe(200);
+      expect(kv.delete).not.toHaveBeenCalled();
+      expect(waits).toHaveLength(0);
+    });
   });
 });
 

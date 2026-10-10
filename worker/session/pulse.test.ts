@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SESSION_PULSE_ROUTE, handleSessionPulse, sessionPulseEdgeServes } from './pulse';
+import {
+  SESSION_PULSE_ROUTE, SESSION_PULSE_SLOW_READ_MS, handleSessionPulse, sessionPulseAuthMode, sessionPulseEdgeServes,
+  sessionPulseEntryTtl,
+} from './pulse';
 import {
   isSessionPulseFlags, sessionPulseTtlSeconds, writeSessionPulseDue,
 } from '../cache/sessionPulse';
@@ -19,6 +22,8 @@ const OTHER = 'b3a7c5e1-3333-4b22-8888-fedcbafedcba';
 const NOW = Date.parse('2026-10-09T12:00:00Z');
 const NOW_S = Math.floor(NOW / 1000);
 const FLAGS = { unread_messages: true, unread_notifications: false, pending_compliance: false };
+/** Nothing unread, nothing pending: the entry that keeps the full safety TTL. */
+const QUIET = { unread_messages: false, unread_notifications: false, pending_compliance: false };
 
 function fakeKv() {
   const store = new Map<string, string>();
@@ -69,8 +74,10 @@ const makeEnv = (kv = fakeKv(), overrides: Record<string, unknown> = {}) => ({
 /** Tokens map to accounts as Auth would: "jwt-user" is USER, "jwt-other" is OTHER, anything else nobody. */
 const deps = () => {
   const getUserId = vi.fn(async (token: string) => (token === 'jwt-user' ? USER : token === 'jwt-other' ? OTHER : null));
+  const getUserIdLocal = vi.fn(async (token: string) => (token === 'jwt-user' ? USER : token === 'jwt-other' ? OTHER : null));
   return {
     getUserId,
+    getUserIdLocal,
     getBearerToken: (request: Request) => request.headers.get('Authorization')?.replace(/^Bearer /, '') ?? null,
     json: (body: unknown, status = 200, extra: Record<string, string> = {}) => Response.json(body as any, { status, headers: extra }),
     now: () => NOW,
@@ -143,6 +150,53 @@ describe('authentication', () => {
   });
 });
 
+describe('how the token is confirmed (SESSION_PULSE_AUTH, the owner decides)', () => {
+  it('is "platform" unless it says exactly "local"', () => {
+    for (const value of [undefined, '', 'platform', 'remote', 'locally', 'off']) {
+      expect(sessionPulseAuthMode(makeEnv(fakeKv(), { SESSION_PULSE_AUTH: value }))).toBe('platform');
+    }
+    for (const value of ['local', 'LOCAL', ' local ']) {
+      expect(sessionPulseAuthMode(makeEnv(fakeKv(), { SESSION_PULSE_AUTH: value }))).toBe('local');
+    }
+  });
+
+  it('"platform" (the default) confirms with the platform getUserId and never the signature-only check', async () => {
+    vi.stubGlobal('fetch', fakeSupabase().fetchMock);
+    const d = deps();
+    const res = await handleSessionPulse(get(), makeEnv(), d);
+    expect(res.status).toBe(200);
+    expect(d.getUserId).toHaveBeenCalledWith('jwt-user');
+    expect(d.getUserIdLocal).not.toHaveBeenCalled();
+  });
+
+  it('"local" uses the signature-only check and never the platform one (no Auth call, no verdict write)', async () => {
+    const kv = fakeKv();
+    vi.stubGlobal('fetch', fakeSupabase().fetchMock);
+    const d = deps();
+    const res = await handleSessionPulse(get(), makeEnv(kv, { SESSION_PULSE_AUTH: 'local' }), d);
+    expect(res.status).toBe(200);
+    expect(d.getUserIdLocal).toHaveBeenCalledWith('jwt-user');
+    expect(d.getUserId).not.toHaveBeenCalled();
+    expect(cachedFlags(kv, USER)).toEqual(FLAGS);
+  });
+
+  it('"local" still refuses a token the signature check rejects: 401, no database call', async () => {
+    const { calls, fetchMock } = fakeSupabase();
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await handleSessionPulse(get('', 'forged'), makeEnv(fakeKv(), { SESSION_PULSE_AUTH: 'local' }), deps());
+    expect(res.status).toBe(401);
+    expect(calls).toEqual([]);
+  });
+
+  it('"local" without a signature-only dependency falls back to the platform check', async () => {
+    vi.stubGlobal('fetch', fakeSupabase().fetchMock);
+    const d = { ...deps(), getUserIdLocal: undefined };
+    const res = await handleSessionPulse(get(), makeEnv(fakeKv(), { SESSION_PULSE_AUTH: 'local' }), d);
+    expect(res.status).toBe(200);
+    expect(d.getUserId).toHaveBeenCalledWith('jwt-user');
+  });
+});
+
 describe('the rate limit', () => {
   it('is per verified account', async () => {
     vi.stubGlobal('fetch', fakeSupabase().fetchMock);
@@ -182,10 +236,6 @@ describe('miss, hit and fresh', () => {
     expect(calls).toEqual([{ fn: 'session_pulse', token: 'jwt-user' }]);
     expect(cachedFlags(kv, USER)).toEqual(FLAGS);
     expect([...kv.store.keys()]).toEqual([cacheKeys.sessionPulse(USER)]);
-    // The safety TTL: ten minutes (less the cache layer's jitter), never more.
-    const options = kv.put.mock.calls[0][2] as { expirationTtl: number };
-    expect(options.expirationTtl).toBeLessThanOrEqual(TTL.SESSION_PULSE);
-    expect(options.expirationTtl).toBeGreaterThanOrEqual(Math.floor(TTL.SESSION_PULSE * 0.9));
   });
 
   it('a hit answers from the cache and does not ask the database', async () => {
@@ -268,6 +318,80 @@ describe('fails closed on anything but a pulse (503, nothing cached)', () => {
     const res = await handleSessionPulse(get(), makeEnv(kv), deps());
     expect(res.status).toBe(503);
     expect(kv.store.size).toBe(0);
+  });
+});
+
+describe('a slow database answer is not trusted for long', () => {
+  it('a read slower than SESSION_PULSE_SLOW_READ_MS is cached only for the settle window', async () => {
+    const kv = fakeKv();
+    vi.stubGlobal('fetch', fakeSupabase().fetchMock);
+    // The clock: the read starts at NOW and comes back after the slow threshold.
+    const times = [NOW, NOW + SESSION_PULSE_SLOW_READ_MS + 1];
+    const d = { ...deps(), now: () => times.shift() ?? NOW + SESSION_PULSE_SLOW_READ_MS + 1 };
+    const res = await handleSessionPulse(get(), makeEnv(kv), d);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(FLAGS);
+    const envelope = JSON.parse(kv.store.get(cacheKeys.sessionPulse(USER))!);
+    expect(envelope.expiresAt - NOW).toBeLessThanOrEqual(TTL.SESSION_PULSE_SETTLE * 1000);
+  });
+
+  it('a read at the threshold keeps the full safety TTL', async () => {
+    const kv = fakeKv();
+    vi.stubGlobal('fetch', fakeSupabase(() => Response.json(QUIET)).fetchMock);
+    const times = [NOW, NOW + SESSION_PULSE_SLOW_READ_MS];
+    const d = { ...deps(), now: () => times.shift() ?? NOW + SESSION_PULSE_SLOW_READ_MS };
+    await handleSessionPulse(get(), makeEnv(kv), d);
+    const envelope = JSON.parse(kv.store.get(cacheKeys.sessionPulse(USER))!);
+    expect(envelope.expiresAt - NOW).toBeGreaterThanOrEqual(Math.floor(TTL.SESSION_PULSE * 0.9) * 1000);
+  });
+});
+
+describe('how long an answer is kept', () => {
+  /** The stored entry's lifetime, from the envelope (precise) and the KV expiry (60 s floor). */
+  async function storedLifetime(answer: typeof FLAGS) {
+    const kv = fakeKv();
+    vi.stubGlobal('fetch', fakeSupabase(() => Response.json(answer)).fetchMock);
+    const res = await handleSessionPulse(get(), makeEnv(kv), deps());
+    expect(res.status).toBe(200);
+    const envelope = JSON.parse(kv.store.get(cacheKeys.sessionPulse(USER))!);
+    const options = kv.put.mock.calls[0][2] as { expirationTtl: number };
+    return { envelopeSeconds: (envelope.expiresAt - NOW) / 1000, expirationTtl: options.expirationTtl };
+  }
+
+  it('nothing unread: the ten-minute safety TTL (less the jitter), never more', async () => {
+    const { envelopeSeconds, expirationTtl } = await storedLifetime(QUIET);
+    expect(envelopeSeconds).toBeLessThanOrEqual(TTL.SESSION_PULSE);
+    expect(envelopeSeconds).toBeGreaterThanOrEqual(Math.floor(TTL.SESSION_PULSE * 0.9));
+    expect(expirationTtl).toBe(envelopeSeconds);
+  });
+
+  it('"unread messages: yes" lives two minutes at most — a read is the one flip nothing announces', async () => {
+    const { envelopeSeconds, expirationTtl } = await storedLifetime({ ...QUIET, unread_messages: true });
+    expect(TTL.SESSION_PULSE_UNREAD_MESSAGES).toBe(120);
+    expect(envelopeSeconds).toBeLessThanOrEqual(TTL.SESSION_PULSE_UNREAD_MESSAGES);
+    expect(envelopeSeconds).toBeGreaterThanOrEqual(Math.floor(TTL.SESSION_PULSE_UNREAD_MESSAGES * 0.9));
+    expect(expirationTtl).toBe(envelopeSeconds);
+  });
+
+  it('unread notifications or a pending demand alone keep the full TTL: every write to those tables is announced', async () => {
+    for (const answer of [{ ...QUIET, unread_notifications: true }, { ...QUIET, pending_compliance: true }]) {
+      const { envelopeSeconds } = await storedLifetime(answer);
+      expect(envelopeSeconds).toBeGreaterThanOrEqual(Math.floor(TTL.SESSION_PULSE * 0.9));
+    }
+  });
+
+  it('sessionPulseEntryTtl: the smallest cap wins — due time, unread messages, slow read', () => {
+    const unread = { ...QUIET, unread_messages: true };
+    expect(sessionPulseEntryTtl(QUIET, NOW, null, 10)).toBe(TTL.SESSION_PULSE);
+    expect(sessionPulseEntryTtl(unread, NOW, null, 10)).toBe(TTL.SESSION_PULSE_UNREAD_MESSAGES);
+    // A due time sooner than two minutes beats the unread cap; a later one does not.
+    expect(sessionPulseEntryTtl(unread, NOW, [NOW_S + 45], 10)).toBe(45);
+    expect(sessionPulseEntryTtl(unread, NOW, [NOW_S + 300], 10)).toBe(TTL.SESSION_PULSE_UNREAD_MESSAGES);
+    expect(sessionPulseEntryTtl(QUIET, NOW, [NOW_S + 300], 10)).toBe(300);
+    // A slow read beats everything above it.
+    expect(sessionPulseEntryTtl(unread, NOW, null, SESSION_PULSE_SLOW_READ_MS + 1)).toBe(TTL.SESSION_PULSE_SETTLE);
+    expect(sessionPulseEntryTtl(QUIET, NOW, [NOW_S + 3_600], SESSION_PULSE_SLOW_READ_MS + 1)).toBe(TTL.SESSION_PULSE_SETTLE);
+    expect(sessionPulseEntryTtl(QUIET, NOW, null, SESSION_PULSE_SLOW_READ_MS)).toBe(TTL.SESSION_PULSE);
   });
 });
 

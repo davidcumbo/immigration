@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleDbEvent, signDbEvent, type DbEventsDeps } from './dbEvents';
 import {
-  PULSE_EVENT_MAX_MEMBERS, PULSE_INVALIDATE_DELAY_MS, applyPulseEvent, parsePulseEvent,
+  PULSE_EVENT_MAX_MEMBERS, PULSE_INVALIDATE_DELAY_MS, PULSE_INVALIDATE_RETRY_MS, applyPulseEvent, invalidatePulseAfterSend,
+  parsePulseEvent, resetPulseSendCoalescingForTests,
 } from './pulseEvents';
 import { cacheKeys } from '../cache/keys';
 
 /**
- * Session-pulse change events (migration 20261009260000 → /api/internal/db-event). What is pinned
+ * Session-pulse change events (migration 20261009270000 → /api/internal/db-event). What is pinned
  * here: the HMAC signature is still required before anything happens; an event deletes EXACTLY the
  * cached pulses of the accounts it names — never anyone else's, never another kind of key; an
  * unknown table, operation or a non-uuid id is refused whole; the delete waits out the in-flight
@@ -79,7 +80,7 @@ async function signedRequest(body: unknown, options: { secret?: string; at?: num
   });
 }
 
-/** Exactly what the trigger sends (migration 20261009260000). */
+/** Exactly what the trigger sends (migration 20261009270000). */
 const pulseEvent = (members: string[], extra: Record<string, unknown> = {}) => ({
   v: 1, kind: 'session_pulse', table: 'direct_messages', op: 'INSERT', members, at: '2026-10-09T12:00:00+00:00', ...extra,
 });
@@ -89,7 +90,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.useFakeTimers().setSystemTime(NOW);
 });
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); resetPulseSendCoalescingForTests(); });
 
 describe('the signature is still the caller', () => {
   it('401 without a signature, and nothing is deleted', async () => {
@@ -233,5 +234,80 @@ describe('applyPulseEvent without KV confirmation', () => {
     const event = parsePulseEvent(pulseEvent([B]))!;
     const outcome = await applyPulseEvent(makeEnv(kv), event, { now: () => NOW, sleep: async () => {} });
     expect(outcome).toEqual({ invalidated: 0, failed: 1, due: 0 });
+  });
+});
+
+describe('a message sent through the Worker drops the receiver\x27s pulse (no database event)', () => {
+  /** A controllable clock and a sleep that advances it, so coalescing can be observed. */
+  function clockDeps() {
+    let now = NOW;
+    const sleeps: number[] = [];
+    return {
+      sleeps,
+      advance: (ms: number) => { now += ms; },
+      deps: { now: () => now, sleep: async (ms: number) => { sleeps.push(ms); now += ms; } },
+    };
+  }
+
+  it('deletes exactly the receiver\x27s key, after the in-flight delay — never the sender\x27s, a bystander\x27s or another kind', async () => {
+    const kv = fakeKv();
+    seed(kv, B, C, BYSTANDER);
+    const clock = clockDeps();
+    const outcome = await invalidatePulseAfterSend(makeEnv(kv), 'direct_messages', B.toUpperCase(), clock.deps);
+    expect(outcome).toEqual({ invalidated: 1, failed: 0, due: 0 });
+    expect(kv.delete.mock.calls.map((call) => call[0])).toEqual([cacheKeys.sessionPulse(B)]);
+    expect(kv.store.has(cacheKeys.sessionPulse(C))).toBe(true);
+    expect(kv.store.has(cacheKeys.sessionPulse(BYSTANDER))).toBe(true);
+    expect(kv.store.has(cacheKeys.feedPost(uuid(77)))).toBe(true);
+    expect(clock.sleeps).toEqual([PULSE_INVALIDATE_DELAY_MS]);
+  });
+
+  it('works for support messages too', async () => {
+    const kv = fakeKv();
+    seed(kv, B);
+    await invalidatePulseAfterSend(makeEnv(kv), 'admin_user_messages', B, clockDeps().deps);
+    expect(kv.store.has(cacheKeys.sessionPulse(B))).toBe(false);
+  });
+
+  it('refuses a receiver that is not a uuid, touching nothing', async () => {
+    const kv = fakeKv();
+    seed(kv, B);
+    for (const bad of ['', 'not-a-uuid', '*', `${B}x`, 'feed:post:1']) {
+      expect(await invalidatePulseAfterSend(makeEnv(kv), 'direct_messages', bad, clockDeps().deps)).toBeNull();
+    }
+    expect(kv.delete).not.toHaveBeenCalled();
+  });
+
+  it('coalesces a burst: a send while a drop for that receiver is scheduled is covered by it', async () => {
+    const kv = fakeKv();
+    seed(kv, B, C);
+    let now = NOW;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const deps = { now: () => now, sleep: async (ms: number) => { if (ms === PULSE_INVALIDATE_DELAY_MS) await gate; now += ms; } };
+    const first = invalidatePulseAfterSend(makeEnv(kv), 'direct_messages', B, deps);
+    now += 500;
+    // Same receiver within the window: nothing new scheduled. Another receiver: its own drop.
+    expect(await invalidatePulseAfterSend(makeEnv(kv), 'direct_messages', B, deps)).toBeNull();
+    const other = invalidatePulseAfterSend(makeEnv(kv), 'direct_messages', C, deps);
+    release();
+    await Promise.all([first, other]);
+    expect(kv.delete.mock.calls.map((call) => call[0]).sort()).toEqual([cacheKeys.sessionPulse(B), cacheKeys.sessionPulse(C)].sort());
+    // Once that drop has run, the next send schedules a new one.
+    seed(kv, B);
+    expect(await invalidatePulseAfterSend(makeEnv(kv), 'direct_messages', B, deps)).toEqual({ invalidated: 1, failed: 0, due: 0 });
+    expect(kv.store.has(cacheKeys.sessionPulse(B))).toBe(false);
+  });
+
+  it('retries once when Workers KV refuses the delete, and reports a second refusal', async () => {
+    const kv = fakeKv();
+    seed(kv, B);
+    kv.failDeletes.set(cacheKeys.sessionPulse(B), 1);
+    const clock = clockDeps();
+    expect(await invalidatePulseAfterSend(makeEnv(kv), 'direct_messages', B, clock.deps)).toEqual({ invalidated: 1, failed: 0, due: 0 });
+    expect(clock.sleeps).toEqual([PULSE_INVALIDATE_DELAY_MS, PULSE_INVALIDATE_RETRY_MS]);
+    seed(kv, C);
+    kv.failDeletes.set(cacheKeys.sessionPulse(C), 2);
+    expect(await invalidatePulseAfterSend(makeEnv(kv), 'direct_messages', C, clockDeps().deps)).toEqual({ invalidated: 0, failed: 1, due: 0 });
   });
 });

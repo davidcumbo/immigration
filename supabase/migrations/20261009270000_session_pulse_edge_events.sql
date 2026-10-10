@@ -15,45 +15,69 @@
 --    "at":…}
 --
 -- WHEN. One AFTER … FOR EACH STATEMENT trigger per table and operation, with transition tables,
--- so "mark the whole conversation read" (one UPDATE of many rows) is ONE event, not one per row.
--- And only for accounts whose flag actually FLIPPED in that statement: a second unread message to
--- someone who already has one, or reading one conversation while another stays unread, changes no
--- flag and sends nothing — so a chat burst to someone who is not reading costs one event in total.
+-- so "mark everything read" (one UPDATE of many rows) is ONE event, not one per row. And only for
+-- accounts whose flag actually FLIPPED in that statement: a second unread notification to someone
+-- who already has one changes no flag and sends nothing.
+--   notifications, compliance_demands     INSERT, UPDATE, DELETE
+--   direct_messages, admin_user_messages  DELETE only (see CHAT below)
 -- The flags are computed exactly as session_pulse() computes them (and as its SECURITY INVOKER
--- reads see them — every row these predicates select for account m is visible to m under the live
+-- reads see them; every row these predicates select for account m is visible to m under the live
 -- policies, verified 2026-10-09):
 --   unread_messages       direct_messages or admin_user_messages: receiver_id = m and is_read = false
 --   unread_notifications  notifications: user_id = m and is_read = false and due
 --                         (scheduled_for is null or scheduled_for <= now(), the select policy)
 --   pending_compliance    compliance_demands: user_id = m and status = 'pending'
 --
+-- CHAT. A message is not announced from here. In an open conversation the app marks every
+-- incoming message read with its own UPDATE (MessagesPage), so the receiver's flag flips
+-- false -> true on the INSERT and back on the UPDATE: with triggers on those two operations that
+-- is two signed pg_net requests from the database host per chat message (rehearsed 2026-10-10:
+-- 20 events for 10 messages). Instead:
+--   * INSERT: the app writes every message through the Worker's send routes (/api/social/message,
+--     /api/social/admin-message; no SQL function, edge function or other Worker route writes these
+--     tables, checked 2026-10-10), and the Worker drops the receiver's cached pulse itself after
+--     the insert commits (worker/events/pulseEvents.ts, invalidatePulseAfterSend). No database
+--     work. `authenticated` can still INSERT through PostgREST directly (RLS allows a sender); such
+--     a message — from no current app path — reaches the receiver's badge within the safety TTL.
+--   * UPDATE (read): only the receiver marks a message read. Opening a conversation asks a fresh
+--     pulse right after (`?fresh=1`), which REPLACES the shared per-account entry for every tab and
+--     device. A message read inside an open conversation is usually read before the Worker's drop
+--     for its send runs (2 s after the send), so the next pulse reads it as read. When it is not
+--     (a slow network, a lost fresh request), the Worker keeps an entry that says "unread
+--     messages: yes" for two minutes at most (TTL.SESSION_PULSE_UNREAD_MESSAGES), which bounds it.
+--   * DELETE (rare: a sender deletes a message, an admin a conversation): announced from here.
+--
 -- SCHEDULED NOTIFICATIONS. A notification scheduled for later is hidden from its owner until it is
 -- due, so its flag flips at a moment no write happens. When a statement touches a future-scheduled
 -- unread notification, the event carries that account's upcoming due times (at most 16); the Worker
 -- keeps them and never caches the flags past the next one.
 --
--- BOUNDS. At most 100 accounts per event, chunked; a statement that would flip more than 1 000
--- accounts sends nothing (that broadcast reaches badges through the 10-minute safety TTL instead).
--- Due times for at most 20 accounts per statement.
+-- BOUNDS. At most 100 accounts per event, chunked. A statement that changes more than 5 000
+-- accounts (more than the largest community broadcast, 20260821140000) sends nothing; those badges
+-- correct within the safety TTL. Above 1 000 changed accounts the exact flip probe is skipped and
+-- every changed account is announced (an extra announcement only costs that account one cache
+-- miss), so a broadcast costs at most 50 events and no per-account probes. Due times for at most 20
+-- accounts per statement. A statement touching more than 20 000 rows (a backfill) is not examined
+-- at all, so the trigger's memory stays bounded; an account gaining more than 1 000 counting rows in
+-- one statement is announced without the exact flip probe.
 --
 -- TRUST. The same Vault secrets and the same signature as feed_notify_edge()
 -- (20261007121000_feed_db_events.sql): X-Himmih-Signature: t=<unix s>,v1=<hex HMAC-SHA256(secret,
 -- t || '.' || body)>, verified by the Worker before anything else. INERT until both secrets exist.
 --
 -- COST. Per statement on these tables: the touched rows read from the transition tables, then, for
--- each account whose contributing rows changed, one or two index probes (idx_direct_messages_unread,
--- admin_user_messages_unread_idx, notifications_unread_idx, compliance_demands_user_status) to tell a
--- flip from no change. Only a flip reads Vault and queues one row in pg_net's unlogged queue; the
--- transaction itself does no network I/O. Never raises: a failed notification must never fail the
--- write it describes (the cache then corrects itself within its safety TTL).
+-- each account whose contributing rows changed (up to 1 000), one or two index probes
+-- (idx_direct_messages_unread, admin_user_messages_unread_idx, notifications_unread_idx,
+-- compliance_demands_user_status) to tell a flip from no change. Only a flip reads Vault and
+-- queues one row in pg_net's unlogged queue; the transaction itself does no network I/O. Each
+-- event then costs pg_net's background worker a response row (0.51 ms) and a share of its
+-- dequeue (1.5 ms) and cleanup (3.1 ms) batches (pg_stat_statements, 2026-10-10). Never raises: a
+-- failed notification must never fail the write it describes (the cache then corrects itself
+-- within its safety TTL).
 --
 -- ROLLBACK (the Worker's pulse route keeps working; badges then lag by up to the safety TTL, so
 -- switch SESSION_PULSE_EDGE off first):
---   drop trigger if exists session_pulse_edge_ins on public.direct_messages;
---   drop trigger if exists session_pulse_edge_upd on public.direct_messages;
 --   drop trigger if exists session_pulse_edge_del on public.direct_messages;
---   drop trigger if exists session_pulse_edge_ins on public.admin_user_messages;
---   drop trigger if exists session_pulse_edge_upd on public.admin_user_messages;
 --   drop trigger if exists session_pulse_edge_del on public.admin_user_messages;
 --   drop trigger if exists session_pulse_edge_ins on public.notifications;
 --   drop trigger if exists session_pulse_edge_upd on public.notifications;
@@ -71,9 +95,21 @@ set search_path to 'pg_catalog', 'public'
 as $function$
 declare
   c_chunk constant int := 100;
-  c_max_members constant int := 1000;
+  -- More than the largest statement the product writes (a community broadcast, 5 000 recipients).
+  c_max_members constant int := 5000;
+  -- Above this many changed accounts: announce them all, without the per-account flip probe.
+  c_probe_members constant int := 1000;
+  v_probe boolean;
   c_max_due_members constant int := 20;
   c_max_due_times constant int := 16;
+  -- Memory bound: a statement touching more rows than this (a backfill, a mass cleanup) is not
+  -- normalised at all — building jsonb over millions of rows could exhaust memory, and an
+  -- out-of-memory error is not something "exception when others" can be trusted to catch.
+  c_max_rows constant int := 20000;
+  -- CPU bound: one account gaining more counting rows than this in one statement is announced
+  -- without the exact before/after probe (whose "id <> all(gained)" is rows × gained). An extra
+  -- event is harmless: it only costs that account one cache miss.
+  c_max_gained constant int := 1000;
   -- The touched rows, normalised: [[id, account, counts toward the flag, future due epoch|null], …]
   v_old jsonb := '[]'::jsonb;
   v_new jsonb := '[]'::jsonb;
@@ -98,6 +134,21 @@ declare
   v_ts bigint;
   v_sig text;
 begin
+  -- (0) Too many rows for one event to describe: send nothing (the safety TTL corrects those badges).
+  --     The LIMIT keeps the count itself bounded however large the statement was. Nested IFs, not
+  --     one AND: plpgsql plans an expression whole, and a transition table this operation does not
+  --     have (old_rows on INSERT) would fail to plan, silently ending every event of that trigger.
+  if tg_op in ('UPDATE', 'DELETE') then
+    if (select count(*) from (select 1 from old_rows limit c_max_rows + 1) r) > c_max_rows then
+      return null;
+    end if;
+  end if;
+  if tg_op in ('INSERT', 'UPDATE') then
+    if (select count(*) from (select 1 from new_rows limit c_max_rows + 1) r) > c_max_rows then
+      return null;
+    end if;
+  end if;
+
   -- (1) Normalise the rows this statement touched. Static SQL per table: plpgsql compiles a
   --     trigger function once per trigger, so each statement is planned against its own table.
   if tg_table_name in ('direct_messages', 'admin_user_messages') then
@@ -161,6 +212,7 @@ begin
   if jsonb_array_length(v_changes) > c_max_members then
     return null;
   end if;
+  v_probe := jsonb_array_length(v_changes) <= c_probe_members;
 
   -- (3) Keep only the accounts whose flag FLIPPED. before = some row counted before this statement
   --     (a lost one, or one still counting that this statement did not add); after = some row counts now.
@@ -169,6 +221,11 @@ begin
     v_gained := array(select jsonb_array_elements_text(v_change->'g')::uuid);
     v_lost := (v_change->>'l')::boolean;
     v_other := false;
+
+    if not v_probe or cardinality(v_gained) > c_max_gained then
+      v_members := v_members || v_member;
+      continue;
+    end if;
 
     if tg_table_name = 'direct_messages' then
       -- The flag also counts admin messages: with one of those unread, nothing here can flip it.
@@ -279,30 +336,20 @@ $function$;
 revoke all on function public.session_pulse_notify_edge() from public, anon, authenticated;
 
 comment on function public.session_pulse_notify_edge() is
-  'AFTER statement trigger on direct_messages / admin_user_messages / notifications / compliance_demands: posts the ids of the accounts whose session_pulse() flags flipped (and the due times of their scheduled notifications) to the Worker through pg_net, signed, so their cached pulse is dropped. Ids and times only. Inert until the vault secrets feed_webhook_url / feed_webhook_secret exist. Never raises.';
+  'AFTER statement trigger on notifications / compliance_demands (every write) and direct_messages / admin_user_messages (DELETE only; a message insert is announced by the Worker send route): posts the ids of the accounts whose session_pulse() flags flipped (and the due times of their scheduled notifications) to the Worker through pg_net, signed, so their cached pulse is dropped. Ids and times only. Inert until the vault secrets feed_webhook_url / feed_webhook_secret exist. Never raises.';
 
 -- Transition tables require one trigger per event and no column list (PostgreSQL rule).
+-- Messages: DELETE only (see CHAT above). The INSERT/UPDATE drops are no-ops on production, where
+-- those triggers never existed; they remove an earlier draft of this migration wherever it ran.
 drop trigger if exists session_pulse_edge_ins on public.direct_messages;
-create trigger session_pulse_edge_ins after insert on public.direct_messages
-  referencing new table as new_rows
-  for each statement execute function public.session_pulse_notify_edge();
 drop trigger if exists session_pulse_edge_upd on public.direct_messages;
-create trigger session_pulse_edge_upd after update on public.direct_messages
-  referencing old table as old_rows new table as new_rows
-  for each statement execute function public.session_pulse_notify_edge();
 drop trigger if exists session_pulse_edge_del on public.direct_messages;
 create trigger session_pulse_edge_del after delete on public.direct_messages
   referencing old table as old_rows
   for each statement execute function public.session_pulse_notify_edge();
 
 drop trigger if exists session_pulse_edge_ins on public.admin_user_messages;
-create trigger session_pulse_edge_ins after insert on public.admin_user_messages
-  referencing new table as new_rows
-  for each statement execute function public.session_pulse_notify_edge();
 drop trigger if exists session_pulse_edge_upd on public.admin_user_messages;
-create trigger session_pulse_edge_upd after update on public.admin_user_messages
-  referencing old table as old_rows new table as new_rows
-  for each statement execute function public.session_pulse_notify_edge();
 drop trigger if exists session_pulse_edge_del on public.admin_user_messages;
 create trigger session_pulse_edge_del after delete on public.admin_user_messages
   referencing old table as old_rows

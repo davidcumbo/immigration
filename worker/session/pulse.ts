@@ -9,7 +9,7 @@
  *
  * WHAT THIS DOES. Answers from a per-account cache entry (worker/cache/sessionPulse.ts) and asks
  * the database only when the entry is missing: after a write that can flip a flag (the database
- * drops the entry — migration 20261009260000, worker/events/pulseEvents.ts), when the browser has
+ * drops the entry — migration 20261009270000, worker/events/pulseEvents.ts), when the browser has
  * just written one of these facts itself (`?fresh=1`), when a scheduled notification falls due,
  * or at the latest every ten minutes as a safety net.
  *
@@ -24,14 +24,29 @@
  * on a non-2xx and turns an unparseable body into `{}`) → 503. On every one of these the browser
  * asks `session_pulse()` directly, as it did before this route existed (src/lib/sessionPulseFetch.ts).
  *
- * AUTHENTICATION is the platform's ordinary getUserId (AUTH_REMOTE_CHECK applies). Note what that
- * costs at scale, measured and recorded in docs/runbooks/session-pulse.md: in "always" and "shared"
- * modes the confirmation is a call to Supabase Auth, i.e. a database read of its own.
+ * AUTHENTICATION (SESSION_PULSE_AUTH, an owner decision — docs/runbooks/session-pulse.md):
+ *   "platform" (default) the platform's ordinary getUserId; AUTH_REMOTE_CHECK applies. In "always"
+ *              and "shared" modes an idle tab's pulse usually lands after the minute its token was
+ *              last confirmed, so nearly every pulse costs one Supabase Auth /user call (five small
+ *              auth-schema reads) and, in "shared", one KV write of the verdict.
+ *   "local"    the ES256 signature and expiry, verified here (worker/index.ts verifyAccessTokenLocally;
+ *              keys unavailable → the platform check). The same trust as the direct PostgREST call
+ *              this route replaces, which also verifies the JWT locally: the answer is the caller's
+ *              own three flags, and a miss reads them with the caller's own token under their RLS.
+ *              A revoked session can read its own flags until its token expires (≤ 1 h), exactly as
+ *              it can through PostgREST today.
+ *
+ * HOW LONG AN ANSWER IS KEPT (sessionPulseEntryTtl): ten minutes at most; never past the next
+ * scheduled notification's due time; two minutes when it says "unread messages: yes" (reading a
+ * message is the one flip nothing announces, TTL.SESSION_PULSE_UNREAD_MESSAGES); and only
+ * TTL.SESSION_PULSE_SETTLE when the database read took longer than SESSION_PULSE_SLOW_READ_MS,
+ * because a slow answer may predate a write whose invalidation already ran (the drop waits 2 s).
  */
 
 import { inRollout, parseRolloutPercent } from '../platform/rollout';
 import { callUserRpc, type SupabaseRpcEnv } from '../supabaseRpc';
 import type { RedisEnv } from '../cache/redis';
+import { TTL } from '../cache/ttl';
 import {
   isSessionPulseFlags, pulseFlagsOf, readCachedSessionPulse, readSessionPulseDue, sessionPulseTtlSeconds,
   writeCachedSessionPulse, type SessionPulseFlags,
@@ -46,6 +61,8 @@ export interface SessionPulseEnv extends RedisEnv, SupabaseRpcEnv {
   SESSION_PULSE_EDGE?: string;
   /** 0–100, share of accounts served while "on" (default 100). */
   SESSION_PULSE_EDGE_PERCENT?: string;
+  /** "platform" (default) | "local" — how the route confirms the token. See the header. */
+  SESSION_PULSE_AUTH?: string;
   /** Cloudflare rate-limit binding, per account. Absent → the route answers 503 (fail closed). */
   PULSE_RATE_LIMIT?: RateLimit;
 }
@@ -53,11 +70,42 @@ export interface SessionPulseEnv extends RedisEnv, SupabaseRpcEnv {
 export interface SessionPulseDeps {
   getBearerToken(request: Request): string | null;
   getUserId(token: string): Promise<string | null>;
+  /**
+   * Signature + expiry only (SESSION_PULSE_AUTH="local"); falls back to the platform check itself
+   * when the keys cannot be loaded. Absent → getUserId is used whatever the mode says.
+   */
+  getUserIdLocal?(token: string): Promise<string | null>;
   json(data: unknown, status?: number, extra?: Record<string, string>): Response;
   now?: () => number;
 }
 
 export type PulseCacheState = 'hit' | 'miss' | 'fresh';
+
+/** A database read slower than this may predate a write whose invalidation already ran. */
+export const SESSION_PULSE_SLOW_READ_MS = 1_500;
+
+export type SessionPulseAuthMode = 'platform' | 'local';
+
+export function sessionPulseAuthMode(env: SessionPulseEnv): SessionPulseAuthMode {
+  return (env.SESSION_PULSE_AUTH ?? 'platform').trim().toLowerCase() === 'local' ? 'local' : 'platform';
+}
+
+/**
+ * How long a database answer may be cached, in seconds. Pure, so every cap is tested on its own:
+ * the due-time cap (sessionPulseTtlSeconds), the unread-messages cap and the slow-read cap — the
+ * smallest wins.
+ */
+export function sessionPulseEntryTtl(
+  flags: SessionPulseFlags,
+  nowMs: number,
+  due: readonly number[] | null,
+  readMs: number,
+): number {
+  let ttl = sessionPulseTtlSeconds(nowMs, due);
+  if (flags.unread_messages) ttl = Math.min(ttl, TTL.SESSION_PULSE_UNREAD_MESSAGES);
+  if (readMs > SESSION_PULSE_SLOW_READ_MS) ttl = Math.min(ttl, TTL.SESSION_PULSE_SETTLE);
+  return ttl;
+}
 
 export function sessionPulseEdgeOn(env: SessionPulseEnv): boolean {
   return (env.SESSION_PULSE_EDGE ?? 'off').trim().toLowerCase() === 'on';
@@ -77,6 +125,13 @@ async function pulseRateLimit(env: SessionPulseEnv, userId: string): Promise<'ok
   } catch {
     return 'unavailable';
   }
+}
+
+/** The account the token belongs to, confirmed the way SESSION_PULSE_AUTH says; null → 401. */
+function verifiedAccount(env: SessionPulseEnv, deps: SessionPulseDeps, token: string): Promise<string | null> {
+  return sessionPulseAuthMode(env) === 'local' && deps.getUserIdLocal
+    ? deps.getUserIdLocal(token)
+    : deps.getUserId(token);
 }
 
 function unavailable(deps: SessionPulseDeps, reason: string): Response {
@@ -100,7 +155,7 @@ export async function handleSessionPulse(
 
   const token = deps.getBearerToken(request);
   if (!token) return deps.json({ error: 'Invalid or expired session.', code: 'UNAUTHORIZED' }, 401);
-  const userId = await deps.getUserId(token);
+  const userId = await verifiedAccount(env, deps, token);
   if (!userId) return deps.json({ error: 'Invalid or expired session.', code: 'UNAUTHORIZED' }, 401);
   // The id becomes a cache key (worker/cache/keys.ts rule 2: opaque uuids only).
   if (!UUID_RE.test(userId)) return unavailable(deps, 'subject');
@@ -119,6 +174,8 @@ export async function handleSessionPulse(
     if (cached) return answer(deps, cached, 'hit');
   }
 
+  const clock = deps.now ?? Date.now;
+  const startedAt = clock();
   let result: Awaited<ReturnType<typeof callUserRpc>>;
   let due: number[] | null;
   try {
@@ -134,8 +191,9 @@ export async function handleSessionPulse(
   if (!isSessionPulseFlags(result.data)) return unavailable(deps, 'rpc_shape');
 
   const flags = pulseFlagsOf(result.data);
-  const now = (deps.now ?? Date.now)();
+  const now = clock();
+  const ttl = sessionPulseEntryTtl(flags, now, due, now - startedAt);
   // Awaited, but a failed write is ignored: it only means the next pulse asks the database again.
-  await writeCachedSessionPulse(env, userId, flags, sessionPulseTtlSeconds(now, due));
+  await writeCachedSessionPulse(env, userId, flags, ttl);
   return answer(deps, flags, fresh ? 'fresh' : 'miss');
 }

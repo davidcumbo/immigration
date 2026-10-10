@@ -182,7 +182,8 @@ import { runDatabaseJobs } from './jobs/dbJobs';
 import { SHORTS_VIRAL_ROUTE, handleShortsViral } from './shortsFeed';
 import { ORG_PAGE_ROUTE, handleOrgPage } from './orgPage';
 import { CONFIG_BUNDLE_ROUTE, handleConfigBundle, type ConfigBundleEnv } from './configBundle';
-import { SESSION_PULSE_ROUTE, handleSessionPulse, type SessionPulseEnv } from './session/pulse';
+import { SESSION_PULSE_ROUTE, handleSessionPulse, sessionPulseEdgeOn, type SessionPulseEnv } from './session/pulse';
+import { invalidatePulseAfterSend } from './events/pulseEvents';
 import { DB_EVENT_ROUTE, handleDbEvent, type DbEventsEnv } from './events/dbEvents';
 import { FEED_QUEUE_NAME, consumeFeedEventBatch } from './events/feedConsumer';
 import {
@@ -1073,6 +1074,19 @@ async function getUserId(token: string | null, env: Env): Promise<string | null>
   if (authInFlight.size >= AUTH_IN_FLIGHT_MAX_ENTRIES) sweepStaleConfirmations(entry.startedAt);
   if (authInFlight.size < AUTH_IN_FLIGHT_MAX_ENTRIES) authInFlight.set(digest, entry);
   return entry.promise;
+}
+
+/**
+ * Signature and expiry only, for the one route whose owner chose it (SESSION_PULSE_AUTH="local",
+ * worker/session/pulse.ts): the same trust the direct PostgREST call it replaces gives a JWT.
+ * When the keys cannot be loaded ("unknown"), the platform's own confirmation decides.
+ */
+async function getUserIdSignatureOnly(token: string | null, env: Env): Promise<string | null> {
+  if (!token) return null;
+  const local = await verifyAccessTokenLocally(token, env);
+  if (local.state === "valid") return local.sub;
+  if (local.state === "invalid") return null;
+  return getUserId(token, env);
 }
 
 /**
@@ -2017,6 +2031,22 @@ async function announceChatRow(env: Env, token: string, table: ChatTable, row: R
   }
 }
 
+/**
+ * The receiver's cached session pulse goes once a send has committed (worker/events/pulseEvents.ts
+ * invalidatePulseAfterSend): the database does not announce message inserts, so this is what lights
+ * the receiver's badge. After the response, never on its path; only while the pulse edge is on.
+ */
+function dropReceiverPulse(env: Env, ctx: ExecutionContext, table: "direct_messages" | "admin_user_messages", receiverId: string): void {
+  if (!sessionPulseEdgeOn(env)) return;
+  ctx.waitUntil(
+    invalidatePulseAfterSend(env, table, receiverId, { now: Date.now, sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)) })
+      .then((outcome) => {
+        if (outcome && outcome.failed > 0) console.log(JSON.stringify({ msg: "session_pulse_send_drop_failed", table }));
+      })
+      .catch(() => undefined),
+  );
+}
+
 /** The row an insert returned (return=representation), or null. */
 async function insertedRow(response: Response): Promise<Record<string, unknown> | null> {
   const body = await response.json().catch(() => null) as unknown;
@@ -2131,6 +2161,7 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
     if (errBody?.code === "23505") {
       // Retried send of the same client-generated id — the message already exists. The first
       // attempt may have died after commit without announcing it: announce it now (deduped).
+      dropReceiverPulse(env, ctx, cfg.table, receiverId);
       if (hub) {
         const row = await existingRow(cfg.table as ChatTable, messageId, token, env);
         if (row) ctx.waitUntil(announceChatRow(env, token, cfg.table as ChatTable, row, null));
@@ -2157,6 +2188,7 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
     );
   }
 
+  dropReceiverPulse(env, ctx, cfg.table, receiverId);
   if (hub) {
     const row = await insertedRow(r);
     if (row) ctx.waitUntil(announceChatRow(env, token, cfg.table as ChatTable, row, null));
@@ -6406,7 +6438,12 @@ const handlers = {
       // per-account cache the database invalidates. 404 PULSE_EDGE_OFF while the switch excludes the
       // caller, 503 whenever the answer cannot be trusted — the browser then asks the RPC directly.
       if (pathname === SESSION_PULSE_ROUTE && request.method === "GET") {
-        return await handleSessionPulse(request, env, { getBearerToken, getUserId: (token) => getUserId(token, env), json });
+        return await handleSessionPulse(request, env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          getUserIdLocal: (token) => getUserIdSignatureOnly(token, env),
+          json,
+        });
       }
 
       // --- Story video ----------------------------------------------------------
