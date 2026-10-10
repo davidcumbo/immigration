@@ -72,6 +72,28 @@ describe('fetchHomePage', () => {
     expect(homeAggregatorState(1_000)).toBe('unknown');
   });
 
+  it('validates the per-viewer half positively: a missing or malformed list is "unavailable", never "nobody is blocked"', async () => {
+    const broken: unknown[] = [
+      { ...PAYLOAD, overlay: { ...PAYLOAD.overlay, blocked: undefined } },
+      { ...PAYLOAD, overlay: { ...PAYLOAD.overlay, blocked: null } },
+      { ...PAYLOAD, overlay: { ...PAYLOAD.overlay, blocked: [42] } },
+      { ...PAYLOAD, overlay: { ...PAYLOAD.overlay, blocked: 'u9' } },
+      { ...PAYLOAD, overlay: { ...PAYLOAD.overlay, stamped: undefined } },
+      { ...PAYLOAD, overlay: { ...PAYLOAD.overlay, reposted: [null] } },
+      { ...PAYLOAD, overlay: { ...PAYLOAD.overlay, saved: {} } },
+      { ...PAYLOAD, overlay: { ...PAYLOAD.overlay, story_order: [{ id: 's1' }] } },
+      { ...PAYLOAD, stories: [{ id: 's1' }] },
+      { ...PAYLOAD, stories: [{ id: 's1', user_id: null }] },
+      { ...PAYLOAD, stories: [null] },
+      { ...PAYLOAD, shorts: { ...PAYLOAD.shorts, tokens: null } },
+    ];
+    for (const body of broken) {
+      expect((await fetchHomePage('jwt', null, [], transport(200, body))).kind).toBe('unavailable');
+    }
+    expect(homeAggregatorState(1_000)).toBe('unknown');
+    expect((await fetchHomePage('jwt', null, [], transport(200, PAYLOAD))).kind).toBe('served');
+  });
+
   it('maps the overlay into the feed\'s answer shape', () => {
     expect(overlayAnswerOf(PAYLOAD)).toEqual({ stamped: ['p1'], reposted: [], saved: [], blocked: ['u9'], order: ['p1'], storyOrder: ['s1'] });
     expect(overlayAnswerOf({ ...PAYLOAD, overlay: { ...PAYLOAD.overlay, order: [], story_order: [] } })).toMatchObject({ order: null, storyOrder: null });
@@ -139,6 +161,28 @@ describe('the feed\'s first page, as the strips around it see it', () => {
     await fetchHomePage('jwt', null, [], transport(200, PAYLOAD, 1_000));
     resetFirstPageOnly();
     expect(homeStripsVerdict(1_000)).toBe('seeded');
+  });
+
+  it.each(['off', 'unavailable', 'skipped'] as const)(
+    'a later first page after "%s": the strips go on fetching (holding them would refetch every strip request)',
+    (phase) => {
+      settleHomeFirstPage(beginHomeFirstPage(1_000), phase, 1_000);
+      beginHomeFirstPage(2_000);
+      expect(homeStripsVerdict(2_000)).toBe('fetch');
+    },
+  );
+
+  it('a later first page after "served": the strips wait for it', () => {
+    settleHomeFirstPage(beginHomeFirstPage(1_000), 'off', 1_000);
+    settleHomeFirstPage(beginHomeFirstPage(2_000), 'served', 2_000);
+    beginHomeFirstPage(3_000);
+    expect(homeStripsVerdict(3_000)).toBe('wait');
+  });
+
+  it('a first page with "off" remembered: the feed will not ask the aggregator, so the strips fetch at once', async () => {
+    await fetchHomePage('jwt', null, [], transport(404, { code: 'AGGREGATOR_OFF' }, 1_000));
+    beginHomeFirstPage(1_000);
+    expect(homeStripsVerdict(1_000)).toBe('fetch');
   });
 
   it('only the latest first page counts, and each is settled once', () => {

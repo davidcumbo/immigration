@@ -16,7 +16,7 @@
  */
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { IsRestoringProvider, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '@supabase/supabase-js';
 
@@ -41,6 +41,10 @@ const net = vi.hoisted(() => ({
   storyOrder: [] as string[],
   /** What get_paginated_turismo_posts answers (null: one story, s9 by u9). */
   rows: null as null | Array<Record<string, unknown>>,
+  /** How long get_paginated_turismo_posts takes. */
+  rowsDelayMs: 0,
+  /** What /api/home/page serves (null: HOME_PAYLOAD), block-filtered as the Worker does. */
+  payload: null as null | Record<string, unknown>,
 }));
 
 function chain(): unknown {
@@ -76,7 +80,10 @@ vi.mock('../lib/supabase', () => ({
       }
       if (name === 'feed_viewer_overlay') return Promise.resolve({ data: null, error: null });
       if (name === 'get_paginated_turismo_posts') {
-        return Promise.resolve({ data: net.rows ?? [{ id: 's9', user_id: 'u9', media_url: 'https://cdn.example/s9.webp', created_at: '2026-10-09T09:00:00Z', expires_at: '2099-01-01T00:00:00Z' }], error: null });
+        const answer = { data: net.rows ?? [{ id: 's9', user_id: 'u9', media_url: 'https://cdn.example/s9.webp', created_at: '2026-10-09T09:00:00Z', expires_at: '2099-01-01T00:00:00Z' }], error: null };
+        return net.rowsDelayMs > 0
+          ? new Promise((resolve) => setTimeout(() => resolve(answer), net.rowsDelayMs))
+          : Promise.resolve(answer);
       }
       return Promise.resolve({ data: [], error: null });
     },
@@ -99,18 +106,21 @@ vi.mock('./ui/CoverflowGallery', () => ({
 vi.mock('./StoryLightbox', () => ({ StoryLightbox: () => null }));
 vi.mock('./StoryComposer', () => ({ StoryComposer: () => null }));
 
-import { useHomeFeed } from '../hooks/useHomeFeed';
+import { useHomeFeed, type HomeFeed } from '../hooks/useHomeFeed';
 import { StoriesCoverflow } from './StoriesCoverflow';
 import { ViralShortsRow } from './shorts/ViralShortsRow';
 import { MemoryRouter } from 'react-router-dom';
-import { beginHomeFirstPage, resetHomeAggregator, settleHomeFirstPage } from '../lib/homeAggregatorClient';
+import { beginHomeFirstPage, resetHomeAggregator, settleHomeFirstPage, type HomePagePayload } from '../lib/homeAggregatorClient';
 import { HOME_STRIP_LIMIT } from '../lib/homeStrips';
 import { queryKeys } from '../lib/queryKeys';
 import { clearPlaybackTokenCache } from '../lib/shortsClient';
+import { QUERY_TIMING } from '../lib/queryPolicy';
+import { FEED_QUERY_KEY } from '../lib/feedQuery';
+import { __testing as feedInteractionsTesting } from '../lib/feedInteractionMutations';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const HOME_PAYLOAD = {
+const HOME_PAYLOAD: HomePagePayload = {
   cursor: null,
   page: { posts: [], turismo: [], journeys: [], events: [], help: [] },
   overlay: { stamped: [], reposted: [], saved: [], blocked: [], order: [], story_order: ['s1'] },
@@ -125,6 +135,25 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
+/**
+ * The aggregator's answer, as the Worker builds it (worker/feed/aggregator.ts): a blocked author's
+ * stories are left out of the stories and of their order, and the overlay names who among the
+ * authors it carried is blocked — as of the moment it was asked.
+ */
+function servedPayload(): HomePagePayload {
+  const base = (net.payload ?? HOME_PAYLOAD) as HomePagePayload;
+  const stories = base.stories.filter((story) => !net.blocked.includes(story.user_id));
+  return {
+    ...base,
+    stories,
+    overlay: {
+      ...base.overlay,
+      blocked: net.blocked.filter((id) => base.stories.some((story) => story.user_id === id)),
+      story_order: base.overlay.story_order.filter((id) => stories.some((story) => story.id === id)),
+    },
+  };
+}
+
 const fakeFetch = vi.fn(async (input: RequestInfo | URL) => {
   const url = String(input);
   net.fetches.push(url);
@@ -133,9 +162,9 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL) => {
     if (net.home === 'off') return json({ code: 'AGGREGATOR_OFF' }, 404);
     if (net.home === 'unavailable') return json({ error: 'busy' }, 503);
     if (net.homeDelayMs > 0) {
-      return new Promise<Response>((resolve) => setTimeout(() => resolve(json(HOME_PAYLOAD)), net.homeDelayMs));
+      return new Promise<Response>((resolve) => setTimeout(() => resolve(json(servedPayload())), net.homeDelayMs));
     }
-    return json(HOME_PAYLOAD);
+    return json(servedPayload());
   }
   if (url.startsWith('/api/feed/page')) return json({ error: 'nope' }, 503);
   if (url.startsWith('/api/shorts/viral')) return json([{ id: 'sh2', poster_path: 'p/sh2.webp', video_path: 'v/sh2.mp4' }]);
@@ -158,10 +187,13 @@ function stripRequests(): string[] {
   return [...fromRpc, ...fromFetch].sort();
 }
 
+/** The feed hook as the Home holds it, for a pull to refresh. */
+let feed: HomeFeed | null = null;
+
 function Home() {
   // As on the Home: the feed hook and both strips in one tree, mounted together (the Shorts row
   // here from the first frame — the worst case; on the Home it mounts with the feed's items).
-  useHomeFeed({ session: SESSION, t: (key) => key });
+  feed = useHomeFeed({ session: SESSION, t: (key) => key });
   return (
     <MemoryRouter>
       <StoriesCoverflow />
@@ -174,9 +206,17 @@ let root: Root | null = null;
 let host: HTMLDivElement | null = null;
 let client: QueryClient | null = null;
 
-async function mount(tree: React.ReactNode, prime?: (queryClient: QueryClient) => void) {
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  prime?.(client);
+/**
+ * A client with the app's own cache times (lib/queryClient.ts): 30 minutes unless a query sets its
+ * own — the strip's ranking and block check set 5 (sensitiveQueryOptions).
+ */
+function appClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: QUERY_TIMING.defaultGcTime, staleTime: QUERY_TIMING.frequentlyChangingStaleTime } },
+  });
+}
+
+async function render(tree: React.ReactNode) {
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
@@ -185,9 +225,51 @@ async function mount(tree: React.ReactNode, prime?: (queryClient: QueryClient) =
   });
 }
 
+async function mount(tree: React.ReactNode, prime?: (queryClient: QueryClient) => void, queryClient?: QueryClient) {
+  client = queryClient ?? new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  prime?.(client);
+  await render(tree);
+}
+
 /** The Home: the feed hook and both strips. `prime` writes into the cache first (a restored copy). */
-async function openHome(prime?: (queryClient: QueryClient) => void) {
-  await mount(<Home />, prime);
+async function openHome(prime?: (queryClient: QueryClient) => void, queryClient?: QueryClient) {
+  await mount(<Home />, prime, queryClient);
+}
+
+/** The reader leaves the Home (opens a post): it unmounts, the cache stays. */
+function leaveHome() {
+  act(() => root?.unmount());
+  host?.remove();
+  root = null;
+  host = null;
+  feed = null;
+}
+
+/** … and comes back to it, on the same cache. */
+async function returnHome() {
+  await render(<Home />);
+}
+
+/**
+ * `minutes` away from the Home, as the cache sees them: every query nothing observes is collected
+ * once its own gcTime has run out (TanStack's garbage collection, applied at once), and what is
+ * left is that much older.
+ */
+function timePasses(queryClient: QueryClient, minutes: number) {
+  const ms = minutes * 60_000;
+  const cache = queryClient.getQueryCache();
+  for (const query of cache.getAll()) {
+    if (query.getObserversCount() > 0) continue;
+    if (query.gcTime <= ms) cache.remove(query);
+    else query.setState({ dataUpdatedAt: query.state.dataUpdatedAt - ms });
+  }
+}
+
+/** Makes the queries under `queryKey` older than their staleTime, as a minute on the Home does. */
+function ageQueries(queryClient: QueryClient, queryKey: readonly unknown[]) {
+  for (const query of queryClient.getQueryCache().findAll({ queryKey })) {
+    query.setState({ dataUpdatedAt: query.state.dataUpdatedAt - 2 * QUERY_TIMING.frequentlyChangingStaleTime });
+  }
 }
 
 async function wait(ms: number) {
@@ -205,6 +287,23 @@ async function everDrawn(storyId: string, ms: number): Promise<boolean> {
     await wait(50);
   }
   return seen || drawn(storyId);
+}
+
+/**
+ * Watches the strip for `ms`, every 50 ms: when `storyId` was first on screen (-1: never), whether
+ * `never` ever was, and whether the skeleton came back after the strip had been drawn.
+ */
+async function watchStrip(storyId: string, ms: number, never: string) {
+  let firstDrawnAt = -1;
+  let neverSeen = false;
+  let skeletonAfterDrawn = false;
+  for (let elapsed = 0; elapsed <= ms; elapsed += 50) {
+    if (drawn(never)) neverSeen = true;
+    if (firstDrawnAt < 0 && drawn(storyId)) firstDrawnAt = elapsed;
+    if (firstDrawnAt >= 0 && skeleton()) skeletonAfterDrawn = true;
+    await wait(50);
+  }
+  return { firstDrawnAt, neverSeen, skeletonAfterDrawn };
 }
 
 const rememberServing = () =>
@@ -225,6 +324,8 @@ beforeEach(() => {
   net.blockedAnswer = 'ids';
   net.storyOrder = [];
   net.rows = null;
+  net.rowsDelayMs = 0;
+  net.payload = null;
   vi.stubGlobal('fetch', fakeFetch);
 });
 
@@ -235,6 +336,7 @@ afterEach(() => {
   root = null;
   host = null;
   client = null;
+  feed = null;
   vi.unstubAllGlobals();
   resetHomeAggregator();
 });
@@ -461,5 +563,200 @@ describe('the stories strip, seeded by the aggregator (no feed mounted: the stri
     expect(drawn('s1')).toBe(true);
     expect(drawn('s2')).toBe(true);
     expect(stripRequests()).toEqual([]);
+  });
+
+  it('holding no copy of the stories at all, asks for them itself, then their block check — never the order', async () => {
+    // "served" for this page lifetime, but nothing of the seed is in the cache any more and no
+    // copy is held anywhere (no reels cache): nothing will come unless the strip asks.
+    net.rows = [OPEN_STORY, BLOCKED_STORY];
+    net.blocked = ['uX'];
+    await mount(<MemoryRouter><StoriesCoverflow /></MemoryRouter>, () => { settleHomeFirstPage(beginHomeFirstPage(), 'served'); });
+    const strip = await watchStrip('s9', 2500, 'sX');
+    expect(strip.neverSeen).toBe(false);
+    expect(strip.firstDrawnAt).toBeGreaterThanOrEqual(0);
+    expect(stripRequests()).toEqual(['rpc:get_paginated_turismo_posts', 'rpc:rec_blocked_among']);
+    expect(net.rpc.find(({ name }) => name === 'rec_blocked_among')?.args.p_ids).toEqual(['u9', 'uX']);
+  });
+
+  it('a seed with no stories says "no stories yet" after its deadline, asking nothing', async () => {
+    await mount(<MemoryRouter><StoriesCoverflow /></MemoryRouter>, (queryClient) => {
+      settleHomeFirstPage(beginHomeFirstPage(), 'served');
+      queryClient.setQueryData(['turismo-stories-strip'], []);
+    });
+    await wait(1500);
+    expect(skeleton()).toBe(false);
+    expect(host!.textContent ?? '').toContain('noStoriesYet');
+    expect(stripRequests()).toEqual([]);
+  });
+});
+
+describe('back on the Home after a while away (the seed\'s per-viewer half collected, its stories still held)', () => {
+  // The flow found in review (round 2): open a post from the Home, stay 5–30 minutes, like
+  // something in the last minute, go back. The strip's ranking and block answer (5-minute gcTime,
+  // sensitiveQueryOptions) are collected; its stories and the feed (30 minutes) are not, and the
+  // like made the feed look fresh, so no new first page begins — nothing will seed the strip again.
+  const S1 = HOME_PAYLOAD.stories[0];
+  const PAGE_WITH_X: HomePagePayload = {
+    ...HOME_PAYLOAD,
+    overlay: { ...HOME_PAYLOAD.overlay, story_order: ['s1', 'sX'] },
+    stories: [S1, BLOCKED_STORY],
+  };
+
+  /**
+   * A served open, holding last visit's copy with the page's authors (the usual case on a quiet
+   * platform: the strip's own block-check query is then the very one the page seeds, so it keeps
+   * the strip's 5-minute gcTime). Then `minutes` on a post, where the reader (with `block`) blocks
+   * uX — UserActionMenu invalidates the recommendations — and (with `like`) likes the post in the
+   * last minute.
+   */
+  async function awayFromHome(minutes: number, { like, block }: { like: boolean; block: boolean }) {
+    net.payload = PAGE_WITH_X;
+    holdInReelsCache(S1, BLOCKED_STORY);
+    await openHome(undefined, appClient());
+    await wait(300);
+    expect(drawn('s1')).toBe(true);
+    expect(drawn('sX')).toBe(true); // nobody is blocked yet
+    expect(stripRequests()).toEqual([]);
+
+    leaveHome();
+    if (block) {
+      net.blocked = ['uX'];
+      await act(async () => { await client!.invalidateQueries({ queryKey: queryKeys.recommendations.all }); });
+    }
+    timePasses(client!, minutes);
+    if (like) feedInteractionsTesting.adjustFeedCounter(client!, 'p1', 'likes', 1);
+    net.rpc = [];
+    net.fetches = [];
+  }
+
+  const homePages = () => net.fetches.filter((url) => url.startsWith('/api/home/page'));
+
+  it('is the state found in review: the ranking and the block answer are gone, the stories and the feed are not', async () => {
+    await awayFromHome(6, { like: true, block: true });
+    expect(client!.getQueryData(queryKeys.recommendations.surface(VIEWER, 'stories', HOME_STRIP_LIMIT))).toBeUndefined();
+    expect(client!.getQueryData(queryKeys.recommendations.blockedAmong(VIEWER, 'stories', ['u1', 'uX']))).toBeUndefined();
+    expect(client!.getQueryData(['turismo-stories-strip'])).toHaveLength(2);
+    expect(client!.getQueryData(FEED_QUERY_KEY)).toBeDefined();
+  });
+
+  it('with a like in the last minute: draws again within the deadline, asking only its block check, never the author blocked meanwhile', async () => {
+    await awayFromHome(6, { like: true, block: true });
+    await returnHome();
+    const strip = await watchStrip('s1', 2500, 'sX');
+    expect(homePages()).toHaveLength(0); // the flow: no first page began
+    expect(strip.neverSeen).toBe(false);
+    expect(strip.firstDrawnAt).toBeGreaterThanOrEqual(0);
+    expect(strip.firstDrawnAt).toBeLessThanOrEqual(2500);
+    expect(drawn('s1')).toBe(true);
+    // One request of its own, about exactly the authors it holds.
+    expect(stripRequests()).toEqual(['rpc:rec_blocked_among']);
+    expect(net.rpc.find(({ name }) => name === 'rec_blocked_among')?.args.p_ids).toEqual(['u1', 'uX']);
+  });
+
+  it('if that block check fails: no endless skeleton, no "no stories yet", nothing unchecked drawn, and no retry loop', async () => {
+    await awayFromHome(6, { like: true, block: true });
+    net.blockedAnswer = 'error';
+    await returnHome();
+    const strip = await watchStrip('s1', 2500, 'sX');
+    expect(strip.neverSeen).toBe(false);
+    expect(strip.firstDrawnAt).toBe(-1);
+    expect(skeleton()).toBe(false);
+    expect(host!.textContent ?? '').not.toContain('noStoriesYet');
+    expect(stripRequests()).toEqual(['rpc:rec_blocked_among']);
+  });
+
+  it('without the like: the feed checks its head, the page seeds the strip again, and the strip asks nothing itself', async () => {
+    await awayFromHome(6, { like: false, block: true });
+    await returnHome();
+    const strip = await watchStrip('s1', 2500, 'sX');
+    expect(homePages()).toHaveLength(1);
+    expect(strip.neverSeen).toBe(false);
+    expect(strip.firstDrawnAt).toBeGreaterThanOrEqual(0);
+    expect(stripRequests()).toEqual([]);
+  });
+
+  it.each([2, 6])('when the page had no stories (%i minutes away, a like in the last one): "no stories yet", not an endless skeleton, asking nothing', async (minutes) => {
+    // A quiet platform: every story has expired (two days), so the page seeded an empty strip.
+    net.payload = { ...HOME_PAYLOAD, overlay: { ...HOME_PAYLOAD.overlay, story_order: [] }, stories: [] };
+    await openHome(undefined, appClient());
+    await wait(300);
+    expect(host!.textContent ?? '').toContain('noStoriesYet');
+    leaveHome();
+    timePasses(client!, minutes);
+    feedInteractionsTesting.adjustFeedCounter(client!, 'p1', 'likes', 1);
+    net.rpc = [];
+    net.fetches = [];
+
+    await returnHome();
+    await wait(1500); // past the strip's deadline
+    expect(skeleton()).toBe(false);
+    expect(host!.textContent ?? '').toContain('noStoriesYet');
+    expect(homePages()).toHaveLength(0);
+    expect(stripRequests()).toEqual([]);
+  });
+
+  it('back within five minutes (nothing collected yet): draws at once and asks nothing', async () => {
+    await awayFromHome(2, { like: true, block: false });
+    await returnHome();
+    expect(drawn('s1')).toBe(true);
+    await wait(1600); // past every deadline of the strip
+    expect(drawn('s1')).toBe(true);
+    expect(homePages()).toHaveLength(0);
+    expect(stripRequests()).toEqual([]);
+  });
+
+  it('runs no clock of its own while the cache is being restored: a slow restore does not make it ask in parallel with the page', async () => {
+    // A page load with "serving" remembered and last visit's copy held, while the persisted cache
+    // takes longer than every deadline to restore (no query may run until it has).
+    rememberServing();
+    holdInReelsCache(S1, BLOCKED_STORY);
+    net.payload = PAGE_WITH_X;
+    net.blocked = ['uX'];
+    client = appClient();
+    let finishRestore: () => void = () => undefined;
+    function Restoring({ children }: { children: React.ReactNode }) {
+      const [restoring, setRestoring] = React.useState(true);
+      finishRestore = () => setRestoring(false);
+      return <IsRestoringProvider value={restoring}>{children}</IsRestoringProvider>;
+    }
+    await render(<Restoring><Home /></Restoring>);
+    expect(await everDrawn('sX', 2000)).toBe(false);
+    expect(net.fetches).toEqual([]);
+    expect(net.rpc).toEqual([]);
+    act(() => finishRestore());
+    expect(await everDrawn('sX', 1600)).toBe(false);
+    expect(drawn('s1')).toBe(true);
+    expect(homePages()).toHaveLength(1);
+    expect(stripRequests()).toEqual([]);
+  });
+});
+
+describe('a page that lands after the strip asked on its own', () => {
+  it('wins: the strip\'s late answers do not replace it, and the strip never goes back to its skeleton', async () => {
+    net.homeDelayMs = 1500; // past the strips' 1.2 s wait: they ask on their own
+    net.rows = [NEW_STORY]; // what they get: a story the page does not carry …
+    net.rowsDelayMs = 500; // … landing at about 1.7 s, after the page
+    await openHome();
+    const strip = await watchStrip('s1', 3500, 'sY');
+    expect(strip.firstDrawnAt).toBeGreaterThanOrEqual(0);
+    expect(strip.skeletonAfterDrawn).toBe(false);
+    expect(strip.neverSeen).toBe(false);
+    expect(drawn('s1')).toBe(true);
+  });
+});
+
+describe('with the aggregator off or failing, a later first page', () => {
+  it.each<HomeAnswer>(['off', 'unavailable'])('(%s) refetches nothing of the strips: a pull to refresh is the feed\'s alone, as before the aggregator', async (answer) => {
+    net.home = answer;
+    await openHome();
+    await wait(400);
+    expect(stripRequests()).toEqual(OWN_FETCHES);
+    // Later (everything the strips hold has gone stale), the reader pulls to refresh.
+    ageQueries(client!, ['turismo-stories-strip']);
+    ageQueries(client!, queryKeys.recommendations.all);
+    ageQueries(client!, ['shorts-viral-row']);
+    await act(async () => { await feed!.refresh(); });
+    await wait(1500);
+    expect(stripRequests()).toEqual(OWN_FETCHES);
   });
 });

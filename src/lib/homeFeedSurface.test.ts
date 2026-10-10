@@ -68,8 +68,11 @@ describe('one Home shape before and after the data', () => {
   });
 
   it('the stories gallery never says "no stories yet" while its stories are still on the way', () => {
-    // The ready gate's deadline only stops the wait for the ranking and the block check.
-    expect(COVERFLOW).toContain('const storiesHeld = stories.length > 0 || storiesFetchedNow;');
+    // The ready gate's deadline only stops the wait for the ranking and the block check. A held
+    // answer that is empty counts only while the aggregator answers for the strip and nothing is
+    // on its way (`seeded`): then it is all that will come until the next first page.
+    expect(COVERFLOW).toContain("const storiesHeld = stories.length > 0 || storiesFetchedNow || (seeded && storiesStatus === 'success');");
+    expect(COVERFLOW).toContain('const seeded = !mayFetch && !waiting;');
     expect(COVERFLOW).toMatch(/useReadyGate\([^)]*\)\s*&& storiesHeld;/);
   });
 

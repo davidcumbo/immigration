@@ -99,16 +99,25 @@ export function homeAggregatorFeedsStrips(now: number = Date.now()): boolean {
  *   skipped                   the feed did not ask the aggregator this time (feed sessions, the
  *                             read routes switched off, or the aggregator remembered "off"):
  *                             nothing is coming, so they fetch on their own
- *   pending                   they wait — up to HOME_STRIPS_WAIT_MS, then fetch on their own
+ *   pending                   they wait — up to HOME_STRIPS_WAIT_MS, then fetch on their own —
+ *                             unless the page cannot seed them (remembered "off": the feed will
+ *                             not ask) or they are already fetching on their own because the last
+ *                             first page said off / unavailable / skipped: then they go on as they
+ *                             are. Holding them would switch their queries off and on again, and
+ *                             switching a stale query back on refetches it — every strip request,
+ *                             again, on every pull to refresh, while the aggregator is off or failing.
  *
  * Every first page gets a new epoch, and only the answer to the LATEST one counts: an older
  * request that lands late can neither release nor hold the strips.
  */
 export type HomeFirstPagePhase = 'none' | 'pending' | 'served' | 'off' | 'unavailable' | 'skipped';
 export interface HomeFirstPageAnswer { epoch: number; phase: HomeFirstPagePhase; at: number }
+type SettledPhase = Exclude<HomeFirstPagePhase, 'none' | 'pending'>;
 
 const NO_FIRST_PAGE: HomeFirstPageAnswer = { epoch: 0, phase: 'none', at: 0 };
 let firstPage: HomeFirstPageAnswer = NO_FIRST_PAGE;
+/** What the last first page of this page lifetime that WAS settled said (null: none yet). */
+let lastSettled: SettledPhase | null = null;
 const firstPageListeners = new Set<() => void>();
 
 function publishFirstPage(next: HomeFirstPageAnswer): void {
@@ -132,10 +141,11 @@ export function beginHomeFirstPage(now: number = Date.now()): number {
  */
 export function settleHomeFirstPage(
   epoch: number,
-  phase: Exclude<HomeFirstPagePhase, 'none' | 'pending'>,
+  phase: SettledPhase,
   now: number = Date.now(),
 ): void {
   if (epoch !== firstPage.epoch || firstPage.phase !== 'pending') return;
+  lastSettled = phase;
   publishFirstPage({ epoch, phase, at: now });
 }
 
@@ -161,6 +171,11 @@ export function homeStripsVerdict(now: number = Date.now()): HomeStripsVerdict {
   const answer = firstPage;
   switch (answer.phase) {
     case 'pending':
+      // Not when nothing can come for the strips (the feed does not ask an aggregator remembered
+      // "off"), nor when they are fetching on their own since the last first page: they go on as
+      // they are, and a page that IS served still seeds them — its answer wins over anything of
+      // theirs in flight (hooks/useHomeFeed.ts seedHomeStrips).
+      if (homeAggregatorState(now) === 'off' || (lastSettled !== null && lastSettled !== 'served')) return 'fetch';
       return 'wait';
     case 'off':
     case 'unavailable':
@@ -185,6 +200,7 @@ export function homeStripsVerdict(now: number = Date.now()): HomeStripsVerdict {
 export function resetHomeAggregator(): void {
   memory = null;
   firstPage = NO_FIRST_PAGE;
+  lastSettled = null;
   try { globalThis.localStorage?.removeItem(STORAGE_KEY); } catch { /* ignore */ }
 }
 
@@ -195,6 +211,22 @@ export type HomePageOutcome =
 
 export interface HomeTransport { fetch: typeof fetch; now: () => number }
 
+function isIdList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((id) => typeof id === 'string');
+}
+
+function isStoryRow(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.id === 'string' && typeof row.user_id === 'string';
+}
+
+/**
+ * The per-viewer half is validated POSITIVELY: the feed and the strips take it as the truth (the
+ * stories strip draws what `stories` and `story_order` carry, and takes `blocked` as its block
+ * answer), so a missing or malformed list must never read as "nobody is blocked". Anything else
+ * is "unavailable", and everything is asked the way it was before the aggregator.
+ */
 function isPayload(value: unknown): value is HomePagePayload {
   if (!value || typeof value !== 'object') return false;
   const v = value as Record<string, unknown>;
@@ -203,8 +235,10 @@ function isPayload(value: unknown): value is HomePagePayload {
   const shorts = v.shorts as Record<string, unknown> | undefined;
   return !!page && Array.isArray(page.posts) && Array.isArray(page.turismo) && Array.isArray(page.journeys)
     && Array.isArray(page.events) && Array.isArray(page.help)
-    && !!overlay && Array.isArray(overlay.order) && Array.isArray(overlay.story_order)
-    && Array.isArray(v.stories) && !!shorts && Array.isArray(shorts.rows) && typeof shorts.tokens === 'object'
+    && !!overlay && isIdList(overlay.order) && isIdList(overlay.story_order) && isIdList(overlay.blocked)
+    && isIdList(overlay.stamped) && isIdList(overlay.reposted) && isIdList(overlay.saved)
+    && Array.isArray(v.stories) && v.stories.every(isStoryRow)
+    && !!shorts && Array.isArray(shorts.rows) && !!shorts.tokens && typeof shorts.tokens === 'object'
     && (v.cursor === null || typeof v.cursor === 'string');
 }
 

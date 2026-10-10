@@ -132,6 +132,21 @@ type FeedData = InfiniteData<HomeFeedPage, FeedPageParam>;
  * finds its data and asks for nothing (hooks/useHomeStripsGate.ts gates their own fetches).
  */
 function seedHomeStrips(queryClient: ReturnType<typeof useQueryClient>, viewerId: string, payload: HomePagePayload): void {
+  // The strips may have asked for their own rows while this page was on its way — they wait for
+  // it only so long (hooks/useHomeStripsGate.ts). The page's answer wins: a late answer of theirs
+  // would replace these stories with authors no block answer covers (and the Shorts with rows
+  // whose tokens are not minted), and the stories strip, fed by the aggregator from here on, would
+  // be left without an answer for what it holds. So what they still have in flight is cancelled
+  // first — put back as it was before it was asked; the request has left, only its answer is
+  // dropped — and the seed is written over it. (A late block check needs no cancelling: its
+  // answer is about exactly the authors in its key, as true as the page's.)
+  for (const queryKey of [
+    ['turismo-stories-strip'],
+    queryKeys.recommendations.surface(viewerId, 'stories', HOME_STRIP_LIMIT),
+    ['shorts-viral-row'],
+  ]) {
+    void queryClient.cancelQueries({ queryKey, exact: true });
+  }
   const stories = payload.stories;
   queryClient.setQueryData(['turismo-stories-strip'], stories);
   queryClient.setQueryData(queryKeys.recommendations.surface(viewerId, 'stories', HOME_STRIP_LIMIT), {
