@@ -97,16 +97,26 @@ create policy "Usuários vêem suas próprias mensagens diretas" on public.direc
   using ((select auth.uid()) = sender_id or (select auth.uid()) = receiver_id);
 
 -- ── notifications: a scheduled row is invisible to its owner until it is due ────────────
+-- Production's columns (the NOT NULLs without a default are relaxed so fixtures stay short) and
+-- production's six policies as they were on 2026-10-10, before 20261009273000 — including the three
+-- business-owner policies that migration removes. Grants: the default ALL to authenticated.
 create table public.notifications (
   id uuid primary key default gen_random_uuid(),
   user_id uuid,
   business_id uuid,
+  booking_id uuid,
   type text,
   title text,
   content text,
+  status text default 'pending',
   scheduled_for timestamptz,
-  is_read boolean default false,
-  created_at timestamptz default now()
+  is_read boolean not null default false,
+  dedupe_key text unique,
+  created_at timestamptz default now(),
+  email_status text default 'skip',
+  email_sent_at timestamptz,
+  email_params jsonb,
+  link_path text
 );
 create index idx_notifications_user_id on public.notifications (user_id);
 alter table public.notifications enable row level security;
@@ -116,6 +126,21 @@ create policy notifications_select_business_owner on public.notifications for se
   using (business_id is not null
          and business_id in (select bp.id from public.business_profiles bp where bp.owner_id = (select auth.uid()))
          and (scheduled_for is null or scheduled_for <= now()));
+create policy notifications_insert_own_or_business on public.notifications for insert to authenticated
+  with check (user_id = (select auth.uid())
+              or (business_id is not null
+                  and business_id in (select bp.id from public.business_profiles bp where bp.owner_id = (select auth.uid()))));
+create policy notifications_update_own on public.notifications for update to authenticated
+  using (user_id = (select auth.uid()) and (scheduled_for is null or scheduled_for <= now()))
+  with check (user_id = (select auth.uid()) and (scheduled_for is null or scheduled_for <= now()));
+create policy notifications_update_business_owner on public.notifications for update to authenticated
+  using (business_id is not null
+         and business_id in (select bp.id from public.business_profiles bp where bp.owner_id = (select auth.uid())))
+  with check (business_id is not null
+              and business_id in (select bp.id from public.business_profiles bp where bp.owner_id = (select auth.uid())));
+create policy notifications_delete_business_owner on public.notifications for delete to authenticated
+  using (business_id is not null
+         and business_id in (select bp.id from public.business_profiles bp where bp.owner_id = (select auth.uid())));
 
 -- ── compliance demands: read-only for clients ──────────────────────────────────────────
 create table public.compliance_demands (

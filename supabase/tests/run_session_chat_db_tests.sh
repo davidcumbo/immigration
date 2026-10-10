@@ -35,6 +35,7 @@ MIGRATIONS=(
   20261005334000_notifications_list_index.sql
   20261005335000_specialist_review_summaries.sql
   20261007200000_chat_sequences.sql
+  20261009273000_notifications_member_writes_own_only.sql
 )
 
 "${PSQL[@]}" "$SESSION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/ads_local_shim.sql" >/dev/null
@@ -43,9 +44,10 @@ for migration in "${MIGRATIONS[@]}"; do
   echo "applying $migration"
   "${PSQL[@]}" "$SESSION_TEST_DATABASE_URL" -f "$MIG/$migration" >/dev/null
 done
-# The publication migration and the chat sequences migration must be safe to run twice.
+# The publication, chat sequences and notification-policy migrations must be safe to run twice.
 "${PSQL[@]}" "$SESSION_TEST_DATABASE_URL" -f "$MIG/20261005332000_realtime_publication_chats_only.sql" >/dev/null
 "${PSQL[@]}" "$SESSION_TEST_DATABASE_URL" -f "$MIG/20261007200000_chat_sequences.sql" >/dev/null
+"${PSQL[@]}" "$SESSION_TEST_DATABASE_URL" -f "$MIG/20261009273000_notifications_member_writes_own_only.sql" >/dev/null
 
 echo "running session and chat read suite"
 "${PSQL[@]}" "$SESSION_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/session_chat_reads.sql" 2>&1 | tee "$WORK/session.log"
