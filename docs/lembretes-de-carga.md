@@ -207,6 +207,33 @@ primeira página de produtos sem `is_mine`) numa entrada KV por organização, c
 invalidação nas escritas do Business, da parte do visitante (`business_member_role`), uma chamada
 barata.
 
+## 11. Configuração pela borda (`GET /api/config/bundle`)
+
+**Hoje:** a rota serve `rec`, `paths` e `shorts` chamando **as mesmas funções** com o token do
+membro (a base corre as mesmas instruções que corria a pedido do browser) e o contacto de suporte
+a partir de colo → KV (≤ 300 s). Medido a 2026-10-10 (transacção abortada, ao nível do pedido como
+o PostgREST o corre, mediana de 6 ligações novas): Home `{rec}` 3,62 ms a frio / 0,133 ms a quente.
+
+**Não repropor sem nova medição:** uma função única que compunha as partes
+(`config_viewer_bundle(p_parts)`) custou **mais** em todos os caminhos — Home 4,65 / 0,176 ms,
+`{paths}` 3,48 / 0,129 contra 2,43 / 0,094, e até `rec+paths` num só pedido 5,78 / 0,246 contra
+5,44 / 0,240 em dois: o `json_to_record` do corpo e a moldura plpgsql custam mais do que o pedido
+que poupam. Também não compensa uma cache por visitante da configuração: uma falha custa a mesma
+chamada, e uma preferência mudada noutro aparelho passaria a demorar o TTL a valer.
+
+**Lembrete A — avalanche na chave partilhada.** O KV não tem lock: quando a chave do suporte expira,
+cada colo que falha chama `support_contact_id` e grava a mesma chave (limite do KV: 1 escrita/s
+por chave). **Fazer quando:** chamadas a `support_contact_id` vindas do Worker > ~1/s, ou erros
+429 do KV nessa chave. **O quê:** servir o valor expirado enquanto um único isolate o refresca
+(um lock no Durable Object, ou o refresh num cron).
+
+**Lembrete B — a configuração da Home dentro da resposta do agregador.** ~75 % das leituras de
+configuração são o `rec_get_config` da Home, e `GET /api/home/page` já faz uma chamada por
+visitante. **Fazer quando:** `rec_get_config` > ~20 chamadas/s nas horas de ponta, ou > 5 % do
+tempo da base a quente. **O quê:** juntar `rec_get_config()` à chamada por visitante do agregador
+(uma instrução em vez de duas) e semear a query `recommendations.config` com a resposta. Atenção:
+`homeFeedSessions` decide o caminho do feed — medir a ordem em que a Home precisa dele.
+
 ## Não esperar pela carga (pendentes de segurança/correcção)
 
 - **Realtime:** não está a replicar e oscila; retirá-lo a favor do hub de chat depois de o hub ser

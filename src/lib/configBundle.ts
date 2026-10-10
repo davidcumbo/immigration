@@ -1,21 +1,25 @@
 /**
- * Client of GET /api/config/bundle (worker/configBundle.ts): the app's four configuration reads —
- * rec_get_config, paths_get_config, shorts_get_config, support_contact_id — in ONE request.
+ * Client of GET /api/config/bundle?parts=… (worker/configBundle.ts): the app's configuration reads
+ * through the Worker instead of direct browser → PostgREST calls, ONLY the parts asked for.
  *
- * The four fetchers (fetchRecConfig, fetchPathsConfig, fetchShortsConfig, fetchSupportContactId)
- * ask this module first and keep their own direct RPC as the fallback, so the app never depends on
- * the route:
+ * Each fetcher asks for its own part and keeps its own direct RPC as the fallback, so the app never
+ * depends on the route:
  *
- *   200 + a positively valid body   used, and shared by every fetcher for CONFIG_BUNDLE_FRESH_MS
- *   404 / 405 (switch off, migration not applied)   null now, and not asked again for ten minutes
- *   429 / 5xx / network / not JSON / wrong shape    null for this window: each fetcher goes direct
- *   no session (a logged-out visitor)               null, without a request
+ *   fetchRecConfig → 'rec'     fetchPathsConfig → 'paths'
+ *   fetchShortsConfig → 'shorts'     fetchSupportContactId → 'support'
  *
- * The answer is PER VIEWER (rollout buckets, preferences, owned pages, moderation role), so it is
- * held only in module memory, keyed by the signed-in account, never in storage and never across
- * accounts. A fresh window is one minute — the shortest stale time any of the four queries already
- * had (paths config: QUERY_TIMING.frequentlyChangingStaleTime) — so no screen sees configuration
- * older than it did before. Saving preferences forgets the answer at once (invalidateConfigBundle).
+ * Parts asked for in the same task — one render mounting several queries — go out as ONE request.
+ * Nothing else is merged, and NO answer is held once its request settles: React Query's staleTime
+ * stays the only freshness window on this side, exactly as it was with the direct RPCs, so this
+ * module never makes a screen's configuration older than it was before.
+ *
+ *   200 + exactly the asked parts, each valid        used
+ *   404 / 405 (switch off, route not configured)     null now, and the route rests ten minutes
+ *   400 / 401 / 429 / 5xx / network / not JSON / wrong shape   null now, and the route rests a minute
+ *   no session (a logged-out visitor)                null, without a request
+ *
+ * null always means "use your direct RPC". The answers are per viewer (rollout buckets, preferences,
+ * owned pages, moderation role), so they live only in the promise of the request that fetched them.
  */
 
 import { supabase } from './supabase';
@@ -24,21 +28,26 @@ import type { PathsConfig } from './paths/types';
 import type { ShortsConfig } from './shortsConfig';
 
 export const CONFIG_BUNDLE_ROUTE = '/api/config/bundle';
-export const CONFIG_BUNDLE_FRESH_MS = 60_000;
 export const CONFIG_BUNDLE_OFF_RECHECK_MS = 10 * 60_000;
+export const CONFIG_BUNDLE_FAILURE_PAUSE_MS = 60_000;
 
-export interface ConfigBundle {
+/** The parts, in the order the route answers them. */
+export const CONFIG_PARTS = Object.freeze(['rec', 'paths', 'shorts', 'support'] as const);
+export type ConfigPart = (typeof CONFIG_PARTS)[number];
+export interface ConfigPartValues {
   rec: RecConfig;
   paths: PathsConfig;
   shorts: ShortsConfig;
-  supportContactId: string | null;
+  /** The support account's id; null when there is none (no admin yet). */
+  support: string | null;
 }
+type Answers = Partial<{ [P in ConfigPart]: ConfigPartValues[P] }>;
 
 export interface ConfigBundleTransport {
   fetch: typeof fetch;
   now: () => number;
-  /** The signed-in account and its access token, or null for a visitor. */
-  session: () => Promise<{ userId: string; token: string } | null>;
+  /** The signed-in account's access token, or null for a visitor. */
+  session: () => Promise<{ token: string } | null>;
 }
 
 const defaultTransport: ConfigBundleTransport = {
@@ -46,26 +55,29 @@ const defaultTransport: ConfigBundleTransport = {
   now: () => Date.now(),
   session: async () => {
     const { data } = await supabase.auth.getSession();
-    const session = data.session;
-    return session?.access_token && session.user?.id ? { userId: session.user.id, token: session.access_token } : null;
+    const token = data.session?.access_token;
+    return token ? { token } : null;
   },
 };
 
-let entry: { userId: string; at: number; promise: Promise<ConfigBundle | null> } | null = null;
-let offUntil = 0;
-
-/** Forget the held answer (after a preference save, or an account change). */
-export function invalidateConfigBundle(): void {
-  entry = null;
+interface Batch {
+  transport: ConfigBundleTransport;
+  parts: Set<ConfigPart>;
+  answers: Promise<Answers | null>;
 }
+
+/** The batch still collecting parts in the current task; sent at the first microtask after it. */
+let collecting: Batch | null = null;
+/** After a failure the route rests, and every part goes direct until then. */
+let restingUntil = 0;
 
 /** Test-only. */
 export function resetConfigBundle(): void {
-  entry = null;
-  offUntil = 0;
+  collecting = null;
+  restingUntil = 0;
 }
 
-// ── Validation: the same shape the four RPCs return, checked positively ────────────────────────
+// ── Validation: the shapes the four RPCs return, checked positively ────────────────────────────
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Json = Record<string, unknown>;
@@ -103,55 +115,101 @@ function isShortsConfig(value: unknown): value is ShortsConfig {
       && isTextOrNull(page.name) && isTextOrNull(page.logo_url) && isTextOrNull(page.category) && isBool(page.suspended));
 }
 
-function parseBundle(body: unknown): ConfigBundle | null {
+const isSupportId = (value: unknown): value is string | null =>
+  value === null || (typeof value === 'string' && UUID_RE.test(value));
+
+/** The key each part has in the answer. */
+const ANSWER_KEY: Readonly<Record<ConfigPart, string>> = Object.freeze({
+  rec: 'rec', paths: 'paths', shorts: 'shorts', support: 'support_contact_id',
+});
+const VALIDATORS: Readonly<Record<ConfigPart, (value: unknown) => boolean>> = Object.freeze({
+  rec: isRecConfig, paths: isPathsConfig, shorts: isShortsConfig, support: isSupportId,
+});
+
+/** Exactly `v` and the parts asked for, each one valid — or null. */
+function parseAnswers(body: unknown, parts: readonly ConfigPart[]): Answers | null {
   if (!isRecord(body) || body.v !== 1) return null;
-  const raw = body.support_contact_id;
-  let support: string | null;
-  if (raw === null) support = null;
-  else if (typeof raw === 'string' && UUID_RE.test(raw)) support = raw;
-  else return null;
-  if (!isRecConfig(body.rec) || !isPathsConfig(body.paths) || !isShortsConfig(body.shorts)) return null;
-  return { rec: body.rec, paths: body.paths, shorts: body.shorts, supportContactId: support };
+  const expected = ['v', ...parts.map((part) => ANSWER_KEY[part])];
+  const keys = Object.keys(body);
+  if (keys.length !== expected.length || !expected.every((key) => Object.prototype.hasOwnProperty.call(body, key))) return null;
+  const answers: Answers = {};
+  for (const part of parts) {
+    const value = body[ANSWER_KEY[part]];
+    if (!VALIDATORS[part](value)) return null;
+    (answers as Record<ConfigPart, unknown>)[part] = value;
+  }
+  return answers;
 }
 
-async function request(token: string, transport: ConfigBundleTransport): Promise<ConfigBundle | null> {
+// ── The request ─────────────────────────────────────────────────────────────────────────────────
+
+function rest(transport: ConfigBundleTransport, ms: number): void {
+  restingUntil = Math.max(restingUntil, transport.now() + ms);
+}
+
+async function send(batch: Batch): Promise<Answers | null> {
+  const { transport } = batch;
+  const session = await transport.session().catch(() => null);
+  if (!session) return null;
+  const parts = CONFIG_PARTS.filter((part) => batch.parts.has(part));
   let response: Response;
   try {
-    response = await transport.fetch(CONFIG_BUNDLE_ROUTE, {
+    response = await transport.fetch(`${CONFIG_BUNDLE_ROUTE}?parts=${parts.join(',')}`, {
       method: 'GET',
-      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+      headers: { Accept: 'application/json', Authorization: `Bearer ${session.token}` },
     });
   } catch {
+    rest(transport, CONFIG_BUNDLE_FAILURE_PAUSE_MS);
     return null;
   }
   if (response.status === 404 || response.status === 405) {
-    offUntil = transport.now() + CONFIG_BUNDLE_OFF_RECHECK_MS;
+    rest(transport, CONFIG_BUNDLE_OFF_RECHECK_MS);
     return null;
   }
-  if (!response.ok) return null;
-  try {
-    // A 200 that is not JSON is the SPA shell answering the route instead of the Worker.
-    return parseBundle(await response.json());
-  } catch {
-    return null;
+  let answers: Answers | null = null;
+  if (response.ok) {
+    try {
+      // A 200 that is not JSON is the SPA shell answering the route instead of the Worker.
+      answers = parseAnswers(await response.json(), parts);
+    } catch {
+      answers = null;
+    }
   }
+  if (!answers) rest(transport, CONFIG_BUNDLE_FAILURE_PAUSE_MS);
+  return answers;
+}
+
+function openBatch(transport: ConfigBundleTransport): Batch {
+  const batch: Batch = { transport, parts: new Set(), answers: Promise.resolve(null) };
+  // Sent at the first microtask: every part asked for synchronously in this task is in it by then.
+  batch.answers = Promise.resolve().then(() => {
+    if (collecting === batch) collecting = null;
+    return send(batch);
+  });
+  return batch;
 }
 
 /**
- * The bundle for the signed-in account, or null — meaning "use your direct RPC". Never throws.
- * Concurrent callers within one window share one request.
+ * This account's value for one part, or null — meaning "use your direct RPC". Never throws, never
+ * rejects. Call it synchronously at the start of a fetcher so that parts asked for together share
+ * one request.
  */
-export async function loadConfigBundle(transport: ConfigBundleTransport = defaultTransport): Promise<ConfigBundle | null> {
+export function loadConfigPart<P extends ConfigPart>(
+  part: P,
+  transport: ConfigBundleTransport = defaultTransport,
+): Promise<{ value: ConfigPartValues[P] } | null> {
   try {
-    const now = transport.now();
-    if (now < offUntil) return null;
-    const session = await transport.session();
-    if (!session) return null;
-    if (entry && entry.userId === session.userId && now - entry.at < CONFIG_BUNDLE_FRESH_MS) return entry.promise;
-    const promise = request(session.token, transport);
-    entry = { userId: session.userId, at: now, promise };
-    return await promise;
+    if (transport.now() < restingUntil) return Promise.resolve(null);
+    if (!collecting || collecting.transport !== transport) collecting = openBatch(transport);
+    const batch = collecting;
+    batch.parts.add(part);
+    return batch.answers.then(
+      (answers) => (answers && Object.prototype.hasOwnProperty.call(answers, part)
+        ? { value: answers[part] as ConfigPartValues[P] }
+        : null),
+      () => null,
+    );
   } catch {
-    return null;
+    return Promise.resolve(null);
   }
 }

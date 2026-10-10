@@ -1,35 +1,50 @@
 /**
- * GET /api/config/bundle — every piece of configuration the app reads on load, in ONE request.
+ * GET /api/config/bundle?parts=rec,paths,shorts,support — the app's configuration reads through the
+ * Worker instead of the browser calling PostgREST directly, ONLY the parts the caller asked for.
  *
- * WHY. The browser used to ask PostgREST for its configuration four times: rec_get_config (Home),
- * paths_get_config (Paths), shorts_get_config (Shorts) and support_contact_id (Messages). Measured in
- * pg_stat_statements over the 37 days to 2026-10-09: 2 308 + 405 + 166 + 210 = 3 089 calls, each one
- * a browser → PostgREST → Postgres round trip for an answer that is mostly the same for everyone.
+ * WHY. The browser read its configuration from four functions, each a direct browser → PostgREST
+ * request: rec_get_config (Home), paths_get_config (Short cards, video posts), shorts_get_config
+ * (Shorts) and support_contact_id (Messages). pg_stat_statements on 2026-10-10: 2 321 + 412 + 167 + 210
+ * calls since 2026-09-02, at 12.7 / 3.6 / 9.1 / 1.9 ms mean — mostly cold backends, not work.
  *
  * WHAT IS SHARED AND WHAT IS NOT — read from the LIVE function definitions, not assumed:
  *
- *   shared, identical for every member      config_shared_bundle()   service-role key, colo → KV
- *     shorts.enabled / publishing_enabled / processing_enabled / sponsored_enabled / limits
- *     support_contact_id
- *   per viewer, never in a shared cache     config_viewer_bundle()   the caller's own JWT, every time
- *     rec            all of rec_get_config: rollout bucket + is_admin + the viewer's preferences
- *     paths          all of paths_get_config: rollout bucket + is_admin
- *     publishable_pages, can_moderate   the per-user half of shorts_get_config
+ *   support      support_contact_id()   identical for every member (no auth.uid(), no role): the
+ *                                        first admin by role update time, else the support account.
+ *                                        → the ONE shared cache entry, colo → KV.
+ *   rec          rec_get_config()       per viewer: rollout bucket + is_admin (rec_is_enabled_for,
+ *                                        rec_home_feed_sessions_enabled_for) and the viewer's own
+ *                                        preferences row. Only `surfaces` is the same for everyone.
+ *   paths        paths_get_config()     per viewer: paths_is_enabled_for (is_admin + bucket).
+ *   shorts       shorts_get_config()    the settings are shared, but publishable_pages (the pages this
+ *                                        account may publish for) and can_moderate (its role) are not.
  *
- * `shorts_get_config` was deliberately never cached (memory: project_redis_cache_layer) because it
- * mixes the settings with per-user authorization state — the pages this account may publish for and
- * whether it may moderate. That reason still applies and is respected: those two fields are read per
- * request as the caller and only the settings half sits under the shared key. The memory's second
- * point — the shareable half is cheap — also still holds; the gain here is not the cache, it is that
- * four requests become one.
+ * The per-viewer parts are answered by THE SAME FUNCTIONS the browser called, with the caller's own
+ * token, never stored anywhere: the database runs exactly the statement it ran before, so no part
+ * costs it more than it did (measured; see below). Their viewer-independent fields (rec's surfaces,
+ * the Shorts settings) ride inside that call for free — caching them apart would need a second call.
  *
- * The shared answer is accepted only if its keys are EXACTLY the reviewed allow-list below. A future
- * edit that slipped a per-viewer field into config_shared_bundle() would make the route answer 503
- * (and the client fall back) instead of caching that field for everyone.
+ * `shorts_get_config` was deliberately never cached (memory: project_redis_cache_layer): it mixes the
+ * settings with per-user authorization state, and the shareable half is a cheap singleton read. Both
+ * reasons still hold, and this route still never caches it.
  *
- * FAILURE IS NEVER VISIBLE. 404 CONFIG_BUNDLE_OFF while the switch excludes the caller, while the
- * migration (20261009272000) is not applied, or while the service-role key is absent; 503 for any
- * answer that is not positively valid. Either way the client keeps its four direct RPCs.
+ * WHY NOT ONE DATABASE FUNCTION FOR EVERYTHING — the round-1 design, withdrawn on measurement
+ * (2026-10-10). A `config_viewer_bundle(p_parts)` that composed the three functions cost MORE on every
+ * path, at request level as PostgREST runs it (its set_config + the RPC statement with the JSON body
+ * for p_parts; median of 6 fresh backends, then 300 warm requests each, in an aborted transaction on
+ * production): Home {rec} 3.62 → 4.65 ms cold, 0.133 → 0.176 ms warm; {paths} 2.43 → 3.48 / 0.094 →
+ * 0.129; Shorts 4.08 → 4.81 / 0.416 → 0.458; and even rec+paths merged into ONE request cost more than
+ * the two old requests (5.44 → 5.78 cold, 0.240 → 0.246 warm): the json_to_record of the body and the
+ * plpgsql frame cost more than the request they saved. So the parts asked for together are one request
+ * from the browser, and the Worker calls the old functions in parallel.
+ *
+ * The shared entry is accepted only if its keys are EXACTLY the reviewed allow-list below; anything
+ * else answers 503 and caches nothing.
+ *
+ * FAILURE IS NEVER VISIBLE. 404 CONFIG_BUNDLE_OFF while the switch excludes the caller or the rate
+ * limiter is not bound; 400 for a parts list that is not exactly a set of known parts; 429 past the
+ * flood cap; 503 for a limiter that throws or any answer that is not positively valid. On every one of
+ * them the client keeps its direct RPC for that part.
  */
 import { cacheGetOrSet } from './cache/cache';
 import { cacheKeys } from './cache/keys';
@@ -38,22 +53,39 @@ import { TTL } from './cache/ttl';
 import { coloGet, coloPut } from './feed/edgeCache';
 import { recordDbCall } from './platform/dbMetrics';
 import { inRollout, parseRolloutPercent } from './platform/rollout';
-import { callUserRpc, RPC_TIMEOUT_MS, type SupabaseRpcEnv } from './supabaseRpc';
+import { callUserRpc, type SupabaseRpcEnv } from './supabaseRpc';
 
 export const CONFIG_BUNDLE_ROUTE = '/api/config/bundle';
 const ROLLOUT_FEATURE = 'config-bundle';
-/** The colo copy in front of KV. Short, because the Cache API cannot be purged per key from here. */
-const COLO_TTL_SECONDS = 30;
+/**
+ * The colo copy in front of KV. Put with a fixed lifetime after a KV read, so the bound on how old the
+ * support contact can be is TTL.CONFIG_SHARED + this — the KV edge cache adds nothing on top, because
+ * every KV read checks the envelope's absolute expiresAt (worker/cache/cache.ts kvGet).
+ */
+export const COLO_TTL_SECONDS = 60;
+
+/** Every part a caller may ask for, in the order the answer and the cache use. */
+export const CONFIG_PARTS = Object.freeze(['rec', 'paths', 'shorts', 'support'] as const);
+export type ConfigPart = (typeof CONFIG_PARTS)[number];
+type ViewerPart = Exclude<ConfigPart, 'support'>;
+
+/** The function that answers each per-viewer part: the very one the browser calls directly. */
+const VIEWER_FUNCTIONS: Readonly<Record<ViewerPart, string>> = Object.freeze({
+  rec: 'rec_get_config',
+  paths: 'paths_get_config',
+  shorts: 'shorts_get_config',
+});
+
+/** "rec,paths,shorts,support" is 24 characters; anything much longer is not a parts list. */
+const PARTS_MAX_LENGTH = 40;
 
 export interface ConfigBundleEnv extends RedisEnv, SupabaseRpcEnv {
   /** "off" (default) | "on". */
   CONFIG_BUNDLE?: string;
   /** 0–100, share of accounts served while "on" (default 100). */
   CONFIG_BUNDLE_PERCENT?: string;
-  /** Coarse per-account flood cap (wrangler `ratelimits`). Optional: absent, the route still works. */
+  /** Per-account flood cap (wrangler `ratelimits`). REQUIRED: without it the route answers 404. */
   CONFIG_RATE_LIMIT?: RateLimit;
-  /** Reads config_shared_bundle(), which is granted to service_role only. */
-  SUPABASE_SERVICE_ROLE_KEY?: string;
   DB_METRICS?: AnalyticsEngineDataset;
 }
 
@@ -69,37 +101,49 @@ export function configBundleServes(env: ConfigBundleEnv, userId: string): boolea
   return inRollout(ROLLOUT_FEATURE, userId, parseRolloutPercent(env.CONFIG_BUNDLE_PERCENT, 100));
 }
 
+/**
+ * The `parts` query parameter: exactly one, a comma-separated set of known parts, no repeats, no
+ * empty items. Returned in canonical order; null for anything else (untrusted input, refused whole).
+ */
+export function parseConfigParts(url: URL): ConfigPart[] | null {
+  const values = url.searchParams.getAll('parts');
+  if (values.length !== 1) return null;
+  const raw = values[0];
+  if (raw.length === 0 || raw.length > PARTS_MAX_LENGTH) return null;
+  const asked = new Set<string>();
+  for (const item of raw.split(',')) {
+    if (!(CONFIG_PARTS as readonly string[]).includes(item) || asked.has(item)) return null;
+    asked.add(item);
+  }
+  return CONFIG_PARTS.filter((part) => asked.has(part));
+}
+
 export class ConfigUnavailable extends Error {
-  constructor(readonly reason: 'missing' | 'failed', readonly part: 'shared' | 'viewer') {
+  constructor(readonly part: ConfigPart, readonly reason: string) {
     super(`config_${part}_${reason}`);
     this.name = 'ConfigUnavailable';
   }
 }
 
-// ── The allow-lists ─────────────────────────────────────────────────────────────────────────────
+// ── The allow-lists and validators: positive, exact ────────────────────────────────────────────
 
 /** Every key the SHARED cache entry may hold. Nothing here may depend on who is asking. */
-export const SHARED_KEYS = Object.freeze(['shorts', 'support_contact_id'] as const);
-export const SHARED_SHORTS_KEYS = Object.freeze(
-  ['enabled', 'publishing_enabled', 'processing_enabled', 'sponsored_enabled', 'limits'] as const,
-);
+export const SHARED_KEYS = Object.freeze(['support_contact_id'] as const);
+
+/** rec_get_config answers the first four even when its settings row is missing; the rest otherwise. */
+export const REC_REQUIRED_KEYS = Object.freeze(['enabled', 'learning', 'surfaces', 'homeFeedSessions'] as const);
+export const REC_OPTIONAL_KEYS = Object.freeze(['personalizationAllowed', 'onboarded'] as const);
+export const PATHS_KEYS = Object.freeze([
+  'paths_enabled', 'related_videos_enabled', 'path_suggestions_enabled', 'contextual_paths_enabled', 'max_events_per_batch',
+] as const);
+export const SHORTS_KEYS = Object.freeze([
+  'enabled', 'publishing_enabled', 'processing_enabled', 'sponsored_enabled', 'limits', 'publishable_pages', 'can_moderate',
+] as const);
 export const SHORTS_LIMIT_KEYS = Object.freeze([
   'max_duration_seconds', 'max_source_bytes', 'max_width', 'max_height',
   'max_frame_rate', 'caption_max_chars', 'upload_ttl_seconds',
 ] as const);
-
-/** The per-viewer answer, also checked key by key: it is passed through to the client. */
-const VIEWER_KEYS = Object.freeze(['user_id', 'rec', 'paths', 'shorts_viewer'] as const);
-/** rec_get_config answers the first four even when its settings row is missing; the rest otherwise. */
-const REC_REQUIRED_KEYS = Object.freeze(['enabled', 'learning', 'surfaces', 'homeFeedSessions'] as const);
-const REC_OPTIONAL_KEYS = Object.freeze(['personalizationAllowed', 'onboarded'] as const);
-const PATHS_FLAG_KEYS = Object.freeze(
-  ['paths_enabled', 'related_videos_enabled', 'path_suggestions_enabled', 'contextual_paths_enabled'] as const,
-);
-const SHORTS_VIEWER_KEYS = Object.freeze(['publishable_pages', 'can_moderate'] as const);
 const PAGE_KEYS = Object.freeze(['id', 'name', 'logo_url', 'category', 'suspended'] as const);
-
-// ── Validators: positive, exact ─────────────────────────────────────────────────────────────────
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Json = Record<string, unknown>;
@@ -110,120 +154,109 @@ const isRecord = (value: unknown): value is Json =>
 /** The object's keys are exactly `keys` — no more, no fewer. */
 function hasExactKeys(value: Json, keys: readonly string[]): boolean {
   const own = Object.keys(value);
-  return own.length === keys.length && keys.every((key) => Object.prototype.hasOwnProperty.call(value, key));
+  return own.length === keys.length && keys.every((key) => Object.hasOwn(value, key));
 }
 
 const isBool = (value: unknown): value is boolean => typeof value === 'boolean';
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 const isTextOrNull = (value: unknown): boolean => value === null || typeof value === 'string';
+const isUuidOrNull = (value: unknown): value is string | null =>
+  value === null || (typeof value === 'string' && UUID_RE.test(value));
 
-export interface SharedShortsConfig {
-  enabled: boolean;
-  publishing_enabled: boolean;
-  processing_enabled: boolean;
-  sponsored_enabled: boolean;
-  limits: Record<(typeof SHORTS_LIMIT_KEYS)[number], number>;
-}
 export interface SharedConfig {
-  shorts: SharedShortsConfig;
   support_contact_id: string | null;
 }
 
 export function isSharedConfig(value: unknown): value is SharedConfig {
-  if (!isRecord(value) || !hasExactKeys(value, SHARED_KEYS)) return false;
-  const support = value.support_contact_id;
-  if (!(support === null || (typeof support === 'string' && UUID_RE.test(support)))) return false;
-  const shorts = value.shorts;
-  if (!isRecord(shorts) || !hasExactKeys(shorts, SHARED_SHORTS_KEYS)) return false;
-  if (!isBool(shorts.enabled) || !isBool(shorts.publishing_enabled)
-    || !isBool(shorts.processing_enabled) || !isBool(shorts.sponsored_enabled)) return false;
-  const limits = shorts.limits;
-  return isRecord(limits) && hasExactKeys(limits, SHORTS_LIMIT_KEYS)
-    && SHORTS_LIMIT_KEYS.every((key) => isCount(limits[key]));
+  return isRecord(value) && hasExactKeys(value, SHARED_KEYS) && isUuidOrNull(value.support_contact_id);
 }
 
-export interface ViewerConfig {
-  user_id: string;
-  rec: Json;
-  paths: Json;
-  shorts_viewer: { publishable_pages: Json[]; can_moderate: boolean };
-}
-
-function isRecConfig(value: unknown): value is Json {
+export function isRecConfig(value: unknown): value is Json {
   if (!isRecord(value)) return false;
   const allowed = new Set<string>([...REC_REQUIRED_KEYS, ...REC_OPTIONAL_KEYS]);
   if (!Object.keys(value).every((key) => allowed.has(key))) return false;
-  if (!REC_REQUIRED_KEYS.every((key) => key in value)) return false;
+  if (!REC_REQUIRED_KEYS.every((key) => Object.hasOwn(value, key))) return false;
   if (!isBool(value.enabled) || !isBool(value.learning) || !isBool(value.homeFeedSessions)) return false;
-  if (!REC_OPTIONAL_KEYS.every((key) => !(key in value) || isBool(value[key]))) return false;
+  if (!REC_OPTIONAL_KEYS.every((key) => !Object.hasOwn(value, key) || isBool(value[key]))) return false;
   const surfaces = value.surfaces;
   return isRecord(surfaces) && Object.values(surfaces).every(isBool);
 }
 
-function isPathsConfig(value: unknown): value is Json {
-  return isRecord(value) && hasExactKeys(value, [...PATHS_FLAG_KEYS, 'max_events_per_batch'])
-    && PATHS_FLAG_KEYS.every((key) => isBool(value[key])) && isCount(value.max_events_per_batch);
+export function isPathsConfig(value: unknown): value is Json {
+  return isRecord(value) && hasExactKeys(value, PATHS_KEYS)
+    && PATHS_KEYS.every((key) => (key === 'max_events_per_batch' ? isCount(value[key]) : isBool(value[key])));
 }
 
-function isPublishablePage(value: unknown): value is Json {
+function isPublishablePage(value: unknown): boolean {
   return isRecord(value) && hasExactKeys(value, PAGE_KEYS)
     && typeof value.id === 'string' && UUID_RE.test(value.id)
     && isTextOrNull(value.name) && isTextOrNull(value.logo_url) && isTextOrNull(value.category)
     && isBool(value.suspended);
 }
 
-export function isViewerConfig(value: unknown, userId: string): value is ViewerConfig {
-  if (!isRecord(value) || !hasExactKeys(value, VIEWER_KEYS)) return false;
-  // Defence in depth against a routing bug: an answer about another account is never served.
-  if (value.user_id !== userId) return false;
-  if (!isRecConfig(value.rec) || !isPathsConfig(value.paths)) return false;
-  const viewer = value.shorts_viewer;
-  return isRecord(viewer) && hasExactKeys(viewer, SHORTS_VIEWER_KEYS)
-    && Array.isArray(viewer.publishable_pages) && viewer.publishable_pages.every(isPublishablePage)
-    && isBool(viewer.can_moderate);
+export function isShortsConfig(value: unknown): value is Json {
+  if (!isRecord(value) || !hasExactKeys(value, SHORTS_KEYS)) return false;
+  if (!isBool(value.enabled) || !isBool(value.publishing_enabled) || !isBool(value.processing_enabled)
+    || !isBool(value.sponsored_enabled) || !isBool(value.can_moderate)) return false;
+  const limits = value.limits;
+  if (!isRecord(limits) || !hasExactKeys(limits, SHORTS_LIMIT_KEYS) || !SHORTS_LIMIT_KEYS.every((key) => isCount(limits[key]))) {
+    return false;
+  }
+  return Array.isArray(value.publishable_pages) && value.publishable_pages.every(isPublishablePage);
 }
 
-// ── The two reads ───────────────────────────────────────────────────────────────────────────────
+const VALIDATORS: Readonly<Record<ViewerPart, (value: unknown) => boolean>> = Object.freeze({
+  rec: isRecConfig,
+  paths: isPathsConfig,
+  shorts: isShortsConfig,
+});
 
-/** config_shared_bundle() over PostgREST with the service-role key. Throws unless the answer is valid. */
-async function fetchSharedConfig(env: ConfigBundleEnv): Promise<SharedConfig> {
-  const key = env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!key) throw new ConfigUnavailable('missing', 'shared');
+// ── The reads ───────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * One function as the caller, through PostgREST. callUserRpc RESOLVES on a non-2xx and turns an
+ * unparseable body into {}: so the status is checked, and the caller validates the value positively.
+ */
+async function callAsViewer(env: ConfigBundleEnv, token: string, part: ConfigPart, fn: string): Promise<unknown> {
   const startedAt = Date.now();
-  const record = (outcome: 'ok' | 'http' | 'transient' | 'statement', code: string | null = null) =>
-    recordDbCall(env, { fn: 'config_shared_bundle', transport: 'postgrest', outcome, code, ms: Date.now() - startedAt, units: 1 });
-  let response: Response;
+  const record = (outcome: 'ok' | 'http' | 'transient', code: string | null = null) =>
+    recordDbCall(env, { fn, transport: 'postgrest', outcome, code, ms: Date.now() - startedAt, units: 1 });
+  let result: { ok: boolean; status: number; data: unknown };
   try {
-    response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/config_shared_bundle`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}` },
-      body: '{}',
-      signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
-    });
+    result = await callUserRpc(fn, {}, token, env);
   } catch {
     record('transient');
-    throw new ConfigUnavailable('failed', 'shared');
+    throw new ConfigUnavailable(part, 'network');
   }
-  if (!response.ok) {
-    await response.body?.cancel().catch(() => undefined);
-    record('http', String(response.status));
-    // PostgREST answers 404 for a function it does not know: the migration is not applied yet.
-    throw new ConfigUnavailable(response.status === 404 ? 'missing' : 'failed', 'shared');
-  }
-  let value: unknown;
-  try {
-    value = await response.json();
-  } catch {
-    record('statement');
-    throw new ConfigUnavailable('failed', 'shared');
+  if (!result.ok) {
+    record('http', String(result.status));
+    throw new ConfigUnavailable(part, `http_${result.status}`);
   }
   record('ok');
-  if (!isSharedConfig(value)) throw new ConfigUnavailable('failed', 'shared');
-  return value;
+  return result.data;
 }
 
-/** Shared tier: colo → KV → the service-role read. Only an answer that passed the allow-list is kept. */
-export async function loadSharedConfig(env: ConfigBundleEnv): Promise<SharedConfig> {
+/** A per-viewer part: never cached, never shared. Throws unless the answer is positively valid. */
+export async function loadViewerPart(env: ConfigBundleEnv, token: string, part: ViewerPart): Promise<Json> {
+  const value = await callAsViewer(env, token, part, VIEWER_FUNCTIONS[part]);
+  if (!VALIDATORS[part](value)) throw new ConfigUnavailable(part, 'shape');
+  return value as Json;
+}
+
+/**
+ * The shared entry, loaded WITH THE CALLER'S TOKEN, never the service role: the cache answers what the
+ * data is, never whether the caller may have it, so a tightened grant degrades the cache instead of
+ * leaking through it (memory: project_redis_cache_layer). Global key, because support_contact_id() has
+ * no auth.uid() and no role check — re-check that if its definition ever changes.
+ */
+async function fetchSharedConfig(env: ConfigBundleEnv, token: string): Promise<SharedConfig> {
+  const id = await callAsViewer(env, token, 'support', 'support_contact_id');
+  if (!isUuidOrNull(id)) throw new ConfigUnavailable('support', 'shape');
+  return { support_contact_id: id };
+}
+
+/** Shared tier: colo → KV → the read. Only an answer that passed the allow-list is kept. */
+export async function loadSharedConfig(env: ConfigBundleEnv, token: string): Promise<SharedConfig> {
   const key = cacheKeys.configShared();
   const local = await coloGet(key, isSharedConfig);
   if (local) return local;
@@ -231,43 +264,32 @@ export async function loadSharedConfig(env: ConfigBundleEnv): Promise<SharedConf
     key,
     ttlSeconds: TTL.CONFIG_SHARED,
     resource: 'config_shared',
-    load: () => fetchSharedConfig(env),
+    load: () => fetchSharedConfig(env, token),
     validate: isSharedConfig,
   });
   await coloPut(key, value, COLO_TTL_SECONDS);
   return value;
 }
 
-/** config_viewer_bundle() as the caller. Never cached. Throws unless the answer is valid and about them. */
-export async function loadViewerConfig(env: ConfigBundleEnv, token: string, userId: string): Promise<ViewerConfig> {
-  let result: { ok: boolean; status: number; data: unknown };
-  try {
-    result = await callUserRpc('config_viewer_bundle', {}, token, env);
-  } catch {
-    throw new ConfigUnavailable('failed', 'viewer');
-  }
-  // callUserRpc RESOLVES on a non-2xx and turns an unparseable body into {}: check both, positively.
-  if (result.status === 404) throw new ConfigUnavailable('missing', 'viewer');
-  if (!result.ok || !isViewerConfig(result.data, userId)) throw new ConfigUnavailable('failed', 'viewer');
-  return result.data;
-}
-
 export interface ConfigBundlePayload {
   v: 1;
-  rec: Json;
-  paths: Json;
-  shorts: SharedShortsConfig & ViewerConfig['shorts_viewer'];
-  support_contact_id: string | null;
+  rec?: Json;
+  paths?: Json;
+  shorts?: Json;
+  support_contact_id?: string | null;
 }
 
-export function composeBundle(shared: SharedConfig, viewer: ViewerConfig): ConfigBundlePayload {
-  return {
-    v: 1,
-    rec: viewer.rec,
-    paths: viewer.paths,
-    shorts: { ...shared.shorts, ...viewer.shorts_viewer },
-    support_contact_id: shared.support_contact_id,
-  };
+/** Exactly the parts asked for, all of them valid — or a throw. One failing part fails the answer. */
+export async function buildBundle(env: ConfigBundleEnv, token: string, parts: readonly ConfigPart[]): Promise<ConfigBundlePayload> {
+  const values = await Promise.all(parts.map((part) => (part === 'support'
+    ? loadSharedConfig(env, token).then((shared) => shared.support_contact_id)
+    : loadViewerPart(env, token, part))));
+  const payload: ConfigBundlePayload = { v: 1 };
+  parts.forEach((part, index) => {
+    if (part === 'support') payload.support_contact_id = values[index] as string | null;
+    else payload[part] = values[index] as Json;
+  });
+  return payload;
 }
 
 // ── The route ───────────────────────────────────────────────────────────────────────────────────
@@ -282,22 +304,28 @@ export async function handleConfigBundle(
   const userId = await deps.getUserId(token);
   if (!userId) return deps.json({ error: 'Invalid or expired session.', code: 'UNAUTHORIZED' }, 401);
 
-  const off = () => deps.json({ error: 'Not found.', code: 'CONFIG_BUNDLE_OFF' }, 404);
-  if (!configBundleServes(env, userId) || !env.SUPABASE_SERVICE_ROLE_KEY) return off();
-
-  if (env.CONFIG_RATE_LIMIT) {
-    try {
-      const { success } = await env.CONFIG_RATE_LIMIT.limit({ key: `config:${userId}` });
-      if (!success) {
-        return deps.json({ error: 'Too many requests.', code: 'RATE_LIMITED', retryAfterSeconds: 60 }, 429, { 'Retry-After': '60' });
-      }
-    } catch { /* coarse limiter down: the per-call database work is one function call either way */ }
+  // A route without its flood cap is not configured: it stays off rather than serving unlimited.
+  if (!configBundleServes(env, userId) || !env.CONFIG_RATE_LIMIT) {
+    return deps.json({ error: 'Not found.', code: 'CONFIG_BUNDLE_OFF' }, 404);
   }
 
+  // Fails CLOSED: a limiter that cannot answer refuses, and the client reads its parts directly.
+  let allowed: boolean;
   try {
-    const [shared, viewer] = await Promise.all([loadSharedConfig(env), loadViewerConfig(env, token, userId)]);
+    ({ success: allowed } = await env.CONFIG_RATE_LIMIT.limit({ key: `config:${userId}` }));
+  } catch {
+    return deps.json({ error: 'Configuration is temporarily unavailable.', code: 'CONFIG_UNAVAILABLE' }, 503, { 'Retry-After': '15' });
+  }
+  if (!allowed) {
+    return deps.json({ error: 'Too many requests.', code: 'RATE_LIMITED', retryAfterSeconds: 60 }, 429, { 'Retry-After': '60' });
+  }
+
+  const parts = parseConfigParts(new URL(request.url));
+  if (!parts) return deps.json({ error: 'Invalid parts.', code: 'INVALID_PARTS' }, 400);
+
+  try {
     // Per viewer: the json helper marks it no-store, so no shared proxy or browser cache keeps it.
-    return deps.json(composeBundle(shared, viewer));
+    return deps.json(await buildBundle(env, token, parts));
   } catch (error) {
     const unavailable = error instanceof ConfigUnavailable ? error : null;
     console.log(JSON.stringify({
@@ -305,7 +333,6 @@ export async function handleConfigBundle(
       part: unavailable?.part ?? 'unknown',
       reason: unavailable?.reason ?? 'error',
     }));
-    if (unavailable?.reason === 'missing') return off();
     return deps.json({ error: 'Configuration is temporarily unavailable.', code: 'CONFIG_UNAVAILABLE' }, 503, { 'Retry-After': '15' });
   }
 }

@@ -268,9 +268,12 @@
     { "name": "ENGAGEMENT_RATE_LIMIT", "namespace_id": "7303", "simple": { "limit": 40, "period": 60 } },
     // The Home aggregator: a page every second for a minute is already far beyond a reader.
     { "name": "HOME_RATE_LIMIT", "namespace_id": "7302", "simple": { "limit": 60, "period": 60 } },
-    // The configuration bundle (worker/configBundle.ts): one request per app load, and the client
-    // reuses an answer for a minute, so 30 a minute per account is a flood cap, not a budget. A new
-    // namespace of its own (see the 7301 note above for why a namespace is never reused).
+    // The configuration route (worker/configBundle.ts): a tab asks for each part about as often as
+    // its React Query staleTime allows (rec and Shorts every 5 min, paths every minute, the support
+    // contact once a session), so a tab makes well under 5 a minute and 30 a minute per account is a
+    // flood cap, not a budget. REQUIRED by the route: without this binding it answers 404 and the
+    // client reads directly. A new namespace of its own (see the 7301 note above for why a namespace
+    // is never reused).
     { "name": "CONFIG_RATE_LIMIT", "namespace_id": "7362", "simple": { "limit": 30, "period": 60 } }
   ],
 
@@ -440,18 +443,17 @@
     "MENTORING_PROVISION_BATCH": "200",
     "MENTORING_API_BUDGET_PER_5MIN": "900",
     "MENTORING_DAILY_CAP": "200",
-    // GET /api/config/bundle (worker/configBundle.ts): rec_get_config, paths_get_config,
-    // shorts_get_config and support_contact_id in ONE request instead of four browser → PostgREST
-    // calls. The viewer-independent half (Shorts settings, support contact) comes from
-    // config_shared_bundle() — service_role only — through colo → KV for 60 s; the per-viewer half
-    // (rollout buckets, preferences, owned pages, moderation role) is one config_viewer_bundle()
-    // call as the caller, never cached in a shared key.
+    // GET /api/config/bundle?parts=… (worker/configBundle.ts): rec_get_config, paths_get_config,
+    // shorts_get_config and support_contact_id through the Worker instead of browser → PostgREST,
+    // only the parts asked for, the parts asked for together in one request. The per-viewer parts are
+    // the same functions called with the caller's own token, never cached, so the database runs the
+    // statements it ran before; the support contact — the one answer that is the same for everyone —
+    // comes from colo → KV (≤ 300 s old). No migration and no service-role key: the route needs only
+    // the CONFIG_RATE_LIMIT binding above (without it, 404 CONFIG_BUNDLE_OFF).
     //
-    // Needs migration 20261009262000. Until it is applied PostgREST answers 404 for both functions,
-    // the route answers 404 CONFIG_BUNDLE_OFF and the client keeps its four direct RPCs — so this
-    // switch being "on" before the migration is harmless, it only costs one 404 per ten minutes per
-    // tab. The route also needs the SUPABASE_SERVICE_ROLE_KEY secret, else the same 404.
-    // Rollback: "off" and one Worker deploy.
+    // Every failure (404 off, 400, 429, 503, a network error, a body that is not exactly valid)
+    // sends the client back to its direct RPC for that part; a 404 is not asked again for ten
+    // minutes. Rollback: "off" and one Worker deploy.
     "CONFIG_BUNDLE": "on",
     "CONFIG_BUNDLE_PERCENT": "100"
   },

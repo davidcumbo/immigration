@@ -318,10 +318,12 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   SHORTS_EDGE?: string;
   SHORTS_EDGE_PERCENT?: string;
   /**
-   * "off" (default) | "on": answer GET /api/config/bundle — the app's four configuration reads
-   * (rec, paths, shorts, support contact) in one request, the shared half from the edge cache
-   * (worker/configBundle.ts). CONFIG_BUNDLE_PERCENT is the share of accounts while "on", default
-   * 100. With "off" the route answers 404 CONFIG_BUNDLE_OFF and the client keeps its direct RPCs.
+   * "off" (default) | "on": answer GET /api/config/bundle?parts=… — the app's configuration reads
+   * (rec, paths, shorts, support contact) through the Worker, only the parts asked for; the per-viewer
+   * parts with the caller's token, the support contact from the edge cache (worker/configBundle.ts).
+   * CONFIG_BUNDLE_PERCENT is the share of accounts while "on", default 100. With "off", or without
+   * the CONFIG_RATE_LIMIT binding, the route answers 404 CONFIG_BUNDLE_OFF and the client keeps its
+   * direct RPCs.
    */
   CONFIG_BUNDLE?: string;
   CONFIG_BUNDLE_PERCENT?: string;
@@ -6278,8 +6280,8 @@ const handlers = {
       if (pathname === SHORTS_VIRAL_ROUTE && request.method === "GET") {
         return await handleShortsViral(request, env, { getBearerToken, getUserId: (t) => getUserId(t, env), json });
       }
-      // The app's configuration in one request (worker/configBundle.ts). 404 CONFIG_BUNDLE_OFF while
-      // the switch excludes the caller; the client then keeps its four direct RPCs.
+      // The app's configuration, only the parts asked for (worker/configBundle.ts). 404
+      // CONFIG_BUNDLE_OFF while the switch excludes the caller; the client then keeps its direct RPCs.
       if (pathname === CONFIG_BUNDLE_ROUTE && request.method === "GET") {
         return await handleConfigBundle(request, env, { getBearerToken, getUserId: (t) => getUserId(t, env), json });
       }

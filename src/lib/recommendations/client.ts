@@ -13,7 +13,7 @@
  */
 
 import { supabase } from '../supabase';
-import { invalidateConfigBundle, loadConfigBundle } from '../configBundle';
+import { loadConfigPart } from '../configBundle';
 import {
   DEFAULT_REC_CONFIG,
   DEFAULT_REC_PREFERENCES,
@@ -96,12 +96,12 @@ export async function fetchRecommendedOrder(
 /**
  * Per-viewer flags. Falls back to everything-off, which is a safe, working state.
  *
- * Read from the configuration bundle (lib/configBundle.ts) when the Worker serves it — one request
- * for all four configurations — and from the direct RPC otherwise.
+ * Read through the Worker (lib/configBundle.ts, part 'rec') when it serves the route — the same
+ * rec_get_config, called with this account's token — and from the direct RPC otherwise.
  */
 export async function fetchRecConfig(): Promise<RecConfig> {
-  const bundle = await loadConfigBundle();
-  if (bundle) return { ...DEFAULT_REC_CONFIG, ...bundle.rec };
+  const edge = await loadConfigPart('rec');
+  if (edge) return { ...DEFAULT_REC_CONFIG, ...edge.value };
   try {
     const { data, error } = await supabase.rpc('rec_get_config');
     if (error || !data) return DEFAULT_REC_CONFIG;
@@ -149,8 +149,6 @@ export async function saveRecPreferences(
     p_patch: patch as never,
   });
   if (error) throw error;
-  // The held configuration said what the old preferences implied (rec_get_config's enabled/learning).
-  invalidateConfigBundle();
   return { ...DEFAULT_REC_PREFERENCES, ...(data as unknown as RecPreferences) };
 }
 

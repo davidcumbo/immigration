@@ -9,7 +9,7 @@
  */
 
 import { supabase } from '../supabase';
-import { loadConfigBundle } from '../configBundle';
+import { loadConfigPart } from '../configBundle';
 import type { Json } from '../database.types';
 import {
   DEFAULT_PATHS_CONFIG,
@@ -35,9 +35,10 @@ function quiet(context: string, error: unknown): void {
  * user outside the rollout — so a failure here degrades to "no Paths", never to an error.
  */
 export async function fetchPathsConfig(): Promise<PathsConfig> {
-  // One request for all four configurations when the Worker serves it (lib/configBundle.ts).
-  const bundle = await loadConfigBundle();
-  if (bundle) return { ...DEFAULT_PATHS_CONFIG, ...bundle.paths };
+  // Through the Worker when it serves the route (lib/configBundle.ts, part 'paths'): the same
+  // paths_get_config with this account's token. Null means the direct RPC below.
+  const edge = await loadConfigPart('paths');
+  if (edge) return { ...DEFAULT_PATHS_CONFIG, ...edge.value };
   try {
     const { data, error } = await supabase.rpc('paths_get_config');
     if (error || !data) return DEFAULT_PATHS_CONFIG;

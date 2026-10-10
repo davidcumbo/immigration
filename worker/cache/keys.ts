@@ -72,11 +72,12 @@ export const cacheKeys = {
   homeSidebar: (): string => key('home', 'sidebar'),
 
   /**
-   * The viewer-independent half of GET /api/config/bundle (worker/configBundle.ts): the Shorts
-   * settings and the support contact, from the service-role-only `config_shared_bundle()`. One
-   * global key, no user id, because that function has zero auth.uid() and the route accepts its
-   * answer only if the keys are EXACTLY the reviewed allow-list. Everything per viewer (rollout
-   * buckets, preferences, owned pages, roles) is read per request and never stored here.
+   * The viewer-independent part of GET /api/config/bundle (worker/configBundle.ts): the support
+   * contact, `support_contact_id()`. One global key, no user id, because that function has no
+   * auth.uid() and no role check, the route verifies the caller's session before reading it, and it
+   * accepts the entry only if its keys are EXACTLY the reviewed allow-list. Everything per viewer
+   * (rec, paths and Shorts configuration: rollout buckets, preferences, owned pages, roles) is read
+   * per request with the caller's token and never stored here.
    */
   configShared: (): string => key('config', 'shared', 'v1'),
 
