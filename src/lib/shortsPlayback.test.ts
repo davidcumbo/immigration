@@ -10,6 +10,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SHORTS_PLAYBACK } from './shortsConfig';
+import { supabase } from './supabase';
 import {
   ShortsPlaybackTokenError,
   classifyShortMediaFailure,
@@ -289,6 +290,26 @@ describe('fetchPlaybackTokens', () => {
     expect(spy).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(SHORTS_PLAYBACK.tokenRequestTimeoutMs + 1);
     await second;
+  });
+
+  it('a session lookup that never answers fails after the same timeout: the deadline covers the whole request', async () => {
+    // supabase-js waits for ever on a navigator lock another tab holds; the fetch's own signal
+    // never gets a chance. An ask that never settles would be joined by every re-ask.
+    vi.useFakeTimers();
+    withoutNativeTimeoutSignal();
+    const spy = vi.fn();
+    vi.stubGlobal('fetch', spy);
+    const auth = supabase.auth as unknown as { getSession: () => Promise<unknown> };
+    const getSession = auth.getSession;
+    auth.getSession = () => new Promise(() => undefined);
+    try {
+      const failed = expect(fetchPlaybackTokens([SHORT_A])).rejects.toMatchObject({ name: 'ShortsPlaybackTokenError', status: 0 });
+      await vi.advanceTimersByTimeAsync(SHORTS_PLAYBACK.tokenRequestTimeoutMs + 1);
+      await failed;
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      auth.getSession = getSession;
+    }
   });
 });
 

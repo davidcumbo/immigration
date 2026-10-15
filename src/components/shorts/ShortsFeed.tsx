@@ -105,6 +105,11 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
   const stallCallsRef = useRef<Map<string, number>>(new Map());
   // No automatic mint before this moment: the server's own `Retry-After` on a 429/503.
   const mintPausedUntilRef = useRef(0);
+  // How many times the page has come back to the foreground or the connection has come
+  // back — see the mint effect's catch for why a request from before the last one is not a
+  // failure of its own. A count, not a timestamp: a revive and the re-ask it triggers can
+  // share a millisecond, and that re-ask is a request of its own.
+  const reviveCountRef = useRef(0);
   // Muted by default: every mobile browser refuses to autoplay audio, and starting a feed
   // with sound is hostile anyway. The choice is remembered for the session.
   const [muted, setMuted] = useState(true);
@@ -238,6 +243,7 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
     tokenStateRef.current = new Map();
     stallCallsRef.current = new Map();
     mintPausedUntilRef.current = 0;
+    reviveCountRef.current = 0;
     refreshedAfterErrorRef.current = new Set();
     setItems(initialShort ? [initialShort] : []);
     setTokens(
@@ -367,6 +373,7 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
     }
 
     const generation = streamGeneration.current;
+    const revivesAtAsk = reviveCountRef.current;
     void fetchPlaybackTokenBatch(ids, pendingWarmRef.current)
       .then((batch: ShortPlaybackTokenBatch) => {
         if (generation !== streamGeneration.current) return;
@@ -409,8 +416,17 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
           // nothing was decided about these ids. Failed per id, never feed-wide — a later
           // answer about OTHER ids must not clear this card's overlay while it still has no
           // token. A reconnect, the page coming back or the button ask again.
+          //
+          // Unless the request left BEFORE the page last came back (or the connection did)
+          // and failed only after: iOS suspends a backgrounded fetch and its timeout fires on
+          // resume, after `visibilitychange` has already released everything there was to
+          // release. That is not a failure the viewer should be handed — it is asked again,
+          // on the backoff, as one of the automatic retries.
+          const suspended = revivesAtAsk < reviveCountRef.current;
           for (const id of ids) {
-            if (tokenStateRef.current.get(id)?.kind !== 'stalled') tokenStateRef.current.set(id, { kind: 'failed' });
+            if (tokenStateRef.current.get(id)?.kind === 'stalled') continue;
+            if (suspended) scheduleUndecided(id, now);
+            else tokenStateRef.current.set(id, { kind: 'failed' });
           }
         }
         touchTokenStates();
@@ -484,6 +500,7 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
    */
   useEffect(() => {
     const revive = () => {
+      reviveCountRef.current += 1;
       let changed = false;
       for (const [id, state] of tokenStateRef.current) {
         if (state.kind === 'failed' || state.kind === 'stalled') {

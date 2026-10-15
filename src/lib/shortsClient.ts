@@ -484,6 +484,24 @@ const stringIds = (value: unknown): string[] | null =>
   Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : null;
 
 /**
+ * `work`, unless `signal` aborts first. The session lookup that precedes the mint has no
+ * timeout of its own — supabase-js waits for ever on a navigator lock another tab holds —
+ * and an ask that never settles is the one thing the feed's rules cannot heal: every re-ask
+ * would join the same promise. The request's one deadline therefore covers it too.
+ */
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(signal.reason);
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener('abort', onAbort, { once: true });
+    work.then(
+      (value) => { signal.removeEventListener('abort', onAbort); resolve(value); },
+      (error: unknown) => { signal.removeEventListener('abort', onAbort); reject(error); },
+    );
+  });
+}
+
+/**
  * The mint itself. `warm` names the ids (at most the active card and the next, and always a
  * subset of `shortIds`) whose first file the Worker pre-warms into the colo's cache while the
  * tokens travel back, so the swipe that follows starts from the edge rather than from R2.
@@ -494,13 +512,16 @@ const stringIds = (value: unknown): string[] | null =>
  * verdict and a black card.
  */
 async function requestPlaybackTokens(shortIds: string[], warm: string[] = []): Promise<ShortPlaybackTokenBatch> {
+  // One deadline for the whole request, the session lookup included (see untilAborted).
+  const signal = timeoutSignal(SHORTS_PLAYBACK.tokenRequestTimeoutMs);
   let res: Response;
   try {
+    const auth = await untilAborted(authHeader(), signal);
     res = await fetch('/api/shorts/playback-token', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      headers: { 'Content-Type': 'application/json', ...auth },
       body: JSON.stringify(warm.length > 0 ? { short_ids: shortIds, warm } : { short_ids: shortIds }),
-      signal: timeoutSignal(SHORTS_PLAYBACK.tokenRequestTimeoutMs),
+      signal,
     });
   } catch {
     throw new ShortsPlaybackTokenError(0);

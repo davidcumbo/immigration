@@ -324,6 +324,30 @@ describe('the black card in Para ti (§1.3)', () => {
     expect(card('video-0').querySelector('video')).not.toBeNull();
   });
 
+  it('asks again on its own when a mint that left before the lock screen fails only after the page is back (iOS)', async () => {
+    holdMints();
+    await render();
+    expect(requests).toHaveLength(1);
+    // Locked and unlocked while the request was in flight: iOS suspended it, and its timeout
+    // fires only once the page is visible again — after the foreground handler has run.
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(requests).toHaveLength(1);
+    await act(async () => { requests[0].reject(new ShortsPlaybackTokenError(0)); });
+    // Not the button: that failure happened while nobody was looking. One more ask, on the backoff.
+    expect(card('video-0').getAttribute('data-failed')).toBeNull();
+    expect(host.textContent).not.toContain('Tentar novamente');
+    await tick(1000);
+    expect(requests).toHaveLength(2);
+    expect(requests[1].ids).toContain('video-0');
+    await act(async () => { requests[1].resolve(batch(requests[1].ids)); });
+    expect(card('video-0').getAttribute('data-token')).toBe('token');
+    // A request that left AFTER the page came back and fails is a failure of its own.
+    activate(12);
+    expect(requests).toHaveLength(3);
+    await act(async () => { requests[2].reject(new ShortsPlaybackTokenError(0)); });
+    expect(card('video-13').getAttribute('data-failed')).toBe('true');
+  });
+
   it('a feed page that never answers becomes the retry screen within 15 s, and the button asks again', async () => {
     const page = vi.fn(() => new Promise<ShortFeedItem[]>(() => undefined));
     await render({ loadPage: page, resetKey: 'hang' });
