@@ -73,16 +73,22 @@ export function setActiveShortVideo(video: HTMLVideoElement | null): void {
 }
 
 /**
- * Unlocks sound for the session. MUST be called synchronously inside a user gesture (a tap
- * on the sound control, the play button or the "tap for sound" hint) — that is the only
+ * Unlocks the pool for the session. MUST be called synchronously inside a user gesture (a
+ * tap on the sound control, the play button or the "tap for sound" hint) — that is the only
  * moment the browser will grant it.
  *
  * Every element is touched inside the gesture: the playing one is unmuted and played, the
  * others are loaded or briefly played, which is what carries the permission onto the cards
  * the viewer has not reached yet. The idle list is topped up first, so the elements the
  * NEXT swipes will use exist to be unlocked now.
+ *
+ * `muted` is the same gesture without the sound: the play tap on a muted feed. iOS Low
+ * Power Mode (and any browser that refuses programmatic play without a gesture) refuses
+ * every freshly acquired element until a tap has activated it — one tap per Short, for the
+ * whole session, while only the UNMUTED tap used to reach the pool. The muted variant
+ * activates the same elements and leaves the sound exactly as the viewer has it.
  */
-export function unlockShortVideoSound(): void {
+export function unlockShortVideoSound(options: { muted?: boolean } = {}): void {
   while (idle.length + inUse.size < MAX_IDLE) idle.push(createElement());
 
   for (const video of idle) {
@@ -96,7 +102,7 @@ export function unlockShortVideoSound(): void {
       attempt?.catch(() => {});
     } catch { /* same */ }
   }
-  if (activeElement) {
+  if (activeElement && !options.muted) {
     activeElement.muted = false;
     // Only nudged if it is already running: a clip the viewer paused stays paused, and
     // unmuting inside the gesture is itself enough to carry the permission.

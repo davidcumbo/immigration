@@ -134,6 +134,64 @@ export const SHORTS_PLAYBACK = Object.freeze({
   feedPageSize: 12,
   /** Session-level dedupe list handed back to the feed RPC; bounded server-side too. */
   maxExcludeIds: 200,
+  /**
+   * A feed page that has not answered by now is treated as failed, so the viewer gets the
+   * retry screen instead of a spinner that only a navigation can leave. A hung Supabase
+   * connection has no timeout of its own.
+   */
+  feedPageTimeoutMs: 15_000,
+  /**
+   * The mint request's own timeout. iOS suspends an in-flight fetch when the page goes to the
+   * background and a dead socket on a Wi-Fi/4G handover can take minutes to fail; without
+   * this, the ids of that batch stayed "asked" for ever and their cards stayed black.
+   */
+  tokenRequestTimeoutMs: 10_000,
+  /**
+   * When the server's answer carries no usable `ttl`, a token is assumed to live this long
+   * from the moment it arrived. The Worker has always sent 1800; this is only the fallback.
+   */
+  tokenFallbackTtlSeconds: 1800,
+  /** An id asked about this long ago with no answer at all is asked again (one re-mint owner). */
+  tokenStaleAskingMs: 15_000,
+  /**
+   * The active card's token watchdog: this long without a token and without a verdict asks
+   * the feed for ONE re-mint; the same again and the card gets the retry overlay instead of
+   * a spinner nobody can leave. 6 s + 6 s is the "never more than 12 s black" promise.
+   */
+  tokenStallMs: 6_000,
+  /**
+   * Re-asks for an id the server could not decide about (a timed-out check, a restarting
+   * PostgREST): three attempts, spread out, then the retry button. Each delay is jittered by
+   * `tokenBackoffJitter` so a whole audience hit by one incident does not re-mint in lockstep.
+   */
+  tokenUndecidedBackoffMs: [1000, 3000, 8000] as const,
+  tokenBackoffJitter: 0.3,
+  /** Automatic re-mints for one id before it is declared stalled (the button takes over). */
+  tokenMaxAutomaticRetries: 3,
+  /**
+   * A refusal is the server's positive answer about one Short (unpublished, blocked, not
+   * visible to this viewer) and is not asked again for this long. Shorter than this and a
+   * genuinely refused card in a thousand viewers' windows becomes a per-minute database
+   * query each; longer and a Short republished while the feed is open never comes back.
+   */
+  tokenRefusedForMs: 30 * 60_000,
+  /** The longest `Retry-After` honoured for automatic mints; the button can always try sooner. */
+  tokenRetryAfterMaxMs: 60 * 60_000,
+  /** The one-byte probe that classifies a media failure; a probe that hangs reads as transient. */
+  mediaProbeTimeoutMs: 5_000,
+  /**
+   * The ceiling on one recovery attempt in the player. The probe above has its own timeout,
+   * but the recovery lock must be released even if the promise never settles — while it was
+   * held, every further error and watchdog tick was ignored and the card never got its
+   * message or its button.
+   */
+  recoveryProbeCeilingMs: 8_000,
+  /**
+   * `playback_error` telemetry: one event per (Short, reason) per card, and no more than this
+   * many per session — a flapping connection must not turn a viewer into a firehose. They
+   * ride the card's own batch and never force a flush of their own.
+   */
+  maxPlaybackErrorsPerSession: 20,
 });
 
 export type ShortsSurface = 'for_you' | 'following' | 'page' | 'direct';

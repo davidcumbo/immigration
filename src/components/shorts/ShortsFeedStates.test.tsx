@@ -1,0 +1,371 @@
+// @vitest-environment jsdom
+/**
+ * Shorts — the black card in "Para ti", as the acceptance tests of
+ * docs/shorts-renditions-e-ecra-preto.md §1.3 state them. The REAL feed and the REAL player
+ * run together; only the mint is answered by the test, and every clock is a fake one.
+ *
+ * What the owner saw: a card with the ring spinner, no poster, no sentence, no button, for
+ * the rest of the session. Every test here is a promise that this state is bounded.
+ */
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SHORTS_PLAYBACK } from '../../lib/shortsConfig';
+import type { ShortFeedItem, ShortPlaybackTokenBatch } from '../../lib/shortsClient';
+import { ShortsPlaybackTokenError } from '../../lib/shortsClient';
+import { ShortsFeed } from './ShortsFeed';
+
+const mocks = vi.hoisted(() => ({
+  mint: vi.fn(),
+  invalidate: vi.fn(),
+  classify: vi.fn(async () => 'transient' as const),
+  network: new Set<(state: string) => void>(),
+}));
+vi.mock('../../lib/supabase', () => ({ supabase: {}, AUTH_STORAGE_KEY: 'test-auth' }));
+vi.mock('../../lib/socialApi', () => ({ socialApi: {} }));
+// The real token helpers (usability by stamp, the URL by scope); only the network is ours.
+vi.mock('../../lib/shortsClient', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../lib/shortsClient')>();
+  return {
+    ...actual,
+    fetchPlaybackTokenBatch: (ids: string[], warm: string[]) => mocks.mint(ids, warm),
+    invalidatePlaybackToken: mocks.invalidate,
+    classifyShortMediaFailure: mocks.classify,
+    recordShortEngagement: vi.fn(async () => undefined),
+    recordShortEngagementOnExit: vi.fn(),
+  };
+});
+vi.mock('../../lib/networkStatus', () => ({
+  subscribeToNetworkState: (listener: (state: string) => void) => {
+    mocks.network.add(listener);
+    return () => mocks.network.delete(listener);
+  },
+}));
+vi.mock('../../lib/AuthContext', () => ({ useAuth: () => ({ session: { user: { id: 'alice' } }, profile: { accompanying_count: 0 } }) }));
+// No rails and no ads: a timeline index is a Short index.
+vi.mock('../../hooks/usePeopleSuggestionFrequency', () => ({ usePeopleSuggestionFrequency: () => ({ enabled: false, addedToday: 0, budget: null }) }));
+vi.mock('../../hooks/usePeopleSuggestions', () => ({ usePeopleSuggestions: () => ({ people: [], dismiss: vi.fn() }) }));
+vi.mock('../../hooks/useCommunitySuggestionFrequency', () => ({ useCommunitySuggestionFrequency: () => ({ enabled: false, joinedToday: 0, budget: null }) }));
+vi.mock('../../hooks/useCommunitySuggestions', () => ({ useCommunitySuggestions: () => ({ communities: [], joinedCount: 0, join: vi.fn(), dismiss: vi.fn(), busy: false }) }));
+vi.mock('../../lib/sponsoredShorts', async () => ({ ...(await vi.importActual<object>('../../lib/sponsoredShorts')), useSponsoredShorts: () => ({ adAt: () => undefined }) }));
+vi.mock('../ads/ShortAdSlide', () => ({ ShortAdSlide: () => null }));
+vi.mock('./ShortSuggestions', () => ({ ShortPeopleSuggestions: () => null, ShortCommunitySuggestions: () => null }));
+// The real player, inside a card stripped to what these tests read.
+vi.mock('./ShortCard', async () => {
+  const { ShortPlayer } = await import('./ShortPlayer');
+  return {
+    ShortCard: (p: any) => (
+      <div
+        data-player={p.short.id}
+        data-active={p.isActive}
+        data-token={p.token?.sig}
+        data-refused={p.tokenRefused || undefined}
+        data-failed={p.tokenFailed || undefined}
+        data-stalled={p.tokenStalled || undefined}
+        data-undecided={p.tokenUndecided || undefined}
+      >
+        <ShortPlayer
+          short={p.short} token={p.token}
+          tokenFailed={p.tokenFailed} tokenRefused={p.tokenRefused} tokenStalled={p.tokenStalled} tokenUndecided={p.tokenUndecided}
+          onRetryToken={p.onRetryToken} onPlaybackError={p.onPlaybackError} onTokenStall={p.onTokenStall}
+          isActive={p.isActive} isNear={p.isNear} isNext={p.isNext} muted={p.muted} surface={p.surface}
+        />
+      </div>
+    ),
+  };
+});
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+const MARGIN = SHORTS_PLAYBACK.tokenSafetyMarginSeconds;
+const videos = Array.from({ length: 30 }, (_, i) => ({
+  id: 'video-' + i, published_at: '2026-10-04T00:00:00Z', caption: '', page_name: 'Página',
+  video_path: `shorts/final/video-${i}/video.mp4`, poster_path: `shorts/thumbnails/video-${i}/poster.webp`,
+  master_manifest_path: null, width: 720, height: 1280, playback_type: 'mp4',
+} as unknown as ShortFeedItem));
+const loadPage = vi.fn(async () => videos);
+
+/** A token as the client stamps it on receipt: usable for the Worker's ttl less the margin. */
+const tokenFor = (sig = 'token') => ({
+  exp: Math.floor(Date.now() / 1000) + 1800, sig, usableUntilMs: Date.now() + (1800 - MARGIN) * 1000,
+});
+type Verdict = 'token' | 'refused' | 'undecided';
+const batch = (ids: string[], answer: (id: string) => Verdict = () => 'token'): ShortPlaybackTokenBatch => {
+  const result: ShortPlaybackTokenBatch = { tokens: {}, refused: [], undecided: [], ttl: 1800 };
+  for (const id of ids) {
+    const verdict = answer(id);
+    if (verdict === 'token') result.tokens[id] = tokenFor();
+    else result[verdict].push(id);
+  }
+  return result;
+};
+type Pending = { ids: string[]; warm: string[]; resolve: (b: ShortPlaybackTokenBatch) => void; reject: (e: unknown) => void };
+let requests: Pending[];
+/** Mints that answer only when the test says so. */
+const holdMints = () => mocks.mint.mockImplementation((ids: string[], warm: string[]) =>
+  new Promise<ShortPlaybackTokenBatch>((resolve, reject) => requests.push({ ids, warm, resolve, reject })));
+const asksFor = (id: string) => mocks.mint.mock.calls.filter((call) => (call[0] as string[]).includes(id)).length;
+const button = (text: string) => Array.from(host.querySelectorAll('button')).find((b) => b.textContent === text);
+
+let observers: Array<{ callback: IntersectionObserverCallback; nodes: Set<Element> }>;
+let root: ReturnType<typeof createRoot>, host: HTMLDivElement;
+async function render(props: Partial<React.ComponentProps<typeof ShortsFeed>> = {}) {
+  await act(async () => {
+    root.render(<ShortsFeed surface="for_you" resetKey="stream" loadPage={loadPage} emptyMessage="empty" {...props} />);
+  });
+}
+function activate(index: number) {
+  const node = host.querySelector('[data-index="' + index + '"]')!;
+  act(() => {
+    for (const observer of [...observers]) {
+      if (observer.nodes.has(node)) observer.callback([{ target: node, isIntersecting: true, intersectionRatio: 1 } as IntersectionObserverEntry], {} as IntersectionObserver);
+    }
+  });
+}
+/**
+ * Advances the clock one `step` per act: React flushes a timer's state update only when the
+ * act scope it fired in ends, so a chain of timers (a backoff ending → a mint → its answer →
+ * the next backoff) needs one act per link to run as it does in a browser.
+ */
+const tick = async (ms: number, step = 1000) => {
+  for (let left = ms; left > 0; left -= step) {
+    const slice = Math.min(step, left);
+    await act(async () => { await vi.advanceTimersByTimeAsync(slice); });
+  }
+};
+const card = (id: string) => host.querySelector(`[data-player="${id}"]`)!;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  // The backoff is jittered ±30 %; pinned to its nominal value here so the clock is exact.
+  vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  requests = [];
+  mocks.mint.mockReset();
+  mocks.mint.mockImplementation(async (ids: string[]) => batch(ids));
+  mocks.invalidate.mockClear();
+  mocks.network.clear();
+  loadPage.mockClear();
+  HTMLMediaElement.prototype.play = () => Promise.resolve();
+  HTMLMediaElement.prototype.pause = vi.fn();
+  HTMLMediaElement.prototype.load = vi.fn();
+  observers = [];
+  vi.stubGlobal('IntersectionObserver', class {
+    state: { callback: IntersectionObserverCallback; nodes: Set<Element> };
+    constructor(callback: IntersectionObserverCallback) { this.state = { callback, nodes: new Set() }; observers.push(this.state); }
+    observe(node: Element) { this.state.nodes.add(node); }
+    disconnect() { this.state.nodes.clear(); }
+  });
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  HTMLElement.prototype.scrollIntoView = () => undefined;
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe('the black card in Para ti (§1.3)', () => {
+  it('is never black for more than 12 s without a token: one re-mint at 6 s, the button at 12 s', async () => {
+    holdMints();
+    await render();
+    expect(requests).toHaveLength(1);
+    expect(requests[0].ids[0]).toBe('video-0');
+    // The state the owner photographed: no poster, no element, no sentence, no button.
+    expect(card('video-0').querySelector('img')).toBeNull();
+    expect(card('video-0').querySelector('video')).toBeNull();
+    expect(host.textContent).not.toContain('Tentar novamente');
+
+    await tick(SHORTS_PLAYBACK.tokenStallMs - 1);
+    expect(requests).toHaveLength(1);
+    await tick(1);
+    // 6 s: ONE re-mint, for this card alone — the rest of the batch is still being asked about.
+    expect(requests).toHaveLength(2);
+    expect(requests[1].ids).toEqual(['video-0']);
+    expect(host.textContent).not.toContain('Tentar novamente');
+
+    await tick(SHORTS_PLAYBACK.tokenStallMs);
+    // 12 s: the viewer gets the sentence and the button; never the final "já não está disponível".
+    expect(card('video-0').getAttribute('data-stalled')).toBe('true');
+    expect(card('video-0').textContent).toContain('Não foi possível carregar este vídeo.');
+    expect(card('video-0').textContent).not.toContain('já não está disponível');
+    // Nothing automatic for this card from here on. The rest of the batch, still without
+    // any answer, is re-asked under the 15-s stale rule (A1) — at most three times — and
+    // then handed to the viewer the same way.
+    await tick(61_000);
+    expect(asksFor('video-0')).toBe(2);
+    expect(asksFor('video-1')).toBeLessThanOrEqual(1 + SHORTS_PLAYBACK.tokenMaxAutomaticRetries);
+    expect(card('video-1').getAttribute('data-stalled')).toBe('true');
+    const before = requests.length;
+
+    await act(async () => { button('Tentar novamente')!.click(); });
+    expect(requests).toHaveLength(before + 1);
+    expect(requests[before].ids).toContain('video-0');
+
+    // A late answer to the very first request still reaches the card: it plays.
+    await act(async () => { requests[0].resolve(batch(requests[0].ids)); });
+    expect(card('video-0').getAttribute('data-token')).toBe('token');
+    expect(card('video-0').querySelector('video')).not.toBeNull();
+    expect(host.textContent).not.toContain('Tentar novamente');
+  });
+
+  it('asks again about an undecided Short at most 3 times, never says it is gone, then offers the button', async () => {
+    mocks.mint.mockImplementation(async (ids: string[]) => batch(ids, (id) => (id === 'video-1' ? 'undecided' : 'token')));
+    await render();
+    expect(asksFor('video-1')).toBe(1);
+    expect(card('video-1').getAttribute('data-undecided')).toBe('true');
+    // The backoff: 1 s, 3 s, 8 s.
+    await tick(1000);
+    expect(asksFor('video-1')).toBe(2);
+    await tick(3000);
+    expect(asksFor('video-1')).toBe(3);
+    await tick(8000);
+    expect(asksFor('video-1')).toBe(4);
+    expect(card('video-1').getAttribute('data-stalled')).toBe('true');
+    await tick(60_000);
+    expect(asksFor('video-1')).toBe(4);
+    expect(host.textContent).not.toContain('já não está disponível');
+    // The other cards were never held up by it.
+    expect(card('video-0').getAttribute('data-token')).toBe('token');
+
+    activate(1);
+    expect(card('video-1').textContent).toContain('Não foi possível carregar este vídeo.');
+    // The button is the viewer's own ask, outside the automatic budget.
+    await act(async () => { button('Tentar novamente')!.click(); });
+    expect(asksFor('video-1')).toBe(5);
+  });
+
+  it('does not ask again about a refused Short for 30 minutes, and says so without a button', async () => {
+    mocks.mint.mockImplementation(async (ids: string[]) => batch(ids, (id) => (id === 'video-1' ? 'refused' : 'token')));
+    await render();
+    expect(asksFor('video-1')).toBe(1);
+    activate(1);
+    expect(card('video-1').getAttribute('data-refused')).toBe('true');
+    expect(card('video-1').textContent).toContain('Este Short já não está disponível.');
+    expect(card('video-1').textContent).not.toContain('Tentar novamente');
+
+    await tick(29 * 60_000, 60_000);
+    // The other tokens were renewed meanwhile (they live 28 min); this id was left alone.
+    expect(mocks.mint.mock.calls.length).toBeGreaterThan(1);
+    expect(asksFor('video-1')).toBe(1);
+    expect(card('video-0').getAttribute('data-token')).toBe('token');
+
+    await tick(2 * 60_000, 60_000);
+    expect(asksFor('video-1')).toBe(2);
+  });
+
+  it('honours a Retry-After: no automatic mint before it ends, the stalled card excluded after it', async () => {
+    mocks.mint.mockImplementationOnce(async () => { throw new ShortsPlaybackTokenError(429, 30_000); });
+    await render();
+    expect(mocks.mint).toHaveBeenCalledTimes(1);
+    expect(card('video-0').getAttribute('data-undecided')).toBe('true');
+    // 6 s: the watchdog defers to the pause instead of doubling it.
+    await tick(SHORTS_PLAYBACK.tokenStallMs);
+    expect(mocks.mint).toHaveBeenCalledTimes(1);
+    // 12 s: the button, still without a mint.
+    await tick(SHORTS_PLAYBACK.tokenStallMs);
+    expect(card('video-0').getAttribute('data-stalled')).toBe('true');
+    expect(mocks.mint).toHaveBeenCalledTimes(1);
+    await tick(17_000);
+    expect(mocks.mint).toHaveBeenCalledTimes(1);
+    // Past the 30 s the server asked for: the ids on the backoff, not the card handed to the viewer.
+    await tick(1_500);
+    expect(mocks.mint).toHaveBeenCalledTimes(2);
+    expect(mocks.mint.mock.calls[1][0]).not.toContain('video-0');
+    expect(mocks.mint.mock.calls[1][0]).toContain('video-1');
+  });
+
+  it('a tap on the button lifts a Retry-After pause: the viewer asked', async () => {
+    mocks.mint.mockImplementationOnce(async () => { throw new ShortsPlaybackTokenError(429, 30_000); });
+    await render();
+    await tick(SHORTS_PLAYBACK.tokenStallMs * 2);
+    expect(mocks.mint).toHaveBeenCalledTimes(1);
+    await act(async () => { button('Tentar novamente')!.click(); });
+    expect(mocks.mint).toHaveBeenCalledTimes(2);
+    expect(mocks.mint.mock.calls[1][0]).toContain('video-0');
+    expect(card('video-0').getAttribute('data-token')).toBe('token');
+  });
+
+  it('keeps a failed batch on the retry overlay when an OLDER batch succeeds after it', async () => {
+    holdMints();
+    await render();
+    activate(12);
+    expect(requests).toHaveLength(2);
+    // The newer batch (video-13 onwards) fails; the older one answers afterwards.
+    await act(async () => { requests[1].reject(new ShortsPlaybackTokenError(0)); });
+    await act(async () => { requests[0].resolve(batch(requests[0].ids)); });
+    expect(card('video-12').getAttribute('data-token')).toBe('token');
+    expect(card('video-13').getAttribute('data-failed')).toBe('true');
+    activate(13);
+    expect(card('video-13').textContent).toContain('Não foi possível carregar este vídeo.');
+    expect(requests).toHaveLength(2);
+    // The connection coming back asks again for exactly the ids that failed.
+    await act(async () => { for (const listener of mocks.network) listener('online'); });
+    expect(requests).toHaveLength(3);
+    expect(requests[2].ids).toEqual(expect.arrayContaining(requests[1].ids));
+    expect(requests[2].ids).not.toContain('video-12');
+  });
+
+  it('asks again when the page comes back to the foreground after a mint failed', async () => {
+    mocks.mint.mockImplementationOnce(async () => { throw new ShortsPlaybackTokenError(0); });
+    await render();
+    expect(mocks.mint).toHaveBeenCalledTimes(1);
+    expect(card('video-0').getAttribute('data-failed')).toBe('true');
+    expect(card('video-0').textContent).toContain('Não foi possível carregar este vídeo.');
+    // A failure is terminal for the scheduler: nothing automatic, however long.
+    await tick(60_000);
+    expect(mocks.mint).toHaveBeenCalledTimes(1);
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(mocks.mint).toHaveBeenCalledTimes(2);
+    expect(card('video-0').getAttribute('data-token')).toBe('token');
+    expect(card('video-0').querySelector('video')).not.toBeNull();
+  });
+
+  it('a feed page that never answers becomes the retry screen within 15 s, and the button asks again', async () => {
+    const page = vi.fn(() => new Promise<ShortFeedItem[]>(() => undefined));
+    await render({ loadPage: page, resetKey: 'hang' });
+    expect(page).toHaveBeenCalledTimes(1);
+    await tick(SHORTS_PLAYBACK.feedPageTimeoutMs - 1);
+    expect(host.textContent).not.toContain('Não foi possível carregar os Shorts.');
+    await tick(1);
+    expect(host.textContent).toContain('Não foi possível carregar os Shorts.');
+    await act(async () => { button('Tentar de novo')!.click(); });
+    expect(page).toHaveBeenCalledTimes(2);
+  });
+
+  it('a handed-over poster pair paints the still image while the playback token is minted (A7)', async () => {
+    holdMints();
+    const handed = {
+      exp: 1, sig: 'spent', usableUntilMs: Date.now() - 1,
+      p_exp: 2222, p_sig: 'poster', posterUsableUntilMs: Date.now() + 86_400_000,
+    };
+    await render({ surface: 'direct', resetKey: 'deep', initialShort: videos[0], initialToken: handed });
+    expect(card('video-0').querySelector('img')?.getAttribute('src')).toContain('/poster.webp?exp=2222&sig=poster');
+    expect(card('video-0').querySelector('video')).toBeNull();
+    expect(requests[0].ids).toContain('video-0');
+    await act(async () => { requests[0].resolve(batch(requests[0].ids)); });
+    expect(card('video-0').querySelector('video')).not.toBeNull();
+    // The poster is still underneath, now signed with whichever pair the token offers.
+    expect(card('video-0').querySelector('img')).not.toBeNull();
+  });
+
+  it('when everything settles, every card on screen holds a token or a verdict — never a silent spinner', async () => {
+    mocks.mint.mockImplementation(async (ids: string[]) => batch(ids, (id) => (
+      id === 'video-1' ? 'refused' : id === 'video-2' ? 'undecided' : 'token'
+    )));
+    await render();
+    await tick(60_000);
+    for (const index of [0, 1, 2, 3]) {
+      activate(index);
+      await tick(1000);
+      for (const node of host.querySelectorAll('[data-player]')) {
+        const settled = node.getAttribute('data-token') || node.getAttribute('data-refused')
+          || node.getAttribute('data-stalled') || node.getAttribute('data-failed');
+        expect(settled, node.getAttribute('data-player')!).toBeTruthy();
+      }
+    }
+  });
+});

@@ -34,13 +34,19 @@ import { cn } from '../../lib/utils';
 interface ShortCardProps {
   short: ShortFeedItem;
   token: ShortPlaybackToken | undefined;
-  /** The whole mint request failed — retryable, and the same for every card. */
+  /** The mint request for this short failed — retryable, with a button. */
   tokenFailed?: boolean;
   /** The server answered and declined to mint for THIS short: it is not playable. */
   tokenRefused?: boolean;
+  /** The feed gave up re-minting on its own; same overlay and button as `tokenFailed`. */
+  tokenStalled?: boolean;
+  /** The server could not decide yet; the feed is asking again (telemetry only). */
+  tokenUndecided?: boolean;
   onRetryToken?: () => void;
   /** Lets the feed discard and re-mint a token the media request rejected. */
   onPlaybackError?: (shortId: string) => void;
+  /** The player's token watchdog: the active card has had no token and no verdict for a while. */
+  onTokenStall?: (shortId: string) => void;
   isActive: boolean;
   isNear: boolean;
   /** The card the viewer is about to swipe to — the only one allowed to prefetch. */
@@ -131,7 +137,7 @@ function startsOnControl(target: EventTarget | null): boolean {
 }
 
 export function ShortCard({
-  short, token, tokenFailed, tokenRefused, onRetryToken, onPlaybackError,
+  short, token, tokenFailed, tokenRefused, tokenStalled, tokenUndecided, onRetryToken, onPlaybackError, onTokenStall,
   isActive, isNear, isNext, muted, onToggleMuted, surface, onDismiss, onCountsChange,
   onPlaybackComplete,
 }: ShortCardProps) {
@@ -621,8 +627,11 @@ export function ShortCard({
         token={token}
         tokenFailed={tokenFailed}
         tokenRefused={tokenRefused}
+        tokenStalled={tokenStalled}
+        tokenUndecided={tokenUndecided}
         onRetryToken={onRetryToken}
         onPlaybackError={onPlaybackError}
+        onTokenStall={onTokenStall}
         isActive={isActive}
         isNear={isNear}
         isNext={isNext}

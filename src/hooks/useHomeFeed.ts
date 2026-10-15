@@ -135,7 +135,9 @@ function seedHomeStrips(queryClient: ReturnType<typeof useQueryClient>, viewerId
   const authorIds = Array.from(new Set(active.map((story) => story.user_id))).sort();
   queryClient.setQueryData(queryKeys.recommendations.blockedAmong(viewerId, 'stories', authorIds), new Set(payload.overlay.blocked));
   queryClient.setQueryData(['shorts-viral-row'], payload.shorts.rows);
-  primePlaybackTokens(payload.shorts.tokens);
+  // Stamped now, with the payload's own lifetimes: this runs inside the page loader, so "now"
+  // is when the answer arrived — the only clock a token's usability may be judged by.
+  primePlaybackTokens(payload.shorts.tokens, { ttl: payload.shorts.ttl, posterTtl: payload.shorts.poster_ttl });
 }
 
 export type HomeFeedStatus = 'anonymous' | 'loading' | 'error' | 'ready';
