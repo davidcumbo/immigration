@@ -50,8 +50,6 @@ export default function ShortCamera({ maxSeconds, onCaptured, onPickFile, onClos
   const [timer, setTimer] = useState<(typeof TIMERS)[number]>(0);
   const [countdown, setCountdown] = useState(0);
   const [grid, setGrid] = useState(false);
-  // A landscape camera (a laptop's) is shown whole, so the preview is exactly what is recorded.
-  const [landscape, setLandscape] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [marks, setMarks] = useState<number[]>([]);
 
@@ -306,10 +304,12 @@ export default function ShortCamera({ maxSeconds, onCaptured, onPickFile, onClos
     <div className="fixed inset-0 z-[200] flex flex-col bg-black text-white" role="dialog" aria-modal="true" aria-label={t('shortCameraTitle')}
       data-testid="short-camera">
       <div className="relative min-h-0 flex-1 overflow-hidden">
+        {/* The whole frame, never cropped: what is shown is exactly what is recorded, and
+            exactly what viewers will see (shortFitMode is always contain). A cover preview
+            hid the sides of a 9:16 take on a taller phone screen. */}
         <video
           ref={videoRef}
-          className={cn('h-full w-full', landscape ? 'object-contain' : 'object-cover', facing === 'user' && '-scale-x-100')}
-          onLoadedMetadata={(event) => setLandscape(event.currentTarget.videoWidth > event.currentTarget.videoHeight)}
+          className={cn('h-full w-full object-contain', facing === 'user' && '-scale-x-100')}
           muted
           playsInline
           autoPlay
