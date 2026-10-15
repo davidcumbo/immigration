@@ -47,7 +47,9 @@ import path from 'node:path';
  * honest way to get this number back to 749 — moving it behind a Worker route would be work spent
  * on a path that never runs. That is a decision for whoever owns the discovery engine, not this gate.
  */
-const BASELINE = 752;
+// 2026-10-15: 741 after the wave-1 journey-card batch (journey_viewer_state, 20261009271000) removed
+// the per-card reads, net of calls added since by other features.
+const BASELINE = 741;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.
