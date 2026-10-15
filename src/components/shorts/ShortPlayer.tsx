@@ -116,9 +116,17 @@ type ShortPlayerProps = ShortPlayerMedia & {
  */
 let playbackErrorBudget = SHORTS_PLAYBACK.maxPlaybackErrorsPerSession;
 
-/** Test-only: a fresh session's budget. */
+/**
+ * The (Short, reason) pairs this session has already reported. At module scope, like the
+ * budget: a card is torn down as soon as it leaves the viewer's neighbourhood and built again
+ * on the way back, and a Short that fails the same way twice is still one fact.
+ */
+const reportedPlaybackErrors = new Set<string>();
+
+/** Test-only: a fresh session's budget, and nothing reported yet. */
 export function resetPlaybackErrorBudgetForTests(): void {
   playbackErrorBudget = SHORTS_PLAYBACK.maxPlaybackErrorsPerSession;
+  reportedPlaybackErrors.clear();
 }
 
 export function ShortPlayer({
@@ -196,12 +204,14 @@ export function ShortPlayer({
   }, [flush, shortId]);
 
   // Why this card could not play, for whoever is watching the telemetry (nobody could see a
-  // black card before this). Once per reason per card and bounded per session; it joins the
-  // card's own batch and never forces a flush — an error must not cost a request of its own.
-  const reportedErrorsRef = useRef<Set<ShortPlaybackErrorReason>>(new Set());
+  // black card before this). Once per (Short, reason) per session, and bounded per session;
+  // it joins the card's own batch and never forces a flush — an error must not cost a
+  // request of its own.
   const reportPlaybackError = useCallback((reason: ShortPlaybackErrorReason) => {
-    if (!shortId || reportedErrorsRef.current.has(reason) || playbackErrorBudget <= 0) return;
-    reportedErrorsRef.current.add(reason);
+    if (!shortId || playbackErrorBudget <= 0) return;
+    const pair = `${shortId}:${reason}`;
+    if (reportedPlaybackErrors.has(pair)) return;
+    reportedPlaybackErrors.add(pair);
     playbackErrorBudget -= 1;
     bufferRef.current.push({ type: 'playback_error', reason });
   }, [shortId]);
@@ -317,6 +327,13 @@ export function ShortPlayer({
   const lastMediaErrorCodeRef = useRef<number | null>(null);
   /** The ceiling on the recovery probe in flight, cleared with the element it was for. */
   const probeCeilingRef = useRef<number | null>(null);
+  /**
+   * Bumped whenever this card is given an element or hands one back. A recovery belongs to
+   * the element it started on: its probe can answer long after that element went back to the
+   * pool (a dead socket takes minutes to fail), and by then the lock has been released and the
+   * card may be playing — or recovering — through another one.
+   */
+  const elementGenerationRef = useRef(0);
 
   /**
    * The clip errored or stopped making progress. Works out why, then retries on its own
@@ -348,14 +365,19 @@ export function ShortPlayer({
     const attempt = attemptsRef.current++;
     const errorCode = lastMediaErrorCodeRef.current;
     lastMediaErrorCodeRef.current = null;
+    const generation = elementGenerationRef.current;
     let settled = false;
+    let ceiling: number | null = null;
     const proceed = (reason: ShortMediaFailure) => {
       if (settled) return;
       settled = true;
-      if (probeCeilingRef.current !== null) {
-        window.clearTimeout(probeCeilingRef.current);
-        probeCeilingRef.current = null;
-      }
+      if (ceiling !== null) window.clearTimeout(ceiling);
+      if (probeCeilingRef.current === ceiling) probeCeilingRef.current = null;
+      // The element this recovery was for has been handed back, and its lock with it. Acting
+      // now would restart the clip the viewer is watching on the element that replaced it, or
+      // condemn that card on the old element's evidence — and clearing the ceiling through the
+      // ref, as this once did, cancelled the current recovery's own ceiling.
+      if (elementGenerationRef.current !== generation) return;
       // A decode error on bytes that are reachable is the decoder's fault, not the network's.
       const decode = reason === 'transient' && cause === 'error' && (errorCode === 3 || errorCode === 4);
       reportPlaybackError(decode ? 'decode' : reason);
@@ -377,7 +399,8 @@ export function ShortPlayer({
         reload();
       }, SHORT_PLAYBACK_RETRY_DELAYS_MS[attempt]);
     };
-    probeCeilingRef.current = window.setTimeout(() => proceed('transient'), SHORTS_PLAYBACK.recoveryProbeCeilingMs);
+    ceiling = window.setTimeout(() => proceed('transient'), SHORTS_PLAYBACK.recoveryProbeCeilingMs);
+    probeCeilingRef.current = ceiling;
     void classifyShortMediaFailure(url).then(proceed, () => proceed('transient'));
   }, [onPlaybackError, reload, reportPlaybackError, shortId]);
 
@@ -457,6 +480,7 @@ export function ShortPlayer({
 
     const video = acquireShortVideo();
     videoRef.current = video;
+    elementGenerationRef.current += 1;
     video.className = cn('absolute inset-0 h-full w-full transition-opacity duration-200', fitClass);
     video.style.opacity = '0';
     video.setAttribute('aria-label', label);
@@ -539,6 +563,7 @@ export function ShortPlayer({
       }
       recoveringRef.current = false;
       videoRef.current = null;
+      elementGenerationRef.current += 1;
       // Its listeners are gone before the pool pauses it: say so here instead.
       handlers.current.onPlayingChange?.(false);
       releaseShortVideo(video);

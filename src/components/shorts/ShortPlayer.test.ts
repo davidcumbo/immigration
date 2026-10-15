@@ -36,6 +36,7 @@ vi.mock('../../lib/shortsVideoPool', async (importOriginal) => {
 });
 
 import { SHORTS_PLAYBACK } from '../../lib/shortsConfig';
+import { SHORT_PLAYBACK_RETRY_DELAYS_MS } from '../../lib/shortsVideoPool';
 import { ShortPlayer, resetPlaybackErrorBudgetForTests } from './ShortPlayer';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -315,6 +316,57 @@ describe('ShortPlayer', () => {
       expect(host.textContent).toContain('Não foi possível reproduzir este vídeo.');
       expect(Array.from(host.querySelectorAll('button')).some((b) => b.textContent === 'Tentar novamente')).toBe(true);
     });
+
+    // A dead socket can take minutes to fail. Meanwhile the viewer swiped away and back: the
+    // element the probe was about went back to the pool, and the card plays through another.
+    const loads = () => (HTMLMediaElement.prototype.load as ReturnType<typeof vi.fn>).mock.calls.length;
+    async function errorThenSwipeAwayAndBack() {
+      let answer: (verdict: 'transient' | 'missing') => void = () => undefined;
+      mocks.classify.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+      await render();
+      await fire('error');
+      await render({ isActive: false, isNext: false });
+      expect(video()).toBeNull();
+      await render({ isActive: true });
+      await fire('playing');
+      return (verdict: 'transient' | 'missing') => act(async () => { answer(verdict); });
+    }
+
+    it('a probe that answers after its element was handed back does not restart the clip being watched', async () => {
+      const answerLate = await errorThenSwipeAwayAndBack();
+      const before = loads();
+      await answerLate('transient');
+      await act(async () => { await vi.advanceTimersByTimeAsync(SHORT_PLAYBACK_RETRY_DELAYS_MS[0] + 100); });
+      expect(loads()).toBe(before);
+      expect(video()).not.toBeNull();
+    });
+
+    it('nor condemns the card on the old element\'s evidence', async () => {
+      const answerLate = await errorThenSwipeAwayAndBack();
+      await answerLate('missing');
+      expect(host.textContent).not.toContain('já não está disponível');
+      expect(video()).not.toBeNull();
+    });
+
+    it('nor cancels the ceiling of the recovery the new element is in', async () => {
+      let first: (verdict: 'transient') => void = () => undefined;
+      mocks.classify
+        .mockImplementationOnce(() => new Promise((resolve) => { first = resolve; }))
+        .mockImplementationOnce(() => new Promise(() => undefined));
+      await render();
+      await fire('error');
+      await render({ isActive: false, isNext: false });
+      await render({ isActive: true });
+      // The new element fails too, and its probe never answers: only its ceiling can move on.
+      await fire('error');
+      await act(async () => { first('transient'); });
+      const before = loads();
+      await act(async () => { await vi.advanceTimersByTimeAsync(SHORTS_PLAYBACK.recoveryProbeCeilingMs - 100); });
+      // Nothing yet: the old answer did not stand in for the new probe.
+      expect(loads()).toBe(before);
+      await act(async () => { await vi.advanceTimersByTimeAsync(100 + SHORT_PLAYBACK_RETRY_DELAYS_MS[1] + 100); });
+      expect(loads()).toBeGreaterThan(before);
+    });
   });
 
   describe('playback_error telemetry (A10)', () => {
@@ -344,6 +396,20 @@ describe('ShortPlayer', () => {
       act(() => root.unmount());
       root = createRoot(host);
       expect(sentEvents()).toContainEqual({ type: 'playback_error', reason: 'missing' });
+    });
+
+    it('reports a (Short, reason) once per session, however often its card is built again', async () => {
+      mocks.engagement.mockClear();
+      // A card is torn down when it leaves the viewer's neighbourhood and built afresh on the
+      // way back; the same Short refused the same way is one fact, not one per visit.
+      for (let visit = 0; visit < 3; visit++) {
+        await render({ token: undefined, tokenRefused: true });
+        act(() => root.unmount());
+        root = createRoot(host);
+      }
+      expect(sentEvents().filter((event) => event.type === 'playback_error')).toEqual([{ type: 'playback_error', reason: 'refused' }]);
+      // Every visit still counted as an impression: only the errors are de-duplicated.
+      expect(sentEvents().filter((event) => event.type === 'impression')).toHaveLength(3);
     });
 
     it('sends no more than the session budget, across every card', async () => {
