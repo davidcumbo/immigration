@@ -7,7 +7,7 @@
  *     ─▶ here: drop those accounts' cached pulses (worker/cache/sessionPulse.ts)
  *   a message sent through the Worker ─▶ invalidatePulseAfterSend (below), no database work
  *
- * The database half is migration 20261009270000. It sends one event per STATEMENT, not per row,
+ * The database half is migration 20261015141000. It sends one event per STATEMENT, not per row,
  * and only for the accounts whose flag actually flipped (a second unread notification to someone
  * who already has one changes nothing and sends nothing), so a "mark everything read" costs one
  * event. Bulk statements are chunked to PULSE_EVENT_MAX_MEMBERS accounts per event.
@@ -110,7 +110,7 @@ export interface PulseEventDeps {
  * per chat message (rehearsed: 20 events for 10 messages). Every message the app sends goes through
  * /api/social/message or /api/social/admin-message, which already knows the receiver once the
  * insert has committed — so the drop costs one KV delete and no database work at all. The trigger
- * keeps only DELETE on those tables (migration 20261009270000). The read that follows is not
+ * keeps only DELETE on those tables (migration 20261015141000). The read that follows is not
  * announced at all: an entry that says "unread messages: yes" lives two minutes at most
  * (TTL.SESSION_PULSE_UNREAD_MESSAGES, worker/session/pulse.ts).
  *

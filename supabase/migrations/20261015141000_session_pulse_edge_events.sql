@@ -77,7 +77,7 @@
 --     writers: notify_new_event() notifies every profile of a country in one statement — a member's
 --     statement, so it is announced only up to the member budget.
 --
--- WHO CAN MAKE IT SEND. Apply 20261009273000 first: before it, any member who created a business
+-- WHO CAN MAKE IT SEND. Apply 20261015140000 first: before it, any member who created a business
 -- page could write and toggle notifications for any account, and every such statement would have
 -- been a signed event naming those accounts. After it, a member's own statements reach these tables
 -- only to mark their own notifications read (once per notification the platform wrote them: is_read

@@ -53,7 +53,7 @@ const EVENTS_PER_IP_MAX = 3000;
 // bucket, same size as the telemetry one; the Worker still applies its per-account limit (30/min)
 // and a verified session behind it, and a 429 here only sends the tab to its direct RPC.
 const PULSE_PATH = '/api/session/pulse';
-// The database's change events (feed: 20261007121000, session pulse: 20261009270000) arrive from
+// The database's change events (feed: 20261007121000, session pulse: 20261015141000) arrive from
 // pg_net as a signed POST. Every legitimate one comes from ONE address — the database's egress — so
 // a per-IP bucket here is a ceiling on the platform's whole event channel: in the general bucket
 // (600/min) about 300 unread→read cycles a minute filled it, and a 429 loses the event (pg_net does
@@ -68,7 +68,7 @@ const PULSE_PATH = '/api/session/pulse';
 //   - the zone WAF already skips rate limiting for exactly this path and method (cloudflare-pro-setup
 //     custom rule 1b) for the same reason, and Cloudflare's L7 DDoS protection still applies;
 //   - the production rate a single member can cause is bounded in the database itself: at most 32
-//     events per transaction and 20 events / 200 accounts per member per minute (20261009270000).
+//     events per transaction and 20 events / 200 accounts per member per minute (20261015141000).
 // Only a request shaped like the database's is exempt: POST, exactly this path, and a well-formed
 // X-Himmih-Signature whose timestamp is inside the Worker's replay window. Anything else on the path
 // (a GET, no or a malformed signature, a stale or future timestamp) spends the general bucket.

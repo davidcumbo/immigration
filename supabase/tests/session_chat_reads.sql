@@ -167,7 +167,7 @@ select pg_temp.act('A'); set local role authenticated;
 select pg_temp.check((public.session_pulse() ->> 'unread_notifications')::boolean = false, 'read notifications do not announce');
 reset role;
 -- A notification that carries a page A owns but is addressed to C (a customer's booking reminder):
--- since 20261009273000 A cannot read it at all, and it lights C's bell, never A's.
+-- since 20261015140000 A cannot read it at all, and it lights C's bell, never A's.
 insert into public.business_profiles (id, owner_id, name) values (pg_temp.id('BZ1'), pg_temp.id('A'), 'A''s page');
 insert into public.notifications (user_id, business_id, title, is_read) values (pg_temp.id('C'), pg_temp.id('BZ1'), 'for the customer', false);
 select pg_temp.act('A'); set local role authenticated;
@@ -179,7 +179,7 @@ select pg_temp.check((public.session_pulse() ->> 'unread_notifications')::boolea
 reset role;
 update public.notifications set is_read = true;
 
--- ── notifications: a member writes only their own, only to mark read or delete (20261009273000)
+-- ── notifications: a member writes only their own, only to mark read or delete (20261015140000)
 -- A owns page BZ1. N1–N3 are A's (N2 about the page, N3 not due yet), N4 is C's but carries A's
 -- page (a customer's booking reminder), N5 is B's.
 do $$

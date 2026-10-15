@@ -7,7 +7,7 @@ import {
 import { cacheKeys } from '../cache/keys';
 
 /**
- * Session-pulse change events (migration 20261009270000 → /api/internal/db-event). What is pinned
+ * Session-pulse change events (migration 20261015141000 → /api/internal/db-event). What is pinned
  * here: the HMAC signature is still required before anything happens; an event deletes EXACTLY the
  * cached pulses of the accounts it names — never anyone else's, never another kind of key; an
  * unknown table, operation or a non-uuid id is refused whole; the delete waits out the in-flight
@@ -80,7 +80,7 @@ async function signedRequest(body: unknown, options: { secret?: string; at?: num
   });
 }
 
-/** Exactly what the trigger sends (migration 20261009270000). */
+/** Exactly what the trigger sends (migration 20261015141000). */
 const pulseEvent = (members: string[], extra: Record<string, unknown> = {}) => ({
   v: 1, kind: 'session_pulse', table: 'direct_messages', op: 'INSERT', members, at: '2026-10-09T12:00:00+00:00', ...extra,
 });

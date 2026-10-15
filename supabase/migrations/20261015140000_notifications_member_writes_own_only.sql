@@ -1,5 +1,5 @@
 -- ════════════════════════════════════════════════════════════════════════════════════════
--- Notifications: a member reads, marks read and deletes only what is addressed to them
+-- Notifications: a member reads and marks read only what is addressed to them (no member insert or delete)
 -- ════════════════════════════════════════════════════════════════════════════════════════
 --
 -- THE GAP (live policies, read from pg_policy on 2026-10-10). Any member may create a business page
@@ -12,7 +12,7 @@
 -- account; rewrite, re-address, mark read or delete every notification carrying their page's id,
 -- including the booking reminders create_booking_reminders() writes to CUSTOMERS with that id (the
 -- business page's "mark all read" did mark them read); and, through notifications_select_business_owner,
--- read those customers' reminders. The review of 20261009270000 reproduced it on production in an
+-- read those customers' reminders. The review of 20261015141000 reproduced it on production in an
 -- aborted transaction: a page owner with is_admin() = false, as role authenticated, wrote one
 -- notification for 15 other accounts and toggled them 10 times.
 -- notifications_update_own carried a second, smaller gap: the table-wide UPDATE privilege let a
@@ -48,19 +48,20 @@
 --           of them (production: 29 of the 45 page-tagged rows; the other 16 are customers' own
 --           booking reminders, of which create_booking_reminders writes the owner a separate copy).
 --   UPDATE  own and due rows, only the is_read column (a column privilege), and only to true.
---   DELETE  own and due rows (notifications_delete_own). 20240413 allowed a member to delete their
---           own notifications; the live policy had lost that branch, so the notifications page's
---           delete and "clear all" did nothing on the server (16 such calls since 2026-09-02, all
---           without effect). A notification scheduled for later stays invisible, and now also
---           undeletable, until it is due — the rule notifications_update_own already applies, so
---           "clear all" cannot silently remove a reminder the member has not seen yet.
+--   DELETE  nothing, exactly as live today: the business-owner delete policy goes and no member
+--           delete policy is added. 20240413 allowed a member to delete their own notifications; the
+--           live policy had lost that branch, so the notifications page's delete and "clear all" do
+--           nothing on the server (16 such calls since 2026-09-02, all without effect). It stays that
+--           way ON PURPOSE (round-3 review): create_booking_reminders() runs every 5 minutes and avoids
+--           duplicates only through the notification row itself (ON CONFLICT (dedupe_key) DO NOTHING),
+--           so a member who could delete a reminder would get it re-created AND re-e-mailed. Giving
+--           members a real delete needs a record of issued reminders that outlives the row first.
 --
--- What it also means for the session pulse (20261009270000): a member's own statements on this
+-- What it also means for the session pulse (20261015141000): a member's own statements on this
 -- table can now only flip their OWN unread-notifications flag, once per notification the platform
 -- wrote them; the trigger's per-member budget bounds the rest (see that migration).
 --
 -- ROLLBACK (puts back the exact live state of 2026-10-10, gap included):
---   drop policy if exists notifications_delete_own on public.notifications;
 --   grant insert, update on public.notifications to authenticated;
 --   drop policy if exists notifications_update_own on public.notifications;
 --   create policy notifications_update_own on public.notifications for update to authenticated
@@ -105,15 +106,9 @@ create policy notifications_update_own on public.notifications
 revoke update on public.notifications from authenticated;
 grant update (is_read) on public.notifications to authenticated;
 
--- ── DELETE: own and due ────────────────────────────────────────────────────────────────────
+-- ── DELETE: no member delete (see the header: deleted reminders would be re-created and re-sent) ─
 drop policy if exists notifications_delete_business_owner on public.notifications;
 drop policy if exists notifications_delete_own on public.notifications;
-create policy notifications_delete_own on public.notifications
-  for delete to authenticated
-  using (
-    user_id = (select auth.uid())
-    and (scheduled_for is null or scheduled_for <= now())
-  );
 
 -- ── Fail loudly if the result is not what this file promises ───────────────────────────────
 do $check$
@@ -122,8 +117,8 @@ declare
 begin
   select string_agg(polname || ':' || polcmd::text, ',' order by polname) into v_policies
     from pg_policy where polrelid = 'public.notifications'::regclass;
-  if v_policies is distinct from 'notifications_delete_own:d,notifications_select_own:r,notifications_update_own:w' then
-    raise exception 'notifications policies are not the expected three: %', v_policies;
+  if v_policies is distinct from 'notifications_select_own:r,notifications_update_own:w' then
+    raise exception 'notifications policies are not the expected two: %', v_policies;
   end if;
   if has_table_privilege('authenticated', 'public.notifications', 'INSERT')
      or has_table_privilege('authenticated', 'public.notifications', 'UPDATE')

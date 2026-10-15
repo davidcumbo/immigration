@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Notifications — who may write what (migration 20261009273000).
+ * Notifications — who may write what (migration 20261015140000).
  *
  *   node supabase/tests/notifications_authorization.mjs
  *
@@ -11,7 +11,7 @@
  * The rules under test: a member reads, marks read (is_read -> true, nothing else) and deletes only
  * notifications addressed to them and already due; nobody inserts one directly (every legitimate
  * writer is a SECURITY DEFINER function); owning a business page gives no power over the
- * notifications of other accounts that carry the page's id. Before 20261009273000 the cases marked
+ * notifications of other accounts that carry the page's id. Before 20261015140000 the cases marked
  * GAP fail on production — that is the hole this migration closes.
  *
  * Actors (discovered, never hard-coded): O, an owner of a business page who is not an admin; M, a
@@ -147,14 +147,14 @@ T('GAP: a member cannot insert a notification, not even for itself', `
   ${back}`,
   (r) => out(r).self === 'ERROR 42501');
 
-T('GAP: a member deletes its own due notifications (by id and "clear all"); the one not due yet survives', `
+T('a member cannot delete notifications (by id or "clear all"): deleted booking reminders would be re-created and re-sent every 5 minutes', `
   ${as(A.m)}
   ${attempt('by_id', `delete from public.notifications where id = ${id('M1')}`)}
   ${attempt('clear_all', `delete from public.notifications where user_id = '${A.m}' and type = 'nauth_probe'`)}
   ${back}
   insert into t_out select 'left', count(*)::text from public.notifications where user_id = '${A.m}' and type = 'nauth_probe';
   insert into t_out select 'later_left', count(*)::text from public.notifications where id = ${id('M later')};`,
-  (r) => out(r).by_id === '1 rows' && out(r).clear_all === '1 rows' && out(r).left === '1' && out(r).later_left === '1');
+  (r) => out(r).by_id === '0 rows' && out(r).clear_all === '0 rows' && out(r).left === '3' && out(r).later_left === '1');
 
 T('GAP: a page owner cannot write a notification into another account under its page', `
   ${as(A.o)}
@@ -174,7 +174,7 @@ T("GAP: a page owner cannot read, mark read, toggle or delete a customer's notif
   insert into t_out select 'after', coalesce((select (not is_read)::text from public.notifications where id = ${id('C reminder')}), 'gone');`,
   (r) => out(r).visible === '0' && out(r).mark === '0 rows' && out(r).toggle === '0 rows' && out(r).delete === '0 rows' && out(r).after === 'true');
 
-T("GAP: statements that read no column (judged by the UPDATE/DELETE policies alone) reach only the caller's own due rows", `
+T("GAP: statements that read no column (judged by the UPDATE/DELETE policies alone) mark read only the caller's own due rows and delete nothing", `
   ${as(A.o)}
   update public.notifications set is_read = true where true;
   delete from public.notifications where true;
@@ -186,9 +186,9 @@ T("GAP: statements that read no column (judged by the UPDATE/DELETE policies alo
   insert into t_out select 'customer_row', coalesce((select (not is_read)::text from public.notifications where id = ${id('C reminder')}), 'gone');
   insert into t_out select 'later_row', coalesce((select (not is_read)::text from public.notifications where id = ${id('M later')}), 'gone');
   insert into t_out select 'own_rows_gone', (not exists (select 1 from public.notifications where id in (${id('M1')}, ${id('M2')}, ${id('O page')})))::text;`,
-  (r) => out(r).customer_row === 'true' && out(r).later_row === 'true' && out(r).own_rows_gone === 'true');
+  (r) => out(r).customer_row === 'true' && out(r).later_row === 'true' && out(r).own_rows_gone === 'false');
 
-T('a page owner still reads, marks read and deletes the notifications addressed to it about its page (BusinessPage)', `
+T('a page owner still reads and marks read the notifications addressed to it about its page (BusinessPage); delete does nothing, as live', `
   ${as(A.o)}
   insert into t_out select 'own_visible', count(*)::text from public.notifications where business_id = '${A.biz}' and id = ${id('O page')};
   update public.notifications set is_read = true where business_id = '${A.biz}' and is_read = false and type = 'nauth_probe';
@@ -197,7 +197,7 @@ T('a page owner still reads, marks read and deletes the notifications addressed 
   ${as(A.o)}
   ${attempt('delete', `delete from public.notifications where id = ${id('O page')}`)}
   ${back}`,
-  (r) => out(r).own_visible === '1' && out(r).own_read === 'true' && out(r).delete === '1 rows');
+  (r) => out(r).own_visible === '1' && out(r).own_read === 'true' && out(r).delete === '0 rows');
 
 T('GAP: a page owner cannot re-address its own page notification to another account', `
   ${as(A.o)}
@@ -235,7 +235,7 @@ T('GAP: privileges — authenticated may not INSERT, may UPDATE only is_read; an
                    where polrelid = 'public.notifications'::regclass));`,
   (r) => out(r).insert === 'false' && out(r).update_table === 'false' && out(r).update_is_read === 'true'
     && out(r).update_title === 'false' && out(r).anon === 'false'
-    && out(r).policies === 'notifications_delete_own:d,notifications_select_own:r,notifications_update_own:w');
+    && out(r).policies === 'notifications_select_own:r,notifications_update_own:w');
 
 let failures = 0;
 for (const c of cases) {

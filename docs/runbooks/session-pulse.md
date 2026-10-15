@@ -17,8 +17,8 @@ validation), `worker/events/pulseEvents.ts` (drops: database events and message 
 `worker/events/dbEvents.ts` (the signed route), `worker/index.ts` (`dropReceiverPulse` in the send
 route, `getUserIdSignatureOnly`), `functions/api/[[path]].ts` (the event channel's exemption from the
 per-IP flood cap), `src/lib/sessionPulseFetch.ts` + `src/lib/sessionPulseStore.ts` (client: edge first,
-the RPC as fallback). Migrations: `20261009273000_notifications_member_writes_own_only.sql` (apply
-FIRST — a security fix that stands on its own) and `20261009270000_session_pulse_edge_events.sql`.
+the RPC as fallback). Migrations: `20261015140000_notifications_member_writes_own_only.sql` (apply
+FIRST — a security fix that stands on its own) and `20261015141000_session_pulse_edge_events.sql`.
 Tests: `worker/session/pulse.test.ts`, `worker/events/pulseEvents.test.ts`, `worker/index.test.ts`
 ("the receiver's cached session pulse"), `worker/pagesApiFloodBuckets.test.ts`,
 `src/lib/sessionPulseFetch.test.ts`, `src/lib/sessionPulseStore.test.ts`; database:
@@ -142,7 +142,7 @@ $0.000009; KV reads (60 entry reads + 6 due-list reads on misses) 66 × $0.50/M 
   2026-10-10 inside aborted transactions (4 warm samples, three runs, noisy): a platform "mark read"
   that flips, 0.24–0.32 ms → 1.6–2.5 ms with the trigger (transition tables, probe, vault read, HMAC,
   queue row); a member's "mark read" that flips, 1.2–1.4 → 1.4–2.0 ms (the same plus the budget row,
-  while the statement itself got about 0.3–0.4 ms cheaper: 20261009273000 removes three business-owner
+  while the statement itself got about 0.3–0.4 ms cheaper: 20261015140000 removes three business-owner
   policies that were evaluated on every member statement); a member's "mark read" that flips nothing,
   1.2–1.6 → 0.8–1.5 ms. pg_net then writes a response row (0.51 ms) and runs its dequeue (1.53 ms) and cleanup
   (3.09 ms) batches, shared by the requests in a batch (about one per batch at today's volume).
@@ -159,7 +159,7 @@ $0.000009; KV reads (60 entry reads + 6 due-list reads on misses) 66 × $0.50/M 
 
 ## Who can make the database send, and what an abuser can cost
 
-Before 20261009273000 any member who created a business page (any member may) could write a
+Before 20261015140000 any member who created a business page (any member may) could write a
 notification into any account, and re-address, toggle or delete every notification carrying the
 page's id — customers' booking reminders included. Each such statement would have become signed
 events naming those accounts: the round-2 review rehearsed 11 statements → 11 events naming 15
@@ -265,7 +265,7 @@ on PGlite with the migration applied twice: pass (sabotaged copy: fails at the t
 
 ### Round 3 (2026-10-10): the review's three blocking items
 
-Exact texts: 20261009270000 sha256 8c088e20…, 20261009273000 sha256 3e120e35…. Every run below is one
+Exact texts: 20261015141000 sha256 8c088e20…, 20261015140000 sha256 3e120e35…. Every run below is one
 transaction on production that aborts; scripts and logs in the session scratchpad `wave1r3/pulse/`.
 
 - **Member flows, as real non-admin accounts, before → after both migrations** (`flows.mjs`): a member
@@ -302,14 +302,14 @@ transaction on production that aborts; scripts and logs in the session scratchpa
 
 ## Turning it on (order matters)
 
-0. Apply `20261009273000_notifications_member_writes_own_only.sql` FIRST (it stands on its own and
+0. Apply `20261015140000_notifications_member_writes_own_only.sql` FIRST (it stands on its own and
    closes a security gap whatever happens to the rest). No client change is needed: the notifications
    page's delete and "clear all" start working on the server, and a business page's list stops
    showing customers' reminders. Then `node supabase/tests/notifications_authorization.mjs` must say
-   14/14 (before it, 5/14: the 9 GAP cases fail by design). It does not depend on 20261009270000;
+   14/14 (before it, 5/14: the 9 GAP cases fail by design). It does not depend on 20261015141000;
    applied in version order instead, the gap stays open between the two (bounded by the member
-   budget once 20261009270000 is in).
-1. Apply `20261009270000_session_pulse_edge_events.sql`. From then on the trigger posts; a Worker that
+   budget once 20261015141000 is in).
+1. Apply `20261015141000_session_pulse_edge_events.sql`. From then on the trigger posts; a Worker that
    predates the `session_pulse` kind answers 400, which is harmless. Deploy the Pages project with this
    branch's `functions/api/[[path]].ts` before the event rate passes ~600 a minute (the general bucket
    it used to spend); today's rate is under 0.01 a minute.
@@ -342,6 +342,6 @@ entries nobody reads: if the switch stays off for long, drop the triggers (state
 the migration). Turning the switch back on less than 10 minutes after turning it off can serve entries
 that missed drops while it was off (the send route does not drop while off): wait 10 minutes.
 
-`20261009273000` (notifications) is independent and should stay; its header carries the statements
+`20261015140000` (notifications) is independent and should stay; its header carries the statements
 that put back the exact policies and grants of 2026-10-10 — gap included — should a flow have been
 missed.

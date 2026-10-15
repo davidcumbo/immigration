@@ -487,7 +487,7 @@
     // tab asking `session_pulse()` once a minute. "off" (default in code) answers 404 PULSE_EDGE_OFF and
     // the browser keeps its direct RPC; SESSION_PULSE_EDGE_PERCENT is the share of accounts while "on".
     //
-    // ORDER: migration 20261009270000 (the trigger that drops a cached pulse when a notification or
+    // ORDER: migration 20261015141000 (the trigger that drops a cached pulse when a notification or
     // compliance flag can change; message sends are dropped by the send route itself) must be
     // APPLIED BEFORE this Worker is deployed with "on". Without it nothing drops the cache and a new
     // notification can take up to the safety TTL (10 min) to light a badge.

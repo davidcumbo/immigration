@@ -9,7 +9,7 @@
  *
  * WHAT THIS DOES. Answers from a per-account cache entry (worker/cache/sessionPulse.ts) and asks
  * the database only when the entry is missing: after a write that can flip a flag (the database
- * drops the entry — migration 20261009270000, worker/events/pulseEvents.ts), when the browser has
+ * drops the entry — migration 20261015141000, worker/events/pulseEvents.ts), when the browser has
  * just written one of these facts itself (`?fresh=1`), when a scheduled notification falls due,
  * or at the latest every ten minutes as a safety net.
  *

@@ -98,7 +98,7 @@ create policy "Usuários vêem suas próprias mensagens diretas" on public.direc
 
 -- ── notifications: a scheduled row is invisible to its owner until it is due ────────────
 -- Production's columns (the NOT NULLs without a default are relaxed so fixtures stay short) and
--- production's six policies as they were on 2026-10-10, before 20261009273000 — including the three
+-- production's six policies as they were on 2026-10-10, before 20261015140000 — including the three
 -- business-owner policies that migration removes. Grants: the default ALL to authenticated.
 create table public.notifications (
   id uuid primary key default gen_random_uuid(),

@@ -186,7 +186,7 @@ export const TTL = {
   /**
    * The caller's own badge flags (worker/session/pulse.ts). NOT the freshness of the badges: the
    * database drops the entry within seconds of any write that can flip a flag (migration
-   * 20261009270000 → /api/internal/db-event), and the browser asks past the cache right after its
+   * 20261015141000 → /api/internal/db-event), and the browser asks past the cache right after its
    * own writes. This is only the safety net for an event that never arrived — a lost event costs at
    * most ten minutes of a stale badge. Capped lower by the next scheduled notification's due time.
    */
