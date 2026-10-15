@@ -334,8 +334,8 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
   }
 
   const horizontal = Boolean(meta && meta.width > meta.height);
-  // The preview fits the video exactly as the feed will: near-vertical fills, anything else is
-  // shown whole with bars, never cropped.
+  // The preview fits the video exactly as the feed will: always whole, never cropped — the
+  // frame takes the full width and any leftover height stays black.
   const fit = shortFitMode(meta?.width ?? null, meta?.height ?? null);
   const errorBanner = error && (
     <div role="alert" className="flex items-start gap-2 rounded-[var(--ui-radius)] border border-error bg-surface p-3">

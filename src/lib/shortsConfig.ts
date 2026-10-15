@@ -185,15 +185,24 @@ export const DEFAULT_SHORTS_CONFIG: ShortsConfig = Object.freeze({
 });
 
 /**
- * Fits a video of any shape into a 9:16 viewport without ever stretching it.
- * `contain` letterboxes/pillarboxes; `cover` crops. Anything close to vertical is covered
- * (the crop is imperceptible and fills the screen); anything clearly landscape or square
- * is contained, because cropping it would cut the subject in half.
+ * How a Short's frame sits in the player: whole, never cropped, never stretched.
+ *
+ * The player is the phone's own screen, and its shape is not 9:16: most phones are about
+ * 9:19.5, older ones 9:16, the desktop column something else again. This used to `cover`
+ * anything up to 0.62 wide, on the theory that the crop was imperceptible — on a 390×844
+ * iPhone a 9:16 Short lost about 18 % of its width, 42 px on each side, and captions
+ * burned into the video were cut at both edges (owner, 2026-10-15: "não pode cortar o
+ * short nas laterais"). `contain` gives the frame the full width of a screen narrower than
+ * it, with the remaining height left black above and below; on a screen of the video's own
+ * shape it fills it exactly, as before. Landscape and square videos were already contained.
+ *
+ * Still a function of the frame, so every place that shows a Short — the player, the
+ * composer's preview, the Ads placement preview — answers this in one place.
  */
 export function shortFitMode(width: number | null, height: number | null): 'cover' | 'contain' {
-  if (!width || !height || width <= 0 || height <= 0) return 'cover';
-  const ratio = width / height;
-  return ratio <= 0.62 ? 'cover' : 'contain';
+  void width;
+  void height;
+  return 'contain';
 }
 
 /** Human-readable duration for a caption row: 42 -> "0:42". */
