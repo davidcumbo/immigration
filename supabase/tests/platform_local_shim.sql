@@ -70,6 +70,16 @@ create table public.community_rate_limits (
 alter table public.community_rate_limits enable row level security;
 revoke all on public.community_rate_limits from anon, authenticated;
 
+-- community_rate_limit() (extracted verbatim by the runner: hub_set_timezone applies it) writes an
+-- audit row through this when it refuses a caller; the audit table is not under test here. The
+-- parameter list is production's (20260821130000_community_management_rpcs.sql).
+create function public.community_audit_write(
+  p_action text, p_outcome text default 'success', p_target_user_id uuid default null,
+  p_target_resource text default null, p_target_id uuid default null, p_country_id uuid default null,
+  p_city text default null, p_event_id uuid default null, p_previous_state jsonb default null,
+  p_new_state jsonb default null
+) returns void language plpgsql as $$ begin end $$;
+
 -- A suite flips the compliance lock with `set local test.pending_compliance = 'true'`.
 create function public.has_pending_compliance() returns boolean language sql stable as $$
   select coalesce(nullif(current_setting('test.pending_compliance', true), '')::boolean, false)

@@ -22,14 +22,37 @@ export class WorkerApiError extends Error {
   readonly status: number;
   readonly code: WorkerErrorCode;
   readonly retryAfterSeconds?: number;
+  /**
+   * The whole error body, for a route whose refusal says more than a code — the mentoring join
+   * answers 425 with the moment the session opens (`joinOpensAt`). Read as data, never trusted.
+   */
+  readonly details: Record<string, unknown>;
 
-  constructor(message: string, status: number, code: WorkerErrorCode, retryAfterSeconds?: number) {
+  constructor(message: string, status: number, code: WorkerErrorCode, retryAfterSeconds?: number, details: Record<string, unknown> = {}) {
     super(message);
     this.name = 'WorkerApiError';
     this.status = status;
     this.code = code;
     this.retryAfterSeconds = retryAfterSeconds;
+    this.details = details;
   }
+}
+
+/** A refusal's retry hint: the body's number, else the Retry-After header a 503/429 carries. */
+function retryAfterSecondsOf(payload: Record<string, unknown>, res: Response): number | undefined {
+  if (typeof payload.retryAfterSeconds === 'number') return payload.retryAfterSeconds;
+  const header = Number(res.headers.get('Retry-After'));
+  return Number.isFinite(header) && header > 0 ? header : undefined;
+}
+
+function workerApiError(payload: Record<string, unknown>, res: Response): WorkerApiError {
+  return new WorkerApiError(
+    typeof payload.error === 'string' ? payload.error : 'Request failed.',
+    res.status,
+    (typeof payload.code === 'string' ? payload.code : 'SERVER_ERROR') as WorkerErrorCode,
+    retryAfterSecondsOf(payload, res),
+    payload,
+  );
 }
 
 async function authedWorkerPost<T>(path: string, body: unknown): Promise<T> {
@@ -43,14 +66,7 @@ async function authedWorkerPost<T>(path: string, body: unknown): Promise<T> {
     body: JSON.stringify(body),
   });
   const payload = await res.json().catch(() => ({}) as Record<string, unknown>);
-  if (!res.ok) {
-    throw new WorkerApiError(
-      typeof payload.error === 'string' ? payload.error : 'Request failed.',
-      res.status,
-      (typeof payload.code === 'string' ? payload.code : 'SERVER_ERROR') as WorkerErrorCode,
-      typeof payload.retryAfterSeconds === 'number' ? payload.retryAfterSeconds : undefined,
-    );
-  }
+  if (!res.ok) throw workerApiError(payload, res);
   return payload as T;
 }
 
@@ -61,14 +77,7 @@ async function authedWorkerGet<T>(path: string, headers: Record<string, string> 
 
   const res = await fetch(path, { headers: { Authorization: `Bearer ${token}`, ...headers } });
   const payload = await res.json().catch(() => ({}) as Record<string, unknown>);
-  if (!res.ok) {
-    throw new WorkerApiError(
-      typeof payload.error === 'string' ? payload.error : 'Request failed.',
-      res.status,
-      (typeof payload.code === 'string' ? payload.code : 'SERVER_ERROR') as WorkerErrorCode,
-      typeof payload.retryAfterSeconds === 'number' ? payload.retryAfterSeconds : undefined,
-    );
-  }
+  if (!res.ok) throw workerApiError(payload, res);
   return payload as T;
 }
 
@@ -193,6 +202,143 @@ export interface GroupMessageSendIntent {
 /** Worker-mediated community/group chat send — see worker/index.ts handleGroupMessageCreate. */
 export const groupMessageApi = {
   send: (intent: GroupMessageSendIntent) => authedWorkerPost<MessageSendResult>('/api/social/group-message', intent),
+};
+
+export type MentoringRole = 'mentor' | 'client';
+
+/** What POST /api/mentoring/join answers with 200 (worker/mentoring/api.ts tokenResponse). */
+export interface MentoringJoinReady {
+  kind: 'ready';
+  /** The caller's own RealtimeKit participant token. Memory only — never a query, never storage. */
+  authToken: string;
+  role: MentoringRole;
+  startsAt: string;
+  endsAt: string;
+  /** endsAt + 15 min: when the player sends the person out by itself. */
+  leaveAt: string;
+  meetingId: string | null;
+}
+
+export type MentoringJoinFailureReason = 'unauthorized' | 'locked' | 'rateLimited' | 'invalid' | 'server' | 'network';
+
+/**
+ * The join route's answers as one typed result, so the call page branches on `kind` instead of
+ * on status codes: 425 tooEarly (with joinOpensAt), 410 ended, 409 notApproved, 404 unavailable
+ * (one shape for every reason) or off (MENTORING_OFF), 503 PREPARING with its Retry-After, and
+ * the rest — 401, 423 (compliance lock), 429, 400/413, other 5xx, no network — as `error`.
+ */
+export type MentoringJoinOutcome =
+  | MentoringJoinReady
+  | { kind: 'tooEarly'; joinOpensAt: string | null }
+  | { kind: 'ended' }
+  | { kind: 'notApproved' }
+  | { kind: 'unavailable' }
+  | { kind: 'off' }
+  | { kind: 'preparing'; retryAfterSeconds: number }
+  | { kind: 'error'; reason: MentoringJoinFailureReason; status: number | null; retryAfterSeconds?: number };
+
+/**
+ * Every JSON answer of the join route — 200 and refusals alike — carries `now`, the Worker's
+ * clock when it answered. lib/mentoring.ts turns it into the offset every timer on the call page
+ * reads with, so a device clock minutes off never asks early or leaves a call the server just
+ * opened. Absent when the answer had no body (no network).
+ */
+export type MentoringJoinResult = MentoringJoinOutcome & { serverNow?: string };
+
+/** One row of GET /api/mentoring/upcoming — times only, never a token or a participant id. */
+export interface MentoringUpcomingSession {
+  bookingId: string;
+  role: MentoringRole;
+  startsAt: string;
+  endsAt: string;
+  joinOpensAt: string;
+  /**
+   * 'scheduled' once the cron has created the row, null until then. A closed row is never listed
+   * (the database only joins the scheduled one), so the client's 'closed' branch is defensive.
+   */
+  status: string | null;
+  counterpartName: string;
+}
+
+export interface MentoringUpcomingResponse {
+  /** False while the feature flag is off: the list is empty and the UI shows nothing. */
+  enabled: boolean;
+  sessions: MentoringUpcomingSession[];
+  /** The Worker's clock at response time (ISO 8601) — see MentoringJoinResult. */
+  now?: string;
+}
+
+const PREPARING_RETRY_AFTER_DEFAULT = 3;
+const isMentoringRole = (value: unknown): value is MentoringRole => value === 'mentor' || value === 'client';
+/** A body's `now` stamp, read as data: the string it is, or nothing. */
+const serverNowOf = (body: Record<string, unknown>): string | undefined => (typeof body.now === 'string' ? body.now : undefined);
+
+/** The join route's refusal, read by status first (the contract) and by the body's code where a status is shared. */
+export function mentoringJoinFailure(err: unknown): MentoringJoinResult {
+  if (!(err instanceof WorkerApiError)) return { kind: 'error', reason: 'network', status: null };
+  const outcome = readJoinRefusal(err);
+  const serverNow = serverNowOf(err.details);
+  return serverNow ? { ...outcome, serverNow } : outcome;
+}
+
+function readJoinRefusal(err: WorkerApiError): MentoringJoinOutcome {
+  const code = typeof err.details.code === 'string' ? err.details.code : '';
+  switch (err.status) {
+    case 425:
+      return { kind: 'tooEarly', joinOpensAt: typeof err.details.joinOpensAt === 'string' ? err.details.joinOpensAt : null };
+    case 410: return { kind: 'ended' };
+    case 409: return { kind: 'notApproved' };
+    case 404: return code === 'MENTORING_OFF' || err.message === 'MENTORING_OFF' ? { kind: 'off' } : { kind: 'unavailable' };
+    case 503:
+      // The contract's body is {error: 'PREPARING'} with the Retry-After header; the Worker also
+      // sets `code`, and the message (the body's `error`) is enough when it does not.
+      if (code === 'PREPARING' || err.message === 'PREPARING') return { kind: 'preparing', retryAfterSeconds: err.retryAfterSeconds ?? PREPARING_RETRY_AFTER_DEFAULT };
+      return { kind: 'error', reason: 'server', status: 503, retryAfterSeconds: err.retryAfterSeconds };
+    case 401: return { kind: 'error', reason: 'unauthorized', status: 401 };
+    case 423: return { kind: 'error', reason: 'locked', status: 423 };
+    case 429: return { kind: 'error', reason: 'rateLimited', status: 429, retryAfterSeconds: err.retryAfterSeconds };
+    case 400:
+    case 413: return { kind: 'error', reason: 'invalid', status: err.status };
+    default: return { kind: 'error', reason: 'server', status: err.status, retryAfterSeconds: err.retryAfterSeconds };
+  }
+}
+
+/**
+ * Video mentoring — see worker/mentoring/api.ts. `join` hands back the caller's participant token
+ * for an approved booking inside its window; the token lives in memory (lib/mentoring.ts) and is
+ * never written to React Query, which persists to IndexedDB. `upcoming` is what the Join buttons
+ * draw from; `setTimezone` is the business owner's IANA zone (bookings are stored as local time).
+ */
+export const mentoringApi = {
+  join: async (bookingId: string): Promise<MentoringJoinResult> => {
+    let data: Record<string, unknown>;
+    try {
+      data = await authedWorkerPost<Record<string, unknown>>('/api/mentoring/join', { bookingId });
+    } catch (err) {
+      return mentoringJoinFailure(err);
+    }
+    // A 200 that does not hold together is treated as a server fault, never joined with half a shape.
+    if (
+      typeof data.authToken !== 'string' || !data.authToken || !isMentoringRole(data.role)
+      || typeof data.startsAt !== 'string' || typeof data.endsAt !== 'string' || typeof data.leaveAt !== 'string'
+    ) {
+      return { kind: 'error', reason: 'server', status: 200 };
+    }
+    const serverNow = serverNowOf(data);
+    return {
+      kind: 'ready',
+      authToken: data.authToken,
+      role: data.role,
+      startsAt: data.startsAt,
+      endsAt: data.endsAt,
+      leaveAt: data.leaveAt,
+      meetingId: typeof data.meetingId === 'string' ? data.meetingId : null,
+      ...(serverNow ? { serverNow } : {}),
+    };
+  },
+  upcoming: () => authedWorkerGet<MentoringUpcomingResponse>('/api/mentoring/upcoming'),
+  // 204 on success: the helper's empty-body fallback resolves to {} — nothing to read.
+  setTimezone: (timeZone: string) => authedWorkerPost<unknown>('/api/mentoring/timezone', { timeZone }).then(() => undefined),
 };
 
 /** A short, user-facing message for a failed toggle — rate-limit-aware, falls back otherwise. */

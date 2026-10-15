@@ -35,6 +35,7 @@ MIGRATIONS=(
   20261009240000_profile_destination_interests.sql
   20261009245000_community_groups_iso_links.sql
   20261009260000_group_moderation_deletes.sql
+  20261015120000_mentoring_video_sessions.sql
 )
 
 "${PSQL[@]}" "$ADMIN_URL" -c "drop database if exists ${DB_NAME}" -c "create database ${DB_NAME}"
@@ -62,6 +63,11 @@ extract 20260813140000_workers_rbac.sql '^create or replace function public.work
 # The moderation guard and its trigger, as production runs them next to the new one.
 extract 20260724000003_security_hardening.sql '^CREATE OR REPLACE FUNCTION public.enforce_business_moderation' \
   '^  FOR EACH ROW EXECUTE FUNCTION public.enforce_business_moderation();'
+# The Professional Hub's ownership helpers, which hub_set_timezone (mentoring) starts from, and
+# the community RPCs' per-user throttle it applies (its audit hook is stubbed in the shim).
+extract 20260911120000_professional_hub_crm.sql '^create or replace function public.hub_owned_business_id(' '^\$\$;'
+extract 20260911120000_professional_hub_crm.sql '^create or replace function public.hub_require_business(' '^\$\$;'
+extract 20260821130000_community_management_rpcs.sql '^create or replace function public.community_rate_limit(' '^\$\$;'
 
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/ads_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/platform_local_shim.sql" >/dev/null
@@ -95,3 +101,4 @@ run_suite community_groups_links.sql "ALL COMMUNITY GROUP LINK TESTS PASSED"
 # The group moderation policies must be safe to apply twice.
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261009260000_group_moderation_deletes.sql" >/dev/null
 run_suite group_moderation.sql "ALL GROUP MODERATION TESTS PASSED"
+run_suite mentoring_sessions.sql "ALL MENTORING SESSIONS TESTS PASSED"

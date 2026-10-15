@@ -403,7 +403,39 @@
     // guessing whenever a leaf or the block check is unreadable. 15 tests pin exactly those paths.
     // Rollback is this value back to "off" and one Worker deploy; nothing else has to move.
     "SHORTS_EDGE": "on",
-    "SHORTS_EDGE_PERCENT": "100"
+    "SHORTS_EDGE_PERCENT": "100",
+
+    // Video mentoring (worker/mentoring/, docs/runbooks/mentoring-video.md): one-to-one video between
+    // a business's owner and the customer of an APPROVED booking, through Cloudflare RealtimeKit.
+    // "off" (default: the routes answer 404 MENTORING_OFF, the cron does nothing) | "pilot" (only the
+    // businesses in MENTORING_VIDEO_PILOT_BUSINESSES, comma-separated ids) | "on". Anything else reads
+    // as "off". Even "on" is off until the secrets exist — REALTIMEKIT_API_TOKEN (an account-owned
+    // Cloudflare API token with ONLY the Realtime Admin permission), MENTORING_TOKEN_KEY and
+    // MENTORING_TOKEN_KEY_PREVIOUS (base64 of 32 random bytes each) go in with `wrangler secret put`,
+    // never here — and until the migration 20261015120000 is applied (the join route answers 503 until
+    // then). Rollback: "off" and a vars deploy; every row and every meeting stays harmless.
+    //
+    // REALTIMEKIT_APP_ID is the app created in the dashboard (Realtime > RealtimeKit); blank = not
+    // configured, which is the fail-closed state above. The two presets are created there as well,
+    // with recording, livestream, transcription, polls, plugins and chat OFF and screen share ON.
+    "MENTORING_VIDEO": "off",
+    "MENTORING_VIDEO_PILOT_BUSINESSES": "",
+    "REALTIMEKIT_APP_ID": "",
+    "REALTIMEKIT_PRESET_MENTOR": "mentor",
+    "REALTIMEKIT_PRESET_CLIENT": "client",
+    // The cron's pace and the provider budget, sized against the Cloudflare API's 1 200 requests
+    // per five minutes per token (the lower of the provider's two limits; the Worker refuses a
+    // budget above it): 900 in total, two thirds (600) for the cron and the rest kept for people
+    // who press "join" before the cron reached their session. A session costs five provider calls
+    // over its life — three to prepare, two to end — and two fifths of each chunk the cron takes
+    // are closing's first, so a tick ends as many rooms as it opens. 200 sessions per tick asks
+    // for the cron's whole share: up to 200 prepared when nothing is due to close, 120 prepared
+    // and 120 ended at saturation. The daily cap bounds what the CRON materializes per UTC day
+    // (the pilot's ceiling); a join inside its window still prepares its own session on demand,
+    // within the budget above and the per-person mint limit.
+    "MENTORING_PROVISION_BATCH": "200",
+    "MENTORING_API_BUDGET_PER_5MIN": "900",
+    "MENTORING_DAILY_CAP": "200"
   },
 
   "observability": {

@@ -12,6 +12,14 @@ export type Language = 'en' | 'pt' | 'fr' | 'es';
 
 export const SUPPORTED_LANGUAGES: Language[] = ['en', 'pt', 'fr', 'es'];
 
+/** The BCP-47 tag Intl needs for each interface language — European Portuguese, not Brazilian. */
+const LOCALE_TAGS: Record<Language, string> = { en: 'en-GB', pt: 'pt-PT', fr: 'fr-FR', es: 'es-ES' };
+
+/** The Intl locale for an interface language; anything unknown formats as British English. */
+export function localeTag(language: string): string {
+  return LOCALE_TAGS[language as Language] ?? 'en-GB';
+}
+
 /**
  * Picks a default language for a visitor who hasn't chosen one yet, from the
  * browser/device locale (navigator.language, e.g. "pt-BR" -> "pt"). Falls back

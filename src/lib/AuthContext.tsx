@@ -8,6 +8,7 @@ import { claimPendingAvatar } from './pendingAvatar';
 import { uploadToR2 } from './storage';
 import { logWorkerSession, type WorkerPermission } from './financeClient';
 import { clearPlaybackTokenCache } from './shortsClient';
+import { clearMentoringJoins } from './mentoring';
 import { clearRouteState } from './routeState';
 import { loadSessionAccount } from './sessionBootstrap';
 import { refreshSessionPulse, resetSessionPulse, seedSessionPulse, startSessionPulse } from './sessionPulse';
@@ -261,6 +262,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // so clearing the query cache alone would leave the previous account's still-valid
           // media authorization usable by whoever signs in next.
           clearPlaybackTokenCache();
+          // The same for video-session participant tokens (lib/mentoring.ts): one would let the
+          // next account on this device walk into the previous one's call.
+          clearMentoringJoins();
           clearRouteState();
         }
         lastUserIdRef.current = nextUserId ?? lastUserIdRef.current;
@@ -297,6 +301,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await purgeAllUserData();
     queryClient.clear();
     clearPlaybackTokenCache();
+    clearMentoringJoins();
     clearRouteState();
     resetSessionPulse();
     await supabase.auth.signOut();

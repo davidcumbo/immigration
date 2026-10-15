@@ -23,6 +23,13 @@
  *   - POST /api/delete    → authenticated delete of an own R2 object
  *   - GET  /media/<key>   → serve a PUBLIC R2 object (long-cache); refuses private/ keys
  *   - GET  /private/<key> → serve a PRIVATE R2 object, only with a valid ?exp&sig signature
+ *   - POST /api/mentoring/join, GET /api/mentoring/upcoming, POST /api/mentoring/timezone
+ *                         → video mentoring (worker/mentoring/api.ts): the caller's OWN RealtimeKit
+ *                           participant token for an approved booking's session, the sessions
+ *                           ahead, the business's time zone. Who may join is the database's answer
+ *                           on every request; the token is sealed in the row and opened here. Every
+ *                           answer carries `now`, this Worker's clock, which the browser's timers
+ *                           follow instead of the device's.
  *   - everything else     → static SPA assets (env.ASSETS, SPA fallback)
  *
  * AI credits: both AI routes above debit a per-user Postgres wallet (ai_credit_wallets, see
@@ -44,10 +51,14 @@
  *   SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET are for the credits
  *   system. In this file's own code SUPABASE_SERVICE_ROLE_KEY is used in exactly ONE code path —
  *   the webhook handler's calls to complete_credit_purchase()/expire_credit_purchase(); every
- *   other use goes through HIMMIH Ads' allowlisted `adsServiceRpc` (see callServiceRoleRpc
- *   below for that list). Use `.dev.vars` (gitignored) with Stripe TEST keys for local `wrangler dev`
- *   (verify with `stripe listen --forward-to .../api/credits/webhook`); only `wrangler secret
- *   put` the live keys once ready to ship.
+ *   other use goes through an allowlist of named functions: HIMMIH Ads' `adsServiceRpc` (see
+ *   callServiceRoleRpc below for that list) and video mentoring's `mentoringServiceRpc`
+ *   (worker/mentoring/api.ts, the lease functions only). Use `.dev.vars` (gitignored) with Stripe
+ *   TEST keys for local `wrangler dev` (verify with `stripe listen --forward-to
+ *   .../api/credits/webhook`); only `wrangler secret put` the live keys once ready to ship.
+ *   REALTIMEKIT_API_TOKEN (an account-owned Cloudflare API token with ONLY the Realtime Admin
+ *   permission), MENTORING_TOKEN_KEY and MENTORING_TOKEN_KEY_PREVIOUS (base64 of 32 bytes each)
+ *   are video mentoring's — docs/runbooks/mentoring-video.md has the `wrangler secret put` list.
  * Vars: SUPABASE_URL, CLOUDFLARE_ACCOUNT_ID, AI_GATEWAY_ID (optional — enables caching/spend
  *   limits/rate limiting configured on the AI Gateway dashboard; falls back to calling
  *   Workers AI / Google directly when unset).
@@ -178,8 +189,19 @@ import {
 } from './realtime/api';
 import { chatEventFromRow, chatHubMode, publishChatEvent, senderDisplayName } from './realtime/publish';
 import type { ChatTable } from '../src/lib/chatHub/protocol';
+import {
+  MENTORING_JOIN_ROUTE, MENTORING_TIMEZONE_ROUTE, MENTORING_UPCOMING_ROUTE,
+  handleMentoringJoin, handleMentoringTimezone, handleMentoringUpcoming, type MentoringDeps,
+} from './mentoring/api';
+import type { MentoringEnv } from './mentoring/config';
+import { runMentoringProvisioning } from './mentoring/provision';
 
-export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsEnv, ChatHubEnv {
+/**
+ * Video mentoring's own vars and secrets (MENTORING_VIDEO, REALTIMEKIT_*, MENTORING_TOKEN_KEY…)
+ * are declared, with their doc comments, in MentoringEnv (worker/mentoring/config.ts), the one
+ * module that reads them — the same arrangement as the chat hub's ChatHubEnv.
+ */
+export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsEnv, ChatHubEnv, MentoringEnv {
   ASSETS: Fetcher;
   MEDIA: R2Bucket;
   /**
@@ -398,6 +420,8 @@ const POST_API_PATHS = new Set([
   DB_EVENT_ROUTE,
   CHAT_TICKET_ROUTE,
   CHAT_REVOKE_ROUTE,
+  MENTORING_JOIN_ROUTE,
+  MENTORING_TIMEZONE_ROUTE,
 ]);
 
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
@@ -431,6 +455,7 @@ const GET_API_PATHS = new Set([
   "/api/public/ad-inventory",
   "/api/social/ad-context",
   "/api/social/ad-inventory-preview",
+  MENTORING_UPCOMING_ROUTE,
 ]);
 
 /**
@@ -607,17 +632,27 @@ async function hasExpectedFileSignature(file: File, contentType: string): Promis
 // basemap: connect-src covers the style JSON, the .pbf tiles and the glyph
 // ranges, img-src covers the sprite sheet. The OSM raster host stays allowed
 // only as the no-key development fallback (see PinMapView.tsx).
+//
+// The *.realtime.cloudflare.com hosts are video mentoring's RealtimeKit SDK
+// (worker/mentoring/): the browser joins the call with the participant token
+// this Worker hands it, and from there talks to the provider directly —
+// api/api-silos (the meeting's state), location (the nearest media edge),
+// da-collector (the SDK's own call-quality telemetry), socket-edge over wss
+// (the signalling socket), rtk-assets (the UI kit's icons and sounds, hence
+// img-src and media-src too). The media itself is WebRTC, which CSP does not
+// govern. script-src is unchanged: the SDK ships inside our own bundle.
+// Permissions-Policy gains display-capture=(self) for the screen-share button.
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "script-src 'self' https://challenges.cloudflare.com",
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://picsum.photos https://img.youtube.com https://i.ytimg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://flagcdn.com",
+  "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://picsum.photos https://img.youtube.com https://i.ytimg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://flagcdn.com https://rtk-assets.realtime.cloudflare.com",
   "font-src 'self' data: https://fonts.gstatic.com",
-  "media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com",
+  "media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://rtk-assets.realtime.cloudflare.com",
   // The chat hub's WebSocket is same-site, but not every browser extends 'self' to wss:, so the
   // three hosts the app is served from are named. Additive — nothing else in the policy moves.
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://immitrip.com wss://www.immitrip.com wss://immi7.pages.dev https://challenges.cloudflare.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://immitrip.com wss://www.immitrip.com wss://immi7.pages.dev https://challenges.cloudflare.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://api.realtime.cloudflare.com https://api-silos.realtime.cloudflare.com https://da-collector.realtime.cloudflare.com https://location.realtime.cloudflare.com wss://socket-edge.realtime.cloudflare.com https://rtk-assets.realtime.cloudflare.com",
   "frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com",
   "object-src 'none'",
   "base-uri 'self'",
@@ -632,7 +667,7 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
   "Content-Security-Policy": CONTENT_SECURITY_POLICY,
-  "Permissions-Policy": "geolocation=(self), camera=(self), microphone=(self), payment=(self)",
+  "Permissions-Policy": "geolocation=(self), camera=(self), microphone=(self), payment=(self), display-capture=(self)",
   "Cross-Origin-Opener-Policy": "same-origin",
   // Default: only same-site requests may read these responses (blocks cross-origin
   // Spectre-style reads of API JSON/private objects). serveMedia() below overrides
@@ -1821,6 +1856,30 @@ function chatHubDeps(env: Env): ChatHubDeps {
     json,
     allowRateLimit: (userId, bucket, windowSeconds, max) => allowRateLimit(userId, bucket, windowSeconds, max, env),
     isStaff: (token) => isChatStaff(token, env),
+  };
+}
+
+/**
+ * The existing, reviewed helpers handed to video mentoring (worker/mentoring/api.ts). The routes
+ * decide nothing about authorization themselves — that is the database's answer, as the caller —
+ * and spend nothing before the same compliance veto and Durable Object limiter every other
+ * spending route goes through; the on-demand mint, which costs provider calls and a seat that is
+ * billed by the minute, also confirms the account with Auth first (getUserIdFresh), like every
+ * other route that spends. Recording a join happens after the response (ctx.waitUntil).
+ */
+function mentoringDeps(env: Env, ctx: ExecutionContext): MentoringDeps {
+  return {
+    securityHeaders: SECURITY_HEADERS,
+    getBearerToken,
+    getUserId: (token) => getUserId(token, env),
+    getUserIdFresh: (token) => getUserIdFresh(token, env),
+    readBoundedJson: (req, maxBytes) => readBoundedJson(req, maxBytes),
+    json,
+    allowRateLimit: (subject, bucket, windowSeconds, max, cost) => allowRateLimit(subject, bucket, windowSeconds, max, env, cost),
+    callUserRpc: (fn, args, token) => callUserRpc(fn, args, token, env),
+    hasPendingCompliance: (token) => hasPendingCompliance(token, env),
+    complianceMessage: COMPLIANCE_LOCK_MESSAGE,
+    waitUntil: (promise) => ctx.waitUntil(promise),
   };
 }
 
@@ -6389,6 +6448,17 @@ const handlers = {
       if (pathname === CHAT_REVOKE_ROUTE && request.method === "POST") {
         return await handleChatRevoke(request, env, chatHubDeps(env));
       }
+      // Video mentoring (worker/mentoring/): the database decides who may join, on every request;
+      // a ready session costs no provider call. 404 MENTORING_OFF while the flag excludes the caller.
+      if (pathname === MENTORING_JOIN_ROUTE && request.method === "POST") {
+        return await handleMentoringJoin(request, env, mentoringDeps(env, ctx));
+      }
+      if (pathname === MENTORING_UPCOMING_ROUTE && request.method === "GET") {
+        return await handleMentoringUpcoming(request, env, mentoringDeps(env, ctx));
+      }
+      if (pathname === MENTORING_TIMEZONE_ROUTE && request.method === "POST") {
+        return await handleMentoringTimezone(request, env, mentoringDeps(env, ctx));
+      }
       if (pathname === "/api/feed/page" && request.method === "GET") {
         return await handleFeedPage(request, url, env);
       }
@@ -6525,6 +6595,19 @@ const handlers = {
           if (outcome.enabled) console.log(JSON.stringify({ msg: "db_jobs", ran: outcome.ran.length, failed: outcome.failed.length }));
         },
         (error) => console.error("Database jobs failed:", (error as Error)?.message),
+      ),
+    );
+    // Video mentoring's sessions (worker/mentoring/provision.ts): materialized, given their meeting
+    // and two sealed tokens ahead of time within the provider budget, and closed when over. A no-op
+    // while MENTORING_VIDEO is "off" or the RealtimeKit secrets are absent. One line of counts.
+    ctx.waitUntil(
+      runMentoringProvisioning(env, {
+        allowRateLimit: (subject, bucket, windowSeconds, max, cost) => allowRateLimit(subject, bucket, windowSeconds, max, env, cost),
+      }).then(
+        (outcome) => {
+          if (outcome.enabled) console.log(JSON.stringify({ msg: "mentoring_provision", ...outcome }));
+        },
+        (error) => console.error("Mentoring provisioning failed:", (error as Error)?.name),
       ),
     );
     ctx.waitUntil(

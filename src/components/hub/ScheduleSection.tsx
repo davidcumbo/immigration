@@ -13,6 +13,8 @@ import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
 import { cn } from '../../lib/utils';
 import { openMessages } from '../../lib/desktopMessages';
 import { Avatar } from '../Avatar';
+import { JoinSessionButton } from '../mentoring/JoinSessionButton';
+import { TimezoneCard } from '../mentoring/TimezoneCard';
 import {
   SectionHeading, HubCard, EmptyState, RowSkeletons, StatusBadge, HubButton,
 } from './HubPrimitives';
@@ -118,6 +120,9 @@ export function ScheduleSection({ business }: { business: HubBusinessProfile }) 
         description={t('hubScheduleDesc') || 'As suas marcações, no sistema de reservas existente.'}
       />
 
+      {/* Video sessions need the business's time zone; the card draws nothing while the feature is off. */}
+      <TimezoneCard timeZone={business.timezone} />
+
       <div
         role="tablist"
         aria-label={t('hubScheduleRange') || 'Intervalo'}
@@ -219,6 +224,7 @@ export function ScheduleSection({ business }: { business: HubBusinessProfile }) 
                   )}
                   {b.status === 'approved' && (
                     <>
+                      <JoinSessionButton bookingId={b.id} />
                       <HubButton
                         disabled={updateStatus.isPending}
                         onClick={() => updateStatus.mutate({ id: b.id, status: 'completed' })}

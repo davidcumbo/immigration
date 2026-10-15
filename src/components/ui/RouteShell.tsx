@@ -8,7 +8,7 @@ import { HomeFeedShell } from '../HomeFeedShell';
 // of its own, fetched only on a profile route and shared with the two profile pages.
 const ProfilePageSkeleton = lazy(() => import('../ProfilePageSkeleton').then((m) => ({ default: m.ProfilePageSkeleton })));
 
-export type RouteShellKind = 'home' | 'blank' | 'journey' | 'member' | 'specialist' | 'page';
+export type RouteShellKind = 'home' | 'blank' | 'journey' | 'member' | 'specialist' | 'page' | 'call';
 
 /** Which shape a route draws before its code or its data is there. */
 export function routeShellKind(pathname: string, signedIn: boolean): RouteShellKind {
@@ -17,7 +17,23 @@ export function routeShellKind(pathname: string, signedIn: boolean): RouteShellK
   if (pathname === '/my-journey') return 'journey';
   if (pathname === '/profile' || (/^\/profile\/[^/]+$/.test(pathname) && pathname !== '/profile/edit' && pathname !== '/profile/community')) return 'member';
   if (/^\/specialists\/[^/]+$/.test(pathname)) return 'specialist';
+  // The video session is a full-screen black canvas with no bars; its wait is a spinner on black.
+  if (/^\/session\/[^/]+$/.test(pathname)) return 'call';
   return 'page';
+}
+
+/** The call page's wait: a muted ring on the black canvas, the same inside the page (its lobby) and before it. */
+export function CallShellSpinner() {
+  return <div aria-hidden="true" className="h-8 w-8 animate-spin rounded-full border-2 border-[#34353A] border-t-[#818384]" />;
+}
+
+/** A video session while its code or its ticket loads: the whole screen black, nothing but the ring. */
+export function CallRouteShell() {
+  return (
+    <div data-static-shell="call" aria-busy="true" className="fixed inset-0 z-[60] grid place-items-center bg-black">
+      <CallShellSpinner />
+    </div>
+  );
 }
 
 /** Whether this browser holds a session — readable before the auth client has answered. */
@@ -55,6 +71,7 @@ export function RouteShell({ signedIn }: { signedIn: boolean }) {
     case 'journey': return <JourneySkeleton />;
     case 'member': return <ProfileRouteSkeleton variant="member" />;
     case 'specialist': return <ProfileRouteSkeleton variant="specialist" />;
+    case 'call': return <CallRouteShell />;
     default: return <StaticRouteShell />;
   }
 }

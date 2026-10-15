@@ -2848,6 +2848,7 @@ export type Database = {
           public_id: string | null
           reviews_count: number | null
           status: string | null
+          timezone: string | null
           updated_at: string | null
         }
         Insert: {
@@ -2877,6 +2878,7 @@ export type Database = {
           public_id?: string | null
           reviews_count?: number | null
           status?: string | null
+          timezone?: string | null
           updated_at?: string | null
         }
         Update: {
@@ -2906,6 +2908,7 @@ export type Database = {
           public_id?: string | null
           reviews_count?: number | null
           status?: string | null
+          timezone?: string | null
           updated_at?: string | null
         }
         Relationships: [

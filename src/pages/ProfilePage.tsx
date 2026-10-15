@@ -3,6 +3,7 @@ import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, Shie
 import { UiSectionLabel, UiEmptyState } from '../components/ui/Surface';
 import { ContactProfileHeader, ContactProfileAction } from '../components/ContactProfileHeader';
 import { Avatar } from '../components/Avatar';
+import { JoinSessionButton } from '../components/mentoring/JoinSessionButton';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
@@ -1698,6 +1699,8 @@ export function ProfilePage() {
                               </p>
                             </div>
                             <div className="flex shrink-0 items-center gap-2">
+                              {/* The video session, as the row's own icon control: only while it is open. */}
+                              {booking.status === 'approved' && <JoinSessionButton bookingId={booking.id} compact />}
                               {booking.status === 'approved' && (
                                 <Link
                                   to={`/messages?type=user&id=${booking.business?.owner_id}`}

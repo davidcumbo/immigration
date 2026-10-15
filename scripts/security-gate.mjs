@@ -594,6 +594,65 @@ requireText('worker/botDefense.ts', ['if (pathname === "/api/internal/db-event")
 }
 
 // ---------------------------------------------------------------------------
+// Video mentoring (worker/mentoring/, docs/runbooks/mentoring-video.md).
+//
+// A RealtimeKit participant token is a seat in somebody's private call for about a hundred days.
+// It is minted by the Worker, sealed (AES-GCM) before it is stored, opened only on the request that
+// hands it to the party it was minted for, and never written to a log. The provider's admin token
+// and the seal key are Worker secrets that the browser bundle must not even name. The service-role
+// key reaches the database only through a short allowlist of lease functions, and the browser needs
+// the provider's hosts in BOTH copies of the policy — a silent fallback must not mask a miss.
+// ---------------------------------------------------------------------------
+{
+  for (const file of ['worker/index.ts', 'public/_headers']) {
+    const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    if (!text.includes('wss://socket-edge.realtime.cloudflare.com')) fail(`${file}: connect-src must name the RealtimeKit signalling socket (wss://socket-edge.realtime.cloudflare.com)`);
+  }
+  for (const relative of sourceFiles) {
+    if (relative.startsWith('src/') && /REALTIMEKIT_API_TOKEN|MENTORING_TOKEN_KEY/.test(fs.readFileSync(path.join(ROOT, relative), 'utf8'))) {
+      fail(`${relative}: the RealtimeKit admin token and the mentoring seal key are Worker secrets and must never be referenced in the browser bundle`);
+    }
+  }
+  // A console line that names a token variable is a token in the logs, whatever the message says.
+  for (const relative of sourceFiles) {
+    if (!relative.startsWith('worker/mentoring/')) continue;
+    const text = fs.readFileSync(path.join(ROOT, relative), 'utf8');
+    if (/console\.(?:log|error|warn|info|debug)\([^;]*\b(?:token|authToken|tokenSealed|token_sealed|sealed)\b/.test(text)) {
+      fail(`${relative}: a console call must never carry a token (participant tokens are logged by nobody)`);
+    }
+  }
+  requireText('worker/mentoring/api.ts', [
+    'export const MENTORING_SERVICE_RPCS = new Set([', 'export async function mentoringServiceRpc', 'if (!MENTORING_SERVICE_RPCS.has(fn)) throw',
+    "'Cache-Control': 'no-store'",
+    // The on-demand mint spends provider calls and a billed seat: the account is confirmed with
+    // Auth first, like every other spending route, and the lock's wording is the platform's one.
+    'await deps.getUserIdFresh(token)',
+    'deps.complianceMessage',
+  ]);
+  // A second copy of the compliance wording drifts; the message is injected from worker/index.ts.
+  if (fs.readFileSync(path.join(ROOT, 'worker/mentoring/api.ts'), 'utf8').includes('Conta bloqueada')) {
+    fail('worker/mentoring/api.ts: the compliance-lock message is COMPLIANCE_LOCK_MESSAGE in worker/index.ts, injected as deps.complianceMessage — never a second copy');
+  }
+  requireText('worker/mentoring/seal.ts', ["name: 'AES-GCM'", 'additionalData']);
+  // A seal key that is not 32 bytes of base64 keeps the feature off, rather than failing at the first seal.
+  requireText('worker/mentoring/config.ts', ['isSealKey(env.MENTORING_TOKEN_KEY)']);
+  requireText('worker/index.ts', [
+    'handleMentoringJoin(request, env, mentoringDeps(env, ctx))',
+    'hasPendingCompliance: (token) => hasPendingCompliance(token, env)',
+    'getUserIdFresh: (token) => getUserIdFresh(token, env)',
+    'complianceMessage: COMPLIANCE_LOCK_MESSAGE',
+  ]);
+  const mentoringWrangler = parseJsonc(fs.readFileSync(path.join(ROOT, 'wrangler.worker.jsonc'), 'utf8'));
+  const mentoringVars = mentoringWrangler.vars ?? {};
+  if (!['off', 'pilot', 'on'].includes(mentoringVars.MENTORING_VIDEO)) {
+    fail('wrangler.worker.jsonc: vars.MENTORING_VIDEO must be "off", "pilot" or "on" (it reads as off, but a typo in a switch is a mistake to fix)');
+  }
+  for (const secret of ['REALTIMEKIT_API_TOKEN', 'MENTORING_TOKEN_KEY', 'MENTORING_TOKEN_KEY_PREVIOUS']) {
+    if (secret in mentoringVars) fail(`wrangler.worker.jsonc: ${secret} is a secret (wrangler secret put), never a var`);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // The edge database transport (Cloudflare Hyperdrive, worker/db/).
 //
 // The service-role batch paths may reach Postgres over a pooled connection, as a role that can

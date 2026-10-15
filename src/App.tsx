@@ -90,6 +90,9 @@ const AdDetailPage = lazy(() => import('./pages/AdDetailPage').then(m => ({ defa
 const MarketPage = lazy(() => import('./pages/MarketPage').then(m => ({ default: m.MarketPage })));
 const OrganizationPage = lazy(() => import('./pages/OrganizationPage').then(m => ({ default: m.OrganizationPage })));
 const WalletPage = lazy(() => import('./pages/WalletPage').then(m => ({ default: m.WalletPage })));
+// The video mentoring call. Lazy on its own: it is the one importer of the RealtimeKit SDK, which
+// must stay out of every other visitor's download (vite.config.ts lists no manual chunk for it).
+const MentoringCallPage = lazy(() => import('./pages/MentoringCallPage').then(m => ({ default: m.MentoringCallPage })));
 // HIMMIH Ads sign-in handoff: the signed-in user confirms, then a one-time code (never the
 // HIMMIH session) is sent to ads.immitrip.com. Renders its own signed-out state.
 const AdsHandoffPage = lazy(() => import('./pages/AdsHandoffPage').then(m => ({ default: m.AdsHandoffPage })));
@@ -411,7 +414,10 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
   // (see Navigation.tsx's `isHome` branches) — Create Post/messages/notifications/
   // avatar stay out of it, since Feed's own mode bar (Feed.tsx) already carries
   // all of those.
-  const hideNavbar = isAuthPage || location.pathname === '/admin';
+  // A video session is a full-screen call: no bar, no rail, no dock — the same bare frame as
+  // Shorts' canvas, and like the auth screens nothing floats over it either.
+  const isCallRoute = /^\/session\/[^/]+$/.test(location.pathname);
+  const hideNavbar = isAuthPage || location.pathname === '/admin' || isCallRoute;
 
   const searchParams = new URLSearchParams(location.search);
   const isChatOpenOnMobile = (location.pathname === '/messages' && searchParams.has('id')) ||
@@ -445,21 +451,21 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
             <Navbar onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
           </div>
         )}
-        {chrome && !isAuthPage && location.pathname !== '/admin' && <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />}
+        {chrome && !isAuthPage && !isCallRoute && location.pathname !== '/admin' && <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />}
         <main className={cn(
           // Every route adopts the surface language here rather than page by page, so
           // none is left behind — /profile/edit is the screen it describes. Two draw
           // their own canvas instead: the Shorts player, and the profile pages
           // (contactProfile.css). Settings is in `isContactProfileRoute` only to hide
           // the mobile navbar, and brings the language itself via `<UiPage>`.
-          !isShortsRoute && !isProfileSurfaceRoute && "ui-page",
+          !isShortsRoute && !isProfileSurfaceRoute && !isCallRoute && "ui-page",
           // Clears the fixed Sidebar: its own left offset plus its width, so the
           // content starts flush against the rail instead of under it.
-          (!isAuthPage && location.pathname !== '/admin') && "md:pl-[296px] lg:pl-[392px]",
+          (!isAuthPage && !isCallRoute && location.pathname !== '/admin') && "md:pl-[296px] lg:pl-[392px]",
           // Matches BottomNav's own fixed offset (bottom-[1.25rem+inset] + its 34px)
           // — grows past the plain 3.625rem only when a real safe-area inset is present
           // (installed iOS standalone with a home indicator), a no-op everywhere else.
-          location.pathname !== '/admin' && !isShortsRoute && !isMessagesRoute && !isAuthPage && "pb-[calc(3.625rem+env(safe-area-inset-bottom))] md:pb-0",
+          location.pathname !== '/admin' && !isShortsRoute && !isMessagesRoute && !isAuthPage && !isCallRoute && "pb-[calc(3.625rem+env(safe-area-inset-bottom))] md:pb-0",
           "flex-grow relative transition-all duration-300",
           // Matches Navbar's own fixed height (h-[2rem+inset]) — same reasoning.
           !isChatOpenOnMobile && !hideNavbar && !isShortsRoute && !isContactProfileRoute && "pt-[calc(2rem+env(safe-area-inset-top))]",
@@ -467,17 +473,17 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
           (isChatOpenOnMobile || hideNavbar || isShortsRoute) && "pt-0"
         )}>
           <div className={cn(location.pathname !== '/admin' && "max-w-screen-2xl mx-auto w-full")}>
-            <div className={cn(!location.pathname.startsWith('/profile') && "platform-mobile-card-gutter")}>
+            <div className={cn(!location.pathname.startsWith('/profile') && !isCallRoute && "platform-mobile-card-gutter")}>
               {children}
             </div>
           </div>
         </main>
-        {chrome && !isAuthPage && location.pathname !== '/admin' && (
+        {chrome && !isAuthPage && !isCallRoute && location.pathname !== '/admin' && (
           <div className={cn((isChatOpenOnMobile || isContactProfileRoute || isMessagesRoute) ? "hidden md:block" : "block")}>
             <BottomNav onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
           </div>
         )}
-        {chrome && !isAuthPage && location.pathname !== '/admin' && <DesktopMessagesDock />}
+        {chrome && !isAuthPage && !isCallRoute && location.pathname !== '/admin' && <DesktopMessagesDock />}
       </div>
     </div>
   );
@@ -675,6 +681,9 @@ function AppContent() {
               <Route path="/organization/:id" element={<OrganizationPage />} />
               {/* A balance is never public: no session, no wallet. */}
               <Route path="/carteira" element={session ? <WalletPage /> : <Navigate to="/auth" replace />} />
+              {/* The video session of an approved booking. The Worker and the database decide who
+                  may join on every request; the session check here is only the usual front door. */}
+              <Route path="/session/:bookingId" element={session ? <MentoringCallPage /> : <Navigate to="/auth" replace />} />
               <Route path="/relationships" element={<RelationshipsPage />} />
               <Route path="/pins" element={session ? <PinsPage /> : <Navigate to="/auth" replace />} />
               <Route path="/pins/camera" element={session ? <PinCameraView /> : <Navigate to="/auth" replace />} />

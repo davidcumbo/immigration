@@ -221,6 +221,13 @@ export const cacheKeys = {
   edgeDbHealth: (): string => key('edge-db', 'health'),
   edgeDbKill: (): string => key('edge-db', 'kill'),
 
+  /**
+   * How many video-mentoring sessions the cron has materialized on one UTC day
+   * (worker/mentoring/provision.ts), the counter MENTORING_DAILY_CAP is checked against. Written
+   * only by the five-minute tick, read only by it. Global; holds a number and nothing else.
+   */
+  mentoringMaterializedDay: (day: string): string => key('mentoring', 'materialized', day),
+
   /** Anti-stampede lock companion for any key. Never holds a value, only presence. */
   lock: (forKey: string): string => `${forKey}:lock`,
 } as const;

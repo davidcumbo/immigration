@@ -65,15 +65,29 @@
 # since historical uploads are linked from the immi7.pages.dev domain). Everything
 # this file actually serves (SPA shell, hashed JS/CSS, /covers) has no cross-origin
 # embedding need.
+#
+# The *.realtime.cloudflare.com hosts are video mentoring's RealtimeKit SDK
+# (worker/mentoring/, docs/runbooks/mentoring-video.md). The browser joins the
+# call with the participant token the Worker hands it and from there talks to
+# the provider directly: api and api-silos carry the meeting's state, location
+# picks the nearest media edge, da-collector takes the SDK's own call-quality
+# telemetry, socket-edge over wss is the signalling socket, and rtk-assets
+# serves the UI kit's icons and sounds (which is why it is in img-src and
+# media-src as well). The audio and video themselves travel over WebRTC, which
+# CSP does not govern. script-src is unchanged on purpose: the SDK is bundled
+# with our own code, never loaded from the provider. Miss the wss host and the
+# call connects nowhere, silently. Permissions-Policy gains
+# display-capture=(self) for the screen-share button in the call; nothing else
+# on the platform captures a screen.
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
-  Permissions-Policy: geolocation=(self), camera=(self), microphone=(self), payment=(self)
+  Permissions-Policy: geolocation=(self), camera=(self), microphone=(self), payment=(self), display-capture=(self)
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-site
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://picsum.photos https://img.youtube.com https://i.ytimg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://flagcdn.com; font-src 'self' data: https://fonts.gstatic.com; media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://immitrip.com wss://www.immitrip.com wss://immi7.pages.dev https://challenges.cloudflare.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com; frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://picsum.photos https://img.youtube.com https://i.ytimg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://flagcdn.com https://rtk-assets.realtime.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com; media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://rtk-assets.realtime.cloudflare.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://immitrip.com wss://www.immitrip.com wss://immi7.pages.dev https://challenges.cloudflare.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://api.realtime.cloudflare.com https://api-silos.realtime.cloudflare.com https://da-collector.realtime.cloudflare.com https://location.realtime.cloudflare.com wss://socket-edge.realtime.cloudflare.com https://rtk-assets.realtime.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 
 # Cover templates are a fixed, shared library: a given filename always holds the
 # same artwork (changing a cover means adding a new id, not editing one in

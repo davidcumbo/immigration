@@ -78,6 +78,8 @@ export interface HubBusinessProfile {
   logo_url: string | null;
   address: string | null;
   status: string | null;
+  /** IANA zone the bookings' local date + time are read in (video mentoring); null = no sessions yet. */
+  timezone: string | null;
 }
 
 /**
@@ -97,7 +99,7 @@ export function useHubBusinessProfile() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('business_profiles')
-        .select('id, name, business_name, categories, is_verified, public_id, logo_url, address, status')
+        .select('id, name, business_name, categories, is_verified, public_id, logo_url, address, status, timezone')
         .eq('owner_id', user!.id)
         .maybeSingle();
       if (error) throw error;

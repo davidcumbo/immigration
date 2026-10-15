@@ -1802,6 +1802,41 @@ describe('Social toggle writes (production hardening)', () => {
     expect(response.headers.get('Allow')).toBe('POST');
   });
 
+  // --- Video mentoring (worker/mentoring/api.ts) -----------------------------------------
+  // The handlers have their own suite; here only the Worker's wiring: the three routes are
+  // registered in the method sets, so a wrong method is a 405 with the right Allow, not a 404.
+  describe('video mentoring routes', () => {
+    it('registers join and timezone as POST and upcoming as GET', async () => {
+      stubSocialFetch({ userId: 'user-1' });
+      for (const [path, method, allow] of [
+        ['/api/mentoring/join', 'GET', 'POST'],
+        ['/api/mentoring/timezone', 'GET', 'POST'],
+        ['/api/mentoring/upcoming', 'POST', 'GET'],
+      ] as const) {
+        const response = await worker.fetch(
+          new Request(`https://example.test${path}`, { method, ...(method === 'POST' ? { headers: { 'Content-Type': 'application/json' }, body: '{}' } : {}) }),
+          socialEnv,
+          { waitUntil: vi.fn() } as any,
+        );
+        expect(response.status).toBe(405);
+        expect(response.headers.get('Allow')).toBe(allow);
+      }
+    });
+
+    it('answers 404 MENTORING_OFF on the right method while the flag is absent, before any session check', async () => {
+      const fetchSpy = vi.fn();
+      vi.stubGlobal('fetch', fetchSpy);
+      const response = await worker.fetch(
+        new Request('https://example.test/api/mentoring/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bookingId: BUSINESS_ID }) }),
+        socialEnv,
+        { waitUntil: vi.fn() } as any,
+      );
+      expect(response.status).toBe(404);
+      await expect(response.json()).resolves.toMatchObject({ error: 'MENTORING_OFF' });
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+  });
+
   // --- HIMMIH Ads delivery (v2) ----------------------------------------------------------
   // The judgement (campaign running, placement switched on, targeting, caps, budget) lives in
   // `ads_ingest_events_v2`, which only the service role can execute. What the Worker must get
