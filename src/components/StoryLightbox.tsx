@@ -8,6 +8,7 @@ import { STORY_VIDEO_FORMAT } from '../lib/storyVideoUpload';
 import { supabase } from '../lib/supabase';
 import { messageApi, describeSocialError } from '../lib/socialApi';
 import { useStoryPlaybackTokens } from '../hooks/useStoryPlaybackTokens';
+import { storyPlaybackWindow } from '../lib/storyPlaybackWindow';
 import { StoryVideo } from './StoryVideo';
 import { StoryText } from './StoryText';
 import { StoryPoll } from './StoryPoll';
@@ -256,9 +257,9 @@ function useAutoAdvanceProgress({
  * where a measured layout animation has a rotated, perspective-projected ancestor to
  * reason about and does not reliably land where it should.
  *
- * Paging is the SAME vertical scroll-snap list /turismo's own viewer uses — every
- * story is mounted at once inside one `overflow-y-scroll snap-y snap-mandatory`
- * container, and scroll position is the single source of truth for which one is
+ * Paging uses the same vertical scroll-snap list as /turismo's viewer. Every story
+ * keeps its snap slot; only the active story and its neighbours mount content.
+ * Scroll position is the single source of truth for which one is
  * "active" (an `onScroll` handler reports it upward via `onActiveIdChange`, and a
  * ref-as-effect callback corrects the scroll position back to `activeId` whenever
  * they drift apart — e.g. right after opening, or after an arrow/keyboard turn).
@@ -488,18 +489,18 @@ export function StoryLightbox({
     refetchOnMount: 'always',
   });
 
-  const { tokens: playbackTokens, retryOnError } = useStoryPlaybackTokens(stories);
+  const { tokens: playbackTokens, retryOnError } = useStoryPlaybackTokens(stories, activeId);
   const isVideoStory = story?.media_type === 'video';
   const isTextStory = story?.media_type === 'text';
 
-  // Resolves story_id -> poll_id for whichever poll stories are currently loaded, once
-  // per page of stories rather than per slide. Deliberately NOT embedded into
+  // Resolves story_id -> poll_id in the same bounded window as playback tokens.
+  // Deliberately NOT embedded into
   // get_paginated_turismo_posts's cached output: vote counts are highly mutable and that
   // RPC sits behind the Worker cache, so StoryPoll fetches the live poll itself instead —
   // this query only needs the id mapping.
   const pollStoryIds = useMemo(
-    () => stories.filter((s) => s.media_type === 'poll').map((s) => s.id),
-    [stories],
+    () => storyPlaybackWindow(stories, activeId).filter((s) => s.media_type === 'poll').map((s) => s.id),
+    [stories, activeId],
   );
   const { data: pollIdByStoryId } = useQuery({
     queryKey: ['story-poll-ids', pollStoryIds.slice().sort().join(',')],
@@ -509,6 +510,9 @@ export function StoryLightbox({
       return new Map((data || []).map((row: any) => [row.story_id as string, row.id as string]));
     },
     enabled: pollStoryIds.length > 0,
+    placeholderData: (previous) => previous && new Map(
+      [...previous].filter(([storyId]) => pollStoryIds.includes(storyId)),
+    ),
     staleTime: 1000 * 60,
   });
 
@@ -1019,8 +1023,8 @@ export function StoryLightbox({
                 its content. The progress bar and the header ride ON this card, over the
                 photo — not on a strip above it. */}
             <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl border border-black/90">
-            {/* The paging surface: every story mounted at once inside one vertical
-                scroll-snap list, exactly the mechanism /turismo's own viewer uses — the
+            {/* The paging surface keeps a slot for every story and mounts content only
+                near the active slide, with the same scroll-snap mechanism as /turismo. The
                 browser does the actual scrolling/momentum/snapping, and onScroll below
                 only reports which slide it settled on. This replaced a drag-threshold +
                 wheel-lock scheme of its own, which is what let a paused video's
@@ -1069,6 +1073,11 @@ export function StoryLightbox({
               }
             >
               {slides.map((slide, slideIndex) => {
+                // Preserve snap geometry; only the current slide and neighbours mount media/UI.
+                // Ad slots retain their exposure lifecycle: revisiting must not count twice.
+                if (slide.kind !== 'ad' && Math.abs(slideIndex - (offSlide ?? storySlide)) > 1) return <div key={slide.key}
+                  style={slideHeight ? { height: slideHeight } : undefined}
+                  className="relative h-full w-full snap-start" aria-hidden="true" />;
                 if (slide.kind === 'ad') {
                   return (
                     <StoryAdSlide
@@ -1141,6 +1150,7 @@ export function StoryLightbox({
                     ) : (
                       <img
                         src={s.media_url}
+                        decoding="async"
                         alt={s.description || t('storyAlt')}
                         referrerPolicy="no-referrer"
                         className="absolute inset-0 w-full h-full object-cover"

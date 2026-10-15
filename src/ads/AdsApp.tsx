@@ -10,6 +10,7 @@ import { Callback } from './pages/Callback';
 import { GetStarted } from './pages/GetStarted';
 import { Overview } from './pages/Overview';
 import { Campaigns } from './pages/Campaigns';
+import { PlatformMotionProvider } from './motion';
 
 // The first screens a signed-in advertiser sees ship in the Ads chunk; everything heavier
 // (builder, admin, billing, reports) loads on first visit.
@@ -83,8 +84,10 @@ function AdsRoutes() {
 
 export function AdsApp() {
   return (
-    <AdsProvider>
-      <AdsRoutes />
-    </AdsProvider>
+    <PlatformMotionProvider>
+      <AdsProvider>
+        <AdsRoutes />
+      </AdsProvider>
+    </PlatformMotionProvider>
   );
 }

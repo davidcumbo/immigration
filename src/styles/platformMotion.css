@@ -1,0 +1,56 @@
+/* Motion only: no palette, sizing, positioning, security or interaction changes. */
+:root {
+  --motion-fast: 160ms;
+  --motion-normal: 240ms;
+  --motion-slow: 420ms;
+  --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-spring: cubic-bezier(0.22, 1.12, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body :is(.ui-control, .ui-btn, .ui-pill, .ui-chip,
+    .biz-btn, .biz-btn-primary, .biz-icon-btn, .biz-nav-link, .biz-tab, .biz-menu-item, .biz-switcher,
+    .ads-btn, .ads-btn-primary, .ads-icon-btn, .ads-nav-link, .ads-tab, .ads-menu-item,
+    .biz-form-pill, .biz-form-control) {
+    transition: transform var(--motion-fast) var(--motion-ease), scale var(--motion-fast) var(--motion-ease),
+      background-color var(--motion-fast) ease, border-color var(--motion-fast) ease,
+      color var(--motion-fast) ease, opacity var(--motion-fast) ease;
+  }
+  :where(.ui-btn, .ui-chip, .biz-btn, .biz-btn-primary, .biz-icon-btn,
+    .ads-btn, .ads-btn-primary, .ads-icon-btn):not(:disabled):active {
+    scale: 0.97;
+  }
+
+  .platform-skeleton.animate-pulse { animation: platform-breathe 2.4s ease-in-out infinite; }
+  .platform-spinner { animation-duration: 900ms; animation-timing-function: linear; }
+  .platform-progress { transition: width var(--motion-slow) var(--motion-ease); }
+  .platform-backdrop { animation: platform-fade var(--motion-fast) ease-out; }
+  .platform-panel { animation: platform-panel-enter var(--motion-slow) var(--motion-spring); }
+  .platform-drawer { animation: platform-drawer-enter var(--motion-slow) var(--motion-ease); }
+  .platform-opening { animation: platform-fade var(--motion-normal) var(--motion-ease); }
+}
+
+@keyframes platform-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.62; }
+}
+@keyframes platform-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes platform-panel-enter {
+  from { opacity: 0; translate: 0 18px; scale: 0.99; }
+  to { opacity: 1; translate: none; scale: 1; }
+}
+@keyframes platform-drawer-enter {
+  from { opacity: 0; translate: -18px 0; }
+  to { opacity: 1; translate: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

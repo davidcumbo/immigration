@@ -21,6 +21,7 @@ interface ViralShortsRowProps {
   /** Hands the tapped Short, and the poster token already minted for it, to the viewer. */
   onSelect: (short: ShortFeedItem, token: ShortPlaybackToken | undefined) => void;
   className?: string;
+  priority?: boolean;
 }
 
 /**
@@ -61,7 +62,7 @@ const TILE_CLASS = 'h-[166px] w-[108px] flex-shrink-0 sm:h-[236px] sm:w-[154px]'
  * quietly deflate the quality score of exactly the Shorts that earned a place here.
  * Impressions belong to surfaces that actually play something.
  */
-export function ViralShortsRow({ enabled, onSelect, className }: ViralShortsRowProps) {
+export function ViralShortsRow({ enabled, onSelect, className, priority = false }: ViralShortsRowProps) {
   const { t } = useLanguage();
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -185,7 +186,7 @@ export function ViralShortsRow({ enabled, onSelect, className }: ViralShortsRowP
                   className={cn('ui-card ui-card--flush animate-pulse bg-surface-2', TILE_CLASS)}
                 />
               ))
-            : shorts.map((short) => {
+            : shorts.map((short, index) => {
                 const posterUrl = shortMediaUrl(short.id, short.poster_path, tokens[short.id]);
                 return (
                   <Link
@@ -212,7 +213,8 @@ export function ViralShortsRow({ enabled, onSelect, className }: ViralShortsRowP
                       <img
                         src={posterUrl}
                         alt=""
-                        loading="lazy"
+                        loading={priority && index < 3 ? 'eager' : 'lazy'}
+                        fetchPriority={priority && index < 3 ? 'high' : 'auto'}
                         decoding="async"
                         referrerPolicy="no-referrer"
                         className="h-full w-full object-cover transition-transform duration-500 group-hover/item:scale-105"

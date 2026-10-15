@@ -7,7 +7,7 @@ interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {}
 export function Skeleton({ className, ...props }: SkeletonProps) {
   return (
     <div
-      className={cn("animate-pulse rounded-sm bg-surface-2", className)}
+      className={cn("animate-pulse platform-skeleton rounded-sm bg-surface-2", className)}
       {...props}
     />
   );
@@ -442,7 +442,7 @@ export function CommunityGroupSkeleton() {
 
 /** A skeleton shape that may sit inside text: a span, so it is valid in a `p` or a heading. */
 export function SkeletonBar({ className, style }: { className?: string; style?: CSSProperties }) {
-  return <span className={cn("block animate-pulse rounded-sm bg-surface-2", className)} style={style} />;
+  return <span className={cn("block animate-pulse platform-skeleton rounded-sm bg-surface-2", className)} style={style} />;
 }
 
 /** A bar standing in for one line of text, inside the element that would hold that text. */

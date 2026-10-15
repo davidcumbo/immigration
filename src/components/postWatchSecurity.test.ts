@@ -3,7 +3,8 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { PostCard } from './PostCard';
-vi.mock('react-dom', async (importOriginal) => ({ ...(await importOriginal<typeof import('react-dom')>()), createPortal: (children: React.ReactNode) => children }));
+const preload = vi.hoisted(() => vi.fn());
+vi.mock('react-dom', async (importOriginal) => ({ ...(await importOriginal<typeof import('react-dom')>()), createPortal: (children: React.ReactNode) => children, preload }));
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
 vi.mock('../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'en' }) }));
 vi.mock('../lib/ToastContext', () => ({ useToast: () => ({ addToast: vi.fn() }) }));
@@ -45,6 +46,22 @@ describe('a video page\'s description (PostCard variant="watch")', () => {
     const doc = new DOMParser().parseFromString(markup, 'text/html');
     expect(doc.querySelector('iframe')).toBeNull();
     expect(doc.querySelector(`img[src*="${VIDEO_ID}"]`)).toBeNull();
+  });
+
+  it('preloads the same safe YouTube still rendered by a priority feed card', () => {
+    preload.mockClear();
+    const markup = renderToStaticMarkup(React.createElement(PostCard, {
+      post: videoPost('<p>About</p>'), session: null, priority: true,
+    }));
+    const doc = new DOMParser().parseFromString(markup, 'text/html');
+    const cover = doc.querySelector<HTMLImageElement>('img[src="https://i.ytimg.com/vi/' + VIDEO_ID + '/hqdefault.jpg"]');
+    expect(cover).not.toBeNull();
+    expect(cover?.getAttribute('fetchpriority')).toBe('high');
+    expect(cover?.getAttribute('loading')).toBe('eager');
+    expect(preload).toHaveBeenCalledWith(cover?.src, {
+      as: 'image', fetchPriority: 'high', referrerPolicy: 'no-referrer',
+    });
+    expect(doc.querySelector('iframe')).toBeNull();
   });
 
   it('in the feed shows YouTube\'s still, never a live player', () => {

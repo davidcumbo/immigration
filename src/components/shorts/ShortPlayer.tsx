@@ -210,7 +210,7 @@ export function ShortPlayer({
   // Only the playing card and the one after it hold an element. The card behind keeps its
   // poster and nothing else: swiping back is rare, and an element there would be a third
   // decoder and a third download for it.
-  const wantsVideo = isNear && (isActive || Boolean(isNext)) && Boolean(videoUrl) && !failed;
+  const wantsVideo = isNear && (isActive || (Boolean(isNext) && nextPreload !== 'none')) && Boolean(videoUrl) && !failed;
 
   // The newest URL, for the element to pick up when it (re)loads. A renewed token changes
   // the URL every half hour; an element that is playing fine is deliberately NOT given the

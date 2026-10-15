@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { MessageCircle, Share2, Bookmark, CheckCircle2, Compass, ArrowRight, Repeat2 } from 'lucide-react';
 import { Session } from '@supabase/supabase-js';
 import { motion, AnimatePresence } from 'motion/react';
+import { motionSprings } from '../lib/motion';
+import { usePlatformReducedMotion } from './ui/PlatformMotion';
 import { Avatar } from './Avatar';
 import { CommentSection } from './CommentSection';
 import { ShareMenu } from './ShareMenu';
@@ -41,9 +43,11 @@ interface TurismoJourneyFeedCardProps {
   };
   session: Session | null;
   className?: string;
+  priority?: boolean;
 }
 
-export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJourneyFeedCardProps) {
+export function TurismoJourneyFeedCard({ journey, session, className, priority = false }: TurismoJourneyFeedCardProps) {
+  const reduceMotion = usePlatformReducedMotion();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { t, language } = useLanguage();
@@ -166,9 +170,13 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
   // of this fixed-height box, so it just shows less image, nothing clips.
   return (
     <motion.div
-      layout
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
+      data-motion-reveal="managed"
+      layout={reduceMotion ? false : 'position'}
+      initial={reduceMotion || priority ? false : { opacity: 0, y: 22, scale: 0.985 }}
+      animate={reduceMotion || priority ? { opacity: 1, y: 0, scale: 1 } : undefined}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.14 }}
+      transition={reduceMotion ? { duration: 0 } : motionSprings.card}
       onPointerEnter={prefetchJourney}
       onTouchStart={prefetchJourney}
       className={cn('h-[480px] md:h-[600px] bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors', className)}
@@ -234,6 +242,9 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
             <img
               src={journey.image}
               alt={journey.title}
+              loading={priority ? 'eager' : 'lazy'}
+              fetchPriority={priority ? 'high' : 'auto'}
+              decoding="async"
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.01]"
               referrerPolicy="no-referrer"
             />

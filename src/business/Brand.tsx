@@ -18,9 +18,9 @@ export function BusinessLogo({ collapsed = false }: { collapsed?: boolean }) {
 export function OpeningBusiness({ label }: { label?: string }) {
   const { t } = useBusinessT();
   return (
-    <div className="biz-root flex flex-col items-center justify-center gap-5 px-4" role="status" aria-live="polite">
+    <div className="platform-opening biz-root flex flex-col items-center justify-center gap-5 px-4" role="status" aria-live="polite">
       <BusinessLogo />
-      <div className="biz-progress biz-progress-indeterminate w-40" aria-hidden="true"><span /></div>
+      <div className="biz-progress biz-progress-indeterminate platform-progress w-40" aria-hidden="true"><span /></div>
       <p className="text-sm text-biz-muted">{label ?? t('shell.opening')}</p>
     </div>
   );

@@ -73,6 +73,15 @@ afterEach(() => {
 });
 
 describe('ShortPlayer', () => {
+  it('keeps the next video unmounted on a data-saving connection until it becomes active', async () => {
+    vi.stubGlobal('navigator', Object.create(navigator, { connection: { value: { saveData: true } } }));
+    try {
+      await render({ isActive: false, isNext: true });
+      expect(video()).toBeNull();
+      await render({ isActive: true, isNext: false });
+      expect(video()).not.toBeNull();
+    } finally { vi.unstubAllGlobals(); }
+  });
   it('paints the poster immediately, under the video, so a swipe never lands on black', async () => {
     await render();
     const poster = host.querySelector('img');

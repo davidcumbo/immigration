@@ -1,7 +1,9 @@
 import React, { useRef, useState, useEffect, useLayoutEffect } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import { cn } from '../lib/utils';
+import { motionSprings } from '../lib/motion';
+import { usePlatformReducedMotion } from './ui/PlatformMotion';
 
 interface PostCarouselProps {
   children: React.ReactNode;
@@ -45,6 +47,7 @@ export const PostCarousel: React.FC<PostCarouselProps> = ({
   staticHeight = false,
   ariaLabel,
 }) => {
+  const reduceMotion = usePlatformReducedMotion();
   const scrollRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(controlledIndex ?? 0);
@@ -58,14 +61,14 @@ export const PostCarousel: React.FC<PostCarouselProps> = ({
     const el = scrollRef.current;
     if (!el) return;
     const clamped = Math.max(0, Math.min(index, count - 1));
-    el.scrollTo({ left: clamped * el.clientWidth, behavior });
+    el.scrollTo({ left: clamped * el.clientWidth, behavior: reduceMotion ? 'auto' : behavior });
   };
 
   const scroll = (direction: 'left' | 'right') => {
     if (scrollRef.current) {
       const { scrollLeft, clientWidth } = scrollRef.current;
       const scrollTo = direction === 'left' ? scrollLeft - clientWidth : scrollLeft + clientWidth;
-      scrollRef.current.scrollTo({ left: scrollTo, behavior: 'smooth' });
+      scrollRef.current.scrollTo({ left: scrollTo, behavior: reduceMotion ? 'auto' : 'smooth' });
     }
   };
 
@@ -140,29 +143,40 @@ export const PostCarousel: React.FC<PostCarouselProps> = ({
     <motion.div
       ref={containerRef}
       animate={staticHeight ? undefined : { height: heights[activeIndex] || 'auto' }}
-      transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+      transition={reduceMotion ? { duration: 0 } : motionSprings.panel}
       className={cn("relative group/carousel w-full overflow-hidden", className)}
     >
       {/* Desktop Navigation Buttons */}
-      <button
+      <motion.button
+        type="button"
+        aria-label="Previous slide"
         onClick={() => scroll('left')}
-        className="absolute left-4 top-1/2 -translate-y-1/2 z-20 p-2.5 bg-border border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 transition-all hidden md:flex items-center justify-center hover:bg-surface-2"
+        whileHover={reduceMotion ? undefined : { scale: 1.04 }}
+        whileTap={reduceMotion ? undefined : { scale: 0.96 }}
+        transition={reduceMotion ? { duration: 0 } : motionSprings.control}
+        className="absolute left-4 top-1/2 -translate-y-1/2 z-20 p-2.5 bg-border border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 group-focus-within/carousel:opacity-100 transition-[opacity,background-color] duration-200 motion-reduce:transition-none hidden md:flex items-center justify-center hover:bg-surface-2"
       >
-        <ChevronLeft size={20} />
-      </button>
-      <button
+        <ChevronLeft size={20} aria-hidden="true" />
+      </motion.button>
+      <motion.button
+        type="button"
+        aria-label="Next slide"
         onClick={() => scroll('right')}
-        className="absolute right-4 top-1/2 -translate-y-1/2 z-20 p-2.5 bg-border border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 transition-all hidden md:flex items-center justify-center hover:bg-surface-2"
+        whileHover={reduceMotion ? undefined : { scale: 1.04 }}
+        whileTap={reduceMotion ? undefined : { scale: 0.96 }}
+        transition={reduceMotion ? { duration: 0 } : motionSprings.control}
+        className="absolute right-4 top-1/2 -translate-y-1/2 z-20 p-2.5 bg-border border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 group-focus-within/carousel:opacity-100 transition-[opacity,background-color] duration-200 motion-reduce:transition-none hidden md:flex items-center justify-center hover:bg-surface-2"
       >
-        <ChevronRight size={20} />
-      </button>
+        <ChevronRight size={20} aria-hidden="true" />
+      </motion.button>
 
       {showProgress && count > 1 && (
         <div className="absolute top-0 left-0 right-0 z-20 h-0.5 bg-border/60">
           <motion.div
-            className="h-full bg-accent"
-            animate={{ width: `${((activeIndex + 1) / count) * 100}%` }}
-            transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+            initial={false}
+            className="h-full w-full origin-left bg-accent"
+            animate={{ scaleX: (activeIndex + 1) / count }}
+            transition={reduceMotion ? { duration: 0 } : motionSprings.control}
           />
         </div>
       )}
@@ -212,13 +226,17 @@ export const PostCarousel: React.FC<PostCarouselProps> = ({
               label to read as bare text over the image, with the dots beside it. */}
           <div className="pointer-events-auto flex items-center gap-1.5">
             {items.map((_, index) => (
-              <button
+              <motion.button
                 key={index}
+                type="button"
                 onClick={() => goTo(index)}
                 aria-label={`${index + 1} / ${count}`}
                 aria-current={index === activeIndex}
+                initial={false}
+                animate={{ width: index === activeIndex ? 16 : 6 }}
+                transition={reduceMotion ? { duration: 0 } : motionSprings.control}
                 className={cn(
-                  "h-1.5 rounded-full transition-all",
+                  "h-1.5 rounded-full transition-colors duration-200 motion-reduce:transition-none",
                   index === activeIndex ? "w-4 bg-accent" : "w-1.5 bg-muted-foreground/50 hover:bg-muted-foreground"
                 )}
               />

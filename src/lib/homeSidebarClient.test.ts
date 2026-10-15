@@ -108,7 +108,7 @@ describe('the sidebar never gates the primary feed skeleton', () => {
 
   it('the sidebar query and the main feed query are declared as separate hooks', () => {
     const sidebarStart = FEED_SOURCE.indexOf('queryKey: queryKeys.home.sidebar()');
-    const mainFeed = FEED_SOURCE.indexOf('useHomeFeed({ session, t })');
+    const mainFeed = FEED_SOURCE.indexOf("useHomeFeed({ session, t, enabled: feedMode === 'text' })");
     expect(sidebarStart).toBeGreaterThan(-1);
     expect(mainFeed).toBeGreaterThan(-1);
     // Two independent hooks: neither awaits or gates the other, so a slow sidebar cannot

@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { useRef, useState, type ReactNode } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUpRight, Check, ChevronDown, LogOut, Menu, Moon, Plus, Sun } from 'lucide-react';
 import { useBusiness } from './BusinessContext';
 import { logout } from './api';
@@ -11,6 +11,7 @@ import { navigateToTrustedBusinessOrigin, socialOrigin } from '../lib/businessHa
 import { roleLabel } from './format';
 import { useBusinessT } from './i18n';
 import { LanguageMenuItems } from './LanguageSwitcher';
+import { useRouteTransition } from './motion';
 
 function SidebarLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   const { t } = useBusinessT();
@@ -140,6 +141,9 @@ function AccountMenu() {
 export function BusinessShell({ children }: { children: ReactNode }) {
   const { organization } = useBusiness();
   const { t } = useBusinessT();
+  const location = useLocation();
+  const main = useRef<HTMLElement>(null);
+  useRouteTransition(main, location.pathname);
   const [drawer, setDrawer] = useState(false);
 
   const sidebar = (onNavigate?: () => void) => (
@@ -172,7 +176,7 @@ export function BusinessShell({ children }: { children: ReactNode }) {
           </div>
           <AccountMenu />
         </header>
-        <main id="biz-main" className="mx-auto w-full max-w-6xl flex-1 px-3 py-5 sm:px-6 sm:py-7" tabIndex={-1}>
+        <main ref={main} id="biz-main" className="mx-auto w-full max-w-6xl flex-1 px-3 py-5 sm:px-6 sm:py-7" tabIndex={-1}>
           {children}
         </main>
       </div>

@@ -91,8 +91,8 @@ export function Avatar({ name, url, size = 32 }: { name: string | null | undefin
 export function Spinner({ label }: { label?: string }) {
   const { t } = useBusinessT();
   return (
-    <div className="flex items-center justify-center gap-2 py-10 text-sm text-biz-muted" role="status">
-      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{label ?? t('common.loading')}…
+    <div className="flex items-center justify-center gap-2 py-10 text-sm text-biz-muted" role="status" data-static-shell="route">
+      <Loader2 className="h-4 w-4 animate-spin platform-spinner" aria-hidden="true" />{label ?? t('common.loading')}…
     </div>
   );
 }
@@ -244,12 +244,12 @@ export function Dialog({ open, title, onClose, children, footer, side = false }:
   }, [open]);
   if (!open) return null;
   return (
-    <div className={`fixed inset-0 z-50 flex ${side ? 'justify-start' : 'items-end justify-center sm:items-center'} bg-black/60`}
+    <div className={`platform-backdrop fixed inset-0 z-50 flex ${side ? 'justify-start' : 'items-end justify-center sm:items-center'} bg-black/60`}
       onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
         className={side
-          ? 'flex h-full w-72 max-w-[85vw] flex-col border-r border-biz-border bg-biz-sidebar'
-          : 'flex max-h-[90vh] w-full flex-col rounded-t-xl border border-biz-border bg-biz-surface sm:max-w-lg sm:rounded-xl'}>
+          ? 'platform-drawer flex h-full w-72 max-w-[85vw] flex-col border-r border-biz-border bg-biz-sidebar'
+          : 'platform-panel flex max-h-[90vh] w-full flex-col rounded-t-xl border border-biz-border bg-biz-surface sm:max-w-lg sm:rounded-xl'}>
         <div className="flex h-12 shrink-0 items-center justify-between border-b border-biz-border px-4">
           <h2 id={titleId} className="text-sm font-bold text-biz-text">{title}</h2>
           <button type="button" className="biz-icon-btn" onClick={onClose} aria-label={t('common.close')}><X className="h-4 w-4" aria-hidden="true" /></button>

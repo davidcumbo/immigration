@@ -31,7 +31,7 @@ vi.mock('../../hooks/useCommunitySuggestions', () => ({ useCommunitySuggestions:
 vi.mock('../../lib/sponsoredShorts', async () => ({ ...(await vi.importActual<object>('../../lib/sponsoredShorts')), useSponsoredShorts: () => ({ adAt: (n: number) => mocks.ad(n) }) }));
 vi.mock('../ads/ShortAdSlide', () => ({ ShortAdSlide: (p: any) => <button data-ad={p.choice.unit.id} data-active={p.isActive} onClick={p.onPlaybackComplete}>ad</button> }));
 vi.mock('../../lib/shortsClient', () => ({ fetchPlaybackTokens: (...args: unknown[]) => mocks.tokens(...args), invalidatePlaybackToken: vi.fn(), isPlaybackTokenUsable: (token: unknown) => Boolean(token) }));
-vi.mock('./ShortCard', () => ({ ShortCard: (p: any) => <button data-player={p.short.id} data-active={p.isActive} data-next={p.isNext} onClick={p.onPlaybackComplete}>video</button> }));
+vi.mock('./ShortCard', () => ({ ShortCard: (p: any) => <button data-player={p.short.id} data-token={p.token?.sig} data-active={p.isActive} data-next={p.isNext} onClick={p.onPlaybackComplete}>video</button> }));
 vi.mock('./ShortSuggestions', () => ({ ShortPeopleSuggestions: (p: any) => <button data-suggestions data-active={p.active} onClick={p.onContinue}>continue</button>, ShortCommunitySuggestions: (p: any) => <button data-groups data-active={p.active} onClick={p.onContinue}>groups</button> }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let observers: Array<{ callback: IntersectionObserverCallback; nodes: Set<Element> }>;
@@ -133,6 +133,20 @@ describe('Shorts suggestion playback integration', () => {
   });
 });
 describe('Shorts playback tokens', () => {
+  it('keeps earlier in-flight authorizations during rapid swipes', async () => {
+    mocks.enabled = false;
+    const requests: { ids: string[]; resolve: (tokens: object) => void }[] = [];
+    mocks.tokens.mockImplementation((ids: string[]) => new Promise(resolve => requests.push({ ids, resolve })));
+    await render();
+    activate(12);
+    expect(requests).toHaveLength(2);
+    await act(async () => { requests[0].resolve(Object.fromEntries(requests[0].ids.map(id => [id, { sig: 'first', exp: 9999999999 }]))); });
+    activate(0);
+    expect(host.querySelector('[data-player="video-0"]')?.getAttribute('data-token')).toBe('first');
+    expect(requests).toHaveLength(2);
+    expect(host.querySelectorAll('[data-player]').length).toBeLessThanOrEqual(3);
+    await act(async () => { requests[1].resolve({}); });
+  });
   // Every mint is a Worker request with a block check against the database, rate-limited per
   // viewer: asking only for the card that had just entered the window was one per swipe.
   it('mints a page ahead in one request, so the swipes that follow need none', async () => {

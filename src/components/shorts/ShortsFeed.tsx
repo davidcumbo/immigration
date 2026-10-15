@@ -90,6 +90,12 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
   const mintedIdsRef = useRef<Set<string>>(new Set());
   // Ids already given a second token after a playback failure — see handlePlaybackError.
   const refreshedAfterErrorRef = useRef<Set<string>>(new Set());
+  // Async work belongs to this mounted viewer, not to a transient scroll window.
+  const streamGeneration = useRef(0);
+  useEffect(() => {
+    streamGeneration.current += 1;
+    return () => { streamGeneration.current += 1; };
+  }, []);
 
   useLayoutEffect(() => {
     const previous = activeKeyRef.current;
@@ -128,6 +134,7 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
    */
   const loadMore = useCallback(async () => {
     if (loadingRef.current || exhausted) return;
+    const generation = streamGeneration.current;
     loadingRef.current = true;
     setLoading(true);
     try {
@@ -145,6 +152,7 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
         // "nothing after this" page again.
         const before = attempt === 1 ? (items[items.length - 1]?.published_at ?? null) : null;
         const page = await loadPage({ excludeIds, before });
+        if (generation !== streamGeneration.current) return;
         const fresh = page.filter((item) => !seenIdsRef.current.has(item.id));
 
         if (fresh.length > 0) {
@@ -164,6 +172,7 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
       }
       setExhausted(true);
     } catch {
+      if (generation !== streamGeneration.current) return;
       // A failed REQUEST is not an empty feed, and conflating the two is how a broken
       // network, an expired session or a Postgres error all came out as "Ainda não há
       // Shorts para mostrar" — a sentence that told the viewer the catalogue was empty
@@ -173,8 +182,10 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
       setLoadFailed(true);
       setExhausted(true);
     } finally {
-      loadingRef.current = false;
-      setLoading(false);
+      if (generation === streamGeneration.current) {
+        loadingRef.current = false;
+        setLoading(false);
+      }
     }
   }, [exhausted, items, loadPage]);
 
@@ -252,10 +263,10 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
     // Marked before the request, not after: two renders must not both fire it.
     for (const id of ids) mintedIdsRef.current.add(id);
 
-    let cancelled = false;
+    const generation = streamGeneration.current;
     void fetchPlaybackTokens(ids)
       .then((minted) => {
-        if (cancelled) return;
+        if (generation !== streamGeneration.current) return;
         setTokenRequestFailed(false);
         // An id that came back with a token is unmarked, so that when this token expires
         // in two hours the same effect mints a replacement instead of giving up.
@@ -267,13 +278,14 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
         }
       })
       .catch(() => {
-        if (cancelled) return;
+        if (generation !== streamGeneration.current) return;
         // The request itself failed, so nothing was decided about these ids — let them be
         // asked again once the viewer retries.
         for (const id of ids) mintedIdsRef.current.delete(id);
         setTokenRequestFailed(true);
       });
-    return () => { cancelled = true; };
+    // A swipe can change pendingTokenKey while this batch is in flight. Keep its
+    // result: discarding it leaves those ids marked as requested but unplayable.
   }, [pendingTokenKey]);
 
   const retryTokens = useCallback(() => {

@@ -3,7 +3,9 @@ import { useScrollLock } from '../../lib/scrollLock';
 import { createPortal } from 'react-dom';
 import { Filter, Search, X, type LucideIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { usePlatformReducedMotion } from './PlatformMotion';
 import { cn } from '../../lib/utils';
+import { motionDurations, motionSprings } from '../../lib/motion';
 
 type SearchFieldProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & {
   value: string;
@@ -78,6 +80,7 @@ type FilterDialogProps = {
 };
 
 export function FilterDialog({ title, children, triggerLabel = 'Filtros', triggerClassName }: FilterDialogProps) {
+  const reduceMotion = usePlatformReducedMotion();
   const [open, setOpen] = useState(false);
   // Three states, not two: undefined means "haven't looked yet" (still the
   // initial render, before the effect below runs), so the fallback button
@@ -167,13 +170,14 @@ export function FilterDialog({ title, children, triggerLabel = 'Filtros', trigge
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
+                transition={{ duration: motionDurations.fast }}
                 className="absolute inset-0 bg-black/70 backdrop-blur-sm"
               />
               <motion.section
-                initial={{ y: '100%' }}
-                animate={{ y: 0 }}
-                exit={{ y: '100%' }}
-                transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+                initial={{ opacity: 0, y: reduceMotion ? 0 : 24, scale: reduceMotion ? 1 : 0.99 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: reduceMotion ? 0 : 12, scale: reduceMotion ? 1 : 0.995, transition: { duration: motionDurations.fast, ease: 'easeIn' } }}
+                transition={reduceMotion ? { duration: motionDurations.fast } : { ...motionSprings.panel, opacity: { duration: motionDurations.fast } }}
                 onClick={(event) => event.stopPropagation()}
                 role="dialog"
                 aria-modal="true"

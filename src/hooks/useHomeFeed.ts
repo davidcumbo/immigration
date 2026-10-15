@@ -167,12 +167,16 @@ export interface HomeFeed {
 export function useHomeFeed({
   session,
   t,
+  enabled = true,
 }: {
   session: Session | null;
   t: (key: string) => string;
+  /** Keep the current feed in memory while another mode is open, without starting more work. */
+  enabled?: boolean;
 }): HomeFeed {
   const queryClient = useQueryClient();
   const isAnonymous = !session;
+  const canFetch = enabled && !isAnonymous;
   const viewerId = session?.user?.id;
   const overlayKey = queryKeys.feedInteractions.overlay(viewerId);
 
@@ -188,7 +192,7 @@ export function useHomeFeed({
     staleTime: QUERY_TIMING.standardStaleTime,
     queryKey: queryKeys.recommendations.config(viewerId),
     queryFn: fetchRecConfig,
-    enabled: !isAnonymous,
+    enabled: canFetch,
   });
   const homeFeedSessionsEnabled = recConfig?.homeFeedSessions === true;
 
@@ -640,7 +644,7 @@ export function useHomeFeed({
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     // The feed is not part of the public surface: no session, no query.
-    enabled: !isAnonymous,
+    enabled: canFetch,
   });
 
   // The personal layer. Written by the page loader, never fetched on its own; this observer is
@@ -699,7 +703,7 @@ export function useHomeFeed({
   }, [queryClient]);
 
   const checkHead = async () => {
-    if (isAnonymous || headCheckInFlight.current) return;
+    if (!canFetch || headCheckInFlight.current) return;
     headCheckInFlight.current = true;
     try {
       // Nothing drawn yet (a snapshot is waiting behind the skeleton): the fresh first page is
@@ -740,7 +744,7 @@ export function useHomeFeed({
   const snapshotTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const firstGeneration = pages?.[0]?.generation;
   useEffect(() => {
-    if (isAnonymous || firstGeneration === undefined || checkedGenerationRef.current === firstGeneration) return;
+    if (!canFetch || firstGeneration === undefined || checkedGenerationRef.current === firstGeneration) return;
     checkedGenerationRef.current = firstGeneration;
     const restored = firstGeneration < FEED_LIFETIME_STARTED_AT;
     // Here, when the snapshot is first held — not at mount, when the persisted cache may still
@@ -753,7 +757,7 @@ export function useHomeFeed({
       snapshotTimerRef.current = setTimeout(() => setSnapshotAllowed(true), SNAPSHOT_DEADLINE_MS);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firstGeneration, isAnonymous]);
+  }, [firstGeneration, canFetch]);
   useEffect(() => () => { if (snapshotTimerRef.current) clearTimeout(snapshotTimerRef.current); }, []);
 
   // Back online: whatever happened at the top while this device was away.
@@ -761,7 +765,7 @@ export function useHomeFeed({
 
   // Back after a long while in another tab or app.
   useEffect(() => {
-    if (isAnonymous || typeof document === 'undefined') return;
+    if (!canFetch || typeof document === 'undefined') return;
     let hiddenAt = 0;
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') hiddenAt = Date.now();
@@ -769,17 +773,17 @@ export function useHomeFeed({
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, [isAnonymous]);
+  }, [canFetch]);
 
   // A remount after the personal layer was let go of (a long time elsewhere in the app): the
   // pages still on screen get theirs back — likes and blocks, not a new ranking.
   const overlayRecoveredRef = useRef(false);
   useEffect(() => {
-    if (isAnonymous || overlay || overlayRecoveredRef.current || view.shown.length === 0) return;
+    if (!canFetch || overlay || overlayRecoveredRef.current || view.shown.length === 0) return;
     overlayRecoveredRef.current = true;
     const everything: HomeFeedPage = { ...view.shown[0], items: view.shown.flatMap((page) => page.items) };
     void attachOverlay(everything, { authoritative: true, rank: false, storyRank: false });
-  }, [attachOverlay, isAnonymous, overlay, view.shown]);
+  }, [attachOverlay, canFetch, overlay, view.shown]);
 
   // ── What the reader sees ─────────────────────────────────────────────────────────────────
   const composed = useMemo(
@@ -795,8 +799,10 @@ export function useHomeFeed({
   const hasMore = !caughtUp && Boolean(query.hasNextPage);
   const { fetchNextPage, isFetchingNextPage, refetch } = query;
   const loadMore = useCallback(() => {
-    if (hasMore && !isFetchingNextPage) void fetchNextPage();
-  }, [fetchNextPage, hasMore, isFetchingNextPage]);
+    // Multiple observer notifications can arrive before React commits the fetching state.
+    // Reuse that request rather than cancel/restart the same cursor on each notification.
+    if (canFetch && hasMore && !isFetchingNextPage) void fetchNextPage({ cancelRefetch: false });
+  }, [canFetch, fetchNextPage, hasMore, isFetchingNextPage]);
 
   const showNewPosts = useCallback(() => {
     if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
@@ -808,10 +814,10 @@ export function useHomeFeed({
   }, [adoptFreshHead, pendingHead, rankingFor]);
 
   const refresh = useCallback(async () => {
-    if (isAnonymous) return;
+    if (!canFetch) return;
     const fresh = await loadFeedPageRef.current(INITIAL_FEED_PAGE_PARAM, { withOverlay: true });
     await adoptFreshHead(fresh);
-  }, [adoptFreshHead, isAnonymous]);
+  }, [adoptFreshHead, canFetch]);
 
   const status: HomeFeedStatus = isAnonymous
     ? 'anonymous'
@@ -829,7 +835,7 @@ export function useHomeFeed({
     newPostsAvailable: pendingHead !== null || view.pending !== null,
     showNewPosts,
     refresh,
-    retry: () => { void refetch(); },
+    retry: () => { if (canFetch) void refetch({ cancelRefetch: false }); },
     generation: view.generation,
   };
 }

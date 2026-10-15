@@ -117,6 +117,9 @@ describe('module graph isolation', () => {
       'src/lib/adsDestination.ts',
       'src/lib/adsHandoff.ts',
       'src/lib/bootSplash.ts',
+      // Framework-free visual helpers, independent of all product shells.
+      'src/lib/motion.ts',
+      'src/lib/viewportMotion.ts',
       'src/lib/chunkRecovery.ts',
       // The platform's upload compression (AGENTS.md "Media Uploads"), loaded only when an
       // advertiser uploads. Framework-free by agreement with their owner: no React, Supabase,

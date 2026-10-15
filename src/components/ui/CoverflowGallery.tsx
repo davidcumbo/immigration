@@ -4,13 +4,15 @@ import {
   motion,
   useMotionValue,
   useMotionValueEvent,
-  useReducedMotion,
   useSpring,
   useTransform,
   type MotionValue,
 } from 'motion/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { motionDurations } from '../../lib/motion';
+import { openingStoryIndexes, preloadOpeningImages } from '../../lib/openingMedia';
+import { usePlatformReducedMotion } from './PlatformMotion';
 import './coverflowGallery.css';
 
 export interface CoverflowSlide {
@@ -263,7 +265,8 @@ const Card = React.memo(function Card({
           draggable={false}
           referrerPolicy="no-referrer"
           decoding="async"
-          fetchPriority={isActive ? 'high' : 'auto'}
+          loading="eager"
+          fetchPriority={showName ? 'high' : 'low'}
           onLoad={markLoaded}
         />
       )}
@@ -333,7 +336,7 @@ export function CoverflowGallery({
   // An even loop puts one card exactly opposite the centre; while that spot is on screen the
   // card needs its crossing copy (see primaryWeight).
   const ghost = loop && n % 2 === 0 && n / 2 <= FAR - 0.5;
-  const reduceMotion = !!useReducedMotion();
+  const reduceMotion = usePlatformReducedMotion();
 
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -355,6 +358,9 @@ export function CoverflowGallery({
   // The strip's continuous position, in slides. Integers are rest positions.
   const progress = useMotionValue(controlledIndex ?? 0);
   const [active, setActive] = useState(controlledIndex ?? 0);
+  // Download the three central photos before React mounts the surrounding cards.
+  // Remaining near photos use low priority; distant photos still do not mount.
+  preloadOpeningImages(openingStoryIndexes(active, n).map(index => slides[index].src));
   const activeRef = useRef(active);
   /** The last index this component reported, so its echo through the parent is not a command. */
   const reportedRef = useRef<number | null>(null);
@@ -669,9 +675,12 @@ export function CoverflowGallery({
       onFocus={markKeyboardFocus}
       onBlur={clearKeyboardFocus}
     >
-      <div
+      <motion.div
         ref={stageRef}
         className="cf-stage"
+        initial={reduceMotion ? false : { opacity: 0.84 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: reduceMotion ? 0 : motionDurations.normal, ease: 'easeOut' }}
         data-dragging={dragging || undefined}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -682,6 +691,8 @@ export function CoverflowGallery({
         onWheel={onWheel}
       >
         {slides.map((slide, i) => {
+          // Fully invisible cards need no motion subscriptions or DOM nodes.
+          if (Math.abs(relOf(i, active, n, loop)) > FAR) return null;
           const isActive = i === active;
           return (
             <Card
@@ -732,7 +743,7 @@ export function CoverflowGallery({
             </button>
           </>
         )}
-      </div>
+      </motion.div>
     </div>
   );
 }

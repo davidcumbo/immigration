@@ -77,6 +77,8 @@ export const PostCoverView: React.FC<{
         src={image}
         alt=""
         loading={priority ? 'eager' : 'lazy'}
+        fetchPriority={priority ? 'high' : 'auto'}
+        referrerPolicy="no-referrer"
         decoding="async"
         className="h-full w-full object-cover"
       />

@@ -2,6 +2,7 @@ import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Navbar, BottomNav, Sidebar } from './components/Navigation';
 import { cn } from './lib/utils';
+import { PlatformMotionProvider, RouteTransition } from './components/ui/PlatformMotion';
 // DeactivatedPage and CompleteProfilePage are rendered outside <Routes> (before the shared
 // Suspense boundary further down), as early-exit branches in AppContent — so each gets its
 // own small local <Suspense> at its render site instead. Neither is on the Home critical path
@@ -473,9 +474,9 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
           (isChatOpenOnMobile || hideNavbar || isShortsRoute) && "pt-0"
         )}>
           <div className={cn(location.pathname !== '/admin' && "max-w-screen-2xl mx-auto w-full")}>
-            <div className={cn(!location.pathname.startsWith('/profile') && !isCallRoute && "platform-mobile-card-gutter")}>
+            <RouteTransition transitionKey={location.pathname} className={cn(!location.pathname.startsWith('/profile') && !isCallRoute && "platform-mobile-card-gutter")}>
               {children}
-            </div>
+            </RouteTransition>
           </div>
         </main>
         {chrome && !isAuthPage && !isCallRoute && location.pathname !== '/admin' && (
@@ -745,6 +746,7 @@ function AppContent() {
 
 export default function App() {
   return (
+    <PlatformMotionProvider>
     <QueryProvider>
       <ThemeProvider>
         <LanguageProvider>
@@ -774,6 +776,7 @@ export default function App() {
         </LanguageProvider>
       </ThemeProvider>
     </QueryProvider>
+    </PlatformMotionProvider>
   );
 }
 
