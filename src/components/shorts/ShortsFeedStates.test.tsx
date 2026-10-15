@@ -238,6 +238,32 @@ describe('the black card in Para ti (§1.3)', () => {
     expect(asksFor('video-1')).toBe(5);
   });
 
+  it('counts one answer once when the watchdog\'s re-ask joined the request already in flight', async () => {
+    // The real client shares one request per id (fetchPlaybackTokenBatch), so the re-mint the
+    // watchdog asks for at 6 s joins the first request when that is still out. Its "could not
+    // decide" then reaches two asks, and must cost ONE automatic retry — not two.
+    const inFlight = new Map<string, Promise<ShortPlaybackTokenBatch>>();
+    mocks.mint.mockImplementation((ids: string[], warm: string[]) => {
+      const joined = ids.map((id) => inFlight.get(id)).find((request) => request !== undefined);
+      if (joined) return joined;
+      const request = new Promise<ShortPlaybackTokenBatch>((resolve, reject) => requests.push({ ids, warm, resolve, reject }));
+      const settle = () => { for (const id of ids) if (inFlight.get(id) === request) inFlight.delete(id); };
+      for (const id of ids) inFlight.set(id, request);
+      request.then(settle, settle);
+      return request;
+    });
+    await render();
+    await tick(SHORTS_PLAYBACK.tokenStallMs);
+    expect(asksFor('video-0')).toBe(2);
+    expect(requests).toHaveLength(1);
+    await act(async () => { requests[0].resolve(batch(requests[0].ids, (id) => (id === 'video-0' ? 'undecided' : 'token'))); });
+    expect(card('video-1').getAttribute('data-token')).toBe('token');
+    // The backoff goes on at its second step (3 s), where one answer leaves it — not its third.
+    await tick(3000);
+    expect(requests).toHaveLength(2);
+    expect(requests[1].ids).toEqual(['video-0']);
+  });
+
   it('does not ask again about a refused Short for 30 minutes, and says so without a button', async () => {
     mocks.mint.mockImplementation(async (ids: string[]) => batch(ids, (id) => (id === 'video-1' ? 'refused' : 'token')));
     await render();

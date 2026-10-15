@@ -366,11 +366,21 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
     const askedAt = Date.now();
     // Marked before the request, not after: two renders must not both fire it. An id on the
     // backoff keeps its count; an id asked again under the stale rule counts that as a retry.
+    const asks = new Map<string, TokenState>();
     for (const id of ids) {
       const previous = tokenStateRef.current.get(id);
       const retries = previous?.kind === 'undecided' ? previous.n : previous?.kind === 'asking' ? previous.retries + 1 : 0;
-      tokenStateRef.current.set(id, { kind: 'asking', at: askedAt, retries });
+      const ask: TokenState = { kind: 'asking', at: askedAt, retries };
+      tokenStateRef.current.set(id, ask);
+      asks.set(id, ask);
     }
+    // Only the newest ask about an id may spend its retries. A re-ask can join the request
+    // already in flight — fetchPlaybackTokenBatch shares one per id, and the watchdog's re-mint
+    // at 6 s nearly always does — and then two runs of this effect read the same answer: one
+    // "could not decide" spent two of the three automatic retries, and a failure that reached
+    // an older ask handed the button to a card whose newer ask was still out. A token, or a
+    // refusal, is the server's answer about the Short whichever ask it came back to.
+    const ownsVerdict = (id: string) => tokenStateRef.current.get(id) === asks.get(id);
 
     const generation = streamGeneration.current;
     const revivesAtAsk = reviveCountRef.current;
@@ -385,14 +395,12 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
             // wakes the memo and the same effect mints a replacement instead of giving up.
             tokenStateRef.current.delete(id);
             stallCallsRef.current.delete(id);
-          } else if (batch.tokens[id]) {
-            // Minted, yet already unusable on arrival (a ttl no longer than the safety
-            // margin): as good as no answer, and put on the backoff rather than asked
-            // again at network speed until the rate limiter answers.
-            scheduleUndecided(id, now, batch.retryAfterMs);
-          } else if (refused.has(id)) {
+          } else if (!batch.tokens[id] && refused.has(id)) {
             tokenStateRef.current.set(id, { kind: 'refused', until: now + SHORTS_PLAYBACK.tokenRefusedForMs });
-          } else {
+          } else if (ownsVerdict(id)) {
+            // Undecided — or minted, yet already unusable on arrival (a ttl no longer than the
+            // safety margin), which is as good as no answer: on the backoff, rather than
+            // asked again at network speed until the rate limiter answers.
             scheduleUndecided(id, now, batch.retryAfterMs);
           }
         }
@@ -409,7 +417,7 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
           // The Worker answered and asked for patience (nothing could be decided, or this
           // account is over its mint quota): the ids go on the backoff, and no automatic
           // mint leaves before the `Retry-After` it named.
-          for (const id of ids) scheduleUndecided(id, now, retryAfterMs);
+          for (const id of ids) if (ownsVerdict(id)) scheduleUndecided(id, now, retryAfterMs);
           pauseMints(now, retryAfterMs);
         } else {
           // The request itself failed (offline, a dead socket, the timeout, the session):
@@ -424,7 +432,9 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
           // on the backoff, as one of the automatic retries.
           const suspended = revivesAtAsk < reviveCountRef.current;
           for (const id of ids) {
-            if (tokenStateRef.current.get(id)?.kind === 'stalled') continue;
+            // A card already handed to the viewer (stalled), or asked about again since, is
+            // not this request's to decide.
+            if (!ownsVerdict(id)) continue;
             if (suspended) scheduleUndecided(id, now);
             else tokenStateRef.current.set(id, { kind: 'failed' });
           }
