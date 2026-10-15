@@ -81,8 +81,8 @@
 -- page could write and toggle notifications for any account, and every such statement would have
 -- been a signed event naming those accounts. After it, a member's own statements reach these tables
 -- only to mark their own notifications read (once per notification the platform wrote them: is_read
--- can only become true), to delete their own notifications, and to delete a support message they
--- sent or received. Everything else that announces is written by SECURITY DEFINER functions — under
+-- can only become true) and to delete a support message they sent or received (members cannot
+-- delete notifications: 20261015140000). Everything else that announces is written by SECURITY DEFINER functions — under
 -- the member's token when the member called them (follow_user, the bookings trigger
 -- notify_owner_pending_booking, community broadcasts), so the member budget applies there as well.
 --

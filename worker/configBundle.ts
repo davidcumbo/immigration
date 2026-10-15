@@ -33,7 +33,7 @@
  * one read that day. So wrangler.worker.jsonc ships it "off", and switched off it answers 404 BEFORE
  * confirming the token: the client's probe costs no Auth call and no statement.
  * worker/configBundleAuth.test.ts pins those cases on the real Worker; docs/lembretes-de-carga.md
- * §10 has the arithmetic and what would make it worth turning on.
+ * §11 has the arithmetic and what would make it worth turning on.
  *
  * `shorts_get_config` was deliberately never cached (memory: project_redis_cache_layer): it mixes the
  * settings with per-user authorization state, and the shareable half is a cheap singleton read. Both

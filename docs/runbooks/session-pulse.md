@@ -167,8 +167,8 @@ accounts each, and by the trigger's own bounds one statement could reach 50 pg_n
 5 000 KV deletes, at any rate. Now:
 
 - **A member's own statements** reach these tables only to mark their own notifications read
-  (`is_read` can only become true, so once per notification the platform wrote them), to delete their
-  own, and to delete a support message they sent or received. Members insert no notification at all.
+  (`is_read` can only become true, so once per notification the platform wrote them) and to delete
+  a support message they sent or received. They cannot delete notifications (20261015140000). Members insert no notification at all.
 - **Statements under a member's token through SECURITY DEFINER functions** each carry their own rate
   limit before the trigger's: `follow_user` 300 an hour (and its notification is deduplicated per pair,
   so unfollow/follow cannot repeat it), bookings 20 an hour, community broadcasts 5 an hour, support

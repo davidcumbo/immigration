@@ -22,7 +22,7 @@
  * owned pages, moderation role), so they live only in the promise of the request that fetched them.
  *
  * The Worker ships the route OFF (CONFIG_BUNDLE "off", 2026-10-10): through it a read costs the
- * database a session confirmation the direct read never made (docs/lembretes-de-carga.md §10). So
+ * database a session confirmation the direct read never made (docs/lembretes-de-carga.md §11). So
  * today every fetcher reads directly, after one 404 — answered before any Auth or database work —
  * per ten minutes per tab.
  */

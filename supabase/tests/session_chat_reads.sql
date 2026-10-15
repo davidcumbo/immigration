@@ -179,7 +179,8 @@ select pg_temp.check((public.session_pulse() ->> 'unread_notifications')::boolea
 reset role;
 update public.notifications set is_read = true;
 
--- ── notifications: a member writes only their own, only to mark read or delete (20261015140000)
+-- ── notifications: a member writes only their own, only to mark read — and deletes nothing (20261015140000:
+-- a deleted booking reminder would be re-created and re-e-mailed by create_booking_reminders)
 -- A owns page BZ1. N1–N3 are A's (N2 about the page, N3 not due yet), N4 is C's but carries A's
 -- page (a customer's booking reminder), N5 is B's.
 do $$
@@ -207,8 +208,9 @@ select pg_temp.nobody();
 select pg_temp.check((select count(*) from public.notifications
                        where id in (pg_temp.id('N1'), pg_temp.id('N2'), pg_temp.id('N3'), pg_temp.id('N4')) and not is_read) = 4,
   'a bare update and a bare delete by B touch no one else''s rows');
-select pg_temp.check(not exists (select 1 from public.notifications where id = pg_temp.id('N5')), 'B''s bare delete removed B''s own due row');
-insert into public.notifications (id, user_id, title, is_read) values (pg_temp.id('N5'), pg_temp.id('B'), 'B, due', false);
+select pg_temp.check(exists (select 1 from public.notifications where id = pg_temp.id('N5')), 'B''s bare delete removed nothing, not even B''s own row (no member delete)');
+-- B''s bare update marked B''s own due row read; put it back to unread (as the system) for the checks below.
+update public.notifications set is_read = false where id = pg_temp.id('N5');
 select pg_temp.act('A'); set local role authenticated;
 update public.notifications set is_read = true where true;
 reset role;
@@ -234,7 +236,7 @@ select pg_temp.check((select count(*) from public.notifications where business_i
 update public.notifications set is_read = true where user_id = pg_temp.id('A') and is_read = false;
 select pg_temp.check((public.session_pulse() ->> 'unread_notifications')::boolean = false, 'A has nothing unread left that is due');
 select pg_temp.expect_error(format($q$update public.notifications set is_read = false where id = %L$q$, pg_temp.id('N1')), 'row-level security');
--- Deleting: own and due only — by id, "clear all", and bare.
+-- Deleting: nothing, by id, "clear all" or bare (no member delete policy).
 delete from public.notifications where id = pg_temp.id('N4');
 delete from public.notifications where id = pg_temp.id('N5');
 delete from public.notifications where id = pg_temp.id('N2');
@@ -246,7 +248,7 @@ update public.notifications set is_read = true where id in (pg_temp.id('N3'), pg
 delete from public.notifications where id in (pg_temp.id('N3'), pg_temp.id('N4'));
 reset role;
 select pg_temp.nobody();
-select pg_temp.check((select count(*) from public.notifications where id in (pg_temp.id('N1'), pg_temp.id('N2'))) = 0, 'A deleted its own due notifications (by id and "clear all")');
+select pg_temp.check((select count(*) from public.notifications where id in (pg_temp.id('N1'), pg_temp.id('N2'))) = 2, 'A''s deletes (by id and "clear all") removed nothing: members cannot delete');
 select pg_temp.check((select not is_read from public.notifications where id = pg_temp.id('N3')), 'the one not due yet survived "mark all read" unread');
 select pg_temp.check(exists (select 1 from public.notifications where id = pg_temp.id('N3')), 'and survived "clear all" and the bare delete');
 select pg_temp.check((select not is_read from public.notifications where id = pg_temp.id('N4')), 'C''s row carrying A''s page: marked read by neither A nor B');

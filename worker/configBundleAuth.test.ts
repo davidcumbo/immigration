@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * The direct browser → PostgREST config read never confirmed the token with Auth; the route does,
  * through getUserId. One confirmation is GET /auth/v1/user = five statements on the database
  * (sessions, mfa_amr_claims, mfa_factors, identities, users). These tests pin when the route pays
- * one, which is why CONFIG_BUNDLE ships "off" (wrangler.worker.jsonc; docs/lembretes-de-carga.md §10).
+ * one, which is why CONFIG_BUNDLE ships "off" (wrangler.worker.jsonc; docs/lembretes-de-carga.md §11).
  */
 
 vi.mock('@upstash/redis/cloudflare', () => ({

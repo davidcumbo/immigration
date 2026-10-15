@@ -470,14 +470,14 @@
     // each across isolates), 7 came shortly before one (about neutral, up to +1) and 2 had none
     // within a minute either side (+1 each). The only saving, the shared support contact, was at
     // most 1 read that day. Net, CONFIG_BUNDLE "on" vs "off": +1.2 to +66 statements per
-    // member-hour, never fewer (docs/lembretes-de-carga.md §10 has the arithmetic;
+    // member-hour, never fewer (docs/lembretes-de-carga.md §11 has the arithmetic;
     // worker/configBundleAuth.test.ts pins the cases on the real Worker).
     //
     // While "off" the route answers 404 CONFIG_BUNDLE_OFF BEFORE confirming the token — no Auth
     // call, no database statement — and the client, after that 404, uses its direct RPCs and asks
     // again at most every ten minutes per tab (a Pages Function, the per-IP limiter and a Worker
     // invocation each time; nothing reaches Supabase). Turn it on only with a design that makes the
-    // read cheaper than the direct one, measured again (lembretes §10: B, or caching the per-viewer
+    // read cheaper than the direct one, measured again (lembretes §11: B, or caching the per-viewer
     // half safely). Every failure while on (400, 429, 503, a network error, a body that is not
     // exactly valid) sends the client back to its direct RPC for that part.
     "CONFIG_BUNDLE": "off",
