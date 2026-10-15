@@ -492,14 +492,16 @@
     // APPLIED BEFORE this Worker is deployed with "on". Without it nothing drops the cache and a new
     // notification can take up to the safety TTL (10 min) to light a badge.
     //
-    // OFF until the owner decides how the route authenticates (SESSION_PULSE_AUTH, runbook section
-    // "The owner's decision"). With "platform" under AUTH_REMOTE_CHECK=shared an idle tab's pulse
-    // still makes 20–60 Supabase Auth /user calls and as many KV verdict writes an hour (≈ $19–42 per
-    // 100 000 tab-hours at the edge); "local" removes both (≈ $9; the same JWT trust as the direct
-    // PostgREST call it replaces). The runbook has the measured numbers for both.
+    // ON since 2026-10-15 (migration 20261015141000 applied first). SESSION_PULSE_AUTH "local" is the
+    // owner's decision of 2026-10-15 (runbook section "The owner's decision"): signature + expiry
+    // only, on THIS route alone — the same JWT trust as the direct PostgREST call it replaces; a
+    // revoked token keeps reading its own three badge flags until it expires (≤ 1 h). With
+    // "platform" under AUTH_REMOTE_CHECK=shared an idle tab's pulse would still make 20–60 Supabase
+    // Auth /user calls and as many KV verdict writes an hour (≈ $19–42 per 100 000 tab-hours at the
+    // edge); "local" removes both (≈ $9). The runbook has the measured numbers for both.
     // Rollback: "off" and one Worker deploy; the trigger can stay (it only deletes cache keys).
-    "SESSION_PULSE_EDGE": "off",
-    "SESSION_PULSE_AUTH": "platform",
+    "SESSION_PULSE_EDGE": "on",
+    "SESSION_PULSE_AUTH": "local",
     "SESSION_PULSE_EDGE_PERCENT": "100"
   },
 
