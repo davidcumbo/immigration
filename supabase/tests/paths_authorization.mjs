@@ -41,6 +41,15 @@ function accessToken() {
 
 const token = accessToken();
 
+/**
+ * Hashtags and a route phrase are required on every post with a video since 30b0c210
+ * (paths_enforce_post_tags: paths_hashtags_required / paths_route_required). The classifier reads
+ * both as text and the route's countries override the title's, so the fixtures carry NEUTRAL ones —
+ * a hashtag no path_keywords entry matches and a phrase that names no country — and every case still
+ * proves what the title alone produces.
+ */
+const FIXTURE_TAGS = "array['teste'], 'Guia de teste'";
+
 async function query(sql) {
   const res = await fetch(`https://api.supabase.com/v1/projects/${PROJECT_REF}/database/query`, {
     method: 'POST',
@@ -295,18 +304,24 @@ declare
   i int;
 begin
   for i in 1..3 loop
-    insert into public.posts(author_id, content, title, youtube_url, status)
-    values ('${a}', 'test', v_labels[i], 'https://youtu.be/t'||i, 'approved')
+    insert into public.posts(author_id, content, title, youtube_url, status, hashtags, route_phrase)
+    values ('${a}', 'test', v_labels[i], 'https://youtu.be/t'||i, 'approved', ${FIXTURE_TAGS})
     returning id into v_id;
     insert into public.path_content_tags(kind, target_id, topics, intent_types, country_id, match_strength, classifier_version)
-    values ('post', v_id, array[v_topics[i]], array['work_in_country'], v_pt, 5, 1);
+    values ('post', v_id, array[v_topics[i]], array['work_in_country'], v_pt, 5, 1)
+    -- The post was already classified by its own insert (paths_reclassify_post_on_tags, a video with
+    -- hashtags): the case needs THIS classification, so it replaces that one.
+    on conflict (kind, target_id) do update set topics = excluded.topics, intent_types = excluded.intent_types,
+      country_id = excluded.country_id, match_strength = excluded.match_strength, classifier_version = excluded.classifier_version;
     insert into tv values (v_id, v_labels[i]);
   end loop;
-  insert into public.posts(author_id, content, title, youtube_url, status)
-  values ('${a}', 'test', 'jobs-es', 'https://youtu.be/te1', 'approved')
+  insert into public.posts(author_id, content, title, youtube_url, status, hashtags, route_phrase)
+  values ('${a}', 'test', 'jobs-es', 'https://youtu.be/te1', 'approved', ${FIXTURE_TAGS})
   returning id into v_id;
   insert into public.path_content_tags(kind, target_id, topics, intent_types, country_id, match_strength, classifier_version)
-  values ('post', v_id, array['jobs'], array['work_in_country'], v_es, 5, 1);
+  values ('post', v_id, array['jobs'], array['work_in_country'], v_es, 5, 1)
+  on conflict (kind, target_id) do update set topics = excluded.topics, intent_types = excluded.intent_types,
+    country_id = excluded.country_id, match_strength = excluded.match_strength, classifier_version = excluded.classifier_version;
   insert into tv values (v_id, 'jobs-es');
 end $$;
 
@@ -408,8 +423,8 @@ function classifierCases(a) {
 do $$
 declare v_id uuid;
 begin
-  insert into public.posts(author_id, title, content, youtube_url, status)
-  values ('${a}', ${title}, ${body ? body : `''`}, 'https://youtu.be/clsfy', 'approved')
+  insert into public.posts(author_id, title, content, youtube_url, status, hashtags, route_phrase)
+  values ('${a}', ${title}, ${body ? body : `''`}, 'https://youtu.be/clsfy', 'approved', ${FIXTURE_TAGS})
   returning id into v_id;
   perform public.paths_classify_post(v_id, true);
   insert into temp_classified
@@ -480,7 +495,8 @@ insert into results select 'classification is not repeated without force',
   case when (select count(*) from public.path_content_tags t
               join temp_classified c on c.id = t.target_id
              where t.classifier_version
-                   = (select max(classifier_version) from public.path_content_tags)) = 5
+                   -- The POST classifier's version: each kind has its own (Shorts were at 4, posts at 3).
+                   = (select max(classifier_version) from public.path_content_tags where kind = 'post')) = 5
        then 'PASS' else 'FAIL' end;`;
 }
 
@@ -496,8 +512,8 @@ function contextualCases(a, b) {
 do $$
 declare v_id uuid;
 begin
-  insert into public.posts(author_id, title, content, youtube_url, status)
-  values ('${a}', ${title}, '', 'https://youtu.be/ctx', 'approved')
+  insert into public.posts(author_id, title, content, youtube_url, status, hashtags, route_phrase)
+  values ('${a}', ${title}, '', 'https://youtu.be/ctx', 'approved', ${FIXTURE_TAGS})
   returning id into v_id;
   perform public.paths_classify_post(v_id, true);
   insert into ctx_videos values (v_id, ${label});
