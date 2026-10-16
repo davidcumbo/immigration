@@ -47,7 +47,7 @@ export function SaveToCollectionSheet({
   const errorText = useSavedErrorText();
   const bulk = !!savedItemIds;
 
-  const collectionsQuery = useSavedCollections();
+  const collectionsQuery = useSavedCollections({ enabled: open });
   const collections = collectionsQuery.data ?? [];
   const entry = useSavedEntry(open && !bulk && item ? item : null);
   const members = useMemo(() => new Set(entry.data?.collectionIds ?? []), [entry.data]);

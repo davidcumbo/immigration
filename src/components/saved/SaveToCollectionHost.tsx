@@ -6,6 +6,7 @@ import { Bookmark } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { dismissSavePrompt, useSavePrompt } from '../../lib/savePrompt';
 import type { SavedItemRef } from '../../lib/savedItems';
+import { usePrefetchSavedCollections } from '../../hooks/useSavedCollections';
 import { SaveToCollectionSheet } from './SaveToCollectionSheet';
 import { cn } from '../../lib/utils';
 import './saved.css';
@@ -45,6 +46,7 @@ export function SaveToCollectionHost() {
   }, [prompt]);
 
   const snackbar = prompt?.mode === 'snackbar' ? prompt : null;
+  usePrefetchSavedCollections(!!snackbar);
 
   return (
     <>
