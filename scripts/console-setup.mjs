@@ -61,8 +61,8 @@ const LABEL_LENGTH = 20;
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 const A = `/accounts/${ACCOUNT_ID}`;
 const Z = `/zones/${ZONE_ID}`;
-const COMMANDS = ['init', 'staff', 'plan', 'apply', 'deploy', 'verify', 'copy-url', 'rollback'];
-const USAGE = `console-setup — ${COMMANDS.join(' | ')}   [--edge-mfa] [--yes]`;
+const COMMANDS = ['init', 'staff', 'allow', 'plan', 'apply', 'deploy', 'verify', 'copy-url', 'rollback'];
+const USAGE = `console-setup — ${COMMANDS.join(' | ')}   [--edge-mfa] [--yes]   (allow <staff e-mail>[,<staff e-mail>…])`;
 
 // ── Pure pieces (exported for the tests) ──────────────────────────────────────────────────
 
@@ -101,7 +101,7 @@ export function parseSecrets(text) {
 }
 
 export function serializeSecrets(values) {
-  const keys = ['CONSOLE_HOST', 'CONSOLE_LINK_SECRET', 'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'ACCESS_APP_ID', 'ACCESS_POLICY_ID'];
+  const keys = ['CONSOLE_HOST', 'CONSOLE_LINK_SECRET', 'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'ACCESS_APP_ID', 'ACCESS_POLICY_ID', 'ACCESS_ALLOWLIST'];
   return [
     '# HIMMIH staff console — secret configuration (scripts/console-setup.mjs).',
     '# Gitignored (".env*"). Never paste it, commit it or copy it anywhere else.',
@@ -122,6 +122,21 @@ export const STAFF_SQL = `
       or exists (select 1 from public.workers w where w.id = u.id and w.is_active)
     )
   order by 1`;
+
+/** ACCESS_ALLOWLIST: comma-separated e-mails, lower-case, de-duplicated. */
+export function parseAllowlist(text) {
+  return [...new Set(String(text ?? '').split(',').map((email) => email.trim().toLowerCase()).filter(Boolean))].sort();
+}
+
+/**
+ * Who Access admits: the database's staff, narrowed to ACCESS_ALLOWLIST when the owner set one.
+ * Never wider than the staff list — a listed e-mail that is no longer staff is simply left out.
+ */
+export function admittedStaff(staff, allowlist) {
+  if (!allowlist) return staff;
+  const chosen = parseAllowlist(allowlist);
+  return staff.filter((email) => chosen.includes(email));
+}
 
 export function desiredPolicy(emails) {
   if (!emails.length) throw new Error('the staff list is empty — refusing to create an Access policy that admits nobody (or, edited later, everybody)');
@@ -459,7 +474,8 @@ export async function run(argv, io = {}) {
   let host = null;
   const out = (line) => (io.stdout ?? ((text) => process.stdout.write(`${text}\n`)))(mask(line, host));
   const err = (line) => (io.stderr ?? ((text) => process.stderr.write(`${text}\n`)))(mask(line, host));
-  const command = argv.find((arg) => !arg.startsWith('--')) ?? 'plan';
+  const positional = argv.filter((arg) => !arg.startsWith('--'));
+  const command = positional[0] ?? 'plan';
   const flags = new Set(argv.filter((arg) => arg.startsWith('--')));
   const unknown = [...flags].filter((flag) => !['--edge-mfa', '--yes'].includes(flag));
   if (!COMMANDS.includes(command) || unknown.length) {
@@ -475,10 +491,19 @@ export async function run(argv, io = {}) {
     if (command === 'copy-url') return copyUrl({ secrets, out });
     if (command === 'deploy') return deploy({ secrets, repoRoot, wrangler, out });
     if (command === 'verify') return await verify({ secrets, out });
-    const staff = command === 'rollback' ? [] : await fetchStaff(env, repoRoot, fetchImpl);
+    const everyone = command === 'rollback' ? [] : await fetchStaff(env, repoRoot, fetchImpl);
+    if (command === 'allow') {
+      const chosen = parseAllowlist(positional.slice(1).join(','));
+      const notStaff = chosen.filter((email) => !everyone.includes(email));
+      if (!chosen.length || notStaff.length) throw new Error(`allow takes staff e-mails only (admins, financial staff, active workers)${notStaff.length ? ` — not staff: ${notStaff.join(', ')}` : ''}`);
+      writeSecrets(file, { ...secrets, ACCESS_ALLOWLIST: chosen.join(',') });
+      out(`allow: the Access allowlist is now ${chosen.length} staff e-mail(s); run apply to send it to Cloudflare`);
+      return 0;
+    }
+    const staff = admittedStaff(everyone, secrets.ACCESS_ALLOWLIST);
     if (command === 'staff') {
-      out(`staff — ${staff.length} account(s) the Access allowlist admits (admins, financial staff, active workers):`);
-      for (const email of staff) out(`  ${email}`);
+      out(`staff — ${everyone.length} staff account(s) in the database; the Access allowlist admits ${staff.length}${secrets.ACCESS_ALLOWLIST ? ' (ACCESS_ALLOWLIST)' : ''}:`);
+      for (const email of everyone) out(`  ${staff.includes(email) ? 'admitted' : 'left out'}  ${email}`);
       return 0;
     }
     const readOnly = command === 'plan' || (command === 'rollback' && !flags.has('--yes'));

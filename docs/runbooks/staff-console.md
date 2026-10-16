@@ -115,6 +115,12 @@ keeps answering "does not exist" for up to 30 minutes (this PC's mobile-hotspot 
 
 - Add the worker in the dashboard (Financeiro → Colaboradores), then
   `node scripts/console-setup.mjs apply` — the Access allowlist follows the database.
+- The owner can narrow it: `node scripts/console-setup.mjs allow <e-mail>[,<e-mail>…]` stores
+  `ACCESS_ALLOWLIST` in the secrets file (staff e-mails only; never wider than the database). Since
+  2026-10-16 it holds only the owner's e-mail: the three worker accounts used addresses their
+  holders may not control, and Access would e-mail its codes to whoever owns those inboxes. With an
+  allowlist, a new staff member needs BOTH the dashboard and `allow` (with every e-mail to keep),
+  then `apply`.
 - Remove: deactivate them in the dashboard (the database refuses them at once), then `apply` (Access
   stops admitting them). Their open console session ends at the next request the database refuses,
   and Access ends theirs within 8 h at most — revoke it in Zero Trust → Users to end it now.

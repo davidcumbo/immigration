@@ -211,6 +211,18 @@ describe('the commands, against a stand-in Cloudflare', () => {
     expect(output).not.toContain(HOST.split('.')[0]);
   });
 
+  it('allow narrows the allowlist to chosen staff, refuses anyone else, and apply sends only them', async () => {
+    const file = secretsFile();
+    const refused = await call(['allow', 'stranger@example.com'], { file });
+    expect(refused.code).toBe(1);
+    expect(parseSecrets(fs.readFileSync(file, 'utf8')).ACCESS_ALLOWLIST).toBeUndefined();
+    expect((await call(['allow', 'Boss@Example.com'], { file })).code).toBe(0);
+    expect(parseSecrets(fs.readFileSync(file, 'utf8')).ACCESS_ALLOWLIST).toBe('boss@example.com');
+    const { cloud } = await call(['apply'], { file });
+    const policy = writes(cloud).find((c) => c.url.endsWith('/access/policies'));
+    expect(policy.body.include).toEqual([{ email: { email: 'boss@example.com' } }]);
+  });
+
   it('rollback is a dry run without --yes; with it, the DNS record goes first and Access last', async () => {
     const existing = {
       dns: [{ id: 'dns-1', name: HOST, type: 'AAAA', content: '100::', proxied: true }],
