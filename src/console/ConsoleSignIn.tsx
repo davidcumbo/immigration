@@ -17,8 +17,10 @@ export function ConsoleSignIn({ email }: { email: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // The console has no recovery form: the platform's "Forgot password?" lives on immitrip.com.
+  const consoleT = (key: string) => (key === 'forgot' ? `immitrip.com → ${t('forgot')}` : t(key));
   const fail = (failure: AuthGatewayError) => {
-    setError(authErrorMessage(failure, t, language));
+    setError(authErrorMessage(failure, consoleT, language));
     setBusy(false);
   };
 

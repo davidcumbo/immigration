@@ -32,6 +32,10 @@ describe('Cloudflare Access token verification', () => {
     for (const header of [{ alg: 'none', kid: 'kid-1' }, { alg: 'HS256', kid: 'kid-1' }, { alg: 'RS256' }]) {
       expect(await verifyAccessJwt(`${part(header)}.${body}.AAAA`, CONFIG, source(), NOW)).toBeNull();
     }
+    // Even with a signature our RSA key really made: a header naming any other algorithm is refused.
+    for (const alg of ['HS256', 'none', 'PS256']) {
+      expect(await verifyAccessJwt(await token({}, { alg }), CONFIG, source(), NOW), alg).toBeNull();
+    }
   });
 
   it('refuses another audience, issuer or token type', async () => {
@@ -55,6 +59,7 @@ describe('Cloudflare Access token verification', () => {
     const keys = source();
     expect(await verifyAccessJwt(await token({ sub: '', email: undefined, common_name: 'client-id.access' }), CONFIG, keys, NOW)).toBeNull();
     expect(await verifyAccessJwt(await token({ email: '' }), CONFIG, keys, NOW)).toBeNull();
+    expect(await verifyAccessJwt(await token({ sub: '' }), CONFIG, keys, NOW)).toBeNull();
   });
 
   it('never throws on garbage', async () => {
