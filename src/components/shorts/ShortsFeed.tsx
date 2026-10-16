@@ -135,6 +135,10 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
   const loadingRef = useRef(false);
+  // How many Shorts are on screen as of this render, for loadMore's catch: after its await,
+  // the `items` it closed over may be stale (the viewer can hide the only card meanwhile).
+  const itemCountRef = useRef(items.length);
+  itemCountRef.current = items.length;
   const seenIdsRef = useRef<Set<string>>(new Set(initialShort ? [initialShort.id] : []));
   // Ids already given a second token after a playback failure — see handlePlaybackError.
   const refreshedAfterErrorRef = useRef<Set<string>>(new Set());
@@ -226,11 +230,20 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
       // A failed REQUEST is not an empty feed, and conflating the two is how a broken
       // network, an expired session or a Postgres error all came out as "Ainda não há
       // Shorts para mostrar" — a sentence that told the viewer the catalogue was empty
-      // when it was not. `exhausted` still stops the load effect from spinning on a
-      // persistent failure; `loadFailed` is what lets the empty state say what actually
-      // happened and offer a retry.
-      setLoadFailed(true);
-      setExhausted(true);
+      // when it was not. With nothing on screen, `loadFailed` is what lets the empty state
+      // say what actually happened and offer a retry, and `exhausted` stops the load effect
+      // from spinning on a persistent failure.
+      //
+      // With Shorts on screen, a failed LATER page (slower than the bound above, or dropped)
+      // leaves the stream open: the next swipe near the end asks again. Ending it here left
+      // the viewer on the last card for good, where production appended a slow page when it
+      // came. This cannot spin: nothing loadMore depends on changes on this path (`exhausted`,
+      // `items`, the caller's memoised `loadPage`), so the prefetch effect below runs again
+      // only when the viewer moves.
+      if (itemCountRef.current === 0) {
+        setLoadFailed(true);
+        setExhausted(true);
+      }
     } finally {
       if (generation === streamGeneration.current) {
         loadingRef.current = false;

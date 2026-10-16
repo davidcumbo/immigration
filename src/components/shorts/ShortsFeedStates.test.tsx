@@ -70,6 +70,7 @@ vi.mock('./ShortCard', async () => {
           onRetryToken={p.onRetryToken} onPlaybackError={p.onPlaybackError} onTokenStall={p.onTokenStall}
           isActive={p.isActive} isNear={p.isNear} isNext={p.isNext} muted={p.muted} surface={p.surface}
         />
+        <button type="button" data-dismiss={p.short.id} onClick={() => p.onDismiss(p.short.id)} />
       </div>
     ),
   };
@@ -432,6 +433,65 @@ describe('the black card in Para ti (§1.3)', () => {
     await tick(SHORTS_PLAYBACK.feedPageTimeoutMs - 1);
     expect(host.textContent).not.toContain('Não foi possível carregar os Shorts.');
     await tick(1);
+    expect(host.textContent).toContain('Não foi possível carregar os Shorts.');
+    await act(async () => { button('Tentar de novo')!.click(); });
+    expect(page).toHaveBeenCalledTimes(2);
+  });
+
+  it('a later page slower than 15 s leaves the stream open, and the next swipe near the end asks again (A8)', async () => {
+    // Production appended such a page whenever it came. Ending the stream at the bound left the
+    // viewer on the last card for good: no sentence, no button, nothing more to swipe to.
+    const more = videos.slice(0, 12).map((short, i) => ({ ...short, id: 'more-' + i }));
+    const page = vi.fn(async (): Promise<ShortFeedItem[]> => more);
+    page.mockResolvedValueOnce(videos);
+    page.mockImplementationOnce(() => new Promise<ShortFeedItem[]>(() => undefined));
+    await render({ loadPage: page, resetKey: 'later' });
+    activate(27);
+    expect(page).toHaveBeenCalledTimes(2);
+    await tick(SHORTS_PLAYBACK.feedPageTimeoutMs);
+    // Nothing asks again on its own, however long the viewer stays.
+    await tick(120_000, 10_000);
+    expect(page).toHaveBeenCalledTimes(2);
+    expect(host.querySelectorAll('[data-index]')).toHaveLength(videos.length);
+    activate(28);
+    expect(page).toHaveBeenCalledTimes(3);
+    await act(async () => undefined);
+    expect(host.querySelectorAll('[data-index]')).toHaveLength(videos.length + more.length);
+  });
+
+  it('a failed page is asked again only when the viewer acts, never in a loop (A8)', async () => {
+    // Every page fails at once: if a failure re-ran the prefetch effect (a new loadMore), this
+    // is where it would show, as a storm of requests.
+    const page = vi.fn(async (): Promise<ShortFeedItem[]> => { throw new Error('offline'); });
+    await render({ loadPage: page, resetKey: 'down' });
+    // Nothing on screen: the retry screen, and nothing more on its own.
+    await tick(60_000, 10_000);
+    expect(page).toHaveBeenCalledTimes(1);
+    expect(host.textContent).toContain('Não foi possível carregar os Shorts.');
+    page.mockResolvedValueOnce(videos);
+    await act(async () => { button('Tentar de novo')!.click(); });
+    await tick(1000);
+    expect(page).toHaveBeenCalledTimes(2);
+    expect(host.querySelectorAll('[data-index]')).toHaveLength(videos.length);
+    // Shorts on screen: one ask per swipe near the end, none in between.
+    activate(27);
+    expect(page).toHaveBeenCalledTimes(3);
+    await tick(60_000, 10_000);
+    expect(page).toHaveBeenCalledTimes(3);
+    activate(28);
+    expect(page).toHaveBeenCalledTimes(4);
+    await tick(60_000, 10_000);
+    expect(page).toHaveBeenCalledTimes(4);
+    expect(host.querySelectorAll('[data-index]')).toHaveLength(videos.length);
+  });
+
+  it('a page that fails after the viewer hid the only Short on screen still ends on the retry screen (A8)', async () => {
+    // What decides is what is on screen when the page fails, not the list it was asked with.
+    const page = vi.fn(() => new Promise<ShortFeedItem[]>(() => undefined));
+    await render({ surface: 'direct', resetKey: 'hidden', initialShort: videos[0], loadPage: page });
+    expect(page).toHaveBeenCalledTimes(1);
+    await act(async () => { host.querySelector<HTMLButtonElement>('[data-dismiss="video-0"]')!.click(); });
+    await tick(SHORTS_PLAYBACK.feedPageTimeoutMs);
     expect(host.textContent).toContain('Não foi possível carregar os Shorts.');
     await act(async () => { button('Tentar de novo')!.click(); });
     expect(page).toHaveBeenCalledTimes(2);
