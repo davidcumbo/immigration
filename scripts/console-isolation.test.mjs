@@ -18,6 +18,8 @@ import {
  * reason, naming the right file — on a fixture that breaks it.
  */
 const ROOT = process.cwd();
+// These read every source file of the checkout: seconds on a quiet machine, more beside a parallel build.
+const REAL_TREE_TIMEOUT_MS = 60_000;
 const NO_SECRETS = { CONSOLE_SECRETS_FILE: path.join(os.tmpdir(), 'no-such-console-secrets') };
 const temps = [];
 
@@ -76,13 +78,13 @@ function goodTree(overrides = {}) {
 describe('the repository as it is', () => {
   it('passes every staff console rule', () => {
     expect(staffConsoleFailures(ROOT, NO_SECRETS)).toEqual([]);
-  });
+  }, REAL_TREE_TIMEOUT_MS);
 
   it('really walks the graphs: the console carries the panels and the public entries carry the app', () => {
     expect(moduleGraph(ROOT, [CONSOLE_ENTRY]).files).toEqual(expect.arrayContaining(['src/pages/AdminPage.tsx', 'src/pages/EmployeeDashboardPage.tsx']));
     expect(moduleGraph(ROOT, ['src/main.tsx']).files).toContain('src/App.tsx');
     expect(CONSOLE_FORBIDDEN).toContain('src/lib/serviceWorker.ts');
-  });
+  }, REAL_TREE_TIMEOUT_MS);
 });
 
 describe('every rule fails on the fixture that breaks it', () => {
