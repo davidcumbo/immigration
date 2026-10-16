@@ -56,13 +56,19 @@ const CACHED_ENV: any = {
 
 const ctx: any = { waitUntil: vi.fn() };
 
-function stubUpstream() {
+/** What users_are_blocked answers: a boolean, or the raw Response for a failure. */
+function stubUpstream(blockAnswer: boolean | (() => Response) = false) {
   const calls: { url: string; init: RequestInit }[] = [];
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input);
     calls.push({ url, init });
     if (url.includes('/auth/v1/user')) {
       return new Response(JSON.stringify({ id: USER_ID }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (url.includes('/rest/v1/rpc/users_are_blocked')) {
+      return typeof blockAnswer === 'function'
+        ? blockAnswer()
+        : new Response(JSON.stringify(blockAnswer), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
     if (url.includes('/rest/v1/rpc/get_cached_profile_view')) {
       return new Response(JSON.stringify({
@@ -197,5 +203,36 @@ describe('GET /api/profile/view — Redis behaviour', () => {
 
     expect(response.status).toBe(200);
     expect(calls.filter((c) => c.url.includes('/rest/v1/')).length).toBeGreaterThan(0);
+  });
+});
+
+describe('GET /api/profile/view — the block check fails closed', () => {
+  const CACHED_PAYLOAD = { profile: PROFILE, posts: POSTS, reposts: [], journeys: [], businessProfile: null };
+
+  it('a block in either direction answers the empty view', async () => {
+    redis.get.mockResolvedValue(CACHED_PAYLOAD);
+    stubUpstream(true);
+    const response = await get(PROFILE_ID, CACHED_ENV, authed());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ profile: null, posts: [], reposts: [], journeys: [], businessProfile: null });
+  });
+
+  it.each([
+    ['an error from the check', () => new Response('boom', { status: 500 })],
+    ['an answer that is not a boolean', () => new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } })],
+    ['a network failure', () => { throw new TypeError('fetch failed'); }],
+  ])('%s answers 503 and never the cached profile', async (_label, answer) => {
+    redis.get.mockResolvedValue(CACHED_PAYLOAD);
+    stubUpstream(answer);
+    const response = await get(PROFILE_ID, CACHED_ENV, authed());
+    expect(response.status).toBe(503);
+    expect(JSON.stringify(await response.json())).not.toContain('maria');
+  });
+
+  it('the owner viewing their own profile needs no block check', async () => {
+    const calls = stubUpstream(() => new Response('boom', { status: 500 }));
+    const response = await get(USER_ID, NO_CACHE_ENV, authed());
+    expect(response.status).toBe(200);
+    expect(calls.some((c) => c.url.includes('users_are_blocked'))).toBe(false);
   });
 });

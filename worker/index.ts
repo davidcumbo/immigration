@@ -4006,14 +4006,33 @@ async function handleFeedPage(request: Request, url: URL, env: Env): Promise<Res
 
   const payload = await loadFeedPage(env, token, page, turismoCursor);
   const filtered = await stripBlockedFromFeedPage(payload, token, env);
+  if (!filtered) return blockCheckUnavailable();
   // Private, not public: gated behind a verified session on every request, so a shared proxy
   // must never keep a copy of it even though the payload itself carries no per-caller data.
   return json(filtered, 200, { "Cache-Control": "private, max-age=30", "Vary": "Authorization" });
 }
 
 /**
+ * The viewer's blocks (either direction) among `ids`, or null when the check gave no usable
+ * answer — an error, a non-2xx (callUserRpc resolves on those), or anything but a list of ids.
+ * Null is "undecided", and every caller withholds on it: a blocked author's content is never
+ * served because the check happened to fail.
+ */
+async function blockedAmong(ids: string[], token: string, env: Env): Promise<Set<string> | null> {
+  const check = await callUserRpc("rec_blocked_among", { p_ids: ids }, token, env)
+    .catch(() => ({ ok: false, status: 0, data: null }));
+  if (!check.ok || !Array.isArray(check.data) || !check.data.every((id) => typeof id === "string")) return null;
+  return new Set(check.data as string[]);
+}
+
+/** What a route answers when its block check is undecided: the client's own fallback takes over. */
+function blockCheckUnavailable(): Response {
+  return json({ error: "Temporarily unavailable.", code: "BLOCK_CHECK_UNAVAILABLE" }, 503, { "Retry-After": "5" });
+}
+
+/**
  * Removes a blocked author's posts/stories from an already-loaded (and possibly
- * cache-shared) feed page, per request.
+ * cache-shared) feed page, per request. Null when the block check is undecided.
  *
  * loadFeedPage()'s payload is cached under a key with no viewer in it — the underlying
  * query is deliberately `status = 'approved'` only, never auth.uid()-dependent, so one
@@ -4027,7 +4046,7 @@ async function stripBlockedFromFeedPage(
   payload: FeedPagePayload,
   token: string,
   env: Env,
-): Promise<FeedPagePayload> {
+): Promise<FeedPagePayload | null> {
   const candidateIds = new Set<string>();
   for (const post of payload.posts) {
     const id = (post as { author_id?: unknown }).author_id;
@@ -4039,18 +4058,9 @@ async function stripBlockedFromFeedPage(
   }
   if (candidateIds.size === 0) return payload;
 
-  // Best-effort: a transient failure here must not take the whole feed page down.
-  const blockCheck = await callUserRpc(
-    "rec_blocked_among",
-    { p_ids: Array.from(candidateIds) },
-    token,
-    env,
-  ).catch(() => ({ ok: false, status: 0, data: null }));
-  if (!blockCheck.ok || !Array.isArray(blockCheck.data) || blockCheck.data.length === 0) {
-    return payload;
-  }
-
-  const blocked = new Set(blockCheck.data as string[]);
+  const blocked = await blockedAmong(Array.from(candidateIds), token, env);
+  if (!blocked) return null;
+  if (blocked.size === 0) return payload;
   return {
     ...payload,
     posts: payload.posts.filter((post) => {
@@ -4082,6 +4092,7 @@ async function handleStoryComments(request: Request, url: URL, env: Env): Promis
 
   const comments = await loadStoryComments(env, token, storyId);
   const filtered = await stripBlockedFromComments(comments, token, env);
+  if (!filtered) return blockCheckUnavailable();
   // Private, not public: gated behind a verified session on every request, same reasoning
   // as handleFeedPage — the payload itself carries no per-caller data, but a shared proxy
   // must still never hold a copy of a response that required a session to obtain.
@@ -4092,22 +4103,18 @@ async function handleStoryComments(request: Request, url: URL, env: Env): Promis
  * Removes a blocked author's comments from an already-loaded (and possibly cache-shared)
  * story comment thread, per request — the same place (after the cache, never baked into
  * the cached payload) stripBlockedFromFeedPage applies the same rule for feed posts/stories.
+ * Null when the block check is undecided.
  */
 async function stripBlockedFromComments<T extends { author_id: string }>(
   comments: T[],
   token: string,
   env: Env,
-): Promise<T[]> {
+): Promise<T[] | null> {
   const authorIds = Array.from(new Set(comments.map((c) => c.author_id)));
   if (authorIds.length === 0) return comments;
 
-  // Best-effort: a transient failure here must not take the whole thread down.
-  const blockCheck = await callUserRpc("rec_blocked_among", { p_ids: authorIds }, token, env)
-    .catch(() => ({ ok: false, status: 0, data: null }));
-  if (!blockCheck.ok || !Array.isArray(blockCheck.data) || blockCheck.data.length === 0) {
-    return comments;
-  }
-  const blocked = new Set(blockCheck.data as string[]);
+  const blocked = await blockedAmong(authorIds, token, env);
+  if (!blocked) return null;
   return comments.filter((c) => !blocked.has(c.author_id));
 }
 
@@ -4132,15 +4139,16 @@ async function handleProfileView(request: Request, url: URL, env: Env): Promise<
   // or a viewer with no block would warm the cache and a blocked viewer would then read it
   // straight through.
   if (userId !== profileId) {
-    // Best-effort: a transient failure here must not 500 the whole profile view, so it
-    // fails open into the normal (unblocked) path rather than taking the page down.
+    // Undecided is not "not blocked": an error or anything but a boolean answers 503, and the
+    // client falls back to its own block-aware read (get_profile_by_id).
     const blockCheck = await callUserRpc(
       "users_are_blocked",
       { p_a: userId, p_b: profileId },
       token,
       env,
     ).catch(() => ({ ok: false, status: 0, data: null }));
-    if (blockCheck.ok && blockCheck.data === true) {
+    if (!blockCheck.ok || typeof blockCheck.data !== "boolean") return blockCheckUnavailable();
+    if (blockCheck.data) {
       return json(
         { profile: null, posts: [], reposts: [], journeys: [], businessProfile: null },
         200,
@@ -4206,10 +4214,9 @@ async function handlePathsShortHub(request: Request, url: URL, env: Env): Promis
   let blocked = new Set<string>();
   const ownerIds = shortHubOwnerIds(payload);
   if (ownerIds.length > 0) {
-    // Best-effort, like the feed: a transient failure must not take the panel down.
-    const blockCheck = await callUserRpc("rec_blocked_among", { p_ids: ownerIds }, token, env)
-      .catch(() => ({ ok: false, status: 0, data: null }));
-    if (blockCheck.ok && Array.isArray(blockCheck.data)) blocked = new Set(blockCheck.data as string[]);
+    const answer = await blockedAmong(ownerIds, token, env);
+    if (!answer) return blockCheckUnavailable();
+    blocked = answer;
   }
 
   // Private, not public: gated behind a verified session on every request. The browser keeps
@@ -5427,12 +5434,8 @@ async function handleShortsPlaybackToken(request: Request, env: Env): Promise<Re
       Array.from(facts.values()).filter((fact) => fact.playable && fact.author).map((fact) => fact.author as string),
     ));
     // No authors means nothing is playable on the fast path, and nothing to block-check.
-    let blocked: Set<string> | null = new Set();
-    if (authors.length > 0) {
-      const check = await callUserRpc('rec_blocked_among', { p_ids: authors }, token, env);
-      // A block check that did not answer decides nothing: every id goes to the slow path.
-      blocked = check.ok && Array.isArray(check.data) ? new Set(check.data as string[]) : null;
-    }
+    // A block check that did not answer decides nothing: every id goes to the slow path.
+    const blocked = authors.length > 0 ? await blockedAmong(authors, token, env) : new Set<string>();
     if (blocked) {
       undecided = [];
       for (const id of ids) {
@@ -6095,18 +6098,12 @@ async function handleStoryPlaybackToken(request: Request, env: Env): Promise<Res
   // A blocked author's video story must not be mintable either — turismo_posts' own RLS
   // has no block awareness (see 20260911090000_block_hides_content.sql), so this is
   // checked here, the same way handleShortsPlaybackToken leans on shorts_get_one.
-  // Best-effort: a transient failure here must not take down every OTHER story's token.
+  // An undecided check mints nothing; the next request asks again.
   if (Array.isArray(rows) && rows.length > 0) {
     const authorIds = Array.from(new Set(rows.map((r) => r.user_id).filter(Boolean)));
-    const blockCheck = await callUserRpc(
-      "rec_blocked_among", { p_ids: authorIds }, token, env,
-    ).catch(() => ({ ok: false, status: 0, data: null }));
-    if (blockCheck.ok && Array.isArray(blockCheck.data) && blockCheck.data.length > 0) {
-      const blockedAuthors = new Set(blockCheck.data as string[]);
-      for (const row of rows) {
-        if (blockedAuthors.has(row.user_id)) allowed.delete(row.id);
-      }
-    }
+    const blockedAuthors = await blockedAmong(authorIds, token, env);
+    if (!blockedAuthors) allowed.clear();
+    else for (const row of rows) if (blockedAuthors.has(row.user_id)) allowed.delete(row.id);
   }
 
   const tokens: Record<string, { exp: number; sig: string }> = {};

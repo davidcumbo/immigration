@@ -62,13 +62,21 @@ const CACHED_ENV: any = {
 
 const ctx: any = { waitUntil: vi.fn() };
 
-function stubUpstream() {
+/** What rec_blocked_among answers: the blocked ids among those asked, or the raw Response for a failure. */
+function stubUpstream(blockAnswer: string[] | (() => Response) = []) {
   const calls: { url: string; init: RequestInit }[] = [];
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input);
     calls.push({ url, init });
     if (url.includes('/auth/v1/user')) {
       return new Response(JSON.stringify({ id: USER_ID }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (url.includes('/rest/v1/rpc/rec_blocked_among')) {
+      if (typeof blockAnswer === 'function') return blockAnswer();
+      const asked = (JSON.parse(String(init.body)) as { p_ids: string[] }).p_ids;
+      return new Response(JSON.stringify(asked.filter((id) => blockAnswer.includes(id))), {
+        status: 200, headers: { 'Content-Type': 'application/json' },
+      });
     }
     if (url.includes('/rest/v1/rpc/get_cached_feed_page')) {
       return new Response(JSON.stringify({ posts: POSTS, turismo: [], journeys: JOURNEYS, events: EVENTS, help: HELP }), {
@@ -190,6 +198,39 @@ describe('GET /api/feed/page — Redis behaviour', () => {
   });
 });
 
+describe('GET /api/feed/page — the block check fails closed', () => {
+  const OTHER = 'c4f6b4d0-5555-4a11-9999-abcdefabcdef';
+  const CACHED = {
+    posts: [...POSTS, { id: 'p-2', title: 'Outro', content: 'x', created_at: '2026-08-30T00:00:00Z', author_id: OTHER }],
+    turismo: [{ id: 's-1', user_id: OTHER, created_at: '2026-08-30T00:00:00Z' }],
+    journeys: JOURNEYS, events: EVENTS, help: HELP,
+  };
+
+  it('leaves out a blocked author\'s posts and stories', async () => {
+    redis.get.mockResolvedValue(CACHED);
+    const calls = stubUpstream([OTHER]);
+    const response = await get(CACHED_ENV, authed());
+    expect(response.status).toBe(200);
+    expect(calls.some((c) => c.url.includes('get_cached_feed_page'))).toBe(false);
+    const body = await response.json();
+    expect(body.posts.map((p: { id: string }) => p.id)).toEqual(['p-1']);
+    expect(body.turismo).toEqual([]);
+  });
+
+  it.each([
+    ['an error from the check', () => new Response('boom', { status: 500 })],
+    ['an answer that is not a list of ids', () => new Response(JSON.stringify([{ id: OTHER }]), { status: 200, headers: { 'Content-Type': 'application/json' } })],
+    ['a network failure', () => { throw new TypeError('fetch failed'); }],
+  ])('%s answers 503 and never the unfiltered page', async (_label, answer) => {
+    redis.get.mockResolvedValue(CACHED);
+    const calls = stubUpstream(answer);
+    const response = await get(CACHED_ENV, authed());
+    expect(calls.some((c) => c.url.includes('get_cached_feed_page'))).toBe(false);
+    expect(response.status).toBe(503);
+    expect(JSON.stringify(await response.json())).not.toContain('Outro');
+  });
+});
+
 /**
  * The SQL function and the Worker's validator must agree on the payload's shape.
  *
@@ -226,6 +267,7 @@ describe('GET /api/feed/page — the SQL and the Worker agree on the payload', (
       const url = String(input);
       if (url.includes('/auth/v1/user')) return Response.json({ id: USER_ID });
       if (url.includes('/rest/v1/rpc/get_cached_feed_page')) return Response.json(payload);
+      if (url.includes('/rest/v1/rpc/rec_blocked_among')) return Response.json([]);
       return new Response('not found', { status: 404 });
     }));
   }
