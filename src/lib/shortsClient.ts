@@ -827,6 +827,15 @@ export function resetWorkerCapabilitiesForTests(): void {
   workerRecordsPlaybackErrors = false;
 }
 
+/**
+ * Whether a mint answer has told refusals apart from undecided ids yet: the same Worker (see
+ * above). Until one has, a refusal is the older Worker's silence, which also covers a check
+ * that merely failed.
+ */
+export function mintTellsVerdictsApart(): boolean {
+  return workerRecordsPlaybackErrors;
+}
+
 /** What the Worker's queue is sent: everything, or everything but `playback_error` (see above). */
 function eventsForPipeline(events: ShortEngagementEvent[]): ShortEngagementEvent[] {
   return workerRecordsPlaybackErrors ? events : eventsForDatabase(events);

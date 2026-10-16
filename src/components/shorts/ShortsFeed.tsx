@@ -3,7 +3,7 @@ import { Loader2, Video, WifiOff } from 'lucide-react';
 import { SHORTS_PLAYBACK } from '../../lib/shortsConfig';
 import type { ShortsSurface } from '../../lib/shortsConfig';
 import type { ShortFeedItem, ShortPlaybackToken, ShortPlaybackTokenBatch } from '../../lib/shortsClient';
-import { ShortsPlaybackTokenError, fetchPlaybackTokenBatch, invalidatePlaybackToken, isPlaybackTokenUsable } from '../../lib/shortsClient';
+import { ShortsPlaybackTokenError, fetchPlaybackTokenBatch, invalidatePlaybackToken, isPlaybackTokenUsable, mintTellsVerdictsApart } from '../../lib/shortsClient';
 import { subscribeToNetworkState } from '../../lib/networkStatus';
 import { ShortCard } from './ShortCard';
 import { useAuth } from '../../lib/AuthContext';
@@ -605,11 +605,15 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
   /**
    * The button. Every card the feed had given up on — failed, stalled, on a backoff — is
    * asked again at once, and a server-imposed pause is lifted: the viewer asked. A refusal
-   * is the server's answer about that Short and is not re-asked by a tap on another card.
+   * is the server's answer about that Short and is not re-asked by a tap on another card —
+   * once the Worker tells refusals apart. The one before it (in production on 2026-10-16)
+   * answers a check that merely failed with the same silence as a "no", so there the tap
+   * asks again about refused Shorts too, as it always did.
    */
   const retryTokens = useCallback(() => {
+    const refusalsAreFinal = mintTellsVerdictsApart();
     for (const [id, state] of tokenStateRef.current) {
-      if (state.kind !== 'refused') tokenStateRef.current.delete(id);
+      if (state.kind !== 'refused' || !refusalsAreFinal) tokenStateRef.current.delete(id);
     }
     stallCallsRef.current = new Map();
     mintPausedUntilRef.current = 0;

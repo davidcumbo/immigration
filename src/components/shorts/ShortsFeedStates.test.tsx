@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   invalidate: vi.fn(),
   classify: vi.fn(async () => 'transient' as const),
   network: new Set<(state: string) => void>(),
+  // The Worker these batches come from: the verdict-aware one, unless a test says otherwise.
+  verdictAware: true,
 }));
 vi.mock('../../lib/supabase', () => ({ supabase: {}, AUTH_STORAGE_KEY: 'test-auth' }));
 vi.mock('../../lib/socialApi', () => ({ socialApi: {} }));
@@ -30,6 +32,7 @@ vi.mock('../../lib/shortsClient', async (importOriginal) => {
     ...actual,
     fetchPlaybackTokenBatch: (ids: string[], warm: string[]) => mocks.mint(ids, warm),
     invalidatePlaybackToken: mocks.invalidate,
+    mintTellsVerdictsApart: () => mocks.verdictAware,
     classifyShortMediaFailure: mocks.classify,
     recordShortEngagement: vi.fn(async () => undefined),
     recordShortEngagementOnExit: vi.fn(),
@@ -144,6 +147,7 @@ beforeEach(() => {
   mocks.mint.mockImplementation(async (ids: string[]) => batch(ids));
   mocks.invalidate.mockClear();
   mocks.network.clear();
+  mocks.verdictAware = true;
   loadPage.mockClear();
   HTMLMediaElement.prototype.play = () => Promise.resolve();
   HTMLMediaElement.prototype.pause = vi.fn();
@@ -282,6 +286,33 @@ describe('the black card in Para ti (§1.3)', () => {
 
     await tick(2 * 60_000, 60_000);
     expect(asksFor('video-1')).toBe(2);
+  });
+
+  /** A refused Short (video-11) inside the window while video-13 wears the button; then the tap. */
+  async function tapNextToARefusal() {
+    mocks.mint.mockImplementationOnce(async (ids: string[]) => batch(ids, (id) => (id === 'video-11' ? 'refused' : 'token')));
+    mocks.mint.mockImplementationOnce(async () => { throw new ShortsPlaybackTokenError(401); });
+    await render();
+    activate(8);
+    await act(async () => undefined);
+    activate(13);
+    expect(card('video-13').getAttribute('data-failed')).toBe('true');
+    expect(asksFor('video-11')).toBe(1);
+    await act(async () => { button('Tentar novamente')!.click(); });
+  }
+
+  it('a tap on another card\'s button leaves a refusal alone when the Worker tells refusals apart', async () => {
+    await tapNextToARefusal();
+    expect(asksFor('video-13')).toBe(2);
+    expect(asksFor('video-11')).toBe(1);
+  });
+
+  it('with the Worker before the verdict sets (silence means refusal), the tap asks again about a refused Short too, as production did', async () => {
+    // That Worker's silence also covers a check that merely failed (shorts_get_one erred).
+    mocks.verdictAware = false;
+    await tapNextToARefusal();
+    expect(asksFor('video-13')).toBe(2);
+    expect(asksFor('video-11')).toBe(2);
   });
 
   it('honours a Retry-After: no automatic mint before it ends, the stalled card excluded after it', async () => {
