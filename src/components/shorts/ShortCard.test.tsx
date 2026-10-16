@@ -64,11 +64,18 @@ const SHORT: ShortFeedItem = {
   viewer_liked: false, viewer_saved: false, viewer_following: true, score: null,
 };
 
-function Harness({ isActive = true }: { isActive?: boolean }) {
-  const [short, setShort] = useState(SHORT);
+interface HarnessProps {
+  isActive?: boolean;
+  /** false unmounts the card while the feed state (held here) lives on, as a far card does. */
+  mounted?: boolean;
+  overrides?: Partial<ShortFeedItem>;
+}
+
+function Harness({ isActive = true, mounted = true, overrides }: HarnessProps) {
+  const [short, setShort] = useState(() => ({ ...SHORT, ...overrides }));
   return (
     <MemoryRouter initialEntries={['/shorts']}>
-      <ShortCard
+      {mounted && <ShortCard
         short={short}
         token={undefined}
         isActive={isActive}
@@ -78,19 +85,19 @@ function Harness({ isActive = true }: { isActive?: boolean }) {
         surface="for_you"
         onDismiss={() => {}}
         onCountsChange={(_id, patch) => setShort((current) => ({ ...current, ...patch }))}
-      />
+      />}
     </MemoryRouter>
   );
 }
 
 let host: HTMLDivElement;
 let root: Root;
-async function render(props: { isActive?: boolean } = {}) {
+async function render(props: HarnessProps = {}) {
   await act(async () => { root.render(<Harness {...props} />); });
 }
 const button = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 const rail = () => button('Gostar')!.parentElement!;
-const flush = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
+const flush = () => act(async () => { for (let i = 0; i < 6; i += 1) await Promise.resolve(); });
 
 function deferred() {
   let resolve!: () => void;
@@ -120,7 +127,9 @@ beforeEach(() => {
   root = createRoot(host);
 });
 
-afterEach(() => {
+afterEach(async () => {
+  // The like/save queues live at module level (they outlive a card): let every write settle.
+  await flush();
   act(() => root.unmount());
   host.remove();
   vi.useRealTimers();
@@ -143,6 +152,19 @@ describe('Short card rail: every button stays where the thumb is going', () => {
     expect([...rail().children].map((node) => node.getAttribute('aria-label') ?? node.tagName)).toEqual(labels);
     expect(button('pathsOpenPanel')!.disabled).toBe(false);
     expect(button('pathsOpenPanel')!.className).not.toContain('invisible');
+  });
+
+  it('keeps a drawn compass slot when a later read comes back all-off (a failed read), so the rail never drops', async () => {
+    mocks.paths = { config: { paths_enabled: true, contextual_paths_enabled: true }, known: true };
+    await render();
+    const labels = [...rail().children].map((node) => node.getAttribute('aria-label') ?? node.tagName);
+    expect(button('pathsOpenPanel')!.disabled).toBe(false);
+    // fetchPathsConfig answers a failure with the all-off default.
+    mocks.paths = { config: { paths_enabled: false, contextual_paths_enabled: false }, known: true };
+    await render();
+    expect([...rail().children].map((node) => node.getAttribute('aria-label') ?? node.tagName)).toEqual(labels);
+    expect(button('pathsOpenPanel')!.disabled).toBe(true);
+    expect(button('pathsOpenPanel')!.className).toContain('invisible');
   });
 
   it('gives the compass slot up once the settings say there is no Path, and never holds it signed out', async () => {
@@ -208,6 +230,51 @@ describe('Short card like and save: optimistic, in order', () => {
     expect(mocks.toast).toHaveBeenCalledWith('falhou', 'error');
   });
 
+  it('undoes nothing when every write failed but the server already holds the reader\'s last choice', async () => {
+    // Like then unlike, both writes rejected: the server never changed, and "not liked" is what
+    // the reader ended on — the screen must not jump back to the liked state of the first tap.
+    const first = deferred();
+    mocks.like.mockReturnValueOnce(first.promise).mockRejectedValueOnce(new Error('offline'));
+    await render();
+    act(() => button('Gostar')!.click());
+    act(() => button('Remover gosto')!.click());
+    await act(async () => { first.reject(new Error('offline')); await first.promise.catch(() => undefined); });
+    await flush();
+    expect(mocks.like.mock.calls).toEqual([['short-1', true], ['short-1', false]]);
+    expect(button('Gostar')!.getAttribute('aria-pressed')).toBe('false');
+    expect(button('Gostar')!.textContent).toContain('12');
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
+  it('puts back the state the server confirmed when the last write fails', async () => {
+    // The like reached the server; the unlike did not: the heart comes back, with its count.
+    mocks.like.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('offline'));
+    await render();
+    act(() => button('Gostar')!.click());
+    await flush();
+    act(() => button('Remover gosto')!.click());
+    await flush();
+    expect(button('Remover gosto')!.getAttribute('aria-pressed')).toBe('true');
+    expect(button('Remover gosto')!.textContent).toContain('13');
+    expect(mocks.toast).toHaveBeenCalledWith('falhou', 'error');
+  });
+
+  it('keeps tap order when the card unmounts and mounts again in between (a far card while scrolling)', async () => {
+    const first = deferred();
+    mocks.like.mockReturnValueOnce(first.promise).mockResolvedValueOnce(undefined);
+    await render();
+    act(() => button('Gostar')!.click());
+    await render({ mounted: false });
+    await render({ mounted: true });
+    act(() => button('Remover gosto')!.click());
+    await flush();
+    // The unlike waits for the like the unmounted card sent.
+    expect(mocks.like.mock.calls).toEqual([['short-1', true]]);
+    await act(async () => { first.resolve(); await first.promise; });
+    await flush();
+    expect(mocks.like.mock.calls).toEqual([['short-1', true], ['short-1', false]]);
+  });
+
   it('saves at once and offers the collection only for the save the reader ended on', async () => {
     const first = deferred();
     mocks.save.mockReturnValueOnce(first.promise).mockResolvedValueOnce(undefined);
@@ -251,9 +318,27 @@ describe('Short card caption: never changes under a finger', () => {
     expect(caption().className).toContain('opacity-0');
     expect(caption().className).toContain('transition-opacity');
   });
+
+  it('listens with a native onclick on the card, so iOS sends the click for a tap on the bare video even in the modal', async () => {
+    // ShortViewerModal portals the card to <body>, where React's listeners do not make WebKit
+    // synthesise a click; React's no-op onclick for an onClick prop does.
+    await render();
+    const section = host.querySelector('section')!;
+    expect(typeof section.onclick).toBe('function');
+  });
+
+  it('keeps an expanded caption on screen when the reader taps elsewhere on the card', async () => {
+    vi.useFakeTimers();
+    await render({ overrides: { caption: 'Uma legenda longa '.repeat(8) } });
+    act(() => { [...host.querySelectorAll('button')].find((node) => node.textContent === 'mais')!.click(); });
+    act(() => button('Gostar')!.click());
+    await flush();
+    act(() => { vi.advanceTimersByTime(1500); });
+    expect(caption().className).toContain('opacity-100');
+  });
 });
 
-describe('Short card sideways pull: never takes a tap on a control', () => {
+describe('Short card sideways pull: a tap on a control stays a tap, a real pull still opens the Path', () => {
   beforeEach(() => {
     mocks.paths = { config: { paths_enabled: true, contextual_paths_enabled: true }, known: true };
   });
@@ -265,6 +350,15 @@ describe('Short card sideways pull: never takes a tap on a control', () => {
     const move = touch('touchmove', like, 326, 421);
     expect(move.defaultPrevented).toBe(false);
     touch('touchend', like, 326, 421);
+  });
+
+  it('takes a deliberate pull that starts on a control (the rail, the comment bar, the centre pause)', async () => {
+    await render();
+    const like = button('Gostar')!;
+    touch('touchstart', like, 340, 420);
+    expect(touch('touchmove', like, 326, 421).defaultPrevented).toBe(false);
+    expect(touch('touchmove', like, 300, 423).defaultPrevented).toBe(true);
+    touch('touchend', like, 300, 423);
   });
 
   it('still takes a deliberate pull that starts on the video', async () => {

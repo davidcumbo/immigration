@@ -27,6 +27,7 @@ import { CommentSection } from '../CommentSection';
 import { ShortPlayer } from './ShortPlayer';
 import { ShortPathDrawer, shortPathPanelWidth } from './ShortPathDrawer';
 import { unlockShortVideoSound } from '../../lib/shortsVideoPool';
+import { queueToggleWrite } from '../../lib/shortsToggleWrites';
 import { usePathsConfigState, useShortHub } from '../../hooks/usePaths';
 import { recordPathSignal } from '../../lib/paths/signals';
 import { cn } from '../../lib/utils';
@@ -127,14 +128,18 @@ function RailButton({
 }
 
 /**
- * A touch or press that begins on a control is a tap on that control. Without this test the
- * card's own drag took it whenever the finger rolled 8 px to the left — a right thumb on the
- * rail does exactly that — called preventDefault on the move, and iOS then sent no click.
+ * A touch or press that begins on a control is first a tap on that control. The card's drag
+ * used to claim it after 8 px of leftward roll — a right thumb on the rail rolls exactly like
+ * that — and its preventDefault then cost the tap its click on iOS. From a control the pull has
+ * to be deliberate before it becomes the Paths gesture: longer, and clearly sideways.
  */
 const CONTROLS = 'button, a, input, textarea, select, label, [role="button"]';
 function startsOnControl(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(CONTROLS) !== null;
 }
+/** Travel before a drag decides its axis: from the bare video, and from a control. */
+const DRAG_DECIDE_PX = 8;
+const DRAG_DECIDE_FROM_CONTROL_PX = 24;
 
 export function ShortCard({
   short, token, tokenFailed, tokenRefused, tokenStalled, tokenUndecided, onRetryToken, onPlaybackError, onTokenStall,
@@ -169,10 +174,14 @@ export function ShortCard({
    */
   const [captionVisible, setCaptionVisible] = useState(true);
   const captionTimerRef = useRef<number | null>(null);
+  const expandedRef = useRef(expanded);
+  expandedRef.current = expanded;
 
   const revealCaption = useCallback(() => {
     setCaptionVisible(true);
     if (captionTimerRef.current) window.clearTimeout(captionTimerRef.current);
+    // An expanded caption is being read: a tap elsewhere on the card must not start its hide.
+    if (expandedRef.current) return;
     captionTimerRef.current = window.setTimeout(() => setCaptionVisible(false), 1000);
   }, []);
 
@@ -202,10 +211,15 @@ export function ShortCard({
   const [hubRequested, setHubRequested] = useState(false);
   const { config: pathsConfig, known: pathsConfigKnown } = usePathsConfigState();
   const hasPathToShow = Boolean(user) && pathsConfig.paths_enabled && pathsConfig.contextual_paths_enabled;
-  // The compass's place in the rail is held from the first frame for a signed-in reader: the
-  // Paths settings arrive a moment after the card, and are cached from then on. It is given
-  // up only once they say there is no Path to offer.
-  const holdsPathSlot = Boolean(user) && (!pathsConfigKnown || hasPathToShow);
+  // The compass's place in the rail is held from the first frame for a signed-in reader (the
+  // Paths settings arrive a moment after the card), and once a card has drawn it, it keeps it
+  // for as long as it is mounted: a later answer — on, off, or a failed read that comes back
+  // all-off — only shows or hides the button in its place, never moves the rail under a thumb.
+  // A card first drawn after the settings said "no Path" has no slot at all.
+  const wantsPathSlot = Boolean(user) && (!pathsConfigKnown || hasPathToShow);
+  const [pathSlotHeld, setPathSlotHeld] = useState(wantsPathSlot);
+  if (wantsPathSlot && !pathSlotHeld) setPathSlotHeld(true);
+  const holdsPathSlot = Boolean(user) && (pathSlotHeld || wantsPathSlot);
   const shortHub = useShortHub(short.id, { enabled: hubRequested });
 
   const openPath = useCallback(() => {
@@ -245,6 +259,8 @@ export function ShortCard({
     x: number;
     y: number;
     axis: 'undecided' | 'horizontal' | 'vertical';
+    /** It began on a button or link: only a deliberate pull becomes the Paths gesture. */
+    fromControl: boolean;
     pointerId: number;
     width: number;
     /** Last few samples, for the flick check on release. */
@@ -296,13 +312,13 @@ export function ShortCard({
   gestureDeps.current = { hasPathToShow, pathDrawer, openPath };
 
   /** Shared drag core, driven by either a touch or a mouse stream. */
-  const beginDrag = useCallback((clientX: number, clientY: number, time: number) => {
+  const beginDrag = useCallback((clientX: number, clientY: number, time: number, fromControl: boolean) => {
     const { hasPathToShow: can, pathDrawer: isOpen } = gestureDeps.current;
     if (!can || isOpen) return;
     const width = measurePanel();
     drawerX.set(width);
     dragState.current = {
-      x: clientX, y: clientY, axis: 'undecided', pointerId: -1,
+      x: clientX, y: clientY, axis: 'undecided', fromControl, pointerId: -1,
       width, lastX: clientX, lastT: time, velocity: 0,
     };
   }, [measurePanel, drawerX]);
@@ -315,11 +331,14 @@ export function ShortCard({
     const dy = clientY - st.y;
 
     // Decide the axis once, after ~8px of travel — enough to tell a deliberate sideways
-    // pull from the first pixels of a vertical flick.
+    // pull from the first pixels of a vertical flick. From a control it takes 24px and a
+    // clearly sideways line, so a tap that rolls a little stays a tap (see startsOnControl).
     if (st.axis === 'undecided') {
-      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return false;
+      const decideAt = st.fromControl ? DRAG_DECIDE_FROM_CONTROL_PX : DRAG_DECIDE_PX;
+      if (Math.abs(dx) < decideAt && Math.abs(dy) < decideAt) return false;
+      const sideways = st.fromControl ? Math.abs(dx) > 2 * Math.abs(dy) : Math.abs(dx) > Math.abs(dy);
       // Only a LEFTWARD pull opens the panel (it comes in from the right edge).
-      st.axis = Math.abs(dx) > Math.abs(dy) && dx < 0 ? 'horizontal' : 'vertical';
+      st.axis = sideways && dx < 0 ? 'horizontal' : 'vertical';
       if (st.axis === 'horizontal') {
         setDragging(true); // one render, at claim time only
         // Start loading now, while the finger is still pulling: by the time the panel is
@@ -395,9 +414,8 @@ export function ShortCard({
 
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length !== 1) return; // ignore pinch/multi-touch entirely
-      if (startsOnControl(e.target)) return; // a tap on a button stays a tap
       const touch = e.touches[0];
-      beginDrag(touch.clientX, touch.clientY, e.timeStamp);
+      beginDrag(touch.clientX, touch.clientY, e.timeStamp, startsOnControl(e.target));
     };
     const onTouchMove = (e: TouchEvent) => {
       if (e.touches.length !== 1) return;
@@ -443,8 +461,7 @@ export function ShortCard({
   // to fight, and pointer capture is the cleaner way to survive the cursor leaving the card.
   const onPointerDown = useCallback((e: React.PointerEvent) => {
     if (e.pointerType !== 'mouse') return; // touch is handled natively above
-    if (startsOnControl(e.target)) return; // a click on a button stays a click
-    beginDrag(e.clientX, e.clientY, e.timeStamp);
+    beginDrag(e.clientX, e.clientY, e.timeStamp, startsOnControl(e.target));
     if (dragState.current) dragState.current.pointerId = e.pointerId;
   }, [beginDrag]);
 
@@ -483,56 +500,46 @@ export function ShortCard({
    * Like and save are optimistic: the new state shows the moment the finger lifts, and stays
    * on screen while the write is out. They used to swap the icon for a spinner until the
    * server answered, which hid the new state; on a slow connection the reader saw no heart,
-   * tapped again, and that second tap undid the first.
-   *
-   * Each write sets the state the reader asked for (desiredState), and one control's writes
-   * go out one after another, in tap order, so a quick like → unlike can never reach the
-   * server the other way round. A failed write puts back the state from before its tap,
-   * unless a later tap has changed it again since.
+   * tapped again, and that second tap undid the first. The writes go out in tap order, per
+   * Short, and only a failure that leaves the server holding something else than the
+   * reader's last choice puts the screen back (lib/shortsToggleWrites.ts).
    */
-  const likeWrites = useRef({ chain: Promise.resolve(), seq: 0 });
-  const saveWrites = useRef({ chain: Promise.resolve(), seq: 0 });
-
   const onLike = useCallback(() => {
     if (!requireAuth()) return;
-    const next = !short.viewer_liked;
-    const before = { viewer_liked: short.viewer_liked, likes_count: short.likes_count };
+    const before = short.viewer_liked;
+    const next = !before;
+    const restore = { viewer_liked: before, likes_count: short.likes_count };
     onCountsChange(short.id, {
       viewer_liked: next,
       likes_count: Math.max(0, short.likes_count + (next ? 1 : -1)),
     });
-    const writes = likeWrites.current;
-    const seq = ++writes.seq;
-    writes.chain = writes.chain.then(async () => {
-      try {
-        await toggleShortLike(short.id, next);
-      } catch (error) {
-        if (seq === writes.seq) onCountsChange(short.id, before);
+    queueToggleWrite(`like:${short.id}`, before, next, (state) => toggleShortLike(short.id, state), {
+      onLatestFailed: (error) => {
+        onCountsChange(short.id, restore);
         addToast(shortsErrorMessage(error), 'error');
-      }
+      },
     });
   }, [requireAuth, short, onCountsChange, addToast]);
 
   const onSave = useCallback(() => {
     if (!requireAuth()) return;
-    const next = !short.viewer_saved;
-    const before = { viewer_saved: short.viewer_saved, saves_count: short.saves_count };
+    const before = short.viewer_saved;
+    const next = !before;
+    const restore = { viewer_saved: before, saves_count: short.saves_count };
     onCountsChange(short.id, {
       viewer_saved: next,
       saves_count: Math.max(0, short.saves_count + (next ? 1 : -1)),
     });
-    const writes = saveWrites.current;
-    const seq = ++writes.seq;
-    writes.chain = writes.chain.then(async () => {
-      try {
-        await toggleShortSave(short.id, next);
-        if (seq !== writes.seq) return; // a later tap decides what to offer
+    queueToggleWrite(`save:${short.id}`, before, next, (state) => toggleShortSave(short.id, state), {
+      // Only the save the reader ended on offers the collection (or takes the offer back).
+      onLatestDone: () => {
         if (next) promptSaveToCollection({ type: 'short', targetId: short.id });
         else dismissSavePrompt({ type: 'short', targetId: short.id });
-      } catch (error) {
-        if (seq === writes.seq) onCountsChange(short.id, before);
+      },
+      onLatestFailed: (error) => {
+        onCountsChange(short.id, restore);
         addToast(shortsErrorMessage(error), 'error');
-      }
+      },
     });
   }, [requireAuth, short, onCountsChange, addToast]);
 
@@ -602,15 +609,18 @@ export function ShortCard({
 
   return (
     <section
-      className="relative h-full w-full snap-start snap-always overflow-hidden bg-black"
+      className="relative h-full w-full snap-start snap-always overflow-hidden bg-black [-webkit-tap-highlight-color:transparent]"
       aria-roledescription="Short"
       // Any tap anywhere on the card brings the name and caption back for another second.
       // On the CLICK, not on the finger going down: the caption holds a link, and when a
       // link becomes visible during a touch iOS WebKit treats that touch as a hover and
       // sends no click at all — the first tap on any button after a second of watching
-      // only brought the caption back. Capture phase and no preventDefault/stopPropagation
-      // on purpose: this only observes the tap, it never takes it.
-      onClickCapture={revealCaption}
+      // only brought the caption back. An onClick (bubble phase), not onClickCapture: React
+      // gives an element with onClick a native no-op onclick, and that is what makes iOS
+      // send a click for a tap on the bare video inside ShortViewerModal, which is portalled
+      // to <body> where React's own listeners do not count for WebKit. No preventDefault or
+      // stopPropagation: this only observes the tap, it never takes it.
+      onClick={revealCaption}
       aria-label={short.caption || `Short de ${short.page_name ?? 'uma página'}`}
       // touch-action:pan-y so the browser's native vertical scroll-snap keeps working;
       // the pointer handler below only tracks horizontal intent. Without this, a firm
@@ -759,7 +769,7 @@ export function ShortCard({
         'absolute inset-x-0 z-10 p-3 pb-3 pr-14 md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))]',
         // Fades out rather than cutting, and stops taking taps once gone so it never swallows
         // a touch meant for the video underneath it. Coming back is instant, and happens on
-        // a click (see the section's onClickCapture), so it never changes during a touch.
+        // a click (see the section's onClick), so it never changes during a touch.
         captionVisible ? 'opacity-100' : 'pointer-events-none opacity-0 transition-opacity duration-500',
         immersive
           ? 'bottom-[calc(3.5rem+env(safe-area-inset-bottom))]'
