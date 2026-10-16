@@ -26,7 +26,7 @@ vi.mock('../../lib/AuthContext', () => ({ useAuth: () => ({ session: mocks.viewe
 vi.mock('../../hooks/usePeopleSuggestionFrequency', () => ({ usePeopleSuggestionFrequency: () => ({ enabled: mocks.enabled, addedToday: 0, budget: railBudget() }) }));
 vi.mock('../../hooks/usePeopleSuggestions', () => ({ usePeopleSuggestions: () => ({ people: mocks.people, dismiss: vi.fn() }) }));
 vi.mock('../../hooks/useCommunitySuggestionFrequency', () => ({ useCommunitySuggestionFrequency: () => ({ enabled: mocks.enabled, joinedToday: 0, budget: railBudget() }) }));
-vi.mock('../../hooks/useCommunitySuggestions', () => ({ useCommunitySuggestions: () => ({ communities: mocks.groups, joinedCount: 0, join: vi.fn(), dismiss: vi.fn(), busy: false }) }));
+vi.mock('../../hooks/useCommunitySuggestions', () => ({ useCommunitySuggestions: () => ({ communities: mocks.groups, join: vi.fn(), dismiss: vi.fn(), busy: false }) }));
 // The ads engine is stood in for: adAt(n) is 'the ad after the n-th Short', the placement rule is real.
 vi.mock('../../lib/sponsoredShorts', async () => ({ ...(await vi.importActual<object>('../../lib/sponsoredShorts')), useSponsoredShorts: () => ({ adAt: (n: number) => mocks.ad(n) }) }));
 vi.mock('../ads/ShortAdSlide', () => ({ ShortAdSlide: (p: any) => <button data-ad={p.choice.unit.id} data-active={p.isActive} onClick={p.onPlaybackComplete}>ad</button> }));

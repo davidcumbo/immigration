@@ -49,7 +49,9 @@ import path from 'node:path';
  */
 // 2026-10-15: 741 after the wave-1 journey-card batch (journey_viewer_state, 20261009271000) removed
 // the per-card reads, net of calls added since by other features.
-const BASELINE = 741;
+// 2026-10-16: 738 after wave 2's package A: the communities rail's group_members read and the two
+// test-only daily counters (user_follows, group_members) are gone.
+const BASELINE = 738;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.
