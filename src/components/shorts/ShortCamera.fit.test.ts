@@ -12,4 +12,18 @@ describe('the Shorts camera viewfinder', () => {
     expect(video).toContain('object-contain');
     expect(video).not.toContain('object-cover');
   });
+
+  it('draws the thirds grid over the recorded frame, not over the black bands around it', () => {
+    const source = readSource('src/components/shorts/ShortCamera.tsx');
+    // The camera's frame size is kept from the stream...
+    expect(source).toContain('onLoadedMetadata');
+    expect(source).toMatch(/setFrame\(w > 0 && h > 0 \? \{ w, h \} : null\)/);
+    // ...the viewfinder is a size container, and the grid is the same contain box as the video.
+    expect(source).toContain('[container-type:size]');
+    const start = source.indexOf('data-testid="short-camera-grid"');
+    const grid = source.slice(source.lastIndexOf('{grid && (', start), start);
+    expect(grid).toContain('width: `min(100cqw, calc(100cqh * ${frame.w} / ${frame.h}))`');
+    expect(grid).toContain('aspectRatio: `${frame.w} / ${frame.h}`');
+    expect(grid).toContain('left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2');
+  });
 });

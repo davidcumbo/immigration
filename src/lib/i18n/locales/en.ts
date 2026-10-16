@@ -579,7 +579,7 @@ const en: Record<string, string> = {
   "shortComposerErrCompressedTooBig": "Even optimized, the video is larger than the maximum ({mb} MB). Choose a shorter video.",
   "shortComposerPreviewPlay": "Play preview",
   "shortComposerPreviewPause": "Pause preview",
-  "shortComposerHorizontal": "This video is horizontal: it will show with side bars, never stretched or cropped.",
+  "shortComposerHorizontal": "This video is horizontal: it will show whole, with black bands above and below — never stretched or cropped.",
   "shortComposerChange": "Change video",
   "shortComposerSectionPage": "Publish as",
   "shortComposerPageFallback": "Page",

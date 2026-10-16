@@ -116,7 +116,7 @@ const fr: Record<string, string> = {
   'preview.where.EXPLORE': 'Une vignette 3:4 parmi les Shorts d\'Explorer : l\'image est recadrée au centre.',
   'preview.where.SEARCH': 'En haut des résultats, uniquement quand la publicité répond à la recherche.',
   'preview.where.PANFILO_SPONSORED': 'Après une réponse complète de Panfilo sur le sujet de la publicité, auprès de personnes qui se rendent dans une destination ciblée par l’ensemble — jamais dans la réponse.',
-  'preview.where.SHORTS': 'En plein écran entre les Shorts, comme un Short de plus. Une vidéo en 9:16 remplit l’écran ; une vidéo plus large est affichée en entier, avec des bandes noires.',
+  'preview.where.SHORTS': 'En plein écran entre les Shorts, comme un Short de plus. La vidéo est toujours affichée en entier : une vidéo 9:16 occupe toute la largeur du téléphone (sur les plus hauts, avec des bandes noires en haut et en bas) ; une vidéo plus large est affichée avec des bandes noires.',
   'preview.whereVideo.FEED': 'Entre les publications du fil, dans une carte 4:5 : la couverture de la vidéo, recadrée au centre ; la vidéo démarre quand la personne la touche.',
   'preview.whereVideo.STORIES': 'En plein écran entre les stories des personnes : la couverture pendant 5 secondes ; si la personne la touche, la vidéo est lue en entier jusqu’à la fin.',
   'preview.whereVideo.EXPLORE': 'Une vignette 3:4 parmi les Shorts d’Explorer : la couverture de la vidéo, recadrée au centre ; un toucher ouvre la publicité, où la vidéo est lue.',

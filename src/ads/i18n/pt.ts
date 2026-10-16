@@ -115,7 +115,7 @@ const pt: Record<string, string> = {
   'preview.where.EXPLORE': 'Um mosaico 3:4 entre os Shorts do Explorar — a imagem é recortada ao centro.',
   'preview.where.SEARCH': 'No topo dos resultados, só quando o anúncio responde à pesquisa.',
   'preview.where.PANFILO_SPONSORED': 'Depois de uma resposta concluída do Panfilo sobre o tema do anúncio, a quem vai para um destino que o conjunto visa — nunca dentro da resposta.',
-  'preview.where.SHORTS': 'Em ecrã inteiro entre os Shorts, como mais um Short. Um vídeo 9:16 enche o ecrã; um mais largo aparece inteiro, com faixas pretas.',
+  'preview.where.SHORTS': 'Em ecrã inteiro entre os Shorts, como mais um Short. O vídeo aparece sempre inteiro: um 9:16 ocupa a largura toda do telemóvel (nos mais altos, com faixas pretas em cima e em baixo); um mais largo aparece com faixas pretas.',
   'preview.whereVideo.FEED': 'Entre publicações do Feed, num cartão 4:5 — mostra a capa do vídeo, recortada ao centro, e o vídeo reproduz quando a pessoa toca.',
   'preview.whereVideo.STORIES': 'Em ecrã inteiro entre as histórias de pessoas — mostra a capa durante 5 segundos; se a pessoa tocar, o vídeo reproduz até ao fim, inteiro.',
   'preview.whereVideo.EXPLORE': 'Um mosaico 3:4 entre os Shorts do Explorar — mostra a capa do vídeo, recortada ao centro; ao tocar, abre o anúncio, onde o vídeo reproduz.',
