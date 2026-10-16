@@ -80,6 +80,7 @@ export interface ShortStudioItem {
  * Why a card could not play, in the fixed vocabulary the Worker's telemetry accepts. The
  * ranking never sees these: the ingest route writes them to Analytics Engine and drops them
  * before the queue, and the direct RPC path strips them here (see recordShortEngagementDirect).
+ * Nothing is sent at all until the Worker has shown it records them (workerRecordsPlaybackErrors).
  */
 export const SHORT_PLAYBACK_ERROR_REASONS = [
   'no_token', 'refused', 'undecided', 'expired', 'missing', 'transient', 'stalled', 'decode', 'autoplay_blocked',
@@ -557,6 +558,8 @@ async function requestPlaybackTokens(shortIds: string[], warm: string[] = []): P
   let refused: string[];
   let undecided: string[];
   if (declaredRefused || declaredUndecided) {
+    // The Worker that tells the verdicts apart is also the one that records playback errors.
+    workerRecordsPlaybackErrors = true;
     // A Worker that tells the two apart. Only what it positively refused is refused; an id
     // it listed as undecided — or forgot to list at all — is asked again, never written off.
     const no = new Set((declaredRefused ?? []).filter((id) => asked.has(id) && !tokens[id]));
@@ -770,6 +773,9 @@ export async function recordShortEngagement(
 ): Promise<void> {
   if (events.length === 0) return;
   if (engagementPipelineState() !== 'off') {
+    // Nothing the queue would keep: neither the database nor this Worker has a use for it.
+    const sendable = eventsForPipeline(events);
+    if (sendable.length === 0) return;
     let token: string | undefined;
     try {
       token = (await supabase.auth.getSession()).data.session?.access_token;
@@ -777,7 +783,7 @@ export async function recordShortEngagement(
       token = undefined;
     }
     if (token) {
-      const batch = { shortId, surface, events };
+      const batch = { shortId, surface, events: sendable };
       const id = crypto.randomUUID();
       const transport = { fetch: (...args: Parameters<typeof fetch>) => fetch(...args), now: Date.now };
       const outcome = await sendToPipeline(batch, token, id, transport);
@@ -801,6 +807,27 @@ export async function recordShortEngagement(
  */
 function eventsForDatabase(events: ShortEngagementEvent[]): ShortEngagementEvent[] {
   return events.filter((event) => event.type !== 'playback_error');
+}
+
+/**
+ * Whether the Worker this page talks to records `playback_error` (A10). The Worker before it —
+ * the one in production on 2026-10-16 — skips the type event by event, and answers a batch made
+ * only of them with a 400 after charging the account's engagement limiter (40 a minute, already
+ * refusing about a third of the batches) for it: no telemetry, and real impressions and views
+ * pushed towards a 429. Its mint answers without `refused`/`undecided`; the Worker that splits
+ * those verdicts is the one that records the errors, so the first mint answer carrying them
+ * turns the events on for the rest of the page's life.
+ */
+let workerRecordsPlaybackErrors = false;
+
+/** Test-only: a page that has not yet heard from a verdict-aware Worker. */
+export function resetWorkerCapabilitiesForTests(): void {
+  workerRecordsPlaybackErrors = false;
+}
+
+/** What the Worker's queue is sent: everything, or everything but `playback_error` (see above). */
+function eventsForPipeline(events: ShortEngagementEvent[]): ShortEngagementEvent[] {
+  return workerRecordsPlaybackErrors ? events : eventsForDatabase(events);
 }
 
 async function recordShortEngagementDirect(
@@ -853,8 +880,10 @@ export function recordShortEngagementOnExit(
   // The page gets one request and no second chance, so the queue is used only once it has
   // already accepted a batch in this tab; until then, exactly the request this always sent.
   if (token && engagementPipelineState() === 'serving') {
+    const sendable = eventsForPipeline(events);
+    if (sendable.length === 0) return;
     void sendToPipeline(
-      { shortId, surface, events },
+      { shortId, surface, events: sendable },
       token,
       crypto.randomUUID(),
       { fetch: (...args: Parameters<typeof fetch>) => fetch(...args), now: Date.now },

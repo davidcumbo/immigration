@@ -8,7 +8,7 @@
  * device's clock against the server's `exp`.
  */
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SHORTS_PLAYBACK } from './shortsConfig';
 import { supabase } from './supabase';
 import {
@@ -20,8 +20,11 @@ import {
   invalidatePlaybackToken,
   isPlaybackTokenUsable,
   primePlaybackTokens,
+  recordShortEngagement,
+  resetWorkerCapabilitiesForTests,
   shortMediaUrl,
 } from './shortsClient';
+import { resetEngagementPipeline } from './engagementPipeline';
 
 vi.mock('./supabase', () => ({
   supabase: { auth: { getSession: async () => ({ data: { session: { access_token: 'jwt' } } }) } },
@@ -490,5 +493,49 @@ describe('reopening a Short after closing it', () => {
     const stale = tokenUsableFor(-1);
     expect(shortMediaUrl(SHORT_A, VIDEO_KEY, stale)).toBeNull();
     expect(isPlaybackTokenUsable(stale)).toBe(false);
+  });
+});
+
+describe('playback_error and the Worker that records it (A10)', () => {
+  beforeEach(() => {
+    resetWorkerCapabilitiesForTests();
+    resetEngagementPipeline();
+  });
+  afterEach(() => {
+    resetWorkerCapabilitiesForTests();
+    resetEngagementPipeline();
+  });
+
+  /** A Worker that mints like `mint` and accepts every engagement batch. */
+  const stubWorker = (mint: unknown) => {
+    const spy = vi.fn(async (url: string) => (url === '/api/events/shorts'
+      ? new Response(JSON.stringify({ accepted: true }), { status: 202 })
+      : jsonResponse(mint)));
+    vi.stubGlobal('fetch', spy);
+    return spy;
+  };
+  const queued = (spy: ReturnType<typeof stubWorker>) => spy.mock.calls
+    .filter((call) => (call as unknown[])[0] === '/api/events/shorts')
+    .map((call) => JSON.parse(String(((call as unknown[])[1] as RequestInit).body)).items[0].events);
+
+  it('the Worker in production (a mint without verdict sets) is never sent one — nor a batch of nothing else', async () => {
+    // That Worker skips the type event by event and answers an errors-only batch with a 400,
+    // after charging the account's engagement limiter for it.
+    const spy = stubWorker({ tokens: { [SHORT_A]: serverToken() }, ttl: 1800 });
+    await fetchPlaybackTokens([SHORT_A]);
+    await recordShortEngagement(SHORT_A, [{ type: 'impression' }, { type: 'playback_error', reason: 'no_token' }], 'for_you');
+    await recordShortEngagement(SHORT_B, [{ type: 'playback_error', reason: 'stalled' }], 'for_you');
+    expect(queued(spy)).toEqual([[{ type: 'impression' }]]);
+  });
+
+  it('a Worker whose mint tells the verdicts apart gets them, alone or not, as designed', async () => {
+    const spy = stubWorker({ tokens: { [SHORT_A]: serverToken() }, refused: [], undecided: [], ttl: 1800 });
+    await fetchPlaybackTokens([SHORT_A]);
+    await recordShortEngagement(SHORT_A, [{ type: 'impression' }, { type: 'playback_error', reason: 'no_token' }], 'for_you');
+    await recordShortEngagement(SHORT_B, [{ type: 'playback_error', reason: 'stalled' }], 'for_you');
+    expect(queued(spy)).toEqual([
+      [{ type: 'impression' }, { type: 'playback_error', reason: 'no_token' }],
+      [{ type: 'playback_error', reason: 'stalled' }],
+    ]);
   });
 });
