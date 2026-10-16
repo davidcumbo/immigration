@@ -543,8 +543,10 @@ async function requestPlaybackTokens(shortIds: string[], warm: string[] = []): P
     body = (await res.json()) as typeof body;
   } catch {
     // A 200 that is not JSON means the request was answered by something other than the
-    // Worker — in practice the SPA shell, served by whatever handled the route instead.
-    throw new ShortsPlaybackTokenError(res.status);
+    // Worker — in practice the SPA shell, served by whatever handled the route instead. A body
+    // the deadline cut off is not that: the headers came and the rest never did, which is no
+    // answer at all (0), the status the feed asks again about on its own.
+    throw new ShortsPlaybackTokenError(signal.aborted ? 0 : res.status);
   }
   const ttls: ShortPlaybackTokenTtls = { ttl: body.ttl, posterTtl: body.poster_ttl ?? body.posterTtl };
   const tokens: Record<string, ShortPlaybackToken> = {};

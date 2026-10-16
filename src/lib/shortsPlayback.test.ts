@@ -245,7 +245,7 @@ describe('fetchPlaybackTokens', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('<!doctype html><html></html>', {
       status: 200, headers: { 'Content-Type': 'text/html' },
     })));
-    await expect(fetchPlaybackTokens([SHORT_A])).rejects.toBeInstanceOf(ShortsPlaybackTokenError);
+    await expect(fetchPlaybackTokens([SHORT_A])).rejects.toMatchObject({ name: 'ShortsPlaybackTokenError', status: 200 });
   });
 
   it('reports a network failure as a request failure with status 0', async () => {
@@ -313,6 +313,25 @@ describe('fetchPlaybackTokens', () => {
     } finally {
       auth.getSession = getSession;
     }
+  });
+
+  it('a deadline that fires while the body is still arriving is no answer (status 0), not the 200 of its headers', async () => {
+    // The headers came and the body never finished: the same dead socket as no answer at all.
+    // Reported with the headers' 200 it read as a refusal of the request, which the feed never
+    // asks again about on its own.
+    vi.useFakeTimers();
+    withoutNativeTimeoutSignal();
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => new Response(
+      new ReadableStream({
+        start(controller) {
+          init?.signal?.addEventListener('abort', () => controller.error(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+        },
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    )));
+    const failed = expect(fetchPlaybackTokens([SHORT_A])).rejects.toMatchObject({ name: 'ShortsPlaybackTokenError', status: 0 });
+    await vi.advanceTimersByTimeAsync(SHORTS_PLAYBACK.tokenRequestTimeoutMs + 1);
+    await failed;
   });
 });
 
