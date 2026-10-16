@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readSource } from '../test/readSource';
 
 /**
  * The Shorts surface: the tab already showing stays as it is (tapping it used to throw the
@@ -61,6 +62,14 @@ afterEach(() => {
 describe('Shorts page', () => {
   it('opts the whole surface out of the route spring and scroll reveals', () => {
     expect((host.firstElementChild as HTMLElement).getAttribute('data-motion')).toBe('off');
+  });
+
+  it('is not slid by the main container easing its padding away on the way in (App.tsx)', () => {
+    // Measured: entering /shorts from another page eased the Navbar's 2rem away over 0.3s,
+    // and every control moved 32px under the finger.
+    const app = readSource('src/App.tsx');
+    expect(app).toContain('!isShortsRoute && "transition-all duration-300"');
+    expect(app).not.toContain('"flex-grow relative transition-all duration-300"');
   });
 
   it('keeps the feed being watched when the tab already showing is tapped', () => {
