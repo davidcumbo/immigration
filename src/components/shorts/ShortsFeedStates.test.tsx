@@ -320,8 +320,8 @@ describe('the black card in Para ti (§1.3)', () => {
     await render();
     activate(12);
     expect(requests).toHaveLength(2);
-    // The newer batch (video-13 onwards) fails; the older one answers afterwards.
-    await act(async () => { requests[1].reject(new ShortsPlaybackTokenError(0)); });
+    // The newer batch (video-13 onwards) is refused (the session); the older one answers afterwards.
+    await act(async () => { requests[1].reject(new ShortsPlaybackTokenError(401)); });
     await act(async () => { requests[0].resolve(batch(requests[0].ids)); });
     expect(card('video-12').getAttribute('data-token')).toBe('token');
     expect(card('video-13').getAttribute('data-failed')).toBe('true');
@@ -336,7 +336,7 @@ describe('the black card in Para ti (§1.3)', () => {
   });
 
   it('asks again when the page comes back to the foreground after a mint failed', async () => {
-    mocks.mint.mockImplementationOnce(async () => { throw new ShortsPlaybackTokenError(0); });
+    mocks.mint.mockImplementationOnce(async () => { throw new ShortsPlaybackTokenError(401); });
     await render();
     expect(mocks.mint).toHaveBeenCalledTimes(1);
     expect(card('video-0').getAttribute('data-failed')).toBe('true');
@@ -354,11 +354,12 @@ describe('the black card in Para ti (§1.3)', () => {
     holdMints();
     await render();
     expect(requests).toHaveLength(1);
-    // Locked and unlocked while the request was in flight: iOS suspended it, and its timeout
-    // fires only once the page is visible again — after the foreground handler has run.
+    // Locked and unlocked while the request was in flight: iOS suspended it, and the session
+    // it carried aged out meanwhile — the refusal arrives only once the page is visible again,
+    // after the foreground handler has run.
     await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
     expect(requests).toHaveLength(1);
-    await act(async () => { requests[0].reject(new ShortsPlaybackTokenError(0)); });
+    await act(async () => { requests[0].reject(new ShortsPlaybackTokenError(401)); });
     // Not the button: that failure happened while nobody was looking. One more ask, on the backoff.
     expect(card('video-0').getAttribute('data-failed')).toBeNull();
     expect(host.textContent).not.toContain('Tentar novamente');
@@ -367,11 +368,46 @@ describe('the black card in Para ti (§1.3)', () => {
     expect(requests[1].ids).toContain('video-0');
     await act(async () => { requests[1].resolve(batch(requests[1].ids)); });
     expect(card('video-0').getAttribute('data-token')).toBe('token');
-    // A request that left AFTER the page came back and fails is a failure of its own.
+    // A request that left AFTER the page came back and is refused is a failure of its own.
     activate(12);
     expect(requests).toHaveLength(3);
-    await act(async () => { requests[2].reject(new ShortsPlaybackTokenError(0)); });
+    await act(async () => { requests[2].reject(new ShortsPlaybackTokenError(401)); });
     expect(card('video-13').getAttribute('data-failed')).toBe('true');
+  });
+
+  it('a request that got no answer (network, timeout) is asked again on its own — the next swipes never meet a stranded error', async () => {
+    // Production asked again on the next swipe; a terminal "failed" here left every card of
+    // the batch on the error overlay until a tap.
+    mocks.mint.mockImplementationOnce(async () => { throw new ShortsPlaybackTokenError(0); });
+    await render();
+    expect(mocks.mint).toHaveBeenCalledTimes(1);
+    expect(card('video-0').getAttribute('data-failed')).toBeNull();
+    expect(host.textContent).not.toContain('Tentar novamente');
+    await tick(1000);
+    expect(mocks.mint).toHaveBeenCalledTimes(2);
+    for (const index of [0, 1, 2, 3, 4, 5]) {
+      activate(index);
+      expect(card(`video-${index}`).getAttribute('data-token')).toBe('token');
+    }
+    expect(host.textContent).not.toContain('Tentar novamente');
+  });
+
+  it('a server error is transient too, and a connection that stays down costs three automatic asks, then the button', async () => {
+    mocks.mint.mockImplementation(async () => { throw new ShortsPlaybackTokenError(0); });
+    mocks.mint.mockImplementationOnce(async () => { throw new ShortsPlaybackTokenError(500); });
+    await render();
+    await tick(60_000);
+    expect(asksFor('video-1')).toBe(1 + SHORTS_PLAYBACK.tokenMaxAutomaticRetries);
+    expect(card('video-1').getAttribute('data-stalled')).toBe('true');
+    expect(card('video-0').textContent).toContain('Não foi possível carregar este vídeo.');
+    // The connection coming back asks again; nothing before it.
+    const before = mocks.mint.mock.calls.length;
+    await tick(60_000);
+    expect(mocks.mint.mock.calls.length).toBe(before);
+    mocks.mint.mockImplementation(async (ids: string[]) => batch(ids));
+    await act(async () => { for (const listener of mocks.network) listener('online'); });
+    expect(mocks.mint.mock.calls.length).toBe(before + 1);
+    expect(card('video-0').getAttribute('data-token')).toBe('token');
   });
 
   it('a feed page that never answers becomes the retry screen within 15 s, and the button asks again', async () => {

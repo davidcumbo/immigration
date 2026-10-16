@@ -40,7 +40,9 @@ interface ShortsFeedProps {
  *              asked again at `nextAt`, the n-th automatic retry
  *   stalled    the feed gave up re-asking on its own: the button, a reconnect or the page
  *              coming back to the foreground are the only ways out
- *   failed     the request itself failed (network, timeout, session): same ways out
+ *   failed     the request itself was refused (an expired session, a bad request): same ways
+ *              out. A request that got no answer at all (network, timeout) or a server error
+ *              is `undecided` instead, on the automatic backoff.
  *
  * One machine per id and ONE scheduler below that owns every automatic re-mint. Before
  * this, three independent flags (a feed-wide "request failed", a set of refused ids and a
@@ -420,22 +422,33 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
           for (const id of ids) if (ownsVerdict(id)) scheduleUndecided(id, now, retryAfterMs);
           pauseMints(now, retryAfterMs);
         } else {
-          // The request itself failed (offline, a dead socket, the timeout, the session):
-          // nothing was decided about these ids. Failed per id, never feed-wide — a later
-          // answer about OTHER ids must not clear this card's overlay while it still has no
-          // token. A reconnect, the page coming back or the button ask again.
+          // The request itself failed: nothing was decided about these ids. Never feed-wide —
+          // a later answer about OTHER ids must not clear this card's overlay while it still
+          // has no token.
           //
-          // Unless the request left BEFORE the page last came back (or the connection did)
-          // and failed only after: iOS suspends a backgrounded fetch and its timeout fires on
-          // resume, after `visibilitychange` has already released everything there was to
-          // release. That is not a failure the viewer should be handed — it is asked again,
-          // on the backoff, as one of the automatic retries.
+          // No answer at all (status 0: offline, a dead socket after a 4G handover, the
+          // timeout) or a server error is transient, and goes on the same bounded backoff as
+          // an undecided id: 1/3/8 s, three automatic asks, then the button. As a terminal
+          // `failed` it stranded the whole batch — up to 18 cards, each wearing the error and
+          // the button — until a tap, while production asked again on the very next swipe
+          // (measured against the production Worker, 2026-10-16: one "Load failed", then six
+          // swipes on a working network, six error cards and no second mint).
+          //
+          // The same goes for a request that left BEFORE the page last came back (or the
+          // connection did) and failed only after, whatever its status: iOS suspends a
+          // backgrounded fetch and its timeout fires on resume, after `visibilitychange` has
+          // already released everything there was to release.
+          //
+          // What stays a failure of its own is a refusal of the request (401 session, 400):
+          // asking again at once would get the same answer. A reconnect, the page coming back
+          // or the button ask again.
           const suspended = revivesAtAsk < reviveCountRef.current;
+          const transient = status === 0 || status >= 500;
           for (const id of ids) {
             // A card already handed to the viewer (stalled), or asked about again since, is
             // not this request's to decide.
             if (!ownsVerdict(id)) continue;
-            if (suspended) scheduleUndecided(id, now);
+            if (suspended || transient) scheduleUndecided(id, now);
             else tokenStateRef.current.set(id, { kind: 'failed' });
           }
         }
