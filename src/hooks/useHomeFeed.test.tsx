@@ -8,10 +8,12 @@ import { useHomeFeed } from './useHomeFeed';
 import type { HomePageOutcome, HomePagePayload } from '../lib/homeAggregatorClient';
 
 const mocks = vi.hoisted(() => ({
-  page: vi.fn(), config: vi.fn(), overlay: vi.fn(), from: vi.fn(), rpc: vi.fn(),
+  page: vi.fn(), config: vi.fn(), overlay: vi.fn(), from: vi.fn(), rpc: vi.fn(), getSession: vi.fn(),
   reconnect: undefined as (() => void) | undefined,
 }));
-vi.mock('../lib/supabase', () => ({ supabase: { from: mocks.from, rpc: mocks.rpc } }));
+vi.mock('../lib/supabase', () => ({
+  supabase: { from: mocks.from, rpc: mocks.rpc, auth: { getSession: mocks.getSession } },
+}));
 vi.mock('../lib/workerReadRoutes', () => ({ WORKER_READ_ROUTES_ENABLED: true }));
 vi.mock('../lib/recommendations/client', () => ({
   fetchRecConfig: mocks.config, openFeedSession: vi.fn(), fetchFeedSessionPage: vi.fn(),
@@ -73,6 +75,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.config.mockResolvedValue({ homeFeedSessions: false });
   mocks.page.mockResolvedValue(response(['first'], 'next-cursor'));
+  mocks.getSession.mockResolvedValue({ data: { session } });
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   host = document.createElement('div');
   document.body.append(host);
@@ -130,6 +133,7 @@ describe('progressive home feed requests', () => {
       current.loadMore();
       current.loadMore();
     });
+    await until(() => mocks.page.mock.calls.length >= 2);
     expect(mocks.page).toHaveBeenCalledTimes(2);
     expect(mocks.page.mock.calls[1][1]).toBe('next-cursor');
     await act(async () => finishPage(response(['second'], null)));
@@ -137,5 +141,76 @@ describe('progressive home feed requests', () => {
     expect(current.items.map((item) => item.id)).toEqual(['first', 'second']);
     expect(current.hasMore).toBe(false);
     expect(mocks.page).toHaveBeenCalledTimes(2);
+  });
+});
+
+/**
+ * After an iOS resume, React state still holds the expired access token; supabase-js refreshes
+ * it before it answers getSession(). Measured 2026-10-11..15: /api/home/page and /api/feed/page
+ * answered 401 to the stale copy and the Home fell back to ~7 direct reads per page.
+ */
+describe('the Worker routes get the token supabase-js holds now', () => {
+  const FRESH = 'fresh-token';
+  const fresh = { user: { id: 'viewer' }, access_token: FRESH } as Session;
+  const feedPageBearers: string[] = [];
+
+  /** A direct PostgREST read: any chain of filters, answering one row for `posts` and none elsewhere. */
+  function directRead(table: string) {
+    const rows = table === 'posts'
+      ? [{ id: 'direct', author_id: 'author-direct', author: { name: 'direct' }, content: 'direct', created_at: '2026-10-12T00:00:00Z' }]
+      : [];
+    const chain = {
+      select: () => chain, is: () => chain, or: () => chain, order: () => chain, range: () => chain,
+      then: (resolve: (value: { data: unknown[]; error: null }) => unknown) => Promise.resolve({ data: rows, error: null }).then(resolve),
+    };
+    return chain;
+  }
+
+  beforeEach(() => {
+    feedPageBearers.length = 0;
+    mocks.getSession.mockResolvedValue({ data: { session: fresh } });
+    // The Worker as it answers: the aggregator serves the fresh token and is unavailable to any other.
+    mocks.page.mockImplementation(async (token: string): Promise<HomePageOutcome> => (
+      token === FRESH ? response(['first'], null) : { kind: 'unavailable' }
+    ));
+    mocks.from.mockImplementation(directRead);
+    mocks.rpc.mockResolvedValue({ data: [], error: null });
+    mocks.overlay.mockResolvedValue({ stamped: [], reposted: [], saved: [], blocked: [], order: null, storyOrder: null });
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      feedPageBearers.push(String((init?.headers as Record<string, string> | undefined)?.Authorization));
+      return new Response('{}', { status: 401 });
+    }));
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('sends the refreshed token, not the expired one in React state, and makes no direct read', async () => {
+    await render(true);
+    await until(() => current.status === 'ready');
+    expect(mocks.page).toHaveBeenCalledTimes(1);
+    expect(mocks.page.mock.calls[0][0]).toBe(FRESH);
+    expect(feedPageBearers).toEqual([]);
+    expect(mocks.from).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(current.items.map((item) => item.id)).toEqual(['first']);
+  });
+
+  it('keeps the direct reads when both routes really answer 401 to the fresh token', async () => {
+    mocks.page.mockResolvedValue({ kind: 'unavailable' });
+    await render(true);
+    await until(() => current.status === 'ready');
+    expect(mocks.page.mock.calls[0][0]).toBe(FRESH);
+    expect(feedPageBearers).toEqual([`Bearer ${FRESH}`]);
+    expect(mocks.from).toHaveBeenCalledWith('posts');
+    expect(mocks.rpc).toHaveBeenCalledWith('get_paginated_turismo_posts', expect.anything());
+    expect(current.items.map((item) => item.id)).toEqual(['direct']);
+  });
+
+  it('never sends a token that supabase-js holds for another account', async () => {
+    mocks.getSession.mockResolvedValue({ data: { session: { user: { id: 'someone-else' }, access_token: 'other-token' } } });
+    await render(true);
+    await until(() => current.status === 'ready');
+    expect(mocks.page).not.toHaveBeenCalled();
+    expect(feedPageBearers).toEqual([]);
+    expect(mocks.from).toHaveBeenCalledWith('posts');
   });
 });

@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { FEED_QUERY_KEY, INITIAL_FEED_PAGE_PARAM, normalizeFeedPageParam, type FeedPageParam } from '../lib/feedQuery';
 import { INFINITE_QUERY_MAX_PAGES, QUERY_TIMING } from '../lib/queryPolicy';
 import { WORKER_READ_ROUTES_ENABLED } from '../lib/workerReadRoutes';
+import { freshAccessToken } from '../lib/freshAccessToken';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { queryKeys } from '../lib/queryKeys';
 import { fetchFeedSessionPage, fetchRecConfig, openFeedSession } from '../lib/recommendations/client';
@@ -341,9 +342,12 @@ export function useHomeFeed({
 
     // Both Worker read routes below sit behind the same measured kill switch
     // (lib/workerReadRoutes.ts): with it off, this page loads from the direct Supabase reads
-    // further down, exactly as before either route existed.
+    // further down, exactly as before either route existed. The token is the one supabase-js
+    // holds now (lib/freshAccessToken.ts), never React state's copy, which is expired after a
+    // resume and turned both routes into 401s and this page into the direct reads.
     let aggregated: HomePagePayload | null = null;
-    if (WORKER_READ_ROUTES_ENABLED && session?.access_token) {
+    const workerToken = WORKER_READ_ROUTES_ENABLED && viewerId ? await freshAccessToken(viewerId) : null;
+    if (workerToken) {
       // The Home aggregator (lib/homeAggregatorClient.ts, worker/feed/): one request answers the
       // whole page — the posts already in this viewer's order, hydrated, with the personal layer,
       // plus the stories strip and the Shorts row the surfaces around the feed are seeded with.
@@ -353,7 +357,7 @@ export function useHomeFeed({
       if (!isAnonymous && !postsFromSession && homeAggregatorState() !== 'off'
           && (page === 0 || typeof aggregatorCursor === 'string')) {
         const outcome = await fetchHomePage(
-          session.access_token,
+          workerToken,
           page === 0 ? null : aggregatorCursor ?? null,
           [],
           { fetch: (...args: Parameters<typeof fetch>) => fetch(...args), now: Date.now },
@@ -374,7 +378,7 @@ export function useHomeFeed({
           const params = new URLSearchParams({ page: String(page) });
           if (turismoCursor) params.set('turismoCursor', turismoCursor);
           const response = await fetch(`/api/feed/page?${params.toString()}`, {
-            headers: { Authorization: `Bearer ${session.access_token}` },
+            headers: { Authorization: `Bearer ${workerToken}` },
           });
           if (response.ok) {
             const cached = await response.json();

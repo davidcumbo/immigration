@@ -58,7 +58,10 @@ describe('Home sidebar is fetched from the cached Worker route, not 4 direct Sup
 
   it('sends the caller\'s own session token, never a service credential', () => {
     const block = sidebarQueryBlock();
-    expect(block).toMatch(/Authorization:\s*`Bearer \$\{session!?\.access_token\}`/);
+    // The token supabase-js holds now (lib/freshAccessToken.ts), never React state's copy.
+    expect(block).toContain('const token = await freshAccessToken();');
+    expect(block).toMatch(/Authorization:\s*`Bearer \$\{token\}`/);
+    expect(block).not.toContain('access_token');
     expect(block).not.toContain('service_role');
     expect(block).not.toContain('SERVICE_ROLE');
   });

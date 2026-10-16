@@ -103,6 +103,7 @@ export const QUERY_ROOTS = Object.freeze([
   'accompany',
   'polls',
   'saved-items',
+  'dating',
 ] as const);
 
 export type QueryRoot = (typeof QUERY_ROOTS)[number];
@@ -464,6 +465,15 @@ export const queryKeys = {
     marketIds: (viewerId: ViewerId) => [...viewerScoped(['saved-items'], viewerId), 'market-ids'] as const,
   },
 
+  /**
+   * Namoro & Amizade. Whether a person opted into being discoverable is theirs alone, so the
+   * key is viewer-scoped; the root is on PRIVATE_QUERY_ROOTS below, never persisted, and the
+   * sign-out purge clears it with the rest of the cache.
+   */
+  dating: {
+    participating: (viewerId: ViewerId) => viewerScoped(['dating', 'participating'], viewerId),
+  },
+
   admin: {
     all: ['admin'] as const,
     userStats: (viewerId: ViewerId) => viewerScoped(['admin', 'user-stats'], viewerId),
@@ -505,4 +515,6 @@ export const PRIVATE_QUERY_ROOTS = Object.freeze([
   'polls',
   // Bookmarks and collections — see the savedItems key factory's own comment.
   'saved-items',
+  // Whether a person is discoverable in Namoro & Amizade — see the dating key factory.
+  'dating',
 ] as const);

@@ -21,6 +21,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { publicContentQueryOptions } from '../lib/queryOptions';
 import { INFINITE_QUERY_MAX_PAGES } from '../lib/queryPolicy';
 import { MARKET_CATEGORIES, MARKET_FALLBACK_IMAGE, stripLeadingEmoji } from '../lib/marketListing';
+import { freshAccessToken } from '../lib/freshAccessToken';
 import { OrganizationPageError, fetchOrganizationPage, type OrganizationPage as OrganizationPageData } from '../lib/organizationPage';
 import '../components/market/market.css';
 import '../components/organization/organization.css';
@@ -59,7 +60,6 @@ export function OrganizationPage() {
   const { id: organizationId = '' } = useParams<{ id: string }>();
   const goBack = useGoBack('/market', { replace: true });
   const saving = useMarketSaving();
-  const token = session?.access_token ?? null;
 
   const [searchQuery, setSearchQuery] = useState('');
   const term = useDebouncedValue(searchQuery.trim(), 300);
@@ -71,12 +71,17 @@ export function OrganizationPage() {
     ...publicContentQueryOptions(),
     queryKey: [...queryKeys.market.list(), 'organization', organizationId, term, category],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => fetchOrganizationPage(organizationId, { query: term, category, offset: pageParam }, token as string, MARKET_FALLBACK_IMAGE),
+    // The live token (lib/freshAccessToken.ts), not React state's copy, which is expired after a resume.
+    queryFn: async ({ pageParam }) => {
+      const token = await freshAccessToken();
+      if (!token) throw new OrganizationPageError(401);
+      return fetchOrganizationPage(organizationId, { query: term, category, offset: pageParam }, token, MARKET_FALLBACK_IMAGE);
+    },
     getNextPageParam: (last: OrganizationPageData, _pages: OrganizationPageData[], offset: number) => (last.hasMore ? offset + last.products.length : undefined),
     maxPages: INFINITE_QUERY_MAX_PAGES.directory,
     placeholderData: keepPreviousData,
     retry: (failures, error) => !(error instanceof OrganizationPageError && error.status < 500) && failures < 2,
-    enabled: Boolean(organizationId && token),
+    enabled: Boolean(organizationId && session),
   });
 
   // The bar floats over the cover and names the organization only once its large name has gone under it.

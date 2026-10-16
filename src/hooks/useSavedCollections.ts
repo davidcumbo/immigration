@@ -44,14 +44,33 @@ export function invalidateSaved(queryClient: QueryClient, viewerId: ViewerId, { 
   if (feed) void queryClient.invalidateQueries({ queryKey: queryKeys.feedInteractions.allForViewer(viewerId) });
 }
 
-export function useSavedCollections() {
-  const viewerId = useViewerId();
-  return useQuery({
+function savedCollectionsQuery(viewerId: ViewerId) {
+  return {
     ...sensitiveQueryOptions(),
     queryKey: queryKeys.savedItems.collections(viewerId),
     queryFn: fetchSavedCollections,
-    enabled: !!viewerId,
+  };
+}
+
+/**
+ * The viewer's collections. `enabled: false` asks for nothing: the "Guardar em" sheet is mounted
+ * above the routes for every session (SaveToCollectionHost) and reads them only while it is open.
+ */
+export function useSavedCollections({ enabled = true }: { enabled?: boolean } = {}) {
+  const viewerId = useViewerId();
+  return useQuery({
+    ...savedCollectionsQuery(viewerId),
+    enabled: enabled && !!viewerId,
   });
+}
+
+/** Warms the sheet's list while the post-save snackbar offers it, so the sheet opens drawn. */
+export function usePrefetchSavedCollections(active: boolean) {
+  const viewerId = useViewerId();
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (active && viewerId) void queryClient.prefetchQuery(savedCollectionsQuery(viewerId));
+  }, [active, queryClient, viewerId]);
 }
 
 export function useSavedSummary() {

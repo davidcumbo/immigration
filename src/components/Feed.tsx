@@ -3,6 +3,7 @@ import { ChevronRight, FileText, Image as ImageIcon, MapPin, Search, MessageSqua
 import { cn } from '../lib/utils';
 import { youtubeIdOf } from '../lib/youtube';
 import { supabase } from '../lib/supabase';
+import { freshAccessToken } from '../lib/freshAccessToken';
 import { useNavigate, Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
@@ -169,14 +170,17 @@ export function Feed() {
    * request on every phone for nothing anyone could see.
    *
    * Errors are swallowed into `null` rather than thrown: a Worker or network hiccup degrades to
-   * empty rails instead of taking down the rest of Home.
+   * empty rails instead of taking down the rest of Home. The token is the one supabase-js holds
+   * now (lib/freshAccessToken.ts): React state's copy is expired after a resume.
    */
   const { data: sidebarData, isLoading: loadingSidebar } = useQuery({
     ...publicContentQueryOptions(),
     queryKey: queryKeys.home.sidebar(),
     queryFn: async ({ signal }) => {
+      const token = await freshAccessToken();
+      if (!token) return null;
       const response = await fetch('/api/home/sidebar', {
-        headers: { Authorization: `Bearer ${session!.access_token}` },
+        headers: { Authorization: `Bearer ${token}` },
         signal,
       }).catch(() => null);
       if (!response?.ok) return null;
