@@ -127,6 +127,11 @@ describe('Shorts suggestion playback integration', () => {
       expect(rail.nextElementSibling?.getAttribute('data-kind')).not.toBe('ad');
     }
   });
+  it('keeps the platform scroll reveal off every Short card, so nothing slides under a tap', async () => {
+    await render();
+    const feed = host.querySelector('[role="feed"]')!;
+    expect(feed.getAttribute('data-motion')).toBe('off');
+  });
   it('does not insert suggestions for an anonymous viewer', async () => {
     mocks.viewer = undefined; await render();
     expect(host.querySelector('[data-kind="people"]')).toBeNull();

@@ -1,0 +1,278 @@
+// @vitest-environment jsdom
+import React, { act, useState } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ShortFeedItem } from '../../lib/shortsClient';
+
+/**
+ * The Shorts buttons "fail on the tap" (owner, 2026-10-15). Each case below is one measured or
+ * proven way a tap was lost, pinned on the real card with only its I/O stood in for.
+ */
+const mocks = vi.hoisted(() => ({
+  signedIn: true,
+  paths: { config: { paths_enabled: false, contextual_paths_enabled: false }, known: false },
+  like: vi.fn(),
+  save: vi.fn(),
+  toast: vi.fn(),
+  prompt: vi.fn(),
+  dismissPrompt: vi.fn(),
+}));
+
+vi.mock('../../lib/AuthContext', () => ({
+  useAuth: () => (mocks.signedIn
+    ? { user: { id: 'viewer' }, session: { user: { id: 'viewer' }, access_token: 't' } }
+    : { user: null, session: null }),
+}));
+vi.mock('../../lib/ToastContext', () => ({ useToast: () => ({ addToast: mocks.toast }) }));
+vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
+vi.mock('../../lib/savePrompt', () => ({ promptSaveToCollection: mocks.prompt, dismissSavePrompt: mocks.dismissPrompt }));
+vi.mock('../../lib/socialApi', () => ({ socialApi: { follow: vi.fn(async () => undefined) } }));
+vi.mock('../../lib/shortsClient', () => ({
+  toggleShortLike: (...args: unknown[]) => mocks.like(...args),
+  toggleShortSave: (...args: unknown[]) => mocks.save(...args),
+  recordShortEngagement: vi.fn(async () => undefined),
+  reportShort: vi.fn(async () => undefined),
+  setShortNotInterested: vi.fn(async () => undefined),
+  shortsErrorMessage: () => 'falhou',
+}));
+vi.mock('../../hooks/usePaths', () => ({
+  usePathsConfigState: () => mocks.paths,
+  usePathsConfig: () => mocks.paths.config,
+  useShortHub: () => ({ hub: null, isLoading: false, isError: false, retry: vi.fn() }),
+}));
+vi.mock('../../lib/paths/signals', () => ({ recordPathSignal: vi.fn() }));
+vi.mock('../../lib/shortsVideoPool', () => ({ unlockShortVideoSound: vi.fn() }));
+vi.mock('../Avatar', () => ({ Avatar: () => <span data-avatar /> }));
+vi.mock('../CommentSection', () => ({ CommentSection: () => <div data-comments /> }));
+vi.mock('./ShortPlayer', () => ({ ShortPlayer: () => <div data-testid="player">video</div> }));
+vi.mock('./ShortPathDrawer', () => ({ ShortPathDrawer: () => null, shortPathPanelWidth: () => 360 }));
+// The panel's spring is not under test; the motion value itself stays real.
+vi.mock('motion/react', async () => ({ ...(await vi.importActual<object>('motion/react')), animate: vi.fn() }));
+
+import { ShortCard } from './ShortCard';
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+const SHORT: ShortFeedItem = {
+  id: 'short-1', business_page_id: 'page-1', page_name: 'Visto Fácil', page_logo_url: null,
+  page_category: null, page_public_id: null, author_user_id: 'author', caption: 'Qual a diferença entre visto de trabalho e residência',
+  category: null, language: 'pt', duration_seconds: 20, width: 720, height: 1280, aspect_ratio: 0.5625,
+  playback_type: 'mp4', video_path: 'v.mp4', master_manifest_path: null, poster_path: null, thumbnail_path: null,
+  likes_count: 12, comments_count: 3, shares_count: 1, saves_count: 4, views_count: 100,
+  is_sponsored: false, published_at: '2026-10-15T00:00:00Z',
+  viewer_liked: false, viewer_saved: false, viewer_following: true, score: null,
+};
+
+function Harness({ isActive = true }: { isActive?: boolean }) {
+  const [short, setShort] = useState(SHORT);
+  return (
+    <MemoryRouter initialEntries={['/shorts']}>
+      <ShortCard
+        short={short}
+        token={undefined}
+        isActive={isActive}
+        isNear
+        muted
+        onToggleMuted={() => {}}
+        surface="for_you"
+        onDismiss={() => {}}
+        onCountsChange={(_id, patch) => setShort((current) => ({ ...current, ...patch }))}
+      />
+    </MemoryRouter>
+  );
+}
+
+let host: HTMLDivElement;
+let root: Root;
+async function render(props: { isActive?: boolean } = {}) {
+  await act(async () => { root.render(<Harness {...props} />); });
+}
+const button = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+const rail = () => button('Gostar')!.parentElement!;
+const flush = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+function deferred() {
+  let resolve!: () => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<void>((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+
+/** A touch event the way the card's native listeners read it (touches[0], cancelable). */
+function touch(type: 'touchstart' | 'touchmove' | 'touchend', target: Element, x: number, y: number) {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'touches', { value: type === 'touchend' ? [] : [{ clientX: x, clientY: y }] });
+  act(() => { target.dispatchEvent(event); });
+  return event;
+}
+
+beforeEach(() => {
+  mocks.signedIn = true;
+  mocks.paths = { config: { paths_enabled: false, contextual_paths_enabled: false }, known: false };
+  mocks.like.mockReset().mockResolvedValue(undefined);
+  mocks.save.mockReset().mockResolvedValue(undefined);
+  mocks.toast.mockReset();
+  mocks.prompt.mockReset();
+  mocks.dismissPrompt.mockReset();
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  vi.useRealTimers();
+});
+
+describe('Short card rail: every button stays where the thumb is going', () => {
+  it('draws the whole rail from the first frame, even before the card is active or the Paths settings answer', async () => {
+    await render({ isActive: false });
+    const labels = [...rail().children].map((node) => node.getAttribute('aria-label') ?? node.tagName);
+    // Avatar block, sound, like, save, share, the compass's held slot, more.
+    expect(labels).toEqual(['DIV', 'Ativar som', 'Gostar', 'Guardar', 'Partilhar', 'pathsOpenPanel', 'Mais opções']);
+    const compass = button('pathsOpenPanel')!;
+    expect(compass.disabled).toBe(true);
+    expect(compass.getAttribute('aria-hidden')).toBe('true');
+    expect(compass.className).toContain('invisible');
+
+    // The settings answer "on": the same slot simply becomes the live button, nothing moves.
+    mocks.paths = { config: { paths_enabled: true, contextual_paths_enabled: true }, known: true };
+    await render({ isActive: true });
+    expect([...rail().children].map((node) => node.getAttribute('aria-label') ?? node.tagName)).toEqual(labels);
+    expect(button('pathsOpenPanel')!.disabled).toBe(false);
+    expect(button('pathsOpenPanel')!.className).not.toContain('invisible');
+  });
+
+  it('gives the compass slot up once the settings say there is no Path, and never holds it signed out', async () => {
+    mocks.paths = { config: { paths_enabled: false, contextual_paths_enabled: false }, known: true };
+    await render();
+    expect(button('pathsOpenPanel')).toBeNull();
+    act(() => root.unmount());
+    root = createRoot(host);
+    mocks.signedIn = false;
+    mocks.paths = { config: { paths_enabled: false, contextual_paths_enabled: false }, known: false };
+    await render();
+    expect(button('pathsOpenPanel')).toBeNull();
+  });
+
+  it('makes the count part of its button: tapping the number under the heart likes', async () => {
+    await render();
+    const count = [...button('Gostar')!.querySelectorAll('span')].find((node) => node.textContent === '12')!;
+    expect(count).toBeTruthy();
+    act(() => count.click());
+    await flush();
+    expect(mocks.like).toHaveBeenCalledTimes(1);
+    expect(mocks.like).toHaveBeenCalledWith('short-1', true);
+  });
+});
+
+describe('Short card like and save: optimistic, in order', () => {
+  it('shows the like at once and keeps it shown while the write is out — no spinner in its place', async () => {
+    const write = deferred();
+    mocks.like.mockReturnValueOnce(write.promise);
+    await render();
+    act(() => button('Gostar')!.click());
+    const liked = button('Remover gosto')!;
+    expect(liked.getAttribute('aria-pressed')).toBe('true');
+    expect(liked.querySelector('.animate-spin')).toBeNull();
+    expect(liked.querySelector('svg.lucide-heart')).not.toBeNull();
+    expect(liked.textContent).toContain('13');
+    await act(async () => { write.resolve(); await write.promise; });
+    expect(button('Remover gosto')!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('sends a quick like → unlike to the server in tap order, so it can never land the other way round', async () => {
+    const first = deferred();
+    mocks.like.mockReturnValueOnce(first.promise).mockResolvedValueOnce(undefined);
+    await render();
+    act(() => button('Gostar')!.click());
+    act(() => button('Remover gosto')!.click());
+    expect(button('Gostar')!.getAttribute('aria-pressed')).toBe('false');
+    await flush();
+    expect(mocks.like.mock.calls).toEqual([['short-1', true]]);
+    await act(async () => { first.resolve(); await first.promise; });
+    await flush();
+    expect(mocks.like.mock.calls).toEqual([['short-1', true], ['short-1', false]]);
+    expect(button('Gostar')!.textContent).toContain('12');
+  });
+
+  it('puts the like back when its write fails, and says so', async () => {
+    mocks.like.mockRejectedValueOnce(new Error('offline'));
+    await render();
+    act(() => button('Gostar')!.click());
+    await flush();
+    expect(button('Gostar')!.getAttribute('aria-pressed')).toBe('false');
+    expect(button('Gostar')!.textContent).toContain('12');
+    expect(mocks.toast).toHaveBeenCalledWith('falhou', 'error');
+  });
+
+  it('saves at once and offers the collection only for the save the reader ended on', async () => {
+    const first = deferred();
+    mocks.save.mockReturnValueOnce(first.promise).mockResolvedValueOnce(undefined);
+    await render();
+    act(() => button('Guardar')!.click());
+    expect(button('Remover dos guardados')!.querySelector('.animate-spin')).toBeNull();
+    act(() => button('Remover dos guardados')!.click());
+    await act(async () => { first.resolve(); await first.promise; });
+    await flush();
+    expect(mocks.save.mock.calls).toEqual([['short-1', true], ['short-1', false]]);
+    expect(mocks.prompt).not.toHaveBeenCalled();
+    expect(mocks.dismissPrompt).toHaveBeenCalledWith({ type: 'short', targetId: 'short-1' });
+  });
+});
+
+describe('Short card caption: never changes under a finger', () => {
+  const caption = () => [...host.querySelectorAll('a[href="/specialists/page-1"] span')]
+    .find((node) => node.textContent === 'Visto Fácil')!
+    .closest('div.absolute')!;
+
+  it('comes back on the click, not on the finger going down, and appears without a fade', async () => {
+    vi.useFakeTimers();
+    await render();
+    act(() => { vi.advanceTimersByTime(1100); });
+    expect(caption().className).toContain('opacity-0');
+    expect(caption().className).toContain('pointer-events-none');
+
+    // Finger down on a button: nothing on the card changes yet (iOS would turn the tap
+    // into a hover and send no click if a link appeared now).
+    act(() => { button('Gostar')!.dispatchEvent(new Event('pointerdown', { bubbles: true })); });
+    expect(caption().className).toContain('opacity-0');
+
+    act(() => button('Gostar')!.click());
+    await flush();
+    expect(mocks.like).toHaveBeenCalledTimes(1);
+    expect(caption().className).toContain('opacity-100');
+    expect(caption().className).not.toContain('transition-opacity');
+
+    // And it still fades on the way out.
+    act(() => { vi.advanceTimersByTime(1100); });
+    expect(caption().className).toContain('opacity-0');
+    expect(caption().className).toContain('transition-opacity');
+  });
+});
+
+describe('Short card sideways pull: never takes a tap on a control', () => {
+  beforeEach(() => {
+    mocks.paths = { config: { paths_enabled: true, contextual_paths_enabled: true }, known: true };
+  });
+
+  it('leaves a touch that starts on a button alone, even when it rolls to the left', async () => {
+    await render();
+    const like = button('Gostar')!;
+    touch('touchstart', like, 340, 420);
+    const move = touch('touchmove', like, 326, 421);
+    expect(move.defaultPrevented).toBe(false);
+    touch('touchend', like, 326, 421);
+  });
+
+  it('still takes a deliberate pull that starts on the video', async () => {
+    await render();
+    const video = host.querySelector('[data-testid="player"]')!;
+    touch('touchstart', video, 300, 400);
+    const move = touch('touchmove', video, 270, 402);
+    expect(move.defaultPrevented).toBe(true);
+    touch('touchend', video, 270, 402);
+  });
+});

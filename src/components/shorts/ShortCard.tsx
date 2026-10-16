@@ -27,7 +27,7 @@ import { CommentSection } from '../CommentSection';
 import { ShortPlayer } from './ShortPlayer';
 import { ShortPathDrawer, shortPathPanelWidth } from './ShortPathDrawer';
 import { unlockShortVideoSound } from '../../lib/shortsVideoPool';
-import { usePathsConfig, useShortHub } from '../../hooks/usePaths';
+import { usePathsConfigState, useShortHub } from '../../hooks/usePaths';
 import { recordPathSignal } from '../../lib/paths/signals';
 import { cn } from '../../lib/utils';
 
@@ -64,40 +64,70 @@ interface ShortCardProps {
  * dark edge on the glyph and the same two-layer halo the caption uses on the number.
  * (The liquid-glass material stays where it was asked for — the comment bar, the back
  * control and the play button — all of which are surfaces rather than glyphs.)
+ *
+ * The icon AND its count are one button. The count used to sit outside a 44×44 button, so a
+ * thumb landing on the number — 8 px under the icon — did nothing at all.
+ *
+ * `placeholder` keeps a slot whose button is not available yet: same size, invisible, inert
+ * and hidden from assistive tech. The rail is anchored at the bottom, so a button arriving
+ * late pushed every button above it 52 px up, under a thumb already on its way to one of them
+ * (measured on a fresh load: the tap meant for "Gostar" landed on the sound toggle).
  */
 function RailButton({
-  label, active, onClick, children, count,
+  label, active, onClick, children, count, placeholder = false,
 }: {
   label: string;
   active?: boolean;
   onClick: () => void;
   children: React.ReactNode;
   count?: number;
+  placeholder?: boolean;
 }) {
+  const countId = React.useId();
+  const hasCount = typeof count === 'number';
   return (
-    <div className="flex flex-col items-center gap-1">
-      <button
-        type="button"
-        onClick={onClick}
-        aria-label={label}
-        aria-pressed={active}
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      aria-pressed={active}
+      aria-describedby={hasCount && !placeholder ? countId : undefined}
+      aria-hidden={placeholder || undefined}
+      disabled={placeholder}
+      tabIndex={placeholder ? -1 : undefined}
+      className={cn(
+        'group flex flex-col items-center gap-1 bg-transparent text-white focus-visible:outline-none',
+        placeholder && 'invisible',
+      )}
+    >
+      <span
         className={cn(
-          'flex h-11 w-11 items-center justify-center rounded-full bg-transparent',
-          'text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)]',
-          'transition-transform active:scale-90',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
+          'flex h-11 w-11 items-center justify-center rounded-full',
+          'drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)]',
+          'transition-transform group-active:scale-90',
+          'group-focus-visible:ring-2 group-focus-visible:ring-white/70',
           active && 'text-accent'
         )}
       >
         {children}
-      </button>
-      {typeof count === 'number' && (
-        <span className="-mt-0.5 text-[13px] font-bold tabular-nums text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
+      </span>
+      {hasCount && (
+        <span id={countId} className="-mt-0.5 text-[13px] font-bold tabular-nums text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
           {formatShortCount(count)}
         </span>
       )}
-    </div>
+    </button>
   );
+}
+
+/**
+ * A touch or press that begins on a control is a tap on that control. Without this test the
+ * card's own drag took it whenever the finger rolled 8 px to the left — a right thumb on the
+ * rail does exactly that — called preventDefault on the move, and iOS then sent no click.
+ */
+const CONTROLS = 'button, a, input, textarea, select, label, [role="button"]';
+function startsOnControl(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(CONTROLS) !== null;
 }
 
 export function ShortCard({
@@ -117,7 +147,8 @@ export function ShortCard({
   const [comments, setComments] = useState(false);
   const [menu, setMenu] = useState(false);
   const [reporting, setReporting] = useState(false);
-  const [busy, setBusy] = useState<'like' | 'save' | 'follow' | null>(null);
+  // Only following waits for the server. Like and save are optimistic (see onLike).
+  const [busy, setBusy] = useState<'follow' | null>(null);
   const [expanded, setExpanded] = useState(false);
 
   // --- Name + caption auto-hide -----------------------------------------------------
@@ -163,8 +194,12 @@ export function ShortCard({
   // HTTP cache before the Worker's shared cache is even consulted.
   const [pathDrawer, setPathDrawer] = useState(false);
   const [hubRequested, setHubRequested] = useState(false);
-  const pathsConfig = usePathsConfig();
+  const { config: pathsConfig, known: pathsConfigKnown } = usePathsConfigState();
   const hasPathToShow = Boolean(user) && pathsConfig.paths_enabled && pathsConfig.contextual_paths_enabled;
+  // The compass's place in the rail is held from the first frame for a signed-in reader: the
+  // Paths settings arrive a moment after the card, and are cached from then on. It is given
+  // up only once they say there is no Path to offer.
+  const holdsPathSlot = Boolean(user) && (!pathsConfigKnown || hasPathToShow);
   const shortHub = useShortHub(short.id, { enabled: hubRequested });
 
   const openPath = useCallback(() => {
@@ -354,6 +389,7 @@ export function ShortCard({
 
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length !== 1) return; // ignore pinch/multi-touch entirely
+      if (startsOnControl(e.target)) return; // a tap on a button stays a tap
       const touch = e.touches[0];
       beginDrag(touch.clientX, touch.clientY, e.timeStamp);
     };
@@ -401,6 +437,7 @@ export function ShortCard({
   // to fight, and pointer capture is the cleaner way to survive the cursor leaving the card.
   const onPointerDown = useCallback((e: React.PointerEvent) => {
     if (e.pointerType !== 'mouse') return; // touch is handled natively above
+    if (startsOnControl(e.target)) return; // a click on a button stays a click
     beginDrag(e.clientX, e.clientY, e.timeStamp);
     if (dragState.current) dragState.current.pointerId = e.pointerId;
   }, [beginDrag]);
@@ -436,43 +473,61 @@ export function ShortCard({
     return false;
   }, [user, addToast, t]);
 
-  const onLike = useCallback(async () => {
+  /**
+   * Like and save are optimistic: the new state shows the moment the finger lifts, and stays
+   * on screen while the write is out. They used to swap the icon for a spinner until the
+   * server answered, which hid the new state; on a slow connection the reader saw no heart,
+   * tapped again, and that second tap undid the first.
+   *
+   * Each write sets the state the reader asked for (desiredState), and one control's writes
+   * go out one after another, in tap order, so a quick like → unlike can never reach the
+   * server the other way round. A failed write puts back the state from before its tap,
+   * unless a later tap has changed it again since.
+   */
+  const likeWrites = useRef({ chain: Promise.resolve(), seq: 0 });
+  const saveWrites = useRef({ chain: Promise.resolve(), seq: 0 });
+
+  const onLike = useCallback(() => {
     if (!requireAuth()) return;
     const next = !short.viewer_liked;
-    // Optimistic: a like must feel instant. Rolled back if the write fails.
+    const before = { viewer_liked: short.viewer_liked, likes_count: short.likes_count };
     onCountsChange(short.id, {
       viewer_liked: next,
       likes_count: Math.max(0, short.likes_count + (next ? 1 : -1)),
     });
-    setBusy('like');
-    try {
-      await toggleShortLike(short.id, next);
-    } catch (error) {
-      onCountsChange(short.id, { viewer_liked: !next, likes_count: short.likes_count });
-      addToast(shortsErrorMessage(error), 'error');
-    } finally {
-      setBusy(null);
-    }
+    const writes = likeWrites.current;
+    const seq = ++writes.seq;
+    writes.chain = writes.chain.then(async () => {
+      try {
+        await toggleShortLike(short.id, next);
+      } catch (error) {
+        if (seq === writes.seq) onCountsChange(short.id, before);
+        addToast(shortsErrorMessage(error), 'error');
+      }
+    });
   }, [requireAuth, short, onCountsChange, addToast]);
 
-  const onSave = useCallback(async () => {
+  const onSave = useCallback(() => {
     if (!requireAuth()) return;
     const next = !short.viewer_saved;
+    const before = { viewer_saved: short.viewer_saved, saves_count: short.saves_count };
     onCountsChange(short.id, {
       viewer_saved: next,
       saves_count: Math.max(0, short.saves_count + (next ? 1 : -1)),
     });
-    setBusy('save');
-    try {
-      await toggleShortSave(short.id, next);
-      if (next) promptSaveToCollection({ type: 'short', targetId: short.id });
-      else dismissSavePrompt({ type: 'short', targetId: short.id });
-    } catch (error) {
-      onCountsChange(short.id, { viewer_saved: !next, saves_count: short.saves_count });
-      addToast(shortsErrorMessage(error), 'error');
-    } finally {
-      setBusy(null);
-    }
+    const writes = saveWrites.current;
+    const seq = ++writes.seq;
+    writes.chain = writes.chain.then(async () => {
+      try {
+        await toggleShortSave(short.id, next);
+        if (seq !== writes.seq) return; // a later tap decides what to offer
+        if (next) promptSaveToCollection({ type: 'short', targetId: short.id });
+        else dismissSavePrompt({ type: 'short', targetId: short.id });
+      } catch (error) {
+        if (seq === writes.seq) onCountsChange(short.id, before);
+        addToast(shortsErrorMessage(error), 'error');
+      }
+    });
   }, [requireAuth, short, onCountsChange, addToast]);
 
   const onFollow = useCallback(async () => {
@@ -543,11 +598,13 @@ export function ShortCard({
     <section
       className="relative h-full w-full snap-start snap-always overflow-hidden bg-black"
       aria-roledescription="Short"
-      // Any touch anywhere on the card brings the name and caption back for another
-      // second. Capture phase and no preventDefault/stopPropagation on purpose: this only
-      // observes the touch, it never takes it, so the video's own tap-to-pause and every
-      // button below keep behaving exactly as they did.
-      onPointerDownCapture={revealCaption}
+      // Any tap anywhere on the card brings the name and caption back for another second.
+      // On the CLICK, not on the finger going down: the caption holds a link, and when a
+      // link becomes visible during a touch iOS WebKit treats that touch as a hover and
+      // sends no click at all — the first tap on any button after a second of watching
+      // only brought the caption back. Capture phase and no preventDefault/stopPropagation
+      // on purpose: this only observes the tap, it never takes it.
+      onClickCapture={revealCaption}
       aria-label={short.caption || `Short de ${short.page_name ?? 'uma página'}`}
       // touch-action:pan-y so the browser's native vertical scroll-snap keeps working;
       // the pointer handler below only tracks horizontal intent. Without this, a firm
@@ -619,24 +676,22 @@ export function ShortCard({
           )}
         </div>
 
-        {/* Sound toggle. Sits right above "Gostar", and only for the active card — muting
-            an inactive neighbour's silent, non-playing video would toggle a state nobody
-            can hear anything from. */}
-        {isActive && (
-          <RailButton
-            label={muted ? 'Ativar som' : 'Desativar som'}
-            active={!muted}
-            // Turning sound ON has to unlock the video elements inside this very tap: the
-            // browser grants audible playback per element and only during a user gesture,
-            // so doing it here is what lets the NEXT Shorts start with sound on their own.
-            onClick={() => {
-              if (muted) unlockShortVideoSound();
-              onToggleMuted();
-            }}
-          >
-            {muted ? <VolumeX size={26} strokeWidth={2.2} /> : <Volume2 size={26} strokeWidth={2.2} />}
-          </RailButton>
-        )}
+        {/* Sound toggle, right above "Gostar". On every card, not only the active one: the
+            sound setting is the feed's, so it means the same on any card, and drawing it only
+            once the card became active pushed the whole rail up under a moving thumb. */}
+        <RailButton
+          label={muted ? 'Ativar som' : 'Desativar som'}
+          active={!muted}
+          // Turning sound ON has to unlock the video elements inside this very tap: the
+          // browser grants audible playback per element and only during a user gesture,
+          // so doing it here is what lets the NEXT Shorts start with sound on their own.
+          onClick={() => {
+            if (muted) unlockShortVideoSound();
+            onToggleMuted();
+          }}
+        >
+          {muted ? <VolumeX size={26} strokeWidth={2.2} /> : <Volume2 size={26} strokeWidth={2.2} />}
+        </RailButton>
 
         <RailButton
           label={short.viewer_liked ? 'Remover gosto' : 'Gostar'}
@@ -646,9 +701,7 @@ export function ShortCard({
         >
           {/* Filled, not outlined — the reference's glyphs are solid white shapes, and the
               liked state turns that same solid shape to the accent colour. */}
-          {busy === 'like'
-            ? <Loader2 size={32} strokeWidth={2.5} className="animate-spin" />
-            : <Heart size={32} strokeWidth={1.5} className={cn('fill-current', short.viewer_liked && 'text-accent')} />}
+          <Heart size={32} strokeWidth={1.5} className={cn('fill-current', short.viewer_liked && 'text-accent')} />
         </RailButton>
 
         {/* Comments are NOT here any more — they moved under the caption, where the count
@@ -661,9 +714,7 @@ export function ShortCard({
           onClick={onSave}
           count={short.saves_count}
         >
-          {busy === 'save'
-            ? <Loader2 size={32} strokeWidth={2.5} className="animate-spin" />
-            : <Bookmark size={32} strokeWidth={1.5} className={cn('fill-current', short.viewer_saved && 'text-accent')} />}
+          <Bookmark size={32} strokeWidth={1.5} className={cn('fill-current', short.viewer_saved && 'text-accent')} />
         </RailButton>
 
         <RailButton label="Partilhar" onClick={onShare} count={short.shares_count}>
@@ -671,14 +722,17 @@ export function ShortCard({
         </RailButton>
 
         {/* Path button — the button-based entry point for people who don't swipe
-            (desktop mouse users, screen-reader users, keyboard nav). Only rendered when
-            we actually have something to show, so it never becomes a dead affordance.
-            The swipe-left gesture on the section itself is the primary way in on touch. */}
-        {isActive && hasPathToShow && (
+            (desktop mouse users, screen-reader users, keyboard nav). Visible and live only
+            when there is something to show, so it never becomes a dead affordance; until the
+            Paths settings have answered, its place is held by an invisible, inert slot so
+            nothing above it moves when it arrives (see RailButton). The swipe-left gesture
+            on the section itself is the primary way in on touch. */}
+        {holdsPathSlot && (
           <RailButton
             label={t('pathsOpenPanel') || 'Ver Path'}
             active={pathDrawer}
             onClick={openPath}
+            placeholder={!hasPathToShow}
           >
             <Compass size={26} strokeWidth={2.2} />
           </RailButton>
@@ -694,10 +748,10 @@ export function ShortCard({
           viewer modal opened over a normal page rather than the /shorts surface. */}
       <div className={cn(
         'absolute inset-x-0 z-10 p-3 pb-3 pr-14 md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))]',
-        // Fades rather than cuts, and stops taking taps once gone so it never swallows a
-        // touch meant for the video underneath it.
-        'transition-opacity duration-500',
-        captionVisible ? 'opacity-100' : 'pointer-events-none opacity-0',
+        // Fades out rather than cutting, and stops taking taps once gone so it never swallows
+        // a touch meant for the video underneath it. Coming back is instant, and happens on
+        // a click (see the section's onClickCapture), so it never changes during a touch.
+        captionVisible ? 'opacity-100' : 'pointer-events-none opacity-0 transition-opacity duration-500',
         immersive
           ? 'bottom-[calc(3.5rem+env(safe-area-inset-bottom))]'
           : 'bottom-[calc(6.625rem+env(safe-area-inset-bottom))]',

@@ -7,6 +7,7 @@ import { useLanguage } from '../../lib/LanguageContext';
 import { dismissSavePrompt, useSavePrompt } from '../../lib/savePrompt';
 import type { SavedItemRef } from '../../lib/savedItems';
 import { SaveToCollectionSheet } from './SaveToCollectionSheet';
+import { cn } from '../../lib/utils';
 import './saved.css';
 
 const SNACKBAR_MS = 5000;
@@ -57,7 +58,10 @@ export function SaveToCollectionHost() {
               animate={{ y: 0 }}
               exit={{ y: 120 }}
               transition={{ type: 'spring', damping: 30, stiffness: 360 }}
-              className="saved-snackbar ui-liquid"
+              // On the Shorts canvas the action rail runs down the right edge, where the
+              // centred snackbar sat: for five seconds after every save it took the taps
+              // meant for "Mais opções" and the Path compass. There it keeps left of the rail.
+              className={cn('saved-snackbar ui-liquid', pathname.startsWith('/shorts') && 'saved-snackbar--beside-rail')}
             >
               <Bookmark size={18} className="shrink-0 fill-accent text-accent" aria-hidden="true" />
               <span className="saved-snackbar-label">{t('savedToast')}</span>

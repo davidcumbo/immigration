@@ -40,10 +40,19 @@ import {
  * account there is no reason to buffer behavioural events the server would discard.
  */
 export function usePathsConfig(): PathsConfig {
+  return usePathsConfigState().config;
+}
+
+/**
+ * The same flags, plus whether the server has answered yet (`known`: a first fetch has
+ * finished, with an answer or an error). Until then `config` is the all-off default, which
+ * a layout that must not move later — the Shorts rail — has to tell apart from a real "off".
+ */
+export function usePathsConfigState(): { config: PathsConfig; known: boolean } {
   const { session } = useAuth();
   const viewerId = session?.user.id;
 
-  const { data } = useQuery({
+  const { data, isFetched } = useQuery({
     ...sensitiveQueryOptions(),
     queryKey: queryKeys.paths.config(viewerId),
     enabled: Boolean(session),
@@ -56,7 +65,7 @@ export function usePathsConfig(): PathsConfig {
     setPathSignalsDisabled(!config.paths_enabled);
   }, [config.paths_enabled]);
 
-  return config;
+  return { config, known: data !== undefined || isFetched };
 }
 
 /** The viewer's eligible Paths. Empty whenever suggestions are not enabled for them. */

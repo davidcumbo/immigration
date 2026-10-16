@@ -1,0 +1,77 @@
+// @vitest-environment jsdom
+import React, { act, useEffect } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/**
+ * The Shorts surface: the tab already showing stays as it is (tapping it used to throw the
+ * feed away for a new one), and the platform's route spring never moves this page.
+ */
+const mocks = vi.hoisted(() => ({ mounts: [] as string[] }));
+
+vi.mock('../lib/AuthContext', () => ({ useAuth: () => ({ user: { id: 'viewer' } }) }));
+vi.mock('../lib/shortsClient', async () => {
+  const { DEFAULT_SHORTS_CONFIG } = await vi.importActual<typeof import('../lib/shortsConfig')>('../lib/shortsConfig');
+  return {
+    fetchShortsConfig: vi.fn(async () => DEFAULT_SHORTS_CONFIG),
+    fetchShortById: vi.fn(async () => null),
+    fetchForYouFeed: vi.fn(async () => []),
+    fetchFollowingFeed: vi.fn(async () => []),
+  };
+});
+vi.mock('../components/shorts/ShortsFeed', () => ({
+  ShortsFeed: ({ surface }: { surface: string }) => {
+    useEffect(() => { mocks.mounts.push(surface); }, []);
+    return <div data-feed={surface} />;
+  },
+}));
+
+import { ShortsPage } from './ShortsPage';
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+let host: HTMLDivElement;
+let root: Root;
+const tab = (name: string) => [...host.querySelectorAll('button')].find((node) => node.textContent === name)!;
+
+beforeEach(async () => {
+  mocks.mounts = [];
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/shorts']}>
+          <Routes><Route path="/shorts" element={<ShortsPage />} /></Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  });
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+});
+
+describe('Shorts page', () => {
+  it('opts the whole surface out of the route spring and scroll reveals', () => {
+    expect((host.firstElementChild as HTMLElement).getAttribute('data-motion')).toBe('off');
+  });
+
+  it('keeps the feed being watched when the tab already showing is tapped', () => {
+    expect(mocks.mounts).toEqual(['for_you']);
+    act(() => tab('Para ti').click());
+    expect(mocks.mounts).toEqual(['for_you']);
+
+    act(() => tab('A seguir').click());
+    expect(mocks.mounts).toEqual(['for_you', 'following']);
+    act(() => tab('A seguir').click());
+    expect(mocks.mounts).toEqual(['for_you', 'following']);
+    expect(tab('A seguir').getAttribute('aria-pressed')).toBe('true');
+  });
+});

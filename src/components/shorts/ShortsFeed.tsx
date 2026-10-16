@@ -469,6 +469,10 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
   return (
     <div
       ref={containerRef}
+      // No scroll reveal on a Short, wherever the feed is shown (lib/viewportMotion.ts): a
+      // card faded in from opacity 0 and slid 22 px for most of a second, so a tap in that
+      // window landed beside the button it was aimed at.
+      data-motion="off"
       className="h-full w-full snap-y snap-mandatory overflow-y-auto overscroll-contain bg-black [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       tabIndex={0}
       role="feed"
