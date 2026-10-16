@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { publicSiteUrl } from '../lib/publicSite';
+import { safeExternalHref } from '../lib/safeUrl';
 import { CheckCircle2, XCircle, Loader2, ExternalLink, Home, MapPin } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -176,15 +177,15 @@ export const AdminAccommodationApprovals: React.FC<AdminAccommodationApprovalsPr
                     </div>
                     <div className="flex flex-wrap items-center gap-2 mt-1">
                       {item.owner_id && (
-                        <Link
-                          to={`/profile/${item.owner_id}`}
+                        <a
+                          href={safeExternalHref(publicSiteUrl(`/profile/${item.owner_id}`))}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="flex items-center gap-1 text-xs font-bold text-accent hover:underline"
                         >
                           {item.owner?.full_name || t('anonymous') || 'Anónimo'}
                           <ExternalLink size={10} className="shrink-0" />
-                        </Link>
+                        </a>
                       )}
                       <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
                         <MapPin size={10} /> {item.location_city}, {item.location_country}

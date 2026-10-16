@@ -382,7 +382,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
           {canManageWorkers && (
             isWorker ? (
               <Link
-                to="/admin?tab=financial"
+                to="/?tab=financial"
                 className="px-4 py-2 text-xs font-semibold rounded-sm border flex items-center gap-2 transition-all bg-accent/10 text-accent border-accent/20 hover:bg-accent/20"
               >
                 <UserCog size={14} /> {t('viewWorkerPermissions') || 'Ver Permissões de Funcionário'}

@@ -636,7 +636,7 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
 
 export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClose?: () => void; profile?: any }) {
   const location = useLocation();
-  const { session, profile: authProfile, worker, signOut } = useAuth();
+  const { session, profile: authProfile, signOut } = useAuth();
   const { hasNewMessages, hasNewNotifications } = useUnreadCounts();
   const [pinnedTopics, setPinnedTopics] = useState<any[]>([]);
   const [pinnedSearch, setPinnedSearch] = useState('');
@@ -768,8 +768,6 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
     t,
     language,
     signedIn: Boolean(session),
-    isAdmin: authProfile?.role === 'admin' || profile?.role === 'admin',
-    isWorker: Boolean(worker),
     datingParticipating: Boolean(datingParticipating),
     hasNewMessages,
     hasNewNotifications,

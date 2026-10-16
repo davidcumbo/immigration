@@ -1,7 +1,6 @@
 # Search engines: fully welcome. Everything under Allow: / is meant to be indexed.
 User-agent: *
 Allow: /
-Disallow: /admin
 Disallow: /dashboard
 Disallow: /messages
 Disallow: /notifications

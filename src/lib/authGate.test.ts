@@ -9,9 +9,9 @@ import { readSource } from '../test/readSource';
  * front of every route's first paint.
  *
  * The fix splits the gate: `sessionLoading` (AuthContext.tsx) clears as soon as the session
- * itself is known, and AppContent blocks routes on that instead of the full `loading`. The one
- * place that still needs `worker` resolved — the `/auth` route's post-login '/'-vs-'/admin'
- * redirect — keeps using `loading` locally rather than reintroducing the app-wide gate.
+ * itself is known, and AppContent blocks routes on that instead of the full `loading`. The
+ * `/auth` route's old post-login '/'-vs-'/admin' redirect, the last thing that waited on
+ * `worker`, is gone with the admin route itself: staff panels live in the staff console now.
  *
  * Asserted against source rather than rendered, matching this suite's existing pattern for
  * App.tsx/Feed.tsx (see publicRouteNarrowing.test.ts, publicFeedGuard.test.ts) — there is no
@@ -55,7 +55,7 @@ describe('AuthContext exposes a fast session-only loading flag', () => {
 
 describe('App.tsx gates routes on sessionLoading, not the slower loading', () => {
   it('AppContent blocks its top-level skeleton on sessionLoading', () => {
-    const destructure = APP_SOURCE.indexOf('const { session, profile, worker, loading, sessionLoading');
+    const destructure = APP_SOURCE.indexOf('const { session, profile, sessionLoading');
     expect(destructure, 'AppContent must destructure sessionLoading from useAuth()').toBeGreaterThan(-1);
     const gate = APP_SOURCE.indexOf('if (sessionLoading) {', destructure);
     expect(gate, 'the top-level gate must check sessionLoading').toBeGreaterThan(destructure);
@@ -70,13 +70,12 @@ describe('App.tsx gates routes on sessionLoading, not the slower loading', () =>
     expect(topOfAppContent).not.toMatch(/if \(loading\) \{/);
   });
 
-  it('keeps the /auth staff redirect waiting on the full loading (profile+worker), so `worker` is resolved', () => {
+  it('sends an already signed-in visitor on /auth straight Home — never to a staff panel', () => {
     const authRoute = APP_SOURCE.indexOf('<Route path="/auth"');
     expect(authRoute).toBeGreaterThan(-1);
-    const authRouteEnd = APP_SOURCE.indexOf('} />', authRoute);
-    const authRouteBlock = APP_SOURCE.slice(authRoute, authRouteEnd);
-    expect(authRouteBlock).toContain('loading');
-    expect(authRouteBlock).toMatch(/worker \? '\/admin' : '\/'/);
+    const authRouteBlock = APP_SOURCE.slice(authRoute, APP_SOURCE.indexOf('/>}', authRoute) + 3);
+    expect(authRouteBlock).toContain('session ? <Navigate to="/" replace /> : <AuthPage />');
+    expect(authRouteBlock).not.toMatch(/admin|worker|loading/);
   });
 
   it('the Home route is declared with no profile/worker-dependent guard in front of it', () => {

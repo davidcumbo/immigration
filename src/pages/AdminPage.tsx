@@ -53,7 +53,9 @@ import {
 } from '../lib/creditsClient';
 import { reportReasonLabel } from '../lib/reportReasons';
 import { BRAIN_MAX_CHARS, brainInstructionChars, selectBrainInstructions, type BrainFeature, type BrainInstruction } from '../lib/panfiloBrain';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import { publicSiteUrl } from '../lib/publicSite';
+import { endConsoleSession } from '../console/consoleSession';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, 
   LineChart, Line, AreaChart, Area, PieChart, Pie, Cell 
@@ -1683,31 +1685,36 @@ export function AdminPage() {
             );
           })}
 
-          {/* Community Management is its own route with its own tabs (Overview,
-              Members, Team...), not one more tab switched inside this panel — so
-              it's a Link, not a setActiveTab button. Platform admin only: workers
-              have no role in that RBAC model, and a leader/coordinator already
-              gets this from their own profile badge. */}
+          {/* Community Management is its own page with its own tabs (Overview,
+              Members, Team...), not one more tab switched inside this panel. It lives
+              on the public site — leaders and organizers use it too — so it opens
+              there, in a new tab. Platform admin only: workers have no role in that
+              RBAC model, and a leader/coordinator already gets this from their own
+              profile badge. */}
           {access === 'admin' && (
-            <Link
-              to="/community-management"
+            <a
+              href={safeExternalHref(publicSiteUrl('/community-management'))}
+              target="_blank"
+              rel="noopener noreferrer"
               className="w-full flex items-center gap-3 px-4 py-3 border rounded-sm transition-all text-left group text-xs font-semibold bg-surface border-border text-muted-foreground hover:bg-accent/10 hover:text-accent hover:border-accent/20"
             >
               <Users2 size={16} className="text-muted-foreground group-hover:text-slate-300 transition-colors" />
               <span className="truncate">{t('communityManagement')}</span>
-            </Link>
+              <ExternalLink size={12} className="ml-auto shrink-0" />
+            </a>
           )}
         </nav>
 
-        {/* Footer with Sign Out */}
+        {/* Footer: ends the console session (this tab's sign-in and the Cloudflare Access session). */}
         <div className="p-4 border-t border-border bg-surface">
-          <Link
-            to="/"
+          <button
+            type="button"
+            onClick={() => void endConsoleSession()}
             className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-accent/10 text-accent hover:bg-accent/20 border border-accent/20 text-sm font-semibold rounded-sm transition-all"
           >
             <LogOut size={16} />
-            <span>{t('sairDoAdmin') || 'Sair do Admin'}</span>
-          </Link>
+            <span>{t('consoleSignOut') || 'Terminar sessão'}</span>
+          </button>
         </div>
       </aside>
 

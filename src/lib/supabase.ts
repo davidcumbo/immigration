@@ -52,6 +52,26 @@ const persistentStorageAdapter = {
 };
 
 /**
+ * The staff console (vite.console.config.ts builds with mode "console") keeps its session in the
+ * tab only — closing the tab ends it — and never adopts a session from a URL, so no link can sign
+ * a staff member into an account that is not theirs. The production build folds this to `false`
+ * and drops the adapter.
+ */
+const STAFF_CONSOLE = import.meta.env.MODE === 'console';
+
+const tabOnlyStorageAdapter = {
+  getItem: (key: string) => {
+    try { return sessionStorage.getItem(key); } catch { return null; }
+  },
+  setItem: (key: string, value: string) => {
+    try { sessionStorage.setItem(key, value); } catch { /* Supabase keeps the in-memory session for this page. */ }
+  },
+  removeItem: (key: string) => {
+    try { sessionStorage.removeItem(key); } catch { /* Ignore */ }
+  },
+};
+
+/**
  * Dev-only console handle for checking Realtime channel hygiene.
  *
  * `__immihChannels()` returns how many channels the client currently holds, and
@@ -81,9 +101,9 @@ export const supabase = createClient<Database>(
     auth: {
       persistSession: true,
       autoRefreshToken: true,
-      detectSessionInUrl: true,
+      detectSessionInUrl: !STAFF_CONSOLE,
       storageKey: AUTH_STORAGE_KEY,
-      storage: persistentStorageAdapter,
+      storage: STAFF_CONSOLE ? tabOnlyStorageAdapter : persistentStorageAdapter,
     },
     // The library reconnects a dropped socket after exactly 1 s, 2 s, 5 s, then every 10 s.
     // After a Realtime restart that sends every open chat back at the same millisecond, again

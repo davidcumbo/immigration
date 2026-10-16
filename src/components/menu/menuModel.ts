@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Award, Baby, Bell, Book, BookOpen, Bookmark, Briefcase, Building2, Calendar, Clapperboard, Globe, GraduationCap,
   Heart, HelpCircle, Home, Languages, LayoutGrid, LogOut, MapPin, MessageSquare, Moon, Pin, Search, Settings,
-  Shield, ShoppingBag, Sparkles, Star, Sun, User, UserCog, Users, Wrench,
+  ShoppingBag, Sparkles, Star, Sun, User, Users, Wrench,
 } from 'lucide-react';
 
 /**
@@ -60,8 +60,6 @@ export interface MenuContext {
   /** The "NEW" chip on a freshly available section is a word, not a key. */
   language: string;
   signedIn: boolean;
-  isAdmin: boolean;
-  isWorker: boolean;
   datingParticipating: boolean;
   hasNewMessages: boolean;
   hasNewNotifications: boolean;
@@ -199,12 +197,8 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
       ...(ctx.eduExpanded
         ? eduCategories.map((c) => ({ kind: 'pill' as const, id: `edu-${c.id}`, icon: c.icon, label: c.label, to: `/education?category=${c.id}` }))
         : []),
-      // Both panels are the same route; an admin who is also a worker used to get the row twice.
-      ...(ctx.isAdmin
-        ? [{ kind: 'pill' as const, ...go('admin', Shield, L('adminPanel', 'Painel de Administração'), '/admin') }]
-        : ctx.isWorker
-          ? [{ kind: 'pill' as const, ...go('worker', UserCog, L('workerPanelTitle', 'Painel de Funcionário'), '/admin') }]
-          : []),
+      // No admin or employee row: those panels live in the staff console, whose address the
+      // public app never names (src/console).
       ...(ctx.signedIn ? [{ kind: 'pill' as const, id: 'signout', icon: LogOut, label: L('logOut', 'Sair'), onClick: ctx.onSignOut, quiet: true }] : []),
     ],
   };

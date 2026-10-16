@@ -260,7 +260,8 @@ export function hyperdriveCommands(origin) {
 // The API client
 // ---------------------------------------------------------------------------------------------
 
-function readToken(env, repoRoot) {
+/** The setup token (also used by scripts/console-setup.mjs, which needs the same Access + DNS scopes). */
+export function readToken(env, repoRoot) {
   if (env[TOKEN_ENV]) return env[TOKEN_ENV];
   const file = path.join(repoRoot, ENV_FILE);
   try {

@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useScrollLock } from '../lib/scrollLock';
-import { safeExternalHref } from '../lib/safeUrl';
+import { openSafeExternalUrl, safeExternalHref } from '../lib/safeUrl';
 import { Plus, X, ChevronLeft, ChevronRight, Camera, Video, MapPin, Globe, User, MessageSquare, Check, Copy, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { useNavigate } from 'react-router-dom';
+import { publicSiteUrl } from '../lib/publicSite';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
@@ -56,7 +56,6 @@ function deg2rad(deg: number) {
 export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: boolean; isAdmin?: boolean }) {
   const { t } = useLanguage();
   const { addToast } = useToast();
-  const navigate = useNavigate();
   const cachedAds = getAdsFromCache();
   const [publicity, setPublicity] = useState<PublicityScreen[]>(cachedAds || []);
   const [selectedPublicity, setSelectedPublicity] = useState<PublicityScreen | null>(null);
@@ -528,7 +527,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                                 <button 
                                   onClick={() => {
                                     setSelectedPublicity(null);
-                                    navigate(`/profile/${item.publicId}`);
+                                    openSafeExternalUrl(publicSiteUrl(`/profile/${encodeURIComponent(item.publicId)}`));
                                   }}
                                   className="ui-pill ui-pill--keep-label flex-1 border-white/20 bg-black/50 text-white backdrop-blur-md"
                                 >

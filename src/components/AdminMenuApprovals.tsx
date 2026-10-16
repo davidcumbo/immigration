@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { publicSiteUrl } from '../lib/publicSite';
+import { safeExternalHref } from '../lib/safeUrl';
 import { CheckCircle2, XCircle, Loader2, ExternalLink, BookOpen } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -157,15 +158,15 @@ export const AdminMenuApprovals: React.FC<AdminMenuApprovalsProps> = ({ onPendin
                   <div className="w-8 h-8 rounded-sm bg-surface-2 border border-border shrink-0 flex items-center justify-center">
                     <BookOpen size={14} className="text-muted-foreground" />
                   </div>
-                  <Link
-                    to={`/specialists/${menu.business_id}?tab=menu`}
+                  <a
+                    href={safeExternalHref(publicSiteUrl(`/specialists/${menu.business_id}?tab=menu`))}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-1.5 text-sm font-bold text-accent hover:underline"
                   >
                     {menu.business?.business_name || t('viewFullPost') || 'Ver página'}
                     <ExternalLink size={12} className="shrink-0" />
-                  </Link>
+                  </a>
                   <span className="text-xs font-bold text-muted-foreground ml-auto">
                     {new Date(menu.updated_at).toLocaleString()}
                   </span>

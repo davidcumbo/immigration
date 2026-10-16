@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AUTH_LIMITS, handleAuthRequest, type AuthGatewayDeps, type AuthGatewayEnv } from './gateway';
 import { applyAuthGuard, type AuthGuardState } from './guard';
+import { CONSOLE_LINK_HEADER, CONSOLE_SIGNIN_PATH, signConsoleLink } from '../console/link';
 
 const ORIGIN = 'https://immitrip.com';
 const ENV: AuthGatewayEnv = {
@@ -269,5 +270,95 @@ describe('auth gateway — password recovery, once a day per address', () => {
     expect((await call(h, post('/api/auth/recover', { email: 'ana@example.com', turnstileToken: 'token' }))).response.status).toBe(503);
     status = 200;
     expect((await call(h, post('/api/auth/recover', { email: 'ana@example.com', turnstileToken: 'token' }))).response.status).toBe(200);
+  });
+});
+
+describe('auth gateway — the staff console sign-in opens only with a console link', () => {
+  const CONSOLE_HOST = 'k3x9-test.immitrip.com';
+  const CONSOLE_ORIGIN = `https://${CONSOLE_HOST}`;
+  const LINK_SECRET = 'console-link-secret-0123456789abcdef-0123456789';
+  const CONSOLE_ENV: AuthGatewayEnv = { ...ENV, CONSOLE_LINK_SECRET: LINK_SECRET };
+  const CREDENTIALS = { email: 'ana@example.com', password: 'correct horse' };
+
+  async function link(overrides: { email?: string; host?: string; secret?: string; path?: string; at?: number } = {}) {
+    return signConsoleLink(
+      overrides.secret ?? LINK_SECRET,
+      { host: overrides.host ?? CONSOLE_HOST, email: overrides.email ?? 'ana@example.com' },
+      { method: 'POST', path: overrides.path ?? CONSOLE_SIGNIN_PATH },
+      overrides.at ?? Math.floor(Date.now() / 1000),
+    );
+  }
+
+  async function consolePost(body: Record<string, unknown>, headers: Record<string, string>) {
+    return post(CONSOLE_SIGNIN_PATH, body, { Origin: CONSOLE_ORIGIN, ...headers });
+  }
+
+  it('signs the identified person in without Turnstile, with the same locks', async () => {
+    const h = harness();
+    const { response, body } = await call(h, await consolePost(CREDENTIALS, { [CONSOLE_LINK_HEADER]: await link() }), CONSOLE_ENV);
+    expect(response.status).toBe(200);
+    expect(body.session).toMatchObject({ access_token: 'at', refresh_token: 'rt' });
+    expect(h.calls.siteverify).toBe(0);
+    expect(JSON.parse(String(h.calls.gotrue[0].init.body))).toEqual(CREDENTIALS);
+  });
+
+  it('refuses without a link, with a forged or stale one, or one signed for another route', async () => {
+    const h = harness();
+    const cases = [
+      {},
+      { [CONSOLE_LINK_HEADER]: await link({ secret: 'another-secret-0123456789abcdef-0123456789' }) },
+      { [CONSOLE_LINK_HEADER]: await link({ at: Math.floor(Date.now() / 1000) - 120 }) },
+      { [CONSOLE_LINK_HEADER]: await link({ path: '/api/auth/signin' }) },
+    ];
+    for (const headers of cases) {
+      const { response, body } = await call(h, await consolePost(CREDENTIALS, headers), CONSOLE_ENV);
+      expect(response.status).toBe(403);
+      expect(body.code).toBe('origin_not_allowed');
+    }
+    expect(h.calls.gotrue).toHaveLength(0);
+  });
+
+  it('refuses everything when the Worker has no link secret', async () => {
+    const h = harness();
+    const { response } = await call(h, await consolePost(CREDENTIALS, { [CONSOLE_LINK_HEADER]: await link() }), ENV);
+    expect(response.status).toBe(403);
+    expect(h.calls.gotrue).toHaveLength(0);
+  });
+
+  it('accepts only the origin named in the link — not even immitrip.com', async () => {
+    const h = harness();
+    for (const origin of [ORIGIN, 'https://evil.example', `https://other.immitrip.com`]) {
+      const request = await consolePost(CREDENTIALS, { [CONSOLE_LINK_HEADER]: await link(), Origin: origin });
+      expect((await call(h, request, CONSOLE_ENV)).body.code).toBe('origin_not_allowed');
+    }
+    expect(h.calls.gotrue).toHaveLength(0);
+  });
+
+  it('refuses an e-mail other than the one Access identified, before any attempt is counted', async () => {
+    const h = harness();
+    const request = await consolePost({ email: 'boss@example.com', password: 'x' }, { [CONSOLE_LINK_HEADER]: await link() });
+    const { response, body } = await call(h, request, CONSOLE_ENV);
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('invalid_request');
+    expect(h.calls.gotrue).toHaveLength(0);
+  });
+
+  it('keeps the wrong-password locks', async () => {
+    const h = harness({ gotrue: () => ({ status: 400, body: { error_code: 'invalid_credentials' } }) });
+    let last: { response: Response; body: any } | undefined;
+    for (let attempt = 0; attempt < AUTH_LIMITS.pairLock.freeFailures + 1; attempt += 1) {
+      last = await call(h, await consolePost(CREDENTIALS, { [CONSOLE_LINK_HEADER]: await link() }), CONSOLE_ENV);
+    }
+    expect(last!.response.status).toBe(401);
+    expect(last!.body.retryAfterSeconds).toBeGreaterThan(0);
+    const locked = await call(h, await consolePost(CREDENTIALS, { [CONSOLE_LINK_HEADER]: await link() }), CONSOLE_ENV);
+    expect(locked.response.status).toBe(429);
+  });
+
+  it('never lets a console link skip Turnstile on the public sign-in', async () => {
+    const h = harness();
+    const request = post('/api/auth/signin', { ...CREDENTIALS }, { [CONSOLE_LINK_HEADER]: await link({ path: '/api/auth/signin' }) });
+    expect((await call(h, request, CONSOLE_ENV)).body.code).toBe('captcha_required');
+    expect(h.calls.gotrue).toHaveLength(0);
   });
 });

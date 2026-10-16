@@ -30,6 +30,11 @@ export function base64UrlToBytes(value: string): Uint8Array {
   return bytes;
 }
 
+/** base64url → text, refusing invalid UTF-8 (throws, like an invalid base64url input). */
+export function base64UrlToText(value: string): string {
+  return new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(base64UrlToBytes(value));
+}
+
 export function randomToken(byteLength = 32): string {
   return bytesToBase64Url(crypto.getRandomValues(new Uint8Array(byteLength)));
 }

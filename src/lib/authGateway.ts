@@ -10,6 +10,11 @@
 import { validatePersonName, type PersonNameProblem } from './personName';
 
 export type AuthAction = 'signin' | 'signup' | 'recover';
+/**
+ * The staff console's sign-in: the same route family, reachable only through the console's own
+ * Worker, which signs every call with the person Cloudflare Access identified (worker/console).
+ */
+export type GatewayRoute = AuthAction | 'console-signin';
 
 /** Keep in step with AUTH_ERROR_CODES in worker/auth/gateway.ts (authGateway.test.ts checks it). */
 export const AUTH_ERROR_CODES = [
@@ -66,7 +71,7 @@ export type AuthGatewayResult<T> = { ok: true; data: T } | { ok: false; error: A
 const KNOWN = new Set<string>(AUTH_ERROR_CODES);
 
 /** One request to /api/auth/<action>. Never throws: every failure comes back as a coded error. */
-export async function callAuthGateway<T>(action: AuthAction, body: Record<string, unknown>): Promise<AuthGatewayResult<T>> {
+export async function callAuthGateway<T>(action: GatewayRoute, body: Record<string, unknown>): Promise<AuthGatewayResult<T>> {
   let response: Response;
   try {
     response = await fetch(`/api/auth/${action}`, {
