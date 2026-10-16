@@ -11,6 +11,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { cn } from '../lib/utils';
 import { Avatar } from '../components/Avatar';
 import { AccompanyButton } from '../components/AccompanyButton';
+import { useAccompanyStatusBatch } from '../hooks/useAccompanyRelationship';
 import { FollowBusinessButton } from '../components/FollowBusinessButton';
 import { SearchResultSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -367,6 +368,13 @@ export function SearchPage() {
 
   const hasQuery = urlQuery.trim().length >= SEARCH_MIN_QUERY_LENGTH;
 
+  // Every person row's accompany state in one request per result list, not one per row.
+  const personIds = useMemo(
+    () => results.filter((result) => result.type === 'profile').map((result) => result.id),
+    [results],
+  );
+  const awaitingAccompany = useAccompanyStatusBatch(personIds);
+
   // One sponsored result above the answers — only when an ad answers this search
   // (lib/ads/searchPlan.ts), only once results are on screen, never inside a category tab.
   const searchAd = useSearchAd({
@@ -568,7 +576,7 @@ export function SearchPage() {
                       >
                         {result.type === 'business'
                           ? <SpecialistRow result={result} onOpen={trackOpen} t={t} />
-                          : <PersonRow result={result} onOpen={trackOpen} t={t} />}
+                          : <PersonRow result={result} onOpen={trackOpen} t={t} awaitingAccompany={awaitingAccompany} />}
                       </motion.div>
                     ))}
                   </div>
@@ -595,7 +603,7 @@ export function SearchPage() {
                         transition={{ delay: Math.min(index * 0.02, 0.2) }}
                       >
                         {result.type === 'profile'
-                          ? <PersonRow result={result} onOpen={trackOpen} t={t} bordered />
+                          ? <PersonRow result={result} onOpen={trackOpen} t={t} awaitingAccompany={awaitingAccompany} bordered />
                           : result.type === 'business'
                             ? <SpecialistRow result={result} onOpen={trackOpen} t={t} bordered />
                             : <ResultCard result={result} onOpen={trackOpen} t={t} />}
@@ -646,8 +654,11 @@ function EmptyState({ icon, title, description }: { icon: React.ReactNode; title
  * built one-off for this single surface.
  */
 function PersonRow({
-  result, onOpen, t, bordered,
-}: { result: SearchResult; onOpen: (result: SearchResult) => void; t: (key: string) => string; bordered?: boolean }) {
+  result, onOpen, t, awaitingAccompany, bordered,
+}: {
+  result: SearchResult; onOpen: (result: SearchResult) => void; t: (key: string) => string;
+  awaitingAccompany: boolean; bordered?: boolean;
+}) {
   return (
     <div className={cn('flex items-center gap-3 p-4', bordered && 'rounded-sm border border-border bg-surface')}>
       <Link
@@ -682,7 +693,7 @@ function PersonRow({
         >
           {t('messageBtn')}
         </Link>
-        <AccompanyButton userId={result.id} userName={result.title} surface="search" iconOnly />
+        <AccompanyButton userId={result.id} userName={result.title} surface="search" iconOnly awaitingList={awaitingAccompany} />
       </div>
     </div>
   );

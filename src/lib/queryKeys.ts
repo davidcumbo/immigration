@@ -35,6 +35,13 @@
 export type ViewerId = string | null | undefined;
 
 /**
+ * The key part `viewerScoped` writes before the viewer id. The persistence policy
+ * (isPersistablePublicQueryKey, queryPolicy.ts) refuses any key that carries it, under
+ * whichever root: an answer about one viewer is never written to the device.
+ */
+export const VIEWER_SCOPE_MARKER = 'viewer';
+
+/**
  * Appends viewer identity to a key.
  *
  * An absent viewer becomes the literal 'anonymous' rather than being omitted,
@@ -42,7 +49,7 @@ export type ViewerId = string | null | undefined;
  * would — which is exactly how one account's data becomes visible to the next.
  */
 export function viewerScoped<T extends readonly unknown[]>(key: T, viewerId: ViewerId) {
-  return [...key, 'viewer', viewerId ?? 'anonymous'] as const;
+  return [...key, VIEWER_SCOPE_MARKER, viewerId ?? 'anonymous'] as const;
 }
 
 /**
@@ -110,7 +117,12 @@ export const queryKeys = {
    */
   feed: {
     all: ['feed'] as const,
-    shortsGrid: () => ['feed', 'shorts-grid'] as const,
+    /**
+     * The Shorts browse grid. Viewer-scoped: shorts_browse_feed leaves out the viewer's
+     * blocked and muted authors and answers viewer_liked/viewer_saved/viewer_following per
+     * row. The marker is also what keeps it off the device, though its root is persisted.
+     */
+    shortsGrid: (viewerId: ViewerId) => viewerScoped(['feed', 'shorts-grid'], viewerId),
     ads: () => ['feed', 'ads'] as const,
   },
 
@@ -119,10 +131,10 @@ export const queryKeys = {
    * are currently loaded in the feed.
    *
    * Deliberately its OWN root, not `['feed', 'interactions', ...]`. Persistence
-   * eligibility (isPersistablePublicQueryKey, queryPolicy.ts) is decided by
-   * `queryKey[0]` alone, and 'feed' is on the public allowlist — a key merely
-   * PREFIXED with 'feed' would have inherited that, which is exactly the class
-   * of leak this factory exists to prevent. `pageCount` is part of the
+   * eligibility (isPersistablePublicQueryKey, queryPolicy.ts) starts from
+   * `queryKey[0]`, and 'feed' is on the public allowlist — keeping private state
+   * off that root means its privacy never rests on the viewer marker alone.
+   * `pageCount` is part of the
    * identity, not a force-refresh nonce: the set of posts this answers for
    * genuinely grows as more feed pages load, the same way a pagination cursor
    * is part of a list query's identity.
@@ -368,10 +380,6 @@ export const queryKeys = {
   recommendations: {
     all: ['recommendations'] as const,
     config: (viewerId: ViewerId) => viewerScoped(['recommendations', 'config'], viewerId),
-    dailyCommunityJoins: (viewerId: ViewerId, dayStart: string) =>
-      [...viewerScoped(['recommendations', 'daily-community-joins'], viewerId), dayStart] as const,
-    dailyAccompany: (viewerId: ViewerId, dayStart: string) =>
-      [...viewerScoped(['recommendations', 'daily-accompany'], viewerId), dayStart] as const,
     profile: (viewerId: ViewerId) => viewerScoped(['recommendations', 'profile'], viewerId),
     /** The discovery mix's one read (lib/discovery/client.ts). Keyed on the local day, since
      *  "accompanied today" is part of the answer. */

@@ -9,7 +9,8 @@ import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { fetchRecommendations, markNotInterested } from '../lib/recommendations/client';
 import { recordRecEvent } from '../lib/recommendations/signals';
 import { recordDiscoveryDismissal, recordDiscoveryEngagement } from '../lib/discovery/sessionState';
-import { COMMUNITY_SUGGESTIONS_LIMIT, normalizeCommunitySuggestions, type CommunitySuggestionsResult } from '../lib/communitySuggestions';
+import type { RecResult } from '../lib/recommendations/types';
+import { COMMUNITY_SUGGESTIONS_LIMIT, normalizeCommunitySuggestions } from '../lib/communitySuggestions';
 
 export function useCommunitySuggestions(enabled = true, surface = 'communities') {
   const { session } = useAuth();
@@ -22,24 +23,14 @@ export function useCommunitySuggestions(enabled = true, surface = 'communities')
     ...sensitiveQueryOptions(),
     queryKey: key,
     enabled: enabled && Boolean(viewerId),
-    queryFn: async (): Promise<CommunitySuggestionsResult> => {
-      const [result, memberships] = await Promise.all([
-        fetchRecommendations('communities', COMMUNITY_SUGGESTIONS_LIMIT),
-        supabase.from('group_members').select('group_id', { count: 'exact' }).eq('user_id', viewerId!).limit(100),
-      ]);
-      // Ranking, exclusions and personalization remain owned by rec_recommend.
-      // The membership read only controls frequency and removes recently joined rows.
-      const joined = new Set(memberships.error ? [] : (memberships.data ?? []).map((row) => row.group_id));
-      return {
-        ...result,
-        joinedCount: memberships.error ? null : memberships.count,
-        items: result.items.filter((item) => !joined.has(item.id)),
-      };
-    },
+    // Ranking, exclusions and personalization are rec_recommend's: rec_surface_communities
+    // already leaves out every group the viewer belongs to, and a join made here removes its
+    // card at once (removeSuggestion) before the rail is asked again.
+    queryFn: () => fetchRecommendations('communities', COMMUNITY_SUGGESTIONS_LIMIT),
   });
   const removeSuggestion = async (id: string) => {
     await client.cancelQueries({ queryKey: key });
-    client.setQueryData<CommunitySuggestionsResult>(key, (previous) => previous && ({
+    client.setQueryData<RecResult>(key, (previous) => previous && ({
       ...previous, items: previous.items.filter((item) => item.id !== id),
     }));
   };
@@ -74,7 +65,6 @@ export function useCommunitySuggestions(enabled = true, surface = 'communities')
   });
   return {
     communities: useMemo(() => viewerId ? normalizeCommunitySuggestions(query.data?.items ?? []) : [], [query.data, viewerId]),
-    joinedCount: query.data?.joinedCount ?? null,
     loading: query.isLoading,
     isError: query.isError,
     retry: query.refetch,

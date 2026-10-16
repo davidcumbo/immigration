@@ -17,11 +17,12 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultShouldDehydrateQuery, dehydrate } from '@tanstack/react-query';
 import { shouldPurgeCachedUserData } from './sessionIsolation';
 import { cacheGet, cacheSet, forgetRetiredSecrets, purgeAllUserData } from './userCache';
 import { queryClient } from './queryClient';
 import { MEDIA_AUTH_QUERY_ROOTS, PERSISTED_PUBLIC_QUERY_ROOTS, isPersistablePublicQueryKey } from './queryPolicy';
-import { PRIVATE_QUERY_ROOTS, queryKeys } from './queryKeys';
+import { PRIVATE_QUERY_ROOTS, queryKeys, viewerScoped } from './queryKeys';
 import { FEED_QUERY_KEY } from './feedQuery';
 import { readSource } from '../test/readSource';
 
@@ -257,6 +258,42 @@ describe('Test 3 — persisted cache policy', () => {
     )).toBe(false);
     // While the public feed rows it was split OUT of remain persistable.
     expect(isPersistablePublicQueryKey(FEED_QUERY_KEY)).toBe(true);
+  });
+
+  it('never persists a viewer-scoped key, even under a persisted root', () => {
+    // The root alone used to decide: the viewer's own event registrations and contributions,
+    // their groups and their Shorts grid sit under 'community' and 'feed' and were written to
+    // IndexedDB. By their real key shapes:
+    expect(isPersistablePublicQueryKey(queryKeys.community.myInPerson(USER_A))).toBe(false);
+    expect(isPersistablePublicQueryKey(queryKeys.community.myGroups(USER_A))).toBe(false);
+    expect(isPersistablePublicQueryKey(queryKeys.feed.shortsGrid(USER_A))).toBe(false);
+    // And for any persisted root, signed in or not: the marker refuses, whatever follows it.
+    for (const root of PERSISTED_PUBLIC_QUERY_ROOTS) {
+      expect(isPersistablePublicQueryKey(viewerScoped([root], USER_A))).toBe(false);
+      expect(isPersistablePublicQueryKey([...viewerScoped([root, 'list'], null), 2])).toBe(false);
+    }
+    // Their public siblings stay persisted.
+    expect(isPersistablePublicQueryKey(queryKeys.community.data())).toBe(true);
+    expect(isPersistablePublicQueryKey(queryKeys.community.nationalLeaders(['PT']))).toBe(true);
+  });
+
+  it('leaves the viewer\'s own rows out of the snapshot written to the device, and the purge still clears them', () => {
+    queryClient.setQueryData(queryKeys.community.myInPerson(USER_A), {
+      registrations: [{ event_id: 'e1', contribution_amount: 25 }],
+    });
+    queryClient.setQueryData(queryKeys.community.myGroups(USER_A), ['g1']);
+    queryClient.setQueryData(queryKeys.feed.shortsGrid(USER_A), { pages: [{ items: [{ id: 's1', viewer_liked: true }] }] });
+    queryClient.setQueryData(queryKeys.community.data(), { countries: [], totalUsers: 3 });
+
+    // The same predicate QueryProvider hands the persister.
+    const snapshot = dehydrate(queryClient, {
+      shouldDehydrateQuery: (query) => isPersistablePublicQueryKey(query.queryKey) && defaultShouldDehydrateQuery(query),
+    });
+    expect(snapshot.queries.map((query) => query.queryKey)).toEqual([queryKeys.community.data()]);
+
+    runSessionPurge();
+    expect(queryClient.getQueryData(queryKeys.community.myInPerson(USER_A))).toBeUndefined();
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
   });
 
   it('allowlists only public roots, and only by exact match', () => {

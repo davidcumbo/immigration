@@ -10,7 +10,9 @@
  * means a compromised or modified client cannot undo a block by not calling us.
  */
 
+import type { QueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
+import { queryKeys } from '../queryKeys';
 
 export type BlockKind = 'block' | 'mute';
 
@@ -52,6 +54,16 @@ export async function blockUser(
 export async function unblockUser(userId: string): Promise<void> {
   const { error } = await supabase.rpc('unblock_user', { p_user_id: userId });
   if (error) throw error;
+}
+
+/**
+ * After a block, mute or unblock: every cached ranking (a new exclusion, or one lifted) and
+ * every accompany entry — the lists leave out blocked accounts, and the statuses are held
+ * for ten minutes (useAccompanyRelationship), far longer than a block may take to show.
+ */
+export function invalidateAfterBlockChange(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: queryKeys.recommendations.all });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.accompany.all });
 }
 
 /**

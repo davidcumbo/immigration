@@ -49,7 +49,7 @@ vi.mock('../../lib/AuthContext', () => ({ useAuth: () => ({ session: { user: { i
 vi.mock('../../hooks/usePeopleSuggestionFrequency', () => ({ usePeopleSuggestionFrequency: () => ({ enabled: false, addedToday: 0, budget: null }) }));
 vi.mock('../../hooks/usePeopleSuggestions', () => ({ usePeopleSuggestions: () => ({ people: [], dismiss: vi.fn() }) }));
 vi.mock('../../hooks/useCommunitySuggestionFrequency', () => ({ useCommunitySuggestionFrequency: () => ({ enabled: false, joinedToday: 0, budget: null }) }));
-vi.mock('../../hooks/useCommunitySuggestions', () => ({ useCommunitySuggestions: () => ({ communities: [], joinedCount: 0, join: vi.fn(), dismiss: vi.fn(), busy: false }) }));
+vi.mock('../../hooks/useCommunitySuggestions', () => ({ useCommunitySuggestions: () => ({ communities: [], join: vi.fn(), dismiss: vi.fn(), busy: false }) }));
 vi.mock('../../lib/sponsoredShorts', async () => ({ ...(await vi.importActual<object>('../../lib/sponsoredShorts')), useSponsoredShorts: () => ({ adAt: () => undefined }) }));
 vi.mock('../ads/ShortAdSlide', () => ({ ShortAdSlide: () => null }));
 vi.mock('./ShortSuggestions', () => ({ ShortPeopleSuggestions: () => null, ShortCommunitySuggestions: () => null }));

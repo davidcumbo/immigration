@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { QueryClient } from '@tanstack/react-query';
+import { describe, expect, it, vi } from 'vitest';
 import { readSource } from '../test/readSource';
+
+vi.mock('../lib/supabase', () => ({ supabase: {} }));
+
+import { invalidateAfterBlockChange } from '../lib/recommendations/blocking';
+import { queryKeys } from '../lib/queryKeys';
 
 /**
  * "Acompanhar" — the person-to-person accompany system. Asserted against source, the same
@@ -13,6 +19,36 @@ const HOOK_SOURCE = readSource('src/hooks/useAccompanyRelationship.ts');
 const BUTTON_SOURCE = readSource('src/components/AccompanyButton.tsx');
 const SHEET_SOURCE = readSource('src/components/CompanionsListSheet.tsx');
 const PROFILE_PAGE = readSource('src/pages/ProfilePage.tsx');
+const ACTION_MENU = readSource('src/components/UserActionMenu.tsx');
+const BLOCKED_ACCOUNTS = readSource('src/components/settings/BlockedAccounts.tsx');
+
+describe('a block, mute or unblock refreshes every accompany entry', () => {
+  // Statuses are held for ten minutes; a block must not wait that long to show.
+  it('marks every accompany entry and every ranking stale', () => {
+    const client = new QueryClient();
+    const keys = [
+      queryKeys.accompany.status('viewer', 'someone'),
+      queryKeys.accompany.companions('viewer', 'profile'),
+      queryKeys.accompany.accompanying('viewer', 'profile'),
+      queryKeys.recommendations.surface('viewer', 'people', 50),
+    ];
+    for (const key of keys) client.setQueryData(key, { following: true });
+
+    invalidateAfterBlockChange(client);
+
+    for (const key of keys) expect(client.getQueryState(key)?.isInvalidated, String(key)).toBe(true);
+  });
+
+  it('runs after every block, mute and unblock — the action menu and the blocked-accounts list', () => {
+    const afterChange = ACTION_MENU.slice(ACTION_MENU.indexOf('const afterChange'), ACTION_MENU.indexOf('const runAction'));
+    expect(afterChange).toContain('invalidateAfterBlockChange(queryClient);');
+    for (const action of ['handleMute', 'handleUnmute', 'handleUnblock', 'confirmBlock']) {
+      const start = ACTION_MENU.indexOf(`const ${action} =`);
+      expect(ACTION_MENU.slice(start, ACTION_MENU.indexOf('}, \'rec', start))).toContain('afterChange(');
+    }
+    expect(BLOCKED_ACCOUNTS).toMatch(/await unblockUser\(userId\);\s*invalidateAfterBlockChange\(queryClient\);/);
+  });
+});
 
 describe('the client never writes user_follows directly', () => {
   it('follow/unfollow go through the validated RPCs, never a table insert/delete', () => {
@@ -39,11 +75,11 @@ describe('the client never writes user_follows directly', () => {
 describe('useAccompanyRelationship optimistic update', () => {
   it('applies the optimistic state on mutate, and reverts it on error', () => {
     const followIdx = HOOK_SOURCE.indexOf('const followMutation = useMutation({');
-    const followBlock = HOOK_SOURCE.slice(followIdx, followIdx + 500);
+    const unfollowIdx = HOOK_SOURCE.indexOf('const unfollowMutation = useMutation({');
+    const followBlock = HOOK_SOURCE.slice(followIdx, unfollowIdx);
     expect(followBlock).toContain('applyOptimistic(true)');
     expect(followBlock).toContain('onError: () => applyOptimistic(false)');
 
-    const unfollowIdx = HOOK_SOURCE.indexOf('const unfollowMutation = useMutation({');
     const unfollowBlock = HOOK_SOURCE.slice(unfollowIdx, unfollowIdx + 500);
     expect(unfollowBlock).toContain('applyOptimistic(false)');
     expect(unfollowBlock).toContain('onError: () => applyOptimistic(true)');
@@ -56,7 +92,7 @@ describe('useAccompanyRelationship optimistic update', () => {
 
   it('records the recommendation event only after the RPC resolves, not optimistically', () => {
     const followIdx = HOOK_SOURCE.indexOf('const followMutation = useMutation({');
-    const followBlock = HOOK_SOURCE.slice(followIdx, followIdx + 500);
+    const followBlock = HOOK_SOURCE.slice(followIdx, HOOK_SOURCE.indexOf('const unfollowMutation = useMutation({'));
     // recordRecEvent lives in onSuccess, not onMutate — it must not fire before the server
     // has actually accepted the relationship change.
     expect(followBlock.indexOf('onSuccess:')).toBeLessThan(followBlock.indexOf("recordRecEvent") + 1);
