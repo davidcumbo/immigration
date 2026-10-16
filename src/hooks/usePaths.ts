@@ -10,6 +10,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useAuth } from '../lib/AuthContext';
+import { freshAccessToken } from '../lib/freshAccessToken';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import {
@@ -185,11 +186,11 @@ export function useShortHub(
 ): { hub: ShortHub | undefined; isLoading: boolean; isError: boolean; retry: () => void } {
   const { session } = useAuth();
   const config = usePathsConfig();
-  const token = session?.access_token;
+  const viewerId = session?.user.id;
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: queryKeys.paths.shortHub(session?.user.id, shortId ?? ''),
-    enabled: Boolean(token) && Boolean(shortId) && config.paths_enabled && options.enabled,
+    queryKey: queryKeys.paths.shortHub(viewerId, shortId ?? ''),
+    enabled: Boolean(viewerId) && Boolean(shortId) && config.paths_enabled && options.enabled,
     staleTime: SHORT_HUB_STALE_MS,
     gcTime: SHORT_HUB_GC_MS,
     refetchOnMount: false,
@@ -197,7 +198,9 @@ export function useShortHub(
     refetchOnWindowFocus: false,
     retry: 1,
     queryFn: async () => {
-      const hub = await fetchShortHub(shortId as string, token as string);
+      // The token supabase-js holds now (lib/freshAccessToken.ts), not React state's expired copy.
+      const token = viewerId ? await freshAccessToken(viewerId) : null;
+      const hub = token ? await fetchShortHub(shortId as string, token) : null;
       // Thrown, not returned: a failure must not be cached for 30 minutes as "nothing here".
       if (!hub) throw new Error('short_hub_unavailable');
       return hub;

@@ -22,7 +22,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { supabase } from './supabase';
+import { freshAccessToken } from './freshAccessToken';
 
 export type SearchEntityType =
   | 'profile' | 'post' | 'community_group' | 'business' | 'service' | 'job'
@@ -94,11 +94,6 @@ function buildSearchUrl(path: string, options: SearchQueryOptions): string {
   return `${path}?${params.toString()}`;
 }
 
-async function accessToken(): Promise<string | null> {
-  const { data } = await supabase.auth.getSession();
-  return data.session?.access_token ?? null;
-}
-
 const inFlight = new Map<string, Promise<unknown>>();
 
 async function dedupedFetch<T>(url: string, token: string, signal?: AbortSignal): Promise<T> {
@@ -128,7 +123,7 @@ export class SearchRequestError extends Error {
 }
 
 export async function runSearch(options: SearchQueryOptions): Promise<SearchResponse> {
-  const token = await accessToken();
+  const token = await freshAccessToken();
   if (!token) throw new SearchRequestError('Sign in to search.', 401);
   return dedupedFetch<SearchResponse>(buildSearchUrl('/api/search', options), token, options.signal);
 }
@@ -137,7 +132,7 @@ export async function fetchSuggestions(
   query: string,
   options: { types?: readonly SearchEntityType[]; limit?: number; signal?: AbortSignal } = {},
 ): Promise<SearchSuggestion[]> {
-  const token = await accessToken();
+  const token = await freshAccessToken();
   if (!token) return [];
   const params = new URLSearchParams({ q: query });
   if (options.types?.length) params.set('type', options.types.join(','));

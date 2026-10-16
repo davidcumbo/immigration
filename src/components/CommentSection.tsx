@@ -3,6 +3,7 @@ import { openSafeExternalUrl } from '../lib/safeUrl';
 import { supabase } from '../lib/supabase';
 import { commentApi, socialApi, describeSocialError } from '../lib/socialApi';
 import { fetchStoryComments } from '../lib/storyCommentsClient';
+import { freshAccessToken } from '../lib/freshAccessToken';
 import { Session } from '@supabase/supabase-js';
 import { Send, Heart, X } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -331,8 +332,10 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         // The one thread read through the cached Worker route instead of a direct
         // Supabase select — see storyCommentsClient.ts's header for why a story's
         // comments specifically are worth fronting with a cache. No session, no
-        // comments: story reads have never had an anonymous grant.
-        const rows = session ? await fetchStoryComments(postId, session.access_token) : null;
+        // comments: story reads have never had an anonymous grant. The token is the one
+        // supabase-js holds now (lib/freshAccessToken.ts), not React state's expired copy.
+        const token = session ? await freshAccessToken(session.user.id) : null;
+        const rows = token ? await fetchStoryComments(postId, token) : null;
         commentRows = (rows ?? []).map((r) => ({
           id: r.id,
           post_id: postId,
