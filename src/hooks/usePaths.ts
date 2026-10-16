@@ -19,6 +19,7 @@ import {
   fetchPathDetail,
   fetchPathsConfig,
   fetchRelatedVideos,
+  isPathsConfigFallback,
   setPathState,
 } from '../lib/paths/pathsClient';
 import { setPathSignalsDisabled } from '../lib/paths/signals';
@@ -44,19 +45,23 @@ export function usePathsConfig(): PathsConfig {
 }
 
 /**
- * The same flags, plus whether the server has answered yet (`known`: a first fetch has
- * finished, with an answer or an error). Until then `config` is the all-off default, which
- * a layout that must not move later — the Shorts rail — has to tell apart from a real "off".
+ * The same flags, plus whether the server has really answered (`known`). Until then — and
+ * after a read that failed, which fetchPathsConfig answers with the all-off default —
+ * `config` is all-off, and a layout that must not move later (the Shorts rail) has to tell
+ * that apart from a real "off".
  */
 export function usePathsConfigState(): { config: PathsConfig; known: boolean } {
   const { session } = useAuth();
   const viewerId = session?.user.id;
 
-  const { data, isFetched } = useQuery({
+  const { data } = useQuery({
     ...sensitiveQueryOptions(),
     queryKey: queryKeys.paths.config(viewerId),
     enabled: Boolean(session),
     queryFn: fetchPathsConfig,
+    // Keep the fetcher's own object: structural sharing would copy a fallback after an earlier
+    // real answer into a fresh object, and isPathsConfigFallback could no longer see it.
+    structuralSharing: false,
   });
 
   const config = data ?? DEFAULT_PATHS_CONFIG;
@@ -65,7 +70,7 @@ export function usePathsConfigState(): { config: PathsConfig; known: boolean } {
     setPathSignalsDisabled(!config.paths_enabled);
   }, [config.paths_enabled]);
 
-  return { config, known: data !== undefined || isFetched };
+  return { config, known: data !== undefined && !isPathsConfigFallback(data) };
 }
 
 /** The viewer's eligible Paths. Empty whenever suggestions are not enabled for them. */

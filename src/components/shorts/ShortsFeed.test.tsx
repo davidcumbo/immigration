@@ -39,6 +39,7 @@ vi.mock('../../lib/shortsClient', () => ({
   },
   invalidatePlaybackToken: vi.fn(),
   isPlaybackTokenUsable: (token: unknown) => Boolean(token),
+  mintTellsVerdictsApart: () => true,
   ShortsPlaybackTokenError: class extends Error { constructor(readonly status: number, readonly retryAfterMs?: number) { super('failed'); } },
 }));
 vi.mock('../../lib/networkStatus', () => ({ subscribeToNetworkState: () => () => undefined }));

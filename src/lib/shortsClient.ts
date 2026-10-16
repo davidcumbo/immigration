@@ -298,9 +298,11 @@ export class ShortsPlaybackTokenError extends Error {
   /**
    * `status` 0 is the network: the request never got an answer (offline, a dead socket, the
    * timeout). `retryAfterMs` is the server's own `Retry-After` on a 429/503 — the earliest
-   * moment an AUTOMATIC re-mint makes sense; a tap may always try sooner.
+   * moment an AUTOMATIC re-mint makes sense; a tap may always try sooner. `timedOut` marks a
+   * status 0 that is this tab's own deadline: the server may simply be slow, and the query
+   * the request started can still be running there.
    */
-  constructor(readonly status: number, readonly retryAfterMs?: number) {
+  constructor(readonly status: number, readonly retryAfterMs?: number, readonly timedOut = false) {
     super(`playback-token request failed (${status})`);
     this.name = 'ShortsPlaybackTokenError';
   }
@@ -525,7 +527,7 @@ async function requestPlaybackTokens(shortIds: string[], warm: string[] = []): P
       signal,
     });
   } catch {
-    throw new ShortsPlaybackTokenError(0);
+    throw new ShortsPlaybackTokenError(0, undefined, signal.aborted);
   }
   // Stamped the moment the answer is here, before anything else is awaited: the lifetime
   // starts now on this device's clock, whatever that clock says.
@@ -546,7 +548,7 @@ async function requestPlaybackTokens(shortIds: string[], warm: string[] = []): P
     // Worker — in practice the SPA shell, served by whatever handled the route instead. A body
     // the deadline cut off is not that: the headers came and the rest never did, which is no
     // answer at all (0), the status the feed asks again about on its own.
-    throw new ShortsPlaybackTokenError(signal.aborted ? 0 : res.status);
+    throw signal.aborted ? new ShortsPlaybackTokenError(0, undefined, true) : new ShortsPlaybackTokenError(res.status);
   }
   const ttls: ShortPlaybackTokenTtls = { ttl: body.ttl, posterTtl: body.poster_ttl ?? body.posterTtl };
   const tokens: Record<string, ShortPlaybackToken> = {};

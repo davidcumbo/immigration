@@ -211,15 +211,16 @@ export function ShortCard({
   const [hubRequested, setHubRequested] = useState(false);
   const { config: pathsConfig, known: pathsConfigKnown } = usePathsConfigState();
   const hasPathToShow = Boolean(user) && pathsConfig.paths_enabled && pathsConfig.contextual_paths_enabled;
-  // The compass's place in the rail is held from the first frame for a signed-in reader (the
-  // Paths settings arrive a moment after the card), and once a card has drawn it, it keeps it
-  // for as long as it is mounted: a later answer — on, off, or a failed read that comes back
-  // all-off — only shows or hides the button in its place, never moves the rail under a thumb.
-  // A card first drawn after the settings said "no Path" has no slot at all.
+  // The compass's place in the rail is held for a signed-in reader until the Paths settings
+  // have really answered (ShortsPage asks for them with the page, so they usually have before
+  // the first card). An answer of "no Path" removes the slot from every card that is not on
+  // screen at once, but the card being watched keeps it, invisible, until the reader leaves it:
+  // nothing ever moves under a thumb, and every card after it has the same rail.
   const wantsPathSlot = Boolean(user) && (!pathsConfigKnown || hasPathToShow);
   const [pathSlotHeld, setPathSlotHeld] = useState(wantsPathSlot);
   if (wantsPathSlot && !pathSlotHeld) setPathSlotHeld(true);
-  const holdsPathSlot = Boolean(user) && (pathSlotHeld || wantsPathSlot);
+  if (!wantsPathSlot && pathSlotHeld && !isActive) setPathSlotHeld(false);
+  const holdsPathSlot = Boolean(user) && (wantsPathSlot || (pathSlotHeld && isActive));
   const shortHub = useShortHub(short.id, { enabled: hubRequested });
 
   const openPath = useCallback(() => {
@@ -308,13 +309,16 @@ export function ShortCard({
 
   // Everything the gesture needs, in refs, so the native listeners below never have to be
   // torn down and re-attached when a callback identity changes mid-drag.
-  const gestureDeps = useRef({ hasPathToShow, pathDrawer, openPath });
-  gestureDeps.current = { hasPathToShow, pathDrawer, openPath };
+  // The comment sheet and the options menu live inside the card: a sideways scroll of the
+  // sheet's emoji row is not a pull for the Path panel.
+  const sheetOpen = comments || menu;
+  const gestureDeps = useRef({ hasPathToShow, pathDrawer, openPath, sheetOpen });
+  gestureDeps.current = { hasPathToShow, pathDrawer, openPath, sheetOpen };
 
   /** Shared drag core, driven by either a touch or a mouse stream. */
   const beginDrag = useCallback((clientX: number, clientY: number, time: number, fromControl: boolean) => {
-    const { hasPathToShow: can, pathDrawer: isOpen } = gestureDeps.current;
-    if (!can || isOpen) return;
+    const { hasPathToShow: can, pathDrawer: isOpen, sheetOpen: covered } = gestureDeps.current;
+    if (!can || isOpen || covered) return;
     const width = measurePanel();
     drawerX.set(width);
     dragState.current = {

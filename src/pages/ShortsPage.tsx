@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Loader2, Plus, Video } from 'lucide-react';
 import { useAuth } from '../lib/AuthContext';
+import { usePathsConfigState } from '../hooks/usePaths';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { DEFAULT_SHORTS_CONFIG, SHORTS_PLAYBACK } from '../lib/shortsConfig';
 import type { ShortFeedItem } from '../lib/shortsClient';
@@ -57,6 +58,10 @@ export function ShortsPage() {
     queryFn: fetchShortsConfig,
     staleTime: QUERY_TIMING.standardStaleTime,
   });
+  // Asked for with the page, not by the first card: started in the same tick as the Shorts
+  // config, both go out as ONE config-bundle request (lib/configBundle.ts), and the answer is
+  // usually back before the first card is drawn — so the rail is drawn final from the start.
+  usePathsConfigState();
 
   // A deep-linked short opens first and then the normal feed continues beneath it.
   const { data: deepLinkShort = null } = useQuery({

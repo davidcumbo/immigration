@@ -291,7 +291,7 @@ describe('the black card in Para ti (§1.3)', () => {
   /** A refused Short (video-11) inside the window while video-13 wears the button; then the tap. */
   async function tapNextToARefusal() {
     mocks.mint.mockImplementationOnce(async (ids: string[]) => batch(ids, (id) => (id === 'video-11' ? 'refused' : 'token')));
-    mocks.mint.mockImplementationOnce(async () => { throw new ShortsPlaybackTokenError(401); });
+    mocks.mint.mockImplementationOnce(async () => { throw new ShortsPlaybackTokenError(400); });
     await render();
     activate(8);
     await act(async () => undefined);
@@ -367,8 +367,8 @@ describe('the black card in Para ti (§1.3)', () => {
     await render();
     activate(12);
     expect(requests).toHaveLength(2);
-    // The newer batch (video-13 onwards) is refused (the session); the older one answers afterwards.
-    await act(async () => { requests[1].reject(new ShortsPlaybackTokenError(401)); });
+    // The newer batch (video-13 onwards) is refused (a request the Worker rejects outright, 400); the older one answers afterwards.
+    await act(async () => { requests[1].reject(new ShortsPlaybackTokenError(400)); });
     await act(async () => { requests[0].resolve(batch(requests[0].ids)); });
     expect(card('video-12').getAttribute('data-token')).toBe('token');
     expect(card('video-13').getAttribute('data-failed')).toBe('true');
@@ -383,7 +383,7 @@ describe('the black card in Para ti (§1.3)', () => {
   });
 
   it('asks again when the page comes back to the foreground after a mint failed', async () => {
-    mocks.mint.mockImplementationOnce(async () => { throw new ShortsPlaybackTokenError(401); });
+    mocks.mint.mockImplementationOnce(async () => { throw new ShortsPlaybackTokenError(400); });
     await render();
     expect(mocks.mint).toHaveBeenCalledTimes(1);
     expect(card('video-0').getAttribute('data-failed')).toBe('true');
@@ -418,7 +418,7 @@ describe('the black card in Para ti (§1.3)', () => {
     // A request that left AFTER the page came back and is refused is a failure of its own.
     activate(12);
     expect(requests).toHaveLength(3);
-    await act(async () => { requests[2].reject(new ShortsPlaybackTokenError(401)); });
+    await act(async () => { requests[2].reject(new ShortsPlaybackTokenError(400)); });
     expect(card('video-13').getAttribute('data-failed')).toBe('true');
   });
 
@@ -437,6 +437,27 @@ describe('the black card in Para ti (§1.3)', () => {
       expect(card(`video-${index}`).getAttribute('data-token')).toBe('token');
     }
     expect(host.textContent).not.toContain('Tentar novamente');
+  });
+
+  it('a 401 from the mint is asked again on its own: the production Worker answers 401 when its Auth check hiccups', async () => {
+    mocks.mint.mockImplementationOnce(async () => { throw new ShortsPlaybackTokenError(401); });
+    await render();
+    expect(card('video-0').getAttribute('data-failed')).toBeNull();
+    expect(host.textContent).not.toContain('Tentar novamente');
+    await tick(1000);
+    expect(mocks.mint).toHaveBeenCalledTimes(2);
+    expect(card('video-0').getAttribute('data-token')).toBe('token');
+  });
+
+  it('after its own deadline, the tab waits that long again before asking: a slow server gets no second query at 1 s', async () => {
+    mocks.mint.mockImplementationOnce(async () => { throw new ShortsPlaybackTokenError(0, undefined, true); });
+    await render();
+    expect(mocks.mint).toHaveBeenCalledTimes(1);
+    await tick(SHORTS_PLAYBACK.tokenRequestTimeoutMs - 500);
+    expect(mocks.mint).toHaveBeenCalledTimes(1);
+    await tick(1000);
+    expect(mocks.mint).toHaveBeenCalledTimes(2);
+    expect(card('video-0').getAttribute('data-token')).toBe('token');
   });
 
   it('a server error is transient too, and a connection that stays down costs three automatic asks, then the button', async () => {

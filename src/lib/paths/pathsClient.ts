@@ -33,7 +33,14 @@ function quiet(context: string, error: unknown): void {
  *
  * Falls back to everything-off, which is the same answer the page gets for a guest or a
  * user outside the rollout — so a failure here degrades to "no Paths", never to an error.
+ * That fallback is the shared DEFAULT_PATHS_CONFIG object itself, while a real answer is
+ * always a fresh object: isPathsConfigFallback tells them apart for the one caller that has to
+ * (the Shorts rail must not treat a failed read as "this viewer has no Paths").
  */
+export function isPathsConfigFallback(config: PathsConfig): boolean {
+  return config === DEFAULT_PATHS_CONFIG;
+}
+
 export async function fetchPathsConfig(): Promise<PathsConfig> {
   // Through the Worker when it serves the route (lib/configBundle.ts, part 'paths'): the same
   // paths_get_config with this account's token. Null means the direct RPC below.

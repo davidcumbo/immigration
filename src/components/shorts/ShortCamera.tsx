@@ -25,6 +25,8 @@ type Status = 'starting' | 'ready' | 'countdown' | 'recording' | 'paused' | 'fin
 type Facing = 'user' | 'environment';
 const TIMERS = [0, 3, 10] as const;
 const MIN_CLIP_MS = 1000;
+/** Container query units (cqw/cqh): iOS 16 and later. Without them the grid covers the viewfinder. */
+const CONTAINER_UNITS = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('width', '1cqw');
 
 /**
  * The Shorts camera: record in the app, the way creators expect from TikTok — full screen,
@@ -52,6 +54,7 @@ export default function ShortCamera({ maxSeconds, onCaptured, onPickFile, onClos
   const [grid, setGrid] = useState(false);
   // The camera's own frame size, so the grid can be drawn over the recorded frame alone.
   const [frame, setFrame] = useState<{ w: number; h: number } | null>(null);
+  const gridFrame = CONTAINER_UNITS ? frame : null;
   const [elapsedMs, setElapsedMs] = useState(0);
   const [marks, setMarks] = useState<number[]>([]);
 
@@ -324,16 +327,17 @@ export default function ShortCamera({ maxSeconds, onCaptured, onPickFile, onClos
 
         {/* Thirds of the RECORDED frame: the same contain box as the video (as wide as the
             viewfinder allows at the frame's own shape, centred), not the black bands around
-            it. Until the camera reports its size, the whole viewfinder. */}
+            it. Until the camera reports its size — or on a browser without container units
+            (iOS before 16), where the width would be dropped — the whole viewfinder. */}
         {grid && (
           <div
             className={cn(
               'pointer-events-none absolute grid grid-cols-3 grid-rows-3',
-              frame ? 'left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2' : 'inset-0',
+              gridFrame ? 'left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2' : 'inset-0',
             )}
-            style={frame ? {
-              width: `min(100cqw, calc(100cqh * ${frame.w} / ${frame.h}))`,
-              aspectRatio: `${frame.w} / ${frame.h}`,
+            style={gridFrame ? {
+              width: `min(100cqw, calc(100cqh * ${gridFrame.w} / ${gridFrame.h}))`,
+              aspectRatio: `${gridFrame.w} / ${gridFrame.h}`,
             } : undefined}
             aria-hidden="true"
             data-testid="short-camera-grid"

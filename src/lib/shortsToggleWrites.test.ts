@@ -7,7 +7,8 @@ function deferred() {
   const promise = new Promise<void>((res, rej) => { resolve = res; reject = rej; });
   return { promise, resolve, reject };
 }
-const settle = async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve(); };
+/** Every queued microtask (writes, the deadline race, the chain) has run. */
+const settle = () => new Promise<void>((resolve) => { setTimeout(resolve, 0); });
 
 describe('like/save toggle writes', () => {
   it('sends one key\'s writes in tap order and forgets the queue once it is idle', async () => {
@@ -60,6 +61,26 @@ describe('like/save toggle writes', () => {
     queueToggleWrite('like:e', false, true, vi.fn().mockRejectedValue(new Error('x')), { onLatestFailed: single });
     await settle();
     expect(single).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the next tap go ahead when a write hangs past the deadline, without confirming or undoing anything', async () => {
+    vi.useFakeTimers();
+    try {
+      const failed = vi.fn();
+      const write = vi.fn()
+        .mockReturnValueOnce(new Promise(() => undefined))
+        .mockResolvedValueOnce(undefined);
+      queueToggleWrite('like:g', false, true, write, { onLatestFailed: failed });
+      queueToggleWrite('like:g', true, false, write, { onLatestFailed: failed });
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect(write).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1_500);
+      expect(write.mock.calls).toEqual([[true], [false]]);
+      expect(failed).not.toHaveBeenCalled();
+      expect(pendingToggleWrites('like:g')).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('calls onLatestDone only for the tap the reader ended on', async () => {

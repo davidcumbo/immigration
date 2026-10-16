@@ -22,8 +22,11 @@ describe('the Shorts camera viewfinder', () => {
     expect(source).toContain('[container-type:size]');
     const start = source.indexOf('data-testid="short-camera-grid"');
     const grid = source.slice(source.lastIndexOf('{grid && (', start), start);
-    expect(grid).toContain('width: `min(100cqw, calc(100cqh * ${frame.w} / ${frame.h}))`');
-    expect(grid).toContain('aspectRatio: `${frame.w} / ${frame.h}`');
+    expect(grid).toContain('width: `min(100cqw, calc(100cqh * ${gridFrame.w} / ${gridFrame.h}))`');
+    expect(grid).toContain('aspectRatio: `${gridFrame.w} / ${gridFrame.h}`');
     expect(grid).toContain('left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2');
+    // A browser without container units (iOS before 16) keeps the old whole-viewfinder grid.
+    expect(source).toContain("CSS.supports('width', '1cqw')");
+    expect(source).toContain('const gridFrame = CONTAINER_UNITS ? frame : null;');
   });
 });

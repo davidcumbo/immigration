@@ -12,7 +12,20 @@
  * holding something other than what that tap asked for: then the screen goes back to the
  * state before that tap, which is the state the server last confirmed. When every write
  * failed but the server already holds what the reader ended on, nothing is undone.
+ *
+ * A write that has not settled after WRITE_DEADLINE_MS stops holding the queue (a socket that
+ * died in a Wi-Fi/4G handover can take minutes to fail): what it did is unknown, so it neither
+ * confirms nor undoes anything, and the next tap's write goes ahead.
  */
+
+const WRITE_DEADLINE_MS = 10_000;
+const LATE = Symbol('late');
+
+function within<T>(promise: Promise<T>, ms: number): Promise<T | typeof LATE> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<typeof LATE>((resolve) => { timer = setTimeout(() => resolve(LATE), ms); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
 
 interface ToggleQueue {
   chain: Promise<void>;
@@ -54,7 +67,7 @@ export function queueToggleWrite(
   owned.pending += 1;
   owned.chain = owned.chain.then(async () => {
     try {
-      await write(next);
+      if ((await within(write(next), WRITE_DEADLINE_MS)) === LATE) return;
       owned.confirmed = next;
       if (seq === owned.seq) handlers.onLatestDone?.();
     } catch (error) {
@@ -63,10 +76,13 @@ export function queueToggleWrite(
       owned.pending -= 1;
       if (owned.pending === 0 && queues.get(key) === owned) queues.delete(key);
     }
-  });
+  })
+    // A handler that throws must not leave a rejected chain (an unhandled rejection, and a
+    // chain that would skip whatever is queued on it later).
+    .catch(() => undefined);
 }
 
-/** Writes still queued for a key (0 when idle). */
+/** Writes still queued for a key (0 when idle). For tests and diagnostics. */
 export function pendingToggleWrites(key: string): number {
   return queues.get(key)?.pending ?? 0;
 }

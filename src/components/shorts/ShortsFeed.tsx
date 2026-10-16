@@ -455,16 +455,27 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
           // backgrounded fetch and its timeout fires on resume, after `visibilitychange` has
           // already released everything there was to release.
           //
-          // What stays a failure of its own is a refusal of the request (401 session, 400):
+          // A 401 is transient too: the production Worker answers 401 whenever its own check of
+          // the session against Supabase Auth times out or errors (AUTH_REMOTE_CHECK), and a
+          // session that really expired is refreshed by the client before the next ask. The
+          // backoff is bounded, so a session that stays refused reaches the button after three.
+          //
+          // What stays a failure of its own is a refusal of the request itself (400, 403):
           // asking again at once would get the same answer. A reconnect, the page coming back
           // or the button ask again.
+          //
+          // A request that THIS tab gave up on (its own deadline) is not asked again before the
+          // same deadline has passed: the server is slow, the query it started may still be
+          // running, and asking at 1 s would only add a second one (the rule that a fallback
+          // never adds load when the database is slow).
           const suspended = revivesAtAsk < reviveCountRef.current;
-          const transient = status === 0 || status >= 500;
+          const transient = status === 0 || status === 401 || status >= 500;
+          const timedOut = error instanceof ShortsPlaybackTokenError && error.timedOut;
           for (const id of ids) {
             // A card already handed to the viewer (stalled), or asked about again since, is
             // not this request's to decide.
             if (!ownsVerdict(id)) continue;
-            if (suspended || transient) scheduleUndecided(id, now);
+            if (suspended || transient) scheduleUndecided(id, now, timedOut ? SHORTS_PLAYBACK.tokenRequestTimeoutMs : undefined);
             else tokenStateRef.current.set(id, { kind: 'failed' });
           }
         }

@@ -101,7 +101,9 @@ const slot = (label: string) => button(label)!.parentElement!;
 const rail = () => slot('Gostar').parentElement!;
 const slotLabels = () => [...rail().children]
   .map((node) => node.querySelector(':scope > button')?.getAttribute('aria-label') ?? node.tagName);
-const flush = () => act(async () => { for (let i = 0; i < 6; i += 1) await Promise.resolve(); });
+// Microtasks only (some tests run on fake timers): enough turns for a write, its deadline race
+// and the queue's bookkeeping to settle.
+const flush = () => act(async () => { for (let i = 0; i < 20; i += 1) await Promise.resolve(); });
 
 function deferred() {
   let resolve!: () => void;
@@ -158,17 +160,40 @@ describe('Short card rail: every button stays where the thumb is going', () => {
     expect(slot('pathsOpenPanel').className).not.toContain('invisible');
   });
 
-  it('keeps a drawn compass slot when a later read comes back all-off (a failed read), so the rail never drops', async () => {
+  it('keeps the slot on the card being watched when the answer turns to "no Path"; a card off screen drops it', async () => {
     mocks.paths = { config: { paths_enabled: true, contextual_paths_enabled: true }, known: true };
     await render();
     const labels = slotLabels();
     expect(button('pathsOpenPanel')!.disabled).toBe(false);
-    // fetchPathsConfig answers a failure with the all-off default.
     mocks.paths = { config: { paths_enabled: false, contextual_paths_enabled: false }, known: true };
     await render();
+    // Under the thumb: same rail, the compass only hidden.
     expect(slotLabels()).toEqual(labels);
     expect(button('pathsOpenPanel')!.disabled).toBe(true);
     expect(slot('pathsOpenPanel').className).toContain('invisible');
+    // Once the reader has left it, it takes the rail every other card has.
+    await render({ isActive: false });
+    expect(button('pathsOpenPanel')).toBeNull();
+    await render({ isActive: true });
+    expect(button('pathsOpenPanel')).toBeNull();
+  });
+
+  it('holds the slot, invisible, while the Paths settings are unknown or their read failed', async () => {
+    // A failed read is not an answer (usePathsConfigState reports known=false for it).
+    mocks.paths = { config: { paths_enabled: false, contextual_paths_enabled: false }, known: false };
+    await render({ isActive: false });
+    expect(button('pathsOpenPanel')!.disabled).toBe(true);
+    expect(slot('pathsOpenPanel').className).toContain('invisible');
+  });
+
+  it('does not take a sideways scroll inside the open comment sheet as a pull for the Path panel', async () => {
+    mocks.paths = { config: { paths_enabled: true, contextual_paths_enabled: true }, known: true };
+    await render();
+    act(() => button('Comentários (3)')!.click());
+    const sheet = host.querySelector('[data-comments]')!;
+    touch('touchstart', sheet, 300, 600);
+    expect(touch('touchmove', sheet, 240, 601).defaultPrevented).toBe(false);
+    touch('touchend', sheet, 240, 601);
   });
 
   it('gives the compass slot up once the settings say there is no Path, and never holds it signed out', async () => {

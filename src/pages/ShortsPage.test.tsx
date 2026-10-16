@@ -10,9 +10,13 @@ import { readSource } from '../test/readSource';
  * The Shorts surface: the tab already showing stays as it is (tapping it used to throw the
  * feed away for a new one), and the platform's route spring never moves this page.
  */
-const mocks = vi.hoisted(() => ({ mounts: [] as string[] }));
+const mocks = vi.hoisted(() => ({
+  mounts: [] as string[],
+  pathsConfig: vi.fn(() => ({ config: { paths_enabled: true, contextual_paths_enabled: true }, known: true })),
+}));
 
 vi.mock('../lib/AuthContext', () => ({ useAuth: () => ({ user: { id: 'viewer' } }) }));
+vi.mock('../hooks/usePaths', () => ({ usePathsConfigState: mocks.pathsConfig }));
 vi.mock('../lib/shortsClient', async () => {
   const { DEFAULT_SHORTS_CONFIG } = await vi.importActual<typeof import('../lib/shortsConfig')>('../lib/shortsConfig');
   return {
@@ -60,6 +64,11 @@ afterEach(() => {
 });
 
 describe('Shorts page', () => {
+  it('asks for the Paths settings with the page, not when the first card is drawn', () => {
+    expect(mocks.pathsConfig).toHaveBeenCalled();
+    expect(readSource('src/pages/ShortsPage.tsx')).toContain('usePathsConfigState();');
+  });
+
   it('opts the whole surface out of the route spring and scroll reveals', () => {
     expect((host.firstElementChild as HTMLElement).getAttribute('data-motion')).toBe('off');
   });
