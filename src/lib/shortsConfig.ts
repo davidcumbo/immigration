@@ -175,8 +175,17 @@ export const SHORTS_PLAYBACK = Object.freeze({
    * query each; longer and a Short republished while the feed is open never comes back.
    */
   tokenRefusedForMs: 30 * 60_000,
-  /** The longest `Retry-After` honoured for automatic mints; the button can always try sooner. */
-  tokenRetryAfterMaxMs: 60 * 60_000,
+  /**
+   * The longest `Retry-After` honoured for automatic mints; the button can always try sooner.
+   * A minute, not the hour the per-account limiter names: the Worker sends `Retry-After: 3600`
+   * on every 429 of /api/shorts/playback-token whatever is left of its window (anchored at the
+   * first mint, so often minutes), and honouring it froze every automatic mint — renewals and
+   * new cards alike — for an hour after the limiter had already cleared, where production asked
+   * again on the next swipe. A minute still honours in full the 10-s 503 of the mint breaker
+   * (docs/shorts-renditions-e-ecra-preto.md A3), and turns a limited viewer into one refused
+   * check a minute.
+   */
+  tokenRetryAfterMaxMs: 60_000,
   /** The one-byte probe that classifies a media failure; a probe that hangs reads as transient. */
   mediaProbeTimeoutMs: 5_000,
   /**

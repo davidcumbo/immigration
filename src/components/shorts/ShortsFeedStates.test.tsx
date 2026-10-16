@@ -315,6 +315,21 @@ describe('the black card in Para ti (§1.3)', () => {
     expect(card('video-0').getAttribute('data-token')).toBe('token');
   });
 
+  it('the limiter\'s Retry-After of an hour holds automatic mints for a minute, not an hour', async () => {
+    // worker/index.ts answers every 429 of the mint with `Retry-After: 3600`, however little of
+    // its window is left; production asked again on the next swipe.
+    mocks.mint.mockImplementationOnce(async () => { throw new ShortsPlaybackTokenError(429, 3_600_000); });
+    await render();
+    expect(mocks.mint).toHaveBeenCalledTimes(1);
+    await tick(59_000);
+    expect(mocks.mint).toHaveBeenCalledTimes(1);
+    await tick(2000);
+    expect(mocks.mint).toHaveBeenCalledTimes(2);
+    // The swipe that follows finds its card playing.
+    activate(1);
+    expect(card('video-1').getAttribute('data-token')).toBe('token');
+  });
+
   it('keeps a failed batch on the retry overlay when an OLDER batch succeeds after it', async () => {
     holdMints();
     await render();

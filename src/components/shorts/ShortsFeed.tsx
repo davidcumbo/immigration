@@ -351,7 +351,10 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
     }
     const n = retries + 1;
     const schedule = SHORTS_PLAYBACK.tokenUndecidedBackoffMs;
-    const delay = Math.max(jittered(schedule[Math.min(n, schedule.length) - 1]), retryAfterMs ?? 0);
+    // The same ceiling as the feed-wide pause (pauseMints): an id's own backoff must not
+    // outlast it, or the hour a 429 names would still strand every card it covered.
+    const waitAtLeast = Math.min(retryAfterMs ?? 0, SHORTS_PLAYBACK.tokenRetryAfterMaxMs);
+    const delay = Math.max(jittered(schedule[Math.min(n, schedule.length) - 1]), waitAtLeast);
     tokenStateRef.current.set(shortId, { kind: 'undecided', n, nextAt: now + delay });
   }, []);
 
