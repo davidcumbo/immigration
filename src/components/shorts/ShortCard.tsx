@@ -72,8 +72,11 @@ interface ShortCardProps {
  * (The liquid-glass material stays where it was asked for — the comment bar, the back
  * control and the play button — all of which are surfaces rather than glyphs.)
  *
- * The icon AND its count are one button. The count used to sit outside a 44×44 button, so a
- * thumb landing on the number — 8 px under the icon — did nothing at all.
+ * A tap on the count is a tap on its button. The count used to sit outside the button, so a
+ * thumb landing on the number, just under the icon, did nothing at all. The button's target
+ * reaches down over it with an empty ::after, which takes taps and no space: the markup and
+ * every pixel of the rail stay as they were (index.css sizes `#root button.h-11` to 40 px on
+ * /shorts, 44 px in the modal; a restructured button would have moved the whole rail).
  *
  * `placeholder` keeps a slot whose button is not available yet: same size, invisible, inert
  * and hidden from assistive tech. The rail is anchored at the bottom, so a button arriving
@@ -90,40 +93,37 @@ function RailButton({
   count?: number;
   placeholder?: boolean;
 }) {
-  const countId = React.useId();
   const hasCount = typeof count === 'number';
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      aria-pressed={active}
-      aria-describedby={hasCount && !placeholder ? countId : undefined}
+    <div
+      className={cn('flex flex-col items-center gap-1', placeholder && 'invisible')}
       aria-hidden={placeholder || undefined}
-      disabled={placeholder}
-      tabIndex={placeholder ? -1 : undefined}
-      className={cn(
-        'group flex flex-col items-center gap-1 bg-transparent text-white focus-visible:outline-none',
-        placeholder && 'invisible',
-      )}
     >
-      <span
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={label}
+        aria-pressed={active}
+        disabled={placeholder}
+        tabIndex={placeholder ? -1 : undefined}
         className={cn(
-          'flex h-11 w-11 items-center justify-center rounded-full',
-          'drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)]',
-          'transition-transform group-active:scale-90',
-          'group-focus-visible:ring-2 group-focus-visible:ring-white/70',
+          'flex h-11 w-11 items-center justify-center rounded-full bg-transparent',
+          'text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)]',
+          'transition-transform active:scale-90',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
+          // Down over the count (2 px of overlap plus its ~19 px line), never into the next item.
+          hasCount && "relative after:absolute after:inset-x-0 after:top-0 after:-bottom-[22px] after:content-['']",
           active && 'text-accent'
         )}
       >
         {children}
-      </span>
+      </button>
       {hasCount && (
-        <span id={countId} className="-mt-0.5 text-[13px] font-bold tabular-nums text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
+        <span className="-mt-0.5 text-[13px] font-bold tabular-nums text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
           {formatShortCount(count)}
         </span>
       )}
-    </button>
+    </div>
   );
 }
 

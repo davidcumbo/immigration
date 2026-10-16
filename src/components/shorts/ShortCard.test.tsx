@@ -96,7 +96,11 @@ async function render(props: HarnessProps = {}) {
   await act(async () => { root.render(<Harness {...props} />); });
 }
 const button = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
-const rail = () => button('Gostar')!.parentElement!;
+/** A rail item: the button and its count, in the wrapper production has always had. */
+const slot = (label: string) => button(label)!.parentElement!;
+const rail = () => slot('Gostar').parentElement!;
+const slotLabels = () => [...rail().children]
+  .map((node) => node.querySelector(':scope > button')?.getAttribute('aria-label') ?? node.tagName);
 const flush = () => act(async () => { for (let i = 0; i < 6; i += 1) await Promise.resolve(); });
 
 function deferred() {
@@ -138,33 +142,33 @@ afterEach(async () => {
 describe('Short card rail: every button stays where the thumb is going', () => {
   it('draws the whole rail from the first frame, even before the card is active or the Paths settings answer', async () => {
     await render({ isActive: false });
-    const labels = [...rail().children].map((node) => node.getAttribute('aria-label') ?? node.tagName);
+    const labels = slotLabels();
     // Avatar block, sound, like, save, share, the compass's held slot, more.
     expect(labels).toEqual(['DIV', 'Ativar som', 'Gostar', 'Guardar', 'Partilhar', 'pathsOpenPanel', 'Mais opções']);
     const compass = button('pathsOpenPanel')!;
     expect(compass.disabled).toBe(true);
-    expect(compass.getAttribute('aria-hidden')).toBe('true');
-    expect(compass.className).toContain('invisible');
+    expect(slot('pathsOpenPanel').getAttribute('aria-hidden')).toBe('true');
+    expect(slot('pathsOpenPanel').className).toContain('invisible');
 
     // The settings answer "on": the same slot simply becomes the live button, nothing moves.
     mocks.paths = { config: { paths_enabled: true, contextual_paths_enabled: true }, known: true };
     await render({ isActive: true });
-    expect([...rail().children].map((node) => node.getAttribute('aria-label') ?? node.tagName)).toEqual(labels);
+    expect(slotLabels()).toEqual(labels);
     expect(button('pathsOpenPanel')!.disabled).toBe(false);
-    expect(button('pathsOpenPanel')!.className).not.toContain('invisible');
+    expect(slot('pathsOpenPanel').className).not.toContain('invisible');
   });
 
   it('keeps a drawn compass slot when a later read comes back all-off (a failed read), so the rail never drops', async () => {
     mocks.paths = { config: { paths_enabled: true, contextual_paths_enabled: true }, known: true };
     await render();
-    const labels = [...rail().children].map((node) => node.getAttribute('aria-label') ?? node.tagName);
+    const labels = slotLabels();
     expect(button('pathsOpenPanel')!.disabled).toBe(false);
     // fetchPathsConfig answers a failure with the all-off default.
     mocks.paths = { config: { paths_enabled: false, contextual_paths_enabled: false }, known: true };
     await render();
-    expect([...rail().children].map((node) => node.getAttribute('aria-label') ?? node.tagName)).toEqual(labels);
+    expect(slotLabels()).toEqual(labels);
     expect(button('pathsOpenPanel')!.disabled).toBe(true);
-    expect(button('pathsOpenPanel')!.className).toContain('invisible');
+    expect(slot('pathsOpenPanel').className).toContain('invisible');
   });
 
   it('gives the compass slot up once the settings say there is no Path, and never holds it signed out', async () => {
@@ -179,13 +183,19 @@ describe('Short card rail: every button stays where the thumb is going', () => {
     expect(button('pathsOpenPanel')).toBeNull();
   });
 
-  it('makes the count part of its button: tapping the number under the heart likes', async () => {
+  it('reaches the button\'s target down over its count, without touching the markup production has', async () => {
+    // jsdom does no hit testing, so the geometry is pinned on the classes: the count is still the
+    // button's next sibling (same layout as production), and the button's empty ::after covers it.
     await render();
-    const count = [...button('Gostar')!.querySelectorAll('span')].find((node) => node.textContent === '12')!;
-    expect(count).toBeTruthy();
-    act(() => count.click());
+    const like = button('Gostar')!;
+    expect(like.nextElementSibling?.textContent).toBe('12');
+    expect(like.className).toContain('h-11');
+    expect(like.className).toContain('after:absolute');
+    expect(like.className).toContain('after:-bottom-[22px]');
+    // A button without a count gets no extension.
+    expect(button('Mais opções')!.className).not.toContain('after:absolute');
+    act(() => like.click());
     await flush();
-    expect(mocks.like).toHaveBeenCalledTimes(1);
     expect(mocks.like).toHaveBeenCalledWith('short-1', true);
   });
 });
@@ -200,7 +210,7 @@ describe('Short card like and save: optimistic, in order', () => {
     expect(liked.getAttribute('aria-pressed')).toBe('true');
     expect(liked.querySelector('.animate-spin')).toBeNull();
     expect(liked.querySelector('svg.lucide-heart')).not.toBeNull();
-    expect(liked.textContent).toContain('13');
+    expect(liked.parentElement!.textContent).toContain('13');
     await act(async () => { write.resolve(); await write.promise; });
     expect(button('Remover gosto')!.getAttribute('aria-pressed')).toBe('true');
   });
@@ -217,7 +227,7 @@ describe('Short card like and save: optimistic, in order', () => {
     await act(async () => { first.resolve(); await first.promise; });
     await flush();
     expect(mocks.like.mock.calls).toEqual([['short-1', true], ['short-1', false]]);
-    expect(button('Gostar')!.textContent).toContain('12');
+    expect(slot('Gostar').textContent).toContain('12');
   });
 
   it('puts the like back when its write fails, and says so', async () => {
@@ -226,7 +236,7 @@ describe('Short card like and save: optimistic, in order', () => {
     act(() => button('Gostar')!.click());
     await flush();
     expect(button('Gostar')!.getAttribute('aria-pressed')).toBe('false');
-    expect(button('Gostar')!.textContent).toContain('12');
+    expect(slot('Gostar').textContent).toContain('12');
     expect(mocks.toast).toHaveBeenCalledWith('falhou', 'error');
   });
 
@@ -242,7 +252,7 @@ describe('Short card like and save: optimistic, in order', () => {
     await flush();
     expect(mocks.like.mock.calls).toEqual([['short-1', true], ['short-1', false]]);
     expect(button('Gostar')!.getAttribute('aria-pressed')).toBe('false');
-    expect(button('Gostar')!.textContent).toContain('12');
+    expect(slot('Gostar').textContent).toContain('12');
     expect(mocks.toast).not.toHaveBeenCalled();
   });
 
@@ -255,7 +265,7 @@ describe('Short card like and save: optimistic, in order', () => {
     act(() => button('Remover gosto')!.click());
     await flush();
     expect(button('Remover gosto')!.getAttribute('aria-pressed')).toBe('true');
-    expect(button('Remover gosto')!.textContent).toContain('13');
+    expect(slot('Remover gosto').textContent).toContain('13');
     expect(mocks.toast).toHaveBeenCalledWith('falhou', 'error');
   });
 
