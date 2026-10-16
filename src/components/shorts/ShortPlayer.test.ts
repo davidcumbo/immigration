@@ -46,7 +46,7 @@ const short = {
   video_path: 'video.mp4', poster_path: 'poster.jpg', master_manifest_path: null,
   width: 720, height: 1280, playback_type: 'mp4',
 } as unknown as ShortFeedItem;
-const token = { exp: 9_999_999_999, sig: 'a' };
+const token = { exp: 9_999_999_999, sig: 'a', usableUntilMs: 9_999_999_999_000 };
 
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
