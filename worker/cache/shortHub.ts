@@ -167,16 +167,23 @@ export function loadShortContext(
   });
 }
 
-/** Layer 2: the ranked sections. */
+/**
+ * Layer 2: the ranked sections. Served stale for up to TTL.SHORT_HUB_STALE past its day while the
+ * open that found it stale rebuilds it after the response (`background` = ctx.waitUntil), so only
+ * the very first open of a Short ever waits for the build. A "not found" is never served stale.
+ */
 export function loadShortHub(
   env: RpcEnv & RetrievalEnv,
   token: string,
   shortId: string,
+  background: (work: Promise<unknown>) => void,
 ): Promise<ShortHubPayload> {
   return cacheGetOrSet<ShortHubPayload>(env, {
     key: cacheKeys.shortHub(shortId),
     ttlSeconds: TTL.SHORT_HUB,
     ttlForValue: (payload) => (payload.found ? TTL.SHORT_HUB : TTL.SHORT_HUB_NEGATIVE),
+    staleSeconds: (payload) => (payload.found ? TTL.SHORT_HUB_STALE : 0),
+    background,
     resource: 'short_hub',
     validate: isShortHubPayload,
     load: async () => {

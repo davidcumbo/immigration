@@ -317,6 +317,78 @@ export interface GetOrSetOptions<T> {
    * only as it returns it.
    */
   strip?: (value: T) => T;
+  /**
+   * Optional stale-while-revalidate, for an entry that is read rarely (a few times a day): how
+   * many seconds past its freshness (`ttlSeconds` / `ttlForValue`) a value may still be served
+   * while a refresh replaces it in the background. 0 for a value that must never be served stale
+   * (a negative entry). Needs `background`. The entry is then stored as { v, f } — the value and
+   * the moment it stops being fresh — and kept for its TTL plus this window.
+   */
+  staleSeconds?: (value: T) => number;
+  /**
+   * ctx.waitUntil. With `staleSeconds`, it runs the refresh of a stale entry and the cache write
+   * after a miss, so neither holds the response.
+   */
+  background?: (work: Promise<unknown>) => void;
+}
+
+interface FreshnessEnvelope<T> {
+  v: T;
+  /** Fresh until, epoch ms. */
+  f: number;
+}
+
+/** Keys being refreshed in the background by this isolate: one refresh per key at a time. */
+const refreshing = new Set<string>();
+
+async function staleWhileRevalidate<T>(
+  env: RedisEnv,
+  options: GetOrSetOptions<T> & { staleSeconds: (value: T) => number; background: (work: Promise<unknown>) => void },
+): Promise<T> {
+  const { key, ttlSeconds, resource, load, validate, ttlForValue, staleSeconds, background } = options;
+  const strip = options.strip ?? ((value: T) => value);
+  const startedAt = Date.now();
+  const tier = kvCacheIsEnabled(env) ? 'kv' : 'redis';
+  const ttlOf = (value: T) => (ttlForValue ? ttlForValue(value) : ttlSeconds);
+  const isEnvelope = (value: unknown): value is FreshnessEnvelope<T> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value)
+    && typeof (value as { f?: unknown }).f === 'number' && validate((value as { v?: unknown }).v);
+  const store = (value: T) => {
+    const ttl = ttlOf(value);
+    const envelope: FreshnessEnvelope<T> = { v: value, f: Date.now() + ttl * 1000 };
+    return cacheSet(env, key, envelope, ttl + Math.max(0, staleSeconds(value)), resource);
+  };
+  const loadAndStore = async () => {
+    const fresh = strip(await load());
+    if (validate(fresh)) background(store(fresh));
+    return fresh;
+  };
+
+  const cached = await cacheGet(env, key, isEnvelope, resource);
+  const now = Date.now();
+  if (cached !== null && now < cached.f) {
+    recordCacheEvent(resource, 'cache_hit');
+    logCacheOutcome(resource, 'hit', now - startedAt, tier);
+    return strip(cached.v);
+  }
+  // Past its freshness but inside its own stale window (the store's TTL bounds it too, this is
+  // the check that does not depend on it): served now, replaced after the response. A refresh
+  // that fails leaves the stale copy in place until its window ends.
+  if (cached !== null && now < cached.f + Math.max(0, staleSeconds(cached.v)) * 1000) {
+    recordCacheEvent(resource, 'cache_hit');
+    logCacheOutcome(resource, 'stale', now - startedAt, tier);
+    if (!refreshing.has(key)) {
+      refreshing.add(key);
+      background(loadAndStore().catch(() => undefined).finally(() => refreshing.delete(key)));
+    }
+    return strip(cached.v);
+  }
+
+  recordCacheEvent(resource, 'cache_miss');
+  recordCacheEvent(resource, 'postgres_fallback');
+  const fresh = await loadAndStore();
+  logCacheOutcome(resource, 'miss', Date.now() - startedAt, tier);
+  return fresh;
 }
 
 /**
@@ -348,6 +420,11 @@ export async function cacheGetOrSet<T>(
     recordCacheEvent(resource, 'postgres_fallback');
     logCacheOutcome(resource, 'bypass', 0);
     return strip(await load());
+  }
+
+  const { staleSeconds, background } = options;
+  if (staleSeconds && background) {
+    return staleWhileRevalidate(env, { ...options, staleSeconds, background });
   }
 
   const tier = kvCacheIsEnabled(env) ? 'kv' : 'redis';
