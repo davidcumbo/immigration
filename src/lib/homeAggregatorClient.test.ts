@@ -121,6 +121,12 @@ describe('fetchHomePage', () => {
       { ...PAYLOAD, stories: [{ id: 's1', user_id: '' }] },
       { ...PAYLOAD, stories: [null] },
       { ...PAYLOAD, shorts: { ...PAYLOAD.shorts, tokens: null } },
+      { ...PAYLOAD, shorts: { ...PAYLOAD.shorts, rows: [null] } },
+      { ...PAYLOAD, shorts: { ...PAYLOAD.shorts, rows: ['sh1'] } },
+      { ...PAYLOAD, shorts: { ...PAYLOAD.shorts, rows: [{ author_user_id: 'uS' }] } },
+      { ...PAYLOAD, shorts: { ...PAYLOAD.shorts, rows: [{ id: '', author_user_id: 'uS' }] } },
+      { ...PAYLOAD, shorts: { ...PAYLOAD.shorts, rows: [{ id: 'sh1', author_user_id: 42 }] } },
+      { ...PAYLOAD, shorts: { ...PAYLOAD.shorts, rows: [{ id: 'sh1', author_user_id: { id: 'uS' } }] } },
     ];
     for (const body of broken) {
       expect((await fetchHomePage('jwt', null, [], transport(200, body))).kind).toBe('unavailable');

@@ -6,6 +6,8 @@ import { useLanguage } from '../../lib/LanguageContext';
 import { FEED_FRESHNESS } from '../../lib/feedQuery';
 import { useHomeStripsGate } from '../../hooks/useHomeStripsGate';
 import { useSessionBlocks } from '../../hooks/useSessionBlocks';
+import { useKnownStoryBlocks } from '../../hooks/useKnownStoryBlocks';
+import { useAuth } from '../../lib/AuthContext';
 import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
 import {
   fetchPlaybackTokens,
@@ -77,7 +79,7 @@ export function ViralShortsRow({ enabled, onSelect, className, priority = false 
   // While that answer is on its way the row waits for it; it asks on its own only when the
   // aggregator is off or failed, or — nothing known about it yet — did not answer in time.
   const stripsGate = useHomeStripsGate();
-  const { data: fetchedShorts, isLoading: fetchingFirst } = useQuery({
+  const { data: fetchedShorts, dataUpdatedAt: shortsAnsweredAt, isLoading: fetchingFirst } = useQuery({
     queryKey: ['shorts-viral-row'],
     queryFn: () => fetchViralShorts(VIRAL_ROW_LIMIT, openedRef.current),
     enabled: enabled && stripsGate.mayFetch,
@@ -87,14 +89,20 @@ export function ViralShortsRow({ enabled, onSelect, className, priority = false 
   // while the next first page is on its way, instead of flashing six tiles on every refresh.
   const isLoading = fetchingFirst || (enabled && stripsGate.waiting && fetchedShorts === undefined);
   // Capped here too: a cached answer from before the cap may hold more. And never a Short by an
-  // account the viewer blocked or muted since that answer was given (the server leaves them out
-  // of every answer after it): it leaves the row at once.
+  // account blocked with the viewer since that answer was given (the server leaves them out of every
+  // answer after it): one the viewer blocked or muted on this device, or one a block answer of the
+  // stories strip named — in the last few minutes, or after this row's answer (the same accounts the
+  // strip hides, hooks/useKnownStoryBlocks.ts). Either way it leaves the row at once.
+  const { session } = useAuth();
   const sessionBlocked = useSessionBlocks();
+  const knownBlocked = useKnownStoryBlocks(session?.user?.id, shortsAnsweredAt);
   const shorts = useMemo(() => {
     const held = fetchedShorts ?? [];
-    const allowed = sessionBlocked.size > 0 ? held.filter((short) => !sessionBlocked.has(short.author_user_id)) : held;
+    const allowed = sessionBlocked.size > 0 || knownBlocked.size > 0
+      ? held.filter((short) => !sessionBlocked.has(short.author_user_id) && !knownBlocked.has(short.author_user_id))
+      : held;
     return allowed.length > VIRAL_ROW_LIMIT ? allowed.slice(0, VIRAL_ROW_LIMIT) : allowed;
-  }, [fetchedShorts, sessionBlocked]);
+  }, [fetchedShorts, sessionBlocked, knownBlocked]);
 
   const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>({});
 

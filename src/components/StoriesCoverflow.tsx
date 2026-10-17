@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Camera, Plus } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
@@ -17,7 +17,8 @@ import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { fetchRecommendations } from '../lib/recommendations/client';
 import { fetchBlockedAmong } from '../lib/recommendations/blocking';
-import { HOME_STRIP_LIMIT, LAST_CLEARANCE_MAX_AGE_MS, homeStripAuthorIds, knownStoryBlocks } from '../lib/homeStrips';
+import { HOME_STRIP_LIMIT, LAST_CLEARANCE_MAX_AGE_MS, homeStripAuthorIds } from '../lib/homeStrips';
+import { useKnownStoryBlocks } from '../hooks/useKnownStoryBlocks';
 import { storiesStripDraw } from '../lib/storiesStrip';
 import { useReadyGate } from '../hooks/useReadyGate';
 import { useBefore } from '../hooks/useBefore';
@@ -236,24 +237,9 @@ export function StoriesCoverflow() {
   // the authors held now can be older than one about other authors (the rows went back to an older
   // set, or on to a new one still being checked or whose check failed); neither it, nor a ranking or
   // a clearance from before, may draw an author that newer answer named. Read through the query
-  // cache's own events, so the strip is drawn again the moment such an answer lands; reading it asks
-  // for nothing.
-  const queryClient = useQueryClient();
-  const knownSince = blockAnswer === undefined ? Number.POSITIVE_INFINITY : blockAnsweredAt;
-  const subscribeToCache = useCallback(
-    (onChange: () => void) => queryClient.getQueryCache().subscribe(onChange),
-    [queryClient],
-  );
-  const knownBlockedList = useSyncExternalStore(subscribeToCache, () =>
-    knownStoryBlocks(
-      queryClient.getQueryCache(),
-      viewerId,
-      Math.min(Date.now() - LAST_CLEARANCE_MAX_AGE_MS, knownSince),
-    ).join(','));
-  const knownBlocked = useMemo<ReadonlySet<string>>(
-    () => (knownBlockedList === '' ? NO_ACCOUNTS : new Set(knownBlockedList.split(','))),
-    [knownBlockedList],
-  );
+  // cache's own events (hooks/useKnownStoryBlocks.ts, shared with the Shorts row), so the strip is
+  // drawn again the moment such an answer lands; reading it asks for nothing.
+  const knownBlocked = useKnownStoryBlocks(viewerId, blockAnswer === undefined ? Number.POSITIVE_INFINITY : blockAnsweredAt);
 
   // The authors the last answer that stood cleared, and when it came: while a NEW author set is
   // being checked (a refetch brought a new story), they stay on the strip — only the unchecked ones

@@ -36,6 +36,7 @@ import {
   withJourneyAnswer,
 } from '../lib/journeyViewerState';
 import { primePlaybackTokens } from '../lib/shortsClient';
+import { sessionBlocks } from '../lib/recommendations/blocking';
 import { HOME_STRIP_LIMIT, LAST_CLEARANCE_MAX_AGE_MS, homeStripAuthorIds, knownStoryBlocks } from '../lib/homeStrips';
 import {
   EMPTY_FEED_VIEW,
@@ -163,12 +164,20 @@ function seedHomeStrips(
   // caches), so it may not know of a block this device has been told of since — by a check the strip
   // made itself, about whichever authors it held then, while the page before this one failed or was
   // late. Over everything the device knows it only ADDS who is blocked: those authors' stories, their
-  // place in the order and their Shorts are left out of the seed, and the block answer names them too.
-  // Every answer the strip may still draw by counts (lib/homeStrips.ts knownStoryBlocks) — the
-  // strip's draw hides the same accounts, so the seed and the draw never disagree.
+  // place in the order and their Shorts are left out of the seed. Every answer the strip may still
+  // draw by counts (lib/homeStrips.ts knownStoryBlocks) — the strip's draw and the Shorts row hide the
+  // same accounts, so the seed and the draw never disagree.
+  //
+  // The block answer written here says only what THIS page says (and what this session blocked):
+  // dating an older answer's names as of now would re-date them on every seed, and an account
+  // unblocked since — by either side — would stay hidden for as long as the pages kept coming less
+  // than LAST_CLEARANCE_MAX_AGE_MS apart. The older answers keep their own dates, so what they name
+  // stops counting once they are that old.
   const now = Date.now();
+  const sessionBlocked = sessionBlocks();
+  const pageBlocked = new Set([...payload.overlay.blocked, ...sessionBlocked]);
   const blocked = new Set([
-    ...payload.overlay.blocked,
+    ...pageBlocked,
     ...knownStoryBlocks(queryClient.getQueryCache(), viewerId, now - LAST_CLEARANCE_MAX_AGE_MS),
   ]);
   const stories = payload.stories.filter((story) => !blocked.has(story.user_id));
@@ -184,9 +193,11 @@ function seedHomeStrips(
   }, { updatedAt: now - HOME_PAGE_MAX_AGE_MS });
   queryClient.setQueryData<ReadonlySet<string>>(
     queryKeys.recommendations.blockedAmong(viewerId, 'stories', homeStripAuthorIds(stories)),
-    blocked,
+    pageBlocked,
   );
-  const shorts = payload.shorts.rows.filter((row) => typeof row.author_user_id !== 'string' || !blocked.has(row.author_user_id));
+  // A Short whose author cannot be named is one no block answer can cover: left out (fail closed).
+  const shorts = payload.shorts.rows.filter((row) =>
+    typeof row.author_user_id === 'string' && row.author_user_id.length > 0 && !blocked.has(row.author_user_id));
   queryClient.setQueryData(['shorts-viral-row'], shorts);
   const seededShorts = new Set(shorts.map((row) => row.id));
   primePlaybackTokens(Object.fromEntries(Object.entries(payload.shorts.tokens).filter(([id]) => seededShorts.has(id))));

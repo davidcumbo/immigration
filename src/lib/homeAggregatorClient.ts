@@ -273,6 +273,16 @@ function isStoryRow(value: unknown): boolean {
   return typeof row.id === 'string' && typeof row.user_id === 'string' && row.user_id.length > 0;
 }
 
+function isShortRow(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Record<string, unknown>;
+  // An author that is neither named nor absent is a malformed row. A row with no author is valid
+  // here, and left out where it would be drawn (hooks/useHomeFeed.ts seedHomeStrips): no block
+  // answer can cover it.
+  return typeof row.id === 'string' && row.id.length > 0
+    && (row.author_user_id === undefined || row.author_user_id === null || typeof row.author_user_id === 'string');
+}
+
 /**
  * The per-viewer half is validated POSITIVELY: the feed and the strips take it as the truth (the
  * stories strip draws what `stories` and `story_order` carry, and takes `blocked` as its block
@@ -290,7 +300,7 @@ function isPayload(value: unknown): value is HomePagePayload {
     && !!overlay && isIdList(overlay.order) && isIdList(overlay.story_order) && isIdList(overlay.blocked)
     && isIdList(overlay.stamped) && isIdList(overlay.reposted) && isIdList(overlay.saved)
     && Array.isArray(v.stories) && v.stories.every(isStoryRow)
-    && !!shorts && Array.isArray(shorts.rows) && !!shorts.tokens && typeof shorts.tokens === 'object'
+    && !!shorts && Array.isArray(shorts.rows) && shorts.rows.every(isShortRow) && !!shorts.tokens && typeof shorts.tokens === 'object'
     && (v.cursor === null || typeof v.cursor === 'string');
 }
 

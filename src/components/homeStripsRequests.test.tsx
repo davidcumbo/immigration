@@ -167,7 +167,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { clearPlaybackTokenCache } from '../lib/shortsClient';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { __testing as feedInteractionsTesting } from '../lib/feedInteractionMutations';
-import { adoptSessionBlocksViewer, blockUser, clearSessionBlocks } from '../lib/recommendations/blocking';
+import { adoptSessionBlocksViewer, blockUser, clearSessionBlocks, unblockUser } from '../lib/recommendations/blocking';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -425,6 +425,13 @@ async function blockFromTheMenu(userId: string) {
     await blocking;
     void client!.invalidateQueries({ queryKey: queryKeys.recommendations.all });
   });
+}
+
+/** The clock jumps to `at` (nothing on the Home asks for anything meanwhile), then a pull to refresh lands. */
+async function refreshAt(at: number) {
+  await act(async () => { await vi.advanceTimersByTimeAsync(at - Date.now()); });
+  act(() => { void feed!.refresh(); });
+  await advance(1000);
 }
 
 /**
@@ -887,6 +894,75 @@ describe('two first pages in flight at once (a pull to refresh, "back to the top
     const strip = await watchStrip('s1', 1500, 'sX');
     expect(strip.neverSeen).toBe(false);
     expect(stripRequests()).toEqual([...before, 'rpc:get_paginated_turismo_posts', 'rpc:rec_blocked_among'].sort());
+  });
+
+  /** When the strip's own check (the first rec_blocked_among asked) answered; Infinity: not yet. */
+  const stripCheckAnsweredAt = () => net.asked.find((entry) => entry.name === 'rec_blocked_among')?.until ?? Number.POSITIVE_INFINITY;
+
+  it('the Shorts row hides whoever that check named too: shX leaves the row in the step its answer lands, and stays away past five minutes', async () => {
+    // The seed of PAGE_WITH_X; uX blocks the viewer; a refresh fails (503); the strip's own rows get
+    // a check that names uX. The row's own answer (the seed) is fresh for a minute and is not asked
+    // again: only that check can take shX out of it.
+    await homeWithX();
+    net.blocked = ['uX'];
+    net.rows = [S1, OPEN_STORY, BLOCKED_STORY];
+    net.home = 'unavailable';
+    act(() => { void client!.invalidateQueries({ queryKey: ['turismo-stories-strip'] }); });
+    act(() => { void feed!.refresh(); });
+    let shortAfterAnswer = false;
+    let storyAfterAnswer = false;
+    for (let elapsed = 0; elapsed < 6 * 60_000; elapsed += STEP_MS) {
+      await advance(STEP_MS);
+      if (Date.now() < stripCheckAnsweredAt()) continue;
+      if (shortDrawn('shX')) shortAfterAnswer = true;
+      if (drawn('sX')) storyAfterAnswer = true;
+    }
+    expect(stripCheckAnsweredAt()).toBeLessThan(Number.POSITIVE_INFINITY);
+    expect(shortAfterAnswer).toBe(false);
+    expect(storyAfterAnswer).toBe(false);
+    expect(shortDrawn('sh1')).toBe(true);
+    expect(drawn('s1')).toBe(true);
+    expect(stripRequests().filter((kind) => kind.includes('shorts'))).toEqual([]);
+  });
+
+  it('… and once uX unblocks the viewer (the pages say nobody is blocked), refreshes four minutes apart bring sX and shX back when that answer is five minutes old', async () => {
+    await blockLearntAboutOtherAuthors();
+    const learntAt = stripCheckAnsweredAt();
+    net.blocked = [];
+    net.home = 'served';
+    await refreshAt(learntAt + 4 * 60_000);
+    // Still within five minutes of the answer that named uX: hidden.
+    expect(drawn('sX')).toBe(false);
+    expect(shortDrawn('shX')).toBe(false);
+    await refreshAt(learntAt + 8 * 60_000);
+    expect(drawn('sX')).toBe(true);
+    expect(shortDrawn('shX')).toBe(true);
+  });
+});
+
+describe('an account unblocked from the menu comes back within a bounded time', () => {
+  it('refreshes four minutes apart: the seed after the unblock says only what its page says, and the next one draws sX and shX', async () => {
+    rememberServing();
+    net.payload = PAGE_WITH_X;
+    await openHome();
+    await advance(500);
+    await blockFromTheMenu('uX');
+    act(() => { void feed!.refresh(); });
+    await advance(1000);
+    expect(drawn('sX')).toBe(false);
+    expect(shortDrawn('shX')).toBe(false);
+    await act(async () => {
+      const unblocking = unblockUser('uX');
+      await vi.advanceTimersByTimeAsync(net.latency.other);
+      await unblocking;
+    });
+    net.blocked = [];
+    const unblockedAt = Date.now();
+    await refreshAt(unblockedAt + 4 * 60_000);
+    await refreshAt(unblockedAt + 8 * 60_000);
+    expect(drawn('sX')).toBe(true);
+    expect(shortDrawn('shX')).toBe(true);
+    expect(stripRequests()).toEqual([]);
   });
 });
 

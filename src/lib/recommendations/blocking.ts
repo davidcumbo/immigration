@@ -54,6 +54,13 @@ export interface BlockedUser {
  * sign-out and on an account switch (clearSessionBlocks), and another account never takes it up.
  * The stored entries stay until they expire, for that account alone: signed in again within the
  * caches' lifetime, it may be served the same page from before the block.
+ *
+ * Accepted, deliberately: a block made BY the other person is not stored. Within a page lifetime it
+ * is honoured once any answer names it (lib/homeStrips.ts knownStoryBlocks), but a reload within the
+ * Worker's ten-second cache starts a page lifetime that knows of no answer, and may be served the
+ * page assembled before that block — the story and the Short are drawn until the next page. Storing
+ * who blocked the viewer would keep, on the device, a list the server never shows them
+ * (fetchBlockedUsers below lists only the viewer's own actions); the window is bounded by that cache.
  */
 const NO_SESSION_BLOCKS: ReadonlySet<string> = new Set();
 let sessionBlockIds: ReadonlySet<string> = NO_SESSION_BLOCKS;
