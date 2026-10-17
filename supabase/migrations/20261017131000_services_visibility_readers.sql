@@ -1,10 +1,10 @@
 -- Services and scheduling v2, the readers whose definitions need objects the platform CI database
 -- does not carry (recommendation_settings, paths_settings, shorts, path_content_tags): the
 -- recommendations rail and the Shorts hub stop surfacing paused or archived services and
--- unlisted businesses, through the two predicates 20261015160000 defines once
+-- unlisted businesses, through the two predicates 20261017130000 defines once
 -- (service_is_listed, business_is_listed). Nothing else in either function changes.
 --
--- Production applies this file in the same transaction as 20261015160000, right after it.
+-- Production applies this file in the same transaction as 20261017130000, right after it.
 -- run_platform_db_tests.sh does not list it (its shim cannot compile these functions); the live
 -- suites inject it, and recommendations_authorization.mjs and scheduling_authorization.mjs prove
 -- its predicates. Both functions keep their live signature, mode, volatility, search_path and

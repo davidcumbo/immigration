@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 export const SCHEDULING_MIGRATIONS = [
-  { name: '20261015160000_services_scheduling_v2.sql', tag: '$sched_m1$' },
-  { name: '20261015165000_services_visibility_readers.sql', tag: '$sched_m2$' },
+  { name: '20261017130000_services_scheduling_v2.sql', tag: '$sched_m1$' },
+  { name: '20261017131000_services_visibility_readers.sql', tag: '$sched_m2$' },
 ];
 
 // The migration text is spliced by concatenation: a string replacement would expand its `$` patterns.

@@ -1,4 +1,4 @@
--- Bookings integrity — the rules of the scheduling release (20261015160000_services_scheduling_v2.sql),
+-- Bookings integrity — the rules of the scheduling release (20261017130000_services_scheduling_v2.sql),
 -- as executable checks on the bookings table. Runs in BEGIN ... ROLLBACK on a DISPOSABLE database
 -- (supabase/tests/run_platform_db_tests.sh). The full model is in scheduling_v2.sql; this suite holds
 -- the integrity rules that must survive any change to the functions around them.

@@ -26,7 +26,7 @@
  *                      plus a staff branch — the query filters status=eq.active.
  *   services           services_select_public USING ((service_is_listed(status, paused, archived_at)
  *                      AND business_is_listed(its business)) OR owner of the business OR admin),
- *                      plus a staff branch (migration 20261015160000) — the query states every
+ *                      plus a staff branch (migration 20261017130000) — the query states every
  *                      listing term itself: status=eq.active, paused=is.false, archived_at=is.null
  *                      and, through the embedded business, status=eq.active. The last term
  *                      (deactivated_until in the past, or none) compares with now, which a cached

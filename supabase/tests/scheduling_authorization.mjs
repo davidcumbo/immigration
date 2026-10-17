@@ -2,7 +2,7 @@
 // the live database inside ONE transaction that is rolled back. Read-only in effect: nothing is kept.
 //
 // When the scheduling tables are not there yet, both migrations are injected into the transaction
-// (20261015160000 and 20261015165000, in version order), so the suite proves the release before it is
+// (20261017130000 and 20261017131000, in version order), so the suite proves the release before it is
 // applied; once applied, the injection is skipped and the same rules are proved on the real schema.
 //
 //   node supabase/tests/scheduling_authorization.mjs
@@ -94,7 +94,7 @@ const FUNCTIONS = [
   ['public.search_project_entity(text,uuid)', true, SERVICE, null],
   ['public.search_hydrate_v1(jsonb)', false, CLIENT, null],
   ['public.get_cached_business_suggestions(uuid)', false, CLIENT, null],
-  // The readers of the second file (20261015165000): the same ACL, the listed predicates.
+  // The readers of the second file (20261017131000): the same ACL, the listed predicates.
   ['public.rec_surface_services(integer,integer)', true, CLIENT, null],
 ];
 const NEW_TABLES = ['booking_settings', 'availability_rules', 'availability_time_off', 'booking_notes', 'mentoring_video_pilot'];

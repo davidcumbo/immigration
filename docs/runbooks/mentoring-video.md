@@ -18,7 +18,7 @@ four REST calls, `budget` the shared provider budget, `api` the routes, `provisi
 Tests: `worker/mentoring/*.test.ts`, the two routes in `worker/index.test.ts`.
 
 The business's time zone is not set here: the specialist saves it with the weekly schedule in
-Hub › Horário (`availability_save`, migration `20261015160000_services_scheduling_v2.sql`), and
+Hub › Horário (`availability_save`, migration `20261017130000_services_scheduling_v2.sql`), and
 bookings are stored as absolute instants (`starts_at`), so changing the zone moves no session.
 The old `POST /api/mentoring/timezone` route and `hub_set_timezone` are gone.
 

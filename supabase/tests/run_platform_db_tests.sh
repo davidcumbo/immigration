@@ -38,11 +38,8 @@ MIGRATIONS=(
   20261015120000_mentoring_video_sessions.sql
 )
 # 20261015190000_post_moderation_record.sql is applied after the suites below, on legacy rows of its own,
-# and the scheduling release on top of it, as production orders them (its search projection reads
-# post_moderation).
-SCHEDULING_MIGRATIONS=(
-  20261015160000_services_scheduling_v2.sql
-)
+# and 20261017130000_services_scheduling_v2.sql on top of it, as production orders them (its search
+# projection reads post_moderation).
 
 "${PSQL[@]}" "$ADMIN_URL" -c "drop database if exists ${DB_NAME}" -c "create database ${DB_NAME}"
 
@@ -153,10 +150,8 @@ grep -q "refusing to replace it" "$WORK/drift.log"
 # The scheduling release, on top of the moderation record as production has it, then the suites of what
 # it changes: bookings, services and their search projection, the specialist's verification, the video
 # sessions, the scheduling rules and their notifications.
-for migration in "${SCHEDULING_MIGRATIONS[@]}"; do
-  echo "applying $migration"
-  "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/$migration" >/dev/null
-done
+echo "applying 20261017130000_services_scheduling_v2.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261017130000_services_scheduling_v2.sql" >/dev/null
 run_suite bookings_integrity.sql "ALL BOOKINGS INTEGRITY TESTS PASSED"
 run_suite specialist_verification.sql "ALL SPECIALIST VERIFICATION TESTS PASSED"
 run_suite search_directory_text.sql "ALL SEARCH DIRECTORY TEXT TESTS PASSED"

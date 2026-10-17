@@ -17,7 +17,7 @@
 -- functions below and in two triggers that hold for SECURITY DEFINER callers too. RLS stays for
 -- reads. A notification is written by the database in the recipient's language, set-based.
 --
--- ORDER. Production applies this file and 20261015165000 in ONE transaction; CI applies this file
+-- ORDER. Production applies this file and 20261017131000 in ONE transaction; CI applies this file
 -- statement by statement under autocommit. So nothing relies on session state set by an earlier
 -- statement, and nothing suppresses notifications: the triggers that would fire on the backfill
 -- are created only after it (step 8). The numbered steps are the specification's binding order.

@@ -1,4 +1,4 @@
--- Services & scheduling v2 — the rules of 20261015160000_services_scheduling_v2.sql, as executable
+-- Services & scheduling v2 — the rules of 20261017130000_services_scheduling_v2.sql, as executable
 -- checks (spec §1.13 and Appendix A). Runs in BEGIN ... ROLLBACK on a DISPOSABLE database
 -- (supabase/tests/run_platform_db_tests.sh). Notifications are checked in
 -- scheduling_v2_notifications.sql.

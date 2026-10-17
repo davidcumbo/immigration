@@ -8,13 +8,13 @@
 -- pg_constraint and information_schema on 2026-10-05), so the suites prove the migrations
 -- against the real starting point rather than against tables that were already safe.
 -- `services`, `notifications`, `financial_currencies` and the functions declared below are
--- written as production had them before 20261015160000_services_scheduling_v2.sql (pg_catalog,
+-- written as production had them before 20261017130000_services_scheduling_v2.sql (pg_catalog,
 -- 2026-10-16), for the same reason.
 
 -- btree_gist, which the scheduling overlap constraints need, lives in this schema in production.
 create schema if not exists extensions;
 
--- Production functions that 20261015160000 rewrites in place, drops, or re-attaches to a
+-- Production functions that 20261017130000 rewrites in place, drops, or re-attaches to a
 -- trigger, declared with their production signature and privileges (pg_proc.proacl,
 -- 2026-10-16). The runner replaces each body with the production one, verbatim from its
 -- migration (extract() in run_platform_db_tests.sh), before any migration runs. CREATE OR
@@ -114,7 +114,7 @@ $$;
 create function public.worker_has_permission(p_permission text) returns boolean language sql stable as $$ select false $$;
 
 -- services as production has it: created outside the migrations, with the owner write policies
--- and the restrictive compliance gates 20261015160000 drops, and the moderation and search
+-- and the restrictive compliance gates 20261017130000 drops, and the moderation and search
 -- triggers it re-attaches.
 create table public.services (
   id uuid primary key default gen_random_uuid(),
@@ -442,7 +442,7 @@ create function public.search_doc_remove(p_entity_type text, p_entity_id uuid) r
 $$;
 
 -- ---------------------------------------------------------------------------
--- Services and scheduling v2 (20261015160000) — what it reads besides the tables above, as
+-- Services and scheduling v2 (20261017130000) — what it reads besides the tables above, as
 -- production has it (information_schema and pg_policies on 2026-10-16).
 -- ---------------------------------------------------------------------------
 create table public.financial_currencies (

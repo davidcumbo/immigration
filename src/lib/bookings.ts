@@ -2,7 +2,7 @@
  * Bookings: what the browser asks the database and the Worker for, and how it reads the answers.
  *
  * The rules live in the database (the booking_* functions of
- * supabase/migrations/20261015160000_services_scheduling_v2.sql). The browser holds no write on
+ * supabase/migrations/20261017130000_services_scheduling_v2.sql). The browser holds no write on
  * bookings and computes no availability of its own; the one slot read goes through the Worker's
  * shared cache. This module keeps the screens in step with what the server accepts and says why it
  * refused, and it is the one place these calls and their parsers live.

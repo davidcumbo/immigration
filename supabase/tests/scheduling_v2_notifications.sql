@@ -1,4 +1,4 @@
--- Scheduling v2 notifications — the rules of 20261015160000_services_scheduling_v2.sql §1.8 and A.5,
+-- Scheduling v2 notifications — the rules of 20261017130000_services_scheduling_v2.sql §1.8 and A.5,
 -- as executable checks. Runs in BEGIN ... ROLLBACK on a DISPOSABLE database
 -- (supabase/tests/run_platform_db_tests.sh). The bookings themselves are written as the trusted path
 -- (no JWT), so every notification comes from the triggers and functions under test.
