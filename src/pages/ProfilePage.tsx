@@ -20,6 +20,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { mapReferencedArticle, POST_REFERENCE_SELECT } from '../lib/postReference';
+import { pendingModerationNote, POST_MODERATION_SELECT } from '../lib/postModeration';
 import { CreatePostModal } from '../components/CreatePostModal';
 import { getCachedCanvasEntry, getCanvasCategory, getCanvasManifest, resolveCanvasUrl } from '../lib/canvas/catalog';
 import { useCanvasEntry } from '../hooks/useCanvasCatalog';
@@ -57,12 +58,16 @@ function formatCoverEventDate(value: string | null | undefined): string {
 /** Posts per page on a profile's grids (posts, reposts); "Ver mais" asks for the next. */
 const PROFILE_GRID_PAGE_SIZE = 30;
 
-/** A grid post with what its tile draws — and no list of its likes, comments or reposts. */
+/**
+ * A grid post with what its tile draws — and no list of its likes, comments or reposts. The
+ * moderation note comes from post_moderation, whose policy returns it only to the post's author
+ * and the admins (20261015190000): anyone else's posts, and every repost, embed null.
+ */
 const PROFILE_POST_SELECT = `
   *,
   author:profiles(name:full_name, avatar:avatar_url, role),
   business:business_profiles(id, name:business_name, avatar:logo_url, is_verified),
-  ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}
+  ${POST_MODERATION_SELECT}, ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}
 `;
 
 export function ProfilePage() {
@@ -388,6 +393,7 @@ export function ProfilePage() {
       // RLS only returns a non-approved post to its own author (or an admin),
       // so surfacing the state here is safe and tells them where it stands.
       status: post.status,
+      moderation_note: pendingModerationNote(post),
       likes: post.likes_count ?? 0,
       comments: post.comments_count ?? 0,
       reposts: post.reposts_count ?? 0,

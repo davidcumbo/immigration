@@ -38,10 +38,13 @@ describe('the screens read the note from the moderation record only', () => {
     expect(POST_MODERATION_SELECT).toBe('moderation:post_moderation!post_moderation_post_id_fkey(note)');
     expect(HOME).toContain('status, ${POST_MODERATION_SELECT},');
     expect(QUEUE).toContain('${POST_MODERATION_SELECT}, author_id, business_id,');
+    // The own-profile grid shows the author's pending and rejected posts with their note.
+    expect(PROFILE).toContain('${POST_MODERATION_SELECT}, ${POST_SLIDES_SELECT}');
   });
 
   it('a post card gets a note only through pendingModerationNote; the approvals queue through moderationNoteOf', () => {
     expect(HOME).toContain('moderation_note: pendingModerationNote(post),');
+    expect(PROFILE).toContain('moderation_note: pendingModerationNote(post),');
     expect(QUEUE).toContain('moderation_note: moderationNoteOf(post),');
   });
 
@@ -58,7 +61,7 @@ describe('the screens read the note from the moderation record only', () => {
       expect(literalsOf(source).filter((text) => /\bmoderation_note\b/.test(text))).toEqual([]);
     }
     // Not vacuous: the select lists that embed the record are among the literals read.
-    for (const source of [HOME, BUSINESS, QUEUE]) {
+    for (const source of [HOME, BUSINESS, PROFILE, QUEUE]) {
       expect(literalsOf(source).some((text) => text.includes('${POST_MODERATION_SELECT}'))).toBe(true);
     }
     expect(literalsOf('.select(`id,\n  moderation_note\n`)').some((text) => /\bmoderation_note\b/.test(text))).toBe(true);
