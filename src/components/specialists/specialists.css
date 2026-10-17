@@ -125,17 +125,19 @@ body .specialist-card-name {
   max-width: calc(100% - 20px);
 }
 .specialist-card-marks-row { display: flex; align-items: center; gap: 6px; max-width: 100%; }
-/* The place, under the stars: white on a dark veil, as the directory's place tag always was. */
+/* The place, under the stars: white on a light dark veil, inside a very thin outline (owner, 2026-10-17:
+   "o contorno da localização deve ser muito fino"). */
 .specialist-card-place {
   display: inline-flex;
   align-items: center;
   gap: 3px;
   max-width: 100%;
-  height: 22px;
-  padding: 0 8px;
+  height: 20px;
+  padding: 0 7px;
+  border: 0.5px solid rgba(255, 255, 255, 0.55);
   border-radius: 999px;
   color: #ffffff;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(0, 0, 0, 0.35);
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
@@ -170,8 +172,8 @@ body .specialist-card-name {
   }
   .specialist-card-marks-row { gap: clamp(4px, 3.3cqi, 6px); }
   .specialist-card-place {
-    height: clamp(18px, 12cqi, 22px);
-    padding: 0 clamp(6px, 4.4cqi, 8px);
+    height: clamp(17px, 11cqi, 20px);
+    padding: 0 clamp(5px, 3.8cqi, 7px);
     font-size: clamp(10px, 6.2cqi, 11px);
   }
   .specialist-card-place > svg { width: clamp(9px, 6cqi, 11px); height: clamp(9px, 6cqi, 11px); }
