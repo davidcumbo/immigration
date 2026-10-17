@@ -895,8 +895,9 @@ export function MessagesPage({
     ]).finally(() => {
       markingReadRef.current.delete(conversationId);
       // The navigation badge is the server's answer, not this list's guess: ask it now that
-      // the rows are written, rather than leave the badge lit until the next pulse.
-      void refreshSessionPulse({ force: true });
+      // the rows are written, rather than leave the badge lit until the next pulse — from the
+      // database (`fresh`), since an edge-cached answer could still predate these writes.
+      void refreshSessionPulse({ force: true, fresh: true });
     });
   };
 

@@ -1,9 +1,12 @@
 import React, { Suspense, lazy, useCallback, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useInView } from 'motion/react';
+import { motionSprings } from '../lib/motion';
+import { usePlatformReducedMotion } from './ui/PlatformMotion';
 import type { Session } from '@supabase/supabase-js';
 import { BadgeCheck, MoreHorizontal, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { preloadOpeningImages } from '../lib/openingMedia';
 import { useLanguage } from '../lib/LanguageContext';
 import { trackAdOpen, trackAdVideoComplete, useAdExposure } from '../lib/ads/exposure';
 import {
@@ -79,6 +82,7 @@ interface AdFeedCardProps {
   ad: FeedAd;
   session: Session | null;
   className?: string;
+  priority?: boolean;
 }
 
 
@@ -102,7 +106,8 @@ interface AdFeedCardProps {
  *
  * Every text is rendered as text, never as HTML — ad copy is third-party input.
  */
-export function AdFeedCard({ ad, session, className }: AdFeedCardProps) {
+export function AdFeedCard({ ad, session, className, priority = false }: AdFeedCardProps) {
+  const reduceMotion = usePlatformReducedMotion();
   const { t } = useLanguage();
   const viewerId = session?.user?.id ?? null;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -142,10 +147,17 @@ export function AdFeedCard({ ad, session, className }: AdFeedCardProps) {
     );
   }
 
+  // Only a visible, allowed opening ad may warm its still image; never its video bytes.
+  if (priority && unit.video?.poster) preloadOpeningImages([unit.video.poster]);
+
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
+      data-motion-reveal="managed"
+      initial={reduceMotion || priority ? false : { opacity: 0, y: 22, scale: 0.985 }}
+      animate={reduceMotion || priority ? { opacity: 1, y: 0, scale: 1 } : undefined}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.14 }}
+      transition={reduceMotion ? { duration: 0 } : motionSprings.card}
       className={cn('w-full min-w-0 lg:mx-auto lg:max-w-[480px]', className)}
       data-ad-unit={unit.id}
     >
@@ -237,7 +249,8 @@ export function AdFeedCard({ ad, session, className }: AdFeedCardProps) {
               width={unit.image.width ?? undefined}
               height={unit.image.height ?? undefined}
               className="h-full w-full object-cover"
-              loading="lazy"
+              loading={priority ? 'eager' : 'lazy'}
+              fetchPriority={priority ? 'high' : 'auto'}
               decoding="async"
               draggable={false}
             />

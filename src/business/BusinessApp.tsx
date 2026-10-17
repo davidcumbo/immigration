@@ -10,6 +10,7 @@ import { Callback } from './pages/Callback';
 import { NotOpen } from './pages/NotOpen';
 import { GetStarted } from './pages/GetStarted';
 import { Overview } from './pages/Overview';
+import { PlatformMotionProvider } from './motion';
 
 // The first screens ship in the Business chunk; everything else loads on first visit.
 const CreateOrganization = lazy(() => import('./pages/CreateOrganization').then((m) => ({ default: m.CreateOrganization })));
@@ -123,8 +124,10 @@ function BusinessRoutes() {
 
 export function BusinessApp() {
   return (
-    <BusinessProvider>
-      <BusinessRoutes />
-    </BusinessProvider>
+    <PlatformMotionProvider>
+      <BusinessProvider>
+        <BusinessRoutes />
+      </BusinessProvider>
+    </PlatformMotionProvider>
   );
 }

@@ -23,6 +23,13 @@
  *   - POST /api/delete    → authenticated delete of an own R2 object
  *   - GET  /media/<key>   → serve a PUBLIC R2 object (long-cache); refuses private/ keys
  *   - GET  /private/<key> → serve a PRIVATE R2 object, only with a valid ?exp&sig signature
+ *   - POST /api/mentoring/join, GET /api/mentoring/upcoming, POST /api/mentoring/timezone
+ *                         → video mentoring (worker/mentoring/api.ts): the caller's OWN RealtimeKit
+ *                           participant token for an approved booking's session, the sessions
+ *                           ahead, the business's time zone. Who may join is the database's answer
+ *                           on every request; the token is sealed in the row and opened here. Every
+ *                           answer carries `now`, this Worker's clock, which the browser's timers
+ *                           follow instead of the device's.
  *   - everything else     → static SPA assets (env.ASSETS, SPA fallback)
  *
  * AI credits: both AI routes above debit a per-user Postgres wallet (ai_credit_wallets, see
@@ -44,10 +51,14 @@
  *   SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET are for the credits
  *   system. In this file's own code SUPABASE_SERVICE_ROLE_KEY is used in exactly ONE code path —
  *   the webhook handler's calls to complete_credit_purchase()/expire_credit_purchase(); every
- *   other use goes through HIMMIH Ads' allowlisted `adsServiceRpc` (see callServiceRoleRpc
- *   below for that list). Use `.dev.vars` (gitignored) with Stripe TEST keys for local `wrangler dev`
- *   (verify with `stripe listen --forward-to .../api/credits/webhook`); only `wrangler secret
- *   put` the live keys once ready to ship.
+ *   other use goes through an allowlist of named functions: HIMMIH Ads' `adsServiceRpc` (see
+ *   callServiceRoleRpc below for that list) and video mentoring's `mentoringServiceRpc`
+ *   (worker/mentoring/api.ts, the lease functions only). Use `.dev.vars` (gitignored) with Stripe
+ *   TEST keys for local `wrangler dev` (verify with `stripe listen --forward-to
+ *   .../api/credits/webhook`); only `wrangler secret put` the live keys once ready to ship.
+ *   REALTIMEKIT_API_TOKEN (an account-owned Cloudflare API token with ONLY the Realtime Admin
+ *   permission), MENTORING_TOKEN_KEY and MENTORING_TOKEN_KEY_PREVIOUS (base64 of 32 bytes each)
+ *   are video mentoring's — docs/runbooks/mentoring-video.md has the `wrangler secret put` list.
  * Vars: SUPABASE_URL, CLOUDFLARE_ACCOUNT_ID, AI_GATEWAY_ID (optional — enables caching/spend
  *   limits/rate limiting configured on the AI Gateway dashboard; falls back to calling
  *   Workers AI / Google directly when unset).
@@ -169,6 +180,10 @@ import { HOME_PAGE_ROUTE, handleHomePage, type HomeApiEnv } from './feed/api';
 import { invalidateViewerVector, refreshFeedPools } from './feed/leaves';
 import { runDatabaseJobs } from './jobs/dbJobs';
 import { SHORTS_VIRAL_ROUTE, handleShortsViral } from './shortsFeed';
+import { ORG_PAGE_ROUTE, handleOrgPage } from './orgPage';
+import { CONFIG_BUNDLE_ROUTE, handleConfigBundle, type ConfigBundleEnv } from './configBundle';
+import { SESSION_PULSE_ROUTE, handleSessionPulse, sessionPulseEdgeOn, type SessionPulseEnv } from './session/pulse';
+import { invalidatePulseAfterSend } from './events/pulseEvents';
 import { DB_EVENT_ROUTE, handleDbEvent, type DbEventsEnv } from './events/dbEvents';
 import { FEED_QUEUE_NAME, consumeFeedEventBatch } from './events/feedConsumer';
 import {
@@ -177,8 +192,19 @@ import {
 } from './realtime/api';
 import { chatEventFromRow, chatHubMode, publishChatEvent, senderDisplayName } from './realtime/publish';
 import type { ChatTable } from '../src/lib/chatHub/protocol';
+import {
+  MENTORING_JOIN_ROUTE, MENTORING_TIMEZONE_ROUTE, MENTORING_UPCOMING_ROUTE,
+  handleMentoringJoin, handleMentoringTimezone, handleMentoringUpcoming, type MentoringDeps,
+} from './mentoring/api';
+import type { MentoringEnv } from './mentoring/config';
+import { runMentoringProvisioning } from './mentoring/provision';
 
-export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsEnv, ChatHubEnv {
+/**
+ * Video mentoring's own vars and secrets (MENTORING_VIDEO, REALTIMEKIT_*, MENTORING_TOKEN_KEY…)
+ * are declared, with their doc comments, in MentoringEnv (worker/mentoring/config.ts), the one
+ * module that reads them — the same arrangement as the chat hub's ChatHubEnv.
+ */
+export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsEnv, ChatHubEnv, MentoringEnv, ConfigBundleEnv, SessionPulseEnv {
   ASSETS: Fetcher;
   MEDIA: R2Bucket;
   /**
@@ -293,6 +319,17 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
    */
   SHORTS_EDGE?: string;
   SHORTS_EDGE_PERCENT?: string;
+  /**
+   * "off" (default) | "on": answer GET /api/config/bundle?parts=… — the app's configuration reads
+   * (rec, paths, shorts, support contact) through the Worker, only the parts asked for; the per-viewer
+   * parts with the caller's token, the support contact from the edge cache (worker/configBundle.ts).
+   * CONFIG_BUNDLE_PERCENT is the share of accounts while "on", default 100. With "off", or without
+   * the CONFIG_RATE_LIMIT binding, the route answers 404 CONFIG_BUNDLE_OFF and the client keeps its
+   * direct RPCs.
+   */
+  CONFIG_BUNDLE?: string;
+  CONFIG_BUNDLE_PERCENT?: string;
+  CONFIG_RATE_LIMIT?: RateLimit;
 }
 
 export type ModerationContentType = "comment" | "journey_comment";
@@ -397,6 +434,8 @@ const POST_API_PATHS = new Set([
   DB_EVENT_ROUTE,
   CHAT_TICKET_ROUTE,
   CHAT_REVOKE_ROUTE,
+  MENTORING_JOIN_ROUTE,
+  MENTORING_TIMEZONE_ROUTE,
 ]);
 
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
@@ -405,6 +444,9 @@ const GET_API_PATHS = new Set([
   // GET-only (worker/shortsFeed.ts). Was filed under POST_API_PATHS on first release, so a POST to
   // it answered 405 with `Allow: POST` — the wrong hint. Caught by the 2026-10-09 review.
   "/api/shorts/viral",
+  CONFIG_BUNDLE_ROUTE,
+  // The session pulse at the edge (worker/session/pulse.ts). GET-only, like the RPC it fronts.
+  SESSION_PULSE_ROUTE,
   "/api/search/suggestions",
   "/api/reference/geo",
   "/api/home/sidebar",
@@ -414,6 +456,7 @@ const GET_API_PATHS = new Set([
   "/api/profile/view",
   "/api/social/story-comments",
   "/api/business/suggestions",
+  ORG_PAGE_ROUTE,
   "/api/paths/short-hub",
   "/api/ai/conversations",
   "/api/ai/conversation",
@@ -429,6 +472,7 @@ const GET_API_PATHS = new Set([
   "/api/public/ad-inventory",
   "/api/social/ad-context",
   "/api/social/ad-inventory-preview",
+  MENTORING_UPCOMING_ROUTE,
 ]);
 
 /**
@@ -605,17 +649,27 @@ async function hasExpectedFileSignature(file: File, contentType: string): Promis
 // basemap: connect-src covers the style JSON, the .pbf tiles and the glyph
 // ranges, img-src covers the sprite sheet. The OSM raster host stays allowed
 // only as the no-key development fallback (see PinMapView.tsx).
+//
+// The *.realtime.cloudflare.com hosts are video mentoring's RealtimeKit SDK
+// (worker/mentoring/): the browser joins the call with the participant token
+// this Worker hands it, and from there talks to the provider directly —
+// api/api-silos (the meeting's state), location (the nearest media edge),
+// da-collector (the SDK's own call-quality telemetry), socket-edge over wss
+// (the signalling socket), rtk-assets (the UI kit's icons and sounds, hence
+// img-src and media-src too). The media itself is WebRTC, which CSP does not
+// govern. script-src is unchanged: the SDK ships inside our own bundle.
+// Permissions-Policy gains display-capture=(self) for the screen-share button.
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "script-src 'self' https://challenges.cloudflare.com",
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://picsum.photos https://img.youtube.com https://i.ytimg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://flagcdn.com",
+  "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://picsum.photos https://img.youtube.com https://i.ytimg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://flagcdn.com https://rtk-assets.realtime.cloudflare.com",
   "font-src 'self' data: https://fonts.gstatic.com",
-  "media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com",
+  "media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://rtk-assets.realtime.cloudflare.com",
   // The chat hub's WebSocket is same-site, but not every browser extends 'self' to wss:, so the
   // three hosts the app is served from are named. Additive — nothing else in the policy moves.
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://immitrip.com wss://www.immitrip.com wss://immi7.pages.dev https://challenges.cloudflare.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://immitrip.com wss://www.immitrip.com wss://immi7.pages.dev https://challenges.cloudflare.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://api.realtime.cloudflare.com https://api-silos.realtime.cloudflare.com https://da-collector.realtime.cloudflare.com https://location.realtime.cloudflare.com wss://socket-edge.realtime.cloudflare.com https://rtk-assets.realtime.cloudflare.com",
   "frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com",
   "object-src 'none'",
   "base-uri 'self'",
@@ -630,7 +684,7 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
   "Content-Security-Policy": CONTENT_SECURITY_POLICY,
-  "Permissions-Policy": "geolocation=(self), camera=(self), microphone=(self), payment=(self)",
+  "Permissions-Policy": "geolocation=(self), camera=(self), microphone=(self), payment=(self), display-capture=(self)",
   "Cross-Origin-Opener-Policy": "same-origin",
   // Default: only same-site requests may read these responses (blocks cross-origin
   // Spectre-style reads of API JSON/private objects). serveMedia() below overrides
@@ -875,23 +929,100 @@ async function sha256Hex(value: string): Promise<string> {
 }
 
 /** The shared verdict for a token ("shared" mode): KV, keyed by the token's digest, one minute. */
-async function sharedAuthVerdict(token: string, env: Env): Promise<string | null | undefined> {
+async function sharedAuthVerdict(digest: string, env: Env): Promise<string | null | undefined> {
   if (!env.CACHE_KV) return undefined;
   try {
-    const value = await env.CACHE_KV.get<{ u?: unknown }>(`${AUTH_KV_PREFIX}${await sha256Hex(token)}`, { type: "json", cacheTtl: 60 });
+    const value = await env.CACHE_KV.get<{ u?: unknown }>(`${AUTH_KV_PREFIX}${digest}`, { type: "json", cacheTtl: 60 });
     return value && typeof value.u === "string" ? value.u : undefined;
   } catch {
     return undefined;
   }
 }
 
-async function shareAuthVerdict(token: string, userId: string, env: Env): Promise<void> {
+async function shareAuthVerdict(digest: string, userId: string, env: Env): Promise<void> {
   if (!env.CACHE_KV) return;
   try {
-    await env.CACHE_KV.put(`${AUTH_KV_PREFIX}${await sha256Hex(token)}`, JSON.stringify({ u: userId }), { expirationTtl: 60 });
+    await env.CACHE_KV.put(`${AUTH_KV_PREFIX}${digest}`, JSON.stringify({ u: userId }), { expirationTtl: 60 });
   } catch {
     // A verdict that fails to share is confirmed again by the next isolate. Never an error.
   }
+}
+
+// ONE CONFIRMATION PER TOKEN AT A TIME (2026-10-10). Opening a page fires several Worker requests
+// at once with the same token — the Home aggregator, the sidebar, the configuration route — and
+// when that token had not been confirmed in the last minute, EACH of them used to send its own
+// GET /auth/v1/user: five statements on the database per call (sessions, mfa_amr_claims,
+// mfa_factors, identities, users), all for the same answer. Now the first one confirms and the
+// others, in the same isolate, wait for its answer.
+//   * Keyed by the token's SHA-256, never the token itself, and only ever joined by a request
+//     carrying that exact token: a verdict is never handed to a different token.
+//   * The entry is removed the moment the confirmation settles, BEFORE anyone waiting on it is
+//     resumed, whatever it answered. So nothing is remembered beyond authCache's existing rules:
+//     a definitive verdict for a minute (a refusal included); a timeout or a 5xx not at all — the
+//     next request after it asks again.
+//   * Bounded: past AUTH_IN_FLIGHT_MAX_ENTRIES distinct tokens being confirmed at the same moment,
+//     a request confirms on its own, exactly as before — never refused for want of a slot.
+//   * Bounded in time: a request joins a confirmation for at most AUTH_IN_FLIGHT_WAIT_MS after it
+//     started, then confirms on its own. Measured in workerd 1.20260820 (scratchpad
+//     wave1r3/configs/workerd-xreq): when the request that STARTED a confirmation is torn down with
+//     its Auth call outstanding, the runtime cancels that call and its promise never settles — the
+//     waiter, and every later request with that token, hung. (A client disconnect alone did not do
+//     it, directly or through a service binding: the call completed and the waiter was answered.)
+//     So a lost confirmation can delay a request by at most this much; it can never block a token.
+//   * Per isolate. Across isolates, "shared" mode's KV verdict covers a request that arrives after
+//     another isolate's confirmation finished; two isolates confirming at the same instant still
+//     make two calls.
+//   * getUserIdFresh (money, storage, AI) does NOT use it: it keeps confirming on its own.
+const AUTH_IN_FLIGHT_MAX_ENTRIES = 1_000;
+const AUTH_IN_FLIGHT_WAIT_MS = 3_000;    // Auth answers in tens of ms; FETCH_TIMEOUT.AUTH_MS is the caller's own bound
+const authInFlight = new Map<string, { promise: Promise<string | null>; startedAt: number }>();
+
+/** The promise's value if it settles within `ms`, else `{ settled: false }`. A rejection passes through. */
+function settleWithin<T>(promise: Promise<T>, ms: number): Promise<{ settled: true; value: T } | { settled: false }> {
+  let cancelTimer = () => {};
+  const expiry = new Promise<{ settled: false }>((resolve) => {
+    const timer = setTimeout(() => resolve({ settled: false }), ms);
+    cancelTimer = () => clearTimeout(timer);
+  });
+  return Promise.race([promise.then((value) => ({ settled: true as const, value })), expiry])
+    .finally(() => cancelTimer());
+}
+
+/** Drops confirmations too old to be joined, oldest first (the map keeps insertion order). */
+function sweepStaleConfirmations(now: number): void {
+  for (const [digest, entry] of authInFlight) {
+    if (now - entry.startedAt < AUTH_IN_FLIGHT_WAIT_MS) break;
+    authInFlight.delete(digest);
+  }
+}
+
+/** The confirmation itself — the steps getUserId always ran after a cache miss, unchanged. */
+async function confirmUserId(
+  token: string,
+  digest: string,
+  local: Awaited<ReturnType<typeof verifyAccessTokenLocally>>,
+  mode: AuthRemoteCheckMode,
+  env: Env,
+): Promise<string | null> {
+  if (local.state === "valid" && mode === "shared") {
+    // Another isolate's confirmation this minute is reused.
+    const shared = await sharedAuthVerdict(digest, env);
+    if (shared === local.sub) {
+      rememberAuthVerdict(token, shared);
+      return shared;
+    }
+  }
+
+  const remote = await fetchUserIdRemotely(token, env);
+
+  // Only a locally-verified token is worth remembering, and only a verdict Auth actually gave.
+  // Caching an "unknown" token's answer would let a caller pin a result for a token we could not
+  // authenticate ourselves; caching a timeout would lock a valid account out for a minute.
+  if (local.state === "valid" && remote.definitive) {
+    rememberAuthVerdict(token, remote.userId);
+    if (mode === "shared" && remote.userId === local.sub) await shareAuthVerdict(digest, remote.userId, env);
+  }
+  return remote.userId;
 }
 
 async function getUserId(token: string | null, env: Env): Promise<string | null> {
@@ -904,30 +1035,58 @@ async function getUserId(token: string | null, env: Env): Promise<string | null>
   const cached = authCache.get(token);
   if (cached && cached.expiresAt > Date.now()) return cached.userId;
 
+  // The signature and expiry verified here; `sub` is the account. In "local" mode that is the
+  // whole decision.
   const mode = authRemoteCheckMode(env);
-  if (local.state === "valid") {
-    // The signature and expiry verified here; `sub` is the account. In "local" mode that is the
-    // whole decision; in "shared" mode another isolate's confirmation this minute is reused.
-    if (mode === "local") return local.sub;
-    if (mode === "shared") {
-      const shared = await sharedAuthVerdict(token, env);
-      if (shared === local.sub) {
-        rememberAuthVerdict(token, shared);
-        return shared;
-      }
+  if (local.state === "valid" && mode === "local") return local.sub;
+
+  const digest = await sha256Hex(token);
+  // A confirmation that settled while the digest was computed has already left its verdict.
+  const settled = authCache.get(token);
+  if (settled && settled.expiresAt > Date.now()) return settled.userId;
+
+  const running = authInFlight.get(digest);
+  if (running) {
+    const waitMs = running.startedAt + AUTH_IN_FLIGHT_WAIT_MS - Date.now();
+    if (waitMs > 0) {
+      const joined = await settleWithin(running.promise, waitMs);
+      if (joined.settled) return joined.value;
+      // Not answered in time: that confirmation is lost or stuck. Nobody waits on it again, and
+      // this request confirms on its own, as every request did before this map existed.
+      if (authInFlight.get(digest) === running) authInFlight.delete(digest);
+      return confirmUserId(token, digest, local, mode, env);
     }
+    // Too old to join: it should have answered long ago. Replaced below.
+    authInFlight.delete(digest);
   }
 
-  const remote = await fetchUserIdRemotely(token, env);
+  // From the lookup above to the set below nothing awaits, so two requests cannot both start one.
+  const forget = () => {
+    if (authInFlight.get(digest) === entry) authInFlight.delete(digest);
+  };
+  const entry: { promise: Promise<string | null>; startedAt: number } = {
+    startedAt: Date.now(),
+    promise: confirmUserId(token, digest, local, mode, env).then(
+      (userId) => { forget(); return userId; },
+      (error: unknown) => { forget(); throw error; },
+    ),
+  };
+  if (authInFlight.size >= AUTH_IN_FLIGHT_MAX_ENTRIES) sweepStaleConfirmations(entry.startedAt);
+  if (authInFlight.size < AUTH_IN_FLIGHT_MAX_ENTRIES) authInFlight.set(digest, entry);
+  return entry.promise;
+}
 
-  // Only a locally-verified token is worth remembering, and only a verdict Auth actually gave.
-  // Caching an "unknown" token's answer would let a caller pin a result for a token we could not
-  // authenticate ourselves; caching a timeout would lock a valid account out for a minute.
-  if (local.state === "valid" && remote.definitive) {
-    rememberAuthVerdict(token, remote.userId);
-    if (mode === "shared" && remote.userId === local.sub) await shareAuthVerdict(token, remote.userId, env);
-  }
-  return remote.userId;
+/**
+ * Signature and expiry only, for the one route whose owner chose it (SESSION_PULSE_AUTH="local",
+ * worker/session/pulse.ts): the same trust the direct PostgREST call it replaces gives a JWT.
+ * When the keys cannot be loaded ("unknown"), the platform's own confirmation decides.
+ */
+async function getUserIdSignatureOnly(token: string | null, env: Env): Promise<string | null> {
+  if (!token) return null;
+  const local = await verifyAccessTokenLocally(token, env);
+  if (local.state === "valid") return local.sub;
+  if (local.state === "invalid") return null;
+  return getUserId(token, env);
 }
 
 /**
@@ -1822,6 +1981,30 @@ function chatHubDeps(env: Env): ChatHubDeps {
   };
 }
 
+/**
+ * The existing, reviewed helpers handed to video mentoring (worker/mentoring/api.ts). The routes
+ * decide nothing about authorization themselves — that is the database's answer, as the caller —
+ * and spend nothing before the same compliance veto and Durable Object limiter every other
+ * spending route goes through; the on-demand mint, which costs provider calls and a seat that is
+ * billed by the minute, also confirms the account with Auth first (getUserIdFresh), like every
+ * other route that spends. Recording a join happens after the response (ctx.waitUntil).
+ */
+function mentoringDeps(env: Env, ctx: ExecutionContext): MentoringDeps {
+  return {
+    securityHeaders: SECURITY_HEADERS,
+    getBearerToken,
+    getUserId: (token) => getUserId(token, env),
+    getUserIdFresh: (token) => getUserIdFresh(token, env),
+    readBoundedJson: (req, maxBytes) => readBoundedJson(req, maxBytes),
+    json,
+    allowRateLimit: (subject, bucket, windowSeconds, max, cost) => allowRateLimit(subject, bucket, windowSeconds, max, env, cost),
+    callUserRpc: (fn, args, token) => callUserRpc(fn, args, token, env),
+    hasPendingCompliance: (token) => hasPendingCompliance(token, env),
+    complianceMessage: COMPLIANCE_LOCK_MESSAGE,
+    waitUntil: (promise) => ctx.waitUntil(promise),
+  };
+}
+
 /** Staff for the chat hub: platform admin or the `messages` permission, as the caller. */
 async function isChatStaff(token: string, env: Env): Promise<boolean> {
   const admin = await callUserRpc("is_admin", {}, token, env).catch(() => null);
@@ -1846,6 +2029,22 @@ async function announceChatRow(env: Env, token: string, table: ChatTable, row: R
   } catch (error) {
     console.error(JSON.stringify({ msg: "chat_hub_publish_failed", table, reason: (error as Error)?.name ?? "unknown" }));
   }
+}
+
+/**
+ * The receiver's cached session pulse goes once a send has committed (worker/events/pulseEvents.ts
+ * invalidatePulseAfterSend): the database does not announce message inserts, so this is what lights
+ * the receiver's badge. After the response, never on its path; only while the pulse edge is on.
+ */
+function dropReceiverPulse(env: Env, ctx: ExecutionContext, table: "direct_messages" | "admin_user_messages", receiverId: string): void {
+  if (!sessionPulseEdgeOn(env)) return;
+  ctx.waitUntil(
+    invalidatePulseAfterSend(env, table, receiverId, { now: Date.now, sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)) })
+      .then((outcome) => {
+        if (outcome && outcome.failed > 0) console.log(JSON.stringify({ msg: "session_pulse_send_drop_failed", table }));
+      })
+      .catch(() => undefined),
+  );
 }
 
 /** The row an insert returned (return=representation), or null. */
@@ -1962,6 +2161,7 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
     if (errBody?.code === "23505") {
       // Retried send of the same client-generated id — the message already exists. The first
       // attempt may have died after commit without announcing it: announce it now (deduped).
+      dropReceiverPulse(env, ctx, cfg.table, receiverId);
       if (hub) {
         const row = await existingRow(cfg.table as ChatTable, messageId, token, env);
         if (row) ctx.waitUntil(announceChatRow(env, token, cfg.table as ChatTable, row, null));
@@ -1988,6 +2188,7 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
     );
   }
 
+  dropReceiverPulse(env, ctx, cfg.table, receiverId);
   if (hub) {
     const row = await insertedRow(r);
     if (row) ctx.waitUntil(announceChatRow(env, token, cfg.table as ChatTable, row, null));
@@ -3805,14 +4006,33 @@ async function handleFeedPage(request: Request, url: URL, env: Env): Promise<Res
 
   const payload = await loadFeedPage(env, token, page, turismoCursor);
   const filtered = await stripBlockedFromFeedPage(payload, token, env);
+  if (!filtered) return blockCheckUnavailable();
   // Private, not public: gated behind a verified session on every request, so a shared proxy
   // must never keep a copy of it even though the payload itself carries no per-caller data.
   return json(filtered, 200, { "Cache-Control": "private, max-age=30", "Vary": "Authorization" });
 }
 
 /**
+ * The viewer's blocks (either direction) among `ids`, or null when the check gave no usable
+ * answer — an error, a non-2xx (callUserRpc resolves on those), or anything but a list of ids.
+ * Null is "undecided", and every caller withholds on it: a blocked author's content is never
+ * served because the check happened to fail.
+ */
+async function blockedAmong(ids: string[], token: string, env: Env): Promise<Set<string> | null> {
+  const check = await callUserRpc("rec_blocked_among", { p_ids: ids }, token, env)
+    .catch(() => ({ ok: false, status: 0, data: null }));
+  if (!check.ok || !Array.isArray(check.data) || !check.data.every((id) => typeof id === "string")) return null;
+  return new Set(check.data as string[]);
+}
+
+/** What a route answers when its block check is undecided: the client's own fallback takes over. */
+function blockCheckUnavailable(): Response {
+  return json({ error: "Temporarily unavailable.", code: "BLOCK_CHECK_UNAVAILABLE" }, 503, { "Retry-After": "5" });
+}
+
+/**
  * Removes a blocked author's posts/stories from an already-loaded (and possibly
- * cache-shared) feed page, per request.
+ * cache-shared) feed page, per request. Null when the block check is undecided.
  *
  * loadFeedPage()'s payload is cached under a key with no viewer in it — the underlying
  * query is deliberately `status = 'approved'` only, never auth.uid()-dependent, so one
@@ -3826,7 +4046,7 @@ async function stripBlockedFromFeedPage(
   payload: FeedPagePayload,
   token: string,
   env: Env,
-): Promise<FeedPagePayload> {
+): Promise<FeedPagePayload | null> {
   const candidateIds = new Set<string>();
   for (const post of payload.posts) {
     const id = (post as { author_id?: unknown }).author_id;
@@ -3838,18 +4058,9 @@ async function stripBlockedFromFeedPage(
   }
   if (candidateIds.size === 0) return payload;
 
-  // Best-effort: a transient failure here must not take the whole feed page down.
-  const blockCheck = await callUserRpc(
-    "rec_blocked_among",
-    { p_ids: Array.from(candidateIds) },
-    token,
-    env,
-  ).catch(() => ({ ok: false, status: 0, data: null }));
-  if (!blockCheck.ok || !Array.isArray(blockCheck.data) || blockCheck.data.length === 0) {
-    return payload;
-  }
-
-  const blocked = new Set(blockCheck.data as string[]);
+  const blocked = await blockedAmong(Array.from(candidateIds), token, env);
+  if (!blocked) return null;
+  if (blocked.size === 0) return payload;
   return {
     ...payload,
     posts: payload.posts.filter((post) => {
@@ -3881,6 +4092,7 @@ async function handleStoryComments(request: Request, url: URL, env: Env): Promis
 
   const comments = await loadStoryComments(env, token, storyId);
   const filtered = await stripBlockedFromComments(comments, token, env);
+  if (!filtered) return blockCheckUnavailable();
   // Private, not public: gated behind a verified session on every request, same reasoning
   // as handleFeedPage — the payload itself carries no per-caller data, but a shared proxy
   // must still never hold a copy of a response that required a session to obtain.
@@ -3891,22 +4103,18 @@ async function handleStoryComments(request: Request, url: URL, env: Env): Promis
  * Removes a blocked author's comments from an already-loaded (and possibly cache-shared)
  * story comment thread, per request — the same place (after the cache, never baked into
  * the cached payload) stripBlockedFromFeedPage applies the same rule for feed posts/stories.
+ * Null when the block check is undecided.
  */
 async function stripBlockedFromComments<T extends { author_id: string }>(
   comments: T[],
   token: string,
   env: Env,
-): Promise<T[]> {
+): Promise<T[] | null> {
   const authorIds = Array.from(new Set(comments.map((c) => c.author_id)));
   if (authorIds.length === 0) return comments;
 
-  // Best-effort: a transient failure here must not take the whole thread down.
-  const blockCheck = await callUserRpc("rec_blocked_among", { p_ids: authorIds }, token, env)
-    .catch(() => ({ ok: false, status: 0, data: null }));
-  if (!blockCheck.ok || !Array.isArray(blockCheck.data) || blockCheck.data.length === 0) {
-    return comments;
-  }
-  const blocked = new Set(blockCheck.data as string[]);
+  const blocked = await blockedAmong(authorIds, token, env);
+  if (!blocked) return null;
   return comments.filter((c) => !blocked.has(c.author_id));
 }
 
@@ -3931,15 +4139,16 @@ async function handleProfileView(request: Request, url: URL, env: Env): Promise<
   // or a viewer with no block would warm the cache and a blocked viewer would then read it
   // straight through.
   if (userId !== profileId) {
-    // Best-effort: a transient failure here must not 500 the whole profile view, so it
-    // fails open into the normal (unblocked) path rather than taking the page down.
+    // Undecided is not "not blocked": an error or anything but a boolean answers 503, and the
+    // client falls back to its own block-aware read (get_profile_by_id).
     const blockCheck = await callUserRpc(
       "users_are_blocked",
       { p_a: userId, p_b: profileId },
       token,
       env,
     ).catch(() => ({ ok: false, status: 0, data: null }));
-    if (blockCheck.ok && blockCheck.data === true) {
+    if (!blockCheck.ok || typeof blockCheck.data !== "boolean") return blockCheckUnavailable();
+    if (blockCheck.data) {
       return json(
         { profile: null, posts: [], reposts: [], journeys: [], businessProfile: null },
         200,
@@ -4005,10 +4214,9 @@ async function handlePathsShortHub(request: Request, url: URL, env: Env): Promis
   let blocked = new Set<string>();
   const ownerIds = shortHubOwnerIds(payload);
   if (ownerIds.length > 0) {
-    // Best-effort, like the feed: a transient failure must not take the panel down.
-    const blockCheck = await callUserRpc("rec_blocked_among", { p_ids: ownerIds }, token, env)
-      .catch(() => ({ ok: false, status: 0, data: null }));
-    if (blockCheck.ok && Array.isArray(blockCheck.data)) blocked = new Set(blockCheck.data as string[]);
+    const answer = await blockedAmong(ownerIds, token, env);
+    if (!answer) return blockCheckUnavailable();
+    blocked = answer;
   }
 
   // Private, not public: gated behind a verified session on every request. The browser keeps
@@ -5226,12 +5434,8 @@ async function handleShortsPlaybackToken(request: Request, env: Env): Promise<Re
       Array.from(facts.values()).filter((fact) => fact.playable && fact.author).map((fact) => fact.author as string),
     ));
     // No authors means nothing is playable on the fast path, and nothing to block-check.
-    let blocked: Set<string> | null = new Set();
-    if (authors.length > 0) {
-      const check = await callUserRpc('rec_blocked_among', { p_ids: authors }, token, env);
-      // A block check that did not answer decides nothing: every id goes to the slow path.
-      blocked = check.ok && Array.isArray(check.data) ? new Set(check.data as string[]) : null;
-    }
+    // A block check that did not answer decides nothing: every id goes to the slow path.
+    const blocked = authors.length > 0 ? await blockedAmong(authors, token, env) : new Set<string>();
     if (blocked) {
       undecided = [];
       for (const id of ids) {
@@ -5894,18 +6098,12 @@ async function handleStoryPlaybackToken(request: Request, env: Env): Promise<Res
   // A blocked author's video story must not be mintable either — turismo_posts' own RLS
   // has no block awareness (see 20260911090000_block_hides_content.sql), so this is
   // checked here, the same way handleShortsPlaybackToken leans on shorts_get_one.
-  // Best-effort: a transient failure here must not take down every OTHER story's token.
+  // An undecided check mints nothing; the next request asks again.
   if (Array.isArray(rows) && rows.length > 0) {
     const authorIds = Array.from(new Set(rows.map((r) => r.user_id).filter(Boolean)));
-    const blockCheck = await callUserRpc(
-      "rec_blocked_among", { p_ids: authorIds }, token, env,
-    ).catch(() => ({ ok: false, status: 0, data: null }));
-    if (blockCheck.ok && Array.isArray(blockCheck.data) && blockCheck.data.length > 0) {
-      const blockedAuthors = new Set(blockCheck.data as string[]);
-      for (const row of rows) {
-        if (blockedAuthors.has(row.user_id)) allowed.delete(row.id);
-      }
-    }
+    const blockedAuthors = await blockedAmong(authorIds, token, env);
+    if (!blockedAuthors) allowed.clear();
+    else for (const row of rows) if (blockedAuthors.has(row.user_id)) allowed.delete(row.id);
   }
 
   const tokens: Record<string, { exp: number; sig: string }> = {};
@@ -6206,6 +6404,11 @@ const handlers = {
       if (pathname === SHORTS_VIRAL_ROUTE && request.method === "GET") {
         return await handleShortsViral(request, env, { getBearerToken, getUserId: (t) => getUserId(t, env), json });
       }
+      // The app's configuration, only the parts asked for (worker/configBundle.ts). 404
+      // CONFIG_BUNDLE_OFF while the switch excludes the caller; the client then keeps its direct RPCs.
+      if (pathname === CONFIG_BUNDLE_ROUTE && request.method === "GET") {
+        return await handleConfigBundle(request, env, { getBearerToken, getUserId: (t) => getUserId(t, env), json });
+      }
       if (pathname === "/api/shorts/playback-token" && request.method === "POST") {
         return await handleShortsPlaybackToken(request, env);
       }
@@ -6226,7 +6429,18 @@ const handlers = {
       // trigger's HMAC signature is verified before anything else. 404 while DB_EVENT_SECRET
       // is not configured, so the route does not exist until the owner turns it on.
       if (pathname === DB_EVENT_ROUTE && request.method === "POST") {
-        return await handleDbEvent(request, env, { readBoundedBody, json });
+        return await handleDbEvent(request, env, { readBoundedBody, json, waitUntil: (promise) => ctx.waitUntil(promise) });
+      }
+      // The session pulse (worker/session/pulse.ts): the caller's own unread/compliance flags from a
+      // per-account cache the database invalidates. 404 PULSE_EDGE_OFF while the switch excludes the
+      // caller, 503 whenever the answer cannot be trusted — the browser then asks the RPC directly.
+      if (pathname === SESSION_PULSE_ROUTE && request.method === "GET") {
+        return await handleSessionPulse(request, env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          getUserIdLocal: (token) => getUserIdSignatureOnly(token, env),
+          json,
+        });
       }
 
       // --- Story video ----------------------------------------------------------
@@ -6387,6 +6601,17 @@ const handlers = {
       if (pathname === CHAT_REVOKE_ROUTE && request.method === "POST") {
         return await handleChatRevoke(request, env, chatHubDeps(env));
       }
+      // Video mentoring (worker/mentoring/): the database decides who may join, on every request;
+      // a ready session costs no provider call. 404 MENTORING_OFF while the flag excludes the caller.
+      if (pathname === MENTORING_JOIN_ROUTE && request.method === "POST") {
+        return await handleMentoringJoin(request, env, mentoringDeps(env, ctx));
+      }
+      if (pathname === MENTORING_UPCOMING_ROUTE && request.method === "GET") {
+        return await handleMentoringUpcoming(request, env, mentoringDeps(env, ctx));
+      }
+      if (pathname === MENTORING_TIMEZONE_ROUTE && request.method === "POST") {
+        return await handleMentoringTimezone(request, env, mentoringDeps(env, ctx));
+      }
       if (pathname === "/api/feed/page" && request.method === "GET") {
         return await handleFeedPage(request, url, env);
       }
@@ -6395,6 +6620,14 @@ const handlers = {
       }
       if (pathname === "/api/social/story-comments" && request.method === "GET") {
         return await handleStoryComments(request, url, env);
+      }
+      if (pathname === ORG_PAGE_ROUTE && request.method === "GET") {
+        return await handleOrgPage(request, url, env, {
+          getBearerToken,
+          getUserId: (token) => getUserId(token, env),
+          allowRateLimit: (userId, kind, windowSeconds, max) => allowRateLimit(userId, kind, windowSeconds, max, env),
+          json,
+        });
       }
       if (pathname === "/api/business/suggestions" && request.method === "GET") {
         return await handleBusinessSuggestions(request, url, env);
@@ -6515,6 +6748,19 @@ const handlers = {
           if (outcome.enabled) console.log(JSON.stringify({ msg: "db_jobs", ran: outcome.ran.length, failed: outcome.failed.length }));
         },
         (error) => console.error("Database jobs failed:", (error as Error)?.message),
+      ),
+    );
+    // Video mentoring's sessions (worker/mentoring/provision.ts): materialized, given their meeting
+    // and two sealed tokens ahead of time within the provider budget, and closed when over. A no-op
+    // while MENTORING_VIDEO is "off" or the RealtimeKit secrets are absent. One line of counts.
+    ctx.waitUntil(
+      runMentoringProvisioning(env, {
+        allowRateLimit: (subject, bucket, windowSeconds, max, cost) => allowRateLimit(subject, bucket, windowSeconds, max, env, cost),
+      }).then(
+        (outcome) => {
+          if (outcome.enabled) console.log(JSON.stringify({ msg: "mentoring_provision", ...outcome }));
+        },
+        (error) => console.error("Mentoring provisioning failed:", (error as Error)?.name),
       ),
     );
     ctx.waitUntil(

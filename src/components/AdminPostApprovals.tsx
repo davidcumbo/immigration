@@ -24,6 +24,7 @@ import { Skeleton } from './ui/Skeleton';
 import { POST_SLIDES_SELECT, mapSlideRows } from '../lib/postSlides';
 import { POLL_SELECT } from '../lib/pollDraft';
 import { POST_REFERENCE_SELECT, mapReferencedArticle } from '../lib/postReference';
+import { POST_MODERATION_SELECT, moderationNoteOf } from '../lib/postModeration';
 
 type QueueFilter = 'pending' | 'approved' | 'rejected';
 
@@ -56,9 +57,14 @@ interface QueuePost {
 interface AdminPostApprovalsProps {
   /** Notified whenever this queue's pending count changes, so a parent tab bar can badge itself. */
   onPendingCountChange?: (count: number) => void;
+  /**
+   * Whether the viewer may decide. moderate_post accepts an admin only (20261015190000), so an
+   * approvals worker sees the queue without the message box and the approve/reject buttons.
+   */
+  canModerate: boolean;
 }
 
-export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendingCountChange }) => {
+export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendingCountChange, canModerate }) => {
   const { t } = useLanguage();
   const { addToast } = useToast();
 
@@ -97,7 +103,7 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
           .from('posts')
           .select(`
             id, title, content, image_url, youtube_url, created_at, status,
-            moderation_note, author_id, business_id,
+            ${POST_MODERATION_SELECT}, author_id, business_id,
             author:profiles_private!posts_author_id_fkey(full_name, email),
             business:business_profiles(id, business_name, logo_url),
             ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}
@@ -113,11 +119,13 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
       // rest of this component can treat `poll` as a single object or null.
       // referenced_article uses the same shared normalizer as everywhere else
       // (mapReferencedArticle), just without postReference.ts's field renaming —
-      // this queue reads the row shape directly rather than through PostCard's model.
+      // this queue reads the row shape directly rather than through PostCard's model. The note
+      // sent with the last decision comes from the moderation record (lib/postModeration.ts).
       const normalized = (data || []).map((post: any) => ({
         ...post,
         poll: Array.isArray(post.poll) ? (post.poll[0] ?? null) : (post.poll ?? null),
         referenced_article: mapReferencedArticle(post.referenced_article),
+        moderation_note: moderationNoteOf(post),
       }));
       setPosts(normalized as unknown as QueuePost[]);
       setPendingCount(count || 0);
@@ -525,34 +533,38 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
                     </p>
                   )}
 
-                  {/* Optional message delivered to the author with the decision */}
-                  <textarea
-                    value={notes[post.id] || ''}
-                    onChange={(e) => setNotes((prev) => ({ ...prev, [post.id]: e.target.value }))}
-                    placeholder={t('adminNotePlaceholder') || 'Mensagem para o autor (opcional) — enviada com a decisão'}
-                    rows={2}
-                    maxLength={2000}
-                    className="w-full bg-surface-2 border border-border rounded-sm px-3 py-2 text-sm text-foreground outline-none focus:border-accent transition-colors resize-y mb-3"
-                  />
+                  {canModerate && (
+                    <>
+                      {/* Optional message delivered to the author with the decision */}
+                      <textarea
+                        value={notes[post.id] || ''}
+                        onChange={(e) => setNotes((prev) => ({ ...prev, [post.id]: e.target.value }))}
+                        placeholder={t('adminNotePlaceholder') || 'Mensagem para o autor (opcional) — enviada com a decisão'}
+                        rows={2}
+                        maxLength={2000}
+                        className="w-full bg-surface-2 border border-border rounded-sm px-3 py-2 text-sm text-foreground outline-none focus:border-accent transition-colors resize-y mb-3"
+                      />
 
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <button
-                      onClick={() => moderate(post, 'approved')}
-                      disabled={isBusy || post.status === 'approved'}
-                      className="flex-1 px-4 py-2.5 bg-cta text-cta-foreground border border-cta rounded-sm font-semibold text-xs hover:opacity-90 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
-                    >
-                      {isBusy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
-                      {t('adminApprove') || 'Aprovar'}
-                    </button>
-                    <button
-                      onClick={() => moderate(post, 'rejected')}
-                      disabled={isBusy || post.status === 'rejected'}
-                      className="flex-1 px-4 py-2.5 bg-surface-2 text-foreground border border-border rounded-sm font-semibold text-xs hover:bg-border transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
-                    >
-                      {isBusy ? <Loader2 size={14} className="animate-spin" /> : <XCircle size={14} />}
-                      {t('adminReject') || 'Rejeitar'}
-                    </button>
-                  </div>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <button
+                          onClick={() => moderate(post, 'approved')}
+                          disabled={isBusy || post.status === 'approved'}
+                          className="flex-1 px-4 py-2.5 bg-cta text-cta-foreground border border-cta rounded-sm font-semibold text-xs hover:opacity-90 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+                        >
+                          {isBusy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
+                          {t('adminApprove') || 'Aprovar'}
+                        </button>
+                        <button
+                          onClick={() => moderate(post, 'rejected')}
+                          disabled={isBusy || post.status === 'rejected'}
+                          className="flex-1 px-4 py-2.5 bg-surface-2 text-foreground border border-border rounded-sm font-semibold text-xs hover:bg-border transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+                        >
+                          {isBusy ? <Loader2 size={14} className="animate-spin" /> : <XCircle size={14} />}
+                          {t('adminReject') || 'Rejeitar'}
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
               );
             })}

@@ -15,6 +15,7 @@ import { useIsPhone } from './menu/useIsPhone';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
 import { useUnreadCounts } from '../hooks/useUnreadCounts';
+import { useDatingParticipating, usePrefetchDatingParticipating } from '../hooks/useDatingParticipating';
 import { useHeaderScrollVisibility } from '../hooks/useHeaderScrollVisibility';
 import { AnimatePresence, animate as animateValue, motion, useMotionValue } from 'motion/react';
 import { emitFooterSwipe, hasFooterSwipeHandlers } from '../lib/footerSwipe';
@@ -344,6 +345,8 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
   const navProfile = profile ?? authProfile;
   const { t } = useLanguage();
   const { addToast } = useToast();
+  // The menu reads whether to show "Namoro & Amizade" when it opens; the press starts it.
+  const prefetchDatingParticipating = usePrefetchDatingParticipating();
 
   // Floating, but out of the way while reading — hides the instant the user
   // scrolls down (into content), reappears immediately on any upward scroll,
@@ -525,7 +528,7 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
     // tile; what changed is only which of the two the footer's primary tap lands on.
     { icon: Clapperboard, label: t('shorts') || 'Shorts', path: '/shorts' },
     { icon: Users, label: t('community'), path: '/my-groups' },
-    { icon: Menu, label: t('menu'), onClick: onMenuClick },
+    { icon: Menu, label: t('menu'), onClick: onMenuClick, onPointerDown: prefetchDatingParticipating },
   ];
 
   // Shorts is a full-screen video surface, so the bar does not draw over it — it would
@@ -574,6 +577,7 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
             return (
               <button
                 key={item.label}
+                onPointerDown={item.onPointerDown}
                 onClick={item.onClick}
                 aria-label={item.label}
                 className="grid h-8 w-9 place-items-center rounded-full transition-all active:scale-90 text-muted-foreground hover:bg-foreground/5"
@@ -654,12 +658,17 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
   const [showSupportModal, setShowSupportModal] = useState(false);
   const [eduSectionExpanded, setEduSectionExpanded] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
-  const [datingParticipating, setDatingParticipating] = useState<boolean | null>(null);
   const { t, language, setLanguage } = useLanguage();
   const { theme, setTheme } = useTheme();
   const isPhone = useIsPhone();
   const { addToast } = useToast();
   const navigate = useNavigate();
+  // "Namoro & Amizade" only belongs in the menu once the user has opted into being discoverable
+  // there. Asked only while the menu is open (warmed on the menu button's pointerdown), never at
+  // launch; Settings and the Relationships page write the same entry when they save.
+  const menuOpen = (Boolean(isOpen) && isPhone) || (isMoreOpen && !isPhone);
+  const datingParticipating = useDatingParticipating(menuOpen);
+  const prefetchDatingParticipating = usePrefetchDatingParticipating();
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -688,28 +697,6 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
       window.removeEventListener('pinned_topics_updated', handleStorageChange);
     };
   }, []);
-
-  // "Namoro & Amizade" only belongs in the menu once the user has actually
-  // opted into being discoverable there (see SettingsPage's Relationship Mode
-  // toggle and RelationshipsPage's own "Visível" switch — both write the same
-  // dating_profiles.participating row and dispatch this event on success).
-  useEffect(() => {
-    const fetchDatingParticipating = async () => {
-      if (!session) {
-        setDatingParticipating(null);
-        return;
-      }
-      const { data } = await supabase
-        .from('dating_profiles')
-        .select('participating')
-        .eq('user_id', session.user.id)
-        .maybeSingle();
-      setDatingParticipating(data?.participating ?? false);
-    };
-    fetchDatingParticipating();
-    window.addEventListener('dating_participating_updated', fetchDatingParticipating);
-    return () => window.removeEventListener('dating_participating_updated', fetchDatingParticipating);
-  }, [session]);
 
   const handleSendSupport = () => {
     if (!supportMessage || !supportEmail || !supportFullName) return;
@@ -865,6 +852,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 icon: MoreHorizontal,
                 label: t('more') || 'Mais',
                 onClick: () => setIsMoreOpen(!isMoreOpen),
+                onPointerDown: prefetchDatingParticipating,
                 count: hasNewMessages || hasNewNotifications,
                 isActive: isMoreOpen
               }
@@ -912,6 +900,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 return (
                   <button
                     key={item.label}
+                    onPointerDown={item.onPointerDown}
                     onClick={() => {
                       item.onClick();
                       if (item.label !== 'Mais' && onClose) onClose();

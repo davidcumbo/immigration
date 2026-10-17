@@ -544,6 +544,78 @@ describe('HIMMIH BUY product photos', () => {
   });
 });
 
+describe("the organization's logo and cover (its page on HIMMIH)", () => {
+  const png = (side: number) => {
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 0, 0, 0, 0, 0, 8, 6, 0, 0, 0]);
+    new DataView(bytes.buffer).setUint32(16, side);
+    new DataView(bytes.buffer).setUint32(20, side);
+    return bytes;
+  };
+  const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 30, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x4c, 10, 0, 0, 0, 0x2f, 0x63, 0xc0, 0x18, 0x00, 0, 0, 0, 0, 0, 0, 0]);
+  async function imageRequest(headers: Record<string, string>, bytes: Uint8Array = png(600), type = 'image/png', query = `org=${ORG}`) {
+    const form = new FormData();
+    form.set('file', new File([bytes], 'logo.png', { type }));
+    const draft = new Request(`${BUSINESS}/api/biz/org/image?${query}`, { method: 'POST', body: form, headers: { Origin: BUSINESS, 'Sec-Fetch-Site': 'same-origin', ...headers } });
+    const body = await draft.arrayBuffer();
+    const sized = new Headers(draft.headers);
+    sized.set('Content-Length', String(body.byteLength));
+    return new Request(draft.url, { method: 'POST', headers: sized, body });
+  }
+  const mediaEnv = (puts: Array<{ key: string; type?: string }>, images?: BusinessEnv['IMAGES']) => makeEnv({
+    MEDIA: { put: async (key: string, _body: Uint8Array, options?: { httpMetadata?: { contentType?: string } }) => { puts.push({ key, type: options?.httpMetadata?.contentType }); return null; } } as unknown as R2Bucket,
+    IMAGES: images,
+  });
+
+  it('asks the database whether the caller may brand the organization, then stores the measured picture under its own prefix', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      asked.push(String(input));
+      expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer biz-access');
+      expect(JSON.parse(String(init?.body))).toEqual({ p_org_id: ORG });
+      return new Response('true', { status: 200 });
+    }));
+    const puts: Array<{ key: string; type?: string }> = [];
+    const response = await call(await imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }), mediaEnv(puts));
+    expect(response?.status).toBe(200);
+    const body = await response!.json() as { data: { url: string } };
+    expect(asked).toEqual(['https://db.test/rest/v1/rpc/business_org_can_brand']);
+    // Exactly the shape business_set_org_branding (and its CHECK) accepts for this organization.
+    expect(body.data.url).toMatch(new RegExp(`^/media/org-branding/${ORG}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.png$`));
+    expect(puts).toEqual([{ key: body.data.url.slice('/media/'.length), type: 'image/png' }]);
+  });
+
+  it('re-encodes a picture outside the profile and never stores the original', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('true', { status: 200 })));
+    const puts: Array<{ key: string; type?: string }> = [];
+    const images = { input: () => ({ transform: () => ({ output: async () => ({ response: () => new Response(WEBP) }) }) }) } as unknown as BusinessEnv['IMAGES'];
+    const response = await call(await imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }, png(4000)), mediaEnv(puts, images));
+    expect(response?.status).toBe(200);
+    expect(puts).toEqual([{ key: expect.stringMatching(/^org-branding\/.+\.webp$/), type: 'image/webp' }]);
+    expect((await call(await imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }, png(4000)), mediaEnv([])))?.status).toBe(415);
+  });
+
+  it('refuses without CSRF, cross-site, a disguised file, a bad organization id, or when the database refuses', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    const puts: Array<{ key: string; type?: string }> = [];
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('true', { status: 200 })));
+    expect((await call(await imageRequest({ Cookie: cookie }), mediaEnv(puts)))?.status).toBe(403);
+    expect((await call(await imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf, Origin: 'https://evil.example' }), mediaEnv(puts)))?.status).toBe(403);
+    expect((await call(await imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }, new TextEncoder().encode('<svg onload=alert(1)>'), 'image/png'), mediaEnv(puts)))?.status).toBe(415);
+    expect((await call(await imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }, png(600), 'image/png', 'org=x'), mediaEnv(puts)))?.status).toBe(400);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: '42501', message: 'business: your role in this organization does not allow this action' }), { status: 403 })));
+    expect((await call(await imageRequest({ Cookie: cookie, 'X-CSRF-Token': csrf }), mediaEnv(puts)))?.status).toBe(403);
+    expect(puts).toEqual([]);
+  });
+
+  it('lets the settings save the pictures through the gateway, as an ordinary write', () => {
+    expect(BUSINESS_RPC_ALLOWLIST.business_set_org_branding).toBe('write');
+    // The permission check is the Worker's own call before a store, never something the browser asks.
+    expect(Object.prototype.hasOwnProperty.call(BUSINESS_RPC_ALLOWLIST, 'business_org_can_brand')).toBe(false);
+  });
+});
+
 describe('creating an organization: the network location comes from the gateway', () => {
   const request = (cf?: Record<string, unknown>) => Object.assign(new Request('https://business.immitrip.com/api/biz/rpc/business_create_organization'), { cf });
 

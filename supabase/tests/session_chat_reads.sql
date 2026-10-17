@@ -166,14 +166,101 @@ update public.notifications set is_read = true;
 select pg_temp.act('A'); set local role authenticated;
 select pg_temp.check((public.session_pulse() ->> 'unread_notifications')::boolean = false, 'read notifications do not announce');
 reset role;
--- A notification for a business page A owns (no user_id) is visible to A under the
--- business-owner policy, but it is not what the bell counts.
+-- A notification that carries a page A owns but is addressed to C (a customer's booking reminder):
+-- since 20261015140000 A cannot read it at all, and it lights C's bell, never A's.
 insert into public.business_profiles (id, owner_id, name) values (pg_temp.id('BZ1'), pg_temp.id('A'), 'A''s page');
-insert into public.notifications (business_id, title, is_read) values (pg_temp.id('BZ1'), 'for the page', false);
+insert into public.notifications (user_id, business_id, title, is_read) values (pg_temp.id('C'), pg_temp.id('BZ1'), 'for the customer', false);
 select pg_temp.act('A'); set local role authenticated;
-select pg_temp.check((select count(*) from public.notifications where business_id = pg_temp.id('BZ1')) = 1, 'the owner can read the page''s notification (precondition)');
-select pg_temp.check((public.session_pulse() ->> 'unread_notifications')::boolean = false, 'a business-page notification does not light the personal bell');
+select pg_temp.check((select count(*) from public.notifications where business_id = pg_temp.id('BZ1')) = 0, 'the page owner cannot read a customer''s notification that carries the page');
+select pg_temp.check((public.session_pulse() ->> 'unread_notifications')::boolean = false, 'nor does it light the owner''s bell');
 reset role;
+select pg_temp.act('C'); set local role authenticated;
+select pg_temp.check((public.session_pulse() ->> 'unread_notifications')::boolean, 'it lights the customer''s bell');
+reset role;
+update public.notifications set is_read = true;
+
+-- ── notifications: a member writes only their own, only to mark read — and deletes nothing (20261015140000:
+-- a deleted booking reminder would be re-created and re-e-mailed by create_booking_reminders)
+-- A owns page BZ1. N1–N3 are A's (N2 about the page, N3 not due yet), N4 is C's but carries A's
+-- page (a customer's booking reminder), N5 is B's.
+do $$
+declare n text;
+begin
+  foreach n in array array['N1', 'N2', 'N3', 'N4', 'N5'] loop
+    perform set_config('test.' || n, gen_random_uuid()::text, false);
+  end loop;
+end $$;
+insert into public.notifications (id, user_id, business_id, title, is_read, scheduled_for) values
+  (pg_temp.id('N1'), pg_temp.id('A'), null, 'A, due', false, null),
+  (pg_temp.id('N2'), pg_temp.id('A'), pg_temp.id('BZ1'), 'A, about the page', false, null),
+  (pg_temp.id('N3'), pg_temp.id('A'), null, 'A, not due yet', false, now() + interval '2 days'),
+  (pg_temp.id('N4'), pg_temp.id('C'), pg_temp.id('BZ1'), 'C, carrying A''s page', false, null),
+  (pg_temp.id('N5'), pg_temp.id('B'), null, 'B, due', false, null);
+
+-- Bare statements first. One that reads no column (no column in WHERE, SET or RETURNING) is judged
+-- by the UPDATE or DELETE policies ALONE; a filtered one also needs the row to be readable, which
+-- would hide a loose UPDATE/DELETE policy behind the SELECT one.
+select pg_temp.act('B'); set local role authenticated;
+update public.notifications set is_read = true where true;
+delete from public.notifications where true;
+reset role;
+select pg_temp.nobody();
+select pg_temp.check((select count(*) from public.notifications
+                       where id in (pg_temp.id('N1'), pg_temp.id('N2'), pg_temp.id('N3'), pg_temp.id('N4')) and not is_read) = 4,
+  'a bare update and a bare delete by B touch no one else''s rows');
+select pg_temp.check(exists (select 1 from public.notifications where id = pg_temp.id('N5')), 'B''s bare delete removed nothing, not even B''s own row (no member delete)');
+-- B''s bare update marked B''s own due row read; put it back to unread (as the system) for the checks below.
+update public.notifications set is_read = false where id = pg_temp.id('N5');
+select pg_temp.act('A'); set local role authenticated;
+update public.notifications set is_read = true where true;
+reset role;
+select pg_temp.nobody();
+select pg_temp.check((select count(*) from public.notifications where id in (pg_temp.id('N1'), pg_temp.id('N2')) and is_read) = 2
+                     and (select count(*) from public.notifications where id in (pg_temp.id('N3'), pg_temp.id('N4'), pg_temp.id('N5')) and not is_read) = 3,
+  'A''s bare "mark read" reached its own due rows only: not the one not due yet, not C''s row carrying A''s page, not B''s');
+update public.notifications set is_read = false where id in (pg_temp.id('N1'), pg_temp.id('N2'));
+
+select pg_temp.act('A'); set local role authenticated;
+-- Writing: nobody inserts, not even for themselves; owning a page grants nothing over other accounts.
+select pg_temp.expect_error(format($q$insert into public.notifications (user_id, title) values (%L, 'self')$q$, pg_temp.id('A')), 'permission denied');
+select pg_temp.expect_error(format($q$insert into public.notifications (user_id, business_id, title) values (%L, %L, 'forged')$q$, pg_temp.id('C'), pg_temp.id('BZ1')), 'permission denied');
+-- Updating: the is_read column only, and only to true.
+select pg_temp.expect_error(format($q$update public.notifications set title = 'rewritten' where id = %L$q$, pg_temp.id('N1')), 'permission denied');
+select pg_temp.expect_error(format($q$update public.notifications set business_id = %L where id = %L$q$, pg_temp.id('BZ1'), pg_temp.id('N1')), 'permission denied');
+select pg_temp.expect_error(format($q$update public.notifications set email_status = 'pending' where id = %L$q$, pg_temp.id('N1')), 'permission denied');
+select pg_temp.expect_error(format($q$update public.notifications set user_id = %L where id = %L$q$, pg_temp.id('B'), pg_temp.id('N1')), 'permission denied');
+-- The business page's "mark all read" (BusinessPage): only A's own row about the page, never C's.
+update public.notifications set is_read = true where business_id = pg_temp.id('BZ1') and is_read = false;
+select pg_temp.check((select count(*) from public.notifications where business_id = pg_temp.id('BZ1')) = 1, 'the page''s list holds only A''s own row');
+-- The notifications page's "mark all read" (NotificationsPage): A's due rows, never the one not due yet.
+update public.notifications set is_read = true where user_id = pg_temp.id('A') and is_read = false;
+select pg_temp.check((public.session_pulse() ->> 'unread_notifications')::boolean = false, 'A has nothing unread left that is due');
+select pg_temp.expect_error(format($q$update public.notifications set is_read = false where id = %L$q$, pg_temp.id('N1')), 'row-level security');
+-- Deleting: nothing, by id, "clear all" or bare (no member delete policy).
+delete from public.notifications where id = pg_temp.id('N4');
+delete from public.notifications where id = pg_temp.id('N5');
+delete from public.notifications where id = pg_temp.id('N2');
+delete from public.notifications where user_id = pg_temp.id('A');
+delete from public.notifications where true;
+reset role;
+select pg_temp.act('B'); set local role authenticated;
+update public.notifications set is_read = true where id in (pg_temp.id('N3'), pg_temp.id('N4'));
+delete from public.notifications where id in (pg_temp.id('N3'), pg_temp.id('N4'));
+reset role;
+select pg_temp.nobody();
+select pg_temp.check((select count(*) from public.notifications where id in (pg_temp.id('N1'), pg_temp.id('N2'))) = 2, 'A''s deletes (by id and "clear all") removed nothing: members cannot delete');
+select pg_temp.check((select not is_read from public.notifications where id = pg_temp.id('N3')), 'the one not due yet survived "mark all read" unread');
+select pg_temp.check(exists (select 1 from public.notifications where id = pg_temp.id('N3')), 'and survived "clear all" and the bare delete');
+select pg_temp.check((select not is_read from public.notifications where id = pg_temp.id('N4')), 'C''s row carrying A''s page: marked read by neither A nor B');
+select pg_temp.check(exists (select 1 from public.notifications where id = pg_temp.id('N4')), 'C''s row: deleted by neither A nor B');
+select pg_temp.check((select not is_read from public.notifications where id = pg_temp.id('N5')), 'B''s row untouched by A');
+select pg_temp.check(exists (select 1 from public.notifications where id = pg_temp.id('N5')), 'and not deleted by A');
+select pg_temp.check(not has_table_privilege('authenticated', 'public.notifications', 'INSERT')
+                     and not has_any_column_privilege('anon', 'public.notifications', 'UPDATE')
+                     and has_column_privilege('authenticated', 'public.notifications', 'is_read', 'UPDATE')
+                     and not has_column_privilege('authenticated', 'public.notifications', 'scheduled_for', 'UPDATE'),
+  'privileges: no INSERT, UPDATE of is_read only');
+update public.notifications set is_read = true;
 
 -- ── compliance ─────────────────────────────────────────────────────────────────────────
 insert into public.compliance_demands (user_id, demand_type, status) values (pg_temp.id('B'), 'photo', 'pending');

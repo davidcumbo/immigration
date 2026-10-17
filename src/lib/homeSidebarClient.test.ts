@@ -58,7 +58,10 @@ describe('Home sidebar is fetched from the cached Worker route, not 4 direct Sup
 
   it('sends the caller\'s own session token, never a service credential', () => {
     const block = sidebarQueryBlock();
-    expect(block).toMatch(/Authorization:\s*`Bearer \$\{session!?\.access_token\}`/);
+    // The token supabase-js holds now (lib/freshAccessToken.ts), never React state's copy.
+    expect(block).toContain('const token = await freshAccessToken();');
+    expect(block).toMatch(/Authorization:\s*`Bearer \$\{token\}`/);
+    expect(block).not.toContain('access_token');
     expect(block).not.toContain('service_role');
     expect(block).not.toContain('SERVICE_ROLE');
   });
@@ -108,7 +111,7 @@ describe('the sidebar never gates the primary feed skeleton', () => {
 
   it('the sidebar query and the main feed query are declared as separate hooks', () => {
     const sidebarStart = FEED_SOURCE.indexOf('queryKey: queryKeys.home.sidebar()');
-    const mainFeed = FEED_SOURCE.indexOf('useHomeFeed({ session, t })');
+    const mainFeed = FEED_SOURCE.indexOf("useHomeFeed({ session, t, enabled: feedMode === 'text' })");
     expect(sidebarStart).toBeGreaterThan(-1);
     expect(mainFeed).toBeGreaterThan(-1);
     // Two independent hooks: neither awaits or gates the other, so a slow sidebar cannot

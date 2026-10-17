@@ -147,6 +147,17 @@ export const TTL = {
   FEED_POOL: 10 * 60,
   /** The ranking knobs. An operator's change applies within five minutes. */
   FEED_RANKER_SETTINGS: 5 * 60,
+
+  /**
+   * The one viewer-independent configuration entry (worker/configBundle.ts): the support contact,
+   * support_contact_id() — the first admin by role update time. Nothing edits it through a path that
+   * could bump a version (a role change is a row write), so the TTL is the bound. Four minutes here
+   * plus the colo copy in front of it (COLO_TTL_SECONDS, 60 s, put after a KV read): a change reaches
+   * every Worker within 300 s. KV's own edge cache (cacheTtl 30) adds nothing on top, because kvGet
+   * checks the envelope's absolute expiresAt on every read. Before this route the browser held the
+   * answer for its whole session, so five minutes is well inside what it already tolerated.
+   */
+  CONFIG_SHARED: 4 * 60,
   /**
    * One hydrated feed card. Content changes rarely (an edit, a moderation decision); the
    * counters it carries are display values the client already tolerates minutes of staleness
@@ -171,6 +182,32 @@ export const TTL = {
    */
   CHAT_CATCHUP: 5 * 60,
   CHAT_SENDER_NAME: 10 * 60,
+
+  /**
+   * The caller's own badge flags (worker/session/pulse.ts). NOT the freshness of the badges: the
+   * database drops the entry within seconds of any write that can flip a flag (migration
+   * 20261015141000 → /api/internal/db-event), and the browser asks past the cache right after its
+   * own writes. This is only the safety net for an event that never arrived — a lost event costs at
+   * most ten minutes of a stale badge. Capped lower by the next scheduled notification's due time.
+   */
+  SESSION_PULSE: 10 * 60,
+  /**
+   * An entry that says "unread messages: yes" lives at most two minutes. Reading a message is the
+   * one flip nothing announces (the read UPDATE has no trigger — in an open conversation it would
+   * cost a pg_net request per chat message — and the reader's own `?fresh=1` refresh can be lost
+   * or race a send's drop), so this bounds how long a badge can stay lit after the last unread
+   * message was read. "No" entries keep the full safety TTL: a new message is announced by the
+   * send route.
+   */
+  SESSION_PULSE_UNREAD_MESSAGES: 2 * 60,
+  /**
+   * Just after a scheduled notification falls due, the flags are re-read every half minute for
+   * two minutes, so a clock difference between the Worker and the database (or a transaction that
+   * started a moment before the due time) cannot leave the new notification out for ten minutes.
+   */
+  SESSION_PULSE_SETTLE: 30,
+  /** How long a due-time list outlives its last entry. Only a bound on storage, never on freshness. */
+  SESSION_PULSE_DUE_MARGIN: 24 * 60 * 60,
 
   /**
    * Anti-stampede lock. Must be short enough that an abandoned lock (a Worker isolate

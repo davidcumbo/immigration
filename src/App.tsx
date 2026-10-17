@@ -2,6 +2,7 @@ import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Navbar, BottomNav, Sidebar } from './components/Navigation';
 import { cn } from './lib/utils';
+import { PlatformMotionProvider, RouteTransition } from './components/ui/PlatformMotion';
 // DeactivatedPage and CompleteProfilePage are rendered outside <Routes> (before the shared
 // Suspense boundary further down), as early-exit branches in AppContent — so each gets its
 // own small local <Suspense> at its render site instead. Neither is on the Home critical path
@@ -88,7 +89,11 @@ const ShortsPage = lazy(routeImporters['/shorts']);
 const VideosPage = lazy(() => import('./pages/VideosPage').then(m => ({ default: m.VideosPage })));
 const AdDetailPage = lazy(() => import('./pages/AdDetailPage').then(m => ({ default: m.AdDetailPage })));
 const MarketPage = lazy(() => import('./pages/MarketPage').then(m => ({ default: m.MarketPage })));
+const OrganizationPage = lazy(() => import('./pages/OrganizationPage').then(m => ({ default: m.OrganizationPage })));
 const WalletPage = lazy(() => import('./pages/WalletPage').then(m => ({ default: m.WalletPage })));
+// The video mentoring call. Lazy on its own: it is the one importer of the RealtimeKit SDK, which
+// must stay out of every other visitor's download (vite.config.ts lists no manual chunk for it).
+const MentoringCallPage = lazy(() => import('./pages/MentoringCallPage').then(m => ({ default: m.MentoringCallPage })));
 // HIMMIH Ads sign-in handoff: the signed-in user confirms, then a one-time code (never the
 // HIMMIH session) is sent to ads.immitrip.com. Renders its own signed-out state.
 const AdsHandoffPage = lazy(() => import('./pages/AdsHandoffPage').then(m => ({ default: m.AdsHandoffPage })));
@@ -410,7 +415,10 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
   // (see Navigation.tsx's `isHome` branches) — Create Post/messages/notifications/
   // avatar stay out of it, since Feed's own mode bar (Feed.tsx) already carries
   // all of those.
-  const hideNavbar = isAuthPage || location.pathname === '/admin';
+  // A video session is a full-screen call: no bar, no rail, no dock — the same bare frame as
+  // Shorts' canvas, and like the auth screens nothing floats over it either.
+  const isCallRoute = /^\/session\/[^/]+$/.test(location.pathname);
+  const hideNavbar = isAuthPage || location.pathname === '/admin' || isCallRoute;
 
   const searchParams = new URLSearchParams(location.search);
   const isChatOpenOnMobile = (location.pathname === '/messages' && searchParams.has('id')) ||
@@ -444,39 +452,43 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
             <Navbar onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
           </div>
         )}
-        {chrome && !isAuthPage && location.pathname !== '/admin' && <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />}
+        {chrome && !isAuthPage && !isCallRoute && location.pathname !== '/admin' && <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />}
         <main className={cn(
           // Every route adopts the surface language here rather than page by page, so
           // none is left behind — /profile/edit is the screen it describes. Two draw
           // their own canvas instead: the Shorts player, and the profile pages
           // (contactProfile.css). Settings is in `isContactProfileRoute` only to hide
           // the mobile navbar, and brings the language itself via `<UiPage>`.
-          !isShortsRoute && !isProfileSurfaceRoute && "ui-page",
+          !isShortsRoute && !isProfileSurfaceRoute && !isCallRoute && "ui-page",
           // Clears the fixed Sidebar: its own left offset plus its width, so the
           // content starts flush against the rail instead of under it.
-          (!isAuthPage && location.pathname !== '/admin') && "md:pl-[296px] lg:pl-[392px]",
+          (!isAuthPage && !isCallRoute && location.pathname !== '/admin') && "md:pl-[296px] lg:pl-[392px]",
           // Matches BottomNav's own fixed offset (bottom-[1.25rem+inset] + its 34px)
           // — grows past the plain 3.625rem only when a real safe-area inset is present
           // (installed iOS standalone with a home indicator), a no-op everywhere else.
-          location.pathname !== '/admin' && !isShortsRoute && !isMessagesRoute && !isAuthPage && "pb-[calc(3.625rem+env(safe-area-inset-bottom))] md:pb-0",
-          "flex-grow relative transition-all duration-300",
+          location.pathname !== '/admin' && !isShortsRoute && !isMessagesRoute && !isAuthPage && !isCallRoute && "pb-[calc(3.625rem+env(safe-area-inset-bottom))] md:pb-0",
+          "flex-grow relative",
+          // Not on Shorts: it is a fixed full-screen canvas, and easing its padding away
+          // (the Navbar's 2rem, on the way in from another page) slid every control 32px
+          // under the finger for 0.3s — measured on the back button, the tabs and the rail.
+          !isShortsRoute && "transition-all duration-300",
           // Matches Navbar's own fixed height (h-[2rem+inset]) — same reasoning.
           !isChatOpenOnMobile && !hideNavbar && !isShortsRoute && !isContactProfileRoute && "pt-[calc(2rem+env(safe-area-inset-top))]",
           isContactProfileRoute && !hideNavbar && !isShortsRoute && "pt-0 md:pt-[calc(2rem+env(safe-area-inset-top))]",
           (isChatOpenOnMobile || hideNavbar || isShortsRoute) && "pt-0"
         )}>
           <div className={cn(location.pathname !== '/admin' && "max-w-screen-2xl mx-auto w-full")}>
-            <div className={cn(!location.pathname.startsWith('/profile') && "platform-mobile-card-gutter")}>
+            <RouteTransition transitionKey={location.pathname} className={cn(!location.pathname.startsWith('/profile') && !isCallRoute && "platform-mobile-card-gutter")}>
               {children}
-            </div>
+            </RouteTransition>
           </div>
         </main>
-        {chrome && !isAuthPage && location.pathname !== '/admin' && (
+        {chrome && !isAuthPage && !isCallRoute && location.pathname !== '/admin' && (
           <div className={cn((isChatOpenOnMobile || isContactProfileRoute || isMessagesRoute) ? "hidden md:block" : "block")}>
             <BottomNav onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
           </div>
         )}
-        {chrome && !isAuthPage && location.pathname !== '/admin' && <DesktopMessagesDock />}
+        {chrome && !isAuthPage && !isCallRoute && location.pathname !== '/admin' && <DesktopMessagesDock />}
       </div>
     </div>
   );
@@ -670,8 +682,13 @@ function AppContent() {
               <Route path="/market/category" element={<Navigate to="/market" replace />} />
               <Route path="/market/category/:categoryId" element={<MarketPage />} />
               <Route path="/market/:id" element={<MarketPage />} />
+              {/* An organization's own page: its products, its jobs, what it is (signed-in members). */}
+              <Route path="/organization/:id" element={<OrganizationPage />} />
               {/* A balance is never public: no session, no wallet. */}
               <Route path="/carteira" element={session ? <WalletPage /> : <Navigate to="/auth" replace />} />
+              {/* The video session of an approved booking. The Worker and the database decide who
+                  may join on every request; the session check here is only the usual front door. */}
+              <Route path="/session/:bookingId" element={session ? <MentoringCallPage /> : <Navigate to="/auth" replace />} />
               <Route path="/relationships" element={<RelationshipsPage />} />
               <Route path="/pins" element={session ? <PinsPage /> : <Navigate to="/auth" replace />} />
               <Route path="/pins/camera" element={session ? <PinCameraView /> : <Navigate to="/auth" replace />} />
@@ -733,6 +750,7 @@ function AppContent() {
 
 export default function App() {
   return (
+    <PlatformMotionProvider>
     <QueryProvider>
       <ThemeProvider>
         <LanguageProvider>
@@ -762,6 +780,7 @@ export default function App() {
         </LanguageProvider>
       </ThemeProvider>
     </QueryProvider>
+    </PlatformMotionProvider>
   );
 }
 

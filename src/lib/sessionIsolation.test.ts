@@ -16,21 +16,41 @@
  * jsdom is required because the purge and the persister both use localStorage.
  */
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultShouldDehydrateQuery, dehydrate } from '@tanstack/react-query';
 import { shouldPurgeCachedUserData } from './sessionIsolation';
 import { cacheGet, cacheSet, forgetRetiredSecrets, purgeAllUserData } from './userCache';
 import { queryClient } from './queryClient';
 import { MEDIA_AUTH_QUERY_ROOTS, PERSISTED_PUBLIC_QUERY_ROOTS, isPersistablePublicQueryKey } from './queryPolicy';
-import { PRIVATE_QUERY_ROOTS, queryKeys } from './queryKeys';
+import { PRIVATE_QUERY_ROOTS, queryKeys, viewerScoped } from './queryKeys';
 import { FEED_QUERY_KEY } from './feedQuery';
+import { readSource } from '../test/readSource';
+
+// The video-session token store (lib/mentoring.ts) is real; what it imports to read the session
+// (the auth context and the Supabase client) is not what this file is about.
+vi.mock('./AuthContext', () => ({ useAuth: () => ({ user: null }) }));
+vi.mock('./supabase', () => ({
+  supabase: { auth: { getSession: async () => ({ data: { session: { access_token: 'session-token' } } }) } },
+}));
+import { clearMentoringJoins, recallJoin, rememberJoin } from './mentoring';
 
 const USER_A = '11111111-1111-4111-8111-111111111111';
 const USER_B = '22222222-2222-4222-8222-222222222222';
+
+/** A video-session join answer: the participant token and the moment it stops being usable. */
+const MENTORING_JOIN = {
+  authToken: 'participant-jwt', role: 'client' as const, startsAt: '2026-10-15T14:00:00.000Z', endsAt: '2026-10-15T15:00:00.000Z',
+  leaveAt: '2026-10-15T15:15:00.000Z', meetingId: 'm1',
+};
+const MENTORING_NOW = Date.parse('2026-10-15T14:00:00.000Z');
 
 /** Everything AuthContext runs when a session ends or an account changes. */
 function runSessionPurge(): void {
   purgeAllUserData();
   queryClient.clear();
+  // Module-scope token stores sit outside React Query's cache, so clearing it alone would leave
+  // the previous account's still-valid authorization in memory (see AuthContext).
+  clearMentoringJoins();
 }
 
 beforeEach(() => {
@@ -106,6 +126,24 @@ describe('Test 1 — logout', () => {
     expect(cacheGet(USER_A, 'profile-summary')).not.toBeNull();
   });
 
+  it('forgets the video-session participant token — authorization minted for the account that just left', () => {
+    rememberJoin(USER_A, 'booking-1', MENTORING_JOIN, MENTORING_NOW);
+    expect(recallJoin(USER_A, 'booking-1', MENTORING_NOW)).toEqual(MENTORING_JOIN);
+
+    runSessionPurge();
+
+    // Still inside its window by the clock: gone because of the purge, not because it expired.
+    expect(recallJoin(USER_A, 'booking-1', MENTORING_NOW)).toBeNull();
+  });
+
+  it('clears that token store where AuthContext clears the Shorts playback tokens — on sign-out and on an account switch', () => {
+    // Asserted on the source, as the wiring sits inside a React provider: the purge sites are
+    // the onAuthStateChange branch and signOut(), each already calling clearPlaybackTokenCache().
+    const auth = readSource('src/lib/AuthContext.tsx');
+    expect(auth).toContain("import { clearMentoringJoins } from './mentoring';");
+    expect(auth.match(/clearPlaybackTokenCache\(\);(?:\s*\/\/[^\n]*)*\s*clearMentoringJoins\(\);/g)).toHaveLength(2);
+  });
+
   it('does not disturb non-personal browser preferences', () => {
     // Theme and language are device preferences, not personal data. Clearing
     // them on sign-out would be a visible regression (the app would flip theme).
@@ -157,6 +195,16 @@ describe('Test 2 — account switch', () => {
   it('namespaces per-user cache so one account cannot read another', () => {
     cacheSet(USER_A, 'profile-summary', { name: 'User A' });
     expect(cacheGet(USER_B, 'profile-summary')).toBeNull();
+  });
+
+  it('keys the video-session token by account, so B cannot open A\'s call for the same booking even before the purge', () => {
+    rememberJoin(USER_A, 'booking-1', MENTORING_JOIN, MENTORING_NOW);
+    expect(recallJoin(USER_B, 'booking-1', MENTORING_NOW)).toBeNull();
+
+    if (shouldPurgeCachedUserData('SIGNED_IN', USER_A, USER_B)) runSessionPurge();
+
+    expect(recallJoin(USER_A, 'booking-1', MENTORING_NOW)).toBeNull();
+    expect(recallJoin(USER_B, 'booking-1', MENTORING_NOW)).toBeNull();
   });
 });
 
@@ -210,6 +258,42 @@ describe('Test 3 — persisted cache policy', () => {
     )).toBe(false);
     // While the public feed rows it was split OUT of remain persistable.
     expect(isPersistablePublicQueryKey(FEED_QUERY_KEY)).toBe(true);
+  });
+
+  it('never persists a viewer-scoped key, even under a persisted root', () => {
+    // The root alone used to decide: the viewer's own event registrations and contributions,
+    // their groups and their Shorts grid sit under 'community' and 'feed' and were written to
+    // IndexedDB. By their real key shapes:
+    expect(isPersistablePublicQueryKey(queryKeys.community.myInPerson(USER_A))).toBe(false);
+    expect(isPersistablePublicQueryKey(queryKeys.community.myGroups(USER_A))).toBe(false);
+    expect(isPersistablePublicQueryKey(queryKeys.feed.shortsGrid(USER_A))).toBe(false);
+    // And for any persisted root, signed in or not: the marker refuses, whatever follows it.
+    for (const root of PERSISTED_PUBLIC_QUERY_ROOTS) {
+      expect(isPersistablePublicQueryKey(viewerScoped([root], USER_A))).toBe(false);
+      expect(isPersistablePublicQueryKey([...viewerScoped([root, 'list'], null), 2])).toBe(false);
+    }
+    // Their public siblings stay persisted.
+    expect(isPersistablePublicQueryKey(queryKeys.community.data())).toBe(true);
+    expect(isPersistablePublicQueryKey(queryKeys.community.nationalLeaders(['PT']))).toBe(true);
+  });
+
+  it('leaves the viewer\'s own rows out of the snapshot written to the device, and the purge still clears them', () => {
+    queryClient.setQueryData(queryKeys.community.myInPerson(USER_A), {
+      registrations: [{ event_id: 'e1', contribution_amount: 25 }],
+    });
+    queryClient.setQueryData(queryKeys.community.myGroups(USER_A), ['g1']);
+    queryClient.setQueryData(queryKeys.feed.shortsGrid(USER_A), { pages: [{ items: [{ id: 's1', viewer_liked: true }] }] });
+    queryClient.setQueryData(queryKeys.community.data(), { countries: [], totalUsers: 3 });
+
+    // The same predicate QueryProvider hands the persister.
+    const snapshot = dehydrate(queryClient, {
+      shouldDehydrateQuery: (query) => isPersistablePublicQueryKey(query.queryKey) && defaultShouldDehydrateQuery(query),
+    });
+    expect(snapshot.queries.map((query) => query.queryKey)).toEqual([queryKeys.community.data()]);
+
+    runSessionPurge();
+    expect(queryClient.getQueryData(queryKeys.community.myInPerson(USER_A))).toBeUndefined();
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
   });
 
   it('allowlists only public roots, and only by exact match', () => {

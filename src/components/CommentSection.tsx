@@ -3,6 +3,7 @@ import { openSafeExternalUrl } from '../lib/safeUrl';
 import { supabase } from '../lib/supabase';
 import { commentApi, socialApi, describeSocialError } from '../lib/socialApi';
 import { fetchStoryComments } from '../lib/storyCommentsClient';
+import { freshAccessToken } from '../lib/freshAccessToken';
 import { Session } from '@supabase/supabase-js';
 import { Send, Heart, X } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -108,6 +109,185 @@ function updateCommentInTree(nodes: Comment[], id: string, updater: (c: Comment)
   });
 }
 
+/**
+ * What a comment row needs from the sheet that owns it, handed down by context so that
+ * CommentItem lives at module scope. Declared inside CommentSection it was a NEW component
+ * type on every render, so every row — and an open reply field with the iOS keyboard on
+ * it — was torn down and rebuilt whenever the sheet or the card around it re-rendered (a
+ * keystroke, a like, the Shorts caption timer). A tap that landed in that moment hit a node
+ * that no longer existed and iOS dropped it; the reply keyboard closed after every key.
+ */
+type LanguageApi = ReturnType<typeof useLanguage>;
+interface CommentRowContext {
+  session: Session | null;
+  t: LanguageApi['t'];
+  language: LanguageApi['language'];
+  expandedReplies: Set<string>;
+  setExpandedReplies: React.Dispatch<React.SetStateAction<Set<string>>>;
+  replyingTo: string | null;
+  setReplyingTo: (id: string | null) => void;
+  replyText: string;
+  setReplyText: (text: string) => void;
+  onSubmit: (parentId: string | null, content: string) => unknown;
+  onDelete: (commentId: string) => unknown;
+  onToggleLike: (comment: Comment) => unknown;
+  onTranslate: (text: string) => void;
+}
+
+const CommentRowsContext = React.createContext<CommentRowContext | null>(null);
+
+const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ comment, isReply = false }) => {
+  const row = React.useContext(CommentRowsContext);
+  if (!row) return null;
+  const {
+    session, t, language, expandedReplies, setExpandedReplies, replyingTo, setReplyingTo,
+    replyText, setReplyText, onSubmit, onDelete, onToggleLike, onTranslate,
+  } = row;
+  const flattenedReplies = isReply ? [] : flattenCommentTree(comment.replies || []);
+  const replyCount = flattenedReplies.length;
+  const expanded = expandedReplies.has(comment.id);
+
+  return (
+    // A list inside a card is rows: the sheet is the only frame and a hairline
+    // (`divide-y` on the list) separates threads. The list's own 14px padding is the
+    // inset, so the first and last thread add none.
+    <div className={cn(isReply ? "py-2" : "py-[14px] first:pt-0 last:pb-0", comment.pending && "opacity-60")}>
+      <div className={cn("flex", isReply ? "gap-2.5" : "gap-3")}>
+        <div
+          className={cn(
+            "shrink-0 overflow-hidden rounded-full border border-border bg-surface-2",
+            isReply ? "h-7 w-7" : "h-8 w-8"
+          )}
+        >
+          <Avatar src={comment.author.avatar_url} className="w-full h-full" />
+        </div>
+        {/* min-w-0: without it, a flex child won't shrink below its content's
+            intrinsic width — a long unbroken string (or just deep nesting)
+            was pushing the sheet wider than its column and getting clipped. */}
+        <div className="flex-1 min-w-0">
+          {/* What the reader wrote is content, so it is the 15px/500 row title and is
+              never uppercased; only the author's name inside it is heavier. */}
+          <p className="ui-row-title break-words whitespace-pre-wrap">
+            {/* A real space, not a margin: with only a margin the name and the first
+                word are one unbreakable run, so a comment that opens with a long link
+                pushed the name's own words onto separate lines ("Janeth" / "Bekombe
+                https://…"). */}
+            <span className="font-semibold">{comment.author.full_name}</span>{' '}
+            {comment.content}
+          </p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="text-xs font-medium text-muted-foreground">
+              {comment.pending
+                ? (t('sending') || 'A enviar...')
+                : formatRelativeTime(comment.created_at, language)}
+            </span>
+            {/* Replying to or deleting a row the server hasn't confirmed yet
+                has no id to act on server-side in any meaningful sense —
+                hidden rather than offered and silently failing. */}
+            {!comment.pending && (
+              <>
+                <button
+                  onClick={() => { setReplyingTo(comment.id); setReplyText(''); }}
+                  className="text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  {t('reply')}
+                </button>
+                <button
+                  onClick={() => onTranslate(comment.content)}
+                  className="text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  {t('viewTranslation')}
+                </button>
+                {session?.user.id === comment.author_id && (
+                  <button
+                    onClick={() => onDelete(comment.id)}
+                    className="text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    {t('delete')}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+
+          {replyingTo === comment.id && (
+            <div className="mt-2.5 flex items-center gap-2">
+              <input
+                type="text"
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                placeholder={t('writeReply')}
+                className="ui-input min-w-0 flex-1"
+                onKeyDown={(e) => e.key === 'Enter' && onSubmit(comment.id, replyText)}
+                autoFocus
+              />
+              <button
+                onClick={() => onSubmit(comment.id, replyText)}
+                disabled={!replyText.trim()}
+                aria-label={t('send')}
+                className="ui-control ui-control--primary disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Send size={18} />
+              </button>
+              <button
+                onClick={() => { setReplyingTo(null); setReplyText(''); }}
+                aria-label={t('cancel')}
+                className="ui-control"
+              >
+                <X size={18} />
+              </button>
+            </div>
+          )}
+
+        </div>
+
+        {/* The same 38px icon-and-count control the post's own action bar uses. */}
+        <button
+          onClick={() => onToggleLike(comment)}
+          aria-pressed={comment.isLiked}
+          aria-label={t('like') || 'Gostar'}
+          className="-mt-2 inline-flex h-[38px] shrink-0 items-center gap-1.5 self-start rounded-full px-2 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+        >
+          <Heart size={18} className={cn("transition-colors", comment.isLiked && "fill-accent text-accent")} />
+          {comment.likes_count > 0 && (
+            <span className="text-[13px] font-semibold tabular-nums">{comment.likes_count}</span>
+          )}
+        </button>
+      </div>
+
+      {!isReply && replyCount > 0 && !expanded && (
+        <button
+          onClick={() => setExpandedReplies((prev) => new Set(prev).add(comment.id))}
+          className="ml-11 mt-2 flex items-center gap-2 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <span className="h-px w-6 bg-border" />
+          {t('viewMoreReplies')} {replyCount} {replyCount === 1 ? t('replySingular') : t('repliesPlural')}
+        </button>
+      )}
+
+      {!isReply && replyCount > 0 && expanded && (
+        <motion.div
+          initial={{ opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.18, ease: 'easeOut' }}
+          className="ml-10 mt-1"
+        >
+          {flattenedReplies.map((reply) => (
+            <CommentItem key={reply.id} comment={reply} isReply />
+          ))}
+          <button
+            onClick={() => setExpandedReplies((prev) => { const next = new Set(prev); next.delete(comment.id); return next; })}
+            className="ml-9 mt-1 flex items-center gap-2 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <span className="h-px w-6 bg-border" />
+            {t('hideReplies')}
+          </button>
+        </motion.div>
+      )}
+    </div>
+  );
+};
+
 export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session, onClose, resourceType = 'post', onCommentCountChange, threadOptions, activeThreadId, onThreadSelect, glass = false }) => {
   const [comments, setComments] = useState<Comment[]>([]);
   const [newComment, setNewComment] = useState('');
@@ -152,8 +332,10 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         // The one thread read through the cached Worker route instead of a direct
         // Supabase select — see storyCommentsClient.ts's header for why a story's
         // comments specifically are worth fronting with a cache. No session, no
-        // comments: story reads have never had an anonymous grant.
-        const rows = session ? await fetchStoryComments(postId, session.access_token) : null;
+        // comments: story reads have never had an anonymous grant. The token is the one
+        // supabase-js holds now (lib/freshAccessToken.ts), not React state's expired copy.
+        const token = session ? await freshAccessToken(session.user.id) : null;
+        const rows = token ? await fetchStoryComments(postId, token) : null;
         commentRows = (rows ?? []).map((r) => ({
           id: r.id,
           post_id: postId,
@@ -368,266 +550,128 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     else setNewComment((prev) => prev + emoji);
   };
 
-  const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ comment, isReply = false }) => {
-    const flattenedReplies = isReply ? [] : flattenCommentTree(comment.replies || []);
-    const replyCount = flattenedReplies.length;
-    const expanded = expandedReplies.has(comment.id);
-
-    return (
-      // A list inside a card is rows: the sheet is the only frame and a hairline
-      // (`divide-y` on the list) separates threads. The list's own 14px padding is the
-      // inset, so the first and last thread add none.
-      <div className={cn(isReply ? "py-2" : "py-[14px] first:pt-0 last:pb-0", comment.pending && "opacity-60")}>
-        <div className={cn("flex", isReply ? "gap-2.5" : "gap-3")}>
-          <div
-            className={cn(
-              "shrink-0 overflow-hidden rounded-full border border-border bg-surface-2",
-              isReply ? "h-7 w-7" : "h-8 w-8"
-            )}
-          >
-            <Avatar src={comment.author.avatar_url} className="w-full h-full" />
-          </div>
-          {/* min-w-0: without it, a flex child won't shrink below its content's
-              intrinsic width — a long unbroken string (or just deep nesting)
-              was pushing the sheet wider than its column and getting clipped. */}
-          <div className="flex-1 min-w-0">
-            {/* What the reader wrote is content, so it is the 15px/500 row title and is
-                never uppercased; only the author's name inside it is heavier. */}
-            <p className="ui-row-title break-words whitespace-pre-wrap">
-              {/* A real space, not a margin: with only a margin the name and the first
-                  word are one unbreakable run, so a comment that opens with a long link
-                  pushed the name's own words onto separate lines ("Janeth" / "Bekombe
-                  https://…"). */}
-              <span className="font-semibold">{comment.author.full_name}</span>{' '}
-              {comment.content}
-            </p>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="text-xs font-medium text-muted-foreground">
-                {comment.pending
-                  ? (t('sending') || 'A enviar...')
-                  : formatRelativeTime(comment.created_at, language)}
-              </span>
-              {/* Replying to or deleting a row the server hasn't confirmed yet
-                  has no id to act on server-side in any meaningful sense —
-                  hidden rather than offered and silently failing. */}
-              {!comment.pending && (
-                <>
-                  <button
-                    onClick={() => { setReplyingTo(comment.id); setReplyText(''); }}
-                    className="text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    {t('reply')}
-                  </button>
-                  <button
-                    onClick={() => handleTranslateComment(comment.content)}
-                    className="text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    {t('viewTranslation')}
-                  </button>
-                  {session?.user.id === comment.author_id && (
-                    <button
-                      onClick={() => handleDelete(comment.id)}
-                      className="text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
-                    >
-                      {t('delete')}
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-
-            {replyingTo === comment.id && (
-              <div className="mt-2.5 flex items-center gap-2">
-                <input
-                  type="text"
-                  value={replyText}
-                  onChange={(e) => setReplyText(e.target.value)}
-                  placeholder={t('writeReply')}
-                  className="ui-input min-w-0 flex-1"
-                  onKeyDown={(e) => e.key === 'Enter' && handleSubmit(comment.id, replyText)}
-                  autoFocus
-                />
-                <button
-                  onClick={() => handleSubmit(comment.id, replyText)}
-                  disabled={!replyText.trim()}
-                  aria-label={t('send')}
-                  className="ui-control ui-control--primary disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <Send size={18} />
-                </button>
-                <button
-                  onClick={() => { setReplyingTo(null); setReplyText(''); }}
-                  aria-label={t('cancel')}
-                  className="ui-control"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-            )}
-
-          </div>
-
-          {/* The same 38px icon-and-count control the post's own action bar uses. */}
-          <button
-            onClick={() => handleToggleLike(comment)}
-            aria-pressed={comment.isLiked}
-            aria-label={t('like') || 'Gostar'}
-            className="-mt-2 inline-flex h-[38px] shrink-0 items-center gap-1.5 self-start rounded-full px-2 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
-          >
-            <Heart size={18} className={cn("transition-colors", comment.isLiked && "fill-accent text-accent")} />
-            {comment.likes_count > 0 && (
-              <span className="text-[13px] font-semibold tabular-nums">{comment.likes_count}</span>
-            )}
-          </button>
-        </div>
-
-        {!isReply && replyCount > 0 && !expanded && (
-          <button
-            onClick={() => setExpandedReplies((prev) => new Set(prev).add(comment.id))}
-            className="ml-11 mt-2 flex items-center gap-2 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <span className="h-px w-6 bg-border" />
-            {t('viewMoreReplies')} {replyCount} {replyCount === 1 ? t('replySingular') : t('repliesPlural')}
-          </button>
-        )}
-
-        {!isReply && replyCount > 0 && expanded && (
-          <motion.div
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
-            className="ml-10 mt-1"
-          >
-            {flattenedReplies.map((reply) => (
-              <CommentItem key={reply.id} comment={reply} isReply />
-            ))}
-            <button
-              onClick={() => setExpandedReplies((prev) => { const next = new Set(prev); next.delete(comment.id); return next; })}
-              className="ml-9 mt-1 flex items-center gap-2 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <span className="h-px w-6 bg-border" />
-              {t('hideReplies')}
-            </button>
-          </motion.div>
-        )}
-      </div>
-    );
+  const rowContext: CommentRowContext = {
+    session, t, language, expandedReplies, setExpandedReplies, replyingTo, setReplyingTo,
+    replyText, setReplyText, onSubmit: handleSubmit, onDelete: handleDelete,
+    onToggleLike: handleToggleLike, onTranslate: handleTranslateComment,
   };
 
   return (
-    <div className="fixed inset-0 z-[10000] flex flex-col justify-end sm:items-center sm:justify-center" onClick={onClose}>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-      />
-      {/* The sheet is the platform's liquid card (`ui-liquid-dialog`, surface.css) for every
-          caller now — the owner asked for all modals in liquid, the comments first: the
-          card's 14px radius, the liquid material, the contour on the true edge, top corners
-          only on a phone where it meets the screen edge (`--sheet`). The dimmed page behind
-          is the sibling above, so the glass sees it. */}
-      <motion.div
-        initial={{ y: "100%" }}
-        animate={{ y: 0 }}
-        exit={{ y: "100%" }}
-        transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('comments')}
-        className="ui-card ui-card--flush ui-card--sheet ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col sm:max-w-lg"
-        style={{ height: 'min(82vh, 720px)' }}
-      >
-        <div className="ui-sheet-head">
-          <h3 className="ui-section-label">{t('comments')}</h3>
-          <button
-            onClick={onClose}
-            aria-label={t('close')}
-            className="ui-control ui-control--liquid"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        {threadOptions && threadOptions.length > 1 && onThreadSelect && (
-          <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-border px-[14px] pb-2 scrollbar-hide" role="tablist" aria-label={t('stories')}>
-            {threadOptions.map((option) => {
-              const selected = (activeThreadId ?? postId) === option.id;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  aria-label={`${t('stories')} ${option.label}`}
-                  onClick={() => onThreadSelect(option.id)}
-                  className={cn(
-                    "grid h-7 min-w-7 shrink-0 place-items-center rounded-full border px-2 text-xs font-bold transition-colors",
-                    selected
-                      ? "border-accent bg-accent text-black"
-                      : "border-border bg-surface-2 text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* The list's own 14px is the sheet's inset: the card owns its padding once. */}
-        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide p-[14px]">
-          {loading ? (
-            <CommentSkeleton />
-          ) : comments.length > 0 ? (
-            <div className="divide-y divide-border">
-              {comments.map((comment) => (
-                <CommentItem key={comment.id} comment={comment} />
-              ))}
-            </div>
-          ) : (
-            <p className="ui-row-desc py-10 text-center">
-              {t('noComments')}
-            </p>
-          )}
-        </div>
-
-        <div className="shrink-0 border-t border-border">
-          <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide px-[14px] pt-[10px]">
-            {QUICK_REACTIONS.map((emoji) => (
-              <button
-                key={emoji}
-                onClick={() => insertEmoji(emoji)}
-                className="ui-control shrink-0 text-lg"
-              >
-                {emoji}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-2 px-[14px] pb-[max(14px,env(safe-area-inset-bottom))] pt-[10px]">
-            <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-border bg-surface-2">
-              <Avatar src={session?.user.user_metadata.avatar_url} className="w-full h-full" />
-            </div>
-            <input
-              type="text"
-              value={newComment}
-              onChange={(e) => setNewComment(e.target.value)}
-              placeholder={t('writeComment')}
-              className="ui-input min-w-0 flex-1"
-              onKeyDown={(e) => e.key === 'Enter' && handleSubmit(null, newComment)}
-            />
+    <CommentRowsContext.Provider value={rowContext}>
+      <div className="fixed inset-0 z-[10000] flex flex-col justify-end sm:items-center sm:justify-center" onClick={onClose}>
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+        />
+        {/* The sheet is the platform's liquid card (`ui-liquid-dialog`, surface.css) for every
+            caller now — the owner asked for all modals in liquid, the comments first: the
+            card's 14px radius, the liquid material, the contour on the true edge, top corners
+            only on a phone where it meets the screen edge (`--sheet`). The dimmed page behind
+            is the sibling above, so the glass sees it. */}
+        <motion.div
+          initial={{ y: "100%" }}
+          animate={{ y: 0 }}
+          exit={{ y: "100%" }}
+          transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+          onClick={(e) => e.stopPropagation()}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('comments')}
+          className="ui-card ui-card--flush ui-card--sheet ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col sm:max-w-lg"
+          style={{ height: 'min(82vh, 720px)' }}
+        >
+          <div className="ui-sheet-head">
+            <h3 className="ui-section-label">{t('comments')}</h3>
             <button
-              onClick={() => handleSubmit(null, newComment)}
-              disabled={!newComment.trim()}
-              aria-label={t('send')}
-              className="ui-control ui-control--primary disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={onClose}
+              aria-label={t('close')}
+              className="ui-control ui-control--liquid"
             >
-              <Send size={18} />
+              <X size={18} />
             </button>
           </div>
-        </div>
-      </motion.div>
-    </div>
+
+          {threadOptions && threadOptions.length > 1 && onThreadSelect && (
+            <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-border px-[14px] pb-2 scrollbar-hide" role="tablist" aria-label={t('stories')}>
+              {threadOptions.map((option) => {
+                const selected = (activeThreadId ?? postId) === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    aria-label={`${t('stories')} ${option.label}`}
+                    onClick={() => onThreadSelect(option.id)}
+                    className={cn(
+                      "grid h-7 min-w-7 shrink-0 place-items-center rounded-full border px-2 text-xs font-bold transition-colors",
+                      selected
+                        ? "border-accent bg-accent text-black"
+                        : "border-border bg-surface-2 text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* The list's own 14px is the sheet's inset: the card owns its padding once. */}
+          <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide p-[14px]">
+            {loading ? (
+              <CommentSkeleton />
+            ) : comments.length > 0 ? (
+              <div className="divide-y divide-border">
+                {comments.map((comment) => (
+                  <CommentItem key={comment.id} comment={comment} />
+                ))}
+              </div>
+            ) : (
+              <p className="ui-row-desc py-10 text-center">
+                {t('noComments')}
+              </p>
+            )}
+          </div>
+
+          <div className="shrink-0 border-t border-border">
+            <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide px-[14px] pt-[10px]">
+              {QUICK_REACTIONS.map((emoji) => (
+                <button
+                  key={emoji}
+                  onClick={() => insertEmoji(emoji)}
+                  className="ui-control shrink-0 text-lg"
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2 px-[14px] pb-[max(14px,env(safe-area-inset-bottom))] pt-[10px]">
+              <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-border bg-surface-2">
+                <Avatar src={session?.user.user_metadata.avatar_url} className="w-full h-full" />
+              </div>
+              <input
+                type="text"
+                value={newComment}
+                onChange={(e) => setNewComment(e.target.value)}
+                placeholder={t('writeComment')}
+                className="ui-input min-w-0 flex-1"
+                onKeyDown={(e) => e.key === 'Enter' && handleSubmit(null, newComment)}
+              />
+              <button
+                onClick={() => handleSubmit(null, newComment)}
+                disabled={!newComment.trim()}
+                aria-label={t('send')}
+                className="ui-control ui-control--primary disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Send size={18} />
+              </button>
+            </div>
+          </div>
+        </motion.div>
+      </div>
+    </CommentRowsContext.Provider>
   );
 };

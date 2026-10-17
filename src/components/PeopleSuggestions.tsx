@@ -12,9 +12,10 @@ interface SuggestionsProps {
   people: SuggestedPerson[];
   onDismiss: (id: string) => void;
   dismissingId?: string;
+  priority?: boolean;
 }
 
-export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact = false, surface = compact ? 'people' : 'home_feed', active = true }: {
+export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact = false, surface = compact ? 'people' : 'home_feed', active = true, priority = false }: {
   person: SuggestedPerson; compact?: boolean; surface?: string; active?: boolean;
 } & Omit<SuggestionsProps, 'people'>) {
   const { t } = useLanguage();
@@ -37,7 +38,7 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
       ? 'suggestion-card suggestion-card--row flex min-w-0 items-center gap-2 py-3 sm:gap-3'
       : 'suggestion-card suggestion-card--rail relative flex h-[166px] w-[108px] shrink-0 snap-start flex-col items-center rounded-xl border border-cta bg-cta text-cta-foreground p-2 sm:h-[236px] sm:w-[154px] sm:p-3'}>
       <Link to={`/profile/${encodeURIComponent(person.id)}`} onClick={() => recordRecEvent({ type: 'recommendation_click', kind: 'profile', id: person.id }, surface)} className={compact ? 'shrink-0' : 'mb-1 shrink-0'}>
-        <Avatar src={person.avatarUrl} alt={person.name} iconClassName={compact ? undefined : "h-1/2 w-1/2 text-cta-foreground/65"} className={compact ? 'h-12 w-12 rounded-full sm:h-16 sm:w-16' : 'h-14 w-14 rounded-full bg-cta-foreground/10 sm:h-24 sm:w-24'} />
+        <Avatar priority={priority} src={person.avatarUrl} alt={person.name} iconClassName={compact ? undefined : "h-1/2 w-1/2 text-cta-foreground/65"} className={compact ? 'h-12 w-12 rounded-full sm:h-16 sm:w-16' : 'h-14 w-14 rounded-full bg-cta-foreground/10 sm:h-24 sm:w-24'} />
       </Link>
       <Link to={`/profile/${encodeURIComponent(person.id)}`} onClick={() => recordRecEvent({ type: 'recommendation_click', kind: 'profile', id: person.id }, surface)} className={compact ? 'min-w-0 flex-1' : 'mb-1 min-h-0 w-full min-w-0 flex-1 overflow-hidden text-center'}>
         <p className={compact ? "truncate text-[length:clamp(0.75rem,3.3vw,0.875rem)] font-bold leading-tight text-white sm:text-base" : "truncate text-[length:clamp(0.625rem,2.8vw,0.75rem)] font-bold leading-4 text-cta-foreground sm:text-sm sm:leading-5"} title={person.name}>{person.name}</p>
@@ -56,7 +57,7 @@ export function SuggestedPersonCard({ person, onDismiss, dismissingId, compact =
   );
 }
 
-export function PeopleSuggestions({ people, onDismiss, dismissingId, viewerId }: SuggestionsProps & { viewerId?: string }) {
+export function PeopleSuggestions({ people, onDismiss, dismissingId, viewerId, priority = false }: SuggestionsProps & { viewerId?: string }) {
   const { t } = useLanguage();
   const titleId = useId();
   const railRef = useRef<HTMLElement>(null);
@@ -79,7 +80,7 @@ export function PeopleSuggestions({ people, onDismiss, dismissingId, viewerId }:
         <Link to="/people" className="shrink-0 text-sm font-bold text-[#1d9bf0] hover:text-[#1a8cd8]">{t('seeAll')}</Link>
       </div>
       <ul className="suggestion-rail flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-3 pb-1 sm:px-4">
-        {people.map((person) => <SuggestedPersonCard key={person.id} person={person} onDismiss={onDismiss} dismissingId={dismissingId} />)}
+        {people.map((person, index) => <SuggestedPersonCard key={person.id} person={person} priority={priority && index < 3} onDismiss={onDismiss} dismissingId={dismissingId} />)}
       </ul>
     </section>
   );

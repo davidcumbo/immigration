@@ -7,15 +7,18 @@
  * FollowBusinessButton/UserActionMenu convention already established on this codebase.
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../lib/AuthContext';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
+import { QUERY_TIMING } from '../lib/queryPolicy';
 import { supabase } from '../lib/supabase';
 import {
   fetchAccompanyStatus,
+  fetchAccompanyStatusBatch,
   followUser,
+  seedAccompanyStatuses,
   unfollowUser,
   type AccompanyStatus,
 } from '../lib/recommendations/accompany';
@@ -29,8 +32,6 @@ interface ProfileCounts {
 
 export interface UseAccompanyRelationshipResult {
   isAccompanying: boolean;
-  /** Whether this profile accompanies the viewer back. */
-  isAccompaniedBy: boolean;
   /** Companheiros — how many accounts accompany this profile. Null while unresolved. */
   companionCount: number | null;
   /** Acompanhando — how many accounts this profile accompanies. Null while unresolved. */
@@ -40,6 +41,17 @@ export interface UseAccompanyRelationshipResult {
   error: boolean;
   accompany: () => Promise<void>;
   unaccompany: () => Promise<void>;
+}
+
+export interface AccompanyRelationshipOptions {
+  /** Read the profile's companion counters too (a profile header does; a card does not). */
+  includeCounts?: boolean;
+  /**
+   * True while the list this button sits in is answering every row's status in one request
+   * (useAccompanyStatusBatch). The button's own read waits, then finds its answer in the
+   * cache — and still asks for itself when the batch did not answer for it.
+   */
+  awaitingList?: boolean;
 }
 
 /**
@@ -52,7 +64,7 @@ export interface UseAccompanyRelationshipResult {
 export function useAccompanyRelationship(
   userId: string | null | undefined,
   surface?: string,
-  includeCounts = true
+  { includeCounts = true, awaitingList = false }: AccompanyRelationshipOptions = {}
 ): UseAccompanyRelationshipResult {
   const { session } = useAuth();
   const viewerId = session?.user?.id;
@@ -64,9 +76,13 @@ export function useAccompanyRelationship(
   const statusKey = queryKeys.accompany.status(viewerId, userId ?? '');
   const statusQuery = useQuery({
     ...sensitiveQueryOptions(),
+    // Ten minutes: a follow made here is written optimistically and re-read on settle, and a
+    // block, mute or unblock invalidates every accompany entry (lib/recommendations/blocking.ts).
+    // What it leaves stale is a follow made on another device, for at most this long.
+    staleTime: QUERY_TIMING.stableStaleTime,
     queryKey: statusKey,
     queryFn: () => fetchAccompanyStatus(userId as string),
-    enabled,
+    enabled: enabled && !awaitingList,
   });
 
   const countsKey = queryKeys.accompany.counts(userId ?? '');
@@ -87,14 +103,11 @@ export function useAccompanyRelationship(
     staleTime: 60_000,
   });
 
-  const status: AccompanyStatus = statusQuery.data ?? { following: false, followedBy: false };
+  const status: AccompanyStatus = statusQuery.data ?? { following: false };
 
   const applyOptimistic = useCallback(
     (nextFollowing: boolean) => {
-      queryClient.setQueryData<AccompanyStatus>(statusKey, (prev) => ({
-        following: nextFollowing,
-        followedBy: prev?.followedBy ?? false,
-      }));
+      queryClient.setQueryData<AccompanyStatus>(statusKey, { following: nextFollowing });
       queryClient.setQueryData<ProfileCounts>(countsKey, (prev) => ({
         companions_count:
           prev?.companions_count == null
@@ -114,7 +127,9 @@ export function useAccompanyRelationship(
     queryClient.invalidateQueries({ queryKey: queryKeys.recommendations.all });
   }, [queryClient, statusKey, countsKey]);
 
+  // Keyed by the status they change, so a list's seed can see one in flight (seedAccompanyStatuses).
   const followMutation = useMutation({
+    mutationKey: statusKey,
     mutationFn: () => followUser(userId as string),
     onMutate: () => {
       setBusy(true);
@@ -133,6 +148,7 @@ export function useAccompanyRelationship(
   });
 
   const unfollowMutation = useMutation({
+    mutationKey: statusKey,
     mutationFn: () => unfollowUser(userId as string),
     onMutate: () => {
       setBusy(true);
@@ -160,7 +176,6 @@ export function useAccompanyRelationship(
 
   return {
     isAccompanying: status.following,
-    isAccompaniedBy: status.followedBy,
     companionCount: countsQuery.data?.companions_count ?? null,
     accompanyingCount: countsQuery.data?.accompanying_count ?? null,
     loading: statusQuery.isLoading,
@@ -169,4 +184,34 @@ export function useAccompanyRelationship(
     accompany,
     unaccompany,
   };
+}
+
+/**
+ * One status request for a whole list of profiles, seeded into the entries each row's button
+ * reads. Returns true while that request is on its way: the rows pass it on as `awaitingList`,
+ * so they wait for it instead of asking one by one. A failed batch seeds nothing, and each
+ * row then asks for itself.
+ */
+export function useAccompanyStatusBatch(userIds: readonly string[]): boolean {
+  const { session } = useAuth();
+  const viewerId = session?.user?.id;
+  const queryClient = useQueryClient();
+  const ids = useMemo(
+    () => Array.from(new Set(userIds)).filter((id) => id !== viewerId),
+    [userIds, viewerId]
+  );
+  const enabled = Boolean(viewerId) && ids.length > 0;
+  const batch = useQuery({
+    ...sensitiveQueryOptions(),
+    staleTime: QUERY_TIMING.stableStaleTime,
+    queryKey: queryKeys.accompany.statusBatch(viewerId, ids),
+    queryFn: async () => {
+      const startedAt = Date.now();
+      const statuses = await fetchAccompanyStatusBatch(ids);
+      seedAccompanyStatuses(queryClient, viewerId, Object.entries(statuses), startedAt);
+      return statuses;
+    },
+    enabled,
+  });
+  return enabled && batch.isPending;
 }

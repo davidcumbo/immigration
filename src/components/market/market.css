@@ -84,6 +84,9 @@ body .market-category {
   .market-category-media { max-width: 100px; }
   .market-category-label { font-size: 14px; }
 }
+/* "Vendido por": the whole row opens the organization's page. */
+body .market-org-row { color: inherit; text-decoration: none; transition: background-color 150ms; }
+@media (hover: hover) { body .market-org-row:hover { background: var(--color-surface-2); } }
 
 /* ── the bar of every HIMMIH BUY screen: Back and the shop on the left, the cart (and the filters)
    on the right. A side holding two controls is 84px, wider than the 38px `.ui-bar-side` keeps for
@@ -285,6 +288,37 @@ body .market-cell-body {
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
+/* ── the tile (owner, 2026-10-10: "os produtos deve estar assim, exactamente organizados", from a shop
+   app's "Comprar por categoria", measured at 375 pt): a product the way that grid lists a category —
+   four across on a phone, the picture in a small rounded square with a hairline, the name centred
+   under it (12px on 15.3px lines), then the price. Five across from 640px, six from 900px. A tile has
+   no cart control: the picture opens the product, where it is bought. */
+.market-grid--tiles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 25px 16px;
+  margin: 0 0 18px;
+  padding: 0 12px;
+}
+@media (min-width: 640px) { .market-grid--tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 28px 16px; padding: 0 4px; } }
+@media (min-width: 900px) { .market-grid--tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.market-cell--tile { gap: 9px; }
+body .market-cell--tile .market-cell-media { border: 1px solid var(--color-border); border-radius: 8px; }
+body .market-cell--tile .market-cell-body { align-items: center; gap: 4px; padding: 0; text-align: center; }
+.market-cell--tile .market-cell-title {
+  -webkit-line-clamp: 3;
+  color: var(--color-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.275;
+  text-align: center;
+}
+.market-cell--tile .market-price { justify-content: center; margin-top: 0; gap: 2px 4px; }
+.market-cell--tile .market-price-symbol { font-size: 11px; }
+.market-cell--tile .market-price-amount { font-size: 13px; }
+@media (min-width: 640px) {
+  .market-cell--tile .market-cell-title { font-size: 13px; }
+}
+
 /* ── the listing page: the picture beside the buy box from a tablet up ─────────────────── */
 .market-detail { display: grid; gap: 0; }
 @media (min-width: 1024px) {

@@ -52,7 +52,12 @@ as `feed_pools_shadow_mismatch`). Switches, kill flag, rollout and rollback: `do
    challenge it either: add a custom rule for `http.request.uri.path eq "/api/internal/db-event"`
    that skips SBFM, managed rules and rate limiting — the same shape as the Stripe webhook rule in
    `cloudflare-pro-setup/` (its README documents the skip options and the ordering rule: skips
-   before the bot rules).
+   before the bot rules). The Pages Function in front of `/api/*` skips its per-IP flood bucket for
+   the same calls — only a POST to exactly this path carrying a well-formed `X-Himmih-Signature` whose
+   timestamp is within 300 s; anything else there spends the general bucket. Every event leaves from
+   the database's one address, so a per-IP bucket was a ceiling on the whole channel (600 a minute,
+   shared with the session-pulse events; a 429 is lost — pg_net does not retry). Why and what limits
+   the channel instead: `docs/runbooks/session-pulse.md`, "The event channel".
 
 ## Verify
 
@@ -65,8 +70,14 @@ Workers Logs: `db_event` lines (`table`, `op`, `refresh: scheduled`, `queued`), 
 consumer (`done`/`skipped`/`retried`, `lists` written). With Redis unconfigured the consumer logs
 `skipped` (`redis_off`): correct, nothing to write to.
 
-Rate: one event per post/story insert, delete, or feed-relevant update (never per like or view).
-The refresher turns any burst into at most one `feed_pool_posts` read per 5 seconds.
+Rate: one event per post/story insert, delete, or feed-relevant update (never per like or view);
+production on 2026-10-10: 18 posts and stories in 30 days. The refresher turns any burst into at most
+one `feed_pool_posts` read per 5 seconds. Unlike the session-pulse trigger (≤ 32 events per
+transaction), `feed_notify_edge` is a per-row trigger (checked live 2026-10-10: FOR EACH ROW, an
+EXCEPTION block, `net.http_post`) with no per-transaction cap: a statement that makes it announce more
+than 64 rows (`delete_expired_turism_post`, daily, deleting expired stories) writes each pg_net row
+inside its own subtransaction and overflows the backend's subtransaction cache while it runs — a
+follow-up, not changed yet.
 
 ## Rotation and rollback
 

@@ -1,0 +1,95 @@
+// @vitest-environment jsdom
+import React, { act, useEffect } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readSource } from '../test/readSource';
+
+/**
+ * The Shorts surface: the tab already showing stays as it is (tapping it used to throw the
+ * feed away for a new one), and the platform's route spring never moves this page.
+ */
+const mocks = vi.hoisted(() => ({
+  mounts: [] as string[],
+  pathsConfig: vi.fn(() => ({ config: { paths_enabled: true, contextual_paths_enabled: true }, known: true })),
+}));
+
+vi.mock('../lib/AuthContext', () => ({ useAuth: () => ({ user: { id: 'viewer' } }) }));
+vi.mock('../hooks/usePaths', () => ({ usePathsConfigState: mocks.pathsConfig }));
+vi.mock('../lib/shortsClient', async () => {
+  const { DEFAULT_SHORTS_CONFIG } = await vi.importActual<typeof import('../lib/shortsConfig')>('../lib/shortsConfig');
+  return {
+    fetchShortsConfig: vi.fn(async () => DEFAULT_SHORTS_CONFIG),
+    fetchShortById: vi.fn(async () => null),
+    fetchForYouFeed: vi.fn(async () => []),
+    fetchFollowingFeed: vi.fn(async () => []),
+  };
+});
+vi.mock('../components/shorts/ShortsFeed', () => ({
+  ShortsFeed: ({ surface }: { surface: string }) => {
+    useEffect(() => { mocks.mounts.push(surface); }, []);
+    return <div data-feed={surface} />;
+  },
+}));
+
+import { ShortsPage } from './ShortsPage';
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+let host: HTMLDivElement;
+let root: Root;
+const tab = (name: string) => [...host.querySelectorAll('button')].find((node) => node.textContent === name)!;
+
+beforeEach(async () => {
+  mocks.mounts = [];
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/shorts']}>
+          <Routes><Route path="/shorts" element={<ShortsPage />} /></Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  });
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+});
+
+describe('Shorts page', () => {
+  it('asks for the Paths settings with the page, not when the first card is drawn', () => {
+    expect(mocks.pathsConfig).toHaveBeenCalled();
+    expect(readSource('src/pages/ShortsPage.tsx')).toContain('usePathsConfigState();');
+  });
+
+  it('opts the whole surface out of the route spring and scroll reveals', () => {
+    expect((host.firstElementChild as HTMLElement).getAttribute('data-motion')).toBe('off');
+  });
+
+  it('is not slid by the main container easing its padding away on the way in (App.tsx)', () => {
+    // Measured: entering /shorts from another page eased the Navbar's 2rem away over 0.3s,
+    // and every control moved 32px under the finger.
+    const app = readSource('src/App.tsx');
+    expect(app).toContain('!isShortsRoute && "transition-all duration-300"');
+    expect(app).not.toContain('"flex-grow relative transition-all duration-300"');
+  });
+
+  it('keeps the feed being watched when the tab already showing is tapped', () => {
+    expect(mocks.mounts).toEqual(['for_you']);
+    act(() => tab('Para ti').click());
+    expect(mocks.mounts).toEqual(['for_you']);
+
+    act(() => tab('A seguir').click());
+    expect(mocks.mounts).toEqual(['for_you', 'following']);
+    act(() => tab('A seguir').click());
+    expect(mocks.mounts).toEqual(['for_you', 'following']);
+    expect(tab('A seguir').getAttribute('aria-pressed')).toBe('true');
+  });
+});

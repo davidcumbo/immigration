@@ -45,7 +45,7 @@ describe('the feed is one tree from the first frame', () => {
   });
 
   it('prefetches the next page well before the reader reaches the end', () => {
-    expect(FEED).toContain("const PREFETCH_MARGIN = '0px 0px 1600px 0px';");
+    expect(FEED).toContain("const PREFETCH_MARGIN = '0px 0px 800px 0px';");
     expect(FEED).toContain('{ rootMargin: PREFETCH_MARGIN }');
   });
 });

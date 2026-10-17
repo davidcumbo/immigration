@@ -135,9 +135,10 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
     ? activeOnly.filter((post: any) => !blockedAuthorIds.has(post.user_id))
     : activeOnly;
 
-  // One batched mint for every video story currently loaded. See the hook for why an id
+  // A bounded batch around the open story. See the hook for why an id
   // that comes back without a token is a normal outcome rather than an error.
-  const { tokens: playbackTokens, retryOnError } = useStoryPlaybackTokens(posts);
+  const selectedIndex = selectedPost ? posts.findIndex((post: any) => post.id === selectedPost.id) : -1;
+  const { tokens: playbackTokens, retryOnError } = useStoryPlaybackTokens(posts, selectedPost?.id ?? null);
   // Sound on. Muting was only ever a workaround for autoplay policy; story videos no longer
   // start on their own, so the tap that starts one is the gesture a browser wants. The
   // speaker button still turns it off.
@@ -476,6 +477,8 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
             >
               <img
                 src={post.media_url}
+                loading="lazy"
+                decoding="async"
                 alt=""
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 referrerPolicy="no-referrer"
@@ -567,7 +570,10 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                   }
                 }}
               >
-                {posts.map((post: any) => (
+                {posts.map((post: any, postIndex: number) => (
+                  Math.abs(postIndex - selectedIndex) > 1
+                    ? <div key={post.id} className="h-full w-full snap-start relative bg-background" aria-hidden="true" />
+                    :
                   <div key={post.id} className="h-full w-full snap-start relative bg-background">
                     {/* Media */}
                     <div className="w-full h-full flex items-center justify-center bg-background">
@@ -582,10 +588,8 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                         />
                       ) : post.media_type === 'video' ? (
                         <>
-                          {/* Every slide in this list is mounted at once (it is one snap
-                              scroller), so only the slide being read is allowed a live
-                              <video>. The rest show their poster — a page full of decoders
-                              is what kills a mid-range Android device. */}
+                          {/* Only the slide being read has a live video. Its neighbours
+                              show posters; distant stories keep empty snap slots. */}
                           <StoryVideo
                             storyId={post.id}
                             posterUrl={post.media_url}

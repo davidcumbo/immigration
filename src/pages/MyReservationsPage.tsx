@@ -14,6 +14,7 @@ import { motion } from 'motion/react';
 import { BookingCardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar } from '../components/ui/PageFilters';
+import { JoinSessionButton } from '../components/mentoring/JoinSessionButton';
 
 export function MyReservationsPage() {
   const [searchTerm, setSearchTerm] = useState('');
@@ -377,7 +378,8 @@ function BookingCard({ booking, index, activeTab, onUpdateStatus, onCancel, t }:
                     </button>
                   </>
                 )}
-                <Link 
+                {booking.status === 'approved' && <JoinSessionButton bookingId={booking.id} fill />}
+                <Link
                   to={`/messages?type=user&id=${booking.user_id}`}
                   className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-3 bg-surface hover:bg-surface-2 border border-border rounded-sm text-sm font-semibold transition-colors text-foreground"
                 >

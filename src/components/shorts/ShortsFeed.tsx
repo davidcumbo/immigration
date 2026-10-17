@@ -2,8 +2,9 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { Loader2, Video, WifiOff } from 'lucide-react';
 import { SHORTS_PLAYBACK } from '../../lib/shortsConfig';
 import type { ShortsSurface } from '../../lib/shortsConfig';
-import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
-import { fetchPlaybackTokens, invalidatePlaybackToken, isPlaybackTokenUsable } from '../../lib/shortsClient';
+import type { ShortFeedItem, ShortPlaybackToken, ShortPlaybackTokenBatch } from '../../lib/shortsClient';
+import { ShortsPlaybackTokenError, fetchPlaybackTokenBatch, invalidatePlaybackToken, isPlaybackTokenUsable, mintTellsVerdictsApart } from '../../lib/shortsClient';
+import { subscribeToNetworkState } from '../../lib/networkStatus';
 import { ShortCard } from './ShortCard';
 import { useAuth } from '../../lib/AuthContext';
 import { usePeopleSuggestions } from '../../hooks/usePeopleSuggestions';
@@ -29,6 +30,49 @@ interface ShortsFeedProps {
 }
 
 /**
+ * Where one Short's playback authorization stands, from this feed's point of view. An id
+ * with no entry either holds a usable token in `tokens` or has simply not been asked about.
+ *
+ *   asking     a mint request is in flight (`at` is when it left; `retries` how many
+ *              automatic re-asks preceded it)
+ *   refused    the server positively said no; not asked again before `until`
+ *   undecided  the server could not decide (a timed-out check, a restarting database);
+ *              asked again at `nextAt`, the n-th automatic retry
+ *   stalled    the feed gave up re-asking on its own: the button, a reconnect or the page
+ *              coming back to the foreground are the only ways out
+ *   failed     the request itself was refused (an expired session, a bad request): same ways
+ *              out. A request that got no answer at all (network, timeout) or a server error
+ *              is `undecided` instead, on the automatic backoff.
+ *
+ * One machine per id and ONE scheduler below that owns every automatic re-mint. Before
+ * this, three independent flags (a feed-wide "request failed", a set of refused ids and a
+ * set of "already asked" ids) let a card fall between them with no token, no verdict and
+ * nothing that would ever ask again — the black card with a spinner.
+ */
+type TokenState =
+  | { kind: 'asking'; at: number; retries: number }
+  | { kind: 'refused'; until: number }
+  | { kind: 'undecided'; n: number; nextAt: number }
+  | { kind: 'stalled' }
+  | { kind: 'failed' };
+
+/** A feed page that has not answered by `ms` rejects, so the catch below can offer a retry. */
+function withPageTimeout<T>(page: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error('shorts page timed out')), ms);
+    page.then(
+      (value) => { window.clearTimeout(timer); resolve(value); },
+      (error: unknown) => { window.clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
+/** ±`tokenBackoffJitter` around a delay, so one incident does not re-mint an audience in lockstep. */
+function jittered(ms: number): number {
+  return Math.round(ms * (1 + (Math.random() * 2 - 1) * SHORTS_PLAYBACK.tokenBackoffJitter));
+}
+
+/**
  * The vertical feed.
  *
  * Scrolling is native CSS scroll-snap rather than a JS-driven transform: it gets the
@@ -41,25 +85,33 @@ interface ShortsFeedProps {
  */
 function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initialToken, resetKey }: ShortsFeedProps) {
   const [items, setItems] = useState<ShortFeedItem[]>(() => (initialShort ? [initialShort] : []));
-  // A handed-over token is only worth seeding if it will still be accepted; an expired one
-  // would suppress the mint below and leave the card permanently black.
+  // A handed-over token is seeded when any part of it still works: a live poster pair paints
+  // the still image while a fresh playback token is minted (the mint below is driven by
+  // usability, so seeding never suppresses it); a token with nothing live left is noise.
   const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>(() =>
-    initialShort && isPlaybackTokenUsable(initialToken) ? { [initialShort.id]: initialToken } : {}
+    initialShort && isPlaybackTokenUsable(initialToken, 'poster') ? { [initialShort.id]: initialToken } : {}
   );
   const [activeIndex, setActiveIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const [exhausted, setExhausted] = useState(false);
-  // Set when the mint REQUEST failed (network, session, a route that never reached the
-  // Worker) — as opposed to the server deliberately minting nothing for an id.
-  const [tokenRequestFailed, setTokenRequestFailed] = useState(false);
   // The feed REQUEST itself failed (network, session, RPC error) — as opposed to the feed
   // legitimately having nothing to return. See the catch in loadMore.
   const [loadFailed, setLoadFailed] = useState(false);
-  // Ids the server answered about and declined to mint for. That is an authorization
-  // answer about one short, not a failure, and it is what lets the card say "this Short is
-  // no longer available" instead of spinning forever.
-  const [refusedTokenIds, setRefusedTokenIds] = useState<Set<string>>(() => new Set());
   const [tokenRetryNonce, setTokenRetryNonce] = useState(0);
+  // The per-id token states live in a ref (the scheduler and the handlers read and write
+  // them synchronously); this counter is what re-renders the cards when a verdict changes.
+  const tokenStateRef = useRef<Map<string, TokenState>>(new Map());
+  const [tokenStateVersion, setTokenStateVersion] = useState(0);
+  const touchTokenStates = useCallback(() => setTokenStateVersion((value) => value + 1), []);
+  // How many times the player's watchdog has reported the same card starved of a token.
+  const stallCallsRef = useRef<Map<string, number>>(new Map());
+  // No automatic mint before this moment: the server's own `Retry-After` on a 429/503.
+  const mintPausedUntilRef = useRef(0);
+  // How many times the page has come back to the foreground or the connection has come
+  // back — see the mint effect's catch for why a request from before the last one is not a
+  // failure of its own. A count, not a timestamp: a revive and the re-ask it triggers can
+  // share a millisecond, and that re-ask is a request of its own.
+  const reviveCountRef = useRef(0);
   // Muted by default: every mobile browser refuses to autoplay audio, and starting a feed
   // with sound is hostile anyway. The choice is remembered for the session.
   const [muted, setMuted] = useState(true);
@@ -83,13 +135,19 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
   const loadingRef = useRef(false);
+  // How many Shorts are on screen as of this render, for loadMore's catch: after its await,
+  // the `items` it closed over may be stale (the viewer can hide the only card meanwhile).
+  const itemCountRef = useRef(items.length);
+  itemCountRef.current = items.length;
   const seenIdsRef = useRef<Set<string>>(new Set(initialShort ? [initialShort.id] : []));
-  // Ids already asked about. Without this, an id the server legitimately refuses to mint
-  // for (removed, unpublished, not visible to this viewer) would be re-requested on every
-  // render, because "no token" is exactly the condition that triggers a mint.
-  const mintedIdsRef = useRef<Set<string>>(new Set());
   // Ids already given a second token after a playback failure — see handlePlaybackError.
   const refreshedAfterErrorRef = useRef<Set<string>>(new Set());
+  // Async work belongs to this mounted viewer, not to a transient scroll window.
+  const streamGeneration = useRef(0);
+  useEffect(() => {
+    streamGeneration.current += 1;
+    return () => { streamGeneration.current += 1; };
+  }, []);
 
   useLayoutEffect(() => {
     const previous = activeKeyRef.current;
@@ -128,6 +186,7 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
    */
   const loadMore = useCallback(async () => {
     if (loadingRef.current || exhausted) return;
+    const generation = streamGeneration.current;
     loadingRef.current = true;
     setLoading(true);
     try {
@@ -144,7 +203,10 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
         // loop — continuing from the last item's timestamp would just ask for the same
         // "nothing after this" page again.
         const before = attempt === 1 ? (items[items.length - 1]?.published_at ?? null) : null;
-        const page = await loadPage({ excludeIds, before });
+        // Bounded: a hung Supabase connection has no timeout of its own, and a page that
+        // never answers used to be a full-screen spinner only a navigation could leave.
+        const page = await withPageTimeout(loadPage({ excludeIds, before }), SHORTS_PLAYBACK.feedPageTimeoutMs);
+        if (generation !== streamGeneration.current) return;
         const fresh = page.filter((item) => !seenIdsRef.current.has(item.id));
 
         if (fresh.length > 0) {
@@ -164,34 +226,48 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
       }
       setExhausted(true);
     } catch {
+      if (generation !== streamGeneration.current) return;
       // A failed REQUEST is not an empty feed, and conflating the two is how a broken
       // network, an expired session or a Postgres error all came out as "Ainda não há
       // Shorts para mostrar" — a sentence that told the viewer the catalogue was empty
-      // when it was not. `exhausted` still stops the load effect from spinning on a
-      // persistent failure; `loadFailed` is what lets the empty state say what actually
-      // happened and offer a retry.
-      setLoadFailed(true);
-      setExhausted(true);
+      // when it was not. With nothing on screen, `loadFailed` is what lets the empty state
+      // say what actually happened and offer a retry, and `exhausted` stops the load effect
+      // from spinning on a persistent failure.
+      //
+      // With Shorts on screen, a failed LATER page (slower than the bound above, or dropped)
+      // leaves the stream open: the next swipe near the end asks again. Ending it here left
+      // the viewer on the last card for good, where production appended a slow page when it
+      // came. This cannot spin: nothing loadMore depends on changes on this path (`exhausted`,
+      // `items`, the caller's memoised `loadPage`), so the prefetch effect below runs again
+      // only when the viewer moves.
+      if (itemCountRef.current === 0) {
+        setLoadFailed(true);
+        setExhausted(true);
+      }
     } finally {
-      loadingRef.current = false;
-      setLoading(false);
+      if (generation === streamGeneration.current) {
+        loadingRef.current = false;
+        setLoading(false);
+      }
     }
   }, [exhausted, items, loadPage]);
 
   // Fresh stream whenever the tab/surface changes.
   useEffect(() => {
     seenIdsRef.current = new Set(initialShort ? [initialShort.id] : []);
-    mintedIdsRef.current = new Set();
+    tokenStateRef.current = new Map();
+    stallCallsRef.current = new Map();
+    mintPausedUntilRef.current = 0;
+    reviveCountRef.current = 0;
     refreshedAfterErrorRef.current = new Set();
     setItems(initialShort ? [initialShort] : []);
     setTokens(
-      initialShort && isPlaybackTokenUsable(initialToken) ? { [initialShort.id]: initialToken } : {}
+      initialShort && isPlaybackTokenUsable(initialToken, 'poster') ? { [initialShort.id]: initialToken } : {}
     );
     setActiveIndex(0);
     setExhausted(false);
     setLoadFailed(false);
-    setTokenRequestFailed(false);
-    setRefusedTokenIds(new Set());
+    touchTokenStates();
     loadingRef.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey]);
@@ -205,23 +281,44 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
   /**
    * Keeps the cards around the active one holding a token that is still valid.
    *
-   * This is deliberately driven by "which visible card lacks a usable token" rather than
-   * by "which page was just loaded". It therefore covers every way a card can end up
-   * without one: a deep link, a poster token handed over from a profile grid, a mint that
-   * failed while the connection was down, and — the case that made a working feed stop
-   * working after a while — a token that simply expired underneath a tab left open past
-   * its two-hour lifetime.
+   * This is deliberately driven by "which visible card lacks a usable token, and may be
+   * asked for one now" rather than by "which page was just loaded". It therefore covers
+   * every way a card can end up without one: a deep link, a poster token handed over from
+   * a profile grid, a mint that failed while the connection was down, and — the case that
+   * made a working feed stop working after a while — a token that simply expired
+   * underneath a tab left open past its lifetime. The per-id state (TokenState) says
+   * whether asking is allowed yet: a request in flight, a pending backoff, a refusal that
+   * is still fresh and a card the viewer must retry by hand all say no.
    */
-  const pendingTokenIds = useMemo(() => {
+  const pendingTokens = useMemo(() => {
+    const now = Date.now();
     const reach = SHORTS_PLAYBACK.tokenWindow;
-    const lacksToken = (item: ShortFeedItem) =>
-      !isPlaybackTokenUsable(tokens[item.id]) && !mintedIdsRef.current.has(item.id);
+    const nothing = { ids: [] as string[], warm: [] as string[] };
+    if (mintPausedUntilRef.current > now) return nothing;
+    const askable = (item: ShortFeedItem) => {
+      if (isPlaybackTokenUsable(tokens[item.id])) return false;
+      const state = tokenStateRef.current.get(item.id);
+      if (!state) return true;
+      switch (state.kind) {
+        // A request that has had no answer of any kind for this long is asked again: the
+        // one self-healing rule, so nothing can strand an id for the rest of the session.
+        // Each such re-ask is one of the automatic retries; past the budget the scheduler
+        // hands the card to the viewer instead.
+        case 'asking':
+          return now - state.at >= SHORTS_PLAYBACK.tokenStaleAskingMs
+            && state.retries < SHORTS_PLAYBACK.tokenMaxAutomaticRetries;
+        case 'undecided': return state.nextAt <= now;
+        case 'refused': return state.until <= now;
+        // Stalled and failed: only the button, a reconnect or the page coming back ask again.
+        default: return false;
+      }
+    };
     // Nothing is asked for until a card within `reach` of the active one lacks a token —
     // and then everything up to `tokenFillAhead` ahead that lacks one goes in the SAME
     // request, so the swipes that follow need none. Asking only for what had just entered
     // the window was one request per swipe (see SHORTS_PLAYBACK.tokenFillAhead).
-    if (!items.some((item, index) => Math.abs(index - activeShortIndex) <= reach && lacksToken(item))) {
-      return [];
+    if (!items.some((item, index) => Math.abs(index - activeShortIndex) <= reach && askable(item))) {
+      return nothing;
     }
     // A Set, not a plain map+filter: once the feed loops, the SAME short.id can legitimately
     // sit at two positions inside the window at once (a short catalog repeating within
@@ -232,82 +329,309 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
       if (
         index >= activeShortIndex - reach &&
         index <= activeShortIndex + SHORTS_PLAYBACK.tokenFillAhead &&
-        lacksToken(item)
+        askable(item)
       ) {
         ids.add(item.id);
       }
     });
-    return Array.from(ids);
-    // `tokenRetryNonce` re-evaluates this after mintedIdsRef is cleared by a manual retry.
+    // The card on screen and the one after it: the Worker pre-warms their first file into
+    // this colo's cache while the tokens travel back. Only ids this request carries.
+    const warm = new Set<string>();
+    for (const item of [items[activeShortIndex], items[activeShortIndex + 1]]) {
+      if (item && ids.has(item.id)) warm.add(item.id);
+    }
+    return { ids: Array.from(ids), warm: Array.from(warm) };
+    // `tokenRetryNonce` is the scheduler's and the button's way of re-evaluating this;
+    // `tokenStateVersion` every verdict's.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, activeShortIndex, tokens, tokenRetryNonce]);
+  }, [items, activeShortIndex, tokens, tokenRetryNonce, tokenStateVersion]);
 
   // Joined into a string so an unchanged set of ids does not re-run the effect purely
   // because `useMemo` produced a new array identity.
-  const pendingTokenKey = pendingTokenIds.join(',');
+  const pendingTokenKey = pendingTokens.ids.join(',');
+  const pendingWarmRef = useRef<string[]>([]);
+  pendingWarmRef.current = pendingTokens.warm;
+
+  /** Puts an id the server could not decide about on the backoff, or hands it to the button. */
+  const scheduleUndecided = useCallback((shortId: string, now: number, retryAfterMs?: number) => {
+    const state = tokenStateRef.current.get(shortId);
+    // The watchdog already handed this card to the viewer; a late answer does not take it back.
+    if (state?.kind === 'stalled') return;
+    const retries = state?.kind === 'asking' ? state.retries : state?.kind === 'undecided' ? state.n : 0;
+    if (retries >= SHORTS_PLAYBACK.tokenMaxAutomaticRetries) {
+      tokenStateRef.current.set(shortId, { kind: 'stalled' });
+      return;
+    }
+    const n = retries + 1;
+    const schedule = SHORTS_PLAYBACK.tokenUndecidedBackoffMs;
+    // The same ceiling as the feed-wide pause (pauseMints): an id's own backoff must not
+    // outlast it, or the hour a 429 names would still strand every card it covered.
+    const waitAtLeast = Math.min(retryAfterMs ?? 0, SHORTS_PLAYBACK.tokenRetryAfterMaxMs);
+    const delay = Math.max(jittered(schedule[Math.min(n, schedule.length) - 1]), waitAtLeast);
+    tokenStateRef.current.set(shortId, { kind: 'undecided', n, nextAt: now + delay });
+  }, []);
+
+  /** Honours the server's `Retry-After` for every automatic mint, up to a ceiling. */
+  const pauseMints = useCallback((now: number, retryAfterMs: number | undefined) => {
+    if (retryAfterMs === undefined) return;
+    const until = now + Math.min(retryAfterMs, SHORTS_PLAYBACK.tokenRetryAfterMaxMs);
+    mintPausedUntilRef.current = Math.max(mintPausedUntilRef.current, until);
+  }, []);
 
   useEffect(() => {
     if (!pendingTokenKey) return;
     const ids = pendingTokenKey.split(',');
-    // Marked before the request, not after: two renders must not both fire it.
-    for (const id of ids) mintedIdsRef.current.add(id);
+    const askedAt = Date.now();
+    // Marked before the request, not after: two renders must not both fire it. An id on the
+    // backoff keeps its count; an id asked again under the stale rule counts that as a retry.
+    const asks = new Map<string, TokenState>();
+    for (const id of ids) {
+      const previous = tokenStateRef.current.get(id);
+      const retries = previous?.kind === 'undecided' ? previous.n : previous?.kind === 'asking' ? previous.retries + 1 : 0;
+      const ask: TokenState = { kind: 'asking', at: askedAt, retries };
+      tokenStateRef.current.set(id, ask);
+      asks.set(id, ask);
+    }
+    // Only the newest ask about an id may spend its retries. A re-ask can join the request
+    // already in flight — fetchPlaybackTokenBatch shares one per id, and the watchdog's re-mint
+    // at 6 s nearly always does — and then two runs of this effect read the same answer: one
+    // "could not decide" spent two of the three automatic retries, and a failure that reached
+    // an older ask handed the button to a card whose newer ask was still out. A token, or a
+    // refusal, is the server's answer about the Short whichever ask it came back to.
+    const ownsVerdict = (id: string) => tokenStateRef.current.get(id) === asks.get(id);
 
-    let cancelled = false;
-    void fetchPlaybackTokens(ids)
-      .then((minted) => {
-        if (cancelled) return;
-        setTokenRequestFailed(false);
-        // An id that came back with a token is unmarked, so that when this token expires
-        // in two hours the same effect mints a replacement instead of giving up.
-        for (const id of Object.keys(minted)) mintedIdsRef.current.delete(id);
-        const refused = ids.filter((id) => !minted[id]);
-        if (Object.keys(minted).length > 0) setTokens((current) => ({ ...current, ...minted }));
-        if (refused.length > 0) {
-          setRefusedTokenIds((current) => new Set([...current, ...refused]));
+    const generation = streamGeneration.current;
+    const revivesAtAsk = reviveCountRef.current;
+    void fetchPlaybackTokenBatch(ids, pendingWarmRef.current)
+      .then((batch: ShortPlaybackTokenBatch) => {
+        if (generation !== streamGeneration.current) return;
+        const now = Date.now();
+        const refused = new Set(batch.refused);
+        for (const id of ids) {
+          if (isPlaybackTokenUsable(batch.tokens[id])) {
+            // Holding a usable token IS the state: when it expires the scheduler below
+            // wakes the memo and the same effect mints a replacement instead of giving up.
+            tokenStateRef.current.delete(id);
+            stallCallsRef.current.delete(id);
+          } else if (!batch.tokens[id] && refused.has(id)) {
+            tokenStateRef.current.set(id, { kind: 'refused', until: now + SHORTS_PLAYBACK.tokenRefusedForMs });
+          } else if (ownsVerdict(id)) {
+            // Undecided — or minted, yet already unusable on arrival (a ttl no longer than the
+            // safety margin), which is as good as no answer: on the backoff, rather than
+            // asked again at network speed until the rate limiter answers.
+            scheduleUndecided(id, now, batch.retryAfterMs);
+          }
         }
+        pauseMints(now, batch.retryAfterMs);
+        if (Object.keys(batch.tokens).length > 0) setTokens((current) => ({ ...current, ...batch.tokens }));
+        touchTokenStates();
       })
-      .catch(() => {
-        if (cancelled) return;
-        // The request itself failed, so nothing was decided about these ids — let them be
-        // asked again once the viewer retries.
-        for (const id of ids) mintedIdsRef.current.delete(id);
-        setTokenRequestFailed(true);
+      .catch((error: unknown) => {
+        if (generation !== streamGeneration.current) return;
+        const now = Date.now();
+        const status = error instanceof ShortsPlaybackTokenError ? error.status : 0;
+        const retryAfterMs = error instanceof ShortsPlaybackTokenError ? error.retryAfterMs : undefined;
+        if (status === 429 || status === 503) {
+          // The Worker answered and asked for patience (nothing could be decided, or this
+          // account is over its mint quota): the ids go on the backoff, and no automatic
+          // mint leaves before the `Retry-After` it named.
+          for (const id of ids) if (ownsVerdict(id)) scheduleUndecided(id, now, retryAfterMs);
+          pauseMints(now, retryAfterMs);
+        } else {
+          // The request itself failed: nothing was decided about these ids. Never feed-wide —
+          // a later answer about OTHER ids must not clear this card's overlay while it still
+          // has no token.
+          //
+          // No answer at all (status 0: offline, a dead socket after a 4G handover, the
+          // timeout) or a server error is transient, and goes on the same bounded backoff as
+          // an undecided id: 1/3/8 s, three automatic asks, then the button. As a terminal
+          // `failed` it stranded the whole batch — up to 18 cards, each wearing the error and
+          // the button — until a tap, while production asked again on the very next swipe
+          // (measured against the production Worker, 2026-10-16: one "Load failed", then six
+          // swipes on a working network, six error cards and no second mint).
+          //
+          // The same goes for a request that left BEFORE the page last came back (or the
+          // connection did) and failed only after, whatever its status: iOS suspends a
+          // backgrounded fetch and its timeout fires on resume, after `visibilitychange` has
+          // already released everything there was to release.
+          //
+          // A 401 is transient too: the production Worker answers 401 whenever its own check of
+          // the session against Supabase Auth times out or errors (AUTH_REMOTE_CHECK), and a
+          // session that really expired is refreshed by the client before the next ask. The
+          // backoff is bounded, so a session that stays refused reaches the button after three.
+          //
+          // What stays a failure of its own is a refusal of the request itself (400, 403):
+          // asking again at once would get the same answer. A reconnect, the page coming back
+          // or the button ask again.
+          //
+          // A request that THIS tab gave up on (its own deadline) is not asked again before the
+          // same deadline has passed: the server is slow, the query it started may still be
+          // running, and asking at 1 s would only add a second one (the rule that a fallback
+          // never adds load when the database is slow).
+          const suspended = revivesAtAsk < reviveCountRef.current;
+          const transient = status === 0 || status === 401 || status >= 500;
+          const timedOut = error instanceof ShortsPlaybackTokenError && error.timedOut;
+          for (const id of ids) {
+            // A card already handed to the viewer (stalled), or asked about again since, is
+            // not this request's to decide.
+            if (!ownsVerdict(id)) continue;
+            if (suspended || transient) scheduleUndecided(id, now, timedOut ? SHORTS_PLAYBACK.tokenRequestTimeoutMs : undefined);
+            else tokenStateRef.current.set(id, { kind: 'failed' });
+          }
+        }
+        touchTokenStates();
       });
-    return () => { cancelled = true; };
-  }, [pendingTokenKey]);
-
-  const retryTokens = useCallback(() => {
-    mintedIdsRef.current = new Set();
-    refreshedAfterErrorRef.current = new Set();
-    setTokenRequestFailed(false);
-    setRefusedTokenIds(new Set());
-    setTokenRetryNonce((value) => value + 1);
-  }, []);
+    // A swipe can change pendingTokenKey while this batch is in flight. Keep its
+    // result: discarding it leaves those ids marked as requested but unplayable.
+    //
+    // Keyed on the scheduler's wake and on the verdicts as well as on the ids: the memo
+    // only ever names ids that may be asked NOW, so an unchanged key after a wake is the
+    // same set due again (a backoff over, a request gone stale) — not a render that merely
+    // kept its array. Keyed on the ids alone, a batch re-asked with nothing rendered in
+    // between would never leave.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingTokenKey, tokenRetryNonce, tokenStateVersion]);
 
   /**
-   * Renews on a timer as well as on render.
-   *
-   * The effect above only re-evaluates when items, the active card or the token map
-   * change. A viewer parked on one Short — watching a long clip, or leaving the tab open —
-   * produces none of those, so without this the token would quietly cross its expiry and
-   * the next range request the <video> makes would come back 403. This wakes up just as
-   * the soonest-expiring visible token becomes unusable and lets the mint effect run.
+   * THE scheduler: the one timer behind every automatic re-mint. It wakes the memo above
+   * at the soonest moment anything in the window becomes askable — a token about to cross
+   * its stamp (a viewer parked on one Short produces no render that would notice), a
+   * backoff ending, a request that has gone stale, a refusal old enough to ask again, the
+   * end of a server-imposed pause. Declared after the mint effect on purpose: it must see
+   * the ids that effect has just marked as asking, or a request that never settled would
+   * have no deadline to be re-asked at.
    */
   useEffect(() => {
+    const now = Date.now();
     const reach = SHORTS_PLAYBACK.tokenWindow;
-    const expiries = items
-      .filter((_, index) => Math.abs(index - activeShortIndex) <= reach)
-      .map((item) => tokens[item.id]?.exp)
-      .filter((exp): exp is number => typeof exp === 'number');
-    if (expiries.length === 0) return;
-
-    const renewAtMs =
-      (Math.min(...expiries) - SHORTS_PLAYBACK.tokenSafetyMarginSeconds) * 1000;
+    // A request re-asked under the stale rule as often as the budget allows and still
+    // without an answer ends like an exhausted backoff: the button takes over.
+    let exhausted = false;
+    for (const [id, state] of tokenStateRef.current) {
+      if (
+        state.kind === 'asking'
+        && now - state.at >= SHORTS_PLAYBACK.tokenStaleAskingMs
+        && state.retries >= SHORTS_PLAYBACK.tokenMaxAutomaticRetries
+      ) {
+        tokenStateRef.current.set(id, { kind: 'stalled' });
+        exhausted = true;
+      }
+    }
+    if (exhausted) {
+      touchTokenStates();
+      return;
+    }
+    let wakeAt = Infinity;
+    const consider = (at: number | undefined) => {
+      if (typeof at === 'number' && at > now && at < wakeAt) wakeAt = at;
+    };
+    consider(mintPausedUntilRef.current);
+    items.forEach((item, index) => {
+      if (index < activeShortIndex - reach || index > activeShortIndex + SHORTS_PLAYBACK.tokenFillAhead) return;
+      const token = tokens[item.id];
+      if (Math.abs(index - activeShortIndex) <= reach && isPlaybackTokenUsable(token)) consider(token.usableUntilMs);
+      const state = tokenStateRef.current.get(item.id);
+      if (state?.kind === 'asking') consider(state.at + SHORTS_PLAYBACK.tokenStaleAskingMs);
+      else if (state?.kind === 'undecided') consider(state.nextAt);
+      else if (state?.kind === 'refused') consider(state.until);
+    });
+    if (!Number.isFinite(wakeAt)) return;
     // Never zero: a timeout that fires immediately every render would be a busy loop.
-    const delay = Math.max(1000, renewAtMs - Date.now());
-    const timer = window.setTimeout(() => setTokenRetryNonce((value) => value + 1), delay);
+    const timer = window.setTimeout(() => setTokenRetryNonce((value) => value + 1), Math.max(1000, wakeAt - now));
     return () => window.clearTimeout(timer);
-  }, [items, activeShortIndex, tokens]);
+  }, [items, activeShortIndex, tokens, tokenRetryNonce, tokenStateVersion, touchTokenStates]);
+
+  /**
+   * The two moments worth asking again without being asked to: the page coming back to the
+   * foreground (iOS suspends a backgrounded fetch, so a mint started before the lock screen
+   * may have failed there) and the connection coming back. Both release every card the
+   * feed had given up on; a refusal is the server's answer and stays, and a backoff keeps
+   * its own clock.
+   */
+  useEffect(() => {
+    const revive = () => {
+      reviveCountRef.current += 1;
+      let changed = false;
+      for (const [id, state] of tokenStateRef.current) {
+        if (state.kind === 'failed' || state.kind === 'stalled') {
+          tokenStateRef.current.delete(id);
+          stallCallsRef.current.delete(id);
+          changed = true;
+        }
+      }
+      if (changed) touchTokenStates();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') revive();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    const unsubscribe = subscribeToNetworkState((state) => {
+      if (state !== 'offline') revive();
+    });
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      unsubscribe();
+    };
+  }, [touchTokenStates]);
+
+  /**
+   * The player's token watchdog: the active card has had neither a token nor a verdict for
+   * `tokenStallMs`. The first report buys the card ONE re-mint — unless the scheduler
+   * already owes it one (a backoff pending, a server-wide pause), in which case asking
+   * again would only double it. A request still in flight is joined, not doubled
+   * (fetchPlaybackTokenBatch shares one request per id), and the ask counts as one of the
+   * automatic retries. The second report gives up on automatic recovery and hands the card
+   * to the viewer: the stalled overlay, with the button.
+   */
+  const handleTokenStall = useCallback((shortId: string) => {
+    const calls = (stallCallsRef.current.get(shortId) ?? 0) + 1;
+    stallCallsRef.current.set(shortId, calls);
+    const now = Date.now();
+    const state = tokenStateRef.current.get(shortId);
+    if (calls === 1) {
+      const owed = mintPausedUntilRef.current > now || (state?.kind === 'undecided' && state.nextAt > now);
+      if (owed) return;
+      const retries = state?.kind === 'asking' ? state.retries : state?.kind === 'undecided' ? state.n : 0;
+      // Due now, as the n-th retry: the memo asks at once and the budget still applies.
+      tokenStateRef.current.set(shortId, {
+        kind: 'undecided', n: Math.min(retries + 1, SHORTS_PLAYBACK.tokenMaxAutomaticRetries), nextAt: now,
+      });
+      // The token the card holds, if any, is not making a URL: evict it here and in the
+      // shared cache, or the re-mint would be answered from memory with the same one.
+      invalidatePlaybackToken(shortId);
+      setTokens((current) => {
+        if (!current[shortId]) return current;
+        const next = { ...current };
+        delete next[shortId];
+        return next;
+      });
+      touchTokenStates();
+      return;
+    }
+    if (state?.kind === 'refused') return;
+    tokenStateRef.current.set(shortId, { kind: 'stalled' });
+    touchTokenStates();
+  }, [touchTokenStates]);
+
+  /**
+   * The button. Every card the feed had given up on — failed, stalled, on a backoff — is
+   * asked again at once, and a server-imposed pause is lifted: the viewer asked. A refusal
+   * is the server's answer about that Short and is not re-asked by a tap on another card —
+   * once the Worker tells refusals apart. The one before it (in production on 2026-10-16)
+   * answers a check that merely failed with the same silence as a "no", so there the tap
+   * asks again about refused Shorts too, as it always did.
+   */
+  const retryTokens = useCallback(() => {
+    const refusalsAreFinal = mintTellsVerdictsApart();
+    for (const [id, state] of tokenStateRef.current) {
+      if (state.kind !== 'refused' || !refusalsAreFinal) tokenStateRef.current.delete(id);
+    }
+    stallCallsRef.current = new Map();
+    mintPausedUntilRef.current = 0;
+    refreshedAfterErrorRef.current = new Set();
+    setTokenRetryNonce((value) => value + 1);
+    touchTokenStates();
+  }, [touchTokenStates]);
 
   /**
    * The <video> refused the media. By far the most likely cause is a token that expired
@@ -320,7 +644,7 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
   const handlePlaybackError = useCallback((shortId: string) => {
     if (refreshedAfterErrorRef.current.has(shortId)) return;
     refreshedAfterErrorRef.current.add(shortId);
-    mintedIdsRef.current.delete(shortId);
+    tokenStateRef.current.delete(shortId);
     // Also evict the shared module cache, or the re-mint below would be answered from
     // memory with the very token the media just rejected.
     invalidatePlaybackToken(shortId);
@@ -330,7 +654,8 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
       delete next[shortId];
       return next;
     });
-  }, []);
+    touchTokenStates();
+  }, [touchTokenStates]);
 
   // Prefetch the next page while the viewer still has a few cards left, so a swipe never
   // lands on a spinner.
@@ -457,6 +782,10 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
   return (
     <div
       ref={containerRef}
+      // No scroll reveal on a Short, wherever the feed is shown (lib/viewportMotion.ts): a
+      // card faded in from opacity 0 and slid 22 px for most of a second, so a tap in that
+      // window landed beside the button it was aimed at.
+      data-motion="off"
       className="h-full w-full snap-y snap-mandatory overflow-y-auto overscroll-contain bg-black [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       tabIndex={0}
       role="feed"
@@ -507,10 +836,13 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
             <ShortCard
               short={entry.short}
               token={tokens[entry.short.id]}
-              tokenFailed={tokenRequestFailed}
-              tokenRefused={refusedTokenIds.has(entry.short.id)}
+              tokenFailed={tokenStateRef.current.get(entry.short.id)?.kind === 'failed'}
+              tokenRefused={tokenStateRef.current.get(entry.short.id)?.kind === 'refused'}
+              tokenStalled={tokenStateRef.current.get(entry.short.id)?.kind === 'stalled'}
+              tokenUndecided={tokenStateRef.current.get(entry.short.id)?.kind === 'undecided'}
               onRetryToken={retryTokens}
               onPlaybackError={handlePlaybackError}
+              onTokenStall={handleTokenStall}
               isActive={visibility[index].isActive}
               isNear
               isNext={visibility[index].isNext}

@@ -4953,7 +4953,7 @@ export function AdminPage() {
               </div>
 
               {approvalSection === 'posts' && (
-                <AdminPostApprovals onPendingCountChange={(c) => setApprovalPendingCounts((p) => ({ ...p, posts: c }))} />
+                <AdminPostApprovals canModerate={access === 'admin'} onPendingCountChange={(c) => setApprovalPendingCounts((p) => ({ ...p, posts: c }))} />
               )}
               {approvalSection === 'business' && (
                 <AdminBusinessApprovals onPendingCountChange={(c) => setApprovalPendingCounts((p) => ({ ...p, business: c }))} />

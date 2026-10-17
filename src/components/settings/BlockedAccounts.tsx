@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
 import { cn } from '../../lib/utils';
 import { Avatar } from '../Avatar';
-import { fetchBlockedUsers, unblockUser, type BlockedUser } from '../../lib/recommendations/blocking';
+import { fetchBlockedUsers, invalidateAfterBlockChange, unblockUser, type BlockedUser } from '../../lib/recommendations/blocking';
 
 /**
  * Settings > Account > blocked/muted profiles.
@@ -26,6 +27,7 @@ const CARD = 'ui-card ui-card--padded';
 export function BlockedAccounts() {
   const { t } = useLanguage();
   const { addToast } = useToast();
+  const queryClient = useQueryClient();
   const [blocked, setBlocked] = useState<BlockedUser[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -50,6 +52,7 @@ export function BlockedAccounts() {
     setBlocked(blocked.filter((b) => b.id !== userId));
     try {
       await unblockUser(userId);
+      invalidateAfterBlockChange(queryClient);
       addToast(t('recSaved') || 'Saved', 'success');
     } catch {
       setBlocked(previous);

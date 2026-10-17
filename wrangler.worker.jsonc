@@ -267,7 +267,20 @@
     // Keep 7301 retired — do not reuse it for anything.
     { "name": "ENGAGEMENT_RATE_LIMIT", "namespace_id": "7303", "simple": { "limit": 40, "period": 60 } },
     // The Home aggregator: a page every second for a minute is already far beyond a reader.
-    { "name": "HOME_RATE_LIMIT", "namespace_id": "7302", "simple": { "limit": 60, "period": 60 } }
+    { "name": "HOME_RATE_LIMIT", "namespace_id": "7302", "simple": { "limit": 60, "period": 60 } },
+    // The configuration route (worker/configBundle.ts): a tab asks for each part about as often as
+    // its React Query staleTime allows (rec and Shorts every 5 min, paths every minute, the support
+    // contact once a session), so a tab makes well under 5 a minute and 30 a minute per account is a
+    // flood cap, not a budget. REQUIRED by the route: without this binding it answers 404 and the
+    // client reads directly. A new namespace of its own (see the 7301 note above for why a namespace
+    // is never reused).
+    { "name": "CONFIG_RATE_LIMIT", "namespace_id": "7362", "simple": { "limit": 30, "period": 60 } },
+    // The session pulse (worker/session/pulse.ts), per account. A visible tab asks once a minute,
+    // plus once on focus (throttled to one per 20 s) and once after the person reads messages or
+    // answers a demand: five open tabs stay under ~15 a minute. 30 is twice that and still caps a
+    // script at one database read every two seconds. Over the limit → 429 and the browser asks the
+    // RPC directly; binding missing or failing → 503 (never an unlimited route). A fresh namespace.
+    { "name": "PULSE_RATE_LIMIT", "namespace_id": "7304", "simple": { "limit": 30, "period": 60 } }
   ],
 
   // Non-secret vars. Secrets (GEMINI_API_KEY, SUPABASE_ANON_KEY, CLOUDFLARE_API_TOKEN) go via
@@ -337,6 +350,9 @@
     // spend money or storage. Promote one step at a time; "shared" keeps today's semantics.
     // 2026-10-08: "shared" (same semantics as "always", one confirmation per token per minute
     // platform-wide instead of per isolate) — owner's "liga tudo já".
+    // 2026-10-10: in "always" and "shared", requests that arrive TOGETHER with the same token in one
+    // isolate share one confirmation (worker/index.ts, authInFlight). On 2026-10-09, 90 of the
+    // Worker's 230 Auth calls came < 100 ms after another for the same member, all in one colo.
     "AUTH_REMOTE_CHECK": "shared",
     // The edge database transport (worker/db/transport.ts, docs/runbooks/edge-db.md):
     // "off" (default: every service-role call goes to PostgREST as today) | "shadow" (the
@@ -403,7 +419,90 @@
     // guessing whenever a leaf or the block check is unreadable. 15 tests pin exactly those paths.
     // Rollback is this value back to "off" and one Worker deploy; nothing else has to move.
     "SHORTS_EDGE": "on",
-    "SHORTS_EDGE_PERCENT": "100"
+    "SHORTS_EDGE_PERCENT": "100",
+
+    // Video mentoring (worker/mentoring/, docs/runbooks/mentoring-video.md): one-to-one video between
+    // a business's owner and the customer of an APPROVED booking, through Cloudflare RealtimeKit.
+    // "off" (default: the routes answer 404 MENTORING_OFF, the cron does nothing) | "pilot" (only the
+    // businesses in MENTORING_VIDEO_PILOT_BUSINESSES, comma-separated ids) | "on". Anything else reads
+    // as "off". Even "on" is off until the secrets exist — REALTIMEKIT_API_TOKEN (an account-owned
+    // Cloudflare API token with ONLY the Realtime Admin permission), MENTORING_TOKEN_KEY and
+    // MENTORING_TOKEN_KEY_PREVIOUS (base64 of 32 random bytes each) go in with `wrangler secret put`,
+    // never here — and until the migration 20261015120000 is applied (the join route answers 503 until
+    // then). Rollback: "off" and a vars deploy; every row and every meeting stays harmless.
+    //
+    // REALTIMEKIT_APP_ID is the app created in the dashboard (Realtime > RealtimeKit); blank = not
+    // configured, which is the fail-closed state above. The two presets are created there as well,
+    // with recording, livestream, transcription, polls, plugins and chat OFF and screen share ON.
+    "MENTORING_VIDEO": "off",
+    "MENTORING_VIDEO_PILOT_BUSINESSES": "",
+    "REALTIMEKIT_APP_ID": "",
+    "REALTIMEKIT_PRESET_MENTOR": "mentor",
+    "REALTIMEKIT_PRESET_CLIENT": "client",
+    // The cron's pace and the provider budget, sized against the Cloudflare API's 1 200 requests
+    // per five minutes per token (the lower of the provider's two limits; the Worker refuses a
+    // budget above it): 900 in total, two thirds (600) for the cron and the rest kept for people
+    // who press "join" before the cron reached their session. A session costs five provider calls
+    // over its life — three to prepare, two to end — and two fifths of each chunk the cron takes
+    // are closing's first, so a tick ends as many rooms as it opens. 200 sessions per tick asks
+    // for the cron's whole share: up to 200 prepared when nothing is due to close, 120 prepared
+    // and 120 ended at saturation. The daily cap bounds what the CRON materializes per UTC day
+    // (the pilot's ceiling); a join inside its window still prepares its own session on demand,
+    // within the budget above and the per-person mint limit.
+    "MENTORING_PROVISION_BATCH": "200",
+    "MENTORING_API_BUDGET_PER_5MIN": "900",
+    "MENTORING_DAILY_CAP": "200",
+    // GET /api/config/bundle?parts=… (worker/configBundle.ts): rec_get_config, paths_get_config,
+    // shorts_get_config and support_contact_id through the Worker instead of browser → PostgREST,
+    // only the parts asked for, the parts asked for together in one request. The per-viewer parts are
+    // the same functions called with the caller's own token, never cached; the support contact — the
+    // one answer that is the same for everyone — comes from colo → KV (≤ 300 s old). No migration
+    // and no service-role key: the route needs only the CONFIG_RATE_LIMIT binding above.
+    //
+    // OFF, ON MEASUREMENT (2026-10-10): it costs the database MORE than the direct reads it replaces,
+    // so it does not ship on. The per-viewer parts run exactly the statements they ran before, but
+    // the route confirms the caller's token with Supabase Auth (getUserId) and the direct read never
+    // did: one confirmation is GET /auth/v1/user = five statements (sessions, mfa_amr_claims,
+    // mfa_factors, identities, users; 0.39 ms). A config read rides free only when another Worker
+    // request confirmed the same token in the last minute, or goes out with it in the same isolate.
+    // Production traffic of 2026-10-09 (138 config reads, 301 open minutes): 71 rode on an earlier
+    // confirmation, 58 went out together with other Worker requests (free in one isolate, +1 call
+    // each across isolates), 7 came shortly before one (about neutral, up to +1) and 2 had none
+    // within a minute either side (+1 each). The only saving, the shared support contact, was at
+    // most 1 read that day. Net, CONFIG_BUNDLE "on" vs "off": +1.2 to +66 statements per
+    // member-hour, never fewer (docs/lembretes-de-carga.md §11 has the arithmetic;
+    // worker/configBundleAuth.test.ts pins the cases on the real Worker).
+    //
+    // While "off" the route answers 404 CONFIG_BUNDLE_OFF BEFORE confirming the token — no Auth
+    // call, no database statement — and the client, after that 404, uses its direct RPCs and asks
+    // again at most every ten minutes per tab (a Pages Function, the per-IP limiter and a Worker
+    // invocation each time; nothing reaches Supabase). Turn it on only with a design that makes the
+    // read cheaper than the direct one, measured again (lembretes §11: B, or caching the per-viewer
+    // half safely). Every failure while on (400, 429, 503, a network error, a body that is not
+    // exactly valid) sends the client back to its direct RPC for that part.
+    "CONFIG_BUNDLE": "off",
+    "CONFIG_BUNDLE_PERCENT": "100",
+    // GET /api/session/pulse served from the edge (worker/session/pulse.ts, docs/runbooks/session-pulse.md):
+    // the badge flags from a per-account cache that the database invalidates, instead of every visible
+    // tab asking `session_pulse()` once a minute. "off" (default in code) answers 404 PULSE_EDGE_OFF and
+    // the browser keeps its direct RPC; SESSION_PULSE_EDGE_PERCENT is the share of accounts while "on".
+    //
+    // ORDER: migration 20261015141000 (the trigger that drops a cached pulse when a notification or
+    // compliance flag can change; message sends are dropped by the send route itself) must be
+    // APPLIED BEFORE this Worker is deployed with "on". Without it nothing drops the cache and a new
+    // notification can take up to the safety TTL (10 min) to light a badge.
+    //
+    // ON since 2026-10-15 (migration 20261015141000 applied first). SESSION_PULSE_AUTH "local" is the
+    // owner's decision of 2026-10-15 (runbook section "The owner's decision"): signature + expiry
+    // only, on THIS route alone — the same JWT trust as the direct PostgREST call it replaces; a
+    // revoked token keeps reading its own three badge flags until it expires (≤ 1 h). With
+    // "platform" under AUTH_REMOTE_CHECK=shared an idle tab's pulse would still make 20–60 Supabase
+    // Auth /user calls and as many KV verdict writes an hour (≈ $19–42 per 100 000 tab-hours at the
+    // edge); "local" removes both (≈ $9). The runbook has the measured numbers for both.
+    // Rollback: "off" and one Worker deploy; the trigger can stay (it only deletes cache keys).
+    "SESSION_PULSE_EDGE": "on",
+    "SESSION_PULSE_AUTH": "local",
+    "SESSION_PULSE_EDGE_PERCENT": "100"
   },
 
   "observability": {

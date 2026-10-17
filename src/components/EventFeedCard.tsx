@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Calendar, MapPin, Clock } from 'lucide-react';
 import { motion } from 'motion/react';
+import { motionSprings } from '../lib/motion';
+import { usePlatformReducedMotion } from './ui/PlatformMotion';
 import { cn, formatRelativeTime } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { PostCarousel } from './PostCarousel';
@@ -25,9 +27,11 @@ interface EventFeedCardProps {
   events: EventItem[];
   session: any;
   className?: string;
+  priority?: boolean;
 }
 
-export function EventFeedCard({ events, className }: EventFeedCardProps) {
+export function EventFeedCard({ events, className, priority = false }: EventFeedCardProps) {
+  const reduceMotion = usePlatformReducedMotion();
   const navigate = useNavigate();
   const { language } = useLanguage();
   const [activeIndex, setActiveIndex] = useState(0);
@@ -36,9 +40,13 @@ export function EventFeedCard({ events, className }: EventFeedCardProps) {
 
   return (
     <motion.div
-      layout
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
+      data-motion-reveal="managed"
+      layout={reduceMotion ? false : 'position'}
+      initial={reduceMotion || priority ? false : { opacity: 0, y: 22, scale: 0.985 }}
+      animate={reduceMotion || priority ? { opacity: 1, y: 0, scale: 1 } : undefined}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.14 }}
+      transition={reduceMotion ? { duration: 0 } : motionSprings.card}
       className={cn(
         "bg-surface border border-border rounded-sm overflow-hidden mb-4 relative",
         className

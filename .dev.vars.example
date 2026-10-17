@@ -18,3 +18,16 @@ UPSTASH_REDIS_REST_TOKEN=
 # Optional kill switch. Set to the literal string "false" to bypass Redis entirely
 # (`wrangler secret put REDIS_CACHE_ENABLED`) without deploying application code.
 REDIS_CACHE_ENABLED=
+# Video mentoring (worker/mentoring/, docs/runbooks/mentoring-video.md). All three blank = the
+# feature reads as unconfigured and stays off locally, whatever MENTORING_VIDEO says.
+# An ACCOUNT-owned Cloudflare API token with ONLY the "Realtime Admin" permission — never the
+# deploy token, never the Workers AI one above.
+REALTIMEKIT_API_TOKEN=
+# The AES-256-GCM key every participant token is sealed with before it is stored: base64 of 32
+# random bytes, e.g. node -e "console.log(require('crypto').randomBytes(32).toString('base64'))".
+# Anything that is not exactly 32 bytes of base64 keeps the feature off (logged once as
+# mentoring_config / seal_key_malformed).
+MENTORING_TOKEN_KEY=
+# The key before a rotation (same rules); tokens sealed under it keep opening until their
+# sessions end. Blank when there has been no rotation.
+MENTORING_TOKEN_KEY_PREVIOUS=

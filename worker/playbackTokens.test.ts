@@ -189,6 +189,13 @@ describe('Story tokens', () => {
     expect((await mint(env, 'stories', IDS)).granted).toEqual([]);
   });
 
+  it('grants nothing when the block check does not answer — not even the unblocked stories', async () => {
+    const env = makeEnv();
+    const calls = stubBackend({ publicIds: [], blocked: null, viewerGranted: [], liveStories: IDS });
+    expect((await mint(env, 'stories', IDS)).granted).toEqual([]);
+    expect(calls).toEqual(['stories', 'blocks']);
+  });
+
   it('grants nothing for a story that is expired, a draft, or deleted', async () => {
     const env = makeEnv();
     stubBackend({ publicIds: [], blocked: [], viewerGranted: [], liveStories: [IDS[0]] });

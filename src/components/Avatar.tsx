@@ -7,9 +7,10 @@ interface AvatarProps {
   alt?: string;
   className?: string;
   iconClassName?: string;
+  priority?: boolean;
 }
 
-export function Avatar({ src, alt = "Avatar", className, iconClassName }: AvatarProps) {
+export function Avatar({ src, alt = "Avatar", className, iconClassName, priority = false }: AvatarProps) {
   const [failedSrc, setFailedSrc] = React.useState<string | null>(null);
 
   // Associate a failure with the URL that failed. A newly saved avatar gets a fresh
@@ -36,6 +37,8 @@ export function Avatar({ src, alt = "Avatar", className, iconClassName }: Avatar
       alt={alt}
       className={cn("object-cover shrink-0", className)}
       referrerPolicy="no-referrer"
+      loading={priority ? 'eager' : undefined}
+      fetchPriority={priority ? 'high' : undefined}
       onError={() => setFailedSrc(src)}
     />
   );

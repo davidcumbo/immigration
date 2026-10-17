@@ -83,7 +83,8 @@ export function ComplianceGate() {
   // let the pulse learn that the answer changed, instead of waiting out the interval.
   const afterFulfilment = useCallback(() => {
     void fetchDemands();
-    void refreshSessionPulse({ force: true });
+    // From the database (`fresh`): a cached answer from before the fulfilment would re-lock the app.
+    void refreshSessionPulse({ force: true, fresh: true });
   }, [fetchDemands]);
 
   // Photo first when both are pending — one demand at a time, no skipping.

@@ -16,6 +16,8 @@ import { readSource } from '../test/readSource';
 
 // The feed's data moved out of the component into its hook (Feed.tsx only draws).
 const FEED_SOURCE = readSource('src/hooks/useHomeFeed.ts');
+/** The switch is read once, with the token supabase-js holds now (lib/freshAccessToken.ts). */
+const SWITCH = 'const workerToken = WORKER_READ_ROUTES_ENABLED && viewerId ? await freshAccessToken(viewerId) : null;';
 
 describe('the cached Worker read routes are gated behind a measured kill switch', () => {
   it('is OFF — re-disabled on evidence of a broader Worker->Supabase load issue', () => {
@@ -26,25 +28,27 @@ describe('the cached Worker read routes are gated behind a measured kill switch'
   });
 
   it('gates the feed fetch on the flag, so the direct Supabase path runs while it is off', () => {
-    expect(FEED_SOURCE).toContain('if (WORKER_READ_ROUTES_ENABLED && session?.access_token)');
+    expect(FEED_SOURCE).toContain(SWITCH);
   });
 
   it('keeps EVERY Worker read of the Home page inside that one switch — the aggregator too', () => {
     // The aggregator (/api/home/page) and the cached page (/api/feed/page) are both Worker read
     // routes: with the switch off, neither may run and the direct Supabase reads below take over.
     // Regression of 2026-10-08: the aggregator call was added outside the guard and nothing noticed.
-    const GUARD = 'if (WORKER_READ_ROUTES_ENABLED && session?.access_token) {';
+    const GUARD = 'if (workerToken) {';
     const guard = FEED_SOURCE.indexOf(GUARD);
     const aggregator = FEED_SOURCE.indexOf('await fetchHomePage(');
     const cachedPage = FEED_SOURCE.indexOf('fetch(`/api/feed/page?');
     const directReads = FEED_SOURCE.indexOf("supabase.rpc('get_paginated_turismo_posts'");
-    expect(guard).toBeGreaterThan(-1);
+    expect(FEED_SOURCE.indexOf(SWITCH)).toBeGreaterThan(-1);
+    expect(guard).toBeGreaterThan(FEED_SOURCE.indexOf(SWITCH));
     expect(aggregator).toBeGreaterThan(guard);
     expect(cachedPage).toBeGreaterThan(guard);
     expect(aggregator).toBeLessThan(directReads);
     expect(cachedPage).toBeLessThan(directReads);
     // Exactly one guard and exactly one aggregator call: a second call site would be ungated.
-    expect(FEED_SOURCE.match(/if \(WORKER_READ_ROUTES_ENABLED && session\?\.access_token\) \{/g)).toHaveLength(1);
+    expect(FEED_SOURCE.split(SWITCH)).toHaveLength(2);
+    expect(FEED_SOURCE.split(GUARD)).toHaveLength(2);
     expect(FEED_SOURCE.match(/await fetchHomePage\(/g)).toHaveLength(1);
     expect(FEED_SOURCE.match(/fetch\(`\/api\/feed\/page\?/g)).toHaveLength(1);
     // The guard's block closes before the direct reads begin: between the guard and the direct
@@ -53,13 +57,16 @@ describe('the cached Worker read routes are gated behind a measured kill switch'
   });
 
   it('gates every profile fetch on the same flag', () => {
+    // One reader of the Worker's profile view serves every query on the page, gated first thing.
     const profileSource = readSource('src/pages/ProfilePage.tsx');
-    const gated = profileSource.match(/if \(WORKER_READ_ROUTES_ENABLED && !isOwnProfile/g) ?? [];
-    const workerReads = profileSource.match(/await fetchProfileView\(/g) ?? [];
-    expect(workerReads.length).toBeGreaterThan(0);
-    expect(gated.length).toBe(workerReads.length);
-    // No ungated survivor: every fetchProfileView call sits inside one of those branches.
-    expect(profileSource).not.toMatch(/if \(!isOwnProfile && (effectiveId && )?session\?\.access_token\)/);
+    const reader = profileSource.indexOf('const readProfileView = async () => {');
+    const gate = profileSource.indexOf('if (!WORKER_READ_ROUTES_ENABLED || isOwnProfile', reader);
+    const workerRead = profileSource.indexOf('fetchProfileView(effectiveId, token)', reader);
+    expect(reader).toBeGreaterThan(-1);
+    expect(gate).toBeGreaterThan(reader);
+    expect(workerRead).toBeGreaterThan(gate);
+    // No ungated survivor: that is the page's only call to the Worker route.
+    expect(profileSource.match(/fetchProfileView\(/g)).toHaveLength(1);
   });
 });
 
@@ -71,7 +78,7 @@ describe('Feed content is fetched from the cached Worker route, with a direct-re
   it('sends the caller\'s own session token, never a service credential', () => {
     const anchor = FEED_SOURCE.indexOf('/api/feed/page?');
     const nearby = FEED_SOURCE.slice(anchor, anchor + 400);
-    expect(nearby).toMatch(/Authorization:\s*`Bearer \$\{session\.access_token\}`/);
+    expect(nearby).toMatch(/Authorization:\s*`Bearer \$\{workerToken\}`/);
     expect(FEED_SOURCE).not.toContain('service_role');
     expect(FEED_SOURCE).not.toContain('SERVICE_ROLE');
   });

@@ -92,6 +92,16 @@ export async function uploadMarketImage(orgId: string, file: File): Promise<stri
   return postImage(`/api/biz/market/image?org=${encodeURIComponent(orgId)}`, prepared.file, prepared.name);
 }
 
+/**
+ * Uploads the organization's logo or cover (its page on HIMMIH). Compressed here first, like a
+ * product photo; the Worker measures what arrives and asks the database whether the caller may.
+ * The returned address is then saved with business_set_org_branding.
+ */
+export async function uploadOrganizationImage(orgId: string, file: File): Promise<string> {
+  const prepared = await prepareImageForUpload(file, file.name || 'picture', 'standard');
+  return postImage(`/api/biz/org/image?org=${encodeURIComponent(orgId)}`, prepared.file, prepared.name);
+}
+
 export async function exchangeHandoff(code: string, verifier: string): Promise<void> {
   const response = await fetch('/api/biz/sso/exchange', {
     method: 'POST',

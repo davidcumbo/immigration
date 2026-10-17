@@ -6,6 +6,7 @@
 import { cacheGetOrSet } from './cache';
 import { cacheKeys } from './keys';
 import { callJsonRpc, type RpcEnv } from './rpc';
+import { stripEach, withoutStaffFields } from './sharedPostRow';
 import { TTL } from './ttl';
 
 export interface FeedPagePayload {
@@ -41,6 +42,12 @@ export function isFeedPagePayload(value: unknown): value is FeedPagePayload {
     && (payload.help === undefined || isRecordArray(payload.help));
 }
 
+/** The page with no staff-only field on any of its posts (sharedPostRow.ts); the very page when none had one. */
+function withoutStaffPostFields(payload: FeedPagePayload): FeedPagePayload {
+  const posts = stripEach(payload.posts, withoutStaffFields);
+  return posts === payload.posts ? payload : { ...payload, posts };
+}
+
 /** Fills the optional list so every caller sees the same shape. */
 export function normalizeFeedPagePayload(payload: FeedPagePayload): FeedPagePayload {
   return Array.isArray(payload.help) ? payload : { ...payload, help: [] };
@@ -57,6 +64,7 @@ export async function loadFeedPage(
     ttlSeconds: TTL.FEED_PAGE,
     resource: 'feed_page',
     validate: isFeedPagePayload,
+    strip: withoutStaffPostFields,
     load: async () => {
       const fresh = await callJsonRpc(env, token, 'get_cached_feed_page', {
         p_page: page,

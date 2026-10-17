@@ -18,9 +18,9 @@ export function AdsLogo({ collapsed = false }: { collapsed?: boolean }) {
 export function OpeningAds({ label }: { label?: string }) {
   const { t } = useAdsT();
   return (
-    <div className="ads-root flex flex-col items-center justify-center gap-5 px-4" role="status" aria-live="polite">
+    <div className="platform-opening ads-root flex flex-col items-center justify-center gap-5 px-4" role="status" aria-live="polite">
       <AdsLogo />
-      <div className="ads-progress ads-progress-indeterminate w-40" aria-hidden="true"><span /></div>
+      <div className="ads-progress ads-progress-indeterminate platform-progress w-40" aria-hidden="true"><span /></div>
       <p className="text-sm text-ads-muted">{label ?? t('shell.opening')}</p>
     </div>
   );

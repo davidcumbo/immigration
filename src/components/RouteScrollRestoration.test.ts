@@ -11,7 +11,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 describe('isScrollManagedRoute', () => {
   it('covers long cache-first routes', () => {
-    for (const route of ['/', '/profile', '/profile/user-1', '/notifications', '/search', '/market', '/market/category/tenis_sapatilhas']) {
+    for (const route of ['/', '/profile', '/profile/user-1', '/notifications', '/search', '/market', '/market/category/tenis_sapatilhas', '/organization/33333333-3333-4333-8333-333333333333']) {
       expect(isScrollManagedRoute(route)).toBe(true);
     }
   });

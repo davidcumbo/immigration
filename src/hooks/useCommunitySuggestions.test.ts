@@ -8,21 +8,19 @@ import { queryKeys } from '../lib/queryKeys';
 
 const mocks = vi.hoisted(() => ({
   viewerId: 'viewer' as string | undefined,
-  members: [] as string[], membershipError: false,
-  recommendations: vi.fn(), insert: vi.fn(), dismiss: vi.fn(), toast: vi.fn(), signal: vi.fn(),
+  tables: [] as string[], joined: new Set<string>(),
+  recommendations: vi.fn(), insert: vi.fn(), select: vi.fn(), dismiss: vi.fn(), toast: vi.fn(), signal: vi.fn(),
 }));
 vi.mock('../lib/AuthContext', () => ({ useAuth: () => ({ session: mocks.viewerId ? { user: { id: mocks.viewerId } } : null }) }));
 vi.mock('../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key }) }));
 vi.mock('../lib/ToastContext', () => ({ useToast: () => ({ addToast: mocks.toast }) }));
 vi.mock('../lib/recommendations/client', () => ({ fetchRecommendations: mocks.recommendations, markNotInterested: mocks.dismiss }));
 vi.mock('../lib/recommendations/signals', () => ({ recordRecEvent: mocks.signal }));
-vi.mock('../lib/supabase', () => ({ supabase: { from: () => ({
-  select: () => ({ eq: () => ({ limit: async () => ({
-    data: mocks.members.map((group_id) => ({ group_id })),
-    count: mocks.members.length, error: mocks.membershipError ? new Error('unavailable') : null,
-  }) }) }),
-  insert: mocks.insert,
-}) } }));
+// Only the join's insert is answered: a read of any table is a request this hook must not make.
+vi.mock('../lib/supabase', () => ({ supabase: { from: (table: string) => {
+  mocks.tables.push(table);
+  return { insert: mocks.insert, select: mocks.select };
+} } }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let client: QueryClient, root: ReturnType<typeof createRoot>, host: HTMLDivElement;
 let current: ReturnType<typeof useCommunitySuggestions>;
@@ -41,19 +39,23 @@ async function mount() {
   await until(() => !current.loading);
 }
 beforeEach(() => {
-  vi.clearAllMocks(); mocks.viewerId = 'viewer'; mocks.members = ['joined']; mocks.membershipError = false;
-  mocks.recommendations.mockResolvedValue({ surface: 'communities', personalized: true,
-    items: ['first', 'joined', 'last'].map((id) => ({ id, reason: 'country', score: 1, display: { name: id } })) });
-  mocks.insert.mockImplementation(async ({ group_id }: { group_id: string }) => { mocks.members.push(group_id); return { error: null }; });
+  vi.clearAllMocks(); mocks.viewerId = 'viewer'; mocks.tables = []; mocks.joined = new Set(['joined']);
+  // As rec_surface_communities answers: the groups the viewer belongs to are left out.
+  mocks.recommendations.mockImplementation(async () => ({ surface: 'communities', personalized: true,
+    items: ['first', 'joined', 'last'].filter((id) => !mocks.joined.has(id))
+      .map((id) => ({ id, reason: 'country', score: 1, display: { name: id } })) }));
+  mocks.insert.mockImplementation(async ({ group_id }: { group_id: string }) => { mocks.joined.add(group_id); return { error: null }; });
   mocks.dismiss.mockResolvedValue(undefined);
 });
 afterEach(() => { act(() => root?.unmount()); client?.clear(); host?.remove(); });
 describe('community recommendation data and actions', () => {
-  it('uses the algorithm in order, filters memberships and caches per viewer', async () => {
+  it('uses the algorithm in order, with no membership read of its own, and caches per viewer', async () => {
     await mount();
+    expect(mocks.recommendations).toHaveBeenCalledTimes(1);
     expect(mocks.recommendations).toHaveBeenCalledWith('communities', 50);
     expect(current.communities.map((g) => g.id)).toEqual(['first', 'last']);
-    expect(current.joinedCount).toBe(1);
+    expect(mocks.tables).toEqual([]);
+    expect(mocks.select).not.toHaveBeenCalled();
     expect(client.getQueryData(queryKeys.recommendations.surface('other', 'communities', 50))).toBeUndefined();
   });
   it('does not fetch suggestions for anonymous visitors', async () => {
@@ -81,9 +83,5 @@ describe('community recommendation data and actions', () => {
     await until(() => !current.communities.some((g) => g.id === 'last'));
     expect(mocks.dismiss).toHaveBeenCalledWith('entity', 'last', 'community');
     expect(current.communities.map((g) => g.id)).toEqual(['first']);
-  });
-  it('does not treat an unknown membership count as a new user', async () => {
-    mocks.membershipError = true; await mount();
-    expect(current.joinedCount).toBeNull();
   });
 });

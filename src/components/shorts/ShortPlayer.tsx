@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Play, VolumeX } from 'lucide-react';
 import { SHORTS_PLAYBACK, shortFitMode } from '../../lib/shortsConfig';
 import type { ShortsSurface } from '../../lib/shortsConfig';
-import type { ShortFeedItem, ShortEngagementEvent, ShortPlaybackToken } from '../../lib/shortsClient';
+import type { ShortFeedItem, ShortEngagementEvent, ShortMediaFailure, ShortPlaybackErrorReason, ShortPlaybackToken } from '../../lib/shortsClient';
 import { classifyShortMediaFailure, recordShortEngagement, recordShortEngagementOnExit, shortMediaUrl } from '../../lib/shortsClient';
 import {
   SHORT_PLAYBACK_RETRY_DELAYS_MS,
@@ -34,12 +34,25 @@ type ShortPlayerMedia =
   | { clip: ShortPlayerClip; short?: undefined; token?: undefined };
 
 type ShortPlayerProps = ShortPlayerMedia & {
-  /** The whole mint request failed — retryable, and offered with a button. */
+  /** The mint request for this short failed — retryable, and offered with a button. */
   tokenFailed?: boolean;
   /** The server looked at this specific short and declined to mint: it will not recover. */
   tokenRefused?: boolean;
+  /**
+   * The feed gave up re-minting on its own (the watchdog below asked twice, or the server
+   * could not decide three times): same overlay and button as `tokenFailed`.
+   */
+  tokenStalled?: boolean;
+  /** The server could not decide about this short yet and the feed is asking again. */
+  tokenUndecided?: boolean;
   onRetryToken?: () => void;
   onPlaybackError?: (shortId: string) => void;
+  /**
+   * The active card has had neither a token nor a verdict for `tokenStallMs`. Called once
+   * per period while that lasts: the feed answers the first call with one re-mint and the
+   * second by declaring the card stalled.
+   */
+  onTokenStall?: (shortId: string) => void;
   /** Exactly one card in the feed is active; everything else is paused and silent. */
   isActive: boolean;
   /** Near the viewport: the poster is shown, and the card may be given a <video>. */
@@ -95,14 +108,38 @@ type ShortPlayerProps = ShortPlayerMedia & {
  * Telemetry is buffered and flushed on an interval, so watching a video costs at most one
  * request every few seconds — never one per second, and never one per frame.
  */
+
+/**
+ * How many `playback_error` events this session may still send, across every card. The
+ * events exist so that a failure is SEEN somewhere; a flapping connection sending one per
+ * tick would just be a second failure.
+ */
+let playbackErrorBudget = SHORTS_PLAYBACK.maxPlaybackErrorsPerSession;
+
+/**
+ * The (Short, reason) pairs this session has already reported. At module scope, like the
+ * budget: a card is torn down as soon as it leaves the viewer's neighbourhood and built again
+ * on the way back, and a Short that fails the same way twice is still one fact.
+ */
+const reportedPlaybackErrors = new Set<string>();
+
+/** Test-only: a fresh session's budget, and nothing reported yet. */
+export function resetPlaybackErrorBudgetForTests(): void {
+  playbackErrorBudget = SHORTS_PLAYBACK.maxPlaybackErrorsPerSession;
+  reportedPlaybackErrors.clear();
+}
+
 export function ShortPlayer({
   short,
   token,
   clip,
   tokenFailed,
   tokenRefused,
+  tokenStalled,
+  tokenUndecided,
   onRetryToken,
   onPlaybackError,
+  onTokenStall,
   isActive,
   isNear,
   isNext,
@@ -166,6 +203,19 @@ export function ShortPlayer({
     if (bufferRef.current.length >= SHORTS_PLAYBACK.maxBufferedEvents) flush();
   }, [flush, shortId]);
 
+  // Why this card could not play, for whoever is watching the telemetry (nobody could see a
+  // black card before this). Once per (Short, reason) per session, and bounded per session;
+  // it joins the card's own batch and never forces a flush — an error must not cost a
+  // request of its own.
+  const reportPlaybackError = useCallback((reason: ShortPlaybackErrorReason) => {
+    if (!shortId || playbackErrorBudget <= 0) return;
+    const pair = `${shortId}:${reason}`;
+    if (reportedPlaybackErrors.has(pair)) return;
+    reportedPlaybackErrors.add(pair);
+    playbackErrorBudget -= 1;
+    bufferRef.current.push({ type: 'playback_error', reason });
+  }, [shortId]);
+
   // One write per Short watched: what a Short produces while it plays is sent when the
   // viewer moves on (this card stops being active), when the page is hidden — backgrounded
   // or closed, the last moment a request can still leave, so it leaves with `keepalive` —
@@ -210,7 +260,7 @@ export function ShortPlayer({
   // Only the playing card and the one after it hold an element. The card behind keeps its
   // poster and nothing else: swiping back is rare, and an element there would be a third
   // decoder and a third download for it.
-  const wantsVideo = isNear && (isActive || Boolean(isNext)) && Boolean(videoUrl) && !failed;
+  const wantsVideo = isNear && (isActive || (Boolean(isNext) && nextPreload !== 'none')) && Boolean(videoUrl) && !failed;
 
   // The newest URL, for the element to pick up when it (re)loads. A renewed token changes
   // the URL every half hour; an element that is playing fine is deliberately NOT given the
@@ -255,9 +305,10 @@ export function ShortPlayer({
       setSoundBlocked(true);
     } else if (outcome === 'blocked') {
       setPaused(true);
+      reportPlaybackError('autoplay_blocked');
     }
     // 'interrupted' changes nothing: a newer call or the error path owns the state.
-  }, []);
+  }, [reportPlaybackError]);
 
   const reload = useCallback(() => {
     const video = videoRef.current;
@@ -272,6 +323,18 @@ export function ShortPlayer({
     }
   }, [beginPlayback]);
 
+  /** The MediaError code of the last `error` event, so a decode failure is reported as one. */
+  const lastMediaErrorCodeRef = useRef<number | null>(null);
+  /** The ceiling on the recovery probe in flight, cleared with the element it was for. */
+  const probeCeilingRef = useRef<number | null>(null);
+  /**
+   * Bumped whenever this card is given an element or hands one back. A recovery belongs to
+   * the element it started on: its probe can answer long after that element went back to the
+   * pool (a dead socket takes minutes to fail), and by then the lock has been released and the
+   * card may be playing — or recovering — through another one.
+   */
+  const elementGenerationRef = useRef(0);
+
   /**
    * The clip errored or stopped making progress. Works out why, then retries on its own
    * with a growing delay; only when that is exhausted does the card show a message — and
@@ -280,8 +343,13 @@ export function ShortPlayer({
    * An expired token (403) is recoverable and must never be reported as a missing video:
    * the feed is asked for a fresh one, and the reload below picks up whichever URL is
    * current by then. A 404 is the only case where the media genuinely is not there.
+   *
+   * One recovery at a time, but never for longer than `recoveryProbeCeilingMs`: the probe
+   * is a fetch on a network that has just failed, which is exactly when a fetch is most
+   * likely to hang — and while it hung, this lock silently swallowed every further error
+   * and every watchdog tick, so the card never got its retries, its message or its button.
    */
-  const recover = useCallback(() => {
+  const recover = useCallback((cause: 'error' | 'stall' = 'error') => {
     const video = videoRef.current;
     const url = urlRef.current;
     if (recoveringRef.current) return;
@@ -293,8 +361,26 @@ export function ShortPlayer({
     if (video && live.current.isActive && video.currentTime > 0) {
       resumeAtRef.current = video.currentTime;
     }
+    if (cause === 'stall') reportPlaybackError('stalled');
     const attempt = attemptsRef.current++;
-    void classifyShortMediaFailure(url).then((reason) => {
+    const errorCode = lastMediaErrorCodeRef.current;
+    lastMediaErrorCodeRef.current = null;
+    const generation = elementGenerationRef.current;
+    let settled = false;
+    let ceiling: number | null = null;
+    const proceed = (reason: ShortMediaFailure) => {
+      if (settled) return;
+      settled = true;
+      if (ceiling !== null) window.clearTimeout(ceiling);
+      if (probeCeilingRef.current === ceiling) probeCeilingRef.current = null;
+      // The element this recovery was for has been handed back, and its lock with it. Acting
+      // now would restart the clip the viewer is watching on the element that replaced it, or
+      // condemn that card on the old element's evidence — and clearing the ceiling through the
+      // ref, as this once did, cancelled the current recovery's own ceiling.
+      if (elementGenerationRef.current !== generation) return;
+      // A decode error on bytes that are reachable is the decoder's fault, not the network's.
+      const decode = reason === 'transient' && cause === 'error' && (errorCode === 3 || errorCode === 4);
+      reportPlaybackError(decode ? 'decode' : reason);
       if (reason === 'missing') {
         recoveringRef.current = false;
         setMissing(true);
@@ -312,8 +398,11 @@ export function ShortPlayer({
         recoveringRef.current = false;
         reload();
       }, SHORT_PLAYBACK_RETRY_DELAYS_MS[attempt]);
-    });
-  }, [onPlaybackError, reload, shortId]);
+    };
+    ceiling = window.setTimeout(() => proceed('transient'), SHORTS_PLAYBACK.recoveryProbeCeilingMs);
+    probeCeilingRef.current = ceiling;
+    void classifyShortMediaFailure(url).then(proceed, () => proceed('transient'));
+  }, [onPlaybackError, reload, reportPlaybackError, shortId]);
 
   const retryNow = useCallback(() => {
     attemptsRef.current = 0;
@@ -391,6 +480,7 @@ export function ShortPlayer({
 
     const video = acquireShortVideo();
     videoRef.current = video;
+    elementGenerationRef.current += 1;
     video.className = cn('absolute inset-0 h-full w-full transition-opacity duration-200', fitClass);
     video.style.opacity = '0';
     video.setAttribute('aria-label', label);
@@ -434,7 +524,8 @@ export function ShortPlayer({
     // used to sit on a spinner for ever on exactly the failures it most needed to see.
     const onError = () => {
       handlers.current.onPlayingChange?.(false);
-      handlers.current.recover();
+      lastMediaErrorCodeRef.current = typeof video.error?.code === 'number' ? video.error.code : null;
+      handlers.current.recover('error');
     };
 
     video.addEventListener('loadedmetadata', onLoadedMetadata);
@@ -466,8 +557,13 @@ export function ShortPlayer({
         window.clearTimeout(retryTimerRef.current);
         retryTimerRef.current = null;
       }
+      if (probeCeilingRef.current !== null) {
+        window.clearTimeout(probeCeilingRef.current);
+        probeCeilingRef.current = null;
+      }
       recoveringRef.current = false;
       videoRef.current = null;
+      elementGenerationRef.current += 1;
       // Its listeners are gone before the pool pauses it: say so here instead.
       handlers.current.onPlayingChange?.(false);
       releaseShortVideo(video);
@@ -532,11 +628,56 @@ export function ShortPlayer({
       if (video.ended || (video.paused && userPausedRef.current)) return;
       if (Date.now() - lastProgressRef.current > SHORT_PLAYBACK_STALL_MS) {
         lastProgressRef.current = Date.now();
-        handlers.current.recover();
+        handlers.current.recover('stall');
       }
     }, 2000);
     return () => window.clearInterval(id);
   }, [isActive, pauseOverride, paused, failed, wantsVideo]);
+
+  // The other kind of stuck: an ACTIVE card with no video URL and no verdict — no token yet,
+  // or a token the feed is still waiting for. Nothing above can see it (every watchdog
+  // needs an element), and it is the state every black card the owner reported was in. The
+  // feed is told every `tokenStallMs`: once for a re-mint, the second time to give up and
+  // show the button. Paused while the page is hidden, where nothing is expected to load.
+  const onTokenStallRef = useRef(onTokenStall);
+  onTokenStallRef.current = onTokenStall;
+  const tokenProblem = !videoUrl && (Boolean(tokenRefused) || Boolean(tokenFailed) || Boolean(tokenStalled));
+  const tokenStarved = isActive && Boolean(short) && !clip && !videoUrl && !tokenProblem;
+  useEffect(() => {
+    if (!tokenStarved || !shortId) return;
+    let timer: number | null = null;
+    const disarm = () => {
+      if (timer !== null) window.clearTimeout(timer);
+      timer = null;
+    };
+    const arm = () => {
+      disarm();
+      timer = window.setTimeout(() => {
+        reportPlaybackError('no_token');
+        onTokenStallRef.current?.(shortId);
+        arm();
+      }, SHORTS_PLAYBACK.tokenStallMs);
+    };
+    const onVisibility = () => {
+      if (document.hidden) disarm();
+      else if (timer === null) arm();
+    };
+    if (!document.hidden) arm();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      disarm();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [tokenStarved, shortId, reportPlaybackError]);
+
+  // The feed's verdicts on the active card are failures worth seeing too.
+  useEffect(() => {
+    if (!isActive || videoUrl) return;
+    if (tokenRefused) reportPlaybackError('refused');
+    else if (tokenStalled) reportPlaybackError('stalled');
+    else if (tokenFailed) reportPlaybackError('no_token');
+    else if (tokenUndecided) reportPlaybackError('undecided');
+  }, [isActive, videoUrl, tokenRefused, tokenStalled, tokenFailed, tokenUndecided, reportPlaybackError]);
 
   // Leaving the tab (or backgrounding the app) must stop audio and stop burning data.
   useEffect(() => {
@@ -560,9 +701,11 @@ export function ShortPlayer({
     if (!video) return;
     if (video.paused) {
       userPausedRef.current = false;
-      // This IS a tap, so it is also the moment sound can be granted — for this card and,
-      // through the pool, for the ones after it.
-      if (!live.current.muted) unlockShortVideoSound();
+      // This IS a tap, so it is also the moment the pool can be activated — for this card
+      // and, through the pool, for the ones after it. Every play tap, not only the unmuted
+      // one: iOS Low Power Mode refuses each fresh element until a tap has touched it, and
+      // a muted feed used to need one tap per Short for the whole session.
+      unlockShortVideoSound({ muted: live.current.muted });
       void beginPlayback();
     } else {
       userPausedRef.current = true;
@@ -580,7 +723,6 @@ export function ShortPlayer({
   // silently drop the watch data it just produced.
   useEffect(() => () => flush(), [flush]);
 
-  const tokenProblem = !videoUrl && (Boolean(tokenRefused) || Boolean(tokenFailed));
   const loading = isActive && !paused && !failed && !tokenProblem && (!ready || buffering);
 
   // The spinner waits a beat before appearing. A swipe onto a preloaded card is ready
@@ -613,11 +755,12 @@ export function ShortPlayer({
       {/*
         Every non-playing state that leaves the card showing nothing but a poster gets an
         explicit reason here, rather than the silent black rectangle this used to leave
-        behind. Gated on `!videoUrl`: `tokenFailed` in particular is a feed-wide flag (one
-        failed mint request can cover several ids at once), and without this guard it would
-        overlay an error message on top of a NEIGHBOURING card whose own token is perfectly
-        valid and already playing. Only two of these are final — a short the server will
+        behind. Gated on `!videoUrl`: a verdict is about the token, and a card holding a
+        token that works (a late answer, a token handed over by a grid) must play rather
+        than wear an error message. Only two of these are final — a short the server will
         not authorize, and media that is gone; every other one offers a way to try again.
+        A stalled card (the feed gave up re-minting on its own) wears the same overlay and
+        button as a failed mint: the viewer's next move is the same.
       */}
       {!videoUrl && tokenRefused ? (
         <div className="absolute inset-0 flex items-center justify-center bg-black/70 px-8 text-center">
@@ -625,7 +768,7 @@ export function ShortPlayer({
             Este Short já não está disponível.
           </p>
         </div>
-      ) : !videoUrl && tokenFailed ? (
+      ) : !videoUrl && (tokenFailed || tokenStalled) ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70 px-8 text-center">
           <p className="text-sm font-semibold text-error">
             Não foi possível carregar este vídeo.

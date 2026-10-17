@@ -72,6 +72,16 @@ export const cacheKeys = {
   homeSidebar: (): string => key('home', 'sidebar'),
 
   /**
+   * The viewer-independent part of GET /api/config/bundle (worker/configBundle.ts): the support
+   * contact, `support_contact_id()`. One global key, no user id, because that function has no
+   * auth.uid() and no role check, the route verifies the caller's session before reading it, and it
+   * accepts the entry only if its keys are EXACTLY the reviewed allow-list. Everything per viewer
+   * (rec, paths and Shorts configuration: rollout buckets, preferences, owned pages, roles) is read
+   * per request with the caller's token and never stored here.
+   */
+  configShared: (): string => key('config', 'shared', 'v1'),
+
+  /**
    * One SEO detail page. `entity` is a compile-time constant from a closed set, never caller
    * input; `id` is the opaque row identifier that already appears in the page's public URL.
    *
@@ -220,6 +230,25 @@ export const cacheKeys = {
    */
   edgeDbHealth: (): string => key('edge-db', 'health'),
   edgeDbKill: (): string => key('edge-db', 'kill'),
+
+  /**
+   * How many video-mentoring sessions the cron has materialized on one UTC day
+   * (worker/mentoring/provision.ts), the counter MENTORING_DAILY_CAP is checked against. Written
+   * only by the five-minute tick, read only by it. Global; holds a number and nothing else.
+   */
+  mentoringMaterializedDay: (day: string): string => key('mentoring', 'materialized', day),
+
+  /**
+   * The session pulse (worker/session/pulse.ts). PER-VIEWER, keyed by the VERIFIED account id
+   * only (rule 2): the route builds the key from the token it verified, and the database's change
+   * events (worker/events/pulseEvents.ts) drop it by the same id. `sessionPulse` holds the
+   * caller's own three badge flags — never anyone else's, never a message or a notification.
+   * `sessionPulseDue` holds only the due times (epoch seconds) of the caller's scheduled
+   * notifications that are not visible yet, so the flags entry can expire the moment one falls
+   * due instead of up to ten minutes later.
+   */
+  sessionPulse: (userId: string): string => key('session', 'pulse', userId),
+  sessionPulseDue: (userId: string): string => key('session', 'pulse-due', userId),
 
   /** Anti-stampede lock companion for any key. Never holds a value, only presence. */
   lock: (forKey: string): string => `${forKey}:lock`,

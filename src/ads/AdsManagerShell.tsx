@@ -15,6 +15,7 @@ import { navigateToTrustedOrigin, socialOrigin } from '../lib/adsHandoff';
 import { VERIFICATION_LABELS } from './format';
 import { useAdsT } from './i18n';
 import { LanguageMenuItems } from './LanguageSwitcher';
+import { RouteTransition } from './motion';
 
 // ── Breadcrumb: pages name the object they show (e.g. a campaign) ─────────────────────────
 const CrumbContext = createContext<(crumb: string | null) => void>(() => undefined);
@@ -336,7 +337,7 @@ export function AdsManagerShell({ children }: { children: ReactNode }) {
           {account && <div className="border-b border-ads-border px-3 py-2 sm:hidden"><AccountSwitcher /></div>}
 
           <main id="ads-main" className="min-w-0 flex-1 px-3 pb-24 pt-5 sm:px-6 lg:pb-10">
-            <div className="mx-auto w-full max-w-[1400px]">{children}</div>
+            <RouteTransition transitionKey={location.pathname} className="mx-auto w-full max-w-[1400px]">{children}</RouteTransition>
           </main>
         </div>
 

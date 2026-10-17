@@ -1,0 +1,256 @@
+// @vitest-environment jsdom
+/**
+ * The two suggestion rails on a Home cold open — people ("Acompanhar") and communities — and
+ * what they cost the database.
+ *
+ * The real hooks, the real rails and the real accompany buttons run together, as Feed.tsx
+ * mounts them; only the network is fake, and it answers only what the rails are expected to
+ * ask (anything else comes back as an error and is counted). rec_surface_people never offers an
+ * account the viewer accompanies and rec_surface_communities never a group they are in, so
+ * neither rail needs a second read: no status batch, no per-card status, no membership read.
+ *
+ * And a list's answer never undoes a follow the viewer has just tapped.
+ */
+import React, { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const VIEWER = 'aaaaaaaa-0000-4000-8000-000000000001';
+
+const net = vi.hoisted(() => ({
+  rpc: [] as Array<{ name: string; args: Record<string, unknown> }>,
+  tables: [] as string[],
+  /** Who rec_surface_people offers. */
+  people: [] as string[],
+  /** Whom the viewer accompanies, as the server knows it. */
+  followed: new Set<string>(),
+  /** Holds the people rail's answer until released (a list on its way). */
+  peopleGate: null as Promise<void> | null,
+  /** Releases a follow_user in flight: the server takes the follow. */
+  releaseFollow: null as (() => void) | null,
+}));
+
+vi.mock('../lib/supabase', () => ({
+  supabase: {
+    rpc: (name: string, args: Record<string, unknown> = {}) => {
+      net.rpc.push({ name, args });
+      const ok = (data: unknown) => Promise.resolve({ data, error: null });
+      if (name === 'rec_recommend' && args.p_surface === 'people') {
+        // As rec_surface_people answers: never someone the viewer already accompanies.
+        const items = net.people.filter((id) => !net.followed.has(id))
+          .map((id) => ({ id, score: 1, reason: 'same_city', display: { fullName: `Person ${id}` } }));
+        const answer = { data: { surface: 'people', personalized: true, items }, error: null };
+        return net.peopleGate ? net.peopleGate.then(() => answer) : Promise.resolve(answer);
+      }
+      if (name === 'rec_recommend' && args.p_surface === 'communities') {
+        const items = ['g1', 'g2', 'g3', 'g4', 'g5', 'g6']
+          .map((id) => ({ id, score: 1, reason: 'country', display: { name: `Group ${id}` } }));
+        return ok({ surface: 'communities', personalized: true, items });
+      }
+      if (name === 'rec_accompany_status') return ok({ following: net.followed.has(String(args.p_user_id)) });
+      if (name === 'rec_accompany_status_batch') {
+        const ids = Array.isArray(args.p_user_ids) ? (args.p_user_ids as string[]) : [];
+        return ok(Object.fromEntries(ids.map((id) => [id, { following: net.followed.has(id), followedBy: false }])));
+      }
+      if (name === 'list_companions') {
+        return ok(['c1', 'c2', 'c3'].map((id) => ({
+          id, fullName: `Person ${id}`, username: null, avatarUrl: null, profession: null,
+          createdAt: '2026-10-01T00:00:00Z', accompanying: net.followed.has(id),
+        })));
+      }
+      if (name === 'follow_user') {
+        const userId = String(args.p_user_id);
+        return new Promise((resolve) => {
+          net.releaseFollow = () => {
+            net.followed.add(userId);
+            resolve({ data: { ok: true, following: true }, error: null });
+          };
+        });
+      }
+      return Promise.resolve({ data: null, error: { message: `unexpected rpc ${name}` } });
+    },
+    from: (table: string) => {
+      net.tables.push(table);
+      const refused = { data: null, count: null, error: { message: `unexpected read of ${table}` } };
+      const chain: unknown = new Proxy(() => chain, {
+        get: (_target, prop) => (prop === 'then'
+          ? (resolve: (value: unknown) => unknown) => Promise.resolve(refused).then(resolve)
+          : () => chain),
+      });
+      return chain;
+    },
+  },
+}));
+vi.mock('../lib/AuthContext', () => ({
+  useAuth: () => ({ session: { user: { id: 'aaaaaaaa-0000-4000-8000-000000000001' } }, user: { id: 'aaaaaaaa-0000-4000-8000-000000000001' } }),
+}));
+vi.mock('../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
+vi.mock('../lib/ToastContext', () => ({ useToast: () => ({ addToast: vi.fn() }) }));
+// Engagement events are a write with their own queue, not a read of these rails.
+vi.mock('../lib/recommendations/signals', () => ({ recordRecEvent: vi.fn(), recordImpressions: vi.fn() }));
+
+import { usePeopleSuggestions } from '../hooks/usePeopleSuggestions';
+import { useCommunitySuggestions } from '../hooks/useCommunitySuggestions';
+import { useAccompanyStatusBatch } from '../hooks/useAccompanyRelationship';
+import { PeopleSuggestions } from './PeopleSuggestions';
+import { CommunitySuggestions } from './CommunitySuggestions';
+import { AccompanyButton } from './AccompanyButton';
+import { CompanionsListSheet } from './CompanionsListSheet';
+import { PEOPLE_PER_RAIL, PEOPLE_SUGGESTIONS_LIMIT } from '../lib/peopleSuggestions';
+import { COMMUNITIES_PER_RAIL } from '../lib/communitySuggestions';
+import { queryKeys } from '../lib/queryKeys';
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+/** Both rails, eligible, as Feed.tsx asks for them at mount and draws them at slot 0. */
+function HomeRails() {
+  const people = usePeopleSuggestions(true);
+  const communities = useCommunitySuggestions(true);
+  return (
+    <>
+      <PeopleSuggestions people={people.people.slice(0, PEOPLE_PER_RAIL)} onDismiss={people.dismiss} viewerId={VIEWER} />
+      <CommunitySuggestions communities={communities.communities.slice(0, COMMUNITIES_PER_RAIL)} viewerId={VIEWER}
+        onDismiss={communities.dismiss} onJoin={communities.join} busy={communities.busy} />
+    </>
+  );
+}
+
+/** Search's people rows, as SearchPage draws them: one status batch for the whole list. */
+function SearchPeople({ ids }: { ids: string[] }) {
+  const awaiting = useAccompanyStatusBatch(ids);
+  return <>{ids.map((id) => <AccompanyButton key={id} userId={id} userName={`Person ${id}`} awaitingList={awaiting} />)}</>;
+}
+
+let client: QueryClient;
+let root: Root;
+let host: HTMLDivElement;
+
+async function settle(ms = 30) {
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+}
+
+async function until(predicate: () => boolean) {
+  for (let i = 0; i < 200; i++) {
+    if (predicate()) return;
+    await settle(10);
+  }
+  throw new Error('The rails did not settle');
+}
+
+/** Searched in the whole document: the companions sheet draws into a portal. */
+function button(label: string): HTMLButtonElement | null {
+  return document.body.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+}
+
+function calls(name: string): number {
+  return net.rpc.filter((call) => call.name === name).length;
+}
+
+async function mount(tree: React.ReactNode) {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => root.render(<QueryClientProvider client={client}><MemoryRouter>{tree}</MemoryRouter></QueryClientProvider>));
+}
+
+async function mountHome() {
+  await mount(<HomeRails />);
+  await until(() => net.people.every((id) => button(`accompany Person ${id}`)) && host.textContent!.includes('Group g6'));
+  // Anything a card would ask for after mounting has had its chance to.
+  await settle(60);
+}
+
+beforeEach(() => {
+  net.rpc = [];
+  net.tables = [];
+  net.people = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
+  net.followed = new Set();
+  net.peopleGate = null;
+  net.releaseFollow = null;
+});
+
+afterEach(() => {
+  act(() => root?.unmount());
+  client?.clear();
+  host?.remove();
+});
+
+describe('Home cold open with both rails eligible', () => {
+  it('asks the ranking twice and nothing else: no status batch, no per-card status, no membership read', async () => {
+    await mountHome();
+
+    expect(net.rpc.map((call) => `${call.name}:${String(call.args.p_surface)}`).sort())
+      .toEqual(['rec_recommend:communities', 'rec_recommend:people']);
+    expect(calls('rec_accompany_status_batch')).toBe(0);
+    expect(calls('rec_accompany_status')).toBe(0);
+    expect(net.tables).toEqual([]);
+    // Every card starts at "Acompanhar", answered by the rail itself.
+    for (const id of net.people) {
+      expect(client.getQueryData(queryKeys.accompany.status(VIEWER, id))).toEqual({ following: false });
+    }
+  });
+});
+
+describe('a list answered after a tap never undoes the follow', () => {
+  it('keeps a follow tapped while the rail was being asked again', async () => {
+    await mountHome();
+    let releaseRail!: () => void;
+    net.peopleGate = new Promise<void>((resolve) => { releaseRail = resolve; });
+
+    // The rail is asked again and the server answers it before it takes the follow: p1 is still on it.
+    act(() => { void client.invalidateQueries({ queryKey: queryKeys.recommendations.surface(VIEWER, 'people', PEOPLE_SUGGESTIONS_LIMIT) }); });
+    await settle();
+    await act(async () => { button('accompany Person p1')!.click(); });
+    await until(() => Boolean(button('stopAccompanying Person p1')));
+    releaseRail();
+    await settle(60);
+
+    expect(button('stopAccompanying Person p1')).not.toBeNull();
+    expect(client.getQueryData(queryKeys.accompany.status(VIEWER, 'p1'))).toEqual({ following: true });
+  });
+
+  it('keeps a follow still on its way when the rail is asked again after the tap', async () => {
+    await mountHome();
+    await act(async () => { button('accompany Person p1')!.click(); });
+    await until(() => Boolean(button('stopAccompanying Person p1')));
+
+    // Asked after the tap, answered before the server took it: p1 is still on the list.
+    await act(async () => { await client.invalidateQueries({ queryKey: queryKeys.recommendations.surface(VIEWER, 'people', PEOPLE_SUGGESTIONS_LIMIT) }); });
+    await settle(60);
+    expect(button('stopAccompanying Person p1')).not.toBeNull();
+    expect(client.getQueryData(queryKeys.accompany.status(VIEWER, 'p1'))).toEqual({ following: true });
+
+    // The server takes it; the settle reads the one status back, and it agrees.
+    act(() => net.releaseFollow!());
+    await until(() => calls('rec_accompany_status') === 1);
+    await settle(60);
+    expect(client.getQueryData(queryKeys.accompany.status(VIEWER, 'p1'))).toEqual({ following: true });
+  });
+});
+
+describe('the other lists with accompany buttons', () => {
+  it('Search: one status request for the whole list, none per row', async () => {
+    net.followed = new Set(['p2']);
+    await mount(<SearchPeople ids={['p1', 'p2', 'p3', 'p4']} />);
+    await until(() => Boolean(button('stopAccompanying Person p2')));
+    await settle(60);
+
+    expect(calls('rec_accompany_status_batch')).toBe(1);
+    expect(calls('rec_accompany_status')).toBe(0);
+    expect(button('accompany Person p1')).not.toBeNull();
+  });
+
+  it('Companheiros: each row already says whether the viewer accompanies it, so no button asks', async () => {
+    net.followed = new Set(['c2']);
+    await mount(<CompanionsListSheet userId="profile-x" kind="companions" open onClose={() => undefined} />);
+    await until(() => Boolean(button('stopAccompanying Person c2')));
+    await settle(60);
+
+    expect(net.rpc.map((call) => call.name)).toEqual(['list_companions']);
+    expect(button('accompany Person c1')).not.toBeNull();
+    expect(button('accompany Person c3')).not.toBeNull();
+  });
+});

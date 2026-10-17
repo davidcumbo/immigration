@@ -129,6 +129,15 @@ ligação ao uid; interruptor em KV; pool top-N indexado; namespace de limite no
 isolates via KV. No modelo dos 5 M, a confirmação de sessão era o **maior custo restante** da
 base de dados.
 
+**Pedidos simultâneos (2026-10-10):** o KV só serve depois de alguém acabar de confirmar, e uma
+página abre vários pedidos ao Worker ao mesmo tempo. A 2026-10-09, 90 das 230 confirmações do
+Worker (39 %) chegaram a < 100 ms de outra do mesmo membro, no mesmo colo (mediana 1 ms; um grupo
+de 45). Agora, num isolate, os pedidos com o mesmo token esperam pela mesma confirmação
+(`authInFlight` em `worker/index.ts`): até −90 confirmações/dia (−450 instruções) a esse tráfego —
+"até" porque pedidos em isolates diferentes ainda confirmam cada um. Quem espera fá-lo no máximo
+3 s; depois confirma sozinho (medido no workerd: se o pedido que começou a confirmação morrer com
+a chamada ao Auth pendente, essa chamada é cancelada e nunca responde).
+
 **Porque espera:** `local` aceita um token com assinatura ES256 e validade correctas sem chamada
 remota; um ban ou uma sessão revogada passa a valer só no próximo refresh do token (≤ 1 h) em
 vez de ≤ 1 min. É a mesma exposição que as leituras directas do browser ao PostgREST já têm, mas
@@ -194,6 +203,98 @@ continuarem com carga, é caso para o suporte do Supabase ou uma instância maio
 - O novo limite de telemetria dos Shorts (namespace 7303, 40/60 s) está por provar: confirmar no
   primeiro minuto real com > 12 pedidos e 0 rejeitados.
 
+## 10. A página da organização (`GET /api/org/page`)
+
+**Hoje:** uma chamada a `org_public_page` por página aberta (e por cada "Ver mais"), feita pelo
+Worker como o visitante: perfil, factos, categorias, 24 produtos e as vagas. Nada vai para uma
+cache partilhada, porque a resposta traz `is_mine` e `viewer_is_member`. A resposta segue como
+`private, max-age=30`, com limite de 60/min e 900/h por conta.
+
+**Fazer quando:** a rota passar de ~5 pedidos/s sustentados, ou `org_public_page` entrar no top 10
+de `pg_stat_statements`. Como: separar a parte igual para todos (perfil, factos, categorias e a
+primeira página de produtos sem `is_mine`) numa entrada KV por organização, com TTL curto e
+invalidação nas escritas do Business, da parte do visitante (`business_member_role`), uma chamada
+barata.
+
+## 11. Configuração pela borda (`GET /api/config/bundle`) — desligada
+
+**Estado (2026-10-10): `CONFIG_BUNDLE` = `"off"`, porque ligada custa mais à base.** A rota serve
+`rec`, `paths` e `shorts` chamando **as mesmas funções** com o token do membro (as mesmas
+instruções que o pedido directo do browser) e o contacto de suporte a partir de colo → KV
+(≤ 300 s). Mas confirma o token no Supabase Auth (`getUserId`), e o pedido directo não confirmava:
+cada confirmação é um `GET /auth/v1/user` = **5 instruções** (sessions, mfa_amr_claims,
+mfa_factors, identities, users; 0,39 ms em média em `pg_stat_statements` desde 2026-09-02). Um
+pedido PostgREST de configuração são 4 (BEGIN, set_config, a função, COMMIT); Home `{rec}` 3,62 ms
+a frio / 0,133 ms a quente (transacção abortada, ao nível do pedido, mediana de 6 ligações novas).
+
+**No Worker real** (`worker/configBundleAuth.test.ts`, e uma medição temporária contra o
+`worker/index.ts` de produção 009c93aa; modo `shared`, Auth a responder em 30 ms; instruções =
+5 por confirmação + 4 por leitura de configuração):
+
+| Caso | antes (produção) | depois, off | depois, on |
+|---|---|---|---|
+| Abrir a Home com o token por confirmar (agregador + barra lateral + config) | 2 Auth + 1 leitura = 14 | 1 + 1 = 9 | 1 + 1 = 9 |
+| Abrir a Home com o token confirmado no último minuto | 0 + 1 = 4 | 4 | 4 |
+| Uma leitura de configuração sozinha (nada mais no Worker nesse minuto) | 0 + 1 = 4 | 4 | 1 + 1 = 9 |
+| O agregador num isolate e a configuração noutro, ao mesmo tempo | — | — | 2 Auth |
+
+A descida de 14 para 9 vem da confirmação partilhada (§ 4), não da rota: desligada é igual.
+
+**No tráfego real de 2026-10-09** (logs da plataforma, só leitura): 3 membros, 301 minutos de app
+aberta (`session_pulse`), 138 leituras de configuração (rec 74, paths 41, shorts 18, suporte 5) e
+230 confirmações do Worker, 90 delas a < 100 ms de outra do mesmo membro, no mesmo colo. Cada
+leitura de configuração contra as confirmações do Worker do mesmo membro: 71 tinham uma no minuto
+anterior (grátis), 58 saíram no mesmo segundo que outros pedidos ao Worker (grátis no mesmo
+isolate, +1 confirmação em isolates diferentes), 7 vieram pouco antes de uma (≈ neutro, até +1) e
+2 não tinham nenhuma a ± 60 s (+1 cada). O suporte partilhado acertaria no máximo 1 vez.
+
+Por membro-hora (× 60/301):
+- **antes:** Auth 45,8 × 5 = 229 + configuração 27,5 × 4 = 110 → **339 instruções**;
+- **depois, off:** a confirmação partilhada tira 0–17,9 confirmações (0 se nenhum par cair no
+  mesmo isolate, 17,9 se todos caírem) → **249–339**;
+- **depois, on:** o mesmo **+0,4 a +13,4 confirmações** (+2 a +67 instruções) e −0,2 leituras do
+  suporte (−0,8) → **+1,2 a +66 instruções por membro-hora acima de off. Nunca menos.**
+
+**Enquanto off:** a rota responde 404 CONFIG_BUNDLE_OFF **antes** de confirmar o token (0 Auth,
+0 base). O cliente, depois desse 404, usa as RPC directas e volta a perguntar no máximo de 10 em
+10 minutos por separador — uma Pages Function, o limitador por IP (Durable Object) e uma invocação
+do Worker de cada vez, nada no Supabase — e a primeira leitura de configuração de cada carregamento
+espera essa ida e volta antes da RPC directa.
+
+**Ligar só quando** uma leitura pela rota custar menos do que a directa, medido outra vez: o
+Lembrete B, ou a confirmação deixar de ser paga por estas leituras. **Não compensa** guardar a parte
+por visitante (por id verificado): a aba já a guarda durante o staleTime (5 min rec e Shorts,
+1 min paths), por isso só acertaria em recarregamentos e noutras abas; `rec_get_config` traz
+`personalizationAllowed` e `learning` (escolhas de privacidade, gravadas pelo browser directamente no
+PostgREST, sem passar pelo Worker que teria de apagar a entrada) e `shorts_get_config` traz
+`publishable_pages` e `can_moderate` (autorização) — guardá-los atrasava uma desactivação da
+personalização ou uma revogação, para poupar no máximo umas dezenas de instruções por dia. Também não
+se calcula na borda: precisa de `is_admin`, das preferências e do `hashtextextended` do Postgres
+para o balde do rollout. **Opção que precisa do "sim" do dono:** aceitar o token só pela assinatura
+ES256 verificada no Worker, nesta rota de leitura (a mesma segurança da leitura directa ao PostgREST
+que substitui; o PostgREST volta a verificar o token em `rec`, `paths` e `shorts`) — afasta-se do
+padrão `getUserId`.
+
+**Não repropor sem nova medição:** uma função única que compunha as partes
+(`config_viewer_bundle(p_parts)`) custou **mais** em todos os caminhos — Home 4,65 / 0,176 ms,
+`{paths}` 3,48 / 0,129 contra 2,43 / 0,094, e até `rec+paths` num só pedido 5,78 / 0,246 contra
+5,44 / 0,240 em dois: o `json_to_record` do corpo e a moldura plpgsql custam mais do que o pedido
+que poupam. Também não compensa uma cache por visitante da configuração: uma falha custa a mesma
+chamada, e uma preferência mudada noutro aparelho passaria a demorar o TTL a valer.
+
+**Lembrete A — avalanche na chave partilhada.** O KV não tem lock: quando a chave do suporte expira,
+cada colo que falha chama `support_contact_id` e grava a mesma chave (limite do KV: 1 escrita/s
+por chave). **Fazer quando:** chamadas a `support_contact_id` vindas do Worker > ~1/s, ou erros
+429 do KV nessa chave. **O quê:** servir o valor expirado enquanto um único isolate o refresca
+(um lock no Durable Object, ou o refresh num cron).
+
+**Lembrete B — a configuração da Home dentro da resposta do agregador.** ~75 % das leituras de
+configuração são o `rec_get_config` da Home, e `GET /api/home/page` já faz uma chamada por
+visitante. **Fazer quando:** `rec_get_config` > ~20 chamadas/s nas horas de ponta, ou > 5 % do
+tempo da base a quente. **O quê:** juntar `rec_get_config()` à chamada por visitante do agregador
+(uma instrução em vez de duas) e semear a query `recommendations.config` com a resposta. Atenção:
+`homeFeedSessions` decide o caminho do feed — medir a ordem em que a Home precisa dele.
+
 ## Não esperar pela carga (pendentes de segurança/correcção)
 
 - **Realtime:** não está a replicar e oscila; retirá-lo a favor do hub de chat depois de o hub ser
@@ -202,5 +303,14 @@ continuarem com carga, é caso para o suporte do Supabase ou uma instância maio
   `feed_pool_stories`, `feed_pool_shorts_viral` e `feed_ranker_settings` quando o agregador os
   ler só no servidor (hoje lê-os com o token do visitante). O pool de stories aceita
   `expires_at` nulo, o RLS não.
-- **`moderation_note`:** a nota da equipa num post aprovado chega ao browser de todos os membros
-  (`get_cached_feed_page` e a leitura directa). Retirá-la da projecção partilhada.
+- **`moderation_note`:** ~~a nota da equipa num post aprovado chega ao browser de todos os membros
+  (`get_cached_feed_page` e a leitura directa).~~ **Resolvido por `20261015190000_post_moderation_record.sql`**
+  (ainda por aplicar): a decisão passa para `post_moderation`, que só o autor do post e os
+  administradores lêem; as três colunas de `posts` ficam sempre vazias e as projecções
+  partilhadas deixam de as levar. **Ordem de entrega (cada passo com o "vai" do dono; os commits
+  do ramo estão nesta ordem):** 1) o Worker, que retira os três campos de cada post que serve ou
+  guarda em cache — seguro com o SQL de hoje, por isso vai primeiro; 2) a migração (ensaio antes:
+  `supabase/tests/post_moderation_privacy.mjs --inject`); 3) o Pages (`src/`), que **só entra no
+  `main` depois de a migração estar aplicada** — antes dela, os ecrãs que embebem
+  `post_moderation` respondem PGRST200. **Pendente:** a migração que apaga as três colunas, só
+  depois de 24 h de registos da API sem nenhum pedido que as nomeie.

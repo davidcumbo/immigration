@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createSessionPulseFetcher, parseSessionPulse } from './sessionPulseFetch';
+import {
+  EDGE_PULSE_COOLDOWN_MS, EDGE_PULSE_OFF_RECHECK_MS, SESSION_PULSE_EDGE_ROUTE, createSessionPulseFetcher,
+  fetchEdgeSessionPulse, parseEdgeSessionPulse, parseSessionPulse, type EdgePulseOutcome,
+} from './sessionPulseFetch';
 import { isMissingRpc } from './rpcFallback';
 import { createSessionAccountLoader, parseSessionBootstrap } from './sessionAccount';
 
@@ -138,5 +141,153 @@ describe('createSessionAccountLoader', () => {
     const load = createSessionAccountLoader({ rpc, profile, worker: async () => null });
     await expect(load(A)).rejects.toThrow('JWT expired');
     expect(profile).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * The edge first (worker/session/pulse.ts), the RPC on ANY other answer. The app must never break
+ * because the route is off, failing, rate-limited or answering something that is not a pulse —
+ * and a failing edge must not cost two requests per pulse for long.
+ */
+describe('the edge in front of the RPC', () => {
+  const FLAGS = { unread_messages: true, unread_notifications: false, pending_compliance: true };
+  const PULSE = { unreadMessages: true, unreadNotifications: false, pendingCompliance: true };
+  const RPC_PULSE = { unreadMessages: false, unreadNotifications: true, pendingCompliance: false };
+  const rpcAnswer = () => vi.fn(async () => ({ data: { unread_messages: false, unread_notifications: true, pending_compliance: false }, error: null }));
+  const noDirect = () => vi.fn(async (): Promise<typeof PULSE> => { throw new Error('the table reads must not run'); });
+
+  function transport(answer: () => Response | Promise<Response>) {
+    const urls: string[] = [];
+    const inits: RequestInit[] = [];
+    return {
+      urls,
+      inits,
+      fetch: vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        urls.push(String(input));
+        inits.push(init ?? {});
+        return answer();
+      }) as unknown as typeof fetch,
+    };
+  }
+
+  describe('fetchEdgeSessionPulse', () => {
+    it('served: a 200 with exactly the three flags, asked with the bearer token and no-store', async () => {
+      const t = transport(() => Response.json(FLAGS));
+      expect(await fetchEdgeSessionPulse('jwt', false, t)).toEqual({ kind: 'served', pulse: PULSE });
+      expect(t.urls).toEqual([SESSION_PULSE_EDGE_ROUTE]);
+      expect(new Headers(t.inits[0].headers).get('Authorization')).toBe('Bearer jwt');
+      expect(t.inits[0].cache).toBe('no-store');
+    });
+
+    it('fresh adds ?fresh=1', async () => {
+      const t = transport(() => Response.json(FLAGS));
+      await fetchEdgeSessionPulse('jwt', true, t);
+      expect(t.urls).toEqual([`${SESSION_PULSE_EDGE_ROUTE}?fresh=1`]);
+    });
+
+    const cases: Array<[string, () => Response | Promise<Response>, EdgePulseOutcome['kind']]> = [
+      ['404 (switched off, or outside the rollout)', () => Response.json({ code: 'PULSE_EDGE_OFF' }, { status: 404 }), 'off'],
+      ['405 (a Worker that predates the route)', () => new Response('', { status: 405 }), 'off'],
+      ['503', () => Response.json({ code: 'PULSE_UNAVAILABLE' }, { status: 503 }), 'unavailable'],
+      ['500', () => new Response('boom', { status: 500 }), 'unavailable'],
+      ['429', () => Response.json({ code: 'RATE_LIMITED' }, { status: 429 }), 'unavailable'],
+      ['401', () => Response.json({ code: 'UNAUTHORIZED' }, { status: 401 }), 'unavailable'],
+      ['a 200 that is the HTML shell', () => new Response('<!doctype html>', { status: 200 }), 'unavailable'],
+      ['a 200 with {}', () => Response.json({}), 'unavailable'],
+      ['a 200 with an extra key', () => Response.json({ ...FLAGS, admin: true }), 'unavailable'],
+      ['a 200 with a string flag', () => Response.json({ ...FLAGS, unread_messages: 'true' }), 'unavailable'],
+      ['a network error', () => { throw new TypeError('Failed to fetch'); }, 'unavailable'],
+    ];
+    for (const [label, answer, kind] of cases) {
+      it(`${label} -> ${kind}`, async () => {
+        expect((await fetchEdgeSessionPulse('jwt', false, transport(answer))).kind).toBe(kind);
+      });
+    }
+
+    it('parseEdgeSessionPulse is strict where parseSessionPulse is lenient', () => {
+      expect(parseEdgeSessionPulse(FLAGS)).toEqual(PULSE);
+      expect(parseEdgeSessionPulse({ unread_messages: true })).toBeNull();
+      expect(parseEdgeSessionPulse(null)).toBeNull();
+      expect(parseEdgeSessionPulse([FLAGS])).toBeNull();
+    });
+  });
+
+  describe('createSessionPulseFetcher with an edge', () => {
+    it('served by the edge: the RPC is not asked', async () => {
+      const rpc = rpcAnswer();
+      const edge = vi.fn(async (_options: { fresh: boolean }): Promise<EdgePulseOutcome> => ({ kind: 'served', pulse: PULSE }));
+      const fetchPulse = createSessionPulseFetcher({ rpc, direct: noDirect(), edge });
+      expect(await fetchPulse(A)).toEqual(PULSE);
+      expect(rpc).not.toHaveBeenCalled();
+      expect(edge).toHaveBeenCalledWith({ fresh: false });
+    });
+
+    it('passes fresh through to the edge', async () => {
+      const edge = vi.fn(async (_options: { fresh: boolean }): Promise<EdgePulseOutcome> => ({ kind: 'served', pulse: PULSE }));
+      const fetchPulse = createSessionPulseFetcher({ rpc: rpcAnswer(), direct: noDirect(), edge });
+      await fetchPulse(A, { fresh: true });
+      expect(edge).toHaveBeenCalledWith({ fresh: true });
+    });
+
+    it('off (404/405): the RPC answers, and the edge is skipped for ten minutes', async () => {
+      let now = 0;
+      const rpc = rpcAnswer();
+      const edge = vi.fn(async (): Promise<EdgePulseOutcome> => ({ kind: 'off' }));
+      const fetchPulse = createSessionPulseFetcher({ rpc, direct: noDirect(), edge, now: () => now });
+      expect(await fetchPulse(A)).toEqual(RPC_PULSE);
+      now = EDGE_PULSE_OFF_RECHECK_MS - 1;
+      await fetchPulse(A);
+      expect(edge).toHaveBeenCalledTimes(1);
+      expect(rpc).toHaveBeenCalledTimes(2);
+      now = EDGE_PULSE_OFF_RECHECK_MS;
+      await fetchPulse(A);
+      expect(edge).toHaveBeenCalledTimes(2);
+    });
+
+    it('unavailable (5xx, 429, network, a body that is not a pulse): the RPC answers, the edge rests two minutes', async () => {
+      let now = 0;
+      const rpc = rpcAnswer();
+      const edge = vi.fn(async (): Promise<EdgePulseOutcome> => ({ kind: 'unavailable' }));
+      const fetchPulse = createSessionPulseFetcher({ rpc, direct: noDirect(), edge, now: () => now });
+      expect(await fetchPulse(A)).toEqual(RPC_PULSE);
+      now = EDGE_PULSE_COOLDOWN_MS - 1;
+      await fetchPulse(A);
+      expect(edge).toHaveBeenCalledTimes(1);
+      now = EDGE_PULSE_COOLDOWN_MS;
+      await fetchPulse(A);
+      expect(edge).toHaveBeenCalledTimes(2);
+      expect(rpc).toHaveBeenCalledTimes(3);
+    });
+
+    it('an edge that throws is treated as unavailable, never as an empty pulse', async () => {
+      const rpc = rpcAnswer();
+      const edge = vi.fn(async (): Promise<EdgePulseOutcome> => { throw new Error('bug'); });
+      const fetchPulse = createSessionPulseFetcher({ rpc, direct: noDirect(), edge });
+      expect(await fetchPulse(A)).toEqual(RPC_PULSE);
+      expect(rpc).toHaveBeenCalledTimes(1);
+    });
+
+    it('end to end through fetchEdgeSessionPulse: every failure kind reaches the existing RPC', async () => {
+      const failures: Array<() => Response> = [
+        () => new Response('', { status: 404 }),
+        () => new Response('', { status: 405 }),
+        () => new Response('', { status: 502 }),
+        () => new Response('<html>', { status: 200 }),
+        () => { throw new TypeError('offline'); },
+      ];
+      for (const failure of failures) {
+        const rpc = rpcAnswer();
+        const t = transport(failure);
+        const fetchPulse = createSessionPulseFetcher({ rpc, direct: noDirect(), edge: ({ fresh }) => fetchEdgeSessionPulse('jwt', fresh, t) });
+        expect(await fetchPulse(A)).toEqual(RPC_PULSE);
+        expect(rpc).toHaveBeenCalledTimes(1);
+      }
+    });
+
+    it('without an edge, exactly as before: the RPC only', async () => {
+      const rpc = rpcAnswer();
+      const fetchPulse = createSessionPulseFetcher({ rpc, direct: noDirect() });
+      expect(await fetchPulse(B)).toEqual(RPC_PULSE);
+    });
   });
 });

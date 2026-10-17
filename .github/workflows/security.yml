@@ -125,6 +125,14 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node supabase/tests/blocking_authorization.mjs
 
+      # Self-contained: injects the mentoring migration inside its rolled-back transaction when the
+      # table is not there yet, so it proves the same rules before and after the migration is applied.
+      - name: Video mentoring authorization
+        if: steps.creds.outputs.available == 'true'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node supabase/tests/mentoring_sessions_authorization.mjs
+
       # Read-only (one SELECT of the schedules). Every pg_cron job runs on its own connection;
       # jobs sharing a minute is how a 60-connection instance was taken down on 2026-08-07.
       - name: Scheduled jobs never share a minute

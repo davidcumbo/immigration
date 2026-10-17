@@ -1,9 +1,12 @@
+import { preloadOpeningImages } from '../lib/openingMedia';
 import React, { useState, useEffect, useRef } from 'react';
 import { openSafeExternalUrl } from '../lib/safeUrl';
 import { createPortal } from 'react-dom';
 import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, Languages, Calendar, Clock, MoreHorizontal, Play, Repeat2, BookOpen } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
+import { motionSprings } from '../lib/motion';
+import { usePlatformReducedMotion } from './ui/PlatformMotion';
 import { cn, extractYouTubeUrl, formatRelativeTime } from '../lib/utils';
 import { youtubeIdOf, youtubeThumbnail } from '../lib/youtube';
 import { YouTubePlayer } from './video/YouTubePlayer';
@@ -72,7 +75,8 @@ export interface PostProps {
   referencedArticle?: ReferencedArticle | null;
   /** Moderation state. Only the author and admins ever receive a non-approved post. */
   status?: 'pending' | 'approved' | 'rejected';
-  /** Admin's message attached to the moderation decision. */
+  /** The moderator's message with the decision: set only on a pending or rejected post, for its
+   *  author or an admin (lib/postModeration.ts). */
   moderation_note?: string | null;
   likes: number;
   comments: number;
@@ -109,6 +113,7 @@ const PostCardImpl: React.FC<{
    */
   variant?: 'feed' | 'watch';
 }> = ({ post, session, className, onDeleted, priority = false, suggested = false, variant = 'feed' }) => {
+  const reduceMotion = usePlatformReducedMotion();
   const navigate = useNavigate();
   const { t, language } = useLanguage();
   const { openBooking } = useBooking();
@@ -224,6 +229,13 @@ const PostCardImpl: React.FC<{
   // Resolved lazily and only when the post actually has one — every other post pays
   // nothing for this (React Query's `enabled: !!id` short-circuits the fetch).
   const { data: canvasEntry } = useCanvasEntry(post.backgroundId);
+  // Reuse the exact cover selected by this card, including the shared video parser.
+  // A Canvas preview is anticipated as soon as its existing query resolves.
+  if (priority) {
+    preloadOpeningImages([youtubeId ? youtubeThumbnail(youtubeId, 'hq')
+      : canvasEntry ? resolveCanvasUrl(canvasEntry, 'preview')
+      : post.backgroundId ? null : post.image]);
+  }
 
   const renderCover = (clamped: boolean, fillHeight = false) => {
     const hasText = !isBlankHtml(post.content);
@@ -275,6 +287,7 @@ const PostCardImpl: React.FC<{
               alt={t('postAlt')}
               referrerPolicy="no-referrer"
               loading={priority ? 'eager' : 'lazy'}
+              fetchPriority={priority ? 'high' : 'auto'}
               decoding="async"
               className="h-full w-full object-cover"
             />
@@ -687,9 +700,13 @@ const PostCardImpl: React.FC<{
   // Author and action rows sit on the feed background, outside the 4:5 card.
   return (
     <motion.div
-      layout
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
+      data-motion-reveal="managed"
+      layout={reduceMotion ? false : 'position'}
+      initial={reduceMotion || priority ? false : { opacity: 0, y: 22, scale: 0.985 }}
+      animate={reduceMotion || priority ? { opacity: 1, y: 0, scale: 1 } : undefined}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.14 }}
+      transition={reduceMotion ? { duration: 0 } : motionSprings.card}
       className={cn("w-full min-w-0 lg:max-w-[480px] lg:mx-auto group", className)}
     >
       <div className="min-w-0">
@@ -992,6 +1009,7 @@ const PostCardImpl: React.FC<{
               className="w-full h-full object-cover opacity-80 group-hover/video:opacity-100 transition-opacity"
               referrerPolicy="no-referrer"
               loading={priority ? 'eager' : 'lazy'}
+              fetchPriority={priority ? 'high' : 'auto'}
               decoding="async"
             />
             <div className="absolute inset-0 bg-black/30 group-hover/video:bg-black/15 transition-colors flex items-center justify-center">

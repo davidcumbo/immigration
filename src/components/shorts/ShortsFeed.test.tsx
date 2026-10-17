@@ -26,12 +26,24 @@ vi.mock('../../lib/AuthContext', () => ({ useAuth: () => ({ session: mocks.viewe
 vi.mock('../../hooks/usePeopleSuggestionFrequency', () => ({ usePeopleSuggestionFrequency: () => ({ enabled: mocks.enabled, addedToday: 0, budget: railBudget() }) }));
 vi.mock('../../hooks/usePeopleSuggestions', () => ({ usePeopleSuggestions: () => ({ people: mocks.people, dismiss: vi.fn() }) }));
 vi.mock('../../hooks/useCommunitySuggestionFrequency', () => ({ useCommunitySuggestionFrequency: () => ({ enabled: mocks.enabled, joinedToday: 0, budget: railBudget() }) }));
-vi.mock('../../hooks/useCommunitySuggestions', () => ({ useCommunitySuggestions: () => ({ communities: mocks.groups, joinedCount: 0, join: vi.fn(), dismiss: vi.fn(), busy: false }) }));
+vi.mock('../../hooks/useCommunitySuggestions', () => ({ useCommunitySuggestions: () => ({ communities: mocks.groups, join: vi.fn(), dismiss: vi.fn(), busy: false }) }));
 // The ads engine is stood in for: adAt(n) is 'the ad after the n-th Short', the placement rule is real.
 vi.mock('../../lib/sponsoredShorts', async () => ({ ...(await vi.importActual<object>('../../lib/sponsoredShorts')), useSponsoredShorts: () => ({ adAt: (n: number) => mocks.ad(n) }) }));
 vi.mock('../ads/ShortAdSlide', () => ({ ShortAdSlide: (p: any) => <button data-ad={p.choice.unit.id} data-active={p.isActive} onClick={p.onPlaybackComplete}>ad</button> }));
-vi.mock('../../lib/shortsClient', () => ({ fetchPlaybackTokens: (...args: unknown[]) => mocks.tokens(...args), invalidatePlaybackToken: vi.fn(), isPlaybackTokenUsable: (token: unknown) => Boolean(token) }));
-vi.mock('./ShortCard', () => ({ ShortCard: (p: any) => <button data-player={p.short.id} data-active={p.isActive} data-next={p.isNext} onClick={p.onPlaybackComplete}>video</button> }));
+// A test answers a mint with the token map alone (as the Worker did before the verdict
+// sets existed: silence meant refusal) or with a whole batch.
+vi.mock('../../lib/shortsClient', () => ({
+  fetchPlaybackTokenBatch: async (ids: string[], warm: string[]) => {
+    const answer = await mocks.tokens(ids, warm) as Record<string, unknown>;
+    return 'tokens' in answer ? answer : { tokens: answer, refused: ids.filter((id) => !answer[id]), undecided: [], ttl: 1800 };
+  },
+  invalidatePlaybackToken: vi.fn(),
+  isPlaybackTokenUsable: (token: unknown) => Boolean(token),
+  mintTellsVerdictsApart: () => true,
+  ShortsPlaybackTokenError: class extends Error { constructor(readonly status: number, readonly retryAfterMs?: number) { super('failed'); } },
+}));
+vi.mock('../../lib/networkStatus', () => ({ subscribeToNetworkState: () => () => undefined }));
+vi.mock('./ShortCard', () => ({ ShortCard: (p: any) => <button data-player={p.short.id} data-token={p.token?.sig} data-active={p.isActive} data-next={p.isNext} onClick={p.onPlaybackComplete}>video</button> }));
 vi.mock('./ShortSuggestions', () => ({ ShortPeopleSuggestions: (p: any) => <button data-suggestions data-active={p.active} onClick={p.onContinue}>continue</button>, ShortCommunitySuggestions: (p: any) => <button data-groups data-active={p.active} onClick={p.onContinue}>groups</button> }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let observers: Array<{ callback: IntersectionObserverCallback; nodes: Set<Element> }>;
@@ -127,12 +139,31 @@ describe('Shorts suggestion playback integration', () => {
       expect(rail.nextElementSibling?.getAttribute('data-kind')).not.toBe('ad');
     }
   });
+  it('keeps the platform scroll reveal off every Short card, so nothing slides under a tap', async () => {
+    await render();
+    const feed = host.querySelector('[role="feed"]')!;
+    expect(feed.getAttribute('data-motion')).toBe('off');
+  });
   it('does not insert suggestions for an anonymous viewer', async () => {
     mocks.viewer = undefined; await render();
     expect(host.querySelector('[data-kind="people"]')).toBeNull();
   });
 });
 describe('Shorts playback tokens', () => {
+  it('keeps earlier in-flight authorizations during rapid swipes', async () => {
+    mocks.enabled = false;
+    const requests: { ids: string[]; resolve: (tokens: object) => void }[] = [];
+    mocks.tokens.mockImplementation((ids: string[]) => new Promise(resolve => requests.push({ ids, resolve })));
+    await render();
+    activate(12);
+    expect(requests).toHaveLength(2);
+    await act(async () => { requests[0].resolve(Object.fromEntries(requests[0].ids.map(id => [id, { sig: 'first', exp: 9999999999 }]))); });
+    activate(0);
+    expect(host.querySelector('[data-player="video-0"]')?.getAttribute('data-token')).toBe('first');
+    expect(requests).toHaveLength(2);
+    expect(host.querySelectorAll('[data-player]').length).toBeLessThanOrEqual(3);
+    await act(async () => { requests[1].resolve({}); });
+  });
   // Every mint is a Worker request with a block check against the database, rate-limited per
   // viewer: asking only for the card that had just entered the window was one per swipe.
   it('mints a page ahead in one request, so the swipes that follow need none', async () => {
@@ -146,5 +177,15 @@ describe('Shorts playback tokens', () => {
     activate(8);
     expect(mocks.tokens).toHaveBeenCalledTimes(2);
     expect(mocks.tokens.mock.calls[1][0]).toEqual(Array.from({ length: 8 }, (_, i) => 'video-' + (13 + i)));
+  });
+  // The Worker pre-warms the first file of the card on screen and the one after it while the
+  // tokens travel back — named apart, so the feed order above (and its test) stays untouched.
+  it('names the active card and the next one to warm, only when the request carries them', async () => {
+    mocks.enabled = false;
+    await render();
+    expect(mocks.tokens.mock.calls[0]).toEqual([Array.from({ length: 13 }, (_, i) => 'video-' + i), ['video-0', 'video-1']]);
+    for (const index of [1, 2, 3, 4, 5, 6, 7, 8]) activate(index);
+    // The page-ahead request: the viewer's card and the next already hold tokens, so nothing to warm.
+    expect(mocks.tokens.mock.calls[1][1]).toEqual([]);
   });
 });

@@ -2,6 +2,8 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BarChart3, Clock, Lock } from 'lucide-react';
 import { motion } from 'motion/react';
+import { motionSprings } from '../lib/motion';
+import { usePlatformReducedMotion } from './ui/PlatformMotion';
 import { Session } from '@supabase/supabase-js';
 import { Avatar } from './Avatar';
 import { cn, formatRelativeTime } from '../lib/utils';
@@ -12,6 +14,7 @@ interface PollFeedCardProps {
   post: PostProps;
   session: Session | null;
   className?: string;
+  priority?: boolean;
 }
 
 /**
@@ -23,7 +26,8 @@ interface PollFeedCardProps {
  * summarize and link there, the same division EventFeedCard already draws
  * between its feed preview and /eventos/:id.
  */
-export function PollFeedCard({ post, session, className }: PollFeedCardProps) {
+export function PollFeedCard({ post, session, className, priority = false }: PollFeedCardProps) {
+  const reduceMotion = usePlatformReducedMotion();
   const navigate = useNavigate();
   const { t, language } = useLanguage();
   const poll = post.poll;
@@ -31,9 +35,13 @@ export function PollFeedCard({ post, session, className }: PollFeedCardProps) {
 
   return (
     <motion.div
-      layout
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
+      data-motion-reveal="managed"
+      layout={reduceMotion ? false : 'position'}
+      initial={reduceMotion || priority ? false : { opacity: 0, y: 22, scale: 0.985 }}
+      animate={reduceMotion || priority ? { opacity: 1, y: 0, scale: 1 } : undefined}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.14 }}
+      transition={reduceMotion ? { duration: 0 } : motionSprings.card}
       className={cn(
         "bg-surface border border-border rounded-sm overflow-hidden",
         className
@@ -56,7 +64,7 @@ export function PollFeedCard({ post, session, className }: PollFeedCardProps) {
       >
         <div className="flex items-center gap-2 min-w-0">
           <div className="w-6 h-6 rounded-full overflow-hidden border border-border bg-surface-2 shrink-0">
-            <Avatar src={post.author.avatar} className="w-full h-full" />
+            <Avatar priority={priority} src={post.author.avatar} className="w-full h-full" />
           </div>
           <span className="font-semibold text-sm text-foreground truncate min-w-0">{post.author.name}</span>
           <span className="text-muted-foreground text-xs shrink-0">•</span>

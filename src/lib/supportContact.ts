@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import { queryKeys } from './queryKeys';
+import { loadConfigPart } from './configBundle';
 
 /**
  * The account that support conversations are addressed to.
@@ -19,8 +20,16 @@ export async function fetchSupportContactId(queryClient: QueryClient): Promise<s
   const cached = queryClient.getQueryData<string | null>(queryKeys.messages.supportContact());
   if (cached) return cached;
 
-  const { data } = await supabase.rpc('support_contact_id');
-  const id = (data as string | null) ?? null;
+  // Through the Worker when it serves the route (lib/configBundle.ts, part 'support'): the answer is
+  // the same for everyone, so it comes from the Worker's shared cache instead of a query of its own.
+  const edge = await loadConfigPart('support');
+  let id: string | null;
+  if (edge) {
+    id = edge.value;
+  } else {
+    const { data } = await supabase.rpc('support_contact_id');
+    id = (data as string | null) ?? null;
+  }
   queryClient.setQueryData(queryKeys.messages.supportContact(), id);
   return id;
 }

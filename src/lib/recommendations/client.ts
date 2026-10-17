@@ -13,6 +13,7 @@
  */
 
 import { supabase } from '../supabase';
+import { loadConfigPart } from '../configBundle';
 import {
   DEFAULT_REC_CONFIG,
   DEFAULT_REC_PREFERENCES,
@@ -92,8 +93,15 @@ export async function fetchRecommendedOrder(
   return result.items.map((item) => item.id);
 }
 
-/** Per-viewer flags. Falls back to everything-off, which is a safe, working state. */
+/**
+ * Per-viewer flags. Falls back to everything-off, which is a safe, working state.
+ *
+ * Read through the Worker (lib/configBundle.ts, part 'rec') when it serves the route — the same
+ * rec_get_config, called with this account's token — and from the direct RPC otherwise.
+ */
 export async function fetchRecConfig(): Promise<RecConfig> {
+  const edge = await loadConfigPart('rec');
+  if (edge) return { ...DEFAULT_REC_CONFIG, ...edge.value };
   try {
     const { data, error } = await supabase.rpc('rec_get_config');
     if (error || !data) return DEFAULT_REC_CONFIG;

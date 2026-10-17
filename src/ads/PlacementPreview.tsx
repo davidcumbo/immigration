@@ -172,8 +172,9 @@ function StoriesPreview({ image, video, advertiser, headline, body, cta, host, s
 }
 
 /**
- * The sponsored Short (the app's ShortAdSlide): one full screen among the Shorts, the video filling
- * it, the advertiser with "Sponsored" and the words at the bottom left, the CTA where a Short has
+ * The sponsored Short (the app's ShortAdSlide): one full screen among the Shorts, the video shown
+ * whole (full width on a phone, black above and below on taller screens), the advertiser with
+ * "Sponsored" and the words at the bottom left, the CTA where a Short has
  * its comment bar, and down the right edge only the sound and the ad's menu — no likes, saves or
  * comments: those belong to people's posts.
  */

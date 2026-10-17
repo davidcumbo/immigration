@@ -40,7 +40,7 @@ export interface BusinessEnv {
   SUPABASE_ANON_KEY: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   SIGNING_SECRET: string;
-  /** The platform bucket: Business reads private/talent-cv/* and writes partner-offers/* and market-listings/* only. */
+  /** The platform bucket: Business reads private/talent-cv/* and writes partner-offers/*, market-listings/* and org-branding/* only. */
   MEDIA?: R2Bucket;
   /** Cloudflare Images: re-encodes a product photo that is outside the image profile. */
   IMAGES?: ImagesBinding;
@@ -140,6 +140,8 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_market_get_order: "read",
   business_market_set_order_status: "market_write",
   business_market_add_order_note: "market_write",
+  // The organization's page on HIMMIH: its logo and cover (the pictures arrive via /api/biz/org/image).
+  business_set_org_branding: "write",
   business_admin_queue: "admin",
   business_admin_verification_detail: "admin",
   business_admin_review_verification: "admin",
@@ -527,24 +529,45 @@ async function handlePartnerImage(request: Request, url: URL, env: BusinessEnv, 
   return jsonResponse(deps, { data: { url: `/media/${key}` } }, 200, setCookie ? { "Set-Cookie": setCookie } : {});
 }
 
-// ── HIMMIH BUY: product photos ───────────────────────────────────────────────────────────
+// ── Measured pictures: HIMMIH BUY product photos, and the organization's logo and cover ──────
 
 const MARKET_IMAGE_MESSAGE = "Choose a JPEG, PNG or WebP image of 15 MB or less.";
-/** Stored bytes a member may add to a shop per day (the per-upload ceiling is the profile's 2 MB). */
+/** Stored bytes a member may add to an organization per day (the per-upload ceiling is the profile's 2 MB). */
 const MARKET_UPLOAD_DAILY_BYTES = 200 * 1024 * 1024;
+
+interface MeasuredImageRoute {
+  /** The database function that decides whether the caller may store this picture for the organization. */
+  permission: "business_market_can_upload" | "business_org_can_brand";
+  /** Where it lands, `<prefix>/<org>/<uuid>.<ext>`: the only path the matching save function accepts. */
+  prefix: "market-listings" | "org-branding";
+  event: string;
+}
 
 /**
  * POST /api/biz/market/image?org=… (multipart, field "file") — a photo for a product of the
- * organization. Same-origin + session + CSRF like every write; the database decides whether the
- * caller may manage that organization's products (business_market_can_upload). What is stored is
- * decided by what the file MEASURES (worker/imageProfile.ts, as the social upload route does): a
- * readable image inside the standard profile is kept as sent, one outside it is re-encoded here
- * through the IMAGES binding, and anything else — unreadable, a decompression bomb, a file that
- * cannot be re-encoded — is refused; the oversized original is never a fallback. The object lands
- * under market-listings/<org>/<uuid>.<ext>, the only path business_market_save_listing accepts
- * for that organization.
+ * organization; business_market_save_listing accepts only market-listings/<org>/… for it.
  */
-async function handleMarketImage(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+function handleMarketImage(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  return storeMeasuredImage(request, url, env, deps, { permission: "business_market_can_upload", prefix: "market-listings", event: "business_market_image_uploaded" });
+}
+
+/**
+ * POST /api/biz/org/image?org=… (multipart, field "file") — the organization's logo or cover, shown on
+ * its page on HIMMIH; business_set_org_branding accepts only org-branding/<org>/… for them.
+ */
+function handleOrgImage(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  return storeMeasuredImage(request, url, env, deps, { permission: "business_org_can_brand", prefix: "org-branding", event: "business_org_image_uploaded" });
+}
+
+/**
+ * Stores one picture for an organization. Same-origin + session + CSRF like every write; the database
+ * decides whether the caller may (route.permission). What is stored is decided by what the file
+ * MEASURES (worker/imageProfile.ts, as the social upload route does): a readable image inside the
+ * standard profile is kept as sent, one outside it is re-encoded here through the IMAGES binding, and
+ * anything else — unreadable, a decompression bomb, a file that cannot be re-encoded, an animation —
+ * is refused; the oversized original is never a fallback.
+ */
+async function storeMeasuredImage(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps, route: MeasuredImageRoute): Promise<Response> {
   const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
   await rateLimit(deps, session.uid, "upload");
   const org = url.searchParams.get("org") || "";
@@ -555,7 +578,7 @@ async function handleMarketImage(request: Request, url: URL, env: BusinessEnv, d
   if (type !== "multipart/form-data") throw new BusinessHttpError(415, "Invalid request.");
   if (!env.MEDIA) throw new BusinessHttpError(503, "HIMMIH Business is not configured yet.");
 
-  const allowed = await userRpc(env, session.at, "business_market_can_upload", { p_org_id: org });
+  const allowed = await userRpc(env, session.at, route.permission, { p_org_id: org });
   if (!allowed.ok) {
     const mapped = mapBusinessRpcError(allowed.status, allowed.data);
     throw new BusinessHttpError(mapped.status, mapped.error);
@@ -571,7 +594,7 @@ async function handleMarketImage(request: Request, url: URL, env: BusinessEnv, d
   const profile = IMAGE_PROFILES.standard;
   let bytes = new Uint8Array(await file.arrayBuffer());
   let measured = measureImage(bytes);
-  // A product photo is a still picture: an animation is refused before any decoder sees it.
+  // A product photo, a logo and a cover are still pictures: an animation is refused before any decoder sees it.
   if (measured?.format === "gif") throw new BusinessHttpError(415, MARKET_IMAGE_MESSAGE);
   const verdict = judgeImage(measured, bytes.byteLength, profile);
   if (verdict.action === "reject") throw new BusinessHttpError(415, MARKET_IMAGE_MESSAGE);
@@ -584,9 +607,9 @@ async function handleMarketImage(request: Request, url: URL, env: BusinessEnv, d
   const stored = measured ? storedImageType(measured.format) : null;
   if (!stored) throw new BusinessHttpError(415, MARKET_IMAGE_MESSAGE);
 
-  const key = `market-listings/${org.toLowerCase()}/${crypto.randomUUID()}.${stored.extension}`;
+  const key = `${route.prefix}/${org.toLowerCase()}/${crypto.randomUUID()}.${stored.extension}`;
   await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: stored.contentType } });
-  logEvent("business_market_image_uploaded", { user: session.uid, org, format: measured?.format, normalized: verdict.action === "normalize" });
+  logEvent(route.event, { user: session.uid, org, format: measured?.format, normalized: verdict.action === "normalize" });
   return jsonResponse(deps, { data: { url: `/media/${key}` } }, 200, setCookie ? { "Set-Cookie": setCookie } : {});
 }
 
@@ -628,6 +651,7 @@ export async function handleBusinessRequest(request: Request, url: URL, env: Bus
     if (pathname === "/api/biz/talent/cv" && request.method === "GET") return await handleTalentCv(request, url, env, deps);
     if (pathname === "/api/biz/partners/image" && request.method === "POST") return await handlePartnerImage(request, url, env, deps);
     if (pathname === "/api/biz/market/image" && request.method === "POST") return await handleMarketImage(request, url, env, deps);
+    if (pathname === "/api/biz/org/image" && request.method === "POST") return await handleOrgImage(request, url, env, deps);
     if (pathname.startsWith("/api/biz/rpc/") && request.method === "POST") {
       return await handleRpc(pathname.slice("/api/biz/rpc/".length), request, url, env, deps);
     }

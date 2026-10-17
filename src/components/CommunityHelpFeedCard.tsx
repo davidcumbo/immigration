@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { HandHeart, MapPin, Users } from 'lucide-react';
 import { motion } from 'motion/react';
+import { motionSprings } from '../lib/motion';
+import { usePlatformReducedMotion } from './ui/PlatformMotion';
 import { cn, formatRelativeTime } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { PostCarousel } from './PostCarousel';
@@ -21,6 +23,7 @@ interface HelpItem {
 interface CommunityHelpFeedCardProps {
   requests: HelpItem[];
   className?: string;
+  priority?: boolean;
 }
 
 /**
@@ -31,7 +34,8 @@ interface CommunityHelpFeedCardProps {
  * not. Financial values are display-only: confirmed_gross/progress_pct come
  * straight from community_help_public_list, never computed here.
  */
-export function CommunityHelpFeedCard({ requests, className }: CommunityHelpFeedCardProps) {
+export function CommunityHelpFeedCard({ requests, className, priority = false }: CommunityHelpFeedCardProps) {
+  const reduceMotion = usePlatformReducedMotion();
   const navigate = useNavigate();
   const { t, language } = useLanguage();
   const [activeIndex, setActiveIndex] = useState(0);
@@ -40,9 +44,13 @@ export function CommunityHelpFeedCard({ requests, className }: CommunityHelpFeed
 
   return (
     <motion.div
-      layout
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
+      data-motion-reveal="managed"
+      layout={reduceMotion ? false : 'position'}
+      initial={reduceMotion || priority ? false : { opacity: 0, y: 22, scale: 0.985 }}
+      animate={reduceMotion || priority ? { opacity: 1, y: 0, scale: 1 } : undefined}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.14 }}
+      transition={reduceMotion ? { duration: 0 } : motionSprings.card}
       className={cn(
         "bg-surface border border-border rounded-sm overflow-hidden mb-4 relative",
         className

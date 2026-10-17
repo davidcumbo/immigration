@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, ShoppingCart } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
+import { cn } from '../../lib/utils';
 import type { MarketItem } from '../../lib/marketDirectory';
 import { MarketPrice } from './MarketListingFacts';
 import './market.css';
@@ -11,6 +12,9 @@ import './market.css';
  * square box with the cart control on its corner, then only the title and the price. The whole card
  * opens the listing, where everything else is. The cart control is the platform's save: a saved
  * product goes to the "Carrinho" collection in Guardados, and the symbol fills when it is there.
+ *
+ * `tile` is the small form an organization's page lists its products in (market.css `.market-cell--tile`):
+ * four across, the name centred under the picture, no cart control — the saving props are unused there.
  */
 export function MarketProductCard({
   item,
@@ -19,6 +23,7 @@ export function MarketProductCard({
   canSave,
   saving,
   onToggleSave,
+  tile = false,
 }: {
   item: MarketItem;
   isOwn: boolean;
@@ -28,17 +33,18 @@ export function MarketProductCard({
   saving: boolean;
   /** `source` is the picture the "fly to cart" animation starts from. */
   onToggleSave: (item: MarketItem, source: HTMLElement | null) => void;
+  tile?: boolean;
 }) {
   const { t } = useLanguage();
   const href = `/market/${item.id}`;
   const media = useRef<HTMLAnchorElement>(null);
 
   return (
-    <article className="market-cell">
+    <article className={cn('market-cell', tile && 'market-cell--tile')}>
       <Link ref={media} to={href} className="market-cell-media" aria-label={item.name}>
         <img src={item.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
       </Link>
-      {canSave && !isOwn && (
+      {canSave && !isOwn && !tile && (
         <button
           type="button"
           className="ui-control market-cell-save"

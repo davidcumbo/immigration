@@ -70,6 +70,16 @@ create table public.community_rate_limits (
 alter table public.community_rate_limits enable row level security;
 revoke all on public.community_rate_limits from anon, authenticated;
 
+-- community_rate_limit() (extracted verbatim by the runner: hub_set_timezone applies it) writes an
+-- audit row through this when it refuses a caller; the audit table is not under test here. The
+-- parameter list is production's (20260821130000_community_management_rpcs.sql).
+create function public.community_audit_write(
+  p_action text, p_outcome text default 'success', p_target_user_id uuid default null,
+  p_target_resource text default null, p_target_id uuid default null, p_country_id uuid default null,
+  p_city text default null, p_event_id uuid default null, p_previous_state jsonb default null,
+  p_new_state jsonb default null
+) returns void language plpgsql as $$ begin end $$;
+
 -- A suite flips the compliance lock with `set local test.pending_compliance = 'true'`.
 create function public.has_pending_compliance() returns boolean language sql stable as $$
   select coalesce(nullif(current_setting('test.pending_compliance', true), '')::boolean, false)
@@ -221,12 +231,9 @@ create table public.worker_action_log (
   created_at timestamptz not null default now()
 );
 
--- moderate_business() calls these two from the financial system; the verification suite only
--- needs them to answer, not to bill.
-create function public.fin_can_moderate() returns boolean language sql stable as $$
-  select coalesce(public.is_admin(), false) or exists (
-    select 1 from public.workers w where w.id = auth.uid() and w.is_active and w.permissions ? 'approvals');
-$$;
+-- moderate_business() bills through this one from the financial system; the verification suite
+-- only needs it to answer. Its gate, fin_can_moderate(), is the real one: the runner extracts it
+-- (and fin_my_rank, fin_role_rank) from their migrations.
 create function public.fin_record(
   p_kind text, p_category_code text, p_idempotency_key text, p_entity_type text, p_entity_id uuid,
   p_subject_user_id uuid, p_business_id uuid, p_employee_id uuid, p_approval_action text, p_description text

@@ -34,7 +34,8 @@ interface UnreadCounts {
 }
 
 function refresh(): void {
-  void refreshSessionPulse({ force: true });
+  // After marking things read: from the database, not from the edge's cache of the old answer.
+  void refreshSessionPulse({ force: true, fresh: true });
 }
 
 export function useUnreadCounts(): UnreadCounts {

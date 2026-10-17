@@ -21,6 +21,7 @@ import { fetchSupportContactId } from '../lib/supportContact';
 import { ProfessionalHub, useHubBusinessProfile } from './ProfessionalHub';
 import { formatBookingSlot } from '../lib/professionalHub';
 import { PageHeader } from '../components/ui/PageHeader';
+import { JoinSessionButton } from '../components/mentoring/JoinSessionButton';
 
 // Shape returned by the `get_user_stats` RPC.
 interface UserStats {
@@ -291,33 +292,41 @@ export function Dashboard() {
             ) : (
               <div className="space-y-3">
                 {myBookings!.map((booking) => (
-                  <Link
+                  <div
                     key={booking.id}
-                    to="/reservations"
-                    className="p-4 bg-surface-2/30 border border-border rounded-sm flex flex-wrap items-center justify-between gap-3 group hover:border-accent/30 transition-all"
+                    className="p-4 bg-surface-2/30 border border-border rounded-sm has-[a:hover]:border-accent/30 transition-all"
                   >
-                    <div className="flex items-center gap-4 min-w-0">
-                      <div className="w-11 h-11 rounded-sm bg-surface flex items-center justify-center text-accent border border-border shrink-0">
-                        <Calendar size={20} />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="font-semibold text-foreground group-hover:text-accent transition-colors text-sm break-words">
-                          {booking.business?.name || booking.business?.business_name || t('specialist') || 'Especialista'}
+                    {/* The card is the box; the Link is the row inside it, so the video session's
+                        button sits in the same card and never inside the Link. The hover look
+                        (name, chevron, border) follows the Link alone, not the button. */}
+                    <Link
+                      to="/reservations"
+                      className="group flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-4 min-w-0">
+                        <div className="w-11 h-11 rounded-sm bg-surface flex items-center justify-center text-accent border border-border shrink-0">
+                          <Calendar size={20} />
                         </div>
-                        <div className="text-xs text-muted-foreground font-semibold flex items-center gap-2 mt-1">
-                          <Clock size={12} className="text-accent shrink-0" />
-                          {formatBookingSlot(booking.booking_date, booking.booking_time)}
+                        <div className="min-w-0">
+                          <div className="font-semibold text-foreground group-hover:text-accent transition-colors text-sm break-words">
+                            {booking.business?.name || booking.business?.business_name || t('specialist') || 'Especialista'}
+                          </div>
+                          <div className="text-xs text-muted-foreground font-semibold flex items-center gap-2 mt-1">
+                            <Clock size={12} className="text-accent shrink-0" />
+                            {formatBookingSlot(booking.booking_date, booking.booking_time)}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <div className="px-3 py-1.5 rounded-sm text-xs font-semibold flex items-center gap-2 border bg-accent/10 text-accent border-accent/20">
-                        {booking.status === 'approved' ? <CheckCircle2 size={12} /> : <Clock size={12} />}
-                        {booking.status === 'approved' ? t('confirmed') : t('pending')}
+                      <div className="flex items-center gap-3 shrink-0">
+                        <div className="px-3 py-1.5 rounded-sm text-xs font-semibold flex items-center gap-2 border bg-accent/10 text-accent border-accent/20">
+                          {booking.status === 'approved' ? <CheckCircle2 size={12} /> : <Clock size={12} />}
+                          {booking.status === 'approved' ? t('confirmed') : t('pending')}
+                        </div>
+                        <ChevronRight size={18} className="text-muted-foreground group-hover:text-foreground transition-all" />
                       </div>
-                      <ChevronRight size={18} className="text-muted-foreground group-hover:text-foreground transition-all" />
-                    </div>
-                  </Link>
+                    </Link>
+                    {booking.status === 'approved' && <JoinSessionButton bookingId={booking.id} className="mt-3 justify-end" />}
+                  </div>
                 ))}
               </div>
             )}

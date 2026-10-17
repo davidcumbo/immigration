@@ -56,16 +56,17 @@ export function ShortsBrowseGrid({
   enabled = true, emptyMessage, endMessage, className, sponsored = false,
 }: ShortsBrowseGridProps) {
   const loaderRef = useRef<HTMLDivElement>(null);
+  const { session } = useAuth();
+  const viewerId = session?.user?.id ?? null;
 
   const {
     data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading,
   } = useInfiniteQuery({
-    // Still rooted at 'feed' (queryKeys.feed.shortsGrid) rather than 'shorts': the root is
-    // what decides persistence eligibility, and keeping it means a returning visitor still
-    // paints a restored grid instead of a spinner — the behaviour this query had on Home.
-    // Safe to persist for the same reason it was before: these rows are public Shorts
-    // metadata, and the poster tokens live in component state, never in the cache.
-    queryKey: queryKeys.feed.shortsGrid(),
+    // Viewer-scoped and never persisted: the rows leave out this viewer's blocked and muted
+    // authors and carry their viewer_liked/viewer_saved/viewer_following. Still rooted at
+    // 'feed', so a new post's invalidation of ['feed'] reaches it. The poster tokens live in
+    // component state, never in the cache.
+    queryKey: queryKeys.feed.shortsGrid(viewerId),
     queryFn: async ({ pageParam }: { pageParam: string | null }) => {
       const items = await fetchBrowseFeed(SHORTS_GRID_PAGE_SIZE, pageParam);
       return { items, nextBefore: items.at(-1)?.published_at ?? null };
@@ -80,8 +81,6 @@ export function ShortsBrowseGrid({
   });
 
   const items = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data]);
-  const { session } = useAuth();
-  const viewerId = session?.user?.id ?? null;
   const exploreAds = useExploreAds({ enabled: sponsored && enabled, items });
 
   const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>({});

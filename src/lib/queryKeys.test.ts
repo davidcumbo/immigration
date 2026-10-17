@@ -90,6 +90,7 @@ describe('queryKeys factory', () => {
       [queryKeys.credits.balance(USER_A), queryKeys.credits.balance(USER_B)],
       [queryKeys.admin.userStats(USER_A), queryKeys.admin.userStats(USER_B)],
       [queryKeys.shorts.config(USER_A), queryKeys.shorts.config(USER_B)],
+      [queryKeys.feed.shortsGrid(USER_A), queryKeys.feed.shortsGrid(USER_B)],
       [queryKeys.feedInteractions.forViewer(USER_A, 1), queryKeys.feedInteractions.forViewer(USER_B, 1)],
     ];
     for (const [a, b] of pairs) {
@@ -100,11 +101,10 @@ describe('queryKeys factory', () => {
   describe('feedInteractions is a separate root from feed, not a child of it', () => {
     it('does NOT start with the persisted "feed" root', () => {
       // The whole point of the separate root. isPersistablePublicQueryKey
-      // decides persistence from queryKey[0] alone, and 'feed' is on the
-      // public allowlist — so a key merely prefixed with 'feed' would have
-      // silently inherited persistence for viewer-specific like/save/repost
-      // state. queryPolicy.test.ts asserts the persistence side; this asserts
-      // the key shape that makes it true.
+      // starts from queryKey[0], and 'feed' is on the public allowlist — so
+      // viewer-specific like/save/repost state is kept off that root rather
+      // than resting on the viewer marker alone. queryPolicy.test.ts asserts
+      // the persistence side; this asserts the key shape that makes it true.
       const key = queryKeys.feedInteractions.forViewer(USER_A, 2);
       expect(key[0]).toBe('feed-interactions');
       expect(key[0]).not.toBe('feed');

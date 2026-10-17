@@ -27,10 +27,15 @@
  * send every colo's next request to the database at once. The pool is REFRESHED instead, by
  * the FeedPoolRefresher Durable Object (worker/feed/refresher.ts), which folds every request
  * inside a five-second window into one database call and one cache write.
+ *
+ * SESSION PULSE. The same route, the same signature, also carries `kind: "session_pulse"` events
+ * (migration 20261015141000): the accounts whose unread/compliance flags may have changed, so
+ * their cached pulse is dropped. Parsed and applied in worker/events/pulseEvents.ts.
  */
 
 import { invalidatePost, type FeedPool, type LeavesEnv } from '../feed/leaves';
 import { cacheKeys } from '../cache/keys';
+import { applyPulseEvent, isPulseEventBody, parsePulseEvent } from './pulseEvents';
 
 export const DB_EVENT_ROUTE = '/api/internal/db-event';
 export const DB_EVENT_MAX_BODY_BYTES = 16 * 1024;
@@ -85,6 +90,14 @@ export interface DbEventsDeps {
   json(data: unknown, status?: number, extra?: Record<string, string>): Response;
   now?: () => number;
   newId?: () => string;
+  /**
+   * ctx.waitUntil. A session-pulse event's deletes run a couple of seconds after the event (see
+   * worker/events/pulseEvents.ts), so pg_net gets its answer at once and the work finishes after.
+   * Without it (tests) the work is awaited before answering.
+   */
+  waitUntil?: (promise: Promise<unknown>) => void;
+  /** Test seam for the pulse events' delay. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 // ── Signature ───────────────────────────────────────────────────────────────────────────────
@@ -263,6 +276,24 @@ export async function handleDbEvent(request: Request, env: DbEventsEnv, deps: Db
   } catch {
     return deps.json({ error: 'Invalid request body.' }, 400);
   }
+
+  // Whose session pulse may have changed (worker/events/pulseEvents.ts, migration 20261015141000).
+  // Same signature, same route, its own closed set of tables.
+  if (isPulseEventBody(parsed)) {
+    const pulseEvent = parsePulseEvent(parsed);
+    if (!pulseEvent) return deps.json({ error: 'Unknown event.' }, 400);
+    const now = deps.now ?? Date.now;
+    const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+    const work = applyPulseEvent(env, pulseEvent, { now, sleep }).then(
+      // One payload-free line per event: table, operation, counts. Never an account id.
+      (outcome) => console.log(JSON.stringify({ msg: 'db_event', kind: 'session_pulse', table: pulseEvent.table, op: pulseEvent.op, members: pulseEvent.members.length, ...outcome })),
+      (error) => console.error(JSON.stringify({ msg: 'session_pulse_event_failed', reason: (error as Error)?.name ?? 'unknown' })),
+    );
+    if (deps.waitUntil) deps.waitUntil(work);
+    else await work;
+    return deps.json({ ok: true, kind: 'session_pulse', members: pulseEvent.members.length, due: pulseEvent.due.size }, 200);
+  }
+
   const event = parseDbEvent(parsed);
   if (!event) return deps.json({ error: 'Unknown event.' }, 400);
 

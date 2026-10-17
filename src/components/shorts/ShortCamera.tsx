@@ -25,6 +25,8 @@ type Status = 'starting' | 'ready' | 'countdown' | 'recording' | 'paused' | 'fin
 type Facing = 'user' | 'environment';
 const TIMERS = [0, 3, 10] as const;
 const MIN_CLIP_MS = 1000;
+/** Container query units (cqw/cqh): iOS 16 and later. Without them the grid covers the viewfinder. */
+const CONTAINER_UNITS = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('width', '1cqw');
 
 /**
  * The Shorts camera: record in the app, the way creators expect from TikTok — full screen,
@@ -50,8 +52,9 @@ export default function ShortCamera({ maxSeconds, onCaptured, onPickFile, onClos
   const [timer, setTimer] = useState<(typeof TIMERS)[number]>(0);
   const [countdown, setCountdown] = useState(0);
   const [grid, setGrid] = useState(false);
-  // A landscape camera (a laptop's) is shown whole, so the preview is exactly what is recorded.
-  const [landscape, setLandscape] = useState(false);
+  // The camera's own frame size, so the grid can be drawn over the recorded frame alone.
+  const [frame, setFrame] = useState<{ w: number; h: number } | null>(null);
+  const gridFrame = CONTAINER_UNITS ? frame : null;
   const [elapsedMs, setElapsedMs] = useState(0);
   const [marks, setMarks] = useState<number[]>([]);
 
@@ -305,18 +308,40 @@ export default function ShortCamera({ maxSeconds, onCaptured, onPickFile, onClos
   return (
     <div className="fixed inset-0 z-[200] flex flex-col bg-black text-white" role="dialog" aria-modal="true" aria-label={t('shortCameraTitle')}
       data-testid="short-camera">
-      <div className="relative min-h-0 flex-1 overflow-hidden">
+      {/* A size container, so the grid below can work out the shown frame's size in CSS. */}
+      <div className="relative min-h-0 flex-1 overflow-hidden [container-type:size]">
+        {/* The whole frame, never cropped: what is shown is exactly what is recorded, and
+            exactly what viewers will see (shortFitMode is always contain). A cover preview
+            hid the sides of a 9:16 take on a taller phone screen. */}
         <video
           ref={videoRef}
-          className={cn('h-full w-full', landscape ? 'object-contain' : 'object-cover', facing === 'user' && '-scale-x-100')}
-          onLoadedMetadata={(event) => setLandscape(event.currentTarget.videoWidth > event.currentTarget.videoHeight)}
+          className={cn('h-full w-full object-contain', facing === 'user' && '-scale-x-100')}
+          onLoadedMetadata={(event) => {
+            const { videoWidth: w, videoHeight: h } = event.currentTarget;
+            setFrame(w > 0 && h > 0 ? { w, h } : null);
+          }}
           muted
           playsInline
           autoPlay
         />
 
+        {/* Thirds of the RECORDED frame: the same contain box as the video (as wide as the
+            viewfinder allows at the frame's own shape, centred), not the black bands around
+            it. Until the camera reports its size — or on a browser without container units
+            (iOS before 16), where the width would be dropped — the whole viewfinder. */}
         {grid && (
-          <div className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3" aria-hidden="true">
+          <div
+            className={cn(
+              'pointer-events-none absolute grid grid-cols-3 grid-rows-3',
+              gridFrame ? 'left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2' : 'inset-0',
+            )}
+            style={gridFrame ? {
+              width: `min(100cqw, calc(100cqh * ${gridFrame.w} / ${gridFrame.h}))`,
+              aspectRatio: `${gridFrame.w} / ${gridFrame.h}`,
+            } : undefined}
+            aria-hidden="true"
+            data-testid="short-camera-grid"
+          >
             {Array.from({ length: 9 }, (_, i) => <span key={i} className="border border-white/20" />)}
           </div>
         )}

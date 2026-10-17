@@ -1,8 +1,10 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { usePlatformReducedMotion } from './ui/PlatformMotion';
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from 'lucide-react';
 import { Toast, ToastType } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
+import { motionDurations, motionSprings } from '../lib/motion';
 
 interface ToastContainerProps {
   toasts: Toast[];
@@ -22,6 +24,7 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, removeTo
 };
 
 const ToastItem: React.FC<{ toast: Toast; onRemove: () => void }> = ({ toast, onRemove }) => {
+  const reduceMotion = usePlatformReducedMotion();
   const icons = {
     success: <CheckCircle2 className="text-accent" size={20} />,
     error: <AlertCircle className="text-error" size={20} />,
@@ -47,10 +50,11 @@ const ToastItem: React.FC<{ toast: Toast; onRemove: () => void }> = ({ toast, on
 
   return (
     <motion.div
-      layout
-      initial={{ opacity: 0, x: 50, scale: 0.9 }}
+      layout={!reduceMotion}
+      initial={{ opacity: 0, x: reduceMotion ? 0 : 14, scale: reduceMotion ? 1 : 0.985 }}
       animate={{ opacity: 1, x: 0, scale: 1 }}
-      exit={{ opacity: 0, x: 20, scale: 0.9, transition: { duration: 0.2 } }}
+      exit={{ opacity: 0, x: reduceMotion ? 0 : 8, scale: reduceMotion ? 1 : 0.99, transition: { duration: motionDurations.fast, ease: 'easeIn' } }}
+      transition={reduceMotion ? { duration: motionDurations.fast } : { ...motionSprings.control, opacity: { duration: motionDurations.fast }, layout: motionSprings.control }}
       className={cn(
         "pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border backdrop-blur-md min-w-[300px] max-w-md",
         bgColors[toast.type]

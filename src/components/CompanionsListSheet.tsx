@@ -1,7 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Avatar } from './Avatar';
@@ -9,7 +9,7 @@ import { AccompanyButton } from './AccompanyButton';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { queryKeys } from '../lib/queryKeys';
-import { fetchAccompanying, fetchCompanions } from '../lib/recommendations/accompany';
+import { fetchAccompanying, fetchCompanions, seedAccompanyStatuses } from '../lib/recommendations/accompany';
 
 /**
  * Companheiros / Acompanhando — the list a profile's counter row opens.
@@ -35,12 +35,20 @@ export function CompanionsListSheet({
   const { session } = useAuth();
   const viewerId = session?.user?.id;
 
+  const queryClient = useQueryClient();
+
   const { data, isLoading } = useQuery({
     queryKey:
       kind === 'companions'
         ? queryKeys.accompany.companions(viewerId, userId)
         : queryKeys.accompany.accompanying(viewerId, userId),
-    queryFn: () => (kind === 'companions' ? fetchCompanions(userId) : fetchAccompanying(userId)),
+    queryFn: async () => {
+      const startedAt = Date.now();
+      const list = await (kind === 'companions' ? fetchCompanions(userId) : fetchAccompanying(userId));
+      // Each row already says whether the viewer accompanies it, so its button asks nothing.
+      seedAccompanyStatuses(queryClient, viewerId, list.map((row) => [row.id, { following: row.accompanying }]), startedAt);
+      return list;
+    },
     enabled: open && Boolean(viewerId) && Boolean(userId),
   });
 

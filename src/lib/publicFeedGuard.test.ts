@@ -39,14 +39,15 @@ describe('Feed renders a static landing view for anonymous visitors', () => {
 
   it('disables the main feed query when anonymous', () => {
     // The feed's data lives in its hook; Feed.tsx calls it with the session.
-    expect(FEED_SOURCE).toMatch(/useHomeFeed\(\{ session, t \}\)/);
+    expect(FEED_SOURCE).toContain("useHomeFeed({ session, t, enabled: feedMode === 'text' })");
     const queryStart = HOME_FEED_SOURCE.indexOf('const query = useInfiniteQuery({');
     const queryEnd = HOME_FEED_SOURCE.indexOf('\n  });', queryStart);
     expect(queryStart, 'useInfiniteQuery call not found').toBeGreaterThan(-1);
     expect(queryEnd, 'end of useInfiniteQuery options object not found').toBeGreaterThan(queryStart);
     const queryBlock = HOME_FEED_SOURCE.slice(queryStart, queryEnd);
-    expect(queryBlock).toMatch(/enabled:\s*!isAnonymous/);
+    expect(queryBlock).toMatch(/enabled:\s*canFetch/);
     expect(HOME_FEED_SOURCE).toMatch(/const isAnonymous = !session;/);
+    expect(HOME_FEED_SOURCE).toMatch(/const canFetch = enabled && !isAnonymous;/);
     // And the Vídeos tab's own query, which stays in the component.
     const videoStart = FEED_SOURCE.indexOf('} = useInfiniteQuery({');
     const videoBlock = FEED_SOURCE.slice(videoStart, FEED_SOURCE.indexOf('\n  });', videoStart));

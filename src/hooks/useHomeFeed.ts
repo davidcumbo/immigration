@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { FEED_QUERY_KEY, INITIAL_FEED_PAGE_PARAM, normalizeFeedPageParam, type FeedPageParam } from '../lib/feedQuery';
 import { INFINITE_QUERY_MAX_PAGES, QUERY_TIMING } from '../lib/queryPolicy';
 import { WORKER_READ_ROUTES_ENABLED } from '../lib/workerReadRoutes';
+import { freshAccessToken } from '../lib/freshAccessToken';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { queryKeys } from '../lib/queryKeys';
 import { fetchFeedSessionPage, fetchRecConfig, openFeedSession } from '../lib/recommendations/client';
@@ -14,9 +15,17 @@ import { groupStoriesByAuthor } from '../lib/storyFeedGroups';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { mapReferencedArticle, POST_REFERENCE_SELECT } from '../lib/postReference';
+import { pendingModerationNote, POST_MODERATION_SELECT } from '../lib/postModeration';
 import { fetchFeedOverlay } from '../lib/feedOverlayClient';
 import { mergeFeedOverlay, rankingForGeneration, uncoveredFeedIds, type FeedOverlay } from '../lib/feedOverlay';
-import { fetchHomePage, homeAggregatorState, overlayAnswerOf, type HomePagePayload } from '../lib/homeAggregatorClient';
+import { fetchHomePage, homeAggregatorState, journeyAnswerOf, overlayAnswerOf, type HomePagePayload } from '../lib/homeAggregatorClient';
+import {
+  applyJourneyState,
+  fetchJourneyViewerState,
+  journeyIdsForState,
+  uncoveredJourneyIds,
+  withJourneyAnswer,
+} from '../lib/journeyViewerState';
 import { primePlaybackTokens } from '../lib/shortsClient';
 import { HOME_STRIP_LIMIT } from '../lib/homeStrips';
 import {
@@ -42,6 +51,9 @@ import { useReconnectEffect } from '../lib/networkStatus';
  *   - the personal layer: one request, `feed_viewer_overlay()` (lib/feedOverlayClient.ts) —
  *     the viewer's likes, reposts and saves on the page, blocked authors, and on the first page
  *     the post and story rankings. It replaced six requests that each repainted the feed.
+ *   - the journey cards' state (stamped / reposted / saved): carried by the aggregator's answer,
+ *     or ONE `journey_viewer_state()` request for the page's journeys (lib/journeyViewerState.ts).
+ *     Each card used to make three requests of its own.
  *
  * The page waits for its personal layer (briefly — OVERLAY_TIMEOUT_MS) so it is drawn ONCE,
  * complete. What is drawn, and when it may change, is decided in lib/homeFeed.ts.
@@ -86,21 +98,23 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** The ids on a page the personal layer answers for: its posts, and every account behind its content. */
-function overlayIdsOf(page: HomeFeedPage): { postIds: string[]; authorIds: string[] } {
+/** The ids on a page the personal layer answers for: its posts, its journeys, and every account behind its content. */
+function overlayIdsOf(page: HomeFeedPage): { postIds: string[]; authorIds: string[]; journeyIds: string[] } {
   const postIds: string[] = [];
+  const journeyIds: string[] = [];
   const authors = new Set<string>();
   for (const item of page.items) {
     if (item.type === 'post') {
       postIds.push(item.id);
       if (item.authorUserId) authors.add(item.authorUserId);
     } else if (item.type === 'turismo_journey') {
+      journeyIds.push(item.id);
       if (item.author?.id) authors.add(item.author.id);
     } else if (item.type === 'turismo_group') {
       (item.posts ?? []).forEach((story: { user_id?: string }) => { if (story.user_id) authors.add(story.user_id); });
     }
   }
-  return { postIds, authorIds: [...authors] };
+  return { postIds, authorIds: [...authors], journeyIds: journeyIdsForState(journeyIds) };
 }
 
 type FeedData = InfiniteData<HomeFeedPage, FeedPageParam>;
@@ -123,7 +137,9 @@ function seedHomeStrips(queryClient: ReturnType<typeof useQueryClient>, viewerId
   const authorIds = Array.from(new Set(active.map((story) => story.user_id))).sort();
   queryClient.setQueryData(queryKeys.recommendations.blockedAmong(viewerId, 'stories', authorIds), new Set(payload.overlay.blocked));
   queryClient.setQueryData(['shorts-viral-row'], payload.shorts.rows);
-  primePlaybackTokens(payload.shorts.tokens);
+  // Stamped now, with the payload's own lifetimes: this runs inside the page loader, so "now"
+  // is when the answer arrived — the only clock a token's usability may be judged by.
+  primePlaybackTokens(payload.shorts.tokens, { ttl: payload.shorts.ttl, posterTtl: payload.shorts.poster_ttl });
 }
 
 export type HomeFeedStatus = 'anonymous' | 'loading' | 'error' | 'ready';
@@ -155,12 +171,16 @@ export interface HomeFeed {
 export function useHomeFeed({
   session,
   t,
+  enabled = true,
 }: {
   session: Session | null;
   t: (key: string) => string;
+  /** Keep the current feed in memory while another mode is open, without starting more work. */
+  enabled?: boolean;
 }): HomeFeed {
   const queryClient = useQueryClient();
   const isAnonymous = !session;
+  const canFetch = enabled && !isAnonymous;
   const viewerId = session?.user?.id;
   const overlayKey = queryKeys.feedInteractions.overlay(viewerId);
 
@@ -176,7 +196,7 @@ export function useHomeFeed({
     staleTime: QUERY_TIMING.standardStaleTime,
     queryKey: queryKeys.recommendations.config(viewerId),
     queryFn: fetchRecConfig,
-    enabled: !isAnonymous,
+    enabled: canFetch,
   });
   const homeFeedSessionsEnabled = recConfig?.homeFeedSessions === true;
 
@@ -208,6 +228,26 @@ export function useHomeFeed({
    * be drawn complete; a late answer still lands (likes light up then) but a ranking that
    * arrives after its page was drawn is never applied to it (see homeFeed.ts, rule 2).
    */
+  /**
+   * The viewer's state on a page's journey cards: ONE request for all of them
+   * (lib/journeyViewerState.ts), folded into the personal layer once `after` — the page's own
+   * post answer, which is what creates the layer — has settled. Started at once all the same.
+   */
+  const attachJourneyState = useCallback(async (
+    journeyIds: readonly string[],
+    authoritative: boolean,
+    after: Promise<unknown> = Promise.resolve(),
+  ) => {
+    if (!viewerId || journeyIds.length === 0) return;
+    const asked = [...journeyIds];
+    try {
+      const [answer] = await Promise.all([fetchJourneyViewerState(viewerId, asked), after]);
+      queryClient.setQueryData<FeedOverlay>(overlayKey, (current) => withJourneyAnswer(current, answer, asked, authoritative));
+    } catch {
+      // The cards draw without it, as unstamped; the next page or the recovery below asks again.
+    }
+  }, [overlayKey, queryClient, viewerId]);
+
   const attachOverlay = useCallback(async (
     page: HomeFeedPage,
     { authoritative, rank, storyRank }: { authoritative: boolean; rank: boolean; storyRank: boolean },
@@ -216,15 +256,20 @@ export function useHomeFeed({
     const ids = overlayIdsOf(page);
     const previous = queryClient.getQueryData<FeedOverlay>(overlayKey);
     const ask = authoritative ? ids : uncoveredFeedIds(previous, ids.postIds, ids.authorIds);
-    if (ask.postIds.length === 0 && ask.authorIds.length === 0 && !rank && !storyRank) return;
-    const request = fetchFeedOverlay({ viewerId, postIds: ask.postIds, authorIds: ask.authorIds, rank, storyRank })
-      .then((answer) => {
-        queryClient.setQueryData<FeedOverlay>(overlayKey, (current) =>
-          mergeFeedOverlay(current, answer, { ...ask, generation: page.generation, authoritative }));
-      })
-      .catch(() => undefined);
-    await Promise.race([request, delay(OVERLAY_TIMEOUT_MS)]);
-  }, [overlayKey, queryClient, viewerId]);
+    const journeyAsk = authoritative ? ids.journeyIds : uncoveredJourneyIds(previous?.journeys, ids.journeyIds);
+    const askPosts = ask.postIds.length > 0 || ask.authorIds.length > 0 || rank || storyRank;
+    if (!askPosts && journeyAsk.length === 0) return;
+    const request = askPosts
+      ? fetchFeedOverlay({ viewerId, postIds: ask.postIds, authorIds: ask.authorIds, rank, storyRank })
+        .then((answer) => {
+          queryClient.setQueryData<FeedOverlay>(overlayKey, (current) =>
+            mergeFeedOverlay(current, answer, { ...ask, generation: page.generation, authoritative }));
+        })
+        .catch(() => undefined)
+      : Promise.resolve();
+    const journeys = attachJourneyState(journeyAsk, authoritative, request);
+    await Promise.race([Promise.all([request, journeys]), delay(OVERLAY_TIMEOUT_MS)]);
+  }, [attachJourneyState, overlayKey, queryClient, viewerId]);
 
   /**
    * One feed page: the shared part (the Worker's edge-cached route, or the direct reads below
@@ -249,7 +294,7 @@ export function useHomeFeed({
     const postsProjection = `
           id, title, content, image_url, background_id, youtube_url, created_at, author_id, business_id,
           text_align, vertical_align, likes_count, comments_count, reposts_count,
-          status, moderation_note,
+          status, ${POST_MODERATION_SELECT},
           author:profiles(name:full_name, avatar:avatar_url, role),
           business:business_profiles(id, name:business_name, avatar:logo_url, is_verified, public_id),
           ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}
@@ -298,9 +343,12 @@ export function useHomeFeed({
 
     // Both Worker read routes below sit behind the same measured kill switch
     // (lib/workerReadRoutes.ts): with it off, this page loads from the direct Supabase reads
-    // further down, exactly as before either route existed.
+    // further down, exactly as before either route existed. The token is the one supabase-js
+    // holds now (lib/freshAccessToken.ts), never React state's copy, which is expired after a
+    // resume and turned both routes into 401s and this page into the direct reads.
     let aggregated: HomePagePayload | null = null;
-    if (WORKER_READ_ROUTES_ENABLED && session?.access_token) {
+    const workerToken = WORKER_READ_ROUTES_ENABLED && viewerId ? await freshAccessToken(viewerId) : null;
+    if (workerToken) {
       // The Home aggregator (lib/homeAggregatorClient.ts, worker/feed/): one request answers the
       // whole page — the posts already in this viewer's order, hydrated, with the personal layer,
       // plus the stories strip and the Shorts row the surfaces around the feed are seeded with.
@@ -310,7 +358,7 @@ export function useHomeFeed({
       if (!isAnonymous && !postsFromSession && homeAggregatorState() !== 'off'
           && (page === 0 || typeof aggregatorCursor === 'string')) {
         const outcome = await fetchHomePage(
-          session.access_token,
+          workerToken,
           page === 0 ? null : aggregatorCursor ?? null,
           [],
           { fetch: (...args: Parameters<typeof fetch>) => fetch(...args), now: Date.now },
@@ -331,7 +379,7 @@ export function useHomeFeed({
           const params = new URLSearchParams({ page: String(page) });
           if (turismoCursor) params.set('turismoCursor', turismoCursor);
           const response = await fetch(`/api/feed/page?${params.toString()}`, {
-            headers: { Authorization: `Bearer ${session.access_token}` },
+            headers: { Authorization: `Bearer ${workerToken}` },
           });
           if (response.ok) {
             const cached = await response.json();
@@ -437,9 +485,11 @@ export function useHomeFeed({
         poll: mapPollRow(post.poll),
         referencedArticle: mapReferencedArticle(post.referenced_article),
         // RLS only ever hands a non-approved post back to its own author (or staff): this is
-        // what lets PostCard show "aguarda aprovação, visível só para si".
+        // what lets PostCard show "aguarda aprovação, visível só para si". Its note comes with it,
+        // from the moderation record only that author (or an admin) can read — and only for
+        // a post still pending or rejected (lib/postModeration.ts).
         status: post.status,
-        moderation_note: post.moderation_note,
+        moderation_note: pendingModerationNote(post),
         likes: post.likes_count || 0,
         comments: post.comments_count || 0,
         reposts: post.reposts_count || 0,
@@ -550,11 +600,23 @@ export function useHomeFeed({
       // its own slots exactly as it does for a ranking fetched the old way.
       const ids = overlayIdsOf(feedPage);
       const answer = overlayAnswerOf(aggregated);
+      // The journey cards' state rides the same answer (worker/feed/aggregator.ts) — or not.
+      const journeyAnswer = journeyAnswerOf(aggregated, ids.journeyIds);
       const previous = rankingForGeneration(queryClient.getQueryData<FeedOverlay>(overlayKey), generation);
       const order = page === 0 ? answer.order : [...(previous?.order ?? []), ...(answer.order ?? [])];
       const storyOrder = page === 0 ? answer.storyOrder : previous?.storyOrder ?? null;
-      queryClient.setQueryData<FeedOverlay>(overlayKey, (current) =>
-        mergeFeedOverlay(current, { ...answer, order, storyOrder }, { ...ids, generation, authoritative: page === 0 }));
+      queryClient.setQueryData<FeedOverlay>(overlayKey, (current) => {
+        const merged = mergeFeedOverlay(current, { ...answer, order, storyOrder }, { ...ids, generation, authoritative: page === 0 });
+        return journeyAnswer ? withJourneyAnswer(merged, journeyAnswer, ids.journeyIds, page === 0) : merged;
+      });
+      // Not carried (an older Worker, or migration 20261009271000 not applied yet): ONE request
+      // for the page's journey cards, never one per card.
+      if (!journeyAnswer && withOverlay && ids.journeyIds.length > 0) {
+        const journeyAsk = page === 0
+          ? ids.journeyIds
+          : uncoveredJourneyIds(queryClient.getQueryData<FeedOverlay>(overlayKey)?.journeys, ids.journeyIds);
+        await Promise.race([attachJourneyState(journeyAsk, page === 0), delay(OVERLAY_TIMEOUT_MS)]);
+      }
     } else if (withOverlay) {
       // A first page asks again about everything on it (and for the rankings); a later page
       // only about what is new. Session-ranked posts are never re-ranked on the device.
@@ -591,7 +653,7 @@ export function useHomeFeed({
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     // The feed is not part of the public surface: no session, no query.
-    enabled: !isAnonymous,
+    enabled: canFetch,
   });
 
   // The personal layer. Written by the page loader, never fetched on its own; this observer is
@@ -650,7 +712,7 @@ export function useHomeFeed({
   }, [queryClient]);
 
   const checkHead = async () => {
-    if (isAnonymous || headCheckInFlight.current) return;
+    if (!canFetch || headCheckInFlight.current) return;
     headCheckInFlight.current = true;
     try {
       // Nothing drawn yet (a snapshot is waiting behind the skeleton): the fresh first page is
@@ -691,7 +753,7 @@ export function useHomeFeed({
   const snapshotTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const firstGeneration = pages?.[0]?.generation;
   useEffect(() => {
-    if (isAnonymous || firstGeneration === undefined || checkedGenerationRef.current === firstGeneration) return;
+    if (!canFetch || firstGeneration === undefined || checkedGenerationRef.current === firstGeneration) return;
     checkedGenerationRef.current = firstGeneration;
     const restored = firstGeneration < FEED_LIFETIME_STARTED_AT;
     // Here, when the snapshot is first held — not at mount, when the persisted cache may still
@@ -704,7 +766,7 @@ export function useHomeFeed({
       snapshotTimerRef.current = setTimeout(() => setSnapshotAllowed(true), SNAPSHOT_DEADLINE_MS);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firstGeneration, isAnonymous]);
+  }, [firstGeneration, canFetch]);
   useEffect(() => () => { if (snapshotTimerRef.current) clearTimeout(snapshotTimerRef.current); }, []);
 
   // Back online: whatever happened at the top while this device was away.
@@ -712,7 +774,7 @@ export function useHomeFeed({
 
   // Back after a long while in another tab or app.
   useEffect(() => {
-    if (isAnonymous || typeof document === 'undefined') return;
+    if (!canFetch || typeof document === 'undefined') return;
     let hiddenAt = 0;
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') hiddenAt = Date.now();
@@ -720,31 +782,36 @@ export function useHomeFeed({
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, [isAnonymous]);
+  }, [canFetch]);
 
   // A remount after the personal layer was let go of (a long time elsewhere in the app): the
   // pages still on screen get theirs back — likes and blocks, not a new ranking.
   const overlayRecoveredRef = useRef(false);
   useEffect(() => {
-    if (isAnonymous || overlay || overlayRecoveredRef.current || view.shown.length === 0) return;
+    if (!canFetch || overlay || overlayRecoveredRef.current || view.shown.length === 0) return;
     overlayRecoveredRef.current = true;
     const everything: HomeFeedPage = { ...view.shown[0], items: view.shown.flatMap((page) => page.items) };
     void attachOverlay(everything, { authoritative: true, rank: false, storyRank: false });
-  }, [attachOverlay, isAnonymous, overlay, view.shown]);
+  }, [attachOverlay, canFetch, overlay, view.shown]);
 
   // ── What the reader sees ─────────────────────────────────────────────────────────────────
   const composed = useMemo(
     () => composeHomeFeed(view.shown, { ranking: view.ranking, blocked: overlay?.blocked ?? NO_BLOCKS }),
     [view.shown, view.ranking, overlay?.blocked],
   );
-  const items = useMemo(() => mergeFeedInteractions(composed, overlay ?? undefined), [composed, overlay]);
+  const items = useMemo(
+    () => applyJourneyState(mergeFeedInteractions(composed, overlay ?? undefined), overlay?.journeys),
+    [composed, overlay],
+  );
 
   const caughtUp = view.shown.length >= MAX_SHOWN_PAGES;
   const hasMore = !caughtUp && Boolean(query.hasNextPage);
   const { fetchNextPage, isFetchingNextPage, refetch } = query;
   const loadMore = useCallback(() => {
-    if (hasMore && !isFetchingNextPage) void fetchNextPage();
-  }, [fetchNextPage, hasMore, isFetchingNextPage]);
+    // Multiple observer notifications can arrive before React commits the fetching state.
+    // Reuse that request rather than cancel/restart the same cursor on each notification.
+    if (canFetch && hasMore && !isFetchingNextPage) void fetchNextPage({ cancelRefetch: false });
+  }, [canFetch, fetchNextPage, hasMore, isFetchingNextPage]);
 
   const showNewPosts = useCallback(() => {
     if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
@@ -756,10 +823,10 @@ export function useHomeFeed({
   }, [adoptFreshHead, pendingHead, rankingFor]);
 
   const refresh = useCallback(async () => {
-    if (isAnonymous) return;
+    if (!canFetch) return;
     const fresh = await loadFeedPageRef.current(INITIAL_FEED_PAGE_PARAM, { withOverlay: true });
     await adoptFreshHead(fresh);
-  }, [adoptFreshHead, isAnonymous]);
+  }, [adoptFreshHead, canFetch]);
 
   const status: HomeFeedStatus = isAnonymous
     ? 'anonymous'
@@ -777,7 +844,7 @@ export function useHomeFeed({
     newPostsAvailable: pendingHead !== null || view.pending !== null,
     showNewPosts,
     refresh,
-    retry: () => { void refetch(); },
+    retry: () => { if (canFetch) void refetch({ cancelRefetch: false }); },
     generation: view.generation,
   };
 }

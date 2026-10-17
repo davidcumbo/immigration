@@ -27,6 +27,7 @@ export function AccompanyButton({
   size = 'default',
   iconOnly = false,
   appearance = 'pill',
+  awaitingList = false,
 }: {
   userId: string;
   userName?: string | null;
@@ -49,11 +50,13 @@ export function AccompanyButton({
    * tooltip. Same state, same handlers, same menu; only the drawing changes.
    */
   appearance?: 'pill' | 'contact';
+  /** The list around this button is still answering its status — see useAccompanyRelationship. */
+  awaitingList?: boolean;
 }) {
   const { session } = useAuth();
   const { t } = useLanguage();
   const { addToast } = useToast();
-  const rel = useAccompanyRelationship(userId, surface, false);
+  const rel = useAccompanyRelationship(userId, surface, { includeCounts: false, awaitingList });
   const [menuOpen, setMenuOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 

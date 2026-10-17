@@ -43,6 +43,7 @@ export const PAGE_TITLE_ROUTES: [string, string][] = [
   ['/profile/community', 'inPersonCommunity'],
   ['/profile', 'profile'],
   ['/post', 'postAlt'],
+  ['/session', 'mentoringSessionTitle'],
   ['/terms', 'termsOfServiceLink'],
   ['/privacy', 'privacyPolicyLink'],
   ['/cookies', 'cookieUseLink'],

@@ -46,13 +46,21 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     expect(prepared).toBeGreaterThan(-1);
     expect(ads).toBeGreaterThan(prepared);
     expect(compose).toBeGreaterThan(ads);
-    expect(FEED).toContain('useFeedAds({ enabled: !isAnonymous, items: prepared.stream })');
+    expect(FEED).toContain('useFeedAds({ enabled: mixEnabled, items: prepared.stream })');
+    expect(FEED).toContain("const mixEnabled = !isAnonymous && feedMode === 'text';");
   });
 
   it('counts impressions over what is drawn, not over what was loaded', () => {
     // A story row held back for a discovery slot has been seen by nobody, and the engine's
     // 7-day record is what the cadence reads back.
-    expect(FEED).toContain('visibleItems.filter((item: any) => item?.type === \'post\')');
-    expect(FEED).toContain('}, [visibleItems, feed.status, isAnonymous]);');
+    const callbackStart = FEED.indexOf('const reportItemVisible = useCallback(');
+    const callbackEnd = FEED.indexOf('}, [isAnonymous]);', callbackStart);
+    expect(callbackStart, 'viewport impression callback not found').toBeGreaterThan(-1);
+    expect(callbackEnd, 'viewport impression callback end not found').toBeGreaterThan(callbackStart);
+    const callback = FEED.slice(callbackStart, callbackEnd);
+    expect(callback).toContain('if (isAnonymous) return;');
+    expect(callback).toContain("if (item.type === 'post') recordImpressions('post', [item.id], 'home_feed');");
+    expect(callback).toContain("if (item.type === 'turismo_group') recordImpressions('story', (item.posts ?? []).map((story: any) => story.id), 'stories');");
+    expect(FEED).toMatch(/<ViewportFeedItem\b[^>]*\bonVisible=\{\(\) => reportItemVisible\(item\)\}/);
   });
 });

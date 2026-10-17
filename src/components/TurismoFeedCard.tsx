@@ -33,9 +33,10 @@ interface TurismoFeedCardProps {
   posts: TurismoPost[];
   session: any;
   className?: string;
+  priority?: boolean;
 }
 
-export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardProps) {
+export function TurismoFeedCard({ posts, session, className, priority = false }: TurismoFeedCardProps) {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
   const [localReactions, setLocalReactions] = useState<Record<string, number>>({});
@@ -193,7 +194,7 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
               onClick={(event) => handleView(post, event.currentTarget)}
               aria-label={post.description || (t('stories') + ' ' + (index + 1))}
             >
-              <img src={post.media_url} alt={post.description || t('storyAlt')} className="h-full w-full object-cover transition-transform duration-300 group-hover/story:scale-[1.02]" referrerPolicy="no-referrer" />
+              <img src={post.media_url} loading={priority && index < 3 ? 'eager' : 'lazy'} fetchPriority={priority && index < 3 ? 'high' : 'auto'} decoding="async" alt={post.description || t('storyAlt')} className="h-full w-full object-cover transition-transform duration-300 group-hover/story:scale-[1.02]" referrerPolicy="no-referrer" />
               {(post as LightboxStory).media_type === 'video' && (
                 <span className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-black/65 text-white"><Play size={15} fill="currentColor" /></span>
               )}

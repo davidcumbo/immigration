@@ -34,6 +34,16 @@ describe('RouteShell', () => {
     expect(routeShellKind('/profile/edit', true)).toBe('page');
     expect(routeShellKind('/profile/community', true)).toBe('page');
     expect(routeShellKind('/jobs', true)).toBe('page');
+    // The video session: a black full-screen wait, never the page shell's bar and cards.
+    expect(routeShellKind('/session/0b8c3a52-1111-4c4c-9a9a-123456789abc', true)).toBe('call');
+  });
+
+  it('draws the video session as a black screen with a muted ring', () => {
+    const call = draw('/session/0b8c3a52-1111-4c4c-9a9a-123456789abc', true);
+    expect(call).toContain('data-static-shell="call"');
+    expect(call).toContain('bg-black');
+    expect(call).toContain('animate-spin');
+    expect(call).not.toContain('ui-bar');
   });
 
   it('draws Home as the whole feed only for a session; the landing view has none of it', () => {

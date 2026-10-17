@@ -82,6 +82,9 @@ describe('module graph isolation', () => {
       'src/lib/adsHandoff.ts',
       'src/lib/businessHandoff.ts',
       'src/lib/bootSplash.ts',
+      // Framework-free visual helpers, independent of all product shells.
+      'src/lib/motion.ts',
+      'src/lib/viewportMotion.ts',
       'src/lib/chunkRecovery.ts',
       // On-device image compression before a product photo is uploaded (the Worker measures it regardless).
       'src/lib/imageCompression.ts',

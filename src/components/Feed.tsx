@@ -3,12 +3,15 @@ import { ChevronRight, FileText, Image as ImageIcon, MapPin, Search, MessageSqua
 import { cn } from '../lib/utils';
 import { youtubeIdOf } from '../lib/youtube';
 import { supabase } from '../lib/supabase';
+import { freshAccessToken } from '../lib/freshAccessToken';
 import { useNavigate, Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useHeaderScrollVisibility } from '../hooks/useHeaderScrollVisibility';
 import { PullToRefresh } from './ui/PullToRefresh';
 import { PostCard } from './PostCard';
+import { ViewportFeedItem } from './ViewportFeedItem';
+import { openingItems } from '../lib/openingMedia';
 import { StoriesCoverflow } from './StoriesCoverflow';
 import { StoryComposer } from './StoryComposer';
 import { CreatePostModal } from './CreatePostModal';
@@ -52,6 +55,8 @@ import { useRouteUiState } from '../hooks/useRouteUiState';
 import { useMinWidth } from '../hooks/useMinWidth';
 import { useHomeFeed } from '../hooks/useHomeFeed';
 import { AnimatePresence, motion } from 'motion/react';
+import { motionDurations, motionSprings } from '../lib/motion';
+import { Reveal, usePlatformReducedMotion } from './ui/PlatformMotion';
 import { NewsPreviewModal, type NewsPreviewItem } from './NewsPreviewModal';
 import { UiSectionLabel } from './ui/Surface';
 import { PublicLanding } from './PublicLanding';
@@ -89,12 +94,13 @@ const YOUTUBE_PAGE_SIZE = 12;
  * scrolling at an ordinary pace never meets the loading card; near enough that a
  * reader who stops early never costs a page they will not see.
  */
-const PREFETCH_MARGIN = '0px 0px 1600px 0px';
+const PREFETCH_MARGIN = '0px 0px 800px 0px';
 
 /** The sidebar is drawn from this width (Tailwind's `lg`); below it, it is never fetched. */
 const SIDEBAR_MIN_WIDTH = 1024;
 
 export function Feed() {
+  const reduceMotion = usePlatformReducedMotion();
   const { session, profile } = useAuth();
   // Search/Messages/Notifications/Avatar used to live in the site header
   // (Navbar) on Home; they now live in the mode bar below instead, so this
@@ -164,14 +170,17 @@ export function Feed() {
    * request on every phone for nothing anyone could see.
    *
    * Errors are swallowed into `null` rather than thrown: a Worker or network hiccup degrades to
-   * empty rails instead of taking down the rest of Home.
+   * empty rails instead of taking down the rest of Home. The token is the one supabase-js holds
+   * now (lib/freshAccessToken.ts): React state's copy is expired after a resume.
    */
   const { data: sidebarData, isLoading: loadingSidebar } = useQuery({
     ...publicContentQueryOptions(),
     queryKey: queryKeys.home.sidebar(),
     queryFn: async ({ signal }) => {
+      const token = await freshAccessToken();
+      if (!token) return null;
       const response = await fetch('/api/home/sidebar', {
-        headers: { Authorization: `Bearer ${session!.access_token}` },
+        headers: { Authorization: `Bearer ${token}` },
         signal,
       }).catch(() => null);
       if (!response?.ok) return null;
@@ -214,7 +223,7 @@ export function Feed() {
    * The feed itself — its pages, its personal layer and every rule about when what is on
    * screen may change live in hooks/useHomeFeed.ts and lib/homeFeed.ts. This component draws.
    */
-  const feed = useHomeFeed({ session, t });
+  const feed = useHomeFeed({ session, t, enabled: feedMode === 'text' });
   const feedItems = feed.items;
 
   /**
@@ -277,7 +286,7 @@ export function Feed() {
 
   // Sponsored cards (HIMMIH Ads, placement FEED — see feedAds.ts). The inventory is the one
   // edge-cached copy every visitor shares; matching it to this reader happens on the device.
-  const feedAds = useFeedAds({ enabled: !isAnonymous, items: prepared.stream });
+  const feedAds = useFeedAds({ enabled: mixEnabled, items: prepared.stream });
 
   // Step 2: the blocks, and the sponsored cards, between the stream’s items.
   const visibleItems = useMemo(
@@ -302,22 +311,16 @@ export function Feed() {
    * discovery slot has not been seen by anybody, and counting it would teach the budget that this
    * reader ignores stories it never showed them. (signals.ts de-duplicates.)
    */
-  useEffect(() => {
-    if (isAnonymous || feed.status !== 'ready') return;
-    recordImpressions(
-      'post',
-      visibleItems.filter((item: any) => item?.type === 'post').slice(0, 20).map((item: any) => item.id as string),
-      'home_feed',
-    );
-    recordImpressions(
-      'story',
-      visibleItems
-        .filter((item: any) => item?.type === 'turismo_group')
-        .flatMap((item: any) => (item.posts || []).map((story: any) => story.id as string))
-        .slice(0, 20),
-      'stories',
-    );
-  }, [visibleItems, feed.status, isAnonymous]);
+  const firstItems = useMemo(() => openingItems(visibleItems), [visibleItems]);
+  const firstItemIds = useMemo(() => new Set(firstItems.map(item => item.id)), [firstItems]);
+  // Intervening cards receive the same opening priority. Media is anticipated inside
+  // each rendered card, using its actual cover and existing visibility checks.
+
+  const reportItemVisible = useCallback((item: any) => {
+    if (isAnonymous) return;
+    if (item.type === 'post') recordImpressions('post', [item.id], 'home_feed');
+    if (item.type === 'turismo_group') recordImpressions('story', (item.posts ?? []).map((story: any) => story.id), 'stories');
+  }, [isAnonymous]);
 
   // --- YouTube videos (the "Vídeos" tab) ------------------------------------------------
   // The community's posts that carry a YouTube link, newest first. Its own query because it
@@ -385,7 +388,7 @@ export function Feed() {
   const activeIsFetchingNextPage = feedMode === 'video' ? isFetchingNextYoutubePage : feed.isFetchingMore;
   const activeLoadMore = useCallback(() => {
     if (feedMode === 'video') {
-      if (hasNextYoutubePage && !isFetchingNextYoutubePage) void fetchNextYoutubePage();
+      if (hasNextYoutubePage && !isFetchingNextYoutubePage) void fetchNextYoutubePage({ cancelRefetch: false });
       return;
     }
     feed.loadMore();
@@ -469,7 +472,7 @@ export function Feed() {
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: 'auto', opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
-                    transition={{ type: "spring", stiffness: 420, damping: 38 }}
+                    transition={reduceMotion ? { duration: 0 } : motionSprings.panel}
                     className="overflow-hidden"
                   >
                     <div className="p-2 pb-0">
@@ -518,7 +521,7 @@ export function Feed() {
                 >
                   <motion.span
                     animate={{ rotate: isCreateMenuOpen ? 45 : 0 }}
-                    transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                    transition={reduceMotion ? { duration: 0 } : motionSprings.control}
                     className="flex"
                   >
                     <Plus size={16} />
@@ -551,7 +554,7 @@ export function Feed() {
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: 'auto', opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
-                    transition={{ type: "spring", stiffness: 420, damping: 38 }}
+                    transition={reduceMotion ? { duration: 0 } : motionSprings.panel}
                     className="overflow-hidden"
                   >
                     <div className="p-2 pt-0">
@@ -584,9 +587,10 @@ export function Feed() {
                   {feed.newPostsAvailable && (
                     <motion.button
                       type="button"
-                      initial={{ opacity: 0, y: -8 }}
+                      initial={reduceMotion ? false : { opacity: 0, y: -8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
+                      exit={{ opacity: 0, y: reduceMotion ? 0 : -8 }}
+                      transition={reduceMotion ? { duration: 0 } : motionSprings.control}
                       onClick={feed.showNewPosts}
                       className="ui-pill ui-pill--primary ui-pill--keep-label absolute top-0 font-black text-black"
                     >
@@ -606,6 +610,7 @@ export function Feed() {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
+                  transition={{ duration: reduceMotion ? 0 : motionDurations.fast }}
                   onClick={() => setIsCreateMenuOpen(false)}
                   className="fixed inset-0 z-[15]"
                 />
@@ -642,7 +647,9 @@ export function Feed() {
                       {t('retry') || 'Tentar novamente'}
                     </button>
                   </div>
-                ) : visibleItems.map((item, index) => {
+                ) : visibleItems.map((item) => {
+                  const priority = firstItemIds.has(item.id);
+                  const content = (() => {
                   // Match each type explicitly. A catch-all `else` here is what made a
                   // stale cached item render as the wrong card entirely — an unknown
                   // shape must render nothing, never fall through to another card.
@@ -651,7 +658,7 @@ export function Feed() {
                     // count, click-through to the permalink — rather than the full voting UI.
                     if (item.poll) {
                       return (
-                        <PollFeedCard key={item.id} post={item} session={session} className="mb-0" />
+                        <PollFeedCard priority={priority} key={item.id} post={item} session={session} className="mb-0" />
                       );
                     }
                     return (
@@ -660,7 +667,7 @@ export function Feed() {
                         post={item}
                         session={session}
                         className="mb-0"
-                        priority={index === 0}
+                        priority={priority}
                         // Said out loud, the way the model requires: a post from someone this
                         // reader does not follow is a suggestion, and the card's menu already
                         // carries the "não me interessa" that teaches the budget otherwise.
@@ -670,45 +677,48 @@ export function Feed() {
                   }
                   if (item.type === 'community_suggestions') {
                     return (
-                      <CommunitySuggestions
-                        key={item.id}
-                        communities={suggestedCommunities.communities.slice(item.slot * COMMUNITIES_PER_RAIL, (item.slot + 1) * COMMUNITIES_PER_RAIL)}
-                        onDismiss={suggestedCommunities.dismiss}
-                        onJoin={suggestedCommunities.join}
-                        busy={suggestedCommunities.busy}
-                        dismissingId={suggestedCommunities.dismissingId}
-                        joiningId={suggestedCommunities.joiningId}
-                        viewerId={session?.user.id}
-                      />
+                      <Reveal immediate={priority} key={item.id} className="mb-0 empty:hidden">
+                        <CommunitySuggestions priority={priority}
+                          communities={suggestedCommunities.communities.slice(item.slot * COMMUNITIES_PER_RAIL, (item.slot + 1) * COMMUNITIES_PER_RAIL)}
+                          onDismiss={suggestedCommunities.dismiss}
+                          onJoin={suggestedCommunities.join}
+                          busy={suggestedCommunities.busy}
+                          dismissingId={suggestedCommunities.dismissingId}
+                          joiningId={suggestedCommunities.joiningId}
+                          viewerId={session?.user.id}
+                        />
+                      </Reveal>
                     );
                   }
                   if (item.type === 'people_suggestions') {
                     return (
-                      <PeopleSuggestions
-                        key={item.id}
-                        people={suggestedPeople.people.slice(item.slot * PEOPLE_PER_RAIL, (item.slot + 1) * PEOPLE_PER_RAIL)}
-                        onDismiss={suggestedPeople.dismiss}
-                        dismissingId={suggestedPeople.dismissingId}
-                        viewerId={session?.user.id}
-                      />
+                      <Reveal immediate={priority} key={item.id} className="mb-0 empty:hidden">
+                        <PeopleSuggestions priority={priority}
+                          people={suggestedPeople.people.slice(item.slot * PEOPLE_PER_RAIL, (item.slot + 1) * PEOPLE_PER_RAIL)}
+                          onDismiss={suggestedPeople.dismiss}
+                          dismissingId={suggestedPeople.dismissingId}
+                          viewerId={session?.user.id}
+                        />
+                      </Reveal>
                     );
                   }
                   if (item.type === 'viral_shorts') {
                     return (
-                      <ViralShortsRow
-                        key={item.id}
-                        className="mb-0"
-                        enabled={!isAnonymous}
-                        onSelect={(short, token) => {
-                          setSelectedShortToken(token);
-                          setSelectedShort(short);
-                        }}
-                      />
+                      <Reveal immediate={priority} key={item.id} className="mb-0 empty:hidden">
+                        <ViralShortsRow priority={priority}
+                          className="mb-0"
+                          enabled={!isAnonymous}
+                          onSelect={(short, token) => {
+                            setSelectedShortToken(token);
+                            setSelectedShort(short);
+                          }}
+                        />
+                      </Reveal>
                     );
                   }
                   if (item.type === 'turismo_journey') {
                     return (
-                      <TurismoJourneyFeedCard key={item.id} journey={item} session={session} className="mb-0" />
+                      <TurismoJourneyFeedCard priority={priority} key={item.id} journey={item} session={session} className="mb-0" />
                     );
                   }
                   if (item.type === 'turismo_group' && item.posts?.length > 0) {
@@ -718,27 +728,31 @@ export function Feed() {
                     const activeGroupPosts = filterActiveStories<any>(item.posts);
                     if (activeGroupPosts.length === 0) return null;
                     return (
-                      <div key={item.id} className="mb-0">
-                        <TurismoFeedCard posts={activeGroupPosts} session={session} className="mb-0" />
-                      </div>
+                      <Reveal immediate={priority} key={item.id} className="mb-0">
+                        <TurismoFeedCard priority={priority} posts={activeGroupPosts} session={session} className="mb-0" />
+                      </Reveal>
                     );
                   }
                   if (item.type === 'event_group' && item.events?.length > 0) {
                     return (
-                      <EventFeedCard key={item.id} events={item.events} session={session} className="mb-0" />
+                      <EventFeedCard priority={priority} key={item.id} events={item.events} session={session} className="mb-0" />
                     );
                   }
                   if (item.type === 'help_request_group' && item.requests?.length > 0) {
                     return (
-                      <CommunityHelpFeedCard key={item.id} requests={item.requests} className="mb-0" />
+                      <CommunityHelpFeedCard priority={priority} key={item.id} requests={item.requests} className="mb-0" />
                     );
                   }
                   if (item.type === 'ad') {
                     return (
-                      <AdFeedCard key={item.id} ad={item.ad} session={session} className="mb-0" />
+                      <AdFeedCard priority={priority} key={item.id} ad={item.ad} session={session} className="mb-0" />
                     );
                   }
                   return null;
+                  })();
+                  if (!content) return null;
+                  return <ViewportFeedItem key={item.id} initial={priority} retain={item.type === 'ad'}
+                    onVisible={() => reportItemVisible(item)}>{content}</ViewportFeedItem>;
                 })}
               </div>
             </div>
@@ -758,7 +772,7 @@ export function Feed() {
                   <p className="text-muted-foreground text-sm">{t('noMorePosts') || 'Você chegou ao fim do feed.'}</p>
                   <button
                     type="button"
-                    onClick={() => { window.scrollTo({ top: 0, behavior: 'smooth' }); void feed.refresh(); }}
+                    onClick={() => { window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }); void feed.refresh(); }}
                     className="ui-pill ui-pill--keep-label"
                   >
                     <ArrowUp size={14} className="shrink-0" />

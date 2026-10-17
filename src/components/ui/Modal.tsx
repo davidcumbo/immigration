@@ -1,7 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
+import { usePlatformReducedMotion } from './PlatformMotion';
 import { X } from 'lucide-react';
 import { useScrollLock } from '../../lib/scrollLock';
+import { motionDurations, motionSprings } from '../../lib/motion';
 
 /**
  * Shared modal shell: fixed inset, dimmed and blurred page behind, bottom sheet on a phone /
@@ -28,6 +30,7 @@ export function Modal({
   /** Stacking layer. A dialog that can open over the Shorts viewer (z-[120]–[140]) needs more. */
   layer?: string;
 }) {
+  const reduceMotion = usePlatformReducedMotion();
   // The page behind is held by the platform's one scroll lock (lib/scrollLock.ts) for as long as
   // the modal is mounted. Escape reads onClose through a ref so the listener is attached once.
   useScrollLock(true, 'Modal');
@@ -56,13 +59,15 @@ export function Modal({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
+        transition={{ duration: motionDurations.fast }}
         onClick={onClose}
         className="absolute inset-0 bg-black/80 backdrop-blur-sm"
       />
       <motion.div
-        initial={{ opacity: 0, y: 24 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 24 }}
+        initial={{ opacity: 0, y: reduceMotion ? 0 : 18, scale: reduceMotion ? 1 : 0.99 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: reduceMotion ? 0 : 10, scale: reduceMotion ? 1 : 0.995, transition: { duration: motionDurations.fast, ease: 'easeIn' } }}
+        transition={reduceMotion ? { duration: motionDurations.fast } : { ...motionSprings.panel, opacity: { duration: motionDurations.fast } }}
         role="dialog"
         aria-modal="true"
         aria-label={typeof title === 'string' ? title : undefined}
