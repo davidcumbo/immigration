@@ -231,6 +231,34 @@ describe('a list answered after a tap never undoes the follow', () => {
   });
 });
 
+describe('a list answered after a follow settled never undoes it either', () => {
+  it('keeps a follow that settled with no button mounted, while the rail was being asked', async () => {
+    // Followed from the profile page...
+    await mount(<AccompanyButton userId="p1" userName="Person p1" />);
+    await until(() => Boolean(button('accompany Person p1')));
+    await act(async () => { button('accompany Person p1')!.click(); });
+    await until(() => Boolean(button('stopAccompanying Person p1')));
+
+    // ...then Home opens before the server has taken it: the rail is asked, and answered as of
+    // before the follow — p1 is still on it, "not accompanied".
+    let releaseRail!: () => void;
+    net.peopleGate = new Promise<void>((resolve) => { releaseRail = resolve; });
+    await act(async () => root.render(<QueryClientProvider client={client}><MemoryRouter><HomeRails /></MemoryRouter></QueryClientProvider>));
+    await until(() => net.rpc.some((call) => call.name === 'rec_recommend' && call.args.p_surface === 'people'));
+
+    // The follow settles while no button for p1 is mounted: nothing reads its status back.
+    act(() => net.releaseFollow!());
+    await settle(60);
+    expect(button('stopAccompanying Person p1')).toBeNull();
+
+    releaseRail();
+    await until(() => Boolean(button('stopAccompanying Person p1') ?? button('accompany Person p1')));
+    await settle(60);
+    expect(button('stopAccompanying Person p1')).not.toBeNull();
+    expect(client.getQueryData(queryKeys.accompany.status(VIEWER, 'p1'))).toEqual({ following: true });
+  });
+});
+
 describe('the other lists with accompany buttons', () => {
   it('Search: one status request for the whole list, none per row', async () => {
     net.followed = new Set(['p2']);

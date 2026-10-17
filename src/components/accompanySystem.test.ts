@@ -2,9 +2,11 @@ import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import { readSource } from '../test/readSource';
 
-vi.mock('../lib/supabase', () => ({ supabase: {} }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock('../lib/supabase', () => ({ supabase: { rpc: mocks.rpc } }));
 
 import { invalidateAfterBlockChange } from '../lib/recommendations/blocking';
+import { fetchAccompanyStatus, fetchAccompanyStatusBatch } from '../lib/recommendations/accompany';
 import { queryKeys } from '../lib/queryKeys';
 
 /**
@@ -66,9 +68,31 @@ describe('the client never writes user_follows directly', () => {
     const unfollowEnd = ACCOMPANY_CLIENT.indexOf('\n}', unfollowIdx);
     expect(ACCOMPANY_CLIENT.slice(unfollowIdx, unfollowEnd)).toContain('if (error) throw error;');
   });
+});
 
-  it('reads degrade to an empty/false shape instead of throwing', () => {
-    expect(ACCOMPANY_CLIENT).toContain('catch {\n    return EMPTY_STATUS;');
+describe('the reads', () => {
+  it('the status read throws on a failure, so "not accompanying" is never cached as the server\'s answer', async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: 'unavailable' } });
+    await expect(fetchAccompanyStatus('someone')).rejects.toMatchObject({ message: 'unavailable' });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: null });
+    await expect(fetchAccompanyStatus('someone')).rejects.toThrow('rec_accompany_status');
+    mocks.rpc.mockResolvedValueOnce({ data: { following: 'yes' }, error: null });
+    await expect(fetchAccompanyStatus('someone')).rejects.toThrow('rec_accompany_status');
+    mocks.rpc.mockResolvedValueOnce({ data: { following: true }, error: null });
+    await expect(fetchAccompanyStatus('someone')).resolves.toEqual({ following: true });
+
+    // Through the cache the button reads (held ten minutes): a failure leaves no answer behind.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const key = queryKeys.accompany.status('viewer', 'someone');
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: 'unavailable' } });
+    await client.fetchQuery({ queryKey: key, queryFn: () => fetchAccompanyStatus('someone') }).catch(() => undefined);
+    expect(client.getQueryData(key)).toBeUndefined();
+    expect(client.getQueryState(key)?.status).toBe('error');
+  });
+
+  it('the batch read still degrades to nothing, so each row then asks for itself', async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: 'unavailable' } });
+    await expect(fetchAccompanyStatusBatch(['a', 'b'])).resolves.toEqual({});
   });
 });
 
