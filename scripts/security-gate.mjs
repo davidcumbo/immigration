@@ -503,6 +503,11 @@ requireText('worker/cache/profileView.ts', [
   'stripEach(payload.reposts, repostWithoutStaffFields)',
 ]);
 requireText('worker/feed/leaves.ts', ['const card = withoutStaffFields(hit);', 'const card = withoutStaffFields(row);']);
+// Screens embed the note through one select, and a post card shows it only while pending or rejected.
+requireText('src/lib/postModeration.ts', [
+  "export const POST_MODERATION_SELECT = 'moderation:post_moderation!post_moderation_post_id_fkey(note)';",
+  'export function pendingModerationNote(',
+]);
 
 // ---------------------------------------------------------------------------
 // The request log: one payload-free line per API request.

@@ -15,6 +15,7 @@ import { groupStoriesByAuthor } from '../lib/storyFeedGroups';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { mapReferencedArticle, POST_REFERENCE_SELECT } from '../lib/postReference';
+import { pendingModerationNote, POST_MODERATION_SELECT } from '../lib/postModeration';
 import { fetchFeedOverlay } from '../lib/feedOverlayClient';
 import { mergeFeedOverlay, rankingForGeneration, uncoveredFeedIds, type FeedOverlay } from '../lib/feedOverlay';
 import { fetchHomePage, homeAggregatorState, journeyAnswerOf, overlayAnswerOf, type HomePagePayload } from '../lib/homeAggregatorClient';
@@ -293,7 +294,7 @@ export function useHomeFeed({
     const postsProjection = `
           id, title, content, image_url, background_id, youtube_url, created_at, author_id, business_id,
           text_align, vertical_align, likes_count, comments_count, reposts_count,
-          status, moderation_note,
+          status, ${POST_MODERATION_SELECT},
           author:profiles(name:full_name, avatar:avatar_url, role),
           business:business_profiles(id, name:business_name, avatar:logo_url, is_verified, public_id),
           ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}
@@ -484,9 +485,11 @@ export function useHomeFeed({
         poll: mapPollRow(post.poll),
         referencedArticle: mapReferencedArticle(post.referenced_article),
         // RLS only ever hands a non-approved post back to its own author (or staff): this is
-        // what lets PostCard show "aguarda aprovação, visível só para si".
+        // what lets PostCard show "aguarda aprovação, visível só para si". Its note comes with it,
+        // from the moderation record only that author (or an admin) can read — and only for
+        // a post still pending or rejected (lib/postModeration.ts).
         status: post.status,
-        moderation_note: post.moderation_note,
+        moderation_note: pendingModerationNote(post),
         likes: post.likes_count || 0,
         comments: post.comments_count || 0,
         reposts: post.reposts_count || 0,

@@ -6,6 +6,7 @@ import type { Session } from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useHomeFeed } from './useHomeFeed';
 import type { HomePageOutcome, HomePagePayload } from '../lib/homeAggregatorClient';
+import { POST_MODERATION_SELECT } from '../lib/postModeration';
 
 const mocks = vi.hoisted(() => ({
   page: vi.fn(), config: vi.fn(), overlay: vi.fn(), from: vi.fn(), rpc: vi.fn(), getSession: vi.fn(),
@@ -51,6 +52,23 @@ function response(ids: string[], cursor: string | null): HomePageOutcome {
   };
   return { kind: 'served', payload };
 }
+
+/**
+ * A direct PostgREST read: any chain of filters, answering `posts` for the posts table and no
+ * rows elsewhere. The columns each posts read selects are pushed onto `selects`.
+ */
+function directRead(posts: Record<string, unknown>[], selects: string[] = []) {
+  return (table: string) => {
+    const rows = table === 'posts' ? posts : [];
+    const chain = {
+      select: (columns: string) => { if (table === 'posts') selects.push(columns); return chain; },
+      is: () => chain, or: () => chain, order: () => chain, range: () => chain,
+      then: (resolve: (value: { data: unknown[]; error: null }) => unknown) => Promise.resolve({ data: rows, error: null }).then(resolve),
+    };
+    return chain;
+  };
+}
+const directPost = (id: string) => ({ id, author_id: `author-${id}`, author: { name: id }, content: id, created_at: '2026-10-12T00:00:00Z' });
 
 function Probe({ enabled }: { enabled: boolean }) {
   current = useHomeFeed({ session, t, enabled });
@@ -154,18 +172,6 @@ describe('the Worker routes get the token supabase-js holds now', () => {
   const fresh = { user: { id: 'viewer' }, access_token: FRESH } as Session;
   const feedPageBearers: string[] = [];
 
-  /** A direct PostgREST read: any chain of filters, answering one row for `posts` and none elsewhere. */
-  function directRead(table: string) {
-    const rows = table === 'posts'
-      ? [{ id: 'direct', author_id: 'author-direct', author: { name: 'direct' }, content: 'direct', created_at: '2026-10-12T00:00:00Z' }]
-      : [];
-    const chain = {
-      select: () => chain, is: () => chain, or: () => chain, order: () => chain, range: () => chain,
-      then: (resolve: (value: { data: unknown[]; error: null }) => unknown) => Promise.resolve({ data: rows, error: null }).then(resolve),
-    };
-    return chain;
-  }
-
   beforeEach(() => {
     feedPageBearers.length = 0;
     mocks.getSession.mockResolvedValue({ data: { session: fresh } });
@@ -173,7 +179,7 @@ describe('the Worker routes get the token supabase-js holds now', () => {
     mocks.page.mockImplementation(async (token: string): Promise<HomePageOutcome> => (
       token === FRESH ? response(['first'], null) : { kind: 'unavailable' }
     ));
-    mocks.from.mockImplementation(directRead);
+    mocks.from.mockImplementation(directRead([directPost('direct')]));
     mocks.rpc.mockResolvedValue({ data: [], error: null });
     mocks.overlay.mockResolvedValue({ stamped: [], reposted: [], saved: [], blocked: [], order: null, storyOrder: null });
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
@@ -212,5 +218,37 @@ describe('the Worker routes get the token supabase-js holds now', () => {
     expect(mocks.page).not.toHaveBeenCalled();
     expect(feedPageBearers).toEqual([]);
     expect(mocks.from).toHaveBeenCalledWith('posts');
+  });
+});
+
+/**
+ * The moderation note travels only on the direct reads — the Worker's shared answers never carry
+ * it (worker/cache/sharedPostRow.ts) — as the embedded moderation record, which RLS answers for
+ * the post's author and the admins only (20261015190000).
+ */
+describe('the moderation note, on the direct reads', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('embeds the record, and gives a card its note only while its post is pending or rejected', async () => {
+    const selects: string[] = [];
+    mocks.page.mockResolvedValue({ kind: 'unavailable' });
+    mocks.from.mockImplementation(directRead([
+      { ...directPost('pending-post'), status: 'pending', moderation: { note: 'nota-p' } },
+      { ...directPost('rejected-post'), status: 'rejected', moderation: [{ note: 'nota-r' }] },
+      { ...directPost('approved-post'), status: 'approved', moderation: { note: 'nota-a' } },
+    ], selects));
+    mocks.rpc.mockResolvedValue({ data: [], error: null });
+    mocks.overlay.mockResolvedValue({ stamped: [], reposted: [], saved: [], blocked: [], order: null, storyOrder: null });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 503 })));
+
+    await render(true);
+    await until(() => current.status === 'ready');
+
+    expect(selects.length).toBeGreaterThan(0);
+    expect(selects.every((columns) => columns.includes(POST_MODERATION_SELECT))).toBe(true);
+    const noteOf = (id: string) => current.items.find((item) => item.id === id)?.moderation_note;
+    expect(noteOf('pending-post')).toBe('nota-p');
+    expect(noteOf('rejected-post')).toBe('nota-r');
+    expect(noteOf('approved-post')).toBeNull();
   });
 });

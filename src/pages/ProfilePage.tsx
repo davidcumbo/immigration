@@ -388,7 +388,6 @@ export function ProfilePage() {
       // RLS only returns a non-approved post to its own author (or an admin),
       // so surfacing the state here is safe and tells them where it stands.
       status: post.status,
-      moderation_note: post.moderation_note,
       likes: post.likes_count ?? 0,
       comments: post.comments_count ?? 0,
       reposts: post.reposts_count ?? 0,

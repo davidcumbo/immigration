@@ -41,6 +41,7 @@ import { PostCoverEditor } from './PostCoverEditor';
 import { SlideDraft, TextAlign, VerticalAlign, DEFAULT_TEXT_ALIGN, DEFAULT_VERTICAL_ALIGN, toSlidePayload, mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { mapReferencedArticle, POST_REFERENCE_SELECT } from '../lib/postReference';
+import { pendingModerationNote, POST_MODERATION_SELECT } from '../lib/postModeration';
 import type { Editor } from '@tiptap/react';
 import { useQuery } from '@tanstack/react-query';
 import { InteractiveMenu, InteractiveMenuData } from './InteractiveMenu';
@@ -769,7 +770,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     poll: mapPollRow(post.poll),
     referencedArticle: mapReferencedArticle(post.referenced_article),
     status: post.status,
-    moderation_note: post.moderation_note,
+    moderation_note: pendingModerationNote(post),
     likes: post.likes_count || 0,
     comments: post.comments_count || 0,
     reposts: post.reposts_count || 0,
@@ -830,7 +831,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       const from = more ? postsRef.current.length : 0;
       const { data, error } = await supabase
         .from('posts')
-        .select(`*, ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}`)
+        .select(`*, ${POST_MODERATION_SELECT}, ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}`)
         .eq('business_id', profile.id)
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })

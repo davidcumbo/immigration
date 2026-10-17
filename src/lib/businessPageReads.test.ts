@@ -30,6 +30,11 @@ describe('a business page visit', () => {
     expect(PAGE).toContain('.range(from, from + BUSINESS_POSTS_PAGE_SIZE - 1);');
   });
 
+  it('reads a post\'s moderation note from the record RLS shows only to its author or a moderator, and shows it only while pending or rejected', () => {
+    expect(PAGE).toContain('.select(`*, ${POST_MODERATION_SELECT}, ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}`)');
+    expect(PAGE).toContain('moderation_note: pendingModerationNote(post),');
+  });
+
   it('never blanks a grid it already has to refresh it', () => {
     expect(PAGE).toContain('{loadingPosts && posts.length === 0 ? (');
   });
