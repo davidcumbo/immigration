@@ -52,7 +52,7 @@ vi.mock('../lib/supabase', () => ({
       if (name === 'rec_accompany_status') return ok({ following: net.followed.has(String(args.p_user_id)) });
       if (name === 'rec_accompany_status_batch') {
         const ids = Array.isArray(args.p_user_ids) ? (args.p_user_ids as string[]) : [];
-        return ok(Object.fromEntries(ids.map((id) => [id, { following: net.followed.has(id), followedBy: false }])));
+        return ok(Object.fromEntries(ids.map((id) => [id, { following: net.followed.has(id) }])));
       }
       if (name === 'list_companions') {
         return ok(['c1', 'c2', 'c3'].map((id) => ({
@@ -101,6 +101,7 @@ import { CompanionsListSheet } from './CompanionsListSheet';
 import { PEOPLE_PER_RAIL, PEOPLE_SUGGESTIONS_LIMIT } from '../lib/peopleSuggestions';
 import { COMMUNITIES_PER_RAIL } from '../lib/communitySuggestions';
 import { queryKeys } from '../lib/queryKeys';
+import { invalidateAfterBlockChange } from '../lib/recommendations/blocking';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -231,6 +232,66 @@ describe('a list answered after a tap never undoes the follow', () => {
   });
 });
 
+describe('a list answered after a follow settled never undoes it either', () => {
+  it('keeps a follow that settled with no button mounted, while the rail was being asked', async () => {
+    // Followed from the profile page...
+    await mount(<AccompanyButton userId="p1" userName="Person p1" />);
+    await until(() => Boolean(button('accompany Person p1')));
+    await act(async () => { button('accompany Person p1')!.click(); });
+    await until(() => Boolean(button('stopAccompanying Person p1')));
+
+    // ...then Home opens before the server has taken it: the rail is asked, and answered as of
+    // before the follow — p1 is still on it, "not accompanied".
+    let releaseRail!: () => void;
+    net.peopleGate = new Promise<void>((resolve) => { releaseRail = resolve; });
+    await act(async () => root.render(<QueryClientProvider client={client}><MemoryRouter><HomeRails /></MemoryRouter></QueryClientProvider>));
+    await until(() => net.rpc.some((call) => call.name === 'rec_recommend' && call.args.p_surface === 'people'));
+
+    // The follow settles while no button for p1 is mounted: nothing reads its status back.
+    act(() => net.releaseFollow!());
+    await settle(60);
+    expect(button('stopAccompanying Person p1')).toBeNull();
+
+    releaseRail();
+    await until(() => Boolean(button('stopAccompanying Person p1') ?? button('accompany Person p1')));
+    await settle(60);
+    expect(button('stopAccompanying Person p1')).not.toBeNull();
+    expect(client.getQueryData(queryKeys.accompany.status(VIEWER, 'p1'))).toEqual({ following: true });
+  });
+});
+
+describe('a block made while the rails are on screen', () => {
+  const ranking = () => net.rpc.filter((call) => call.name === 'rec_recommend').map((call) => String(call.args.p_surface)).sort();
+
+  it('costs the rails\' own refetch, which seeds their cards again — not one status read per card', async () => {
+    await mountHome();
+    net.rpc = [];
+
+    // A post author elsewhere on the Home is blocked, as UserActionMenu does after block_user.
+    act(() => invalidateAfterBlockChange(client, VIEWER, 'feed-author'));
+    await settle(120);
+
+    expect(ranking()).toEqual(['communities', 'people']);
+    expect(calls('rec_accompany_status')).toBe(0);
+    expect(calls('rec_accompany_status_batch')).toBe(0);
+    expect(net.tables).toEqual([]);
+    for (const id of net.people) {
+      expect(client.getQueryState(queryKeys.accompany.status(VIEWER, id))?.isInvalidated).toBe(false);
+    }
+  });
+
+  it('reads back only the status with the blocked account itself — the one edge a block tears down', async () => {
+    await mountHome();
+    net.rpc = [];
+
+    act(() => invalidateAfterBlockChange(client, VIEWER, 'p1'));
+    await settle(120);
+
+    expect(ranking()).toEqual(['communities', 'people']);
+    expect(net.rpc.filter((call) => call.name === 'rec_accompany_status').map((call) => call.args.p_user_id)).toEqual(['p1']);
+  });
+});
+
 describe('the other lists with accompany buttons', () => {
   it('Search: one status request for the whole list, none per row', async () => {
     net.followed = new Set(['p2']);
@@ -252,5 +313,35 @@ describe('the other lists with accompany buttons', () => {
     expect(net.rpc.map((call) => call.name)).toEqual(['list_companions']);
     expect(button('accompany Person c1')).not.toBeNull();
     expect(button('accompany Person c3')).not.toBeNull();
+  });
+
+  it('Companheiros reopened ten minutes later: one request, for the list — no row asks for its own', async () => {
+    // The sheet stays mounted on the profile while closed; its rows' statuses leave the cache
+    // five minutes after the rows do (sensitiveQueryOptions), the list does not.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      net.followed = new Set(['c2']);
+      const sheet = (open: boolean) => (
+        <QueryClientProvider client={client}><MemoryRouter>
+          <CompanionsListSheet userId="profile-x" kind="companions" open={open} onClose={() => undefined} />
+        </MemoryRouter></QueryClientProvider>
+      );
+      await mount(<CompanionsListSheet userId="profile-x" kind="companions" open onClose={() => undefined} />);
+      await until(() => Boolean(button('stopAccompanying Person c2')));
+      await act(async () => root.render(sheet(false)));
+      await until(() => !button('stopAccompanying Person c2')); // its exit animation has let the rows go
+      await act(async () => { vi.advanceTimersByTime(10 * 60_000); });
+      expect(client.getQueryData(queryKeys.accompany.status(VIEWER, 'c2'))).toBeUndefined();
+
+      net.rpc = [];
+      await act(async () => root.render(sheet(true)));
+      await until(() => net.rpc.length > 0 && Boolean(button('stopAccompanying Person c2')));
+      await settle(60);
+
+      expect(net.rpc.map((call) => call.name)).toEqual(['list_companions']);
+      expect(button('accompany Person c1')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

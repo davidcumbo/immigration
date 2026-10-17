@@ -17,13 +17,15 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { defaultShouldDehydrateQuery, dehydrate } from '@tanstack/react-query';
+import { dehydrate } from '@tanstack/react-query';
 import { shouldPurgeCachedUserData } from './sessionIsolation';
 import { cacheGet, cacheSet, forgetRetiredSecrets, purgeAllUserData } from './userCache';
 import { queryClient } from './queryClient';
 import { MEDIA_AUTH_QUERY_ROOTS, PERSISTED_PUBLIC_QUERY_ROOTS, isPersistablePublicQueryKey } from './queryPolicy';
 import { PRIVATE_QUERY_ROOTS, queryKeys, viewerScoped } from './queryKeys';
-import { FEED_QUERY_KEY } from './feedQuery';
+import { FEED_QUERY_KEY, INITIAL_FEED_PAGE_PARAM } from './feedQuery';
+import type { HomeFeedPage } from './homeFeed';
+import { shouldDehydrateQuery } from '../components/QueryProvider';
 import { readSource } from '../test/readSource';
 
 // The video-session token store (lib/mentoring.ts) is real; what it imports to read the session
@@ -328,15 +330,47 @@ describe('Test 3 — persisted cache policy', () => {
     queryClient.setQueryData(queryKeys.feed.shortsGrid(USER_A), { pages: [{ items: [{ id: 's1', viewer_liked: true }] }] });
     queryClient.setQueryData(queryKeys.community.data(), { countries: [], totalUsers: 3 });
 
-    // The same predicate QueryProvider hands the persister.
-    const snapshot = dehydrate(queryClient, {
-      shouldDehydrateQuery: (query) => isPersistablePublicQueryKey(query.queryKey) && defaultShouldDehydrateQuery(query),
-    });
+    // The predicate QueryProvider hands the persister.
+    const snapshot = dehydrate(queryClient, { shouldDehydrateQuery });
     expect(snapshot.queries.map((query) => query.queryKey)).toEqual([queryKeys.community.data()]);
 
     runSessionPurge();
     expect(queryClient.getQueryData(queryKeys.community.myInPerson(USER_A))).toBeUndefined();
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  it('writes the Home feed to the device only while every page is the shared one, never a viewer\'s own selection', () => {
+    // The Home aggregator answers with THIS viewer's ranked posts, without the authors they
+    // blocked or muted (worker/feed/aggregator.ts): under a key with no viewer in it, on disk it
+    // would tell both. useHomeFeed marks which pages are the same for every viewer.
+    const unflaggedPage = (id: string): Omit<HomeFeedPage, 'shared'> => ({
+      items: [{ id, type: 'post', authorUserId: USER_B, status: 'approved' }],
+      nextPage: 1, nextTurismoCursor: null, fetchedAt: 1, generation: 1, ranked: false,
+    });
+    const feedPage = (id: string, shared: boolean): HomeFeedPage => ({ ...unflaggedPage(id), shared });
+    const persistedFeed = () => dehydrate(queryClient, { shouldDehydrateQuery })
+      .queries.filter((query) => query.queryHash === JSON.stringify(FEED_QUERY_KEY));
+    const laterPage = { page: 1, turismoCursor: null, generation: 1 };
+
+    queryClient.setQueryData(FEED_QUERY_KEY, { pages: [feedPage('shared-post', true)], pageParams: [INITIAL_FEED_PAGE_PARAM] });
+    expect(persistedFeed()).toHaveLength(1);
+
+    // The aggregator's selection for USER_A, as the first page or a later one: the whole feed stays off the device.
+    queryClient.setQueryData(FEED_QUERY_KEY, { pages: [feedPage('chosen-for-a', false)], pageParams: [INITIAL_FEED_PAGE_PARAM] });
+    expect(persistedFeed()).toEqual([]);
+    queryClient.setQueryData(FEED_QUERY_KEY, {
+      pages: [feedPage('shared-post', true), feedPage('chosen-for-a', false)],
+      pageParams: [INITIAL_FEED_PAGE_PARAM, laterPage],
+    });
+    expect(persistedFeed()).toEqual([]);
+
+    // Fails closed: a page that does not say (an older build's) is not written either.
+    queryClient.setQueryData(FEED_QUERY_KEY, { pages: [unflaggedPage('unflagged')], pageParams: [INITIAL_FEED_PAGE_PARAM] });
+    expect(persistedFeed()).toEqual([]);
+
+    // And the sign-out purge still clears what the feed held in memory.
+    runSessionPurge();
+    expect(queryClient.getQueryData(FEED_QUERY_KEY)).toBeUndefined();
   });
 
   it('allowlists only public roots, and only by exact match', () => {

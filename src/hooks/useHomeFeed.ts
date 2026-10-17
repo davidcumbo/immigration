@@ -557,8 +557,9 @@ export function useHomeFeed({
     const nextTurismoCursor =
       turismoData && turismoData.length > 0 ? turismoData[turismoData.length - 1].created_at : turismoCursor;
 
-    // NOTHING here depends on who is reading: this page is persisted and shared. Blocks, likes
-    // and ranking are applied when it is drawn (lib/homeFeed.ts, lib/feedOverlay.ts).
+    // Blocks, likes and ranking are applied when the page is drawn (lib/homeFeed.ts,
+    // lib/feedOverlay.ts), never here. What the page itself holds may still be about this viewer:
+    // see `shared` below, which decides whether it may be written to the device.
     const formattedPosts = (postsData || []).map((post: any) => {
       const isBusinessPost = !!post.business_id && !!post.business;
       const authorName = isBusinessPost ? post.business.name : (post.author?.name || t('anonymous'));
@@ -694,6 +695,10 @@ export function useHomeFeed({
       fetchedAt,
       generation,
       ranked: postsFromSession,
+      // The aggregator's and a feed session's posts are a selection made for this viewer; RLS
+      // hands the direct reads this viewer's own posts under review. Neither leaves the device's
+      // memory (lib/feedQuery.ts holdsOnlySharedFeedPages).
+      shared: !aggregated && !postsFromSession && formattedPosts.every((post) => post.status === 'approved'),
       nextAggregatorCursor: aggregated ? aggregated.cursor : undefined,
     };
 

@@ -2,9 +2,11 @@ import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import { readSource } from '../test/readSource';
 
-vi.mock('../lib/supabase', () => ({ supabase: {} }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock('../lib/supabase', () => ({ supabase: { rpc: mocks.rpc } }));
 
 import { invalidateAfterBlockChange } from '../lib/recommendations/blocking';
+import { fetchAccompanyStatus, fetchAccompanyStatusBatch } from '../lib/recommendations/accompany';
 import { queryKeys } from '../lib/queryKeys';
 
 /**
@@ -22,31 +24,37 @@ const PROFILE_PAGE = readSource('src/pages/ProfilePage.tsx');
 const ACTION_MENU = readSource('src/components/UserActionMenu.tsx');
 const BLOCKED_ACCOUNTS = readSource('src/components/settings/BlockedAccounts.tsx');
 
-describe('a block, mute or unblock refreshes every accompany entry', () => {
+describe('a block, mute or unblock refreshes what it changes', () => {
   // Statuses are held for ten minutes; a block must not wait that long to show.
-  it('marks every accompany entry and every ranking stale', () => {
+  it('marks every ranking, the Shorts grid, every accompany list and the status with that account stale — no other status', () => {
     const client = new QueryClient();
-    const keys = [
-      queryKeys.accompany.status('viewer', 'someone'),
+    const changed = [
+      queryKeys.accompany.status('viewer', 'blocked-one'),
+      queryKeys.accompany.statusBatch('viewer', ['blocked-one', 'someone']),
       queryKeys.accompany.companions('viewer', 'profile'),
       queryKeys.accompany.accompanying('viewer', 'profile'),
+      queryKeys.accompany.counts('blocked-one'),
       queryKeys.recommendations.surface('viewer', 'people', 50),
+      queryKeys.feed.shortsGrid('viewer'),
     ];
-    for (const key of keys) client.setQueryData(key, { following: true });
+    // A block tears down only the edge between the two accounts (block_user): every other status still holds.
+    const unchanged = [queryKeys.accompany.status('viewer', 'someone'), queryKeys.accompany.status('viewer', 'another')];
+    for (const key of [...changed, ...unchanged]) client.setQueryData(key, { following: true });
 
-    invalidateAfterBlockChange(client);
+    invalidateAfterBlockChange(client, 'viewer', 'blocked-one');
 
-    for (const key of keys) expect(client.getQueryState(key)?.isInvalidated, String(key)).toBe(true);
+    for (const key of changed) expect(client.getQueryState(key)?.isInvalidated, String(key)).toBe(true);
+    for (const key of unchanged) expect(client.getQueryState(key)?.isInvalidated, String(key)).toBe(false);
   });
 
   it('runs after every block, mute and unblock — the action menu and the blocked-accounts list', () => {
     const afterChange = ACTION_MENU.slice(ACTION_MENU.indexOf('const afterChange'), ACTION_MENU.indexOf('const runAction'));
-    expect(afterChange).toContain('invalidateAfterBlockChange(queryClient);');
+    expect(afterChange).toContain('invalidateAfterBlockChange(queryClient, user?.id, userId);');
     for (const action of ['handleMute', 'handleUnmute', 'handleUnblock', 'confirmBlock']) {
       const start = ACTION_MENU.indexOf(`const ${action} =`);
       expect(ACTION_MENU.slice(start, ACTION_MENU.indexOf('}, \'rec', start))).toContain('afterChange(');
     }
-    expect(BLOCKED_ACCOUNTS).toMatch(/await unblockUser\(userId\);\s*invalidateAfterBlockChange\(queryClient\);/);
+    expect(BLOCKED_ACCOUNTS).toMatch(/await unblockUser\(userId\);\s*invalidateAfterBlockChange\(queryClient, user\?\.id, userId\);/);
   });
 });
 
@@ -66,9 +74,31 @@ describe('the client never writes user_follows directly', () => {
     const unfollowEnd = ACCOMPANY_CLIENT.indexOf('\n}', unfollowIdx);
     expect(ACCOMPANY_CLIENT.slice(unfollowIdx, unfollowEnd)).toContain('if (error) throw error;');
   });
+});
 
-  it('reads degrade to an empty/false shape instead of throwing', () => {
-    expect(ACCOMPANY_CLIENT).toContain('catch {\n    return EMPTY_STATUS;');
+describe('the reads', () => {
+  it('the status read throws on a failure, so "not accompanying" is never cached as the server\'s answer', async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: 'unavailable' } });
+    await expect(fetchAccompanyStatus('someone')).rejects.toMatchObject({ message: 'unavailable' });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: null });
+    await expect(fetchAccompanyStatus('someone')).rejects.toThrow('rec_accompany_status');
+    mocks.rpc.mockResolvedValueOnce({ data: { following: 'yes' }, error: null });
+    await expect(fetchAccompanyStatus('someone')).rejects.toThrow('rec_accompany_status');
+    mocks.rpc.mockResolvedValueOnce({ data: { following: true }, error: null });
+    await expect(fetchAccompanyStatus('someone')).resolves.toEqual({ following: true });
+
+    // Through the cache the button reads (held ten minutes): a failure leaves no answer behind.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const key = queryKeys.accompany.status('viewer', 'someone');
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: 'unavailable' } });
+    await client.fetchQuery({ queryKey: key, queryFn: () => fetchAccompanyStatus('someone') }).catch(() => undefined);
+    expect(client.getQueryData(key)).toBeUndefined();
+    expect(client.getQueryState(key)?.status).toBe('error');
+  });
+
+  it('the batch read still degrades to nothing, so each row then asks for itself', async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: 'unavailable' } });
+    await expect(fetchAccompanyStatusBatch(['a', 'b'])).resolves.toEqual({});
   });
 });
 

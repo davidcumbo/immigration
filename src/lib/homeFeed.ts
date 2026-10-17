@@ -49,6 +49,14 @@ export interface HomeFeedPage {
   generation: number;
   /** Posts on this page came pre-ranked from a frozen server session: never re-ranked here. */
   ranked: boolean;
+  /**
+   * The page is the same for every viewer: its posts are the shared chronological selection, all
+   * approved. Not when they are a selection made for this viewer (the Home aggregator ranks per
+   * viewer and leaves out their blocked and muted authors; a feed session ranks per viewer), nor
+   * when one is a post only this viewer may read (their own, under review). Only a feed whose
+   * every page is shared is written to the device (lib/feedQuery.ts).
+   */
+  shared: boolean;
   /** Set when the Home aggregator served this page: the cursor its next page is asked with. */
   nextAggregatorCursor?: string | null;
 }

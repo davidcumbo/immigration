@@ -11,11 +11,11 @@
  * modified client cannot undo a block by not calling us.
  */
 
-import type { QueryClient } from '@tanstack/react-query';
+import { partialMatchKey, type QueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 import { HOME_PAGE_MAX_AGE_MS } from '../homeAggregatorClient';
 import { LAST_CLEARANCE_MAX_AGE_MS } from '../homeStrips';
-import { queryKeys } from '../queryKeys';
+import { queryKeys, type ViewerId } from '../queryKeys';
 
 export type BlockKind = 'block' | 'mute';
 
@@ -336,13 +336,24 @@ export async function unblockUser(userId: string): Promise<void> {
 }
 
 /**
- * After a block, mute or unblock: every cached ranking (a new exclusion, or one lifted) and
- * every accompany entry — the lists leave out blocked accounts, and the statuses are held
- * for ten minutes (useAccompanyRelationship), far longer than a block may take to show.
+ * After the viewer blocks, mutes or unblocks `userId`: every cached ranking (a new exclusion, or
+ * one lifted), the Shorts grid (shorts_browse_feed leaves out blocked and muted authors), every
+ * accompany list, batch and count (the lists leave out blocked accounts) — and of the per-profile
+ * statuses, held for ten minutes (useAccompanyRelationship), only the one with `userId`: a block
+ * tears down the accompany edge between the two accounts in either direction (block_user,
+ * 20260908090000) and changes no other. So a block made beside the Home rails costs the rails'
+ * own refetch, which seeds their cards again, not one status read per card.
+ *
+ * Invalidated, not refetched by hand: what is mounted refetches once, the rest when it next mounts.
  */
-export function invalidateAfterBlockChange(queryClient: QueryClient): void {
+export function invalidateAfterBlockChange(queryClient: QueryClient, viewerId: ViewerId, userId: string): void {
   void queryClient.invalidateQueries({ queryKey: queryKeys.recommendations.all });
-  void queryClient.invalidateQueries({ queryKey: queryKeys.accompany.all });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.feed.shortsGrid(viewerId) });
+  void queryClient.invalidateQueries({
+    queryKey: queryKeys.accompany.all,
+    predicate: (query) => !partialMatchKey(query.queryKey, queryKeys.accompany.statuses),
+  });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.accompany.status(viewerId, userId) });
 }
 
 /**

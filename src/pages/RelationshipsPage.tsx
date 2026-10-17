@@ -29,7 +29,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
-import { setDatingParticipating } from '../hooks/useDatingParticipating';
+import { setDatingParticipating, useDatingParticipating } from '../hooks/useDatingParticipating';
 
 function calculateAge(birthDate?: string | null): number | null {
   if (!birthDate) return null;
@@ -77,6 +77,30 @@ interface DatingRow {
   interests?: string[] | null;
   whatsapp?: string | null;
   instagram?: string | null;
+}
+
+/**
+ * The dating fields this page edits. Whether the person is discoverable (`participating`) is not
+ * one of them: that is Settings' switch, read here through useDatingParticipating, and this page
+ * never writes it — a copy of it held here and saved back could make someone discoverable who
+ * had just turned it off.
+ */
+interface DatingSettings {
+  looking_for: Candidate['looking_for'];
+  interests: string[];
+  whatsapp: string;
+  instagram: string;
+}
+
+const EMPTY_DATING_SETTINGS: DatingSettings = { looking_for: 'both', interests: [], whatsapp: '', instagram: '' };
+
+function toDatingSettings(row: DatingRow): DatingSettings {
+  return {
+    looking_for: (row.looking_for as Candidate['looking_for']) || 'both',
+    interests: row.interests || [],
+    whatsapp: row.whatsapp || '',
+    instagram: row.instagram || '',
+  };
 }
 
 // Turns a real profiles row (+ optional dating_profiles row) into the shape the
@@ -159,16 +183,15 @@ export function RelationshipsPage() {
     };
   }, [profile, language]);
 
-  // Dating-specific fields that have no equivalent on the account profile. Backed by
-  // dating_profiles: `participating` is the real discoverability switch — flipping it
-  // is what makes this user show up in other people's Descobrir tab.
-  const [datingSettings, setDatingSettings] = useState(() => cachedRelationships?.datingSettings || ({
-    participating: false,
-    looking_for: 'both' as 'dating' | 'friendship' | 'both',
-    interests: [] as string[],
-    whatsapp: '',
-    instagram: ''
-  }));
+  // Dating-specific fields that have no equivalent on the account profile, backed by
+  // dating_profiles.
+  const [datingSettings, setDatingSettings] = useState<DatingSettings>(
+    () => cachedRelationships?.datingSettings || EMPTY_DATING_SETTINGS,
+  );
+  // The discoverability switch (dating_profiles.participating) — what makes this user show up in
+  // other people's Descobrir tab — as Settings and the menu see it. Asked for only once this
+  // page's own read of the row has answered it (or on a warm open, from the entry they share).
+  const participating = useDatingParticipating(!!user && !loadingCandidates) === true;
 
   const myProfile = { ...accountProfile, ...datingSettings };
 
@@ -203,15 +226,8 @@ export function RelationshipsPage() {
 
       // The menu and Settings read the same switch: this row answers it for them.
       if (!mineRes.error) setDatingParticipating(queryClient, user.id, mineRes.data?.participating ?? false);
-      if (mineRes.data) {
-        setDatingSettings({
-          participating: mineRes.data.participating,
-          looking_for: mineRes.data.looking_for as any,
-          interests: mineRes.data.interests || [],
-          whatsapp: mineRes.data.whatsapp || '',
-          instagram: mineRes.data.instagram || ''
-        });
-      }
+      const resolvedSettings = mineRes.data ? toDatingSettings(mineRes.data) : datingSettings;
+      if (mineRes.data) setDatingSettings(resolvedSettings);
 
       if (discoverRes.error) throw discoverRes.error;
       const discovered = toCandidates(discoverRes.data, language);
@@ -225,13 +241,6 @@ export function RelationshipsPage() {
       if (matchesRes.error) console.error('Error loading connections:', matchesRes.error);
       const resolvedMatches = toCandidates(matchesRes.data, language);
       setMatches(resolvedMatches);
-      const resolvedSettings = mineRes.data ? {
-        participating: mineRes.data.participating,
-        looking_for: mineRes.data.looking_for as any,
-        interests: mineRes.data.interests || [],
-        whatsapp: mineRes.data.whatsapp || '',
-        instagram: mineRes.data.instagram || '',
-      } : datingSettings;
       queryClient.setQueryData(relationshipsKey, {
         datingSettings: resolvedSettings,
         candidates: discovered,
@@ -251,17 +260,17 @@ export function RelationshipsPage() {
   }, [loadDatingData]);
 
   // Updates the on-screen state immediately (snappy typing); does not hit the network.
-  const updateDatingSettings = (updated: typeof datingSettings) => setDatingSettings(updated);
+  const updateDatingSettings = (updated: DatingSettings) => setDatingSettings(updated);
 
-  // Persists to dating_profiles. Called right away for discrete actions (toggle,
-  // select, interest add/remove) and on blur for free-text fields, so free typing
-  // doesn't fire a request per keystroke.
-  const persistDatingSettings = async (updated: typeof datingSettings) => {
+  // Persists to dating_profiles. Called right away for discrete actions (select,
+  // interest add/remove) and on blur for free-text fields, so free typing doesn't
+  // fire a request per keystroke. Never `participating` (see DatingSettings): an
+  // upsert writes only the columns it names, and a new row starts hidden.
+  const persistDatingSettings = async (updated: DatingSettings) => {
     if (!user) return;
     const { error } = await supabase.from('dating_profiles').upsert(
       {
         user_id: user.id,
-        participating: updated.participating,
         looking_for: updated.looking_for,
         interests: updated.interests,
         whatsapp: updated.whatsapp || null,
@@ -274,16 +283,13 @@ export function RelationshipsPage() {
       addToast(language === 'pt' ? 'Erro ao salvar suas preferências.' : 'Error saving your preferences.', 'error');
       return;
     }
-    // The platform menu shows "Namoro & Amizade" only once participating is true: it reads
-    // this same entry (hooks/useDatingParticipating.ts), written here without a request.
-    setDatingParticipating(queryClient, user.id, updated.participating);
     queryClient.setQueryData(relationshipsKey, (current: any) => ({
       ...current,
       datingSettings: updated,
     }));
   };
 
-  const saveDatingSettings = (updated: typeof datingSettings) => {
+  const saveDatingSettings = (updated: DatingSettings) => {
     updateDatingSettings(updated);
     persistDatingSettings(updated);
   };
@@ -786,12 +792,12 @@ export function RelationshipsPage() {
                   to="/settings?section=preferences"
                   className={cn(
                     'flex items-center gap-1.5 px-2 py-1 rounded-sm border text-xs font-bold transition-colors shrink-0',
-                    datingSettings.participating
+                    participating
                       ? 'bg-accent/10 text-accent border-accent/20 hover:bg-accent/20'
                       : 'bg-surface-2 text-muted-foreground border-border hover:border-accent/40'
                   )}
                 >
-                  {datingSettings.participating ? t('relationshipModeVisible') : t('relationshipModeHidden')}
+                  {participating ? t('relationshipModeVisible') : t('relationshipModeHidden')}
                   <Pencil size={11} />
                 </Link>
               </div>

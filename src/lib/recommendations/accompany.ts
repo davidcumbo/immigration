@@ -2,10 +2,12 @@
  * "Acompanhar" — person-to-person accompany relationships. Client wrappers.
  *
  * Same discipline as ./blocking: writes (follow/unfollow) THROW on failure — the caller is
- * driving an optimistic UI update that must know to roll back. Reads degrade to an empty/
- * false shape instead of throwing, the same way every recommendation read in ./client does,
- * because a relationship button failing to load its own state is a visual nuisance, not a
- * safety problem the way a failed block would be.
+ * driving an optimistic UI update that must know to roll back. So does the one status read: its
+ * answer is held for ten minutes (useAccompanyRelationship), and a failure read as "not
+ * accompanying" would be held as if the server had said so; the button keeps its own fallback
+ * while it has no answer. The batch and list reads degrade to an empty shape instead, the same
+ * way every recommendation read in ./client does: an empty batch seeds nothing (each row then
+ * asks for itself) and an empty list draws no row.
  *
  * Enforcement is entirely server-side (see the accompany-system migrations): self-follow,
  * blocked pairs, banned/deactivated targets and rate limits are all rejected inside
@@ -20,8 +22,6 @@ import { queryKeys, type ViewerId } from '../queryKeys';
 export interface AccompanyStatus {
   following: boolean;
 }
-
-const EMPTY_STATUS: AccompanyStatus = { following: false };
 
 export interface Companion {
   id: string;
@@ -44,14 +44,14 @@ export async function unfollowUser(userId: string): Promise<void> {
   if (error) throw error;
 }
 
+/** Throws on an error or an answer without `following`: a wrong state must never be cached as the server's. */
 export async function fetchAccompanyStatus(userId: string): Promise<AccompanyStatus> {
-  try {
-    const { data, error } = await supabase.rpc('rec_accompany_status', { p_user_id: userId });
-    if (error || !data) return EMPTY_STATUS;
-    return data as unknown as AccompanyStatus;
-  } catch {
-    return EMPTY_STATUS;
+  const { data, error } = await supabase.rpc('rec_accompany_status', { p_user_id: userId });
+  if (error) throw error;
+  if (typeof data !== 'object' || data === null || !('following' in data) || typeof data.following !== 'boolean') {
+    throw new Error('rec_accompany_status: an answer without `following`');
   }
+  return { following: data.following };
 }
 
 /**
@@ -77,9 +77,17 @@ export async function fetchAccompanyStatusBatch(
 /**
  * Writes statuses a list already answered into the per-profile entries the buttons read
  * (queryKeys.accompany.status), so no card asks for its own. Only where the entry is missing
- * or older than `fetchStartedAt`, and no follow or unfollow of that profile is in flight
- * (useAccompanyRelationship keys its mutations by the same status key): a tap writes its
- * optimistic value at once, and a list answered before the server took the tap must not undo it.
+ * or older than `fetchStartedAt`, no follow or unfollow of that profile is in flight
+ * (useAccompanyRelationship keys its mutations by the same status key), and the entry is not
+ * waiting to be read back: a tap writes its optimistic value at once, and a list answered before
+ * the server took the tap must not undo it.
+ *
+ * "Waiting to be read back" is an invalidated entry. A follow or unfollow that settles
+ * invalidates its status (useAccompanyRelationship's settle), and with no button mounted nothing
+ * reads it back — so a list asked before it settled, answered from before the server took it,
+ * would otherwise write the old state over it, fresh for ten minutes. A block invalidates the
+ * status between the two accounts the same way (blocking.ts invalidateAfterBlockChange). The
+ * entry keeps its value and is read by the next button that mounts.
  */
 export function seedAccompanyStatuses(
   queryClient: QueryClient,
@@ -89,8 +97,9 @@ export function seedAccompanyStatuses(
 ): void {
   for (const [userId, status] of statuses) {
     const key = queryKeys.accompany.status(viewerId, userId);
-    const updatedAt = queryClient.getQueryState(key)?.dataUpdatedAt ?? 0;
-    if (updatedAt >= fetchStartedAt || queryClient.isMutating({ mutationKey: key }) > 0) continue;
+    const entry = queryClient.getQueryState(key);
+    if (entry && (entry.dataUpdatedAt >= fetchStartedAt || entry.isInvalidated)) continue;
+    if (queryClient.isMutating({ mutationKey: key }) > 0) continue;
     queryClient.setQueryData<AccompanyStatus>(key, status);
   }
 }

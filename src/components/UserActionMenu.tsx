@@ -107,14 +107,12 @@ export function UserActionMenu({
 
   const afterChange = () => {
     // The recommendation profile that decided what to show this viewer just changed
-    // (a new exclusion), so every cached ranking and accompany entry is stale. Prefix
+    // (a new exclusion), so every cached ranking — this menu's relationship answer among them,
+    // under the same root — and the accompany entries it touches are stale. Prefix
     // invalidations, not a page reload — exactly the surfaces that matter refetch. What was
     // already drawn needs no refetch to honour a block or a mute: blockUser records it for
     // this session, and the surfaces showing this person's content drop it at once.
-    invalidateAfterBlockChange(queryClient);
-    queryClient.invalidateQueries({
-      queryKey: [...queryKeys.recommendations.all, 'relationship', userId],
-    });
+    invalidateAfterBlockChange(queryClient, user?.id, userId);
   };
 
   const runAction = async (action: () => Promise<void>, successKey: string) => {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useAuth } from '../lib/AuthContext';
 import { queryKeys, type ViewerId } from '../lib/queryKeys';
@@ -64,13 +64,17 @@ export function useSavedCollections({ enabled = true }: { enabled?: boolean } = 
   });
 }
 
-/** Warms the sheet's list while the post-save snackbar offers it, so the sheet opens drawn. */
-export function usePrefetchSavedCollections(active: boolean) {
+/**
+ * A pointerdown handler for the post-save snackbar's "Guardar na coleção": the sheet's list is
+ * asked for as the finger lands, so the sheet opens drawn. Not when the snackbar appears — that
+ * cost a read for every save (every Shorts save among them), and most are never followed by it.
+ */
+export function usePrefetchSavedCollections(): () => void {
   const viewerId = useViewerId();
   const queryClient = useQueryClient();
-  useEffect(() => {
-    if (active && viewerId) void queryClient.prefetchQuery(savedCollectionsQuery(viewerId));
-  }, [active, queryClient, viewerId]);
+  return useCallback(() => {
+    if (viewerId) void queryClient.prefetchQuery(savedCollectionsQuery(viewerId));
+  }, [queryClient, viewerId]);
 }
 
 export function useSavedSummary() {

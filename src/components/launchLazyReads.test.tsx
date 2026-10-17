@@ -119,14 +119,18 @@ describe('a launch on "/" reads neither the collections nor the dating switch', 
     expect(collectionReads()).toBe(1);
   });
 
-  it('warms them while the post-save snackbar offers the sheet, and opening it asks again for nothing', async () => {
+  it('a save asks for nothing; pressing the snackbar\'s "Guardar na coleção" asks once, and opening the sheet nothing more', async () => {
     await boot();
-    expect(collectionReads()).toBe(0);
-    await act(async () => { promptSaveToCollection({ type: 'post', targetId: 'p1' }); });
+    // A save raises the snackbar — after every save, every Shorts save among them.
+    await act(async () => { promptSaveToCollection({ type: 'short', targetId: 's1' }); });
     await settle();
-    expect(collectionReads()).toBe(1);
+    expect(collectionReads()).toBe(0);
     const action = [...document.body.querySelectorAll('button')].find((button) => button.textContent === 'savedSaveToCollection');
     if (!action) throw new Error('snackbar action not found');
+    // The finger lands: the sheet's list is asked for before the tap opens it.
+    await act(async () => { action.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })); });
+    await settle();
+    expect(collectionReads()).toBe(1);
     await act(async () => { action.click(); });
     await settle();
     expect(collectionReads()).toBe(1);
