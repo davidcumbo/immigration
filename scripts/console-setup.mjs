@@ -149,6 +149,11 @@ export function desiredPolicy(emails) {
   };
 }
 
+/**
+ * `idpId` null: the organization has no login method configured explicitly, and Access offers its
+ * defaults (one-time PIN by e-mail, and the Cloudflare account login). The policy still admits only
+ * the listed e-mails, whichever method proves them.
+ */
 export function desiredApp({ host, policyId, idpId, edgeMfa }) {
   return {
     name: APP_NAME,
@@ -156,8 +161,8 @@ export function desiredApp({ host, policyId, idpId, edgeMfa }) {
     domain: host,
     session_duration: SESSION_DURATION,
     app_launcher_visible: false,
-    allowed_idps: [idpId],
-    auto_redirect_to_identity: true,
+    allowed_idps: idpId ? [idpId] : [],
+    auto_redirect_to_identity: Boolean(idpId),
     enable_binding_cookie: true,
     http_only_cookie_attribute: true,
     same_site_cookie_attribute: 'lax',
@@ -285,9 +290,9 @@ function init({ file, out }) {
 function planRows(state, staff, desired) {
   const rows = [];
   const row = (resource, action, detail) => rows.push({ resource, action, detail });
-  row('login method', state.idp ? 'unchanged' : 'blocked', state.idp ? 'One-time PIN is enabled' : 'One-time PIN is NOT enabled — Zero Trust → Settings → Authentication → Login methods → Add new → One-time PIN');
+  row('login method', 'unchanged', state.idp ? 'One-time PIN (configured)' : "Access's defaults (one-time PIN by e-mail, Cloudflare account login)");
   row('Access policy', state.policy ? (policyMatches(state.policy, staff) ? 'unchanged' : 'update') : 'create', `allow ${staff.length} staff e-mail(s), one-time PIN`);
-  const app = desired(state.policy?.id ?? 'policy', state.idp?.id ?? 'idp');
+  const app = desired(state.policy?.id ?? 'policy', state.idp?.id ?? null);
   row('Access application', state.app ? (appMatches(state.app, app) ? 'unchanged' : 'update') : 'create', `‹console host›, ${SESSION_DURATION} sessions, hidden from the App Launcher${app.mfa_config ? ', Access MFA: biometrics or security key' : ''}`);
   if (state.route === undefined) row('Worker route', 'unknown', 'CLOUDFLARE_API_TOKEN is needed to read Worker routes');
   else row('Worker route', state.route ? 'unchanged' : 'deploy', state.route ? `‹console host›/* → ${state.route.script}` : 'missing — npm run console:deploy');
@@ -308,7 +313,6 @@ async function plan({ cf, routesApi, secrets, staff, edgeMfa, out }) {
 async function apply({ cf, routesApi, secrets, staff, edgeMfa, file, wrangler, out }) {
   const host = secrets.CONSOLE_HOST;
   let state = await readState(cf, routesApi, host);
-  if (!state.idp) throw new Error('One-time PIN is not enabled for the Zero Trust organization (see plan) — nothing was changed');
   if (state.dns && !dnsMatches(state.dns)) throw new Error('a DNS record for ‹console host› exists and is not ours (AAAA 100:: proxied) — nothing was changed');
 
   // 1. The policy, then the application: Access guards the name before anything answers on it.
@@ -317,7 +321,7 @@ async function apply({ cf, routesApi, secrets, staff, edgeMfa, file, wrangler, o
     ? (policyMatches(state.policy, staff) ? state.policy : await cf.put(`${A}/access/policies/${state.policy.id}`, policyBody, 'Update the staff policy'))
     : await cf.post(`${A}/access/policies`, policyBody, 'Create the staff policy');
   out(`  ok  Access policy: ${staff.length} staff e-mail(s)`);
-  const appBody = desiredApp({ host, policyId: policy.id, idpId: state.idp.id, edgeMfa });
+  const appBody = desiredApp({ host, policyId: policy.id, idpId: state.idp?.id ?? null, edgeMfa });
   const app = state.app
     ? (appMatches(state.app, appBody) ? state.app : await cf.put(`${A}/access/apps/${state.app.id}`, appBody, 'Update the Access application'))
     : await cf.post(`${A}/access/apps`, appBody, 'Create the Access application');

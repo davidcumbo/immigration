@@ -184,10 +184,16 @@ describe('the commands, against a stand-in Cloudflare', () => {
     expect(wrangler.calls.some((c) => c.args[1] === 'put')).toBe(false);
   });
 
-  it('apply changes nothing without the one-time PIN login method, or when a foreign record owns the name', async () => {
-    const noOtp = await call(['apply'], { file: secretsFile(), cloud: fakeCloud({ idps: [] }) });
-    expect(noOtp.code).toBe(1);
-    expect(writes(noOtp.cloud)).toEqual([]);
+  it("with no login method configured, the application takes Access's defaults — and still admits only the list", async () => {
+    const { code, cloud } = await call(['apply'], { file: secretsFile(), cloud: fakeCloud({ idps: [] }) });
+    expect(code).toBe(0);
+    const app = writes(cloud).find((c) => c.url.endsWith('/access/apps'));
+    expect(app.body).toMatchObject({ allowed_idps: [], auto_redirect_to_identity: false });
+    const policy = writes(cloud).find((c) => c.url.endsWith('/access/policies'));
+    expect(policy.body.include.every((rule) => Object.keys(rule).join() === 'email')).toBe(true);
+  });
+
+  it('apply changes nothing when a foreign record owns the name', async () => {
     const foreign = await call(['apply'], { file: secretsFile(), cloud: fakeCloud({ dns: [{ id: 'd', name: HOST, type: 'CNAME', content: 'evil.example', proxied: false }] }) });
     expect(foreign.code).toBe(1);
     expect(writes(foreign.cloud)).toEqual([]);
