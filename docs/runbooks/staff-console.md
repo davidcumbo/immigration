@@ -111,6 +111,13 @@ keeps answering "does not exist" for up to 30 minutes (this PC's mobile-hotspot 
    session, wipes the console's storage and ends the Access session. 30 minutes without input signs
    out on its own; closing the tab ends the session too.
 
+## Releasing a change to an admin or employee screen
+
+`AdminPage`, the `Admin*.tsx` components, `WorkerHomeTab`, `EmployeeDashboardPage` and `Stories` are
+built ONLY into `dist-console` — a `pages:deploy` does not update them. Any release that touches them
+(or a migration they read) also needs `npm run console:deploy`, run on the machine that holds
+`.env.console-secrets`, after the Worker and Pages steps: migration → Worker → Pages → console.
+
 ## Adding or removing a staff member
 
 - Add the worker in the dashboard (Financeiro → Colaboradores), then
