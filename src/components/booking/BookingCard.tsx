@@ -116,7 +116,7 @@ export function BookingCard({ item, variant, onBookAgain }: {
             {t('bookingActionReject')}
           </HubButton>
         )}
-        {calendarEvent && <AddToCalendarButton event={calendarEvent} compact />}
+        {calendarEvent && <AddToCalendarButton event={calendarEvent} compact className="ui-pill ui-pill--keep-label" />}
         {href && <HubButton onClick={() => openMessages(navigate, href)}>{t('message')}</HubButton>}
         {can.cancel && (
           <HubButton

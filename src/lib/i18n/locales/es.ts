@@ -4839,7 +4839,7 @@ const es: Record<string, string> = {
   "geoPlaceRefused": "La ciudad elegida no pertenece a ese país. Elígela de nuevo de la lista.",
   // Mentoría por vídeo: el botón Entrar, la zona horaria de la empresa, la página de la llamada.
   "mentoringJoin": "Entrar en la sesión de vídeo",
-  "mentoringStartsAt": "Empieza a las {time} (tu hora)",
+  "mentoringStartsAt": "Empieza: {time} (tu hora)",
   "mentoringEnded": "Finalizada",
   "mentoringConnecting": "Preparando tu sesión…",
   "mentoringPreparing": "La sesión se está preparando. Un momento…",

@@ -57,22 +57,29 @@ export function ServiceEditor({ service, myServices, onClose }: {
 
   const [draft, setDraft] = useState<ServiceDraft>(() => (service ? draftFromService(service) : blankDraft()));
   const [refusal, setRefusal] = useState<Refusal | null>(null);
+  // A new service opens empty: a field says what is wrong with it once the specialist has been
+  // there (typed in it or left it), never before. An edited service's values are shown as they are.
+  const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set());
+  const visit = (...fields: string[]) => setVisited((current) => new Set([...current, ...fields]));
   const review = reviewDraft(draft, service, currencies);
   const resubmitting = service?.status === 'rejected';
   const revisionWarning = service?.status === 'active' && (review.input.title !== undefined || review.input.description !== undefined);
 
   // The field's message: what the editor found wrong before sending, else what the server refused.
   const messageFor = (field: keyof ServiceFields): string | null => {
-    const key = review.errors[field] ?? (refusal?.field === field ? refusal.key : undefined);
+    const reviewed = service !== null || visited.has(field) ? review.errors[field] : undefined;
+    const key = reviewed ?? (refusal?.field === field ? refusal.key : undefined);
     return key ? t(key) : null;
   };
 
   const edit = (patch: Partial<ServiceDraft>) => {
     setRefusal(null);
+    visit(...Object.keys(patch));
     setDraft((current) => ({ ...current, ...patch }));
   };
   const setPriceFree = (free: boolean) => {
     setRefusal(null);
+    visit('price', 'currency');
     setDraft((current) => setFree(current, free, currencies));
   };
 
@@ -141,6 +148,7 @@ export function ServiceEditor({ service, myServices, onClose }: {
               aria-invalid={messageFor('title') ? true : undefined}
               value={draft.title}
               onChange={(event) => edit({ title: event.target.value })}
+              onBlur={() => visit('title')}
             />
           </UiField>
           <FormError message={messageFor('title')} />

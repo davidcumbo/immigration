@@ -913,6 +913,8 @@ body .ui-liquid-dialog .ui-pill:not(.ui-pill--primary) {
   font-size: 13px;
   font-weight: 600;
 }
+/* …except the primary one: black lettering on the blue is always bold (AGENTS.md). */
+:is(#root, body) .ui-dialog-foot > .ui-pill--primary { font-weight: 700; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   body .ui-liquid-dialog { background: var(--lg-solid); }
 }

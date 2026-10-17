@@ -1760,7 +1760,7 @@ const pt: Record<string, string> = {
   "noBookings": "Sem reservas",
   "noReservations": "Sem reservas",
   "deleteBookingBtn": "Apagar Reserva",
-  "manageYourBookings": "Faça a gestão das suas reservas",
+  "manageYourBookings": "Faça a gestão das suas marcações",
   "eventReservation": "Reserva de evento",
   "viewEventReservation": "Ver reserva",
   "manageAppointments": "Gerir Agendamentos",
@@ -4839,7 +4839,7 @@ const pt: Record<string, string> = {
   "geoPlaceRefused": "A cidade escolhida não pertence a esse país. Escolha-a de novo na lista.",
   // Mentoria por vídeo: o botão Entrar, o fuso horário da empresa, a página da chamada.
   "mentoringJoin": "Entrar na sessão de vídeo",
-  "mentoringStartsAt": "Começa às {time} (hora local)",
+  "mentoringStartsAt": "Começa: {time} (hora local)",
   "mentoringEnded": "Terminada",
   "mentoringConnecting": "A preparar a sua sessão…",
   "mentoringPreparing": "A sessão está a ser preparada. Um momento…",

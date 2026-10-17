@@ -206,7 +206,7 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
             aria-label={t('hubNavLabel') || 'Secções do Hub Profissional'}
             className="lg:col-span-3 xl:col-span-2 py-3 lg:py-4"
           >
-            <ul className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible -mx-1 px-1 lg:mx-0 lg:px-0">
+            <ul className="flex lg:flex-col gap-1 overflow-x-auto scrollbar-hide lg:overflow-visible -mx-1 px-1 lg:mx-0 lg:px-0">
               {HUB_SECTIONS.map((id) => {
                 const meta = SECTION_META[id];
                 const Icon = meta.icon;

@@ -159,6 +159,13 @@ describe('ServiceEditor: a new service', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('opens empty and quiet: a field says what is wrong only once the specialist has been there', () => {
+    render(null);
+    expect(host!.textContent).not.toContain('serviceErrorTitle');
+    act(() => setValue(fieldOf('serviceTitle'), 'Co'));
+    expect(host!.textContent).toContain('serviceErrorTitle');
+  });
+
   it('creates one service on a double click, since a create cannot be repeated safely', async () => {
     let finish: (saved: ServiceOwner) => void = () => {};
     harness.saveService.mockReturnValue(new Promise<ServiceOwner>((resolve) => { finish = resolve; }));
