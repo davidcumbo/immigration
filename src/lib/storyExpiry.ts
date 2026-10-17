@@ -10,8 +10,8 @@
  *      experiences card) has NO expiry predicate. Verified against the live
  *      function definition, not assumed. It returns expired rows to everyone,
  *      on a fresh request — this was never only a caching problem.
- *   2. Those same story queries are on the persistence allowlist
- *      (`turismo-posts`, `turismo-stories-strip`), so a restored localStorage
+ *   2. Those same story queries are held across visits (`turismo-posts` on the
+ *      persistence allowlist, `turismo-stories-strip` in memory), so a restored
  *      snapshot could keep painting a story that expired while the tab was
  *      closed, indefinitely, until something else invalidated it.
  *

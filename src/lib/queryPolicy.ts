@@ -70,12 +70,17 @@ export const CACHE_SCHEMA_VERSION = 1;
  * Only anonymous/public data may survive a browser restart. This array is
  * frozen at runtime and exposed as readonly so feature code cannot expand the
  * allowlist dynamically.
+ *
+ * Not `turismo-stories-strip` (the Home stories strip), since 2026-10-16: the
+ * Home aggregator seeds it with THIS viewer's list, from which the authors
+ * blocked with them are missing — on disk, that absence would tell who they
+ * are. Nothing was lost: a held copy is never drawn before a block answer, and
+ * block answers are not persisted either.
  */
 export const PERSISTED_PUBLIC_QUERY_ROOTS = Object.freeze([
   'feed',
   'blog-posts',
   'turismo-posts',
-  'turismo-stories-strip',
   'community',
   'profile-market-items-preview',
 ] as const);

@@ -10,6 +10,8 @@ import { logWorkerSession, type WorkerPermission } from './financeClient';
 import { clearPlaybackTokenCache } from './shortsClient';
 import { clearMentoringJoins } from './mentoring';
 import { clearRouteState } from './routeState';
+import { resetHomeAggregator } from './homeAggregatorClient';
+import { clearSessionBlocks } from './recommendations/blocking';
 import { loadSessionAccount } from './sessionBootstrap';
 import { refreshSessionPulse, resetSessionPulse, seedSessionPulse, startSessionPulse } from './sessionPulse';
 import {
@@ -266,6 +268,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // next account on this device walk into the previous one's call.
           clearMentoringJoins();
           clearRouteState();
+          // Whether the Home aggregator serves this account (it decides per account), what its
+          // first pages said — a page of the leaving account still in flight must not seed the
+          // next one's strips — and who this account blocked or muted in this session.
+          resetHomeAggregator();
+          clearSessionBlocks();
         }
         lastUserIdRef.current = nextUserId ?? lastUserIdRef.current;
         adoptSession(session);
@@ -303,6 +310,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     clearPlaybackTokenCache();
     clearMentoringJoins();
     clearRouteState();
+    resetHomeAggregator();
+    clearSessionBlocks();
     resetSessionPulse();
     await supabase.auth.signOut();
   };

@@ -2,7 +2,7 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { beginHomeFirstPage, resetHomeAggregator, settleHomeFirstPage } from '../lib/homeAggregatorClient';
+import { HOME_PAGE_TIMEOUT_MS, beginHomeFirstPage, resetHomeAggregator, settleHomeFirstPage } from '../lib/homeAggregatorClient';
 import { HOME_STRIPS_WAIT_MS } from '../lib/homeStrips';
 import { useHomeStripsGate, type HomeStripsGate } from './useHomeStripsGate';
 
@@ -75,5 +75,29 @@ describe('useHomeStripsGate', () => {
     expect(now()).toEqual({ mayFetch: false, waiting: true });
     advance(HOME_STRIPS_WAIT_MS);
     expect(now().mayFetch).toBe(true);
+  });
+
+  it('holds for a page the aggregator is known to serve past its own deadline, until the page is settled', () => {
+    mount();
+    act(() => { settleHomeFirstPage(beginHomeFirstPage(), 'served'); });
+    let refresh = 0;
+    act(() => { refresh = beginHomeFirstPage(); });
+    expect(now()).toEqual({ mayFetch: false, waiting: true });
+    advance(HOME_STRIPS_WAIT_MS * 4);
+    expect(seen.every((gate) => !gate.mayFetch)).toBe(true);
+    expect(now()).toEqual({ mayFetch: false, waiting: true });
+    // Failed (or timed out: fetchHomePage settles it "unavailable"): now it asks.
+    act(() => { settleHomeFirstPage(refresh, 'unavailable'); });
+    expect(now()).toEqual({ mayFetch: true, waiting: false });
+  });
+
+  it('never holds longer than a page may take: whatever keeps the page pending, it asks at HOME_PAGE_TIMEOUT_MS', () => {
+    mount();
+    act(() => { settleHomeFirstPage(beginHomeFirstPage(), 'served'); });
+    act(() => { beginHomeFirstPage(); }); // and nothing ever settles it
+    advance(HOME_PAGE_TIMEOUT_MS - 1);
+    expect(now()).toEqual({ mayFetch: false, waiting: true });
+    advance(1);
+    expect(now()).toEqual({ mayFetch: true, waiting: false });
   });
 });

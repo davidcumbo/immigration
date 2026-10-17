@@ -7,13 +7,17 @@
  *   200  served — and remembered for an hour, so the strips around the feed stop asking for
  *        their own data on the next open (they are seeded from this answer instead)
  *   404  AGGREGATOR_OFF — today's requests, and ask again in ten minutes
- *   429 / 5xx / network — today's requests for THIS load; the next load asks again
+ *   429 / 5xx / network / no answer within HOME_PAGE_TIMEOUT_MS — today's requests for THIS
+ *        load; the next load asks again
  *
  * The memory lives in localStorage because the strips mount before the feed's first answer
  * arrives: without it, every first open after a page load would still fire their requests.
  * Wrapped in try/catch throughout — storage can be absent or throw. When the memory has nothing
  * to say (the first open, or the first after an hour), the strips wait for the feed's own first
  * answer instead (beginHomeFirstPage / settleHomeFirstPage / homeStripsVerdict below).
+ *
+ * All of it belongs to the account signed in — the server decides per account who is served —
+ * so AuthContext forgets it on sign-out and on an account switch (resetHomeAggregator).
  */
 
 import type { FeedOverlayAnswer } from './feedOverlay';
@@ -24,6 +28,13 @@ const STORAGE_KEY = 'himmih.home.aggregator';
 /** How long a "served" or "off" answer is trusted across page loads. */
 export const AGGREGATOR_MEMORY_MS = 60 * 60_000;
 export const AGGREGATOR_OFF_RECHECK_MS = 10 * 60_000;
+/**
+ * The longest a page may take, body included, before it is "unavailable" and the Feed and the
+ * strips ask the way they did before the aggregator. A healthy page takes well under two
+ * seconds (docs/runbooks/home-aggregator.md); without a limit a request that never answered left
+ * the Feed on its skeleton, and the strips waiting for it, for as long as the tab stayed open.
+ */
+export const HOME_PAGE_TIMEOUT_MS = 6_000;
 
 export type AggregatorState = 'unknown' | 'serving' | 'off';
 
@@ -79,11 +90,6 @@ export function homeAggregatorState(now: number = Date.now()): AggregatorState {
   return current.state;
 }
 
-/** The strips around the feed ask for nothing of their own while the aggregator feeds them. */
-export function homeAggregatorFeedsStrips(now: number = Date.now()): boolean {
-  return homeAggregatorState(now) === 'serving';
-}
-
 /*
  * ── The feed's first page, as the strips see it ─────────────────────────────────────────────
  *
@@ -91,24 +97,31 @@ export function homeAggregatorFeedsStrips(now: number = Date.now()): boolean {
  * (an hour), it says "unknown", and the strips used to fetch their own data at once — in
  * parallel with the very aggregator request that was about to bring it to them. So the feed also
  * announces each first page it loads: "pending" when it starts, then what the aggregator said
- * for it. The strips (hooks/useHomeStripsGate.ts) wait for that answer, briefly, instead of
- * guessing:
+ * for it. The strips (hooks/useHomeStripsGate.ts) wait for that answer instead of guessing:
  *
  *   served                    their queries were seeded with it: they ask for nothing
  *   off / unavailable         they fetch on their own, exactly as before the aggregator
  *   skipped                   the feed did not ask the aggregator this time (feed sessions, the
  *                             read routes switched off, or the aggregator remembered "off"):
  *                             nothing is coming, so they fetch on their own
- *   pending                   they wait — up to HOME_STRIPS_WAIT_MS, then fetch on their own —
- *                             unless the page cannot seed them (remembered "off": the feed will
- *                             not ask) or they are already fetching on their own because the last
- *                             first page said off / unavailable / skipped: then they go on as they
- *                             are. Holding them would switch their queries off and on again, and
- *                             switching a stale query back on refetches it — every strip request,
- *                             again, on every pull to refresh, while the aggregator is off or failing.
+ *   pending                   it depends on what is known about the aggregator:
+ *     - it serves (the last first page was served, or "serving" is remembered): they HOLD for the
+ *       page, as long as it may take (HOME_PAGE_TIMEOUT_MS) — it brings everything they would
+ *       ask for, so asking in parallel only ever made requests whose answers were thrown away.
+ *       fetchHomePage's own timeout settles a page that never answers as "unavailable", and only
+ *       then do they ask (or when the hold runs out, whatever else kept the page pending).
+ *     - nothing is known (the first open, or the first after the memory expired): they WAIT, up
+ *       to HOME_STRIPS_WAIT_MS, then fetch on their own — the aggregator may be off for this
+ *       account and slow to say so, and they used to fetch at once here.
+ *     - the page cannot seed them (remembered "off": the feed will not ask), or they are already
+ *       fetching on their own because the last first page said off / unavailable / skipped: they
+ *       go on as they are. Holding them would switch their queries off and on again, and switching
+ *       a stale query back on refetches it — every strip request, again, on every pull to
+ *       refresh, while the aggregator is off or failing.
  *
  * Every first page gets a new epoch, and only the answer to the LATEST one counts: an older
- * request that lands late can neither release nor hold the strips.
+ * request that lands late can neither release nor hold the strips, nor seed them
+ * (isLatestHomeFirstPage) — it was assembled before the newer one, perhaps before a block.
  */
 export type HomeFirstPagePhase = 'none' | 'pending' | 'served' | 'off' | 'unavailable' | 'skipped';
 export interface HomeFirstPageAnswer { epoch: number; phase: HomeFirstPagePhase; at: number }
@@ -132,6 +145,16 @@ export function beginHomeFirstPage(now: number = Date.now()): number {
   const epoch = firstPage.epoch + 1;
   publishFirstPage({ epoch, phase: 'pending', at: now });
   return epoch;
+}
+
+/**
+ * Whether the answer to `epoch` may seed the strips (hooks/useHomeFeed.ts seedHomeStrips): only
+ * while it is the latest first page and nothing has settled it. A first page a newer one replaced
+ * (a pull to refresh, the "back to the top" button, a head check on reconnect) lands late with
+ * what the server knew before — stories, their order and a block answer from before a block.
+ */
+export function isLatestHomeFirstPage(epoch: number): boolean {
+  return epoch === firstPage.epoch && firstPage.phase === 'pending';
 }
 
 /**
@@ -163,20 +186,24 @@ export function subscribeHomeFirstPage(listener: () => void): () => void {
  * What a strip around the feed should do right now:
  *   'seeded' — the aggregator feeds it: it asks for nothing
  *   'fetch'  — it asks for its own data, exactly as before the aggregator existed
- *   'wait'   — an answer is on its way (or may be): hold, up to the strips' deadline
+ *   'hold'   — a page the aggregator is known to serve is on its way: it asks for nothing until
+ *              that page is settled, for as long as a page may take (HOME_PAGE_TIMEOUT_MS)
+ *   'wait'   — an answer may be on its way: hold, up to the strips' deadline, then fetch
  */
-export type HomeStripsVerdict = 'seeded' | 'fetch' | 'wait';
+export type HomeStripsVerdict = 'seeded' | 'fetch' | 'hold' | 'wait';
 
 export function homeStripsVerdict(now: number = Date.now()): HomeStripsVerdict {
   const answer = firstPage;
   switch (answer.phase) {
-    case 'pending':
+    case 'pending': {
       // Not when nothing can come for the strips (the feed does not ask an aggregator remembered
       // "off"), nor when they are fetching on their own since the last first page: they go on as
       // they are, and a page that IS served still seeds them — its answer wins over anything of
       // theirs in flight (hooks/useHomeFeed.ts seedHomeStrips).
-      if (homeAggregatorState(now) === 'off' || (lastSettled !== null && lastSettled !== 'served')) return 'fetch';
-      return 'wait';
+      const state = homeAggregatorState(now);
+      if (state === 'off' || (lastSettled !== null && lastSettled !== 'served')) return 'fetch';
+      return lastSettled === 'served' || state === 'serving' ? 'hold' : 'wait';
+    }
     case 'off':
     case 'unavailable':
     case 'skipped':
@@ -196,12 +223,18 @@ export function homeStripsVerdict(now: number = Date.now()): HomeStripsVerdict {
   return 'wait';
 }
 
-/** Test-only. */
+/**
+ * Forgets everything above — the memory, on this device too, and what the first pages said. On
+ * sign-out and on an account switch (lib/AuthContext.tsx): the next account may not be served.
+ *
+ * The epoch keeps counting: a first page of the account that left, still in flight, must never
+ * match one of the next account's, or its answer would settle — and seed — the new one's strips.
+ */
 export function resetHomeAggregator(): void {
   memory = null;
-  firstPage = NO_FIRST_PAGE;
   lastSettled = null;
   try { globalThis.localStorage?.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+  publishFirstPage({ ...NO_FIRST_PAGE, epoch: firstPage.epoch });
 }
 
 export type HomePageOutcome =
@@ -218,7 +251,8 @@ function isIdList(value: unknown): value is string[] {
 function isStoryRow(value: unknown): boolean {
   if (!value || typeof value !== 'object') return false;
   const row = value as Record<string, unknown>;
-  return typeof row.id === 'string' && typeof row.user_id === 'string';
+  // An author the block answer cannot name ('' included) is an author nobody checked.
+  return typeof row.id === 'string' && typeof row.user_id === 'string' && row.user_id.length > 0;
 }
 
 /**
@@ -256,29 +290,37 @@ export async function fetchHomePage(
   if (cursor) params.set('cursor', cursor);
   if (excludeShorts.length > 0) params.set('exclude', excludeShorts.slice(0, 60).join(','));
   const query = params.toString();
-  let response: Response;
+  // The body too: a response whose headers came and whose body never ends is no answer either.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), HOME_PAGE_TIMEOUT_MS);
   try {
-    response = await transport.fetch(`${HOME_PAGE_ROUTE}${query ? `?${query}` : ''}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-  } catch {
-    return { kind: 'unavailable' };
+    let response: Response;
+    try {
+      response = await transport.fetch(`${HOME_PAGE_ROUTE}${query ? `?${query}` : ''}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal,
+      });
+    } catch {
+      return { kind: 'unavailable' };
+    }
+    const now = transport.now();
+    if (response.status === 404 || response.status === 405) {
+      remember('off', AGGREGATOR_OFF_RECHECK_MS, now);
+      return { kind: 'off' };
+    }
+    if (!response.ok) return { kind: 'unavailable' };
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      return { kind: 'unavailable' };
+    }
+    if (!isPayload(body)) return { kind: 'unavailable' };
+    remember('serving', AGGREGATOR_MEMORY_MS, now);
+    return { kind: 'served', payload: body };
+  } finally {
+    clearTimeout(timer);
   }
-  const now = transport.now();
-  if (response.status === 404 || response.status === 405) {
-    remember('off', AGGREGATOR_OFF_RECHECK_MS, now);
-    return { kind: 'off' };
-  }
-  if (!response.ok) return { kind: 'unavailable' };
-  let body: unknown;
-  try {
-    body = await response.json();
-  } catch {
-    return { kind: 'unavailable' };
-  }
-  if (!isPayload(body)) return { kind: 'unavailable' };
-  remember('serving', AGGREGATOR_MEMORY_MS, now);
-  return { kind: 'served', payload: body };
 }
 
 /**

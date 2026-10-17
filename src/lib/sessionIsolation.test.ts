@@ -32,6 +32,8 @@ vi.mock('./supabase', () => ({
   supabase: { auth: { getSession: async () => ({ data: { session: { access_token: 'session-token' } } }) } },
 }));
 import { clearMentoringJoins, recallJoin, rememberJoin } from './mentoring';
+import { beginHomeFirstPage, homeAggregatorState, homeFirstPageAnswer, resetHomeAggregator, settleHomeFirstPage } from './homeAggregatorClient';
+import { clearSessionBlocks } from './recommendations/blocking';
 
 const USER_A = '11111111-1111-4111-8111-111111111111';
 const USER_B = '22222222-2222-4222-8222-222222222222';
@@ -50,6 +52,9 @@ function runSessionPurge(): void {
   // Module-scope token stores sit outside React Query's cache, so clearing it alone would leave
   // the previous account's still-valid authorization in memory (see AuthContext).
   clearMentoringJoins();
+  // And the Home aggregator's memory and first pages, and this session's blocks.
+  resetHomeAggregator();
+  clearSessionBlocks();
 }
 
 beforeEach(() => {
@@ -141,6 +146,26 @@ describe('Test 1 — logout', () => {
     const auth = readSource('src/lib/AuthContext.tsx');
     expect(auth).toContain("import { clearMentoringJoins } from './mentoring';");
     expect(auth.match(/clearPlaybackTokenCache\(\);(?:\s*\/\/[^\n]*)*\s*clearMentoringJoins\(\);/g)).toHaveLength(2);
+  });
+
+  it('forgets whether the Home aggregator served this account, and what its first pages said', () => {
+    // The server decides per account who is served: the next account may not be.
+    localStorage.setItem('himmih.home.aggregator', JSON.stringify({ state: 'serving', until: Date.now() + 3_600_000 }));
+    settleHomeFirstPage(beginHomeFirstPage(), 'served');
+    expect(homeAggregatorState()).toBe('serving');
+
+    runSessionPurge();
+
+    expect(localStorage.getItem('himmih.home.aggregator')).toBeNull();
+    expect(homeAggregatorState()).toBe('unknown');
+    expect(homeFirstPageAnswer().phase).toBe('none');
+  });
+
+  it('resets the aggregator and this session\'s blocks where AuthContext clears the rest — on sign-out and on an account switch', () => {
+    const auth = readSource('src/lib/AuthContext.tsx');
+    expect(auth).toContain("import { resetHomeAggregator } from './homeAggregatorClient';");
+    expect(auth).toContain("import { clearSessionBlocks } from './recommendations/blocking';");
+    expect(auth.match(/resetHomeAggregator\(\);\s*clearSessionBlocks\(\);/g)).toHaveLength(2);
   });
 
   it('does not disturb non-personal browser preferences', () => {

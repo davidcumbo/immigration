@@ -32,6 +32,8 @@ import { fetchCompanions } from '../lib/recommendations/accompany';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { fetchStoryComments, type StoryCommentRow } from '../lib/storyCommentsClient';
+import { useSessionBlocks } from '../hooks/useSessionBlocks';
+import { lightboxStoriesAllowed } from '../lib/storiesStrip';
 
 // Opened by very few stories on screen (only poll stories, and only their
 // creator ever taps into it) — same lazy pattern PostCard uses for its own
@@ -119,6 +121,11 @@ interface StoryLightboxProps {
    * story opened out of context (a DM reply's thumbnail), where it would be a non sequitur.
    */
   endPrompt?: boolean;
+  /**
+   * Stories the caller's block rule refuses NOW (the Home stories strip: lib/storiesStrip.ts) —
+   * left out even of the list frozen when a story was opened: see `stories` below.
+   */
+  refusedIds?: ReadonlySet<string>;
 }
 
 /**
@@ -282,6 +289,7 @@ export function StoryLightbox({
   onActiveIdChange,
   onClose,
   endPrompt = false,
+  refusedIds,
 }: StoryLightboxProps) {
   // The list is FROZEN for as long as a story stays open. Callers hand down a list that
   // is recomputed under the reader — a refetch on window focus, a personalised ranking
@@ -297,7 +305,18 @@ export function StoryLightbox({
   if (activeId === null || !frozenStories.current.some((s) => s.id === activeId)) {
     frozenStories.current = groupedLive;
   }
-  const stories = frozenStories.current;
+  // Frozen against everything but a block (lightboxStoriesAllowed).
+  const frozen = frozenStories.current;
+  const sessionBlocked = useSessionBlocks();
+  const stories = useMemo(
+    () => lightboxStoriesAllowed(frozen, sessionBlocked, refusedIds),
+    [frozen, sessionBlocked, refusedIds],
+  );
+  // The story being read is one of them: the viewer leaves it, as it does after the reader acts on it.
+  const activeWithdrawn = activeId !== null && frozen.some((s) => s.id === activeId) && !stories.some((s) => s.id === activeId);
+  useEffect(() => {
+    if (activeWithdrawn) onClose();
+  }, [activeWithdrawn, onClose]);
 
   const { t, language } = useLanguage();
   const { user, session, profile } = useAuth();
@@ -1741,15 +1760,9 @@ export function StoryLightbox({
           userId={userActionsTarget.user_id}
           userName={userActionsTarget.full_name || t('anonymous')}
           open={!!userActionsTarget}
+          // A block or a mute made here hides that person's stories at once (`stories` above): the
+          // viewer leaves silently if it was the one being read, and keeps reading otherwise.
           onClose={() => setUserActionsTarget(null)}
-          onRelationshipChange={(kind) => {
-            // A mute/block from inside the viewer should behave exactly like the
-            // existing "not interested"-style dismissals elsewhere: leave silently
-            // rather than lingering on a person the viewer just acted on. Only when the
-            // muted/blocked slide is the one actually being read, though — acting on a
-            // neighbour further down the list should not also close the reader.
-            if (kind !== 'none' && userActionsTarget?.id === story?.id) onClose();
-          }}
         />
       )}
     </>

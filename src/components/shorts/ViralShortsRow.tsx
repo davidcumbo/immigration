@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useLanguage } from '../../lib/LanguageContext';
 import { FEED_FRESHNESS } from '../../lib/feedQuery';
 import { useHomeStripsGate } from '../../hooks/useHomeStripsGate';
+import { useSessionBlocks } from '../../hooks/useSessionBlocks';
 import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
 import {
   fetchPlaybackTokens,
@@ -73,21 +74,27 @@ export function ViralShortsRow({ enabled, onSelect, className, priority = false 
 
   // Not fetched while the Home aggregator answers for this row: its page seeds this query and
   // primes the playback tokens (hooks/useHomeFeed.ts seedHomeStrips), so the row costs nothing.
-  // While that answer is on its way the row waits for it (briefly) behind its skeleton; it asks on
-  // its own only when the aggregator is off or failed, or did not answer in time.
+  // While that answer is on its way the row waits for it; it asks on its own only when the
+  // aggregator is off or failed, or — nothing known about it yet — did not answer in time.
   const stripsGate = useHomeStripsGate();
-  const { data: fetchedShorts = [], isLoading: fetchingFirst } = useQuery({
+  const { data: fetchedShorts, isLoading: fetchingFirst } = useQuery({
     queryKey: ['shorts-viral-row'],
     queryFn: () => fetchViralShorts(VIRAL_ROW_LIMIT, openedRef.current),
     enabled: enabled && stripsGate.mayFetch,
     ...FEED_FRESHNESS,
   });
-  const isLoading = fetchingFirst || (enabled && stripsGate.waiting && fetchedShorts.length === 0);
-  // Capped here too: a cached answer from before the cap may hold more.
-  const shorts = useMemo(
-    () => (fetchedShorts.length > VIRAL_ROW_LIMIT ? fetchedShorts.slice(0, VIRAL_ROW_LIMIT) : fetchedShorts),
-    [fetchedShorts],
-  );
+  // The skeleton only while it holds no answer at all: an empty row it already holds stays hidden
+  // while the next first page is on its way, instead of flashing six tiles on every refresh.
+  const isLoading = fetchingFirst || (enabled && stripsGate.waiting && fetchedShorts === undefined);
+  // Capped here too: a cached answer from before the cap may hold more. And never a Short by an
+  // account the viewer blocked or muted since that answer was given (the server leaves them out
+  // of every answer after it): it leaves the row at once.
+  const sessionBlocked = useSessionBlocks();
+  const shorts = useMemo(() => {
+    const held = fetchedShorts ?? [];
+    const allowed = sessionBlocked.size > 0 ? held.filter((short) => !sessionBlocked.has(short.author_user_id)) : held;
+    return allowed.length > VIRAL_ROW_LIMIT ? allowed.slice(0, VIRAL_ROW_LIMIT) : allowed;
+  }, [fetchedShorts, sessionBlocked]);
 
   const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>({});
 

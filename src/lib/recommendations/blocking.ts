@@ -5,9 +5,10 @@
  * safety action: silently failing to apply one would leave someone believing they are
  * protected when they are not, which is worse than an error message.
  *
- * Enforcement is entirely server-side (see 20260906090000_user_blocks.sql). Nothing here
- * filters anything — these functions only record the decision. That matters because it
- * means a compromised or modified client cannot undo a block by not calling us.
+ * Enforcement is entirely server-side (see 20260906090000_user_blocks.sql). These functions
+ * record the decision; what this page lifetime remembers of it (sessionBlocks below) only ever
+ * hides more on this device, never less. That matters because it means a compromised or
+ * modified client cannot undo a block by not calling us.
  */
 
 import { supabase } from '../supabase';
@@ -30,11 +31,59 @@ export interface BlockedUser {
   createdAt: string;
 }
 
+/*
+ * ── What this session knows the viewer blocked or muted ─────────────────────────────────────
+ *
+ * A block or a mute is honoured on this device at once, by every surface that draws what the
+ * server answered for this viewer before it (the Home stories strip, its lightbox, the Shorts
+ * row): an answer held in memory, a page the Home aggregator assembled before it, or one of the
+ * caches in between — the Worker keeps a viewer's page for ten seconds, the browser for as long
+ * (worker/feed/api.ts), so a refresh right after a block can bring the old page back. Nothing
+ * here can tell a fresh answer from a cached one, so an account stays in this set until the
+ * viewer undoes it (unblockUser, from any screen) or the session ends: it only ever hides more.
+ *
+ * It belongs to the signed-in account: AuthContext clears it with the rest of the account's
+ * state on sign-out and on an account switch (clearSessionBlocks). Never written to storage.
+ */
+const NO_SESSION_BLOCKS: ReadonlySet<string> = new Set();
+let sessionBlockIds: ReadonlySet<string> = NO_SESSION_BLOCKS;
+const sessionBlockListeners = new Set<() => void>();
+
+function publishSessionBlocks(next: ReadonlySet<string>): void {
+  sessionBlockIds = next;
+  sessionBlockListeners.forEach((listener) => {
+    try { listener(); } catch { /* a listener never breaks a block */ }
+  });
+}
+
+/** Accounts blocked or muted on this device in this session. Stable between changes. */
+export function sessionBlocks(): ReadonlySet<string> {
+  return sessionBlockIds;
+}
+
+export function subscribeSessionBlocks(listener: () => void): () => void {
+  sessionBlockListeners.add(listener);
+  return () => { sessionBlockListeners.delete(listener); };
+}
+
+/** Sign-out and account switch (lib/AuthContext.tsx). */
+export function clearSessionBlocks(): void {
+  publishSessionBlocks(NO_SESSION_BLOCKS);
+}
+
+/** A server's block answer, with what this session blocked or muted since it was given. */
+export function withSessionBlocks(answered: ReadonlySet<string>, session: ReadonlySet<string>): ReadonlySet<string> {
+  if (session.size === 0) return answered;
+  if (answered.size === 0) return session;
+  return new Set([...answered, ...session]);
+}
+
 /**
  * Blocks or mutes someone.
  *
  * `block` is symmetric and also stops messaging in both directions; `mute` is one-way and
- * silent. The distinction is enforced in the database, not here.
+ * silent. The distinction is enforced in the database, not here. Once it is recorded, this
+ * session hides the account at once (sessionBlocks above).
  */
 export async function blockUser(
   userId: string,
@@ -47,11 +96,16 @@ export async function blockUser(
     p_reason: reason ?? null,
   });
   if (error) throw error;
+  publishSessionBlocks(new Set(sessionBlockIds).add(userId));
 }
 
+/** Undoes a block or a mute. What the server answered before still hides the account until it is asked again. */
 export async function unblockUser(userId: string): Promise<void> {
   const { error } = await supabase.rpc('unblock_user', { p_user_id: userId });
   if (error) throw error;
+  const next = new Set(sessionBlockIds);
+  next.delete(userId);
+  publishSessionBlocks(next);
 }
 
 /**
@@ -67,12 +121,17 @@ export async function unblockUser(userId: string): Promise<void> {
  * `failClosed: true` throws instead, on an error or on any answer that is not an array of
  * ids — for a caller that would otherwise draw content no server-side check has filtered
  * (the Home stories strip drawing a copy held from the last visit). That caller decides
- * what to draw without an answer; "nobody is blocked" is never assumed for it.
+ * what to draw without an answer; "nobody is blocked" is never assumed for it. Nor for an id
+ * that cannot be asked about (null, empty): the content behind it would be drawn unchecked,
+ * so that throws too, before anything is asked.
  */
 export async function fetchBlockedAmong(
   ids: (string | null | undefined)[],
   options: { failClosed?: boolean } = {},
 ): Promise<Set<string>> {
+  if (options.failClosed && !ids.every((id) => typeof id === 'string' && id.length > 0)) {
+    throw new Error('rec_blocked_among: an id that cannot be checked');
+  }
   const candidates = Array.from(new Set(ids.filter((id): id is string => !!id)));
   if (candidates.length === 0) return new Set();
   let data: unknown;

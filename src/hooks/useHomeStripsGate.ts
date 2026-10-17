@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
+  HOME_PAGE_TIMEOUT_MS,
   homeFirstPageAnswer,
   homeStripsVerdict,
   subscribeHomeFirstPage,
@@ -18,10 +19,13 @@ export interface HomeStripsGate {
  * data, or should take it from the Home aggregator's answer (hooks/useHomeFeed.ts seedHomeStrips).
  *
  * It never asks while the aggregator is answering for it: with the answer "served" its queries
- * are already seeded, and while the answer is on its way it waits — at most `deadlineMs`, after
- * which it asks on its own, so a slow or hung aggregator can never leave it empty. It asks at once
- * when the aggregator answered "off" (404) or failed, or when the feed did not ask it at all.
- * The decision itself is lib/homeAggregatorClient.ts homeStripsVerdict.
+ * are already seeded, and while a page is on its way it waits for that page — at most
+ * `deadlineMs` when nothing is known about the aggregator yet, and as long as the page itself
+ * may take (HOME_PAGE_TIMEOUT_MS) when the aggregator is known to serve, since then the page
+ * brings everything it would ask for. Either way it then asks on its own: nothing that keeps a
+ * page pending — a slow or hung aggregator, or the feed's own requests before it — can leave it
+ * empty. It asks at once when the aggregator answered "off" (404) or failed, or when the feed did
+ * not ask it at all. The decision itself is lib/homeAggregatorClient.ts homeStripsVerdict.
  *
  * The deadline belongs to one first page (its epoch): a later first page (pull to refresh, a head
  * check) that starts while the strip is mounted waits again, for its own answer.
@@ -29,15 +33,19 @@ export interface HomeStripsGate {
 export function useHomeStripsGate(deadlineMs: number = HOME_STRIPS_WAIT_MS): HomeStripsGate {
   const answer = useSyncExternalStore(subscribeHomeFirstPage, homeFirstPageAnswer, homeFirstPageAnswer);
   const verdict = homeStripsVerdict();
+  const waitMs = verdict === 'hold' ? HOME_PAGE_TIMEOUT_MS : verdict === 'wait' ? deadlineMs : null;
   const [lapsedEpoch, setLapsedEpoch] = useState<number | null>(null);
 
   useEffect(() => {
-    if (verdict !== 'wait') return;
+    if (waitMs === null) return;
     const epoch = answer.epoch;
-    const timer = setTimeout(() => setLapsedEpoch(epoch), deadlineMs);
+    const timer = setTimeout(() => setLapsedEpoch(epoch), waitMs);
     return () => clearTimeout(timer);
-  }, [answer.epoch, deadlineMs, verdict]);
+  }, [answer.epoch, waitMs]);
 
-  const lapsed = verdict === 'wait' && lapsedEpoch === answer.epoch;
-  return { mayFetch: verdict === 'fetch' || lapsed, waiting: verdict === 'wait' && !lapsed };
+  const lapsed = waitMs !== null && lapsedEpoch === answer.epoch;
+  return {
+    mayFetch: verdict === 'fetch' || lapsed,
+    waiting: waitMs !== null && !lapsed,
+  };
 }
