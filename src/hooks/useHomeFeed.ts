@@ -159,27 +159,48 @@ function seedHomeStrips(
   ]) {
     void queryClient.cancelQueries({ queryKey, exact: true });
   }
-  const stories = payload.stories;
+  // A page can arrive assembled up to HOME_PAGE_MAX_AGE_MS before (the Worker's and the browser's
+  // caches), so it may not know of a block this device has been told of since — by a check the strip
+  // made itself, about whichever authors it held then, while the page before this one failed or was
+  // late. Over everything the device knows it only ADDS who is blocked: those authors' stories, their
+  // place in the order and their Shorts are left out of the seed, and the block answer names them too.
+  const blocked = new Set([...payload.overlay.blocked, ...recentlyKnownBlocked(queryClient, viewerId, Date.now())]);
+  const stories = payload.stories.filter((story) => !blocked.has(story.user_id));
+  const leftOut = new Set(payload.stories.filter((story) => blocked.has(story.user_id)).map((story) => story.id));
   queryClient.setQueryData(['turismo-stories-strip'], stories);
   queryClient.setQueryData(queryKeys.recommendations.surface(viewerId, 'stories', HOME_STRIP_LIMIT), {
     surface: 'stories',
     personalized: payload.personalized,
-    items: payload.overlay.story_order.map((id) => ({ id, score: 0, reason: 'popular' })),
+    items: payload.overlay.story_order.filter((id) => !leftOut.has(id)).map((id) => ({ id, score: 0, reason: 'popular' })),
   });
-  // A page can arrive assembled up to HOME_PAGE_MAX_AGE_MS before (the Worker's and the browser's
-  // caches), so it may be older than a block answer held for the same authors — one the strip asked
-  // for itself while the page before this one failed — and not know of a block that answer does.
-  // Over an answer it is not provably newer than, it only ADDS who is blocked; it replaces only one
-  // older than any page it could be. (Both times on this device's clock.)
-  const blockedKey = queryKeys.recommendations.blockedAmong(viewerId, 'stories', homeStripAuthorIds(stories));
-  const held = queryClient.getQueryState<ReadonlySet<string>>(blockedKey);
-  const pageNewer = !held?.data || held.dataUpdatedAt < Date.now() - HOME_PAGE_MAX_AGE_MS;
   queryClient.setQueryData<ReadonlySet<string>>(
-    blockedKey,
-    pageNewer ? new Set(payload.overlay.blocked) : new Set([...(held?.data ?? []), ...payload.overlay.blocked]),
+    queryKeys.recommendations.blockedAmong(viewerId, 'stories', homeStripAuthorIds(stories)),
+    blocked,
   );
-  queryClient.setQueryData(['shorts-viral-row'], payload.shorts.rows);
-  primePlaybackTokens(payload.shorts.tokens);
+  const shorts = payload.shorts.rows.filter((row) => typeof row.author_user_id !== 'string' || !blocked.has(row.author_user_id));
+  queryClient.setQueryData(['shorts-viral-row'], shorts);
+  const seededShorts = new Set(shorts.map((row) => row.id));
+  primePlaybackTokens(Object.fromEntries(Object.entries(payload.shorts.tokens).filter(([id]) => seededShorts.has(id))));
+}
+
+/**
+ * Who this device was told is blocked with the viewer by any stories-strip block answer it holds
+ * that may be newer than a page arriving now (no older than HOME_PAGE_MAX_AGE_MS, on this device's
+ * clock) — whichever authors that answer was about. An answer older than that is older than any
+ * page could be, and the page's own answer stands over it.
+ */
+function recentlyKnownBlocked(
+  queryClient: ReturnType<typeof useQueryClient>,
+  viewerId: string,
+  now: number,
+): ReadonlySet<string> {
+  const known = new Set<string>();
+  for (const query of queryClient.getQueryCache().findAll({ queryKey: queryKeys.recommendations.blockedAmongScope(viewerId, 'stories') })) {
+    const { data, dataUpdatedAt } = query.state;
+    if (!(data instanceof Set) || dataUpdatedAt < now - HOME_PAGE_MAX_AGE_MS) continue;
+    data.forEach((id) => { if (typeof id === 'string') known.add(id); });
+  }
+  return known;
 }
 
 export type HomeFeedStatus = 'anonymous' | 'loading' | 'error' | 'ready';

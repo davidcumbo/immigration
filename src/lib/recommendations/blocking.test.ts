@@ -163,6 +163,26 @@ describe('a block outlives the page it was made on, for as long as a page from b
     expect(sessionBlocks().size).toBe(0);
   });
 
+  it('a sign-out and the same account back within that time: still hidden — never for another account, and another\'s are kept', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    adoptSessionBlocksViewer('viewer-b');
+    await blockUser('uZ');
+    clearSessionBlocks();
+    adoptSessionBlocksViewer(VIEWER);
+    await blockUser('uX');
+    clearSessionBlocks(); // sign-out
+    expect(sessionBlocks().size).toBe(0);
+    adoptSessionBlocksViewer('viewer-b');
+    expect([...sessionBlocks()]).toEqual(['uZ']);
+    clearSessionBlocks();
+    adoptSessionBlocksViewer(VIEWER); // signed in again
+    expect([...sessionBlocks()]).toEqual(['uX']);
+    clearSessionBlocks();
+    vi.setSystemTime(Date.now() + HOME_PAGE_MAX_AGE_MS);
+    clearSessionBlocks(); // expired entries are dropped
+    expect(window.localStorage.getItem('himmih.session.blocks')).toBeNull();
+  });
+
   it('another tab takes it up at once', () => {
     adoptSessionBlocksViewer(VIEWER);
     window.localStorage.setItem('himmih.session.blocks', JSON.stringify([

@@ -122,10 +122,14 @@ vi.mock('./HomeFeedShell', () => ({
   StoriesStripFrame: ({ children }: { children: React.ReactNode }) => React.createElement('div', null, children),
   StoriesStripSkeletonCards: () => React.createElement('i', { 'data-skeleton': 'stories' }),
 }));
+/** Every story the strip committed to the screen, frame by frame — the first frame too, before any effect has run. */
+const committedStories = vi.hoisted(() => new Set<string>());
 vi.mock('./ui/CoverflowGallery', () => ({
-  CoverflowGallery: ({ slides, onSelect }: { slides: Array<{ id: string }>; onSelect: (slide: { id: string }, index: number, rect: null) => void }) =>
-    React.createElement('ul', null, slides.map((slide, index) =>
-      React.createElement('li', { key: slide.id, 'data-story': slide.id, onClick: () => onSelect(slide, index, null) }))),
+  CoverflowGallery: ({ slides, onSelect }: { slides: Array<{ id: string }>; onSelect: (slide: { id: string }, index: number, rect: null) => void }) => {
+    React.useLayoutEffect(() => { slides.forEach((slide) => committedStories.add(slide.id)); });
+    return React.createElement('ul', null, slides.map((slide, index) =>
+      React.createElement('li', { key: slide.id, 'data-story': slide.id, onClick: () => onSelect(slide, index, null) })));
+  },
 }));
 // The story viewer as the real one keeps it (components/StoryLightbox.tsx): the list it was handed is
 // frozen while a story is open, what it may still show of it is the real rule (lib/storiesStrip.ts),
@@ -464,6 +468,7 @@ beforeEach(() => {
   net.storyOrder = [];
   net.rows = null;
   net.payload = null;
+  committedStories.clear();
   vi.stubGlobal('fetch', fakeFetch);
 });
 
@@ -777,6 +782,56 @@ describe('two first pages in flight at once (a pull to refresh, "back to the top
     // The page lands at 2 s — the latest first page, so it seeds — but not over that answer.
     expect(await everDrawn('sX', 1500)).toBe(false);
     expect(drawn('s1')).toBe(true);
+  });
+
+  // The two above, with the strip's own rows as production's usually are: the newest stories,
+  // unfiltered — not the page's set of authors, so its check is under ANOTHER block-answer key.
+
+  it('the Worker-cached page does not take back a block the strip learnt of about other authors (its rows were refetched: the viewer published a story)', async () => {
+    net.workerCacheMs = 10_000;
+    await homeWithX(); // E1, assembled at once and cached: authors {u1, uX}
+    net.blocked = ['uX'];
+    net.rows = [S1, BLOCKED_STORY, OPEN_STORY];
+    // PublishSlot / StoryLightbox invalidate the strip's rows; a refresh fails (a 429, a 503), so
+    // the strips fetch on their own: rows {u1, u9, uX}, and their check says uX is blocked.
+    act(() => { void client!.invalidateQueries({ queryKey: ['turismo-stories-strip'] }); });
+    net.home = 'unavailable';
+    act(() => { void feed!.refresh(); });
+    await advance(800);
+    expect(stripRequests()).toContain('rpc:rec_blocked_among');
+    expect(drawn('sX')).toBe(false);
+    // A refresh 1.3 s after E1 was assembled: the Worker answers with E1.
+    net.home = 'served';
+    act(() => { void feed!.refresh(); });
+    expect(await everDrawn('sX', 1500)).toBe(false);
+    // Nor its Short: the seed leaves uX's out too.
+    expect(shortDrawn('shX')).toBe(false);
+    expect(shortDrawn('sh1')).toBe(true);
+    expect(net.lastAssembled?.payload.stories.map((story) => story.id)).toEqual(['s1', 'sX']); // what that refresh brought
+    expect(homePages()).toHaveLength(3);
+  });
+
+  it('a late page does not take back a block the strip learnt of about other authors: neither the story nor the Short is ever drawn', async () => {
+    // Cold: the page is assembled at once, before the block, and answered after the strips' deadline.
+    net.payload = PAGE_WITH_X;
+    net.homeDelayMs = 2000;
+    net.rows = [S1, BLOCKED_STORY, OPEN_STORY];
+    await openHome();
+    await advance(500);
+    net.blocked = ['uX'];
+    let shortSeen = false;
+    let storySeen = false;
+    // At 1.2 s the strips ask on their own: rows {u1, u9, uX}, checked at 1.35 s. The page lands at 2 s.
+    for (let elapsed = 0; elapsed < 3000; elapsed += STEP_MS) {
+      await advance(STEP_MS);
+      if (shortDrawn('shX')) shortSeen = true;
+      if (drawn('sX')) storySeen = true;
+    }
+    expect(storySeen).toBe(false);
+    expect(shortSeen).toBe(false);
+    expect(drawn('s1')).toBe(true);
+    expect(shortDrawn('sh1')).toBe(true);
+    expect(homePages()).toHaveLength(1);
   });
 });
 
@@ -1208,16 +1263,17 @@ describe('back on the Home after a while away (the seed is kept as long as the s
     expect(stripRequests()).toEqual([]);
   });
 
-  it('without the like: the seed is drawn at once, the feed checks its head, and its page replaces the seed — the strip asks nothing', async () => {
-    // uX blocked the viewer meanwhile. The seed, from before, does not know — as if the reader had
-    // stayed on the Home — until the head check's page, which does, lands.
-    await awayFromHome(6, { like: false, block: true });
+  it.each([[6, 300], [10, 1500], [20, 3000]])('without the like (%i minutes away, the head check\'s page at %i ms): the seed, older than five minutes, does not stand while that page is on its way — the blocked author\'s story is never drawn, not on the first frame either, and the strip asks nothing', async (minutes, pageMs) => {
+    // uX blocked the viewer meanwhile. The seed, from before, does not know; the head check's page does.
+    await awayFromHome(minutes, { like: false, block: true });
+    net.homeDelayMs = pageMs;
+    committedStories.clear();
     await returnHome();
-    expect(drawn('s1')).toBe(true);
-    await advance(2500);
+    const strip = await watchStrip('s1', pageMs + 1000, 'sX');
+    expect(strip.neverSeen).toBe(false);
+    expect(committedStories.has('sX')).toBe(false);
+    expect(strip.firstDrawnAt).toBeGreaterThanOrEqual(pageMs);
     expect(homePages()).toHaveLength(1);
-    expect(drawn('s1')).toBe(true);
-    expect(drawn('sX')).toBe(false);
     expect(stripRequests()).toEqual([]);
   });
 

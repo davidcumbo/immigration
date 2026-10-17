@@ -50,8 +50,10 @@ export interface BlockedUser {
  * is adopted (adoptSessionBlocksViewer, from lib/AuthContext.tsx) and taken up by every other tab
  * at once. Only the viewer's own actions — never who blocked them.
  *
- * It belongs to the signed-in account: AuthContext clears it, storage included, with the rest of
- * the account's state on sign-out and on an account switch (clearSessionBlocks).
+ * It belongs to the signed-in account: AuthContext clears it with the rest of the account's state on
+ * sign-out and on an account switch (clearSessionBlocks), and another account never takes it up.
+ * The stored entries stay until they expire, for that account alone: signed in again within the
+ * caches' lifetime, it may be served the same page from before the block.
  */
 const NO_SESSION_BLOCKS: ReadonlySet<string> = new Set();
 let sessionBlockIds: ReadonlySet<string> = NO_SESSION_BLOCKS;
@@ -69,16 +71,19 @@ function isStoredBlock(value: unknown): value is StoredBlock {
   return typeof entry.viewerId === 'string' && typeof entry.id === 'string' && typeof entry.until === 'number';
 }
 
-/** This viewer's stored blocks that a page from before them can still bring back. */
-function readStoredBlocks(viewerId: string, now: number): StoredBlock[] {
+/** The stored blocks, of every account, that a page from before them can still bring back. */
+function readStoredBlocks(now: number): StoredBlock[] {
   try {
     const parsed: unknown = JSON.parse(globalThis.localStorage?.getItem(STORAGE_KEY) ?? '[]');
-    return Array.isArray(parsed)
-      ? parsed.filter(isStoredBlock).filter((entry) => entry.viewerId === viewerId && entry.until > now)
-      : [];
+    return Array.isArray(parsed) ? parsed.filter(isStoredBlock).filter((entry) => entry.until > now) : [];
   } catch {
     return [];
   }
+}
+
+/** The stored blocks without `viewerId`'s of `userId`. */
+function storedBlocksWithout(viewerId: string, userId: string, now: number): StoredBlock[] {
+  return readStoredBlocks(now).filter((entry) => entry.viewerId !== viewerId || entry.id !== userId);
 }
 
 function writeStoredBlocks(entries: StoredBlock[]): void {
@@ -97,8 +102,9 @@ function publishSessionBlocks(next: ReadonlySet<string>): void {
 
 /** Takes up what this viewer blocked in another page lifetime or tab, as long as it is stored. */
 function takeUpStoredBlocks(): void {
-  if (sessionBlocksViewer === null) return;
-  const stored = readStoredBlocks(sessionBlocksViewer, Date.now()).map((entry) => entry.id);
+  const viewerId = sessionBlocksViewer;
+  if (viewerId === null) return;
+  const stored = readStoredBlocks(Date.now()).filter((entry) => entry.viewerId === viewerId).map((entry) => entry.id);
   if (stored.every((id) => sessionBlockIds.has(id))) return;
   publishSessionBlocks(new Set([...sessionBlockIds, ...stored]));
 }
@@ -128,10 +134,15 @@ export function subscribeSessionBlocks(listener: () => void): () => void {
   return () => { sessionBlockListeners.delete(listener); };
 }
 
-/** Sign-out and account switch (lib/AuthContext.tsx): this page lifetime and this device forget them. */
+/**
+ * Sign-out and account switch (lib/AuthContext.tsx): this page lifetime forgets them, and nothing is
+ * taken up until an account is adopted again — then only that account's. What the device stored is
+ * kept for as long as it is stored (expired entries are dropped): the caches that can bring back a
+ * page from before a block serve it to the same account if it signs in again within their lifetime.
+ */
 export function clearSessionBlocks(): void {
   sessionBlocksViewer = null;
-  writeStoredBlocks([]);
+  writeStoredBlocks(readStoredBlocks(Date.now()));
   publishSessionBlocks(NO_SESSION_BLOCKS);
 }
 
@@ -163,7 +174,7 @@ export async function blockUser(
   if (sessionBlocksViewer !== null) {
     const now = Date.now();
     writeStoredBlocks([
-      ...readStoredBlocks(sessionBlocksViewer, now).filter((entry) => entry.id !== userId),
+      ...storedBlocksWithout(sessionBlocksViewer, userId, now),
       { viewerId: sessionBlocksViewer, id: userId, until: now + HOME_PAGE_MAX_AGE_MS },
     ]);
   }
@@ -175,7 +186,7 @@ export async function unblockUser(userId: string): Promise<void> {
   const { error } = await supabase.rpc('unblock_user', { p_user_id: userId });
   if (error) throw error;
   if (sessionBlocksViewer !== null) {
-    writeStoredBlocks(readStoredBlocks(sessionBlocksViewer, Date.now()).filter((entry) => entry.id !== userId));
+    writeStoredBlocks(storedBlocksWithout(sessionBlocksViewer, userId, Date.now()));
   }
   const next = new Set(sessionBlockIds);
   next.delete(userId);

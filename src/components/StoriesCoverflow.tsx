@@ -43,8 +43,8 @@ const STRIP_READY_DEADLINE_MS = 1200;
 
 /**
  * The oldest answer whose cleared authors may stay on the strip while a NEW author set is being
- * checked: no older than the strip's own answers are kept in the cache once nothing observes them
- * (sensitiveQueryOptions).
+ * checked, and the oldest block answer that stands while a fresher one is on its way: no older than
+ * the strip's own answers are kept in the cache once nothing observes them (sensitiveQueryOptions).
  */
 const LAST_CLEARANCE_MAX_AGE_MS = QUERY_TIMING.sensitiveGcTime;
 
@@ -147,7 +147,8 @@ export function StoriesCoverflow() {
   // get: gone while those stories are still held (back on the Home after a while away, the feed
   // looking fresh), it would leave the strip unable to show any of them, asking nothing until the
   // next first page. TanStack keeps the longest gcTime a query was observed with. While the Home
-  // stays mounted a seeded answer has no age limit either: it stands until the next first page.
+  // stays mounted a seeded answer has no age limit either: it stands until the next first page —
+  // though past five minutes not while that page is on its way (`blockAnswerStands` below).
   const perViewerOptions = seeded
     ? { ...sensitiveQueryOptions(), gcTime: QUERY_TIMING.defaultGcTime }
     : sensitiveQueryOptions();
@@ -214,11 +215,22 @@ export function StoriesCoverflow() {
     queryFn: () => fetchBlockedAmong(storyAuthorIds, { failClosed: true }),
     enabled: Boolean(viewerId) && checkNeeded && mayFetch,
   });
+  // An answer older than LAST_CLEARANCE_MAX_AGE_MS — a seed kept from before a while away — stands
+  // only when nothing fresher is coming: not while a first page is on its way (back on the Home
+  // without a like, the head check's page) or the check itself is asked again, each bringing an
+  // answer of its own, and not before this mount's effects have run, since until then the feed (this
+  // strip's parent) has not started the first page it may be about to. Nothing more is asked for
+  // it: the strip waits for what is coming. With nothing coming (a like made the feed look fresh) the
+  // old answer is drawn, as if the reader had stayed on the Home.
+  const blockAnswerYoung = useBefore(blockAnsweredAt + LAST_CLEARANCE_MAX_AGE_MS);
+  const [mountSettled, setMountSettled] = useState(false);
+  useEffect(() => setMountSettled(true), []);
+  const blockAnswerStands = blockAnswerYoung || (mountSettled && !waiting && blockFetchStatus !== 'fetching');
   // The answer that stands for exactly the authors held: the key carries them, and nothing stands
   // in for it (no placeholder data), so an answer about another set never passes for this one. And
   // none after the check FAILED: TanStack keeps the last data through a failed refetch, but that
   // data says nothing about a block made since, by either side.
-  const blockAnswer = !checkNeeded ? NO_ACCOUNTS : blockCheckFailed ? undefined : blockedAuthorIds;
+  const blockAnswer = !checkNeeded ? NO_ACCOUNTS : blockCheckFailed || !blockAnswerStands ? undefined : blockedAuthorIds;
   // No answer yet for the authors held, and no check of them has failed: it is on its way — or will
   // be asked for (or seeded) soon.
   const blockPending = blockAnswer === undefined && !blockCheckFailed;

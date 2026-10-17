@@ -170,16 +170,20 @@ describe('Test 1 — logout', () => {
     expect(auth).toMatch(/const adoptSession = \(next: Session \| null\) => \{(?:\s*\/\/[^\n]*)*\s*if \(next\?\.user\) adoptSessionBlocksViewer\(next\.user\.id\);\s*sessionRef\.current = next;/);
   });
 
-  it('forgets the blocks this account stored on the device, so the next account never inherits them', () => {
+  it('forgets this account\'s blocks for the session, and the next account never inherits them; only this account takes its stored ones up again', () => {
     adoptSessionBlocksViewer(USER_A);
     localStorage.setItem('himmih.session.blocks', JSON.stringify([{ viewerId: USER_A, id: USER_B, until: Date.now() + 60_000 }]));
     adoptSessionBlocksViewer(USER_A);
     expect(sessionBlocks().has(USER_B)).toBe(true);
 
     runSessionPurge();
-
-    expect(localStorage.getItem('himmih.session.blocks')).toBeNull();
     expect(sessionBlocks().size).toBe(0);
+    adoptSessionBlocksViewer(USER_B);
+    expect(sessionBlocks().size).toBe(0);
+
+    runSessionPurge();
+    adoptSessionBlocksViewer(USER_A);
+    expect([...sessionBlocks()]).toEqual([USER_B]);
   });
 
   it('does not disturb non-personal browser preferences', () => {
