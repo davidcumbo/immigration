@@ -1987,7 +1987,7 @@ describe('Social toggle writes (production hardening)', () => {
 
       const first = await get();
       expect(first.status).toBe(200);
-      expect(first.headers.get('Cache-Control')).toBe('private, max-age=0');
+      expect(first.headers.get('Cache-Control')).toBe('no-store');
       const reads = semaphoreCalls.length;
       expect(reads).toBeGreaterThanOrEqual(1);
       for (const init of semaphoreCalls) {

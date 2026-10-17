@@ -21,7 +21,8 @@ vi.mock('../../lib/supabase', () => ({ supabase: { rpc: vi.fn(), from: vi.fn() }
 vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => COPY[key] ?? key, language: 'pt' }) }));
 vi.mock('../../lib/AuthContext', () => ({ useAuth: () => ({ user: { id: 'viewer' } }) }));
 vi.mock('../../lib/bookings', () => ({ invalidateScheduling: harness.invalidateScheduling }));
-vi.mock('../../lib/bookingTime', () => ({
+vi.mock('../../lib/bookingTime', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/bookingTime')>()),
   viewerTimeZone: () => 'Europe/Lisbon',
   supportedTimeZones: () => ['Europe/Lisbon', 'UTC'],
 }));
