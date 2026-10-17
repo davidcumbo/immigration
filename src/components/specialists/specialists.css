@@ -1,14 +1,73 @@
-/* /specialists — a specialist's card, drawn as a HIMMIH BUY category draws a product (market.css
-   `.market-grid` / `.market-cell`, owner, 2026-10-17: "os cards e o input de pesquisa, como a página de
-   produtos dentro duma categoria"). This file adds only what a specialist has and a product has not.
-   Unlayered like market.css, so no Tailwind utility can repaint these elements by accident. */
+/* /specialists — the directory of HIMMIH's specialists, laid out like a category's page on HIMMIH (owner,
+   2026-10-17: "os cards e o input de pesquisa, como a página de produtos dentro duma categoria"), with what
+   a specialist has ("os especialistas não têm preço, organize de acordo o que aí existe"). Its own file:
+   nothing here is shared with, or changes, HIMMIH BUY. Unlayered like surface.css, so no Tailwind utility
+   can repaint these elements by accident. */
 
-/* The corner is sized from the card's own width: the card is its container. */
-.specialist-cell { container-type: inline-size; }
+/* ── the search, drawn as the comment composer (CommentSection): the reader's avatar, the field, the round
+   blue control with a black icon (AGENTS.md: black on the blue). The composer's look comes from the liquid
+   dialog it lives in; a page has none of those rules, so they are stated here. */
+.specialist-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+body .specialist-search > .specialist-search-avatar {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--lg-disc);
+}
+:is(#root, body) .specialist-search > .ui-control { width: 34px; height: 34px; }
+:is(#root, body) .specialist-search > .ui-control > svg { width: 18px; height: 18px; }
+:is(#root, body) .specialist-search > .ui-control--primary { color: #000000; font-weight: 700; }
+:root:not([data-theme="light"]) .specialist-search { --color-muted-foreground: #d7dadc; }
+body .specialist-search > .ui-input::placeholder { color: var(--color-muted-foreground); opacity: 0.75; }
+body .specialist-search > .ui-input:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 1px; }
+/* index.css paints every field `--color-input !important` in its base layer, and a layered !important
+   outranks an unlayered one: the disc is stated in that same layer. */
+@layer base {
+  :is(#root, body) .specialist-search > input.ui-input { background-color: var(--lg-disc) !important; }
+}
+/* The results heading takes the focus a search hands it: announced, never drawn. */
+.specialist-results-label:focus { outline: none; }
 
-/* The photo fills the rounded square, as a portrait should (a product shows whole, `contain`); a
-   specialist without a photo shows the platform's person symbol on the same box. */
-body .specialist-cell-media > .specialist-cell-photo {
+/* ── the cards: two across on a phone, three on a tablet, four on a desktop. Rows share one height, so
+   the two actions line up at the foot of every card in a row. */
+.specialist-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 12px;
+  margin: 0 0 14px;
+}
+@media (min-width: 640px) { .specialist-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 16px; } }
+@media (min-width: 900px) { .specialist-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 20px; } }
+
+/* The card is its own container: the corner's controls are sized from its width. */
+.specialist-card {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.specialist-card-figure { position: relative; }
+/* The photo in a rounded square, filling it as a portrait should; a specialist without a photo shows the
+   platform's person symbol on the same box. */
+body .specialist-card-media {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--color-surface-2);
+}
+body .specialist-card-media > .specialist-card-photo {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -17,40 +76,117 @@ body .specialist-cell-media > .specialist-cell-photo {
   object-fit: cover;
   transition: transform 300ms;
 }
-body .specialist-cell-media > div.specialist-cell-photo { background: var(--color-surface-2); }
+body .specialist-card-media > div.specialist-card-photo { background: var(--color-surface-2); }
+@media (hover: hover) {
+  body .specialist-card-media:hover > .specialist-card-photo { transform: scale(1.03); }
+}
 
-/* Where a product card has its cart, the verification seal (owner, 2026-10-17: "aí onde tem o carrinho
-   no card, deve ter o símbolo de verificado (se for especialista verificado)"): the same round glass
-   control, at the same place and size — 38px on a card of 182px or more (two across on a 390px phone,
-   every tablet and desktop), down to 32px on a 320px phone ("deve ser responsivo"). It is a mark, not
-   a button: nothing happens on a press, and its name is read out ("Verificado"). */
-:is(#root, body) .specialist-cell-seal {
+/* The verification seal, in a round glass control at the photo's top corner (owner, 2026-10-17: "aí onde
+   tem o carrinho no card, deve ter o símbolo de verificado (se for especialista verificado)"). Sized from
+   the card's width ("deve ser responsivo"): 38px on a card of 182px or more (two across on a 390px phone,
+   every tablet and desktop), down to 32px on a 320px phone. A mark, not a button: its name is read out. */
+:is(#root, body) .specialist-card-seal {
   position: absolute;
   top: 10px;
   right: 10px;
   z-index: 1;
   cursor: default;
 }
-:is(#root, body) .specialist-cell-seal:active { transform: none; }
-:is(#root, body) .specialist-cell-seal > .verified-badge { width: 22px; height: 22px; vertical-align: 0; }
+:is(#root, body) .specialist-card-seal:active { transform: none; }
+:is(#root, body) .specialist-card-seal > .verified-badge { width: 22px; height: 22px; vertical-align: 0; }
 @supports (width: 1cqi) {
-  :is(#root, body) .specialist-cell-seal {
+  :is(#root, body) .specialist-card-seal {
     top: clamp(8px, 5.5cqi, 10px);
     right: clamp(8px, 5.5cqi, 10px);
     width: clamp(32px, 21cqi, 38px);
     height: clamp(32px, 21cqi, 38px);
   }
-  :is(#root, body) .specialist-cell-seal > .verified-badge { width: clamp(18px, 12cqi, 22px); height: clamp(18px, 12cqi, 22px); }
+  :is(#root, body) .specialist-card-seal > .verified-badge { width: clamp(18px, 12cqi, 22px); height: clamp(18px, 12cqi, 22px); }
 }
 
-/* Where a product has its price: the specialist's main category, in the same bold weight. */
-.specialist-cell-category {
-  display: block;
+/* The rating, on the photo's lower corner, only when there are reviews: black and bold on the blue
+   (the colours come from `bg-accent text-black`). */
+.specialist-card-rating {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* What a specialist has, under the photo: the name, the category and the place, then the two actions. */
+.specialist-card-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 2px;
+}
+body .specialist-card-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
   color: var(--color-foreground);
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.25;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.specialist-card-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.specialist-card-actions {
+  display: grid;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+:is(#root, body) .specialist-card-book,
+:is(#root, body) .specialist-card-menu {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  text-decoration: none;
+  transition: background-color 150ms, transform 150ms;
+}
+/* Black, bold letters on the blue (AGENTS.md). */
+:is(#root, body) .specialist-card-book { border: 0; color: #000000; background: #1d9bf0; }
+@media (hover: hover) { :is(#root, body) .specialist-card-book:hover { background: #1a8cd8; } }
+:is(#root, body) .specialist-card-menu { border: 1px solid var(--color-border); color: var(--color-foreground); background: transparent; font-weight: 700; }
+@media (hover: hover) { :is(#root, body) .specialist-card-menu:hover { background: var(--color-surface-2); } }
+:is(#root, body) :is(.specialist-card-book, .specialist-card-menu):active { transform: scale(0.97); }
+/* A narrow card (two across on a phone under ~360px) keeps every word of its actions: the arrow gives
+   way and the letters step down a size, rather than "Ver Menu de S…". */
+@container (max-width: 175px) {
+  :is(#root, body) :is(.specialist-card-book, .specialist-card-menu) { padding: 0 6px; font-size: 12px; }
+  .specialist-card-menu > svg { display: none; }
 }

@@ -82,21 +82,37 @@ describe('what /specialists reads', () => {
     expect(PAGE).toContain('return directory.pages.flatMap((page) => {');
   });
 
+  it('the rating badge is drawn only when there are reviews, black on the blue accent', () => {
+    expect(PAGE).toContain('{specialist.rating !== null && (');
+    expect(PAGE).toContain('bg-accent text-black');
+  });
+
   // The owner, 2026-10-17: "os cards e o input de pesquisa, como a página de produtos dentro duma
-  // categoria" — and, where a product card has its cart, "o símbolo de verificado (se for especialista
-  // verificado)", "deve ser responsivo".
-  it('draws its search and its cards as a HIMMIH BUY category does, the seal where the cart is', () => {
-    expect(PAGE).toContain('<MarketSearchBar');
+  // categoria"; "aí onde tem o carrinho no card, deve ter o símbolo de verificado (se for especialista
+  // verificado)", "deve ser responsivo"; "os especialistas não têm preço, organize de acordo o que aí
+  // existe"; and "não mandei editar nada no HIMMIH BUY".
+  it('lays out its search and its cards like a category page, with what a specialist has', () => {
+    // Its own search and cards: nothing from HIMMIH BUY is imported, so nothing there changes this page.
+    expect(PAGE).not.toMatch(/components\/market|market\.css|Market[A-Z]\w*/);
+    expect(PAGE).toContain('<SpecialistSearchBar');
+    expect(PAGE).toContain('<div role="search" className="specialist-search">');
     expect(PAGE).toContain("<FilterDialog title={t('filters')} triggerLabel={t('filters')}>");
     expect(PAGE).not.toContain('PageFilterBar');
-    expect(PAGE).toMatch(/className=\{cn\('market-grid transition-opacity'/);
-    expect(PAGE).toContain('<article className="market-cell specialist-cell">');
-    // The seal only for a verified specialist, in the cart's round control and place.
-    expect(PAGE).toMatch(/\{specialist\.isVerified && \(\s*<span className="ui-control specialist-cell-seal">\s*<VerifiedBadge label=\{t\('verified'\)\} \/>/);
-    // No rating is drawn on the card (the profile shows it), so none can be invented here.
-    expect(PAGE).not.toContain('specialist.rating');
+    expect(PAGE).toMatch(/className=\{cn\('specialist-grid transition-opacity'/);
+    // The seal only for a verified specialist, in a round glass control at the photo's corner.
+    expect(PAGE).toMatch(/\{specialist\.isVerified && \(\s*<span className="ui-control specialist-card-seal">\s*<VerifiedBadge label=\{t\('verified'\)\} \/>/);
+    // No price: the name, the category, the place, and the two actions the directory always had.
+    expect(PAGE).not.toMatch(/price/i);
+    expect(PAGE).toContain('className="specialist-card-name"');
+    expect(PAGE).toContain('{specialist.location && (');
+    expect(PAGE).toContain("recordRecEvent({ type: 'booking_start', kind: 'specialist', id: specialist.id }, 'specialists');");
+    expect(PAGE).toContain("{t('bookConsultation')}");
+    expect(PAGE).toContain("<Link to={`${href}?tab=menu`}");
     const CSS = readSource('src/components/specialists/specialists.css');
-    expect(CSS).toMatch(/\.specialist-cell \{ container-type: inline-size; \}/);
+    expect(CSS).not.toMatch(/\.market-/);
+    expect(CSS).toMatch(/\.specialist-card \{\s*container-type: inline-size;/);
     expect(CSS).toMatch(/width: clamp\(32px, 21cqi, 38px\);/);
+    // Black, bold letters on the blue (AGENTS.md).
+    expect(CSS).toMatch(/\.specialist-card-book \{ border: 0; color: #000000; background: #1d9bf0; \}/);
   });
 });
