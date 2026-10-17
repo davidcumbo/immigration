@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MarketItem } from '../../lib/marketDirectory';
+import { readSource } from '../../test/readSource';
 import type { MarketSaving } from './marketControls';
 
 vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
@@ -74,6 +75,59 @@ describe('the HIMMIH BUY product grid', () => {
     const grid = host.querySelector('.market-grid') as HTMLElement;
     expect(grid.className).toContain('opacity-60');
     expect(grid.getAttribute('aria-busy')).toBe('true');
+  });
+
+  // 2026-10-17 — "aí onde tem o carrinho no card, deve ter o símbolo de verificado (se for especialista
+  // verificado)", "deve ser responsivo".
+  it("puts the seller's verification seal on the cart's corner, only when HIMMIH verified the seller", () => {
+    const org = (verified: boolean) => ({ id: 'o', name: 'Kubiiko', verified, countryCode: 'PT' });
+    render(React.createElement(MarketProductGrid, {
+      items: [item('a', { organization: org(true) }), item('b', { organization: org(false) }), item('c'), item('d', { organization: org(true), isMine: true })],
+      saving: saving(),
+    }));
+    const [verified, unverified, orphan, own] = [...host.querySelectorAll('article.market-cell')];
+    // The seal comes first, the cart at the very corner, both in the one corner over the picture.
+    const corner = verified.querySelector(':scope > .market-cell-corner') as HTMLElement;
+    expect([...corner.children].map((child) => child.getAttribute('class'))).toEqual([
+      'verified-badge market-cell-verified',
+      'ui-control market-cell-save',
+    ]);
+    // Read out and shown on hover as what it is: the organization is verified.
+    const seal = corner.querySelector('.market-cell-verified') as SVGElement;
+    expect(seal.getAttribute('role')).toBe('img');
+    expect(seal.getAttribute('aria-label')).toBe('marketVerifiedOrg');
+    expect(seal.querySelector('title')?.textContent).toBe('marketVerifiedOrg');
+    // No seal for a seller HIMMIH has not verified, nor for a product with no organization.
+    for (const cell of [unverified, orphan]) {
+      expect(cell.querySelector('.market-cell-verified')).toBeNull();
+      expect(cell.querySelector('.market-cell-corner > .market-cell-save')).not.toBeNull();
+    }
+    // Without a cart (the reader's own product), the seal alone takes the corner.
+    expect([...own.querySelector('.market-cell-corner')!.children].map((child) => child.getAttribute('class'))).toEqual(['verified-badge market-cell-verified']);
+  });
+
+  it('keeps the seal for a reader who is not signed in, and draws no empty corner', () => {
+    render(React.createElement(MarketProductGrid, {
+      items: [item('a', { organization: { id: 'o', name: 'Kubiiko', verified: true, countryCode: 'PT' } }), item('b')],
+      saving: saving({ canSave: false }),
+    }));
+    const [verified, plain] = [...host.querySelectorAll('article.market-cell')];
+    expect(verified.querySelector('.market-cell-corner > .market-cell-verified')).not.toBeNull();
+    expect(verified.querySelector('.market-cell-save')).toBeNull();
+    expect(plain.querySelector('.market-cell-corner')).toBeNull();
+  });
+
+  it('sizes the corner from the card, so it keeps its proportion from a 320px phone to a desktop', () => {
+    const CSS = readSource('src/components/market/market.css');
+    expect(CSS).toMatch(/\.market-cell \{ container-type: inline-size; \}/);
+    // Full size without container units; in proportion with them, between a floor and the full size.
+    expect(CSS).toMatch(/\.market-cell-corner > \.market-cell-verified \{ width: 24px; height: 24px; \}/);
+    const scaled = CSS.slice(CSS.indexOf('@supports (width: 1cqi)'));
+    expect(scaled).toMatch(/\.market-cell-corner > \.ui-control \{ width: clamp\(32px, 21cqi, 38px\); height: clamp\(32px, 21cqi, 38px\); \}/);
+    expect(scaled).toMatch(/\.market-cell-corner > \.market-cell-verified \{ width: clamp\(20px, 13\.2cqi, 24px\); height: clamp\(20px, 13\.2cqi, 24px\); \}/);
+    // The seal is the platform's one seal: the HIMMIH blue, nothing gold, no glow (AGENTS.md).
+    expect(readSource('src/components/market/MarketProductCard.tsx')).toContain("<VerifiedBadge className=\"market-cell-verified\" label={t('marketVerifiedOrg')} />");
+    expect(CSS).not.toMatch(/market-cell-verified[^}]*(gold|#f[0-9a-f]{2}[0-9a-f]00|drop-shadow|box-shadow)/i);
   });
 
   it('loads as the same grid of empty cards, announced once', () => {

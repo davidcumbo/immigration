@@ -215,8 +215,36 @@ body .market-cell-media {
   font-weight: 600;
   white-space: nowrap;
 }
-/* The cart control sits on the picture's corner, as eBay's heart does. */
-.market-cell-save { position: absolute; top: 10px; right: 10px; z-index: 1; }
+/* The picture's corner, where eBay puts its heart: the cart control and, just before it, the seal of
+   the organization that sells it when HIMMIH verified it (owner, 2026-10-17: "aí onde tem o carrinho
+   no card, deve ter o símbolo de verificado", "deve ser responsivo"). Both are sized from the card's
+   own width (container units, `cqi`), so the corner keeps its proportion on every screen: a 38px cart
+   and a 24px seal from a 182px card up — two across on a 390px phone, and every tablet and desktop —
+   and down to 32px and 20px on a 320px phone. Without container units, the full size. */
+.market-cell { container-type: inline-size; }
+.market-cell-corner {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.market-cell-corner > .market-cell-verified { width: 24px; height: 24px; }
+/* The seal lifts off a photo by a ring in the picture box's own colour: unseen on the plain box, a
+   clean edge where a product photo runs into the corner. */
+.market-cell-verified .verified-badge-seal { stroke: var(--color-surface-2); stroke-width: 2.5; paint-order: stroke; }
+@supports (width: 1cqi) {
+  .market-cell-corner {
+    top: clamp(8px, 5.5cqi, 10px);
+    right: clamp(8px, 5.5cqi, 10px);
+    gap: clamp(4px, 3.3cqi, 6px);
+  }
+  :is(#root, body) .market-cell-corner > .ui-control { width: clamp(32px, 21cqi, 38px); height: clamp(32px, 21cqi, 38px); }
+  :is(#root, body) .market-cell-corner > .ui-control > svg { width: clamp(15px, 10cqi, 18px); height: clamp(15px, 10cqi, 18px); }
+  .market-cell-corner > .market-cell-verified { width: clamp(20px, 13.2cqi, 24px); height: clamp(20px, 13.2cqi, 24px); }
+}
 body .market-cell-save[aria-pressed="true"] { color: #1d9bf0; }
 
 /* The words under the picture, as one link: the title, then the price. */
