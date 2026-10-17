@@ -303,5 +303,14 @@ tempo da base a quente. **O quê:** juntar `rec_get_config()` à chamada por vis
   `feed_pool_stories`, `feed_pool_shorts_viral` e `feed_ranker_settings` quando o agregador os
   ler só no servidor (hoje lê-os com o token do visitante). O pool de stories aceita
   `expires_at` nulo, o RLS não.
-- **`moderation_note`:** a nota da equipa num post aprovado chega ao browser de todos os membros
-  (`get_cached_feed_page` e a leitura directa). Retirá-la da projecção partilhada.
+- **`moderation_note`:** ~~a nota da equipa num post aprovado chega ao browser de todos os membros
+  (`get_cached_feed_page` e a leitura directa).~~ **Resolvido por `20261015190000_post_moderation_record.sql`**
+  (ainda por aplicar): a decisão passa para `post_moderation`, que só o autor do post e os
+  administradores lêem; as três colunas de `posts` ficam sempre vazias e as projecções
+  partilhadas deixam de as levar. **Ordem de entrega (cada passo com o "vai" do dono; os commits
+  do ramo estão nesta ordem):** 1) o Worker, que retira os três campos de cada post que serve ou
+  guarda em cache — seguro com o SQL de hoje, por isso vai primeiro; 2) a migração (ensaio antes:
+  `supabase/tests/post_moderation_privacy.mjs --inject`); 3) o Pages (`src/`), que **só entra no
+  `main` depois de a migração estar aplicada** — antes dela, os ecrãs que embebem
+  `post_moderation` respondem PGRST200. **Pendente:** a migração que apaga as três colunas, só
+  depois de 24 h de registos da API sem nenhum pedido que as nomeie.

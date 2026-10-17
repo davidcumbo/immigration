@@ -231,12 +231,9 @@ create table public.worker_action_log (
   created_at timestamptz not null default now()
 );
 
--- moderate_business() calls these two from the financial system; the verification suite only
--- needs them to answer, not to bill.
-create function public.fin_can_moderate() returns boolean language sql stable as $$
-  select coalesce(public.is_admin(), false) or exists (
-    select 1 from public.workers w where w.id = auth.uid() and w.is_active and w.permissions ? 'approvals');
-$$;
+-- moderate_business() bills through this one from the financial system; the verification suite
+-- only needs it to answer. Its gate, fin_can_moderate(), is the real one: the runner extracts it
+-- (and fin_my_rank, fin_role_rank) from their migrations.
 create function public.fin_record(
   p_kind text, p_category_code text, p_idempotency_key text, p_entity_type text, p_entity_id uuid,
   p_subject_user_id uuid, p_business_id uuid, p_employee_id uuid, p_approval_action text, p_description text

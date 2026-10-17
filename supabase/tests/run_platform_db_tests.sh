@@ -37,6 +37,7 @@ MIGRATIONS=(
   20261009260000_group_moderation_deletes.sql
   20261015120000_mentoring_video_sessions.sql
 )
+# 20261015190000_post_moderation_record.sql is applied after the suites below, on legacy rows of its own.
 
 "${PSQL[@]}" "$ADMIN_URL" -c "drop database if exists ${DB_NAME}" -c "create database ${DB_NAME}"
 
@@ -60,6 +61,11 @@ done
 extract 20261005260000_himmih_business_review_policies.sql '^create or replace function public.business_website_valid(' '^\$\$;'
 extract 20260813140000_workers_rbac.sql '^create or replace function public.worker_has_permission(' '^\$\$;'
 extract 20260813140000_workers_rbac.sql '^create or replace function public.worker_log_action(' '^\$\$;'
+# The moderation gate the RPCs share, as production defines it: an admin, a financial rank or an
+# active 'approvals' worker.
+extract 20260813100000_financial_core.sql '^create or replace function public.fin_role_rank(' '^\$\$;'
+extract 20260813100000_financial_core.sql '^create or replace function public.fin_my_rank(' '^\$\$;'
+extract 20260813150000_workers_approvals_bridge.sql '^create or replace function public.fin_can_moderate(' '^\$\$;'
 # The moderation guard and its trigger, as production runs them next to the new one.
 extract 20260724000003_security_hardening.sql '^CREATE OR REPLACE FUNCTION public.enforce_business_moderation' \
   '^  FOR EACH ROW EXECUTE FUNCTION public.enforce_business_moderation();'
@@ -68,12 +74,22 @@ extract 20260724000003_security_hardening.sql '^CREATE OR REPLACE FUNCTION publi
 extract 20260911120000_professional_hub_crm.sql '^create or replace function public.hub_owned_business_id(' '^\$\$;'
 extract 20260911120000_professional_hub_crm.sql '^create or replace function public.hub_require_business(' '^\$\$;'
 extract 20260821130000_community_management_rpcs.sql '^create or replace function public.community_rate_limit(' '^\$\$;'
+# The post moderation guard, its writer, the search trigger's function and the three shared post
+# projections, as production ran them before 20261015190000 replaced them (posts_local_shim.sql
+# stands in for them until here).
+extract 20260731180000_post_moderation_toggle.sql '^create or replace function public.enforce_post_moderation(' '^\$\$;'
+extract 20260813150000_workers_approvals_bridge.sql '^create or replace function public.moderate_post(' '^\$function\$;'
+extract 20261004220000_himmih_business_talent_retire_legacy_jobs.sql '^CREATE OR REPLACE FUNCTION public.search_sync_row(' '^\$function\$;'
+extract 20261007101000_feed_page_help_restored.sql '^create or replace function public.get_cached_feed_page(' '^\$function\$;'
+extract 20261007110000_feed_aggregator_leaves.sql '^create or replace function public.feed_hydrate_posts(' '^\$function\$;'
+extract 20261009242000_profile_destination_read_paths.sql '^create or replace function public.get_cached_profile_view(' '^\$\$;'
 
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/ads_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/platform_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/discovery_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/geo_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/group_local_shim.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/posts_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$WORK/rate_limit.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$WORK/real_functions.sql" >/dev/null
 for migration in "${MIGRATIONS[@]}"; do
@@ -102,3 +118,20 @@ run_suite community_groups_links.sql "ALL COMMUNITY GROUP LINK TESTS PASSED"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261009260000_group_moderation_deletes.sql" >/dev/null
 run_suite group_moderation.sql "ALL GROUP MODERATION TESTS PASSED"
 run_suite mentoring_sessions.sql "ALL MENTORING SESSIONS TESTS PASSED"
+# The moderation record moves decisions already written on posts, so it runs last: on committed
+# legacy rows (which the suites above must never see) written the way production wrote them.
+# It must also be safe to apply twice.
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/post_moderation_legacy_rows.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261015190000_post_moderation_record.sql" >/dev/null
+run_suite post_moderation_privacy.sql "ALL POST MODERATION PRIVACY TESTS PASSED"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261015190000_post_moderation_record.sql" >/dev/null
+run_suite post_moderation_privacy.sql "ALL POST MODERATION PRIVACY TESTS PASSED"
+# A function someone changed since is never overwritten: with moderate_post drifted (in the same
+# transaction, rolled back), the migration refuses to run.
+echo "applying 20261015190000_post_moderation_record.sql over a drifted moderate_post"
+if "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -1 -c "alter function public.moderate_post(uuid, text, text) cost 101" \
+     -f "$MIG/20261015190000_post_moderation_record.sql" >"$WORK/drift.log" 2>&1; then
+  echo "20261015190000 replaced a drifted moderate_post" >&2
+  exit 1
+fi
+grep -q "refusing to replace it" "$WORK/drift.log"

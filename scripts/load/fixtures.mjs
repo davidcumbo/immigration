@@ -143,7 +143,6 @@ function postRow(page, index, authorId) {
     comments_count: (ordinal * 3) % 40,
     reposts_count: (ordinal * 2) % 15,
     status: 'approved',
-    moderation_note: null,
     author: { name: personName(author), avatar: avatarUrl(author), role: 'user' },
     business: null,
     referenced_article: null,
