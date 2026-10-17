@@ -36,7 +36,7 @@ import {
   withJourneyAnswer,
 } from '../lib/journeyViewerState';
 import { primePlaybackTokens } from '../lib/shortsClient';
-import { knownBlockedAt, knownBlocks, noteBlocked, sessionBlocks } from '../lib/recommendations/blocking';
+import { datedAnswer, knownBlockedAt, knownBlocks, noteBlocked, sessionBlocks } from '../lib/recommendations/blocking';
 import { HOME_STRIP_LIMIT, homeStripAuthorIds } from '../lib/homeStrips';
 import {
   EMPTY_FEED_VIEW,
@@ -192,15 +192,18 @@ function seedHomeStrips(
     personalized: payload.personalized,
     items: payload.overlay.story_order.filter((id) => !leftOut.has(id)).map((id) => ({ id, score: 0, reason: 'popular' })),
   }, { updatedAt: now - HOME_PAGE_MAX_AGE_MS });
+  // The block answer and the Shorts are dated as asked when the page may have been assembled (the
+  // oldest it can be, lib/recommendations/blocking.ts datedAnswer): they know nothing named since.
+  const askedAt = now - HOME_PAGE_MAX_AGE_MS;
   queryClient.setQueryData<ReadonlySet<string>>(
     queryKeys.recommendations.blockedAmong(viewerId, 'stories', homeStripAuthorIds(stories)),
-    pageBlocked,
+    datedAnswer(pageBlocked, askedAt),
     { updatedAt: now },
   );
   // A Short whose author cannot be named is one no block answer can cover: left out (fail closed).
   const shorts = payload.shorts.rows.filter((row) =>
     typeof row.author_user_id === 'string' && row.author_user_id.length > 0 && !blocked.has(row.author_user_id));
-  queryClient.setQueryData(['shorts-viral-row'], shorts);
+  queryClient.setQueryData(['shorts-viral-row'], datedAnswer(shorts, askedAt));
   const seededShorts = new Set(shorts.map((row) => row.id));
   primePlaybackTokens(Object.fromEntries(Object.entries(payload.shorts.tokens).filter(([id]) => seededShorts.has(id))));
 }

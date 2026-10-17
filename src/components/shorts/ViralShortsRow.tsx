@@ -7,6 +7,7 @@ import { FEED_FRESHNESS } from '../../lib/feedQuery';
 import { useHomeStripsGate } from '../../hooks/useHomeStripsGate';
 import { useSessionBlocks } from '../../hooks/useSessionBlocks';
 import { useKnownStoryBlocks } from '../../hooks/useKnownStoryBlocks';
+import { answerAskedAt, datedAnswer } from '../../lib/recommendations/blocking';
 import { useAuth } from '../../lib/AuthContext';
 import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
 import {
@@ -79,9 +80,15 @@ export function ViralShortsRow({ enabled, onSelect, className, priority = false 
   // While that answer is on its way the row waits for it; it asks on its own only when the
   // aggregator is off or failed, or — nothing known about it yet — did not answer in time.
   const stripsGate = useHomeStripsGate();
-  const { data: fetchedShorts, dataUpdatedAt: shortsAnsweredAt, isLoading: fetchingFirst } = useQuery({
+  const { data: fetchedShorts, isLoading: fetchingFirst } = useQuery({
     queryKey: ['shorts-viral-row'],
-    queryFn: () => fetchViralShorts(VIRAL_ROW_LIMIT, openedRef.current),
+    // Dated by when it was asked (lib/recommendations/blocking.ts datedAnswer): decided no earlier.
+    // The date is kept by identity, so the answer is held as it came, never merged into a copy.
+    queryFn: async () => {
+      const askedAt = Date.now();
+      return datedAnswer(await fetchViralShorts(VIRAL_ROW_LIMIT, openedRef.current), askedAt);
+    },
+    structuralSharing: false,
     enabled: enabled && stripsGate.mayFetch,
     ...FEED_FRESHNESS,
   });
@@ -91,11 +98,11 @@ export function ViralShortsRow({ enabled, onSelect, className, priority = false 
   // Capped here too: a cached answer from before the cap may hold more. And never a Short by an
   // account blocked with the viewer since that answer was given (the server leaves them out of every
   // answer after it): one the viewer blocked or muted on this device, or one a block answer of the
-  // stories strip named — in the last few minutes, or after this row's answer (the same accounts the
+  // stories strip named — in the last few minutes, or after this row's answer was asked (the same accounts the
   // strip hides, hooks/useKnownStoryBlocks.ts). Either way it leaves the row at once.
   const { session } = useAuth();
   const sessionBlocked = useSessionBlocks();
-  const knownBlocked = useKnownStoryBlocks(session?.user?.id, shortsAnsweredAt);
+  const knownBlocked = useKnownStoryBlocks(session?.user?.id, fetchedShorts ? answerAskedAt(fetchedShorts) : Number.POSITIVE_INFINITY);
   const shorts = useMemo(() => {
     const held = fetchedShorts ?? [];
     const allowed = sessionBlocked.size > 0 || knownBlocked.size > 0

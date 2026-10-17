@@ -21,8 +21,10 @@ import { HOME_PAGE_MAX_AGE_MS } from '../homeAggregatorClient';
 import { LAST_CLEARANCE_MAX_AGE_MS } from '../homeStrips';
 import {
   adoptSessionBlocksViewer,
+  answerAskedAt,
   blockUser,
   clearSessionBlocks,
+  datedAnswer,
   fetchBlockedAmong,
   knownBlockedAt,
   knownBlocks,
@@ -242,6 +244,7 @@ describe('a block outlives the page it was made on, for as long as a page from b
 describe('what this page lifetime knows is blocked, and since when (knownBlocks)', () => {
   const VIEWER = 'viewer-a';
   const W = LAST_CLEARANCE_MAX_AGE_MS;
+  beforeEach(() => { adoptSessionBlocksViewer(VIEWER); });
 
   it('keeps the latest time an answer named each account; an answer that names nobody, or names it earlier, changes nothing', () => {
     noteBlocked(VIEWER, ['uX'], 1_000);
@@ -253,13 +256,56 @@ describe('what this page lifetime knows is blocked, and since when (knownBlocks)
     expect([...knownBlocks(VIEWER)]).toEqual([['uX', 2_000], ['uY', 2_000]]);
   });
 
-  it('belongs to one account: another account sees none of it, and a note for it starts it again', () => {
+  it('belongs to the adopted account: another sees none of it, and an answer for another — even one naming nobody — never touches it', () => {
     noteBlocked(VIEWER, ['uX'], 1_000);
     expect(knownBlocks('viewer-b').size).toBe(0);
     expect(knownBlocks(null).size).toBe(0);
+    noteBlocked('viewer-b', [], 2_000);
     noteBlocked('viewer-b', ['uZ'], 2_000);
+    expect([...knownBlocks(VIEWER)]).toEqual([['uX', 1_000]]);
+    expect(knownBlocks('viewer-b').size).toBe(0);
+  });
+
+  it('round 8: a late answer of the account that signed out never wipes the next account\'s record', () => {
+    clearSessionBlocks(); // A signs out, B signs in; B's first seed names uX
+    adoptSessionBlocksViewer('viewer-b');
+    noteBlocked('viewer-b', ['uX'], 2_000);
+    noteBlocked(VIEWER, [], 3_000); // A's check, asked before the switch, lands now
+    expect([...knownBlocks('viewer-b')]).toEqual([['uX', 2_000]]);
+    // Adopting the same account again keeps it; adopting another starts with nothing.
+    adoptSessionBlocksViewer('viewer-b');
+    expect(knownBlocks('viewer-b').size).toBe(1);
+    adoptSessionBlocksViewer(VIEWER);
     expect(knownBlocks(VIEWER).size).toBe(0);
-    expect([...knownBlocks('viewer-b').keys()]).toEqual(['uZ']);
+  });
+
+  it('round 8: a block or an unblock answered after another account was adopted is dropped — it is not theirs', async () => {
+    const blocking = blockUser('uX');
+    clearSessionBlocks();
+    adoptSessionBlocksViewer('viewer-b');
+    await blocking;
+    expect(sessionBlocks().size).toBe(0);
+    expect(knownBlocks('viewer-b').size).toBe(0);
+    expect(window.localStorage.getItem('himmih.session.blocks')).toBeNull();
+    // An unblock of uY that A started before the switch does not undo B's own block of uY.
+    clearSessionBlocks();
+    adoptSessionBlocksViewer(VIEWER);
+    const unblocking = unblockUser('uY');
+    clearSessionBlocks();
+    const stored = JSON.stringify([{ viewerId: 'viewer-b', id: 'uY', until: Date.now() + 10_000 }]);
+    window.localStorage.setItem('himmih.session.blocks', stored);
+    adoptSessionBlocksViewer('viewer-b');
+    expect([...sessionBlocks()]).toEqual(['uY']);
+    await unblocking;
+    expect([...sessionBlocks()]).toEqual(['uY']);
+    expect(window.localStorage.getItem('himmih.session.blocks')).toBe(stored);
+  });
+
+  it('dates an answer by when its question left; an answer of unknown date is as old as can be', () => {
+    const answer = new Set(['uX']);
+    expect(datedAnswer(answer, 1_234)).toBe(answer);
+    expect(answerAskedAt(answer)).toBe(1_234);
+    expect(answerAskedAt(new Set())).toBe(0);
   });
 
   it('is forgotten with the rest of the session (sign-out, account switch)', () => {

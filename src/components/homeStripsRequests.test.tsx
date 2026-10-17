@@ -167,7 +167,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { clearPlaybackTokenCache } from '../lib/shortsClient';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { __testing as feedInteractionsTesting } from '../lib/feedInteractionMutations';
-import { adoptSessionBlocksViewer, blockUser, clearSessionBlocks, unblockUser } from '../lib/recommendations/blocking';
+import { adoptSessionBlocksViewer, blockUser, clearSessionBlocks, knownBlocks, noteBlocked, unblockUser } from '../lib/recommendations/blocking';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -1746,5 +1746,73 @@ describe('round 7, the residual edge: a clearance by author does not outweigh a 
     expect(drawn('s1')).toBe(true);
     expect(inViewer()).toEqual(['s1']);
     expect(stripRequests()).toEqual(['rpc:get_paginated_turismo_posts', 'rpc:rec_blocked_among', 'rpc:rec_recommend']);
+  });
+});
+describe('round 8: an answer is as old as its question, and belongs to the account that asked it', () => {
+  /** Moves the clock `ms` on in 5 s steps; whether `seen()` was ever true after one. */
+  async function everAfter(ms: number, seen: () => boolean): Promise<boolean> {
+    let ever = seen();
+    for (let elapsed = 0; elapsed < ms; elapsed += 5_000) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+      if (seen()) ever = true;
+    }
+    return ever;
+  }
+
+  it('a slow check decided before uX blocked the viewer, landing after a check that named uX: sX is never drawn again, 320 s on, asking nothing', async () => {
+    // The aggregator off. Rows [s1, sX] (key Ka); Ka's check is slow (3 s) and decided now: nobody.
+    net.home = 'off';
+    net.rows = [S1, BLOCKED_STORY];
+    net.latency.block = 3000;
+    await openHome();
+    await advance(300);
+    expect(net.asked.filter((entry) => entry.name === 'rec_blocked_among')).toHaveLength(1);
+    // uX blocks the viewer. The rows are refetched as {u1, u9, uX}: a fast check names uX (at T).
+    net.blocked = ['uX'];
+    net.latency.block = 100;
+    net.rows = [S1, OPEN_STORY, BLOCKED_STORY];
+    act(() => { void client!.invalidateQueries({ queryKey: ['turismo-stories-strip'] }); });
+    await advance(400);
+    expect(drawn('sX')).toBe(false);
+    expect(drawn('s1')).toBe(true);
+    // The rows go back to Ka while Ka's check is still on its way; its "nobody" lands after T.
+    net.rows = [S1, BLOCKED_STORY];
+    act(() => { void client!.invalidateQueries({ queryKey: ['turismo-stories-strip'] }); });
+    await advance(400);
+    net.asked = [];
+    expect(await everAfter(320_000, () => drawn('sX'))).toBe(false);
+    expect(drawn('s1')).toBe(true);
+    expect(stripRequests()).toEqual([]);
+  });
+
+  it('a Shorts answer asked before the strip\'s check named its author, landing after it: the Short is never drawn, 320 s on', async () => {
+    // The aggregator off. The row asks for its Shorts (sh2, by uS2) at once; the answer is slow (3 s).
+    net.home = 'off';
+    net.latency.shorts = 3000;
+    net.rows = [{ id: 'sZ', user_id: 'uS2', media_url: 'https://cdn.example/sZ.webp', full_name: 'Zé', created_at: '2026-10-09T09:10:00Z', expires_at: FUTURE }];
+    await openHome();
+    await advance(150);
+    expect(net.asked.some((entry) => entry.name === 'fetch:/api/shorts/viral')).toBe(true);
+    // uS2 blocks the viewer: the strip's check, asked after, names uS2; then the Shorts land.
+    net.blocked = ['uS2'];
+    await advance(3500);
+    expect(net.asked.some((entry) => entry.name === 'rec_blocked_among' && entry.until < Date.now())).toBe(true);
+    expect(await everAfter(320_000, () => shortDrawn('sh2'))).toBe(false);
+  });
+
+  it('the account switches while the strip\'s check is on its way: its late answer never wipes the next account\'s record', async () => {
+    const NEXT = 'bbbbbbbb-0000-4000-8000-000000000002';
+    net.home = 'off';
+    net.rows = [S1];
+    net.latency.block = 3000;
+    await openHome();
+    await advance(300); // the check is asked, for this account
+    // Sign-out and the next account's sign-in; its first seed names uX.
+    clearSessionBlocks();
+    adoptSessionBlocksViewer(NEXT);
+    noteBlocked(NEXT, ['uX'], Date.now());
+    await advance(3500); // the first account's check lands
+    expect(knownBlocks(NEXT).has('uX')).toBe(true);
+    expect(knownBlocks(VIEWER).size).toBe(0);
   });
 });

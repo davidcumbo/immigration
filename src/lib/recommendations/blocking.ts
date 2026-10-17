@@ -68,6 +68,10 @@ let sessionBlockIds: ReadonlySet<string> = NO_SESSION_BLOCKS;
 /** Told of every change to sessionBlocks and to knownBlocks below. */
 const sessionBlockListeners = new Set<() => void>();
 
+/** The account whose blocks these are, once its session is adopted: what storage is read and written for. */
+let sessionBlocksViewer: string | null = null;
+let listeningToOtherTabs = false;
+
 /*
  * ── What this page lifetime knows is blocked with the viewer, and since when ────────────────────
  *
@@ -79,29 +83,28 @@ const sessionBlockListeners = new Set<() => void>();
  * answer that names nobody never erases it — it only ever adds, or moves an entry later.
  *
  * An entry stops counting only with time (knownBlockedAt): LAST_CLEARANCE_MAX_AGE_MS after it was
- * last named — and, even then, never against an answer given before it, which cannot know of it.
- * That is the accepted bound after an unblock, by either side: the author returns once the entry is
- * that old and an answer given after it (the next first page) says nobody is blocked.
+ * last named — and, even then, never against an answer ASKED before it, which cannot know of it
+ * (answerAskedAt below: an answer is as old as its question, not as the moment it landed). That is
+ * the accepted bound after an unblock, by either side: the author returns once the entry is that old
+ * and an answer asked after it (the next first page) says nobody is blocked.
  *
- * It belongs to one account: a note for another account starts it again, and clearSessionBlocks
+ * It belongs to the adopted account (adoptSessionBlocksViewer) and to no other: a note for any other
+ * account — a late answer of the account that signed out — is ignored, and clearSessionBlocks
  * (sign-out, account switch) forgets it with the rest of the session.
  */
 export type KnownBlocks = ReadonlyMap<string, number>;
 const NO_KNOWN_BLOCKS: KnownBlocks = new Map();
-let knownBlocksViewer: string | null = null;
 let knownBlockTimes: KnownBlocks = NO_KNOWN_BLOCKS;
 
 /** The record with `ids` named at `at`, or null when that changes nothing. */
-function withNamed(viewerId: string, ids: Iterable<string>, at: number): KnownBlocks | null {
-  const sameViewer = knownBlocksViewer === viewerId;
-  const next = new Map(sameViewer ? knownBlockTimes : NO_KNOWN_BLOCKS);
-  let changed = !sameViewer;
+function withNamed(ids: Iterable<string>, at: number): KnownBlocks | null {
+  let next: Map<string, number> | null = null;
   for (const id of ids) {
-    if (typeof id !== 'string' || id.length === 0 || (next.get(id) ?? Number.NEGATIVE_INFINITY) >= at) continue;
+    if (typeof id !== 'string' || id.length === 0 || ((next ?? knownBlockTimes).get(id) ?? Number.NEGATIVE_INFINITY) >= at) continue;
+    next ??= new Map(knownBlockTimes);
     next.set(id, at);
-    changed = true;
   }
-  return changed ? next : null;
+  return next;
 }
 
 function notifyBlockListeners(): void {
@@ -110,22 +113,25 @@ function notifyBlockListeners(): void {
   });
 }
 
-/** A stories block answer for `viewerId` landed at `at`, naming `ids` (it may name nobody: nothing changes then). */
+/**
+ * A stories block answer for `viewerId` landed at `at`, naming `ids` (it may name nobody: nothing
+ * changes then). Only for the adopted account: anyone else's answer is dropped.
+ */
 export function noteBlocked(viewerId: string, ids: Iterable<string>, at: number): void {
-  const next = withNamed(viewerId, ids, at);
+  if (viewerId !== sessionBlocksViewer) return;
+  const next = withNamed(ids, at);
   if (next === null) return;
-  knownBlocksViewer = viewerId;
   knownBlockTimes = next;
   notifyBlockListeners();
 }
 
-/** The record for `viewerId` (empty for any other account). Stable between changes. */
+/** The record for `viewerId` (empty for any account but the adopted one). Stable between changes. */
 export function knownBlocks(viewerId: string | null | undefined): KnownBlocks {
-  return viewerId && viewerId === knownBlocksViewer ? knownBlockTimes : NO_KNOWN_BLOCKS;
+  return viewerId && viewerId === sessionBlocksViewer ? knownBlockTimes : NO_KNOWN_BLOCKS;
 }
 
 /**
- * Who in `known` still counts at `now` for a caller drawing from an answer given at `since`
+ * Who in `known` still counts at `now` for a caller drawing from an answer asked at `since`
  * (Infinity: it draws from none): everyone named in the last LAST_CLEARANCE_MAX_AGE_MS, and everyone
  * named at or after `since`. And when the next of them stops counting (null: none will, before
  * something else changes), so the caller is drawn again then.
@@ -143,9 +149,25 @@ export function knownBlockedAt(known: KnownBlocks, since: number, now: number): 
   }
   return { blocked: blocked.sort(), lapsesAt };
 }
-/** The account whose blocks these are, once its session is adopted: what storage is read and written for. */
-let sessionBlocksViewer: string | null = null;
-let listeningToOtherTabs = false;
+
+/*
+ * When the question behind an answer held in memory LEFT: the server decided it then, or later, so
+ * it cannot know of a block named since — however late it lands. Kept beside the answer itself (the
+ * stories strip's block answers, the Shorts row's rows), by identity, by whoever writes it: the
+ * request (when it leaves) or the Home aggregator's seed (as old as its page may be).
+ */
+const askedAtByAnswer = new WeakMap<object, number>();
+
+/** `answer`, dated by when its question left. */
+export function datedAnswer<T extends object>(answer: T, askedAt: number): T {
+  askedAtByAnswer.set(answer, askedAt);
+  return answer;
+}
+
+/** When the question behind `answer` left — 0 for an answer of unknown date: it may predate anything named. */
+export function answerAskedAt(answer: object): number {
+  return askedAtByAnswer.get(answer) ?? 0;
+}
 
 const STORAGE_KEY = 'himmih.session.blocks';
 interface StoredBlock { viewerId: string; id: string; until: number }
@@ -190,11 +212,8 @@ function writeStoredBlocks(entries: StoredBlock[]): void {
 /** A new set of this session's blocks: what it adds is noted as named now (knownBlocks), one notification for both. */
 function publishSessionBlocks(next: ReadonlySet<string>): void {
   const added = [...next].filter((id) => !sessionBlockIds.has(id));
-  const known = sessionBlocksViewer !== null && added.length > 0 ? withNamed(sessionBlocksViewer, added, Date.now()) : null;
-  if (known !== null) {
-    knownBlocksViewer = sessionBlocksViewer;
-    knownBlockTimes = known;
-  }
+  const known = sessionBlocksViewer !== null ? withNamed(added, Date.now()) : null;
+  if (known !== null) knownBlockTimes = known;
   sessionBlockIds = next;
   notifyBlockListeners();
 }
@@ -222,8 +241,10 @@ function takeUpStoredBlocks(previous: string | null = null): void {
 /**
  * The signed-in account (lib/AuthContext.tsx, whenever it adopts a session): from now on its
  * blocks are stored, what it stored before is taken up, and so is whatever another tab stores.
+ * Another account than the one adopted before starts with nothing known (knownBlocks).
  */
 export function adoptSessionBlocksViewer(viewerId: string): void {
+  if (viewerId !== sessionBlocksViewer) knownBlockTimes = NO_KNOWN_BLOCKS;
   sessionBlocksViewer = viewerId;
   if (!listeningToOtherTabs && typeof window !== 'undefined') {
     listeningToOtherTabs = true;
@@ -253,7 +274,6 @@ export function subscribeSessionBlocks(listener: () => void): () => void {
  */
 export function clearSessionBlocks(): void {
   sessionBlocksViewer = null;
-  knownBlocksViewer = null;
   knownBlockTimes = NO_KNOWN_BLOCKS;
   writeStoredBlocks(readStoredBlocks(Date.now()));
   publishSessionBlocks(NO_SESSION_BLOCKS);
@@ -278,17 +298,21 @@ export async function blockUser(
   kind: BlockKind = 'block',
   reason?: BlockReason
 ): Promise<void> {
+  // The account it is made for: if another is adopted by the time the server answers (a sign-out,
+  // an account switch), that one never takes it up — it is not theirs.
+  const viewerId = sessionBlocksViewer;
   const { error } = await supabase.rpc('block_user', {
     p_user_id: userId,
     p_kind: kind,
     p_reason: reason ?? null,
   });
   if (error) throw error;
-  if (sessionBlocksViewer !== null) {
+  if (sessionBlocksViewer !== viewerId) return;
+  if (viewerId !== null) {
     const now = Date.now();
     writeStoredBlocks([
-      ...storedBlocksWithout(sessionBlocksViewer, userId, now),
-      { viewerId: sessionBlocksViewer, id: userId, until: now + HOME_PAGE_MAX_AGE_MS },
+      ...storedBlocksWithout(viewerId, userId, now),
+      { viewerId, id: userId, until: now + HOME_PAGE_MAX_AGE_MS },
     ]);
   }
   publishSessionBlocks(new Set(sessionBlockIds).add(userId));
@@ -296,10 +320,12 @@ export async function blockUser(
 
 /** Undoes a block or a mute. What the server answered before still hides the account until it is asked again. */
 export async function unblockUser(userId: string): Promise<void> {
+  const viewerId = sessionBlocksViewer; // as blockUser: dropped here if another account is adopted meanwhile
   const { error } = await supabase.rpc('unblock_user', { p_user_id: userId });
   if (error) throw error;
-  if (sessionBlocksViewer !== null) {
-    writeStoredBlocks(storedBlocksWithout(sessionBlocksViewer, userId, Date.now()));
+  if (sessionBlocksViewer !== viewerId) return;
+  if (viewerId !== null) {
+    writeStoredBlocks(storedBlocksWithout(viewerId, userId, Date.now()));
   }
   const next = new Set(sessionBlockIds);
   next.delete(userId);

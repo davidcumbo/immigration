@@ -16,7 +16,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { fetchRecommendations } from '../lib/recommendations/client';
-import { fetchBlockedAmong, noteBlocked } from '../lib/recommendations/blocking';
+import { answerAskedAt, datedAnswer, fetchBlockedAmong, noteBlocked } from '../lib/recommendations/blocking';
 import { HOME_STRIP_LIMIT, LAST_CLEARANCE_MAX_AGE_MS, homeStripAuthorIds } from '../lib/homeStrips';
 import { useKnownStoryBlocks } from '../hooks/useKnownStoryBlocks';
 import { storiesStripDraw, type StoryClearance } from '../lib/storiesStrip';
@@ -206,11 +206,14 @@ export function StoriesCoverflow() {
     queryKey: queryKeys.recommendations.blockedAmong(session?.user?.id, 'stories', storyAuthorIds),
     // An error, a malformed answer or an author it cannot ask about is a failure here, never
     // "nobody is blocked". Whoever it names is noted in the record of known blocks
-    // (lib/recommendations/blocking.ts knownBlocks), which outlives this answer's key and cache entry.
+    // (lib/recommendations/blocking.ts knownBlocks), which outlives this answer's key and cache entry
+    // — for this account only: noteBlocked drops the answer if another has been adopted meanwhile.
+    // The answer is dated by when it was ASKED: decided no earlier, it knows nothing named since.
     queryFn: async () => {
+      const askedAt = Date.now();
       const blocked = await fetchBlockedAmong(storyAuthorIds, { failClosed: true });
       if (viewerId) noteBlocked(viewerId, blocked, Date.now());
-      return blocked;
+      return datedAnswer(blocked, askedAt);
     },
     enabled: Boolean(viewerId) && checkNeeded && mayFetch,
   });
@@ -237,18 +240,22 @@ export function StoriesCoverflow() {
   const blockChecking = blockPending || (blockAnswer === undefined && blockFetchStatus === 'fetching');
   const sessionBlocked = useSessionBlocks();
 
+  // When the question behind the standing answer left (lib/recommendations/blocking.ts answerAskedAt):
+  // not when it landed — a slow check decided before a block can land after an answer naming it.
+  const blockAskedAt = blockAnswer === undefined ? Number.POSITIVE_INFINITY : answerAskedAt(blockAnswer);
+
   // Whoever any block answer named, or this session blocked (lib/recommendations/blocking.ts
   // knownBlocks), that still counts against the answer that stands now: named in the last
-  // LAST_CLEARANCE_MAX_AGE_MS, or after that answer was given. The answer for the authors held now can
+  // LAST_CLEARANCE_MAX_AGE_MS, or after that answer was asked. The answer for the authors held now can
   // be older than one about other authors (the rows went back to an older set, or on to a new one
   // still being checked or whose check failed); neither it, nor a ranking or a clearance from before,
   // may draw an author that newer answer named. The strip is drawn again the moment such an answer
   // lands, and the moment an entry stops counting (hooks/useKnownStoryBlocks.ts, shared with the
   // Shorts row); reading it asks for nothing.
-  const knownBlocked = useKnownStoryBlocks(viewerId, blockAnswer === undefined ? Number.POSITIVE_INFINITY : blockAnsweredAt);
+  const knownBlocked = useKnownStoryBlocks(viewerId, blockAskedAt);
 
   // What the last standing answer let the strip draw (lib/storiesStrip.ts StoryClearance: by story
-  // when a ranking applied to it), and when that answer came: while a NEW author set is being checked
+  // when a ranking applied to it), and when that answer was asked: while a NEW author set is being checked
   // (a refetch brought a new story), those stay on the strip — only the unchecked ones wait — so a
   // refresh neither flashes the skeleton nor draws an unchecked story. Only while that check is in
   // flight and none has failed (once one fails, they wait like the rest, through every later attempt
@@ -304,8 +311,8 @@ export function StoriesCoverflow() {
   }), [expiredFiltered, blockAnswer, sessionBlocked, knownBlocked, storyRanking, rankingFresh, clearedWhileChecking]);
   useEffect(() => {
     if (draw.clearance === undefined || !checkNeeded) return;
-    lastCheckRef.current = { viewerId, clearance: draw.clearance, at: blockAnsweredAt };
-  }, [draw.clearance, blockAnsweredAt, checkNeeded, viewerId]);
+    lastCheckRef.current = { viewerId, clearance: draw.clearance, at: blockAskedAt };
+  }, [draw.clearance, blockAskedAt, checkNeeded, viewerId]);
   const activeStories = draw.shown;
 
   // What each card says: only the author's name (the owner, 2026-10-08) — the avatar is drawn
