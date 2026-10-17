@@ -10,6 +10,7 @@ import { supabase } from '../../lib/supabase';
 import { fetchHubAnalytics, hubQueryKeys } from '../../lib/professionalHub';
 import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
 import { AdComposerModal } from '../ads/AdComposerModal';
+import { adPlacementLabel } from '../../lib/adPlans';
 import {
   SectionHeading, HubCard, EmptyState, MetricCard, MetricSkeletons, HubButton,
   StatusBadge,
@@ -203,7 +204,7 @@ export function AnalyticsSection({ business }: { business: HubBusinessProfile })
                       {ad.title?.trim() || t('sponsored') || 'Patrocinado'}
                     </p>
                     <p className="text-xs font-bold text-muted-foreground mt-0.5">
-                      {ad.placement === 'feed' ? t('feedPlacement') : t('shortsPlacement')}
+                      {adPlacementLabel(ad.placement, t)}
                     </p>
                     {/* The admin's reason is the only actionable thing on a rejection. */}
                     {ad.status === 'rejected' && ad.review_note && (

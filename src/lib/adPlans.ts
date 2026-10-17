@@ -24,6 +24,17 @@ export const AD_PLAN_COLUMNS =
   'id, name, placement, duration_days, price_cents, currency, display_seconds, sort_order';
 
 /**
+ * A plan's or a legacy ad's placement, for display: feed and Shorts by name, anything else —
+ * a 'cover' row left from before the cover ads were removed (2026-10-17; the column's check
+ * still allows it) — as a neutral dash rather than mislabelled as one of the two.
+ */
+export function adPlacementLabel(placement: string | null | undefined, t: (key: string) => string): string {
+  if (placement === 'feed') return t('feedPlacement');
+  if (placement === 'shorts') return t('shortsPlacement');
+  return '—';
+}
+
+/**
  * Money for display. Stored in cents so no arithmetic ever happens in floats; formatted
  * through Intl so a euro price reads correctly in every locale the platform ships.
  */

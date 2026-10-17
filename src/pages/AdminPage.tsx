@@ -30,7 +30,7 @@ import { messageApi } from '../lib/socialApi';
 import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from '../components/useImageCropper';
 import { AdComposerModal } from '../components/ads/AdComposerModal';
-import { AD_PLAN_COLUMNS, formatAdPrice, parseAdPriceToCents, type AdPlan } from '../lib/adPlans';
+import { AD_PLAN_COLUMNS, adPlacementLabel, formatAdPrice, parseAdPriceToCents, type AdPlan } from '../lib/adPlans';
 import { manageUser as workerManageUser, type WorkerPermission } from '../lib/financeClient';
 import {
   getAllPlansForAdmin,
@@ -2771,7 +2771,7 @@ export function AdminPage() {
                             <div className="min-w-0">
                               <p className="truncate text-sm font-semibold text-foreground">{ad.title || t('sponsored')}</p>
                               <p className="mt-1 text-xs font-bold text-muted-foreground">
-                                {ad.placement === 'feed' ? t('feedPlacement') : t('shortsPlacement')}
+                                {adPlacementLabel(ad.placement, t)}
                                 {plan ? ` · ${plan.name} · ${formatAdPrice(plan.price_cents, plan.currency)}` : ''}
                               </p>
                             </div>
@@ -2852,7 +2852,7 @@ export function AdminPage() {
                           <div className="min-w-0">
                             <p className="truncate text-sm font-semibold text-foreground">{plan.name}</p>
                             <p className="mt-1 text-xs font-bold text-muted-foreground">
-                              {plan.placement === 'feed' ? t('feedPlacement') : t('shortsPlacement')}
+                              {adPlacementLabel(plan.placement, t)}
                               {' · '}{plan.duration_days} {t('daysLabel')}
                             </p>
                           </div>

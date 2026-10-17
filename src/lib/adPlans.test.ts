@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { formatAdPrice, parseAdPriceToCents } from './adPlans';
+import { adPlacementLabel, formatAdPrice, parseAdPriceToCents } from './adPlans';
+import { readSource } from '../test/readSource';
 
 /**
  * Prices are money an administrator types and a business page reads before committing to a
@@ -65,5 +66,28 @@ describe('formatAdPrice', () => {
 
   it('renders an em dash rather than NaN for a non-numeric amount', () => {
     expect(formatAdPrice(Number.NaN)).toBe('—');
+  });
+});
+
+describe('adPlacementLabel', () => {
+  const t = (key: string) => `t:${key}`;
+
+  it('names the feed and Shorts placements, each explicitly', () => {
+    expect(adPlacementLabel('feed', t)).toBe('t:feedPlacement');
+    expect(adPlacementLabel('shorts', t)).toBe('t:shortsPlacement');
+  });
+
+  it('a leftover cover row, or anything else, is neutral — never labelled Shorts', () => {
+    for (const placement of ['cover', '', null, undefined, 'stories']) {
+      expect(adPlacementLabel(placement, t)).toBe('—');
+    }
+  });
+
+  it('is what the admin lists and the hub\'s ad list draw', () => {
+    for (const file of ['src/pages/AdminPage.tsx', 'src/components/hub/AnalyticsSection.tsx']) {
+      const source = readSource(file);
+      expect(source, file).not.toContain(": t('shortsPlacement')}");
+      expect(source, file).toContain('adPlacementLabel(');
+    }
   });
 });
