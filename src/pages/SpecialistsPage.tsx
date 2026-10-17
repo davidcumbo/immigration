@@ -1,14 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Search, Filter, MapPin, Star, Check, ArrowRight, User, X } from 'lucide-react';
+import { User } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
-import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
-import { useBooking } from '../lib/BookingContext';
 import { Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
-import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
+import { FilterDialog, filterSelectClassName } from '../components/ui/PageFilters';
+import { UiEmptyState } from '../components/ui/Surface';
+import { cn } from '../lib/utils';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { useAuth } from '../lib/AuthContext';
@@ -18,11 +18,16 @@ import { fetchSpecialistsByIds, fetchSpecialistsPage, type Specialist, type Spec
 import { useDirectoryList } from '../hooks/useDirectoryList';
 import { DirectoryFooter } from '../components/ui/DirectoryFooter';
 import { VerifiedBadge } from '../components/VerifiedBadge';
+import { MarketSearchBar } from '../components/market/marketControls';
+import '../components/market/market.css';
+import '../components/specialists/specialists.css';
 
 export function SpecialistsPage() {
   const { t } = useLanguage();
   const { user } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
+  // The results heading: where a submitted search sends the focus (as on a category's page).
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
   const [filterCategory, setFilterCategory] = useState('all');
   const [filterLocation, setFilterLocation] = useState('all');
   const filters = useMemo<SpecialistFilters>(() => ({
@@ -113,196 +118,99 @@ export function SpecialistsPage() {
     ? [...facets.locations, filters.location]
     : facets.locations;
 
+  const sectionLabel = directory.searching ? t('marketResults') : t('recommended');
+  // Opening the list with other filters keeps the previous cards on screen while the new ones
+  // load; when none of them is left, that moment is the loading state, not "nothing found".
+  const loadingCards = loading || (directory.isUpdating && orderedSpecialists.length === 0);
+
+  // Drawn exactly as a HIMMIH BUY category's page (owner, 2026-10-17: "os cards e o input de pesquisa,
+  // como a página de produtos dentro duma categoria"): the bar with the filters' trigger, the search
+  // as the comment composer, the section's name, then the cards two across on a phone.
   return (
-    <div className="ui-page min-h-screen bg-background" data-loading={loading}>
-      <div className="max-w-5xl mx-auto px-1 sm:px-4 lg:px-8 relative z-10">
-        {/* Header */}
-        <PageHeader
-          backTo="/"
-          icon={<Star className="text-accent shrink-0" size={28} />}
-          title={t('internationalSpecialists')}
-        />
-        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('specialistsSubtitle')}</p>
-
-        <PageFilterBar
-          label={t('filters') || 'Filtrar por:'}
-          searchValue={searchTerm}
-          onSearchChange={setSearchTerm}
-          searchPlaceholder={t('searchSpecialists') || 'Procurar por nome ou categoria...'}
-          className="mb-6"
-        >
-          <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)} className={filterSelectClassName}>
-            <option value="all">{t('allCategories') || 'Qualquer Categoria'}</option>
-            {categories.map(category => (
-              <option key={category} value={category}>{t(category) || category}</option>
-            ))}
-          </select>
-          <select value={filterLocation} onChange={(e) => setFilterLocation(e.target.value)} className={filterSelectClassName}>
-            <option value="all">{t('allLocations') || 'Qualquer Localização'}</option>
-            {locations.map(location => (
-              <option key={location} value={location}>{location}</option>
-            ))}
-          </select>
-        </PageFilterBar>
-      </div>
-
-      <div className="mx-auto max-w-5xl px-3 py-5 sm:px-4 sm:py-6 lg:px-8">
-        {loading ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3, 4, 5, 6].map((i) => (
-              <SpecialistCardSkeleton key={i} />
-            ))}
-          </div>
-        ) : (
-          // Dimmed while the answer for new text or filters is on its way; the cards stay put.
-          <div aria-busy={directory.isUpdating} className={`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 transition-opacity ${directory.isUpdating ? 'opacity-60' : ''}`}>
-            {orderedSpecialists.length === 0 && !directory.isError ? (
-              <div className="col-span-full py-32 text-center flex flex-col items-center justify-center bg-surface rounded-sm border border-dashed border-border">
-                <div className="w-24 h-24 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-muted-foreground mb-8 opacity-40">
-                  <User size={64} />
-                </div>
-                <h3 className="text-xl font-semibold text-foreground mb-2">{t('noSpecialistsFound')}</h3>
-                <p className="text-muted-foreground text-sm font-semibold opacity-70">{t('tryDifferentSearchDesc')}</p>
-              </div>
-            ) : (
-              orderedSpecialists.map((specialist, index) => (
-                <SpecialistCard key={specialist.id} specialist={specialist} index={index} />
-              ))
-            )}
-          </div>
-        )}
-        <DirectoryFooter {...directory} />
-      </div>
-    </div>
-  );
-}
-
-function SpecialistCard({ specialist, index }: { specialist: Specialist, index: number }) {
-  const { t, translateValue } = useLanguage();
-  const { openBooking } = useBooking();
-  const [categoriesExpanded, setCategoriesExpanded] = useState(false);
-
-  const hasMoreCategories = specialist.categories.length > 1;
-  const displayedCategories = categoriesExpanded ? specialist.categories : specialist.categories.slice(0, 1);
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 30 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22, delay: Math.min(index, 6) * 0.04 }}
-      className="group relative h-[430px] flex flex-col overflow-hidden rounded-sm border border-border bg-surface transition-colors hover:border-muted-foreground"
-    >
-      {/* Image */}
-      <div className="relative h-[180px] shrink-0 overflow-hidden bg-surface-2">
-        <Avatar src={specialist.avatar} className="w-full h-full group-hover:scale-105 transition-transform duration-500" />
-        <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-black/40" />
-
-        {/* Top corner tags */}
-        <div className="absolute top-3 left-3 flex flex-col gap-1.5 items-start">
-          {specialist.isVerified && (
-            <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-black/60 backdrop-blur-md border border-border text-white flex items-center gap-1.5">
-              <VerifiedBadge size={14} /> {t('verified')}
-            </span>
-          )}
-          {specialist.location && (
-            <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-black/60 backdrop-blur-md border border-border text-white flex items-center gap-1">
-              <MapPin size={9} /> <span className="truncate max-w-[140px]">{specialist.location}</span>
-            </span>
-          )}
-        </div>
-
-        {/* Rating badge — only for a specialist who has reviews. Black on the blue accent. */}
-        {specialist.rating !== null && (
-          <div className="absolute bottom-3 right-3">
-            <span className="px-2.5 py-1 rounded-sm text-xs font-bold bg-accent text-black flex items-center gap-1">
-              <Star size={9} className="fill-black" /> {specialist.rating.toFixed(1)} ({specialist.reviews})
-            </span>
-          </div>
-        )}
-      </div>
-
-      {/* Content details */}
-      <div className="flex min-h-0 flex-1 flex-col p-4">
-        <h3 className="text-sm font-semibold tracking-wide text-foreground group-hover:text-accent transition-colors">
-          {specialist.name}
-        </h3>
-
-        {/* Category Tags */}
-        <div className="mt-3 flex min-h-0 flex-1 content-start flex-wrap items-start gap-1.5 overflow-y-auto scrollbar-hide">
-          {displayedCategories.map((tag) => (
-            <span
-              key={tag}
-              className="text-xs bg-surface-2 text-gray-300 px-2 py-0.5 rounded-sm border border-border font-medium"
-            >
-              #{t(tag) || tag}
-            </span>
+    <div className="ui-shell ui-shell--wide" data-loading={loading}>
+      <PageHeader backTo="/" title={t('internationalSpecialists')} />
+      <FilterDialog title={t('filters')} triggerLabel={t('filters')}>
+        <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)} className={filterSelectClassName} aria-label={t('category')}>
+          <option value="all">{t('allCategories') || 'Qualquer Categoria'}</option>
+          {categories.map(category => (
+            <option key={category} value={category}>{t(category) || category}</option>
           ))}
-          {hasMoreCategories && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setCategoriesExpanded((prev) => !prev);
-              }}
-              className="text-xs bg-surface-2 text-gray-500 hover:text-foreground px-1.5 py-0.5 rounded-sm border border-border font-bold transition-colors"
-            >
-              {categoriesExpanded ? t('showLess') : '...'}
-            </button>
-          )}
-        </div>
+        </select>
+        <select value={filterLocation} onChange={(e) => setFilterLocation(e.target.value)} className={filterSelectClassName} aria-label={t('location')}>
+          <option value="all">{t('allLocations') || 'Qualquer Localização'}</option>
+          {locations.map(location => (
+            <option key={location} value={location}>{location}</option>
+          ))}
+        </select>
+      </FilterDialog>
 
-        {/* Actions buttons */}
-        <div className="mt-3 grid shrink-0 grid-cols-1 gap-2 border-t border-border pt-3">
-          <button
-            onClick={() => {
-              // Starting a booking is the strongest positive signal any surface here can
-              // produce — it is someone spending money on the recommendation being right.
-              recordRecEvent(
-                { type: 'booking_start', kind: 'specialist', id: specialist.id },
-                'specialists'
-              );
-              openBooking(specialist.id);
-            }}
-            className="w-full py-2.5 rounded-sm text-sm font-semibold flex items-center justify-center gap-1.5 transition-all border bg-cta hover:bg-cta-hover text-cta-foreground border-transparent active:scale-95"
-          >
-            {t('bookConsultation')}
-          </button>
-          <Link
-            onClick={() =>
-              recordRecEvent(
-                { type: 'specialist_view', kind: 'specialist', id: specialist.id },
-                'specialists'
-              )
-            }
-            to={`/specialists/${specialist.id}?tab=menu`}
-            className="w-full py-2.5 rounded-sm text-sm font-semibold flex items-center justify-center gap-1.5 transition-all border bg-surface border-border hover:bg-surface-2 text-foreground"
-          >
-            {t('viewServiceMenu')} <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
-          </Link>
+      <MarketSearchBar
+        value={searchTerm}
+        onChange={setSearchTerm}
+        onSubmit={() => resultsHeading.current?.focus({ preventScroll: true })}
+        label={t('searchSpecialists') || 'Pesquisar especialistas...'}
+      />
+
+      <h2 ref={resultsHeading} tabIndex={-1} className="ui-section-label market-results-label">{sectionLabel}</h2>
+      {loadingCards ? (
+        <div className="market-grid" aria-busy="true" aria-label={t('loading')}>
+          {Array.from({ length: 8 }, (_, index) => (
+            <div key={index} className="market-cell" aria-hidden="true">
+              <Skeleton className="aspect-square w-full rounded-2xl" />
+              <div className="market-cell-body">
+                <Skeleton className="h-3.5 w-5/6" />
+                <Skeleton className="h-3.5 w-1/2" />
+                <Skeleton className="h-5 w-2/5" />
+              </div>
+            </div>
+          ))}
         </div>
-      </div>
-    </motion.div>
+      ) : orderedSpecialists.length === 0 && !directory.isError ? (
+        <UiEmptyState icon={<User size={26} />} title={t('noSpecialistsFound')} desc={t('tryDifferentSearchDesc')} />
+      ) : (
+        // Dimmed while the answer for new text or filters is on its way; the cards stay put.
+        <div aria-busy={directory.isUpdating} className={cn('market-grid transition-opacity', directory.isUpdating && 'opacity-60')}>
+          {orderedSpecialists.map((specialist) => (
+            <SpecialistCard key={specialist.id} specialist={specialist} />
+          ))}
+        </div>
+      )}
+      {!loadingCards && <DirectoryFooter {...directory} />}
+    </div>
   );
 }
 
 /**
- * A card while the directory loads: the same 430px box, the 180px picture, the name, one
- * category chip and the two buttons, each the height the loaded card gives it.
+ * One specialist, as a HIMMIH BUY category draws a product (MarketProductCard): the photo in the
+ * rounded square box, the name on up to two lines, then one bold line — the specialist's main
+ * category, where a product has its price. The whole card opens the specialist's page, where the
+ * services, the reviews and the booking are.
+ *
+ * Where a product card has its cart, a verified specialist's card has the verification seal, in the
+ * same round glass control and at the same size (owner, 2026-10-17: "aí onde tem o carrinho no card,
+ * deve ter o símbolo de verificado (se for especialista verificado)", "deve ser responsivo" — the
+ * corner is sized from the card's own width, specialists.css).
  */
-function SpecialistCardSkeleton() {
+function SpecialistCard({ specialist }: { specialist: Specialist }) {
+  const { t } = useLanguage();
+  const href = `/specialists/${specialist.id}`;
+  const category = specialist.categories[0];
+  const opened = () => recordRecEvent({ type: 'specialist_view', kind: 'specialist', id: specialist.id }, 'specialists');
+
   return (
-    <div aria-hidden="true" className="relative h-[430px] flex flex-col overflow-hidden rounded-sm border border-border bg-surface">
-      <Skeleton className="h-[180px] w-full shrink-0 rounded-none" />
-      <div className="flex min-h-0 flex-1 flex-col p-4">
-        <div className="flex h-5 items-center"><Skeleton className="h-3.5 w-2/3" /></div>
-        <div className="mt-3 flex min-h-0 flex-1 content-start flex-wrap items-start gap-1.5">
-          <Skeleton className="h-[22px] w-24" />
-        </div>
-        <div className="mt-3 grid shrink-0 grid-cols-1 gap-2 border-t border-border pt-3">
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-        </div>
-      </div>
-    </div>
+    <article className="market-cell specialist-cell">
+      <Link to={href} onClick={opened} className="market-cell-media specialist-cell-media" aria-label={specialist.name}>
+        <Avatar src={specialist.avatar} alt="" className="specialist-cell-photo" iconClassName="h-1/3 w-1/3" />
+      </Link>
+      {specialist.isVerified && (
+        <span className="ui-control specialist-cell-seal">
+          <VerifiedBadge label={t('verified')} />
+        </span>
+      )}
+      <Link to={href} onClick={opened} className="market-cell-body">
+        <span className="market-cell-title">{specialist.name}</span>
+        {category && <span className="specialist-cell-category">{t(category) || category}</span>}
+      </Link>
+    </article>
   );
 }
