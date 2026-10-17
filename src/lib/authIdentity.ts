@@ -75,9 +75,12 @@ export function reuseEqual<T>(previous: T, next: T): T {
  * Why an account load is being considered.
  *   BOOT    — the stored session was just read at startup.
  *   MANUAL  — the app asked for it (the user saved their profile).
+ *   MISSING — a screen found no account after loading finished (the first read failed, or the
+ *             failsafe gave up on it): treated like an auth event, so it joins a read in flight
+ *             and loads only when none has succeeded.
  *   anything else is the supabase-js auth event name that prompted it.
  */
-export type AccountLoadTrigger = 'BOOT' | 'MANUAL' | string;
+export type AccountLoadTrigger = 'BOOT' | 'MANUAL' | 'MISSING' | string;
 
 export interface LoadedAccount {
   userId: string;

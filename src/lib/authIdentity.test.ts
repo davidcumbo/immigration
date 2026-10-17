@@ -133,6 +133,12 @@ describe('decideAccountLoad', () => {
     const current = { userId: A, loadedAt: 0, inFlight: false };
     expect(decideAccountLoad({ trigger: 'SIGNED_IN', userId: A, current, now })).toBe('load');
   });
+
+  it('a screen finding no account joins a read in flight, retries a failed one, and asks nothing past a fresh one', () => {
+    expect(decideAccountLoad({ trigger: 'MISSING', userId: A, current: { userId: A, loadedAt: 0, inFlight: true }, now })).toBe('join');
+    expect(decideAccountLoad({ trigger: 'MISSING', userId: A, current: { userId: A, loadedAt: 0, inFlight: false }, now })).toBe('load');
+    expect(decideAccountLoad({ trigger: 'MISSING', userId: A, current: { userId: A, loadedAt: now - 60_000, inFlight: false }, now })).toBe('skip');
+  });
 });
 
 describe('workerSessionKey', () => {

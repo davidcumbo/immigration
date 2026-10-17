@@ -102,7 +102,7 @@ export function ProfilePage() {
   const { addToast } = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { session, profile: authenticatedProfile, loading: accountLoading } = useAuth();
+  const { session, profile: authenticatedProfile, loading: accountLoading, refreshProfile } = useAuth();
   const sessionUser = session?.user;
   const effectiveId = profileId || sessionUser?.id;
   const isOwnProfile = !profileId || profileId === sessionUser?.id;
@@ -183,8 +183,23 @@ export function ProfilePage() {
     [ownRow, leadershipCountry],
   );
 
+  // Signed in, loading finished, and still no row: the startup read failed (a 5xx, a timeout)
+  // or the 8 s failsafe gave up on it. That is not "profile not found" — the account is asked
+  // for once (joining a read still in flight, never doubling it) while the page keeps its
+  // skeleton, and only a failed retry offers to try again. A profile that arrived costs nothing.
+  const accountMissing = isOwnProfile && !!sessionUser && !accountLoading && !authenticatedProfile;
+  const [accountRetry, setAccountRetry] = useState<{ userId: string; settled: boolean } | null>(null);
+  const accountRetried = !!sessionUser && accountRetry?.userId === sessionUser.id;
+  useEffect(() => {
+    if (!accountMissing || accountRetried || !sessionUser) return;
+    const userId = sessionUser.id;
+    setAccountRetry({ userId, settled: false });
+    void refreshProfile({ ifMissing: true }).finally(() => setAccountRetry({ userId, settled: true }));
+  }, [accountMissing, accountRetried, sessionUser, refreshProfile]);
+  const accountRetryFailed = accountMissing && accountRetried && !!accountRetry?.settled;
+
   const profile = isOwnProfile ? ownProfile : otherProfile;
-  const loadingProfile = isOwnProfile ? accountLoading : loadingOtherProfile;
+  const loadingProfile = isOwnProfile ? accountLoading || (accountMissing && !accountRetryFailed) : loadingOtherProfile;
 
   // The three sidebar cards (market, groups, services) are drawn by the desktop aside and, below
   // it, by the "Sobre" tab — and only for a profile there is to show. Someone else's read answers
@@ -221,6 +236,8 @@ export function ProfilePage() {
       if (error) throw error;
       return data ?? [];
     },
+    // The cover is decoration: a failure draws none rather than asking twice more in a brownout.
+    retry: false,
     enabled: coverCountry !== null,
   });
 
@@ -327,6 +344,17 @@ export function ProfilePage() {
     };
   };
 
+  // "Reposts" tab: posts this profile reposted, newest repost first — not the
+  // post's own original timestamp, since repost recency is what the tab is
+  // ordered by. Same tiles as the posts tab, PROFILE_GRID_PAGE_SIZE at a time.
+  // A repost of a since-deleted (or, for the cached other-viewer path, non-approved)
+  // post embeds `post: null` — dropped.
+  const toRepostTile = (row: any) => ({ ...toGridPost(row.post), repostedAt: row.created_at as string });
+  const toRepostsPage = (rows: any[]) => ({
+    reposts: rows.filter((row: any) => !!row.post).map(toRepostTile),
+    full: rows.length >= PROFILE_GRID_PAGE_SIZE,
+  });
+
   // The posts tab: the newest PROFILE_GRID_PAGE_SIZE, and how many there are in all (the
   // profile's "N Posts" — it used to be the length of a list that held every post ever made).
   // Someone else's profile comes from the Worker's shared cache (get_cached_profile_view); your
@@ -337,6 +365,9 @@ export function ProfilePage() {
       if (!effectiveId) return { posts: [], total: 0 };
       const cached = await readProfileView();
       if (cached) {
+        // The same answer carries the reposts tab: kept for it, so opening the tab asks the
+        // Worker nothing more (each view request checks the block pair again, uncached).
+        if (cached.reposts) queryClient.setQueryData(queryKeys.profiles.reposts(effectiveId), toRepostsPage(cached.reposts));
         // A payload cached before 20261005336000 holds every post and no count.
         return { posts: cached.posts.map(toGridPost), total: cached.postsCount ?? cached.posts.length };
       }
@@ -399,10 +430,6 @@ export function ProfilePage() {
     }
   };
 
-  // "Reposts" tab: posts this profile reposted, newest repost first — not the
-  // post's own original timestamp, since repost recency is what the tab is
-  // ordered by. Same tiles as the posts tab, PROFILE_GRID_PAGE_SIZE at a time.
-  const toRepostTile = (row: any) => ({ ...toGridPost(row.post), repostedAt: row.created_at as string });
   const { data: repostsFirstPage, isLoading: loadingReposts } = useQuery({
     queryKey: queryKeys.profiles.reposts(effectiveId || ''),
     queryFn: async (): Promise<{ reposts: any[]; full: boolean }> => {
@@ -418,14 +445,10 @@ export function ProfilePage() {
         if (res.error) throw res.error;
         rows = res.data ?? [];
       }
-      // A repost of a since-deleted (or, for the cached other-viewer path, non-approved)
-      // post embeds `post: null` — drop those.
-      return {
-        reposts: rows.filter((row: any) => !!row.post).map(toRepostTile),
-        full: rows.length >= PROFILE_GRID_PAGE_SIZE,
-      };
+      return toRepostsPage(rows);
     },
-    // Asked when the tab opens: nothing else on the page draws reposts.
+    // Asked when the tab opens: nothing else on the page draws reposts. Someone else's profile
+    // usually has them already, from the posts query's Worker view (above).
     enabled: !!effectiveId && activeTab === 'reposts',
     staleTime: 1000 * 60 * 5,
   });
@@ -649,6 +672,8 @@ export function ProfilePage() {
     ...publicContentQueryOptions(),
     queryKey: ['user-joined-groups', effectiveId],
     queryFn: () => fetchMemberGroups(effectiveId as string, 5),
+    // A side card: a failure leaves it empty rather than asking twice more in a brownout.
+    retry: false,
     enabled: sidebarCardsShown,
   });
 
@@ -711,6 +736,24 @@ export function ProfilePage() {
   // and the one the specialist's page shows.
   if (shouldShowInitialSkeleton(profile, loadingProfile)) {
     return <ProfilePageSkeleton variant="member" />;
+  }
+
+  if (accountRetryFailed) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 text-foreground">
+        <p role="alert" className="flex items-center gap-2 text-sm font-semibold text-error">
+          <AlertCircle size={16} aria-hidden="true" />
+          {t('errorGeneric')}
+        </p>
+        <button
+          type="button"
+          onClick={() => setAccountRetry(null)}
+          className="px-5 py-2.5 bg-cta text-cta-foreground text-sm font-bold rounded-sm hover:bg-cta-hover transition-colors"
+        >
+          {t('tryAgain')}
+        </button>
+      </div>
+    );
   }
 
   if (!profile) {

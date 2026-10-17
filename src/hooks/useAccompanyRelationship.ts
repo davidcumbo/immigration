@@ -80,6 +80,12 @@ export function useAccompanyRelationship(
     // block, mute or unblock invalidates every accompany entry (lib/recommendations/blocking.ts).
     // What it leaves stale is a follow made on another device, for at most this long.
     staleTime: QUERY_TIMING.stableStaleTime,
+    // A failure is not asked again by this button: during a brownout a retry (the global policy
+    // retries an unrecognised Supabase error twice) or a remount would multiply one status read
+    // per button by three, and more. The button keeps its fallback; a reconnect, a follow's
+    // settle, a block, or the entry leaving the cache reads it again.
+    retry: false,
+    retryOnMount: false,
     queryKey: statusKey,
     queryFn: () => fetchAccompanyStatus(userId as string),
     enabled: enabled && !awaitingList,
