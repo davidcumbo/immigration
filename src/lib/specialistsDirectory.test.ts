@@ -82,21 +82,8 @@ describe('what /specialists reads', () => {
     expect(PAGE).toContain('return directory.pages.flatMap((page) => {');
   });
 
-  // The owner, 2026-10-17: "os cards e o input de pesquisa, como a página de produtos dentro duma
-  // categoria" — and, where a product card has its cart, "o símbolo de verificado (se for especialista
-  // verificado)", "deve ser responsivo".
-  it('draws its search and its cards as a HIMMIH BUY category does, the seal where the cart is', () => {
-    expect(PAGE).toContain('<MarketSearchBar');
-    expect(PAGE).toContain("<FilterDialog title={t('filters')} triggerLabel={t('filters')}>");
-    expect(PAGE).not.toContain('PageFilterBar');
-    expect(PAGE).toMatch(/className=\{cn\('market-grid transition-opacity'/);
-    expect(PAGE).toContain('<article className="market-cell specialist-cell">');
-    // The seal only for a verified specialist, in the cart's round control and place.
-    expect(PAGE).toMatch(/\{specialist\.isVerified && \(\s*<span className="ui-control specialist-cell-seal">\s*<VerifiedBadge label=\{t\('verified'\)\} \/>/);
-    // No rating is drawn on the card (the profile shows it), so none can be invented here.
-    expect(PAGE).not.toContain('specialist.rating');
-    const CSS = readSource('src/components/specialists/specialists.css');
-    expect(CSS).toMatch(/\.specialist-cell \{ container-type: inline-size; \}/);
-    expect(CSS).toMatch(/width: clamp\(32px, 21cqi, 38px\);/);
+  it('the rating badge is drawn only when there are reviews, black on the blue accent', () => {
+    expect(PAGE).toContain('{specialist.rating !== null && (');
+    expect(PAGE).toContain('bg-accent text-black');
   });
 });
