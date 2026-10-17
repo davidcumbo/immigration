@@ -1,7 +1,8 @@
 /**
  * /education — the directory of teaching institutions.
  *
- * The list ships with the app (src/data/mockEducationData.ts): it is not in the database, so nobody can
+ * The list ships with the app (src/data/mockEducationData.ts, and src/data/africanFriendlyInstitutions.ts — the
+ * institutions that receive many students from Africa): it is not in the database, so nobody can
  * rename an institution or change where its link goes from inside HIMMIH — a change is a code change,
  * reviewed like any other. It is read here once, in its own chunk (the page's code does not carry 450 KB
  * of data), cleaned, and frozen:
@@ -129,8 +130,8 @@ let loading: Promise<readonly EducationEntry[]> | null = null;
 
 /** The institutions, read once per visit from their own chunk. A failed read can be tried again. */
 export function loadInstitutions(): Promise<readonly EducationEntry[]> {
-  loading ??= import('../data/mockEducationData')
-    .then((module) => normalizeInstitutions(module.mockInstitutions))
+  loading ??= Promise.all([import('../data/mockEducationData'), import('../data/africanFriendlyInstitutions')])
+    .then(([base, african]) => normalizeInstitutions([...base.mockInstitutions, ...african.africanFriendlyInstitutions]))
     .catch((error) => { loading = null; throw error; });
   return loading;
 }

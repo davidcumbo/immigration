@@ -53,12 +53,35 @@ describe('the institutions directory keeps its names and links safe', () => {
   });
 });
 
+// The owner, 2026-10-17: "aumente mais instituições que aceitam muito estrangeiro africanos e que realmente
+// existem, seguindo o padrão. Aumente mais de 100, não pode pesar a plataforma".
+describe('the institutions that receive many students from Africa', () => {
+  it('adds more than 100 new ones, each with its official site and none already listed', async () => {
+    const { africanFriendlyInstitutions } = await import('../data/africanFriendlyInstitutions');
+    const { mockInstitutions } = await import('../data/mockEducationData');
+    expect(africanFriendlyInstitutions.length).toBeGreaterThan(100);
+    const host = (href: string) => officialLink(href)?.host;
+    const listed = new Set(mockInstitutions.map((entry) => host(entry.official_link)));
+    const names = new Set(mockInstitutions.map((entry) => entry.name.toLocaleLowerCase()));
+    for (const entry of africanFriendlyInstitutions) {
+      expect(officialLink(entry.official_link), entry.name).not.toBeNull();
+      expect(listed.has(host(entry.official_link)), entry.name).toBe(false);
+      expect(names.has(entry.name.toLocaleLowerCase()), entry.name).toBe(false);
+      // Nothing invented: no contact or date it does not know.
+      expect([entry.contact_email, entry.phone, entry.application_dates]).toEqual(['', '', '']);
+    }
+    expect(new Set(africanFriendlyInstitutions.map((entry) => host(entry.official_link))).size).toBe(africanFriendlyInstitutions.length);
+    const all = await loadInstitutions();
+    expect(all.length).toBeGreaterThan(1100);
+  });
+});
+
 // The owner, 2026-10-17: the page "está a colar e travar ou fazer navegação intermediária"; "não pode pesar".
 describe('/education stays light and leaves in one step', () => {
   const PAGE = readSource('src/pages/EducationPage.tsx');
 
   it('loads the list in its own chunk, after the page, and draws 30 rows at a time without animation', () => {
-    expect(PAGE).not.toMatch(/from '\.\.\/data\/mockEducationData'/);
+    expect(PAGE).not.toMatch(/from '\.\.\/data\//);
     expect(PAGE).toContain('loadInstitutions().then(setEntries');
     expect(readSource('src/lib/educationDirectory.ts')).toContain("import('../data/mockEducationData')");
     expect(PAGE).toContain('const PAGE_SIZE = 30;');
