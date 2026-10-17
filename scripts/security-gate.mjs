@@ -490,6 +490,19 @@ for (const relative of sourceFiles) {
 }
 requireText('src/lib/userCache.ts', ["RETIRED_SECRET_KEYS = ['GEMINI_API_KEY']", 'forgetRetiredSecrets();']);
 requireText('src/lib/AuthContext.tsx', ['forgetRetiredSecrets();']);
+// A moderation decision (the note, who decided, when) is staff data. It lives in
+// post_moderation, which RLS shows to the post's author and the admins only (20261015190000).
+// The Worker strips its fields from every post row a shared cache entry carries — read from a
+// tier or loaded — before serving or storing it, whatever SQL is live.
+requireText('worker/cache/sharedPostRow.ts', ["['moderation_note', 'moderated_by', 'moderated_at']", 'export function withoutStaffFields<']);
+requireText('worker/cache/cache.ts', ['const value = strip(cached);', 'const fresh = strip(await load());']);
+requireText('worker/cache/feed.ts', ['strip: withoutStaffPostFields,', 'stripEach(payload.posts, withoutStaffFields)']);
+requireText('worker/cache/profileView.ts', [
+  'strip: withoutStaffPostFields,',
+  'stripEach(payload.posts, withoutStaffFields)',
+  'stripEach(payload.reposts, repostWithoutStaffFields)',
+]);
+requireText('worker/feed/leaves.ts', ['const card = withoutStaffFields(hit);', 'const card = withoutStaffFields(row);']);
 
 // ---------------------------------------------------------------------------
 // The request log: one payload-free line per API request.
