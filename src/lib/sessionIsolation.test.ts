@@ -33,7 +33,7 @@ vi.mock('./supabase', () => ({
 }));
 import { clearMentoringJoins, recallJoin, rememberJoin } from './mentoring';
 import { beginHomeFirstPage, homeAggregatorState, homeFirstPageAnswer, resetHomeAggregator, settleHomeFirstPage } from './homeAggregatorClient';
-import { clearSessionBlocks } from './recommendations/blocking';
+import { adoptSessionBlocksViewer, clearSessionBlocks, sessionBlocks } from './recommendations/blocking';
 
 const USER_A = '11111111-1111-4111-8111-111111111111';
 const USER_B = '22222222-2222-4222-8222-222222222222';
@@ -164,8 +164,22 @@ describe('Test 1 — logout', () => {
   it('resets the aggregator and this session\'s blocks where AuthContext clears the rest — on sign-out and on an account switch', () => {
     const auth = readSource('src/lib/AuthContext.tsx');
     expect(auth).toContain("import { resetHomeAggregator } from './homeAggregatorClient';");
-    expect(auth).toContain("import { clearSessionBlocks } from './recommendations/blocking';");
+    expect(auth).toContain("import { adoptSessionBlocksViewer, clearSessionBlocks } from './recommendations/blocking';");
     expect(auth.match(/resetHomeAggregator\(\);\s*clearSessionBlocks\(\);/g)).toHaveLength(2);
+    // And the account a session belongs to is adopted before anything renders with it.
+    expect(auth).toMatch(/const adoptSession = \(next: Session \| null\) => \{(?:\s*\/\/[^\n]*)*\s*if \(next\?\.user\) adoptSessionBlocksViewer\(next\.user\.id\);\s*sessionRef\.current = next;/);
+  });
+
+  it('forgets the blocks this account stored on the device, so the next account never inherits them', () => {
+    adoptSessionBlocksViewer(USER_A);
+    localStorage.setItem('himmih.session.blocks', JSON.stringify([{ viewerId: USER_A, id: USER_B, until: Date.now() + 60_000 }]));
+    adoptSessionBlocksViewer(USER_A);
+    expect(sessionBlocks().has(USER_B)).toBe(true);
+
+    runSessionPurge();
+
+    expect(localStorage.getItem('himmih.session.blocks')).toBeNull();
+    expect(sessionBlocks().size).toBe(0);
   });
 
   it('does not disturb non-personal browser preferences', () => {

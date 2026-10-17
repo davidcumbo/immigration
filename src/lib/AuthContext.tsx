@@ -11,7 +11,7 @@ import { clearPlaybackTokenCache } from './shortsClient';
 import { clearMentoringJoins } from './mentoring';
 import { clearRouteState } from './routeState';
 import { resetHomeAggregator } from './homeAggregatorClient';
-import { clearSessionBlocks } from './recommendations/blocking';
+import { adoptSessionBlocksViewer, clearSessionBlocks } from './recommendations/blocking';
 import { loadSessionAccount } from './sessionBootstrap';
 import { refreshSessionPulse, resetSessionPulse, seedSessionPulse, startSessionPulse } from './sessionPulse';
 import {
@@ -84,6 +84,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // keyed on `session` or `user`; reuseSession/reuseUser hand back the object already in
   // state unless something in it really changed. See authIdentity.ts.
   const adoptSession = (next: Session | null) => {
+    // Before anything renders with this session: what this account blocked in another page
+    // lifetime or tab, while a page from before it can still arrive (lib/recommendations/blocking.ts).
+    if (next?.user) adoptSessionBlocksViewer(next.user.id);
     sessionRef.current = next;
     setSession((previous) => reuseSession(previous, next));
     setUser((previous) => reuseUser(previous, next?.user ?? null));

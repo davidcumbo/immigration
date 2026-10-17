@@ -35,6 +35,13 @@ export const AGGREGATOR_OFF_RECHECK_MS = 10 * 60_000;
  * the Feed on its skeleton, and the strips waiting for it, for as long as the tab stayed open.
  */
 export const HOME_PAGE_TIMEOUT_MS = 6_000;
+/**
+ * The oldest a page can be when it arrives — assembled that long before, whatever happened since:
+ * the Worker answers a viewer from its colo copy for ten seconds (worker/feed/api.ts
+ * RESPONSE_CACHE_SECONDS), each answer with ten more for the browser's own cache, and the request
+ * itself may take HOME_PAGE_TIMEOUT_MS.
+ */
+export const HOME_PAGE_MAX_AGE_MS = 2 * 10_000 + HOME_PAGE_TIMEOUT_MS;
 
 export type AggregatorState = 'unknown' | 'serving' | 'off';
 
@@ -145,6 +152,17 @@ export function beginHomeFirstPage(now: number = Date.now()): number {
   const epoch = firstPage.epoch + 1;
   publishFirstPage({ epoch, phase: 'pending', at: now });
   return epoch;
+}
+
+/**
+ * The first page's request to the aggregator leaves now — perhaps a while after the page began,
+ * behind the feed's own requests (hooks/useHomeFeed.ts). A strip holding for it counts the page's
+ * HOME_PAGE_TIMEOUT_MS from here, as the request's own timeout does (hooks/useHomeStripsGate.ts),
+ * so the hold never runs out while the page may still come to seed it.
+ */
+export function homeFirstPageSent(epoch: number, now: number = Date.now()): void {
+  if (!isLatestHomeFirstPage(epoch)) return;
+  publishFirstPage({ epoch, phase: 'pending', at: now });
 }
 
 /**

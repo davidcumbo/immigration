@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const rpc = vi.hoisted(() => ({
   answer: { data: [] as unknown, error: null as unknown },
@@ -16,7 +17,9 @@ vi.mock('../supabase', () => ({
   },
 }));
 
+import { HOME_PAGE_MAX_AGE_MS } from '../homeAggregatorClient';
 import {
+  adoptSessionBlocksViewer,
   blockUser,
   clearSessionBlocks,
   fetchBlockedAmong,
@@ -31,6 +34,10 @@ beforeEach(() => {
   rpc.throws = false;
   rpc.calls = [];
   clearSessionBlocks();
+  window.localStorage.clear();
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('fetchBlockedAmong', () => {
@@ -122,5 +129,67 @@ describe('what this session knows the viewer blocked or muted', () => {
     expect(withSessionBlocks(answered, none)).toBe(answered);
     expect([...withSessionBlocks(answered, new Set(['uX']))].sort()).toEqual(['u1', 'uX']);
     expect([...withSessionBlocks(none, new Set(['uX']))]).toEqual(['uX']);
+  });
+});
+
+describe('a block outlives the page it was made on, for as long as a page from before it can arrive', () => {
+  const VIEWER = 'viewer-a';
+  /** A reload: this page lifetime's memory is gone, the device's storage is not, and the session is adopted again. */
+  function reload(viewerId: string) {
+    const stored = window.localStorage.getItem('himmih.session.blocks');
+    clearSessionBlocks();
+    if (stored !== null) window.localStorage.setItem('himmih.session.blocks', stored);
+    adoptSessionBlocksViewer(viewerId);
+  }
+
+  it('a reload (or a relaunched app) still hides the account, under the account that blocked it only', async () => {
+    adoptSessionBlocksViewer(VIEWER);
+    await blockUser('uX');
+    reload(VIEWER);
+    expect([...sessionBlocks()]).toEqual(['uX']);
+    reload('viewer-b');
+    expect(sessionBlocks().size).toBe(0);
+  });
+
+  it('only as long as a page from before it can still arrive: after that the server\'s answers know of it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    adoptSessionBlocksViewer(VIEWER);
+    await blockUser('uX');
+    vi.setSystemTime(Date.now() + HOME_PAGE_MAX_AGE_MS - 1);
+    reload(VIEWER);
+    expect(sessionBlocks().has('uX')).toBe(true);
+    vi.setSystemTime(Date.now() + 2);
+    reload(VIEWER);
+    expect(sessionBlocks().size).toBe(0);
+  });
+
+  it('another tab takes it up at once', () => {
+    adoptSessionBlocksViewer(VIEWER);
+    window.localStorage.setItem('himmih.session.blocks', JSON.stringify([
+      { viewerId: VIEWER, id: 'uX', until: Date.now() + 10_000 },
+      { viewerId: 'viewer-b', id: 'uZ', until: Date.now() + 10_000 },
+    ]));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'himmih.session.blocks' }));
+    expect([...sessionBlocks()]).toEqual(['uX']);
+  });
+
+  it('an unblock takes it off the device too; nothing is stored before an account is adopted', async () => {
+    adoptSessionBlocksViewer(VIEWER);
+    await blockUser('uX');
+    await unblockUser('uX');
+    expect(window.localStorage.getItem('himmih.session.blocks')).toBeNull();
+    clearSessionBlocks();
+    await blockUser('uY');
+    expect(window.localStorage.getItem('himmih.session.blocks')).toBeNull();
+    expect([...sessionBlocks()]).toEqual(['uY']);
+  });
+
+  it('a stored value that is not ours is ignored, never trusted', () => {
+    window.localStorage.setItem('himmih.session.blocks', JSON.stringify([{ viewerId: VIEWER, id: 7 }, 'uX', null]));
+    adoptSessionBlocksViewer(VIEWER);
+    expect(sessionBlocks().size).toBe(0);
+    window.localStorage.setItem('himmih.session.blocks', '{not json');
+    adoptSessionBlocksViewer(VIEWER);
+    expect(sessionBlocks().size).toBe(0);
   });
 });

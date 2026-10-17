@@ -12,6 +12,7 @@
  */
 
 import { supabase } from '../supabase';
+import { HOME_PAGE_MAX_AGE_MS } from '../homeAggregatorClient';
 
 export type BlockKind = 'block' | 'mute';
 
@@ -42,18 +43,79 @@ export interface BlockedUser {
  * here can tell a fresh answer from a cached one, so an account stays in this set until the
  * viewer undoes it (unblockUser, from any screen) or the session ends: it only ever hides more.
  *
- * It belongs to the signed-in account: AuthContext clears it with the rest of the account's
- * state on sign-out and on an account switch (clearSessionBlocks). Never written to storage.
+ * Those caches outlive the page: a reload (a pull-down on a phone, a relaunched app) or a second
+ * tab gets the same cached page, in a page lifetime that remembers nothing. So each block is also
+ * written to this device's storage for as long as a page from before it can still arrive
+ * (HOME_PAGE_MAX_AGE_MS), under the account that made it, read back when that account's session
+ * is adopted (adoptSessionBlocksViewer, from lib/AuthContext.tsx) and taken up by every other tab
+ * at once. Only the viewer's own actions — never who blocked them.
+ *
+ * It belongs to the signed-in account: AuthContext clears it, storage included, with the rest of
+ * the account's state on sign-out and on an account switch (clearSessionBlocks).
  */
 const NO_SESSION_BLOCKS: ReadonlySet<string> = new Set();
 let sessionBlockIds: ReadonlySet<string> = NO_SESSION_BLOCKS;
 const sessionBlockListeners = new Set<() => void>();
+/** The account whose blocks these are, once its session is adopted: what storage is read and written for. */
+let sessionBlocksViewer: string | null = null;
+let listeningToOtherTabs = false;
+
+const STORAGE_KEY = 'himmih.session.blocks';
+interface StoredBlock { viewerId: string; id: string; until: number }
+
+function isStoredBlock(value: unknown): value is StoredBlock {
+  if (!value || typeof value !== 'object') return false;
+  const entry = value as Record<string, unknown>;
+  return typeof entry.viewerId === 'string' && typeof entry.id === 'string' && typeof entry.until === 'number';
+}
+
+/** This viewer's stored blocks that a page from before them can still bring back. */
+function readStoredBlocks(viewerId: string, now: number): StoredBlock[] {
+  try {
+    const parsed: unknown = JSON.parse(globalThis.localStorage?.getItem(STORAGE_KEY) ?? '[]');
+    return Array.isArray(parsed)
+      ? parsed.filter(isStoredBlock).filter((entry) => entry.viewerId === viewerId && entry.until > now)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeStoredBlocks(entries: StoredBlock[]): void {
+  try {
+    if (entries.length > 0) globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(entries));
+    else globalThis.localStorage?.removeItem(STORAGE_KEY);
+  } catch { /* best effort: this page lifetime still hides them */ }
+}
 
 function publishSessionBlocks(next: ReadonlySet<string>): void {
   sessionBlockIds = next;
   sessionBlockListeners.forEach((listener) => {
     try { listener(); } catch { /* a listener never breaks a block */ }
   });
+}
+
+/** Takes up what this viewer blocked in another page lifetime or tab, as long as it is stored. */
+function takeUpStoredBlocks(): void {
+  if (sessionBlocksViewer === null) return;
+  const stored = readStoredBlocks(sessionBlocksViewer, Date.now()).map((entry) => entry.id);
+  if (stored.every((id) => sessionBlockIds.has(id))) return;
+  publishSessionBlocks(new Set([...sessionBlockIds, ...stored]));
+}
+
+/**
+ * The signed-in account (lib/AuthContext.tsx, whenever it adopts a session): from now on its
+ * blocks are stored, what it stored before is taken up, and so is whatever another tab stores.
+ */
+export function adoptSessionBlocksViewer(viewerId: string): void {
+  sessionBlocksViewer = viewerId;
+  if (!listeningToOtherTabs && typeof window !== 'undefined') {
+    listeningToOtherTabs = true;
+    window.addEventListener('storage', (event) => {
+      if (event.key === STORAGE_KEY) takeUpStoredBlocks();
+    });
+  }
+  takeUpStoredBlocks();
 }
 
 /** Accounts blocked or muted on this device in this session. Stable between changes. */
@@ -66,8 +128,10 @@ export function subscribeSessionBlocks(listener: () => void): () => void {
   return () => { sessionBlockListeners.delete(listener); };
 }
 
-/** Sign-out and account switch (lib/AuthContext.tsx). */
+/** Sign-out and account switch (lib/AuthContext.tsx): this page lifetime and this device forget them. */
 export function clearSessionBlocks(): void {
+  sessionBlocksViewer = null;
+  writeStoredBlocks([]);
   publishSessionBlocks(NO_SESSION_BLOCKS);
 }
 
@@ -96,6 +160,13 @@ export async function blockUser(
     p_reason: reason ?? null,
   });
   if (error) throw error;
+  if (sessionBlocksViewer !== null) {
+    const now = Date.now();
+    writeStoredBlocks([
+      ...readStoredBlocks(sessionBlocksViewer, now).filter((entry) => entry.id !== userId),
+      { viewerId: sessionBlocksViewer, id: userId, until: now + HOME_PAGE_MAX_AGE_MS },
+    ]);
+  }
   publishSessionBlocks(new Set(sessionBlockIds).add(userId));
 }
 
@@ -103,6 +174,9 @@ export async function blockUser(
 export async function unblockUser(userId: string): Promise<void> {
   const { error } = await supabase.rpc('unblock_user', { p_user_id: userId });
   if (error) throw error;
+  if (sessionBlocksViewer !== null) {
+    writeStoredBlocks(readStoredBlocks(sessionBlocksViewer, Date.now()).filter((entry) => entry.id !== userId));
+  }
   const next = new Set(sessionBlockIds);
   next.delete(userId);
   publishSessionBlocks(next);

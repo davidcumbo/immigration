@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useIsRestoring, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Camera, Plus } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
@@ -20,6 +20,7 @@ import { fetchBlockedAmong } from '../lib/recommendations/blocking';
 import { HOME_STRIP_LIMIT, homeStripAuthorIds } from '../lib/homeStrips';
 import { storiesStripDraw } from '../lib/storiesStrip';
 import { useReadyGate } from '../hooks/useReadyGate';
+import { useBefore } from '../hooks/useBefore';
 import { useHomeStripsGate } from '../hooks/useHomeStripsGate';
 import { useSessionBlocks } from '../hooks/useSessionBlocks';
 import { pickHomeStory, seenStoryIds } from '../lib/storySeen';
@@ -41,20 +42,9 @@ const STRIP_LIMIT = HOME_STRIP_LIMIT;
 const STRIP_READY_DEADLINE_MS = 1200;
 
 /**
- * How long the strip, while the Home aggregator answers for it, goes without something it needs
- * to draw — any copy of the stories, or a block answer for the stories it holds when it can show
- * none of them — with nothing on its way to bring it, before it asks for that itself (`lacking`
- * below). Long enough for a first page that is about to begin — it begins in the feed's effects,
- * on the same commit as the strip's — to take over.
- */
-const STRIP_SELF_ASK_MS = STRIP_READY_DEADLINE_MS;
-
-/** `lacking` when the strip holds no copy of the stories at all (otherwise: the author set). */
-const LACKS_ROWS = '\u0000rows';
-
-/**
  * The oldest answer whose cleared authors may stay on the strip while a NEW author set is being
- * checked: no older than an answer nothing observes is kept in the cache (sensitiveQueryOptions).
+ * checked: no older than the strip's own answers are kept in the cache once nothing observes them
+ * (sensitiveQueryOptions).
  */
 const LAST_CLEARANCE_MAX_AGE_MS = QUERY_TIMING.sensitiveGcTime;
 
@@ -92,22 +82,18 @@ export function StoriesCoverflow() {
   const cached = getReelsFromCache() as TurismoStoryRow[] | null;
 
   // None of the three queries below asks for anything while the Home aggregator answers for this
-  // strip: its first page seeds all three (hooks/useHomeFeed.ts seedHomeStrips). While that answer
-  // is on its way the strip waits for it; it fetches on its own only when the aggregator is off or
-  // failed, or — nothing known about it yet — did not answer in time (hooks/useHomeStripsGate.ts),
-  // and asks for what it lacks itself when the seed is no longer there to cover what it holds
-  // (`lacking` below).
+  // strip: its first page seeds all three (hooks/useHomeFeed.ts seedHomeStrips), for as long as the
+  // stories they cover are held. While that answer is on its way the strip waits for it; it fetches
+  // on its own only when the aggregator is off or failed, or — nothing known about it yet — did not
+  // answer in time (hooks/useHomeStripsGate.ts). Never because something is missing while seeded
+  // (on the Vídeos tab the feed asks for no first page): it keeps its skeleton, draws nothing
+  // unchecked, and the next first page seeds it — before the aggregator, it asked nothing there
+  // either.
   const { mayFetch, waiting } = useHomeStripsGate();
   // The aggregator answers for the strip and no answer of its is on the way: the strip asks for
   // nothing, and what it holds is all it will get until the next first page.
   const seeded = !mayFetch && !waiting;
-  // While the persisted cache is restored, no query runs (TanStack holds them until it is done), so
-  // none of the strip's own clocks may run either: see `lacking` below.
-  const restoring = useIsRestoring();
   const viewerId = session?.user?.id ?? null;
-  // What the strip asked for itself while seeded (`lacking` below): LACKS_ROWS, or the author set
-  // it asked a block answer for. Once per thing lacked, and never while a first page is on its way.
-  const [selfAsked, setSelfAsked] = useState<string | null>(null);
 
   const {
     data: stories = [],
@@ -129,11 +115,8 @@ export function StoriesCoverflow() {
     // Stories are not part of the public surface (anon holds no grant on turismo_posts, and
     // this RPC is one of the ones 20260827104942 explicitly revoked PUBLIC's default grant
     // from). Only fetch once there is a session to fetch it with — and not at all while the
-    // Home aggregator answers for this strip (its page seeds this very query), unless the strip
-    // holds no copy at all and nothing is coming to bring one (`lacking` below): then once, and
-    // only until a copy is held. (The session gate comes first: without one, `false`.)
-    enabled: Boolean(session) && ((query) => mayFetch
-      || (selfAsked === LACKS_ROWS && !waiting && query.state.data === undefined)),
+    // Home aggregator answers for this strip (its page seeds this very query).
+    enabled: Boolean(session) && mayFetch,
     // Same overrides, for the same reason, as the feed's own query — see the
     // header comment in feedQuery.ts. The global defaults switch every automatic
     // refetch off, so without these the strip would render one snapshot per
@@ -159,6 +142,16 @@ export function StoriesCoverflow() {
   // stories that are past `expires_at`.
   const expiredFiltered = useMemo(() => filterActiveStories(stories), [stories]);
 
+  // What the aggregator seeded of this viewer's — this order, and the block answer below — is kept
+  // as long as the stories it covers (their gcTime), not the five minutes the strip's own answers
+  // get: gone while those stories are still held (back on the Home after a while away, the feed
+  // looking fresh), it would leave the strip unable to show any of them, asking nothing until the
+  // next first page. TanStack keeps the longest gcTime a query was observed with. While the Home
+  // stays mounted a seeded answer has no age limit either: it stands until the next first page.
+  const perViewerOptions = seeded
+    ? { ...sensitiveQueryOptions(), gcTime: QUERY_TIMING.defaultGcTime }
+    : sensitiveQueryOptions();
+
   /**
    * Personalized Story ORDERING, and the block filter.
    *
@@ -179,15 +172,16 @@ export function StoriesCoverflow() {
     isPending: rankingPending,
     isStale: rankingStale,
   } = useQuery({
-    ...sensitiveQueryOptions(),
+    ...perViewerOptions,
     queryKey: queryKeys.recommendations.surface(session?.user?.id, 'stories', STRIP_LIMIT),
     queryFn: () => fetchRecommendations('stories', STRIP_LIMIT),
     enabled: Boolean(session?.user?.id) && mayFetch,
   });
   // Fresh enough to vouch for a story (lib/storiesStrip.ts): by its own age too, not by `isStale`
   // alone — TanStack never calls a query that may not fetch stale (seeded, or waiting for the
-  // page), however old its answer.
-  const rankingFresh = !rankingStale && Date.now() - rankingAnsweredAt < RANKING_FRESH_MS;
+  // page), however old its answer — nor renders the strip when that answer grows old: useBefore does.
+  const rankingYoung = useBefore(rankingAnsweredAt + RANKING_FRESH_MS);
+  const rankingFresh = !rankingStale && rankingYoung;
 
   // Independent of the ranking query above ON PURPOSE. The ranker (rec_surface_stories)
   // already excludes blocked authors, but the stories themselves come from a shared list
@@ -198,17 +192,14 @@ export function StoriesCoverflow() {
   // ranker vouched for it (lib/storiesStrip.ts) — it fails CLOSED.
   const storyAuthorIds = useMemo(() => homeStripAuthorIds(stories), [stories]);
 
-  // The author set as one value, for the one place that must remember which set it acted for.
-  const authorKey = storyAuthorIds.join(',');
   // With nothing held that has not expired, there is nothing to draw, and nothing to check.
   const checkNeeded = expiredFiltered.length > 0;
 
   // Asked like the two queries above: only when the strip may fetch. While the aggregator answers
   // for the strip, its page seeds this answer for the stories it brings, and the strip asks
-  // nothing (a held copy waits for that answer, it is never checked in parallel with it) — unless
-  // that answer is gone while the stories it covered are still held (`lacking` below): then for
-  // exactly those authors, once, and only until it has an answer. A block the viewer makes needs
-  // no new answer: this session hides that account at once (lib/recommendations/blocking.ts).
+  // nothing (a held copy waits for that answer, it is never checked in parallel with it). A block
+  // the viewer makes needs no new answer: this session hides that account at once
+  // (lib/recommendations/blocking.ts).
   const {
     data: blockedAuthorIds,
     dataUpdatedAt: blockAnsweredAt,
@@ -216,13 +207,12 @@ export function StoriesCoverflow() {
     isError: blockCheckFailed,
     fetchStatus: blockFetchStatus,
   } = useQuery({
-    ...sensitiveQueryOptions(),
+    ...perViewerOptions,
     queryKey: queryKeys.recommendations.blockedAmong(session?.user?.id, 'stories', storyAuthorIds),
     // An error, a malformed answer or an author it cannot ask about is a failure here, never
     // "nobody is blocked".
     queryFn: () => fetchBlockedAmong(storyAuthorIds, { failClosed: true }),
-    enabled: (query) => Boolean(viewerId) && checkNeeded
-      && (mayFetch || (selfAsked === authorKey && !waiting && query.state.data === undefined)),
+    enabled: Boolean(viewerId) && checkNeeded && mayFetch,
   });
   // The answer that stands for exactly the authors held: the key carries them, and nothing stands
   // in for it (no placeholder data), so an answer about another set never passes for this one. And
@@ -282,11 +272,11 @@ export function StoriesCoverflow() {
 
   // What may be drawn, and in which order: lib/storiesStrip.ts. The last answer's cleared authors
   // count only while the check for the authors held now is in flight, and only if that answer is
-  // recent enough (`lastCheckRef` above).
+  // recent enough (`lastCheckRef` above) — the strip is rendered again the moment it no longer is.
   const lastCheck = lastCheckRef.current;
+  const clearanceYoung = useBefore(lastCheck === null ? 0 : lastCheck.at + LAST_CLEARANCE_MAX_AGE_MS);
   const clearedWhileChecking = blockPending && blockFetchStatus === 'fetching'
-    && lastCheck !== null && lastCheck.viewerId === viewerId
-    && Date.now() - lastCheck.at <= LAST_CLEARANCE_MAX_AGE_MS
+    && lastCheck !== null && lastCheck.viewerId === viewerId && clearanceYoung
     ? lastCheck.cleared
     : NO_ACCOUNTS;
   const draw = useMemo(() => storiesStripDraw({
@@ -314,39 +304,10 @@ export function StoriesCoverflow() {
     [activeStories, t]
   );
 
-  /**
-   * THE WAY OUT of the seeded state. While the aggregator answers for the strip, the strip asks
-   * for nothing: the page put its stories, their order and their block answer in place. But the
-   * per-viewer half of that seed can be gone while its stories are still held — the order and the
-   * block answer leave memory five minutes after the Home unmounts (sensitiveQueryOptions), the
-   * stories and the feed only after thirty, and a like or a vote made elsewhere in the meantime
-   * makes the feed look fresh, so no new first page comes to seed it again. The strip would hold
-   * its skeleton, asking nothing, until a pull to refresh.
-   *
-   * So whatever it lacks to draw, with nothing on its way to bring it, it asks for itself:
-   *   - no copy of the stories at all: the stories (then their block answer, at once);
-   *   - stories it can show none of (no answer covers their authors, nothing vouched for them):
-   *     the block answer for exactly those authors.
-   * Never the order (drawing safely needs none, and it is the costly query). Each thing is asked
-   * once, and only until it is held: an answer that fails is not asked again on a clock (a failed
-   * block check leaves the band empty, never "no stories yet"; a reconnect or the next first page
-   * asks again). And only after STRIP_SELF_ASK_MS without a first page beginning, so a page about
-   * to seed the strip costs it nothing. What may be drawn is unchanged: a story appears only once
-   * its author has been checked, or the ranker vouched for it.
-   */
-  const lacking = !viewerId || restoring || !seeded
-    ? null
-    : storiesStatus !== 'success'
-      ? LACKS_ROWS
-      : blockAnswer === undefined && blockFetchStatus === 'idle' && slides.length === 0
-        ? authorKey
-        : null;
-  useEffect(() => {
-    if (lacking === null || lacking === selfAsked) return;
-    // The block answer for stories the strip has just asked for itself is part of the same ask.
-    const timer = setTimeout(() => setSelfAsked(lacking), selfAsked === LACKS_ROWS ? 0 : STRIP_SELF_ASK_MS);
-    return () => clearTimeout(timer);
-  }, [lacking, selfAsked]);
+  // Once the strip has been drawn, a re-check for a new author set that leaves nothing to show
+  // empties the band for as long as it takes — it never puts the skeleton back over it.
+  // (A gate never armed: only drawing opens it.)
+  const drawnOnce = useReadyGate(ready && slides.length > 0, STRIP_READY_DEADLINE_MS, false);
 
   const byId = useMemo(
     () => new Map(activeStories.map((story) => [story.id, story])),
@@ -437,13 +398,14 @@ export function StoriesCoverflow() {
           is normally the `+` in the feed's mode bar; the band's own composer button only
           appears inline in its empty state. */}
       <StoriesStripFrame>
-        {!ready || (blockChecking && slides.length === 0) ? (
+        {!ready || (blockChecking && slides.length === 0 && !drawnOnce) ? (
           // Still on the way — including the block check for the stories held, when nothing
           // among them can be shown before it answers.
           <StoriesStripSkeletonCards />
         ) : slides.length === 0 && blockAnswer === undefined ? (
-          // Stories are held but none can be shown safely (the block check failed and nothing
-          // vouched for any of them). Not "no stories yet" — that would be untrue.
+          // Stories are held but none can be shown safely (the block check failed, or is asked
+          // again after the strip was drawn, and nothing vouched for any of them). Not "no
+          // stories yet" — that would be untrue.
           null
         ) : slides.length === 0 ? (
           // Stories expire two days after they are posted, so an empty strip is a
@@ -480,11 +442,12 @@ export function StoriesCoverflow() {
         // the unfiltered list would let a swipe reach an expired one that the
         // strip itself correctly refuses to show.
         stories={activeStories}
-        // And what the block rule refuses now, which the lightbox leaves out even of the list it
-        // froze when it opened: a story whose author an answer since found blocked, or whose
-        // re-check failed. Not while a first check is still on its way — what it showed was safe
-        // when it opened, and that answer, when it comes, decides; after a failure, it is refused.
-        refusedIds={blockPending ? NO_ACCOUNTS : draw.refused}
+        // And what the block rule lets be shown now, by the same rule the strip is drawn by: the
+        // lightbox leaves out even of the list it froze when it opened every story that is not
+        // covered — its author found blocked since, its re-check failed or still on its way past
+        // the last clearance, or no longer held at all (a fresh page left it out) and vouched for
+        // by nothing.
+        allowance={draw.allowance}
         activeId={openId}
         originRect={originRect}
         onActiveIdChange={showStory}

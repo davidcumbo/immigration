@@ -123,10 +123,28 @@ vi.mock('./HomeFeedShell', () => ({
   StoriesStripSkeletonCards: () => React.createElement('i', { 'data-skeleton': 'stories' }),
 }));
 vi.mock('./ui/CoverflowGallery', () => ({
-  CoverflowGallery: ({ slides }: { slides: Array<{ id: string }> }) =>
-    React.createElement('ul', null, slides.map((slide) => React.createElement('li', { key: slide.id, 'data-story': slide.id }))),
+  CoverflowGallery: ({ slides, onSelect }: { slides: Array<{ id: string }>; onSelect: (slide: { id: string }, index: number, rect: null) => void }) =>
+    React.createElement('ul', null, slides.map((slide, index) =>
+      React.createElement('li', { key: slide.id, 'data-story': slide.id, onClick: () => onSelect(slide, index, null) }))),
 }));
-vi.mock('./StoryLightbox', () => ({ StoryLightbox: () => null }));
+// The story viewer as the real one keeps it (components/StoryLightbox.tsx): the list it was handed is
+// frozen while a story is open, what it may still show of it is the real rule (lib/storiesStrip.ts),
+// and it closes when the story being read is withdrawn. Its chrome is not what is under test.
+vi.mock('./StoryLightbox', async () => {
+  const { lightboxStoriesAllowed } = await import('../lib/storiesStrip');
+  const { useSessionBlocks } = await import('../hooks/useSessionBlocks');
+  type Props = { stories: Array<{ id: string; user_id: string }>; activeId: string | null; allowance?: Parameters<typeof lightboxStoriesAllowed>[2]; onClose: () => void };
+  function StoryLightbox({ stories, activeId, allowance, onClose }: Props) {
+    const frozen = React.useRef(stories);
+    if (activeId === null || !frozen.current.some((story) => story.id === activeId)) frozen.current = stories;
+    const shown = lightboxStoriesAllowed(frozen.current, useSessionBlocks(), allowance);
+    const withdrawn = activeId !== null && frozen.current.some((story) => story.id === activeId) && !shown.some((story) => story.id === activeId);
+    React.useEffect(() => { if (withdrawn) onClose(); }, [withdrawn, onClose]);
+    return activeId === null ? null
+      : React.createElement('ol', null, shown.map((story) => React.createElement('li', { key: story.id, 'data-viewer': story.id })));
+  }
+  return { StoryLightbox };
+});
 vi.mock('./StoryComposer', () => ({ StoryComposer: () => null }));
 
 import { useHomeFeed, type HomeFeed } from '../hooks/useHomeFeed';
@@ -144,9 +162,8 @@ import { HOME_STRIP_LIMIT, HOME_STRIPS_WAIT_MS } from '../lib/homeStrips';
 import { queryKeys } from '../lib/queryKeys';
 import { clearPlaybackTokenCache } from '../lib/shortsClient';
 import { QUERY_TIMING } from '../lib/queryPolicy';
-import { FEED_QUERY_KEY } from '../lib/feedQuery';
 import { __testing as feedInteractionsTesting } from '../lib/feedInteractionMutations';
-import { blockUser, clearSessionBlocks } from '../lib/recommendations/blocking';
+import { adoptSessionBlocksViewer, blockUser, clearSessionBlocks } from '../lib/recommendations/blocking';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -269,10 +286,11 @@ const homePages = () => net.asked.filter((entry) => entry.name === 'fetch:/api/h
 /** The feed hook as the Home holds it, for a pull to refresh. */
 let feed: HomeFeed | null = null;
 
-function Home() {
+function Home({ videosTab = false }: { videosTab?: boolean }) {
   // As on the Home: the feed hook and both strips in one tree, mounted together (the Shorts row
-  // here from the first frame — the worst case; on the Home it mounts with the feed's items).
-  feed = useHomeFeed({ session: SESSION, t: (key) => key });
+  // here from the first frame — the worst case; on the Home it mounts with the feed's items). On
+  // the Vídeos tab the feed is held without asking for anything (components/Feed.tsx).
+  feed = useHomeFeed({ session: SESSION, t: (key) => key, enabled: !videosTab });
   return (
     <MemoryRouter>
       <StoriesCoverflow />
@@ -354,6 +372,12 @@ async function advance(ms: number) {
 }
 
 const drawn = (storyId: string) => Boolean(host!.querySelector(`[data-story="${storyId}"]`));
+/** The stories the open story viewer may still show (null: it is closed). */
+const inViewer = () => (host!.querySelector('ol')
+  ? [...host!.querySelectorAll('[data-viewer]')].map((item) => item.getAttribute('data-viewer')).sort()
+  : null);
+/** The reader taps a card on the strip. */
+const openStory = (storyId: string) => act(() => { (host!.querySelector(`[data-story="${storyId}"]`) as HTMLElement).click(); });
 const skeleton = () => Boolean(host!.querySelector('[data-skeleton="stories"]'));
 const shortDrawn = (shortId: string) => Boolean(host!.querySelector(`a[href="/shorts/${shortId}"]`));
 const text = () => host!.textContent ?? '';
@@ -399,12 +423,35 @@ async function blockFromTheMenu(userId: string) {
   });
 }
 
+/**
+ * The page is loaded again (a pull-down on a phone, a relaunched app, the Home in a second tab):
+ * nothing this page lifetime held in memory is left — the query cache, the aggregator's first
+ * pages, the blocks it remembered, the playback tokens — but the device's storage is, and the
+ * account's session is adopted again, as lib/AuthContext.tsx does on boot.
+ */
+function reloadPage() {
+  leaveHome();
+  const stored = new Map<string, string>();
+  for (let index = 0; index < window.localStorage.length; index += 1) {
+    const key = window.localStorage.key(index);
+    const value = key === null ? null : window.localStorage.getItem(key);
+    if (key !== null && value !== null) stored.set(key, value);
+  }
+  resetHomeAggregator();
+  clearSessionBlocks();
+  clearPlaybackTokenCache();
+  stored.forEach((value, key) => window.localStorage.setItem(key, value));
+  adoptSessionBlocksViewer(VIEWER);
+}
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
   resetHomeAggregator();
   clearSessionBlocks();
   clearPlaybackTokenCache();
   window.localStorage.clear();
+  // Signed in, as lib/AuthContext.tsx adopts the session (mocked here).
+  adoptSessionBlocksViewer(VIEWER);
   net.home = 'served';
   net.homeDelays = [];
   net.homeDelayMs = 300;
@@ -533,16 +580,6 @@ describe('the strips\' deadline, at realistic latencies around it', () => {
 });
 
 describe('a warm open (the aggregator remembered as serving)', () => {
-  it('with stories held from the last visit, asks nothing of its own while the aggregator answers, and never draws the held copy', async () => {
-    rememberServing();
-    holdInReelsCache(BLOCKED_STORY);
-    net.blocked = ['uX'];
-    await openHome();
-    expect(await everDrawn('sX', 2500)).toBe(false);
-    expect(stripRequests()).toEqual([]);
-    expect(drawn('s1')).toBe(true);
-  });
-
   it('served at 2 s, with stories held: zero requests, the skeleton until the page, never the held copy', async () => {
     rememberServing();
     holdInReelsCache(BLOCKED_STORY, OPEN_STORY);
@@ -616,6 +653,25 @@ describe('a pull to refresh', () => {
     expect(flashed).toBe(false);
   });
 
+  it('that hangs: at its timeout the strips ask on their own, and a new author set being checked never puts the skeleton back over the drawn strip', async () => {
+    rememberServing();
+    await openHome();
+    await advance(500);
+    expect(drawn('s1')).toBe(true);
+    // A while later (what the strips hold has gone stale), a pull to refresh that never answers;
+    // the strips' own rows, when they ask, bring an author no answer has cleared.
+    ageQueries(client!, ['turismo-stories-strip']);
+    ageQueries(client!, queryKeys.recommendations.all);
+    ageQueries(client!, ['shorts-viral-row']);
+    net.home = 'hang';
+    net.rows = [NEW_STORY];
+    act(() => { void feed!.refresh(); });
+    const strip = await watchStrip('s1', HOME_PAGE_TIMEOUT_MS + 1000, 'nothing');
+    expect(strip.firstDrawnAt).toBe(0);
+    expect(strip.skeletonAfterDrawn).toBe(false);
+    expect(drawn('sY')).toBe(true); // once its check answered
+  });
+
   it.each<HomeAnswer>(['off', 'unavailable', 'hang'])('with the aggregator %s (a hang: given up at its timeout), refetches nothing of the strips: a pull to refresh is the feed\'s alone, as before the aggregator', async (answer) => {
     net.home = answer;
     // Until the page has an answer: a hung one gets "unavailable" when its request gives up.
@@ -684,6 +740,29 @@ describe('two first pages in flight at once (a pull to refresh, "back to the top
     expect(await everDrawn('sX', 2000)).toBe(false);
   });
 
+  it('nor does the page the Worker\'s cache serves, assembled before the answer the strip asked for itself, take that block back', async () => {
+    // The flow found in review: page E1 is assembled (and cached ten seconds) before uX blocks the
+    // viewer; E2 fails before it reaches the cache (a 429, or the client's own timeout), so the
+    // strips ask on their own and learn of the block; E3, asked within those ten seconds, is E1.
+    net.workerCacheMs = 10_000;
+    await homeWithX();
+    ageQueries(client!, ['turismo-stories-strip']);
+    ageQueries(client!, queryKeys.recommendations.all);
+    ageQueries(client!, ['shorts-viral-row']);
+    net.blocked = ['uX'];
+    net.home = 'unavailable';
+    net.rows = [S1, BLOCKED_STORY]; // the same authors as E1's stories: the same block-answer key
+    act(() => { void feed!.refresh(); });
+    await advance(800);
+    expect(stripRequests()).toContain('rpc:rec_blocked_among');
+    expect(drawn('sX')).toBe(false);
+    net.home = 'served';
+    act(() => { void feed!.refresh(); });
+    expect(await everDrawn('sX', 1500)).toBe(false);
+    expect(net.lastAssembled?.payload.stories.map((story) => story.id)).toEqual(['s1', 'sX']); // what E3 brought
+    expect(homePages()).toHaveLength(3);
+  });
+
   it('a page that lands after the strip checked on its own does not replace that newer answer either', async () => {
     // Cold: the page is assembled at once, before the block, and answered after the strips' deadline.
     net.payload = PAGE_WITH_X;
@@ -732,6 +811,32 @@ describe('a block or a mute the viewer makes is honoured at once, asking nothing
     expect(shortDrawn('shX')).toBe(false);
     expect(homePages()).toHaveLength(2);
     expect(net.lastAssembled?.payload.stories.map((story) => story.id)).toEqual(['s1', 'sX']); // what that refresh brought
+  });
+
+  it('a reload within the caches\' lifetime gets the page from before the block (the Worker\'s cache) in a new page lifetime: the story and the Short stay hidden', async () => {
+    // A pull-down on a phone, a relaunched app, the Home in a second tab: nothing of this page
+    // lifetime's memory is left, and the Worker answers with the page it assembled before the block.
+    rememberServing();
+    net.payload = PAGE_WITH_X;
+    net.workerCacheMs = 10_000;
+    await openHome();
+    await advance(500);
+    await blockFromTheMenu('uX');
+    reloadPage();
+    await openHome();
+    let shortSeen = false;
+    let storySeen = false;
+    for (let elapsed = 0; elapsed < 2000; elapsed += STEP_MS) {
+      await advance(STEP_MS);
+      if (shortDrawn('shX')) shortSeen = true;
+      if (drawn('sX')) storySeen = true;
+    }
+    expect(storySeen).toBe(false);
+    expect(shortSeen).toBe(false);
+    expect(drawn('s1')).toBe(true);
+    expect(shortDrawn('sh1')).toBe(true);
+    expect(homePages()).toHaveLength(2);
+    expect(net.lastAssembled?.payload.stories.map((story) => story.id)).toEqual(['s1', 'sX']); // what the reload brought
   });
 
   it('back on the Home two minutes after blocking someone elsewhere (nothing collected yet): never drawn, asking nothing', async () => {
@@ -948,33 +1053,58 @@ describe('the stories strip, seeded by the aggregator (no feed mounted: the stri
     expect(stripRequests()).toEqual([]);
   });
 
-  it('a ranking older than its staleTime vouches for nothing, though a query that may not fetch is never "stale"', async () => {
-    // Four minutes old (still in the cache: five), from before uX blocked the viewer; no answer
-    // covers the authors held. Only their own block check may clear them.
+  /** The seeded order, `ageMs` old, naming S1 and the blocked author's story. */
+  const rankingOf = (queryClient: QueryClient, ageMs: number) =>
+    queryClient.setQueryData(queryKeys.recommendations.surface(VIEWER, 'stories', HOME_STRIP_LIMIT), {
+      surface: 'stories', personalized: false,
+      items: [S1.id, BLOCKED_STORY.id].map((id) => ({ id, score: 0, reason: 'popular' })),
+    }, { updatedAt: Date.now() - ageMs });
+
+  it('a ranking older than its staleTime vouches for nothing, though a query that may not fetch is never "stale" — and the strip does not ask', async () => {
+    // Four minutes old, from before uX blocked the viewer; no answer covers the authors held.
     net.blocked = ['uX'];
     await mount(<MemoryRouter><StoriesCoverflow /></MemoryRouter>, (queryClient) => {
       seeded([S1, BLOCKED_STORY])(queryClient);
-      queryClient.setQueryData(queryKeys.recommendations.surface(VIEWER, 'stories', HOME_STRIP_LIMIT), {
-        surface: 'stories', personalized: false,
-        items: [S1.id, BLOCKED_STORY.id].map((id) => ({ id, score: 0, reason: 'popular' })),
-      }, { updatedAt: Date.now() - 4 * 60_000 });
+      rankingOf(queryClient, 4 * 60_000);
     });
     expect(await everDrawn('sX', 3000)).toBe(false);
-    expect(drawn('s1')).toBe(true); // once its own check answered
-    expect(stripRequests()).toEqual(['rpc:rec_blocked_among']);
+    expect(drawn('s1')).toBe(false);
+    expect(stripRequests()).toEqual([]);
   });
 
-  it('holding no copy of the stories at all, asks for them itself, then their block check — never the order', async () => {
-    // "served" for this page lifetime, but nothing of the seed is in the cache any more and no
-    // copy is held anywhere (no reels cache): nothing will come unless the strip asks.
+  it('a ranking that vouched for stories stops vouching the moment it is a minute old, with nothing else rendering the strip', async () => {
+    // Fifty seconds old: it vouches (no answer covers the authors held) for ten seconds more.
+    await mount(<MemoryRouter><StoriesCoverflow /></MemoryRouter>, (queryClient) => {
+      seeded([S1, BLOCKED_STORY])(queryClient);
+      rankingOf(queryClient, 50_000);
+    });
+    await advance(1500); // its deadline: what is safe without an answer is drawn
+    expect(drawn('s1')).toBe(true);
+    expect(drawn('sX')).toBe(true);
+    await advance(8500); // 60 s old
+    expect(drawn('s1')).toBe(false);
+    expect(drawn('sX')).toBe(false);
+    expect(stripRequests()).toEqual([]);
+  });
+
+  it('holding no copy of the stories at all, asks for nothing: it keeps its skeleton until a first page seeds it', async () => {
+    // "served" for this page lifetime, and nothing held at all. Before the aggregator, the strip
+    // asked nothing here either.
     net.rows = [OPEN_STORY, BLOCKED_STORY];
-    net.blocked = ['uX'];
     await mount(<MemoryRouter><StoriesCoverflow /></MemoryRouter>, () => { settleHomeFirstPage(beginHomeFirstPage(), 'served'); });
-    const strip = await watchStrip('s9', 2500, 'sX');
-    expect(strip.neverSeen).toBe(false);
-    expect(strip.firstDrawnAt).toBeGreaterThanOrEqual(0);
-    expect(stripRequests()).toEqual(['rpc:get_paginated_turismo_posts', 'rpc:rec_blocked_among']);
-    expect(net.asked.find(({ name }) => name === 'rec_blocked_among')?.args.p_ids).toEqual(['u9', 'uX']);
+    await advance(3000);
+    expect(skeleton()).toBe(true);
+    expect(stripRequests()).toEqual([]);
+    // The next first page (the reader back on the feed's tab, a refresh) seeds it.
+    act(() => {
+      const epoch = beginHomeFirstPage();
+      client!.setQueryData(['turismo-stories-strip'], [S1]);
+      client!.setQueryData(queryKeys.recommendations.blockedAmong(VIEWER, 'stories', ['u1']), new Set<string>());
+      settleHomeFirstPage(epoch, 'served');
+    });
+    await advance(1500);
+    expect(drawn('s1')).toBe(true);
+    expect(stripRequests()).toEqual([]);
   });
 
   it('a seed with no stories says "no stories yet" after its deadline, asking nothing', async () => {
@@ -989,11 +1119,15 @@ describe('the stories strip, seeded by the aggregator (no feed mounted: the stri
   });
 });
 
-describe('back on the Home after a while away (the seed\'s per-viewer half collected, its stories still held)', () => {
-  // The flow found in review (round 2): open a post from the Home, stay 5–30 minutes, like
-  // something in the last minute, go back. The strip's ranking and block answer (5-minute gcTime,
-  // sensitiveQueryOptions) are collected; its stories and the feed (30 minutes) are not, and the
-  // like made the feed look fresh, so no new first page begins — nothing will seed the strip again.
+describe('back on the Home after a while away (the seed is kept as long as the stories it covers)', () => {
+  // The flow found in review: open a post from the Home, stay 5–30 minutes, like something in the
+  // last minute, go back. The like makes the feed look fresh, so no new first page begins — nothing
+  // will seed the strip again. The strip's ranking and block answer used to be collected after five
+  // minutes (sensitiveQueryOptions), its stories and the feed only after thirty: the strip then had
+  // to ask for a block answer itself, a request it never made before the aggregator. The seeded
+  // answers now live as long as their stories, so it asks nothing, and draws what the seed answered —
+  // exactly as if the reader had stayed on the Home, where a seeded answer stands until the next
+  // first page.
   //
   // The first visit is a warm open ("serving" remembered), so that before this package too it asks
   // nothing of its own: what these tests compare is the way back, not the first visit.
@@ -1020,46 +1154,70 @@ describe('back on the Home after a while away (the seed\'s per-viewer half colle
     net.asked = [];
   }
 
-  it('is the state found in review: the ranking and the block answer are gone, the stories and the feed are not', async () => {
-    await awayFromHome(6, { like: true, block: true });
-    expect(client!.getQueryData(queryKeys.recommendations.surface(VIEWER, 'stories', HOME_STRIP_LIMIT))).toBeUndefined();
-    expect(client!.getQueryData(queryKeys.recommendations.blockedAmong(VIEWER, 'stories', ['u1', 'uX']))).toBeUndefined();
-    expect(client!.getQueryData(['turismo-stories-strip'])).toHaveLength(2);
-    expect(client!.getQueryData(FEED_QUERY_KEY)).toBeDefined();
+  const seedKeys = [
+    queryKeys.recommendations.surface(VIEWER, 'stories', HOME_STRIP_LIMIT),
+    queryKeys.recommendations.blockedAmong(VIEWER, 'stories', ['u1', 'uX']),
+    ['turismo-stories-strip'],
+  ];
+
+  it('keeps the seed\'s per-viewer half as long as the stories it covers: all held after ten minutes, all gone after thirty', async () => {
+    await awayFromHome(10, { like: true, block: false });
+    expect(seedKeys.map((queryKey) => client!.getQueryData(queryKey) !== undefined)).toEqual([true, true, true]);
+    timePasses(21);
+    expect(seedKeys.map((queryKey) => client!.getQueryData(queryKey) !== undefined)).toEqual([false, false, false]);
   });
 
-  it('with a like in the last minute: draws again within the deadline, asking only its block check, never the author who blocked the viewer meanwhile', async () => {
-    await awayFromHome(6, { like: true, block: true });
+  it.each([6, 10])('with a like in the last minute (%i minutes away, no first page comes): draws what the seed answered at once, asking nothing', async (minutes) => {
+    await awayFromHome(minutes, { like: true, block: false });
     await returnHome();
-    const strip = await watchStrip('s1', 2500, 'sX');
-    expect(homePages()).toHaveLength(0); // the flow: no first page began
-    expect(strip.neverSeen).toBe(false);
-    expect(strip.firstDrawnAt).toBeGreaterThanOrEqual(0);
     expect(drawn('s1')).toBe(true);
-    // One request of its own, about exactly the authors it holds.
-    expect(stripRequests()).toEqual(['rpc:rec_blocked_among']);
-    expect(net.asked.find(({ name }) => name === 'rec_blocked_among')?.args.p_ids).toEqual(['u1', 'uX']);
+    expect(drawn('sX')).toBe(true);
+    await advance(2500); // past every deadline of the strip
+    expect(drawn('s1')).toBe(true);
+    expect(homePages()).toHaveLength(0); // the flow: no first page began
+    expect(stripRequests()).toEqual([]);
   });
 
-  it('if that block check fails: no endless skeleton, no "no stories yet", nothing unchecked drawn, and no retry loop', async () => {
-    await awayFromHome(6, { like: true, block: true });
-    net.blockedAnswer = 'error';
+  it('ten minutes away, a like in the last one: an account the viewer blocked is still never drawn, and nothing is asked', async () => {
+    rememberServing();
+    net.payload = PAGE_WITH_X;
+    holdInReelsCache(S1, BLOCKED_STORY); // last visit's copy, with the page's authors: the strip observes their answer before the page seeds it
+    await openHome(undefined, appClient());
+    await advance(500);
+    expect(drawn('sX')).toBe(true);
+    await blockFromTheMenu('uX');
+    expect(drawn('sX')).toBe(false);
+    leaveHome();
+    timePasses(10);
+    feedInteractionsTesting.adjustFeedCounter(client!, 'p1', 'likes', 1);
+    net.asked = [];
     await returnHome();
-    const strip = await watchStrip('s1', 2500, 'sX');
-    expect(strip.neverSeen).toBe(false);
-    expect(strip.firstDrawnAt).toBe(-1);
-    expect(skeleton()).toBe(false);
-    expect(text()).not.toContain('noStoriesYet');
-    expect(stripRequests()).toEqual(['rpc:rec_blocked_among']);
+    expect(await everDrawn('sX', 2500)).toBe(false);
+    expect(drawn('s1')).toBe(true);
+    expect(homePages()).toHaveLength(0);
+    expect(stripRequests()).toEqual([]);
   });
 
-  it('without the like: the feed checks its head, the page seeds the strip again, and the strip asks nothing itself', async () => {
-    await awayFromHome(6, { like: false, block: true });
+  it('thirty minutes away (everything collected), last visit\'s copy held: never drawn unchecked, and the first page seeds the strip, which asks nothing', async () => {
+    await awayFromHome(31, { like: false, block: true });
     await returnHome();
     const strip = await watchStrip('s1', 2500, 'sX');
     expect(homePages()).toHaveLength(1);
     expect(strip.neverSeen).toBe(false);
     expect(strip.firstDrawnAt).toBeGreaterThanOrEqual(0);
+    expect(stripRequests()).toEqual([]);
+  });
+
+  it('without the like: the seed is drawn at once, the feed checks its head, and its page replaces the seed — the strip asks nothing', async () => {
+    // uX blocked the viewer meanwhile. The seed, from before, does not know — as if the reader had
+    // stayed on the Home — until the head check's page, which does, lands.
+    await awayFromHome(6, { like: false, block: true });
+    await returnHome();
+    expect(drawn('s1')).toBe(true);
+    await advance(2500);
+    expect(homePages()).toHaveLength(1);
+    expect(drawn('s1')).toBe(true);
+    expect(drawn('sX')).toBe(false);
     expect(stripRequests()).toEqual([]);
   });
 
@@ -1118,6 +1276,79 @@ describe('back on the Home after a while away (the seed\'s per-viewer half colle
   });
 });
 
+describe('the story viewer, open over the strip: the same rule as the strip, for every story it froze', () => {
+  /** A warm Home drawn from a page carrying uX's story first, nobody blocked yet. */
+  async function homeWithXFirst() {
+    rememberServing();
+    net.payload = { ...PAGE_WITH_X, overlay: { ...PAGE_WITH_X.overlay, story_order: ['sX', 's1'] } };
+    await openHome();
+    await advance(500);
+    expect(drawn('sX')).toBe(true);
+  }
+
+  it('a fresh first page that leaves a story out takes it out of the open viewer too: its author blocked the viewer since', async () => {
+    await homeWithXFirst();
+    openStory('s1');
+    expect(inViewer()).toEqual(['s1', 'sX']);
+    // uX blocks the viewer, on their own device; then a new first page (a refresh — or the head
+    // check after ten minutes away, a reconnect). The Worker leaves sX out, and covers only u1.
+    net.blocked = ['uX'];
+    act(() => { void feed!.refresh(); });
+    await advance(600);
+    expect(drawn('sX')).toBe(false);
+    expect(inViewer()).toEqual(['s1']);
+    expect(stripRequests()).toEqual([]);
+  });
+
+  it('… and closes when that story is the one being read', async () => {
+    await homeWithXFirst();
+    openStory('sX');
+    expect(inViewer()).toEqual(['s1', 'sX']);
+    net.blocked = ['uX'];
+    act(() => { void feed!.refresh(); });
+    await advance(600);
+    expect(inViewer()).toBeNull();
+  });
+
+  it('a story the strip still holds and has cleared stays: the viewer is frozen against everything but a block', async () => {
+    await homeWithXFirst();
+    openStory('s1');
+    // A refresh whose page brings a new story first: the strip changes, the open viewer does not.
+    net.payload = { ...PAGE_WITH_X, overlay: { ...PAGE_WITH_X.overlay, story_order: ['sY', 'sX', 's1'] }, stories: [NEW_STORY, BLOCKED_STORY, S1] };
+    act(() => { void feed!.refresh(); });
+    await advance(600);
+    expect(drawn('sY')).toBe(true);
+    expect(inViewer()).toEqual(['s1', 'sX']);
+  });
+});
+
+describe('the Vídeos tab: the feed is held and asks for no first page', () => {
+  it('a fresh load with "serving" remembered and nothing held: the strips ask nothing, the stories strip keeps its skeleton', async () => {
+    rememberServing();
+    await mount(<Home videosTab />);
+    await advance(3000);
+    expect(homePages()).toHaveLength(0);
+    expect(skeleton()).toBe(true);
+    expect(stripRequests()).toEqual([]);
+  });
+
+  it('with last visit\'s copy held: never drawn unchecked, nothing asked — back on the feed\'s tab, its first page seeds the strip', async () => {
+    rememberServing();
+    holdInReelsCache(S1, BLOCKED_STORY);
+    net.payload = PAGE_WITH_X;
+    net.blocked = ['uX'];
+    await mount(<Home videosTab />);
+    expect(await everDrawn('sX', 3000)).toBe(false);
+    expect(drawn('s1')).toBe(false);
+    expect(stripRequests()).toEqual([]);
+    act(() => { root!.render(<QueryClientProvider client={client!}><Home /></QueryClientProvider>); });
+    expect(await everDrawn('sX', 1500)).toBe(false);
+    expect(drawn('s1')).toBe(true);
+    expect(homePages()).toHaveLength(1);
+    expect(stripRequests()).toEqual([]);
+  });
+});
+
 describe('a page that lands after the strip asked on its own', () => {
   it('wins: the strip\'s late answers do not replace it, and the strip never goes back to its skeleton', async () => {
     net.homeDelayMs = 1500; // past the strips' 1.2 s wait: they ask on their own
@@ -1136,7 +1367,7 @@ describe('the request table: what the strips ask for on their own, scenario by s
   const warm = rememberServing;
   const cold = () => undefined;
 
-  it.each<[string, () => void, number, string[]]>([
+  it.each<[string, () => void, number, string[], ('videos' | undefined)?]>([
     ['cold, served at 0.9 s', () => { net.homeDelayMs = 900; }, 4000, []],
     ['cold, served at 1.3 s (all three answers still on their way: dropped)', () => { net.homeDelayMs = 1300; }, 4000, FIRST_WAVE],
     ['cold, served at 2 s', () => { net.homeDelayMs = 2000; }, 4000, OWN_FETCHES],
@@ -1150,9 +1381,11 @@ describe('the request table: what the strips ask for on their own, scenario by s
     ['warm, unavailable (503)', () => { warm(); net.home = 'unavailable'; }, 4000, OWN_FETCHES],
     ['cold, hang', () => { net.home = 'hang'; }, 8000, OWN_FETCHES],
     ['warm, hang', () => { warm(); net.home = 'hang'; }, 8000, OWN_FETCHES],
-  ])('%s', async (_name, arrange, windowMs, expected) => {
+    ['warm, Vídeos tab, fresh load, nothing held', () => { warm(); }, 4000, [], 'videos'],
+    ['warm, Vídeos tab, fresh load, a copy held', () => { warm(); holdInReelsCache(BLOCKED_STORY, OPEN_STORY); }, 4000, [], 'videos'],
+  ])('%s', async (_name, arrange, windowMs, expected, tab) => {
     arrange();
-    await openHome();
+    await mount(<Home videosTab={tab === 'videos'} />);
     await advance(windowMs);
     expect(stripRequests()).toEqual(expected);
   });

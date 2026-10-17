@@ -33,7 +33,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { fetchStoryComments, type StoryCommentRow } from '../lib/storyCommentsClient';
 import { useSessionBlocks } from '../hooks/useSessionBlocks';
-import { lightboxStoriesAllowed } from '../lib/storiesStrip';
+import { lightboxStoriesAllowed, type StoryAllowance } from '../lib/storiesStrip';
 
 // Opened by very few stories on screen (only poll stories, and only their
 // creator ever taps into it) — same lazy pattern PostCard uses for its own
@@ -122,10 +122,11 @@ interface StoryLightboxProps {
    */
   endPrompt?: boolean;
   /**
-   * Stories the caller's block rule refuses NOW (the Home stories strip: lib/storiesStrip.ts) —
-   * left out even of the list frozen when a story was opened: see `stories` below.
+   * What the caller's block rule lets be shown NOW (the Home stories strip: lib/storiesStrip.ts):
+   * every story it does not cover is left out even of the list frozen when a story was opened —
+   * see `stories` below — including one the caller no longer holds.
    */
-  refusedIds?: ReadonlySet<string>;
+  allowance?: StoryAllowance;
 }
 
 /**
@@ -289,7 +290,7 @@ export function StoryLightbox({
   onActiveIdChange,
   onClose,
   endPrompt = false,
-  refusedIds,
+  allowance,
 }: StoryLightboxProps) {
   // The list is FROZEN for as long as a story stays open. Callers hand down a list that
   // is recomputed under the reader — a refetch on window focus, a personalised ranking
@@ -309,8 +310,8 @@ export function StoryLightbox({
   const frozen = frozenStories.current;
   const sessionBlocked = useSessionBlocks();
   const stories = useMemo(
-    () => lightboxStoriesAllowed(frozen, sessionBlocked, refusedIds),
-    [frozen, sessionBlocked, refusedIds],
+    () => lightboxStoriesAllowed(frozen, sessionBlocked, allowance),
+    [frozen, sessionBlocked, allowance],
   );
   // The story being read is one of them: the viewer leaves it, as it does after the reader acts on it.
   const activeWithdrawn = activeId !== null && frozen.some((s) => s.id === activeId) && !stories.some((s) => s.id === activeId);

@@ -18,8 +18,10 @@ import { fetchFeedOverlay } from '../lib/feedOverlayClient';
 import { mergeFeedOverlay, rankingForGeneration, uncoveredFeedIds, type FeedOverlay } from '../lib/feedOverlay';
 import {
   beginHomeFirstPage,
+  HOME_PAGE_MAX_AGE_MS,
   fetchHomePage,
   homeAggregatorState,
+  homeFirstPageSent,
   isLatestHomeFirstPage,
   journeyAnswerOf,
   overlayAnswerOf,
@@ -133,13 +135,13 @@ type FeedData = InfiniteData<HomeFeedPage, FeedPageParam>;
  * finds its data and asks for nothing (hooks/useHomeStripsGate.ts gates their own fetches).
  *
  * Only the latest first page's answer gets here (lib/homeAggregatorClient.ts
- * isLatestHomeFirstPage), and `askedAt` is when it was asked for: see the block answer below.
+ * isLatestHomeFirstPage) — which may still be older than an answer the strip holds: see the block
+ * answer below.
  */
 function seedHomeStrips(
   queryClient: ReturnType<typeof useQueryClient>,
   viewerId: string,
   payload: HomePagePayload,
-  askedAt: number,
 ): void {
   // The strips may have asked for their own rows while this page was on its way — when nothing was
   // known about the aggregator, they wait for it only so long (hooks/useHomeStripsGate.ts). The
@@ -164,13 +166,18 @@ function seedHomeStrips(
     personalized: payload.personalized,
     items: payload.overlay.story_order.map((id) => ({ id, score: 0, reason: 'popular' })),
   });
-  // Not over a block answer that came after this page was asked for: the strip asked for that one
-  // itself, while it no longer waited for the page, and it may know of a block this page — perhaps
-  // assembled before it, perhaps served from a cache — does not.
+  // A page can arrive assembled up to HOME_PAGE_MAX_AGE_MS before (the Worker's and the browser's
+  // caches), so it may be older than a block answer held for the same authors — one the strip asked
+  // for itself while the page before this one failed — and not know of a block that answer does.
+  // Over an answer it is not provably newer than, it only ADDS who is blocked; it replaces only one
+  // older than any page it could be. (Both times on this device's clock.)
   const blockedKey = queryKeys.recommendations.blockedAmong(viewerId, 'stories', homeStripAuthorIds(stories));
-  if ((queryClient.getQueryState(blockedKey)?.dataUpdatedAt ?? 0) < askedAt) {
-    queryClient.setQueryData(blockedKey, new Set(payload.overlay.blocked));
-  }
+  const held = queryClient.getQueryState<ReadonlySet<string>>(blockedKey);
+  const pageNewer = !held?.data || held.dataUpdatedAt < Date.now() - HOME_PAGE_MAX_AGE_MS;
+  queryClient.setQueryData<ReadonlySet<string>>(
+    blockedKey,
+    pageNewer ? new Set(payload.overlay.blocked) : new Set([...(held?.data ?? []), ...payload.overlay.blocked]),
+  );
   queryClient.setQueryData(['shorts-viral-row'], payload.shorts.rows);
   primePlaybackTokens(payload.shorts.tokens);
 }
@@ -404,9 +411,8 @@ export function useHomeFeed({
       // returned; a page of a feed it did not start loads the old way.
       if (!isAnonymous && !postsFromSession && homeAggregatorState() !== 'off'
           && (page === 0 || typeof aggregatorCursor === 'string')) {
-        // On the clock the query cache stamps answers with (seedHomeStrips compares the two), not
-        // the feed's fetch stamp, which can run ahead of it.
-        const askedAt = Date.now();
+        // The strips holding for this page count its timeout from here, as the request does.
+        if (stripsEpoch !== null) homeFirstPageSent(stripsEpoch);
         const outcome = await fetchHomePage(
           session.access_token,
           page === 0 ? null : aggregatorCursor ?? null,
@@ -422,7 +428,7 @@ export function useHomeFeed({
           helpData = aggregated.page.help;
           // A first page a newer one has replaced seeds nothing: it was assembled earlier.
           if (stripsEpoch !== null && viewerId && isLatestHomeFirstPage(stripsEpoch)) {
-            seedHomeStrips(queryClient, viewerId, aggregated, askedAt);
+            seedHomeStrips(queryClient, viewerId, aggregated);
           }
         }
         // After the seed, so a strip released by "served" finds its data already in place.

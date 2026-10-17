@@ -37,14 +37,33 @@ export interface StoriesStripInput<T extends StripStory> {
   cleared: ReadonlySet<string>;
 }
 
+/**
+ * What may be shown right now, of ANY story — held by the strip or not: never one by an account
+ * `blocked` names; otherwise one whose author a standing answer cleared (`authors`), or that a
+ * fresh ranking vouched for (`stories`). A story no longer held is covered by neither unless one of
+ * them names it, so its status is unknown and it is refused (`mayShow`).
+ */
+export interface StoryAllowance {
+  /** The standing answer's blocked authors, with this session's blocks. */
+  blocked: ReadonlySet<string>;
+  /** Authors of held stories a standing answer cleared — or, while it is re-asked, the last one did. */
+  authors: ReadonlySet<string>;
+  /** Stories a fresh ranking vouched for. */
+  stories: ReadonlySet<string>;
+}
+
 export interface StoriesStripDraw<T extends StripStory> {
   /** What the strip draws, in order. */
   shown: T[];
-  /**
-   * Held stories the block rule refuses right now — their author is blocked, or nothing vouches
-   * for them. The lightbox leaves these out of the list it froze when it opened (StoryLightbox).
-   */
-  refused: ReadonlySet<string>;
+  /** What the story viewer may still show of the list it froze when it opened (StoryLightbox). */
+  allowance: StoryAllowance;
+}
+
+const NOBODY: ReadonlySet<string> = new Set();
+
+export function mayShow(allowance: StoryAllowance, story: StripStory): boolean {
+  return !allowance.blocked.has(story.user_id)
+    && (allowance.authors.has(story.user_id) || allowance.stories.has(story.id));
 }
 
 const byRank = (rank: ReadonlyMap<string, number>) => (a: StripStory, b: StripStory) =>
@@ -53,24 +72,23 @@ const byRank = (rank: ReadonlyMap<string, number>) => (a: StripStory, b: StripSt
 export function storiesStripDraw<T extends StripStory>(input: StoriesStripInput<T>): StoriesStripDraw<T> {
   const { stories, answer, sessionBlocks, ranking, rankingFresh, cleared } = input;
   const rank = new Map(ranking.map((id, index) => [id, index]));
+  const vouched: ReadonlySet<string> = rankingFresh ? new Set(ranking) : NOBODY;
 
   if (answer === undefined) {
     // FAIL CLOSED. Shown are only the stories a fresh ranking vouched for, and — while their
     // re-check is on its way — those whose author the last answer cleared. Ranked first, in the
     // ranker's order. Nothing else from the held list.
-    const vouched = rankingFresh ? rank : new Map<string, number>();
-    const safe = (story: T) =>
-      !sessionBlocks.has(story.user_id) && (vouched.has(story.id) || cleared.has(story.user_id));
+    const allowance: StoryAllowance = { blocked: sessionBlocks, authors: cleared, stories: vouched };
     return {
-      shown: stories.filter(safe).sort(byRank(vouched)),
-      refused: new Set(stories.filter((story) => !safe(story)).map((story) => story.id)),
+      shown: stories.filter((story) => mayShow(allowance, story)).sort(byRank(rankingFresh ? rank : new Map())),
+      allowance,
     };
   }
 
   const blocked = withSessionBlocks(answer, sessionBlocks);
   const notBlocked = blocked.size > 0 ? stories.filter((story) => !blocked.has(story.user_id)) : [...stories];
-  const refused = new Set(stories.filter((story) => blocked.has(story.user_id)).map((story) => story.id));
-  if (rank.size === 0) return { shown: notBlocked, refused };
+  const allowance: StoryAllowance = { blocked, authors: new Set(notBlocked.map((story) => story.user_id)), stories: vouched };
+  if (rank.size === 0) return { shown: notBlocked, allowance };
 
   // Anything the ranker excluded is REMOVED, not just demoted. On this surface the exclusions are
   // blocks and mutes, and a blocked account's story must not appear at the end of the strip — it
@@ -78,8 +96,8 @@ export function storiesStripDraw<T extends StripStory>(input: StoriesStripInput<
   const eligible = notBlocked.filter((story) => rank.has(story.id));
   // If the ranker returned nothing recognisable (a shape change, a stale snapshot), fall back
   // rather than emptying the strip — still block-filtered, via `notBlocked`.
-  if (eligible.length === 0) return { shown: notBlocked, refused };
-  return { shown: eligible.sort(byRank(rank)), refused };
+  if (eligible.length === 0) return { shown: notBlocked, allowance };
+  return { shown: eligible.sort(byRank(rank)), allowance };
 }
 
 /**
@@ -87,14 +105,15 @@ export function storiesStripDraw<T extends StripStory>(input: StoriesStripInput<
  * story was opened — frozen so that nothing landing in the background changes the reader's session
  * under them, except a block: never a story by an account the reader has blocked or muted (from the
  * viewer's own menu or anywhere else: lib/recommendations/blocking.ts sessionBlocks), nor one the
- * caller's block rule refuses since (`refused` above). The same array when nothing is left out, so
- * the slides built from it are not rebuilt.
+ * caller's `allowance` does not cover now (above) — the same rule the strip draws by, so a story
+ * that left the strip because a fresh answer left it out leaves the viewer too. The same array when
+ * nothing is left out, so the slides built from it are not rebuilt.
  */
 export function lightboxStoriesAllowed<T extends StripStory>(
   frozen: T[],
   sessionBlocks: ReadonlySet<string>,
-  refusedIds: ReadonlySet<string> | undefined,
+  allowance: StoryAllowance | undefined,
 ): T[] {
-  const allowed = frozen.filter((story) => !sessionBlocks.has(story.user_id) && !refusedIds?.has(story.id));
+  const allowed = frozen.filter((story) => !sessionBlocks.has(story.user_id) && (!allowance || mayShow(allowance, story)));
   return allowed.length === frozen.length ? frozen : allowed;
 }

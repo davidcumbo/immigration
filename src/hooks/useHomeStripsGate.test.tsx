@@ -2,7 +2,13 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HOME_PAGE_TIMEOUT_MS, beginHomeFirstPage, resetHomeAggregator, settleHomeFirstPage } from '../lib/homeAggregatorClient';
+import {
+  HOME_PAGE_TIMEOUT_MS,
+  beginHomeFirstPage,
+  homeFirstPageSent,
+  resetHomeAggregator,
+  settleHomeFirstPage,
+} from '../lib/homeAggregatorClient';
 import { HOME_STRIPS_WAIT_MS } from '../lib/homeStrips';
 import { useHomeStripsGate, type HomeStripsGate } from './useHomeStripsGate';
 
@@ -98,6 +104,32 @@ describe('useHomeStripsGate', () => {
     advance(HOME_PAGE_TIMEOUT_MS - 1);
     expect(now()).toEqual({ mayFetch: false, waiting: true });
     advance(1);
+    expect(now()).toEqual({ mayFetch: true, waiting: false });
+  });
+
+  it('counts the hold from when the page\'s request leaves, as the request\'s own timeout does — not from when the page began', () => {
+    mount();
+    act(() => { settleHomeFirstPage(beginHomeFirstPage(), 'served'); });
+    let page = 0;
+    act(() => { page = beginHomeFirstPage(); });
+    // The feed's own requests come first (a feed session that turned out not to open), 3 s.
+    advance(3000);
+    act(() => { homeFirstPageSent(page); });
+    advance(HOME_PAGE_TIMEOUT_MS - 1);
+    expect(seen.every((gate) => !gate.mayFetch)).toBe(true);
+    advance(1);
+    expect(now()).toEqual({ mayFetch: true, waiting: false });
+  });
+
+  it('a request sent for a page a newer one replaced moves nothing', () => {
+    mount();
+    act(() => { settleHomeFirstPage(beginHomeFirstPage(), 'served'); });
+    let older = 0;
+    act(() => { older = beginHomeFirstPage(); });
+    act(() => { beginHomeFirstPage(); });
+    advance(3000);
+    act(() => { homeFirstPageSent(older); });
+    advance(HOME_PAGE_TIMEOUT_MS - 3000);
     expect(now()).toEqual({ mayFetch: true, waiting: false });
   });
 });
