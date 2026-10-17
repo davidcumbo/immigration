@@ -120,6 +120,12 @@ built ONLY into `dist-console` — a `pages:deploy` does not update them. Any re
 
 ## Adding or removing a staff member
 
+**The owner owns the Access list (since 2026-10-17).** In the Cloudflare dashboard: Zero Trust →
+Access controls → Policies → "himmih-console staff" → Include → Emails: add or delete the e-mail
+(the same as the HIMMIH account's) and save — it applies at once. `apply` never removes an e-mail
+already in that list; it only adds admitted staff that are missing. To remove someone: delete the
+e-mail there AND deactivate them in the dashboard (the database refuses them at once).
+
 - Add the worker in the dashboard (Financeiro → Colaboradores), then
   `node scripts/console-setup.mjs apply` — the Access allowlist follows the database.
 - The owner can narrow it: `node scripts/console-setup.mjs allow <e-mail>[,<e-mail>…]` stores
