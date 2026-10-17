@@ -212,13 +212,14 @@ function SpecialistSearchBar({ value, onChange, onSubmit, label }: { value: stri
 /**
  * One specialist. The photo in a rounded square keeps the directory's gradient — the card's own colour
  * rising from the bottom, a light shade at the top — and carries (owner, 2026-10-17):
- *   - at the top corner, the rating when there are reviews and, to its right, the verification seal
+ *   - at the top corner, the rating as stars only when there are reviews and, to its right, the seal
  *     when HIMMIH verified the specialist ("estrelas de avaliação devem aparecer no lado esquerdo do
  *     verificado"; the seal bare, "remova o contorno");
  *   - on the gradient at the bottom, the name: sized from the card's width, at most two lines, never
  *     past the card's edges ("o nome deve estar sobre a foto, na parte inferior").
+ *   - under the stars, the place.
  * Under the photo, what a specialist has ("os especialistas não têm preço, organize de acordo o que aí
- * existe"): the category (and how many more), the place, and the menu of services. The photo and the
+ * existe"): the category (and how many more) and the menu of services. The photo and the
  * name open the specialist's page.
  */
 function SpecialistCard({ specialist }: { specialist: Specialist }) {
@@ -235,15 +236,28 @@ function SpecialistCard({ specialist }: { specialist: Specialist }) {
           <span className="specialist-card-shade bg-gradient-to-t from-surface via-transparent to-black/40" aria-hidden="true" />
           <span className="specialist-card-name">{specialist.name}</span>
         </Link>
-        {(specialist.rating !== null || specialist.isVerified) && (
+        {(specialist.rating !== null || specialist.isVerified || specialist.location) && (
           <div className="specialist-card-marks">
-            {/* Rating badge — only for a specialist who has reviews. Black on the blue accent. */}
-            {specialist.rating !== null && (
-              <span className="specialist-card-rating bg-accent text-black">
-                <Star className="fill-black" aria-hidden="true" /> {specialist.rating.toFixed(1)} ({specialist.reviews})
+            {(specialist.rating !== null || specialist.isVerified) && (
+              <div className="specialist-card-marks-row">
+                {/* The rating as stars only — no number (owner, 2026-10-17); its value is read out. */}
+                {specialist.rating !== null && (
+                  <span className="specialist-card-rating bg-accent text-black" role="img" aria-label={`${specialist.rating.toFixed(1)} / 5`}>
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Star key={star} className={star <= Math.round(specialist.rating!) ? 'fill-black' : undefined} aria-hidden="true" />
+                    ))}
+                  </span>
+                )}
+                {specialist.isVerified && <VerifiedBadge className="specialist-card-seal" label={t('verified')} />}
+              </div>
+            )}
+            {/* The place, under the stars. */}
+            {specialist.location && (
+              <span className="specialist-card-place">
+                <MapPin aria-hidden="true" />
+                <span className="truncate">{specialist.location}</span>
               </span>
             )}
-            {specialist.isVerified && <VerifiedBadge className="specialist-card-seal" label={t('verified')} />}
           </div>
         )}
       </div>
@@ -252,12 +266,6 @@ function SpecialistCard({ specialist }: { specialist: Specialist }) {
           <p className="specialist-card-line">
             <span className="truncate">{t(category) || category}</span>
             {moreCategories.length > 0 && <span className="shrink-0">+{moreCategories.length}</span>}
-          </p>
-        )}
-        {specialist.location && (
-          <p className="specialist-card-line">
-            <MapPin size={13} className="shrink-0" aria-hidden="true" />
-            <span className="truncate">{specialist.location}</span>
           </p>
         )}
         <div className="specialist-card-actions">

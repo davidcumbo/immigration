@@ -119,16 +119,35 @@ body .specialist-card-name {
   right: 10px;
   z-index: 1;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-end;
   gap: 6px;
   max-width: calc(100% - 20px);
 }
+.specialist-card-marks-row { display: flex; align-items: center; gap: 6px; max-width: 100%; }
+/* The place, under the stars: white on a dark veil, as the directory's place tag always was. */
+.specialist-card-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  color: #ffffff;
+  background: rgba(0, 0, 0, 0.6);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+.specialist-card-place > svg { flex: none; width: 11px; height: 11px; }
 :is(#root, body) .specialist-card-seal { flex: none; width: 26px; height: 26px; vertical-align: 0; }
 /* The rating: black and bold on the blue (the colours come from `bg-accent text-black`). */
 .specialist-card-rating {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 1px;
   height: 24px;
   padding: 0 8px;
   border-radius: 999px;
@@ -151,9 +170,16 @@ body .specialist-card-name {
     gap: clamp(4px, 3.3cqi, 6px);
     max-width: calc(100% - 2 * clamp(7px, 5.5cqi, 10px));
   }
+  .specialist-card-marks-row { gap: clamp(4px, 3.3cqi, 6px); }
+  .specialist-card-place {
+    height: clamp(18px, 12cqi, 22px);
+    padding: 0 clamp(6px, 4.4cqi, 8px);
+    font-size: clamp(10px, 6.2cqi, 11px);
+  }
+  .specialist-card-place > svg { width: clamp(9px, 6cqi, 11px); height: clamp(9px, 6cqi, 11px); }
   :is(#root, body) .specialist-card-seal { width: clamp(20px, 14cqi, 26px); height: clamp(20px, 14cqi, 26px); }
   .specialist-card-rating {
-    gap: clamp(2px, 1.6cqi, 3px);
+    gap: 1px;
     height: clamp(20px, 13cqi, 24px);
     padding: 0 clamp(6px, 4.4cqi, 8px);
     font-size: clamp(10px, 6.6cqi, 12px);
@@ -161,7 +187,7 @@ body .specialist-card-name {
   .specialist-card-rating > svg { width: clamp(9px, 6cqi, 11px); height: clamp(9px, 6cqi, 11px); }
 }
 
-/* What a specialist has, under the photo: the category and the place, then the menu of services. */
+/* What a specialist has, under the photo: the category, then the menu of services. */
 .specialist-card-body {
   display: flex;
   flex: 1 1 auto;

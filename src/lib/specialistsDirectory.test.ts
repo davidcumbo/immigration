@@ -112,7 +112,9 @@ describe('what /specialists reads', () => {
     expect(PAGE).not.toMatch(/price/i);
     expect(PAGE).not.toContain('openBooking');
     expect(PAGE).not.toContain("t('bookConsultation')");
-    expect(PAGE).toContain('{specialist.location && (');
+    // Stars only, no number; the place under them.
+    expect(PAGE).not.toContain('specialist.rating.toFixed(1)} (');
+    expect(PAGE).toContain('<span className="specialist-card-place">');
     expect(PAGE).toContain("<Link to={`${href}?tab=menu`}");
     const CSS = readSource('src/components/specialists/specialists.css');
     expect(CSS).not.toMatch(/\.market-/);
