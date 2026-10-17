@@ -19,9 +19,17 @@
  *
  * Responses are never cached (Cache-Control: no-store) and never say whether an e-mail is
  * registered beyond what Supabase itself already tells a signup form.
+ *
+ * THE STAFF CONSOLE'S SIGN-IN (/api/auth/console-signin) is the same password sign-in with the
+ * same quotas and locks, reachable only through the console's Worker (worker/console/index.ts):
+ * the request must carry a fresh console link (worker/console/link.ts) signed with
+ * CONSOLE_LINK_SECRET, its Origin must be the console's own, and the e-mail typed must be the
+ * person Cloudflare Access identified. There is no Turnstile there — Access already proved a known
+ * person at the edge — and no sign-up or recovery.
  */
 import { validatePersonName } from '../../src/lib/personName';
 import { sha256Hex } from '../sso/core';
+import { CONSOLE_LINK_HEADER, CONSOLE_SIGNIN_PATH, consoleLinkSecrets, verifyConsoleLink, type ConsoleLink } from '../console/link';
 import type { AuthGuardOp, AuthGuardResult, LockPolicy } from './guard';
 
 export interface AuthGatewayEnv {
@@ -31,6 +39,9 @@ export interface AuthGatewayEnv {
   SIGNING_SECRET: string;
   /** Comma-separated https origins that may call these routes. Defaults to the two HIMMIH hosts. */
   AUTH_ALLOWED_ORIGINS?: string;
+  /** Shared with the staff console's Worker only; see worker/console/link.ts. */
+  CONSOLE_LINK_SECRET?: string;
+  CONSOLE_LINK_SECRET_PREVIOUS?: string;
 }
 
 export interface GeoRow {
@@ -51,7 +62,7 @@ export interface AuthGatewayDeps {
   log(event: string, data: Record<string, unknown>): void;
 }
 
-export const AUTH_GATEWAY_PATHS = ['/api/auth/signin', '/api/auth/signup', '/api/auth/recover'] as const;
+export const AUTH_GATEWAY_PATHS = ['/api/auth/signin', '/api/auth/signup', '/api/auth/recover', CONSOLE_SIGNIN_PATH] as const;
 type AuthPath = (typeof AUTH_GATEWAY_PATHS)[number];
 type AuthAction = 'signin' | 'signup' | 'recover';
 
@@ -313,17 +324,25 @@ interface Context {
   hostnames: Set<string>;
   env: AuthGatewayEnv;
   deps: AuthGatewayDeps;
+  /** Set only on the staff console's sign-in, from a verified console link. */
+  consoleLink?: ConsoleLink;
 }
 
-async function signin({ body, ip, hostnames, env, deps }: Context): Promise<Response> {
+async function signin({ body, ip, hostnames, env, deps, consoleLink }: Context): Promise<Response> {
   const email = validateEmail(body.email);
   const password = validatePassword(body.password, email, false);
+  // On the console, only the person Access identified may sign in. The form shows that address
+  // read-only, so a different one means a tampered request: no attempt is made or counted.
+  if (consoleLink && email !== consoleLink.email) {
+    deps.log('auth_signin', { outcome: 'console_identity_mismatch', console: true });
+    throw refuse(403, 'invalid_request');
+  }
 
   const ipKey = await keyFor(env, 'ip', ip);
   if (!(await deps.quota(ipKey, 'auth-signin-ip', AUTH_LIMITS.signinPerIp.windowSeconds, AUTH_LIMITS.signinPerIp.max))) {
     throw refuse(429, 'too_many_attempts', { retryAfterSeconds: AUTH_LIMITS.signinPerIp.windowSeconds });
   }
-  await verifyTurnstile(body.turnstileToken, 'signin', ip, hostnames, env, deps);
+  if (!consoleLink) await verifyTurnstile(body.turnstileToken, 'signin', ip, hostnames, env, deps);
 
   const accountKey = `auth:account:${await keyFor(env, 'email', email)}`;
   const pairKey = `auth:pair:${await keyFor(env, 'email+ip', `${email}\u0000${ip}`)}`;
@@ -334,7 +353,7 @@ async function signin({ body, ip, hostnames, env, deps }: Context): Promise<Resp
   if (result.status === 200 && result.body?.access_token && result.body?.refresh_token) {
     // A success clears this account's waits; the IP's count is left to decay on its own.
     await Promise.all([deps.guard(pairKey, { op: 'lock-reset' }), deps.guard(accountKey, { op: 'lock-reset' })]).catch(() => undefined);
-    deps.log('auth_signin', { outcome: 'ok' });
+    deps.log('auth_signin', { outcome: 'ok', console: Boolean(consoleLink) });
     return respond(deps, 200, {
       ok: true,
       session: {
@@ -355,13 +374,13 @@ async function signin({ body, ip, hostnames, env, deps }: Context): Promise<Resp
       deps.guard(ipLockKey, { op: 'lock-fail', policy: AUTH_LIMITS.ipLock as unknown as LockPolicy }),
     ]);
     const wait = Math.max(pair.retryAfterSeconds, account.retryAfterSeconds, ipLock.retryAfterSeconds);
-    deps.log('auth_signin', { outcome: 'invalid_credentials', locked: wait > 0 });
+    deps.log('auth_signin', { outcome: 'invalid_credentials', locked: wait > 0, console: Boolean(consoleLink) });
     throw refuse(401, 'invalid_credentials', {
       retryAfterSeconds: wait > 0 ? wait : undefined,
       freeFailuresLeft: wait > 0 ? 0 : pair.freeFailuresLeft,
     });
   }
-  deps.log('auth_signin', { outcome: errorCodeOf(result) || `http_${result.status}` });
+  deps.log('auth_signin', { outcome: errorCodeOf(result) || `http_${result.status}`, console: Boolean(consoleLink) });
   throw upstreamRefusal(result);
 }
 
@@ -432,6 +451,8 @@ const ROUTES: Record<AuthPath, (context: Context) => Promise<Response>> = {
   '/api/auth/signin': signin,
   '/api/auth/signup': signup,
   '/api/auth/recover': recover,
+  // The same sign-in; handleAuthRequest has already required a verified console link.
+  [CONSOLE_SIGNIN_PATH]: signin,
 };
 
 /** Returns null for any path that is not an auth route, so the caller can fall through. */
@@ -446,7 +467,23 @@ export async function handleAuthRequest(
   if (request.method !== 'POST') return respond(deps, 405, { ok: false, code: 'invalid_request' }, { Allow: 'POST' });
 
   try {
-    const origins = allowedOrigins(env);
+    // The console's route opens only with a link the console's Worker signed for this very
+    // request; its one allowed origin is the console's own, named inside that link.
+    let consoleLink: ConsoleLink | undefined;
+    if (url.pathname === CONSOLE_SIGNIN_PATH) {
+      const verified = await verifyConsoleLink(
+        request.headers.get(CONSOLE_LINK_HEADER),
+        consoleLinkSecrets(env),
+        { method: request.method, path: url.pathname },
+        Math.floor(Date.now() / 1000),
+      );
+      if (!verified) {
+        deps.log('auth_console_link_refused', {});
+        throw refuse(403, 'origin_not_allowed');
+      }
+      consoleLink = verified;
+    }
+    const origins = consoleLink ? [`https://${consoleLink.host}`] : allowedOrigins(env);
     const origin = request.headers.get('Origin') ?? '';
     if (!origins.includes(origin)) throw refuse(403, 'origin_not_allowed');
     if (!(request.headers.get('Content-Type') ?? '').toLowerCase().startsWith('application/json')) throw refuse(415, 'invalid_request');
@@ -466,7 +503,7 @@ export async function handleAuthRequest(
     }
 
     const hostnames = new Set(origins.map((value) => new URL(value).hostname.toLowerCase()));
-    return await route({ request, body, origin, ip: clientIp(request), hostnames, env, deps });
+    return await route({ request, body, origin, ip: clientIp(request), hostnames, env, deps, consoleLink });
   } catch (error) {
     if (error instanceof AuthRefusal) {
       const extra: Record<string, string> = error.body.retryAfterSeconds ? { 'Retry-After': String(error.body.retryAfterSeconds) } : {};

@@ -289,6 +289,12 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   TURNSTILE_SECRET_KEY?: string;
   /** Comma-separated origins allowed to call /api/auth/*. Defaults to https://immitrip.com and www. */
   AUTH_ALLOWED_ORIGINS?: string;
+  /**
+   * Shared ONLY with the staff console's Worker (worker/console/link.ts): opens the console's
+   * sign-in route. Absent → that route refuses everything. _PREVIOUS is accepted during a rotation.
+   */
+  CONSOLE_LINK_SECRET?: string;
+  CONSOLE_LINK_SECRET_PREVIOUS?: string;
   /** How a token is confirmed against Supabase Auth: "always" (default) | "shared" | "local" — see getUserId. */
   AUTH_REMOTE_CHECK?: string;
   // --- The edge database transport (worker/db/, docs/runbooks/edge-db.md) ------------------

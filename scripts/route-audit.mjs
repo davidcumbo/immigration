@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
+import { CONSOLE_ONLY } from './console-isolation.mjs';
 
 const ROOT = process.cwd();
 const failures = [];
@@ -118,9 +119,18 @@ walk('src');
 // (src/business/BusinessApp.tsx, served only on business.immitrip.com). Each has its own router,
 // so each is audited against its own route table: a link inside src/ads/ must resolve to an Ads
 // route, one inside src/business/ to a Business route, and any other link to a HIMMIH route.
+// A fourth, the staff console (src/console/ConsoleApp.tsx, its own build and Worker): its screens
+// are the modules scripts/console-isolation.mjs lists as console-only.
 const ADS_APP_DIR = 'src/ads/';
 const BUSINESS_APP_DIR = 'src/business/';
-const appFor = (relative) => (relative.startsWith(ADS_APP_DIR) ? 'ads' : relative.startsWith(BUSINESS_APP_DIR) ? 'business' : 'social');
+const isConsoleModule = (relative) => CONSOLE_ONLY.some((prefix) => relative === prefix || (prefix.endsWith('/') && relative.startsWith(prefix)));
+const appFor = (relative) => (relative.startsWith(ADS_APP_DIR) ? 'ads'
+  : relative.startsWith(BUSINESS_APP_DIR) ? 'business'
+    : isConsoleModule(relative.split(':')[0]) ? 'console'
+      : 'social');
+// A document navigation to a server endpoint (e.g. the console's sign-out, which answers with
+// Clear-Site-Data) is not an application route.
+const isServerEndpoint = (target) => target.startsWith('/api/');
 function loadRoutes(relative) {
   const text = fs.readFileSync(path.join(ROOT, relative), 'utf8');
   const paths = Array.from(text.matchAll(/<Route\s+path="([^"]+)"/g), (match) => match[1]).filter((route) => route !== '*');
@@ -134,6 +144,7 @@ function loadRoutes(relative) {
 const concreteRoutes = loadRoutes('src/App.tsx');
 const adsRoutes = loadRoutes('src/ads/AdsApp.tsx');
 const businessRoutes = loadRoutes('src/business/BusinessApp.tsx');
+const consoleRoutes = loadRoutes('src/console/ConsoleApp.tsx');
 
 const navigationTargets = [];
 const routeContainers = [];
@@ -173,7 +184,7 @@ for (const relative of sourceFiles) {
       && ['window.location.assign', 'window.location.replace'].includes(node.expression.getText(sourceFile))
     ) {
       const internalTargets = expressionTargets(node.arguments[0]).filter(
-        (target) => target.startsWith('/') && !target.startsWith('//'),
+        (target) => target.startsWith('/') && !target.startsWith('//') && !isServerEndpoint(target),
       );
       if (internalTargets.length) {
         failures.push(sourceLocation(node, sourceFile, relative) + ': internal navigation must use React Router');
@@ -235,6 +246,10 @@ for (const relative of sourceFiles) {
 const socialContainers = routeContainers.filter((location) => appFor(location) === 'social');
 const adsContainers = routeContainers.filter((location) => location.startsWith(ADS_APP_DIR));
 const businessContainers = routeContainers.filter((location) => location.startsWith(BUSINESS_APP_DIR));
+const consoleContainers = routeContainers.filter((location) => appFor(location) === 'console');
+if (consoleContainers.length !== 1 || !consoleContainers[0].startsWith('src/console/ConsoleApp.tsx:')) {
+  failures.push('The staff console must have exactly one <Routes> tree, in src/console/ConsoleApp.tsx (found ' + consoleContainers.length + ')');
+}
 if (socialContainers.length !== 1) {
   failures.push('Expected exactly one mounted <Routes> tree, found ' + socialContainers.length);
 } else if (!socialContainers[0].startsWith('src/components/RedditNavigation.tsx:')) {
@@ -248,7 +263,7 @@ if (businessContainers.length !== 1 || !businessContainers[0].startsWith('src/bu
 }
 
 for (const navigation of navigationTargets) {
-  const routes = navigation.app === 'ads' ? adsRoutes : navigation.app === 'business' ? businessRoutes : concreteRoutes;
+  const routes = { ads: adsRoutes, business: businessRoutes, console: consoleRoutes }[navigation.app] ?? concreteRoutes;
   if (!routes.some((route) => matchesDefinedRoute(navigation.target, route))) {
     failures.push(navigation.location + ': no route matches internal destination ' + navigation.target);
   }
@@ -277,7 +292,9 @@ console.log(
   + adsRoutes.length
   + ' Ads, + '
   + businessRoutes.length
-  + ' Business), '
+  + ' Business, + '
+  + consoleRoutes.length
+  + ' console), '
   + navigationTargets.length
   + ' static internal destinations, one mounted route tree.',
 );

@@ -407,7 +407,9 @@ describe('the gate as a script', () => {
       out = `${error.stdout}${error.stderr}`;
     }
     expect(out).toMatch(/Security gate (?:passed|failed)/);
-  });
+    // The whole gate runs in the child: 8–10 s on its own, well past vitest's 15 s default once a
+    // full parallel suite shares the machine. What is asserted here is the entry-point guard, not speed.
+  }, 60_000);
 
   it('runs plainly inside security:check, before every build and deploy', () => {
     const scripts = JSON.parse(fs.readFileSync('package.json', 'utf8')).scripts;

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { publicSiteUrl } from '../lib/publicSite';
+import { safeExternalHref } from '../lib/safeUrl';
 import { CheckCircle2, XCircle, Loader2, ExternalLink, Briefcase } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -167,15 +168,15 @@ export const AdminServiceApprovals: React.FC<AdminServiceApprovalsProps> = ({ on
                     {service.title || service.name || t('anonymous') || 'Serviço'}
                   </span>
                   {service.business_id && (
-                    <Link
-                      to={`/specialists/${service.business_id}`}
+                    <a
+                      href={safeExternalHref(publicSiteUrl(`/specialists/${service.business_id}`))}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center gap-1.5 text-xs font-bold text-accent hover:underline"
                     >
                       {service.business?.business_name || t('viewFullPost') || 'Ver página'}
                       <ExternalLink size={11} className="shrink-0" />
-                    </Link>
+                    </a>
                   )}
                   <span className="text-xs font-bold text-muted-foreground ml-auto">
                     {new Date(service.created_at).toLocaleString()}

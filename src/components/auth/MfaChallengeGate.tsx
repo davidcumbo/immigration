@@ -159,7 +159,7 @@ export function MfaChallengeGate({ onVerified }: { onVerified: () => void }) {
               autoFocus
             />
 
-            {error && <p className="text-xs text-danger text-center">{error}</p>}
+            {error && <p role="alert" className="text-xs text-error text-center">{error}</p>}
 
             <button
               type="button"
@@ -207,7 +207,7 @@ export function MfaChallengeGate({ onVerified }: { onVerified: () => void }) {
               </ol>
 
               {recoveryNotice && (
-                <p className="text-xs text-danger mt-3 leading-relaxed">{recoveryNotice}</p>
+                <p role="alert" className="text-xs text-error mt-3 leading-relaxed">{recoveryNotice}</p>
               )}
 
               <button

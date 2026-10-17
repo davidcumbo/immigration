@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { staffConsoleFailures } from './console-isolation.mjs';
+import { parseJsonc, stripJsonComments } from './jsonc.mjs';
 
 const ROOT = process.cwd();
 const failures = [];
@@ -758,36 +760,9 @@ function collectCodeFiles(root) {
   return files;
 }
 
-/** Removes line and block comments from JSONC without looking inside strings (a URL carries "//"). */
-export function stripJsonComments(text) {
-  let out = '';
-  let i = 0;
-  while (i < text.length) {
-    const ch = text[i];
-    if (ch === '"') {
-      let j = i + 1;
-      while (j < text.length && text[j] !== '"') {
-        if (text[j] === '\\') j += 1;
-        j += 1;
-      }
-      out += text.slice(i, j + 1);
-      i = j + 1;
-    } else if (ch === '/' && text[i + 1] === '/') {
-      while (i < text.length && text[i] !== '\n') i += 1;
-    } else if (ch === '/' && text[i + 1] === '*') {
-      const end = text.indexOf('*/', i + 2);
-      i = end === -1 ? text.length : end + 2;
-    } else {
-      out += ch;
-      i += 1;
-    }
-  }
-  return out;
-}
-
-export function parseJsonc(text) {
-  return JSON.parse(stripJsonComments(text).replace(/,(\s*[}\]])/g, '$1'));
-}
+// The JSONC helpers live in ./jsonc.mjs (the console rules use them too); re-exported for the
+// edge-transport rule tests, which import them from here.
+export { parseJsonc, stripJsonComments };
 
 /** SQL without its `--` and block comments. */
 function stripSqlComments(sql) {
@@ -1217,6 +1192,12 @@ export function edgeDbTransportFailures(root) {
 }
 
 for (const failure of edgeDbTransportFailures(ROOT)) fail(failure);
+
+// --- The staff console (src/console, worker/console): no admin or employee code in a public
+// bundle, Cloudflare Access verified before any byte, and the console's hostname in no file.
+// The rules live in scripts/console-isolation.mjs, which the deploy scripts also run on the
+// built output.
+for (const failure of staffConsoleFailures(ROOT)) fail(failure);
 
 // Reporting happens only when this file is the script being run: an import (the rule tests)
 // must neither print nor exit.

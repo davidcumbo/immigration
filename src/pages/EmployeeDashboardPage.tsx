@@ -18,11 +18,11 @@ import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { PageHeader } from '../components/ui/PageHeader';
 
 const MODULE_META: Record<PendingModuleRow['module'], { label: string; icon: React.ElementType; href: string }> = {
-  accommodations: { label: 'Alojamentos', icon: Home, href: '/admin?tab=postapprovals' },
-  businesses: { label: 'Páginas de Negócio', icon: Building2, href: '/admin?tab=postapprovals' },
-  services: { label: 'Serviços', icon: Utensils, href: '/admin?tab=postapprovals' },
-  menus: { label: 'Menus', icon: Utensils, href: '/admin?tab=postapprovals' },
-  posts: { label: 'Publicações', icon: FileText, href: '/admin?tab=postapprovals' },
+  accommodations: { label: 'Alojamentos', icon: Home, href: '/?tab=postapprovals' },
+  businesses: { label: 'Páginas de Negócio', icon: Building2, href: '/?tab=postapprovals' },
+  services: { label: 'Serviços', icon: Utensils, href: '/?tab=postapprovals' },
+  menus: { label: 'Menus', icon: Utensils, href: '/?tab=postapprovals' },
+  posts: { label: 'Publicações', icon: FileText, href: '/?tab=postapprovals' },
 };
 
 /**

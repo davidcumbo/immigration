@@ -3,6 +3,7 @@ import { ShieldCheck, ShieldOff, Loader2, KeyRound, Copy, Check, X } from 'lucid
 import { supabase } from '../../lib/supabase';
 import { useToast } from '../../lib/ToastContext';
 import { useLanguage } from '../../lib/LanguageContext';
+import { qrImageSrc } from '../../lib/mfaQr';
 import { cn } from '../../lib/utils';
 
 /**
@@ -199,11 +200,7 @@ export function TwoFactorSettings() {
                 data-URI (not dangerouslySetInnerHTML) so the SVG cannot execute script. */}
             <div className="w-40 h-40 bg-white rounded-md p-2 border border-border">
               <img
-                src={
-                  enroll.qrSvg.startsWith('data:')
-                    ? enroll.qrSvg
-                    : `data:image/svg+xml;utf8,${encodeURIComponent(enroll.qrSvg)}`
-                }
+                src={qrImageSrc(enroll.qrSvg)}
                 alt={t('mfaQrAlt') || 'Código QR de autenticação'}
                 className="w-full h-full"
               />

@@ -7,6 +7,7 @@ import { useToast } from '../lib/ToastContext';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { safeExternalHref } from '../lib/safeUrl';
+import { publicSiteUrl } from '../lib/publicSite';
 import { cn } from '../lib/utils';
 import { countryName } from '../talentProfile/format';
 import {
@@ -408,7 +409,7 @@ function VerificationReview({ id, onBack }: { id: string; onBack(): void }) {
                 <Row name={t('verifyAdminPagesCreated') || 'Páginas criadas'}>{String(owner.pages_created)}</Row>
               </div>
               <div className="px-6 py-4 border-t border-border">
-                <a href={`/profile/${owner.id}`} target="_blank" rel="noopener noreferrer" className="ui-pill">
+                <a href={safeExternalHref(publicSiteUrl(`/profile/${owner.id}`))} target="_blank" rel="noopener noreferrer" className="ui-pill">
                   {t('verifyAdminViewProfile') || 'Perfil HIMMIH'}<ExternalLink size={14} aria-hidden="true" />
                 </a>
               </div>

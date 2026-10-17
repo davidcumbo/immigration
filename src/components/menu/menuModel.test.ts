@@ -5,8 +5,6 @@ const ctx = (over: Partial<MenuContext> = {}): MenuContext => ({
   t: (k) => k,
   language: 'pt',
   signedIn: true,
-  isAdmin: true,
-  isWorker: true,
   datingParticipating: true,
   hasNewMessages: false,
   hasNewNotifications: false,
@@ -31,7 +29,7 @@ const LEGACY_ROUTES = [
   '/relationships', '/messages', '/notifications',
   // "Explorar" lives at /search (its Explore grid); the old '/popular' was never a route.
   '/', '/community', '/search', '/shorts', '/countries', '/blog', '/statistics', '/reservations',
-  '/profile', '/credits', '/settings', '/admin',
+  '/profile', '/credits', '/settings',
   ...['infantil', 'primaria', 'secundaria', 'tecnico', 'superior', 'linguas', 'especializada', 'especial', 'adultos']
     .map((c) => `/education?category=${c}`),
 ];
@@ -47,17 +45,16 @@ describe('the platform menu keeps every destination', () => {
   });
 
   it('offers the conditional destinations only when they apply', () => {
-    const plain = menuRoutes(buildMenuPages(ctx({ isAdmin: false, isWorker: false, datingParticipating: false, eduExpanded: false })));
+    const plain = menuRoutes(buildMenuPages(ctx({ datingParticipating: false, eduExpanded: false })));
     expect(plain.has('/relationships')).toBe(false);
-    expect(plain.has('/admin')).toBe(false);
     // The education categories are an accordion: closed, only the page itself is reachable.
     expect(plain.has('/education')).toBe(true);
     expect(plain.has('/education?category=infantil')).toBe(false);
   });
 
-  it('offers each panel to the role that owns it', () => {
-    expect(menuRoutes(buildMenuPages(ctx({ isAdmin: true, isWorker: false }))).has('/admin')).toBe(true);
-    expect(menuRoutes(buildMenuPages(ctx({ isAdmin: false, isWorker: true }))).has('/admin')).toBe(true);
+  it('never offers a staff panel: those live in the staff console, unnamed here', () => {
+    const routes = [...menuRoutes(buildMenuPages(ctx()))];
+    expect(routes.filter((route) => /^\/(admin|employee)\b/.test(route))).toEqual([]);
   });
 
   it('has the actions that are not routes: support, sign out, theme, language, the education accordion', () => {

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { publicSiteUrl } from '../lib/publicSite';
+import { safeExternalHref } from '../lib/safeUrl';
 import {
   CheckCircle2,
   XCircle,
@@ -246,7 +247,7 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
   };
 
   const authorLink = (post: QueuePost) =>
-    post.business?.id ? `/specialists/${post.business.id}` : `/profile/${post.author_id}`;
+    publicSiteUrl(post.business?.id ? `/specialists/${post.business.id}` : `/profile/${post.author_id}`);
 
   const authorName = (post: QueuePost) =>
     post.business?.business_name || post.author?.full_name || t('anonymous') || 'Anónimo';
@@ -444,15 +445,15 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
                 <div key={post.id} className="bg-surface border border-border rounded-sm p-4 sm:p-5">
                   {/* Author — clickable through to their profile or business page */}
                   <div className="flex flex-wrap items-center gap-2 mb-3">
-                    <Link
-                      to={authorLink(post)}
+                    <a
+                      href={safeExternalHref(authorLink(post))}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center gap-1.5 text-sm font-bold text-accent hover:underline"
                     >
                       {authorName(post)}
                       <ExternalLink size={12} className="shrink-0" />
-                    </Link>
+                    </a>
 
                     {post.business?.id && (
                       <span className="text-xs font-bold px-1.5 py-0.5 rounded-sm bg-accent/10 text-accent border border-accent/20">
@@ -506,8 +507,8 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
                       </span>
                     )}
                     {post.referenced_article && (
-                      <Link
-                        to={`/blog?slug=${encodeURIComponent(post.referenced_article.slug)}`}
+                      <a
+                        href={safeExternalHref(publicSiteUrl(`/blog?slug=${encodeURIComponent(post.referenced_article.slug)}`))}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="flex items-center gap-1 text-xs font-bold text-muted-foreground hover:text-accent transition-colors px-2 py-0.5 bg-surface-2 border border-border rounded-sm max-w-[220px]"
@@ -515,16 +516,16 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
                       >
                         <Link2 size={11} className="shrink-0" />
                         <span className="truncate">{post.referenced_article.title}</span>
-                      </Link>
+                      </a>
                     )}
-                    <Link
-                      to={`/post/${post.id}`}
+                    <a
+                      href={safeExternalHref(publicSiteUrl(`/post/${post.id}`))}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center gap-1 text-xs font-bold text-muted-foreground hover:text-accent transition-colors px-2 py-0.5 border border-border rounded-sm"
                     >
                       <ExternalLink size={11} /> {t('viewFullPost') || 'Ver publicação'}
-                    </Link>
+                    </a>
                   </div>
 
                   {post.moderation_note && filter !== 'pending' && (

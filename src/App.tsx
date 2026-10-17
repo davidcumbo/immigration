@@ -38,8 +38,9 @@ const CountriesPage = lazy(() => import('./pages/CountriesPage').then(m => ({ de
 const PathPage = lazy(() => import('./pages/PathPage').then(m => ({ default: m.PathPage })));
 const ScholarshipsPage = lazy(() => import('./pages/ScholarshipsPage').then(m => ({ default: m.ScholarshipsPage })));
 const Dashboard = lazy(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
-const AdminPage = lazy(() => import('./pages/AdminPage').then(m => ({ default: m.AdminPage })));
-const EmployeeDashboardPage = lazy(() => import('./pages/EmployeeDashboardPage').then(m => ({ default: m.EmployeeDashboardPage })));
+// The admin dashboard and the employee panel are NOT routes of this app: they live only in the
+// staff console (src/console, its own build and Worker, behind Cloudflare Access). This bundle
+// carries no admin code and names no console address — the security gate checks both.
 const CreditsPage = lazy(() => import('./pages/CreditsPage').then(m => ({ default: m.CreditsPage })));
 const DiscoverCommunitiesPage = lazy(() => import('./pages/DiscoverCommunitiesPage').then(m => ({ default: m.DiscoverCommunitiesPage })));
 const PeoplePage = lazy(() => import('./pages/PeoplePage').then(m => ({ default: m.PeoplePage })));
@@ -418,7 +419,7 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
   // A video session is a full-screen call: no bar, no rail, no dock — the same bare frame as
   // Shorts' canvas, and like the auth screens nothing floats over it either.
   const isCallRoute = /^\/session\/[^/]+$/.test(location.pathname);
-  const hideNavbar = isAuthPage || location.pathname === '/admin' || isCallRoute;
+  const hideNavbar = isAuthPage || isCallRoute;
 
   const searchParams = new URLSearchParams(location.search);
   const isChatOpenOnMobile = (location.pathname === '/messages' && searchParams.has('id')) ||
@@ -452,7 +453,7 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
             <Navbar onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
           </div>
         )}
-        {chrome && !isAuthPage && !isCallRoute && location.pathname !== '/admin' && <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />}
+        {chrome && !isAuthPage && !isCallRoute && <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />}
         <main className={cn(
           // Every route adopts the surface language here rather than page by page, so
           // none is left behind — /profile/edit is the screen it describes. Two draw
@@ -462,11 +463,11 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
           !isShortsRoute && !isProfileSurfaceRoute && !isCallRoute && "ui-page",
           // Clears the fixed Sidebar: its own left offset plus its width, so the
           // content starts flush against the rail instead of under it.
-          (!isAuthPage && !isCallRoute && location.pathname !== '/admin') && "md:pl-[296px] lg:pl-[392px]",
+          (!isAuthPage && !isCallRoute) && "md:pl-[296px] lg:pl-[392px]",
           // Matches BottomNav's own fixed offset (bottom-[1.25rem+inset] + its 34px)
           // — grows past the plain 3.625rem only when a real safe-area inset is present
           // (installed iOS standalone with a home indicator), a no-op everywhere else.
-          location.pathname !== '/admin' && !isShortsRoute && !isMessagesRoute && !isAuthPage && !isCallRoute && "pb-[calc(3.625rem+env(safe-area-inset-bottom))] md:pb-0",
+          !isShortsRoute && !isMessagesRoute && !isAuthPage && !isCallRoute && "pb-[calc(3.625rem+env(safe-area-inset-bottom))] md:pb-0",
           "flex-grow relative",
           // Not on Shorts: it is a fixed full-screen canvas, and easing its padding away
           // (the Navbar's 2rem, on the way in from another page) slid every control 32px
@@ -477,25 +478,25 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
           isContactProfileRoute && !hideNavbar && !isShortsRoute && "pt-0 md:pt-[calc(2rem+env(safe-area-inset-top))]",
           (isChatOpenOnMobile || hideNavbar || isShortsRoute) && "pt-0"
         )}>
-          <div className={cn(location.pathname !== '/admin' && "max-w-screen-2xl mx-auto w-full")}>
+          <div className="max-w-screen-2xl mx-auto w-full">
             <RouteTransition transitionKey={location.pathname} className={cn(!location.pathname.startsWith('/profile') && !isCallRoute && "platform-mobile-card-gutter")}>
               {children}
             </RouteTransition>
           </div>
         </main>
-        {chrome && !isAuthPage && !isCallRoute && location.pathname !== '/admin' && (
+        {chrome && !isAuthPage && !isCallRoute && (
           <div className={cn((isChatOpenOnMobile || isContactProfileRoute || isMessagesRoute) ? "hidden md:block" : "block")}>
             <BottomNav onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
           </div>
         )}
-        {chrome && !isAuthPage && !isCallRoute && location.pathname !== '/admin' && <DesktopMessagesDock />}
+        {chrome && !isAuthPage && !isCallRoute && <DesktopMessagesDock />}
       </div>
     </div>
   );
 }
 
 function AppContent() {
-  const { session, profile, worker, loading, sessionLoading, refreshProfile } = useAuth();
+  const { session, profile, sessionLoading, refreshProfile } = useAuth();
   const { t } = useLanguage();
   const location = useLocation();
   usePageTitle();
@@ -521,10 +522,9 @@ function AppContent() {
   // Gate on `sessionLoading`, not `loading`: every route below decides whether to render off
   // `session` alone (see isPublicRoute and the per-route `session ? X : <Navigate>` checks),
   // and `sessionLoading` clears as soon as that's known — normally a synchronous localStorage
-  // read. `loading` additionally waits on the profile + worker network round trips, which are
-  // needed by exactly two things below (the deactivation/incomplete-profile checks, and the
-  // /auth route's staff redirect) and are handled at those call sites instead, so a page like
-  // Home is no longer held behind auth data it never asked for.
+  // read. `loading` additionally waits on the profile + worker network round trips, which only
+  // the deactivation/incomplete-profile checks below need — handled at those call sites, so a
+  // page like Home is not held behind auth data it never asked for.
   // The route's own shell inside the bare Layout, as the routes' Suspense draws it next — not a
   // generic dashboard, whose six sidebar rows and two side cards stacked up on a phone as shapes
   // the page never has. Whether a session exists is read from storage: the client has not said yet.
@@ -622,18 +622,9 @@ function AppContent() {
             <RedditNavigationManager>
               <Route path="/" element={<HomePage />} />
               <Route path="/post/:id" element={<PostPage />} />
-              {/* This is the one place `loading` (profile+worker) still gates a render: an
-                  already-authenticated visitor landing on /auth needs `worker` resolved to
-                  pick '/admin' vs '/'. A stray extra beat here is unnoticeable — nobody lands
-                  on /auth while already signed in except via this edge case — unlike gating
-                  every route (including Home) on the same wait. */}
-              <Route path="/auth" element={
-                session
-                  ? (loading
-                      ? <div className="min-h-screen flex items-center justify-center"><div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin" /></div>
-                      : <Navigate to={worker ? '/admin' : '/'} replace />)
-                  : <AuthPage />
-              } />
+              {/* Signed in already: Home. Staff no longer land anywhere else — the admin and
+                  employee panels are not part of this app (see the note on the lazy imports). */}
+              <Route path="/auth" element={session ? <Navigate to="/" replace /> : <AuthPage />} />
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/mfa-reset" element={<MfaResetPage />} />
               <Route path="/community-groups" element={<CommunityGroupsRedirect />} />
@@ -720,8 +711,6 @@ function AppContent() {
               <Route path="/settings" element={session ? <SettingsPage /> : <Navigate to="/auth" replace />} />
               <Route path="/specialist-settings" element={session ? <SpecialistSettingsPage /> : <Navigate to="/auth" replace />} />
               <Route path="/profile-redirect/:publicId" element={<PublicProfileRedirect />} />
-              <Route path="/admin" element={session ? <AdminPage /> : <Navigate to="/auth" replace />} />
-              <Route path="/employee" element={session ? <EmployeeDashboardPage /> : <Navigate to="/auth" replace />} />
               <Route path="/credits" element={session ? <CreditsPage /> : <Navigate to="/auth" replace />} />
               <Route path="/ads-sso" element={<AdsHandoffPage />} />
               <Route path="/business-sso" element={<BusinessHandoffPage />} />

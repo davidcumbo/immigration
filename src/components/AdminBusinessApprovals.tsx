@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { publicSiteUrl } from '../lib/publicSite';
+import { safeExternalHref } from '../lib/safeUrl';
 import {
   CheckCircle2,
   XCircle,
@@ -180,15 +181,15 @@ export const AdminBusinessApprovals: React.FC<AdminBusinessApprovalsProps> = ({ 
                   </div>
 
                   {/* Business page, clickable through to the live page */}
-                  <Link
-                    to={`/specialists/${business.id}`}
+                  <a
+                    href={safeExternalHref(publicSiteUrl(`/specialists/${business.id}`))}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-1.5 text-sm font-bold text-accent hover:underline"
                   >
                     {business.business_name || t('anonymous') || 'Anónimo'}
                     <ExternalLink size={12} className="shrink-0" />
-                  </Link>
+                  </a>
 
                   <span className="text-xs font-semibold text-muted-foreground truncate">
                     {ownerName(business)}

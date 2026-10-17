@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_ERROR_CODES as WORKER_CODES } from '../../worker/auth/gateway';
+import { CONSOLE_SIGNIN_PATH } from '../../worker/console/link';
 import {
   AUTH_ERROR_CODES,
   AUTH_ERROR_KEYS,
@@ -39,6 +40,14 @@ const EXTRA_KEYS = [
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
 describe('codes and translations', () => {
+  it("calls the staff console's sign-in on the exact path the Worker serves", async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json({ ok: true }));
+    vi.stubGlobal('fetch', fetchMock);
+    await callAuthGateway('console-signin', { email: 'a@b.co', password: 'p' });
+    expect(fetchMock.mock.calls[0][0]).toBe(CONSOLE_SIGNIN_PATH);
+    vi.unstubAllGlobals();
+  });
+
   it('the browser knows exactly the codes the Worker can send', () => {
     expect([...AUTH_ERROR_CODES].sort()).toEqual([...WORKER_CODES].sort());
   });

@@ -40,8 +40,8 @@ interface AuthContextType {
    * case, unlike `loading`, which also waits on the account's network round trip.
    * Route-level gates (App.tsx) should block on this, not on `loading`: nothing a route
    * renders (Home included) needs `profile`/`worker` to decide *whether* to render, only
-   * `session`. See App.tsx's AppContent for the one place `loading` is still the right gate
-   * (the /auth redirect, which needs `worker` to pick '/admin' vs '/').
+   * `session`. `loading` is for what needs the account itself (the deactivation and
+   * incomplete-profile checks in App.tsx, the staff console's gate).
    */
   sessionLoading: boolean;
   signOut: () => Promise<void>;
@@ -240,10 +240,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setSessionLoading(false);
         if (session?.user) {
           startSessionPulse(session.user.id);
-          // Must resolve before clearing `loading` — App.tsx's post-login redirect decides
-          // '/' vs '/admin' off `worker`, so a not-yet-resolved account would race it into
-          // the wrong destination. Nothing else waits on `loading`, so this does not block
-          // first paint. Resuming an existing session, so this is a BOOT, not a sign-in.
+          // Must resolve before clearing `loading` — what waits on it needs the profile and
+          // `worker` (the staff console decides who is staff off `worker`). Routes wait on
+          // `sessionLoading` only, so this does not block first paint. Resuming an existing
+          // session, so this is a BOOT, not a sign-in.
           void loadAccount(session, 'BOOT').finally(finishLoading);
         } else {
           finishLoading();
