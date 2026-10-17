@@ -58,6 +58,8 @@ describe('what /services reads', () => {
     expect(calls).toContainEqual(['eq', ['paused', false]]);
     expect(calls).toContainEqual(['is', ['archived_at', null]]);
     expect(calls).toContainEqual(['eq', ['business_profiles.status', 'active']]);
+    // Only what can be booked now: a specialist without a schedule is hidden until they set one.
+    expect(calls).toContainEqual(['eq', ['takes_bookings', true]]);
     const deactivation = calls.find(([method]) => method === 'or');
     expect(deactivation?.[1][0]).toMatch(/^deactivated_until\.is\.null,deactivated_until\.lt\./);
     expect(deactivation?.[1][1]).toEqual({ referencedTable: 'business_profiles' });
@@ -72,6 +74,7 @@ describe('what /services reads', () => {
     await fetchServicesByIds(['s1', 's2']);
     expect(calls).toContainEqual(['in', ['id', ['s1', 's2']]]);
     expect(calls).toContainEqual(['eq', ['paused', false]]);
+    expect(calls).toContainEqual(['eq', ['takes_bookings', true]]);
   });
 
   // The owner, 2026-10-17: "com filtros completos".

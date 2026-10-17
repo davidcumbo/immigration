@@ -9,7 +9,9 @@ import { isWireRecord, wireShapeError, type WireRecord } from './schedulingWire'
  * Only LISTED services reach the page: active, not paused, not archived, of a business that is
  * listed (active and not deactivated for the time being). That is the rule the database applies
  * (service_is_listed and business_is_listed), so the directory, its search and the booking screen
- * agree. Two things the card used to invent are gone: a "5.0" rating on every service (now the
+ * agree. And only services that can be booked now: the computed field takes_bookings is the booking's
+ * own rule (a specialist who has not set a time zone and weekly hours yet is hidden until they do —
+ * the owner, 2026-10-17: "Escondidos até configurar"; migration 20261017150000). Two things the card used to invent are gone: a "5.0" rating on every service (now the
  * business's real average, or none), and "Profissional verificado" on every service (now shown only
  * for a verified business).
  */
@@ -53,6 +55,7 @@ function listedServices() {
     .eq('status', 'active')
     .eq('paused', false)
     .is('archived_at', null)
+    .eq('takes_bookings', true)
     .eq('business_profiles.status', 'active')
     .or(`deactivated_until.is.null,deactivated_until.lt.${new Date().toISOString()}`, { referencedTable: 'business_profiles' });
 }
