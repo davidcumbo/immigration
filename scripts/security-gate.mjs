@@ -634,7 +634,13 @@ requireText('worker/botDefense.ts', ['if (pathname === "/api/internal/db-event")
 {
   for (const file of ['worker/index.ts', 'public/_headers']) {
     const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
-    if (!text.includes('wss://socket-edge.realtime.cloudflare.com')) fail(`${file}: connect-src must name the RealtimeKit signalling socket (wss://socket-edge.realtime.cloudflare.com)`);
+    // The SDK's room socket is wss://api.realtime.cloudflare.com/ws (2.0.3): Chromium does not let
+    // https://api… cover it, and without it the call never joins ("Connection lost", Join disabled —
+    // measured 2026-10-17 with the real SDK under this policy). socket-edge is the provider's
+    // alternative socket host.
+    for (const host of ['wss://api.realtime.cloudflare.com', 'wss://socket-edge.realtime.cloudflare.com']) {
+      if (!text.includes(host)) fail(`${file}: connect-src must name the RealtimeKit socket ${host}`);
+    }
   }
   for (const relative of sourceFiles) {
     if (relative.startsWith('src/') && /REALTIMEKIT_API_TOKEN|MENTORING_TOKEN_KEY/.test(fs.readFileSync(path.join(ROOT, relative), 'utf8'))) {

@@ -69,7 +69,8 @@ The old `POST /api/mentoring/timezone` route and `hub_set_timezone` are gone.
    book it from a client account as a face-to-face session, approve it, watch the next
    `mentoring_provision` line materialize and provision it (`provisioned: 1`), then join from
    both accounts inside the window: ticket 200,
-   the call connects (the CSP names `wss://socket-edge.realtime.cloudflare.com` and the other
+   the call connects (the CSP names `wss://api.realtime.cloudflare.com` — the SDK's room socket,
+   which `https://api…` does NOT cover — `wss://socket-edge.realtime.cloudflare.com` and the other
    provider hosts in both copies — the gate checks it), screen share works, the call ends 15 min
    after `ends_at` (`leaveAt`). Confirm in the dashboard that the meeting was NOT recorded, and
    that the next tick after `ends_at + 30 min` closes it (`closed: 1`): kicked, then INACTIVE.
