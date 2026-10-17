@@ -4191,7 +4191,7 @@ const PATHS_SHORT_HUB_HOURLY_MAX = 600;
  * Short is safe and what is cached for how long. Per request: session, a valid id, the
  * per-user rate limit, then the (usually cached) payload, then the viewer's blocks.
  */
-async function handlePathsShortHub(request: Request, url: URL, env: Env): Promise<Response> {
+async function handlePathsShortHub(request: Request, url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
   const token = getBearerToken(request);
   const userId = await getUserId(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
@@ -4199,14 +4199,21 @@ async function handlePathsShortHub(request: Request, url: URL, env: Env): Promis
   const shortId = url.searchParams.get("id");
   if (!shortId || !UUID_RE.test(shortId)) return json({ error: "Missing or invalid id." }, 400);
 
-  if (!(await allowRateLimit(userId, "paths-short-hub-burst", 60, PATHS_SHORT_HUB_BURST_MAX, env))
-      || !(await allowRateLimit(userId, "paths-short-hub", 3600, PATHS_SHORT_HUB_HOURLY_MAX, env))) {
+  // Both windows at once: each is its own Durable Object, and waking two idle objects one
+  // after the other cost up to 1.9 s before the cache was even read (measured 2026-10-17).
+  // Both still have to allow; a refused burst now also counts toward the hour, which only
+  // makes the limit stricter.
+  const [burstAllowed, hourAllowed] = await Promise.all([
+    allowRateLimit(userId, "paths-short-hub-burst", 60, PATHS_SHORT_HUB_BURST_MAX, env),
+    allowRateLimit(userId, "paths-short-hub", 3600, PATHS_SHORT_HUB_HOURLY_MAX, env),
+  ]);
+  if (!burstAllowed || !hourAllowed) {
     return json({ error: "Too many requests." }, 429, { "Retry-After": "60" });
   }
 
   let payload;
   try {
-    payload = await loadShortHub(env, token, shortId.toLowerCase());
+    payload = await loadShortHub(env, token, shortId.toLowerCase(), (work) => ctx.waitUntil(work));
   } catch {
     return json({ error: "Paths are temporarily unavailable." }, 503, { "Retry-After": "10" });
   }
@@ -6633,7 +6640,7 @@ const handlers = {
         return await handleBusinessSuggestions(request, url, env);
       }
       if (pathname === "/api/paths/short-hub" && request.method === "GET") {
-        return await handlePathsShortHub(request, url, env);
+        return await handlePathsShortHub(request, url, env, ctx);
       }
       if (pathname === "/api/paths/enrich" && request.method === "POST") {
         return await handlePathsEnrich(request, env);

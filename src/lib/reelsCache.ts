@@ -2,8 +2,9 @@
  * Phase 6 classification: KEEP, not redundant with the TanStack Query
  * persister.
  *
- * The `turismo-posts`/`turismo-stories-strip` queries this seeds ARE also
- * persisted via IndexedDB (queryClient.ts), but that restore is asynchronous
+ * The `turismo-posts` query this seeds IS also persisted via IndexedDB
+ * (queryClient.ts; the Home strip's `turismo-stories-strip` no longer is, see
+ * PERSISTED_PUBLIC_QUERY_ROOTS), but that restore is asynchronous
  * — `PersistQueryClientProvider` renders with `isRestoring: true` for at
  * least one tick while it reads from IndexedDB. This module is a plain,
  * SYNCHRONOUS localStorage read, used purely to seed `initialData` on the

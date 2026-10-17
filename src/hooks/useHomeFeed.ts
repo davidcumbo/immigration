@@ -18,7 +18,18 @@ import { mapReferencedArticle, POST_REFERENCE_SELECT } from '../lib/postReferenc
 import { pendingModerationNote, POST_MODERATION_SELECT } from '../lib/postModeration';
 import { fetchFeedOverlay } from '../lib/feedOverlayClient';
 import { mergeFeedOverlay, rankingForGeneration, uncoveredFeedIds, type FeedOverlay } from '../lib/feedOverlay';
-import { fetchHomePage, homeAggregatorState, journeyAnswerOf, overlayAnswerOf, type HomePagePayload } from '../lib/homeAggregatorClient';
+import {
+  beginHomeFirstPage,
+  HOME_PAGE_MAX_AGE_MS,
+  fetchHomePage,
+  homeAggregatorState,
+  homeFirstPageSent,
+  isLatestHomeFirstPage,
+  journeyAnswerOf,
+  overlayAnswerOf,
+  settleHomeFirstPage,
+  type HomePagePayload,
+} from '../lib/homeAggregatorClient';
 import {
   applyJourneyState,
   fetchJourneyViewerState,
@@ -27,7 +38,8 @@ import {
   withJourneyAnswer,
 } from '../lib/journeyViewerState';
 import { primePlaybackTokens } from '../lib/shortsClient';
-import { HOME_STRIP_LIMIT } from '../lib/homeStrips';
+import { datedAnswer, knownBlockedAt, knownBlocks, noteBlocked, sessionBlocks } from '../lib/recommendations/blocking';
+import { HOME_STRIP_LIMIT, homeStripAuthorIds } from '../lib/homeStrips';
 import {
   EMPTY_FEED_VIEW,
   MAX_SHOWN_PAGES,
@@ -123,23 +135,84 @@ type FeedData = InfiniteData<HomeFeedPage, FeedPageParam>;
  * Hands the strips around the feed what the aggregator already answered for them: the stories
  * strip (its rows, its order, its block check) and the Shorts row (its rows and their playback
  * tokens). Each query is written under the exact key its component reads, so the component
- * finds its data and asks for nothing (lib/homeAggregatorClient.ts gates their own fetches).
+ * finds its data and asks for nothing (hooks/useHomeStripsGate.ts gates their own fetches).
+ *
+ * Only the latest first page's answer gets here (lib/homeAggregatorClient.ts
+ * isLatestHomeFirstPage) — which may still be older than an answer the strip holds: see the block
+ * answer below.
  */
-function seedHomeStrips(queryClient: ReturnType<typeof useQueryClient>, viewerId: string, payload: HomePagePayload): void {
-  const stories = payload.stories;
+function seedHomeStrips(
+  queryClient: ReturnType<typeof useQueryClient>,
+  viewerId: string,
+  payload: HomePagePayload,
+): void {
+  // The strips may have asked for their own rows while this page was on its way — when nothing was
+  // known about the aggregator, they wait for it only so long (hooks/useHomeStripsGate.ts). The
+  // page's answer wins: a late answer of theirs would replace these stories with authors no block
+  // answer covers (and the Shorts with rows whose tokens are not minted), and the stories strip,
+  // fed by the aggregator from here on, would be left without an answer for what it holds. So what
+  // they still have in flight is cancelled first — put back as it was before it was asked; the
+  // request has left, only its answer is dropped — and the seed is written over it. (A late block
+  // check needs no cancelling: its answer is about exactly the authors in its key, as true as the
+  // page's.)
+  for (const queryKey of [
+    ['turismo-stories-strip'],
+    queryKeys.recommendations.surface(viewerId, 'stories', HOME_STRIP_LIMIT),
+    ['shorts-viral-row'],
+  ]) {
+    void queryClient.cancelQueries({ queryKey, exact: true });
+  }
+  // A page can arrive assembled up to HOME_PAGE_MAX_AGE_MS before (the Worker's and the browser's
+  // caches), so it may not know of a block this device has been told of since — by a check the strip
+  // made itself, about whichever authors it held then, while the page before this one failed or was
+  // late. Over everything the device knows it only ADDS who is blocked: those authors' stories, their
+  // place in the order and their Shorts are left out of the seed. What still counts over an answer
+  // given now (lib/recommendations/blocking.ts knownBlockedAt: whoever was named in the last
+  // LAST_CLEARANCE_MAX_AGE_MS) — the strip's draw and the Shorts row hide the same accounts, so the
+  // seed and the draw never disagree.
+  //
+  // The block answer written here says only what THIS page says (and what this session blocked), and
+  // only that is noted as named now: dating an older answer's names as of now would re-date them on
+  // every seed, and an account unblocked since — by either side — would stay hidden for as long as the
+  // pages kept coming less than LAST_CLEARANCE_MAX_AGE_MS apart. The older names keep their own dates
+  // in the record, so they stop counting once they are that old.
+  const now = Date.now();
+  const pageBlocked = new Set([...payload.overlay.blocked, ...sessionBlocks()]);
+  noteBlocked(viewerId, pageBlocked, now);
+  const blocked = new Set([
+    ...pageBlocked,
+    ...knownBlockedAt(knownBlocks(viewerId), Number.POSITIVE_INFINITY, now).blocked,
+  ]);
+  const stories = payload.stories.filter((story) => !blocked.has(story.user_id));
+  const leftOut = new Set(payload.stories.filter((story) => blocked.has(story.user_id)).map((story) => story.id));
   queryClient.setQueryData(['turismo-stories-strip'], stories);
+  // Dated as old as the page may be, not as the moment it landed: the order vouches for a story only
+  // while it is fresh (lib/storiesStrip.ts), and a page the Worker's cache served was decided on the
+  // server up to HOME_PAGE_MAX_AGE_MS earlier — its vouch must not outlive that decision.
   queryClient.setQueryData(queryKeys.recommendations.surface(viewerId, 'stories', HOME_STRIP_LIMIT), {
     surface: 'stories',
     personalized: payload.personalized,
-    items: payload.overlay.story_order.map((id) => ({ id, score: 0, reason: 'popular' })),
-  });
-  const active = filterActiveStories(stories as unknown as Array<{ user_id: string; expires_at?: string | null }>);
-  const authorIds = Array.from(new Set(active.map((story) => story.user_id))).sort();
-  queryClient.setQueryData(queryKeys.recommendations.blockedAmong(viewerId, 'stories', authorIds), new Set(payload.overlay.blocked));
-  queryClient.setQueryData(['shorts-viral-row'], payload.shorts.rows);
+    items: payload.overlay.story_order.filter((id) => !leftOut.has(id)).map((id) => ({ id, score: 0, reason: 'popular' })),
+  }, { updatedAt: now - HOME_PAGE_MAX_AGE_MS });
+  // The block answer and the Shorts are dated as asked when the page may have been assembled (the
+  // oldest it can be, lib/recommendations/blocking.ts datedAnswer): they know nothing named since.
+  const askedAt = now - HOME_PAGE_MAX_AGE_MS;
+  queryClient.setQueryData<ReadonlySet<string>>(
+    queryKeys.recommendations.blockedAmong(viewerId, 'stories', homeStripAuthorIds(stories)),
+    datedAnswer(pageBlocked, askedAt),
+    { updatedAt: now },
+  );
+  // A Short whose author cannot be named is one no block answer can cover: left out (fail closed).
+  const shorts = payload.shorts.rows.filter((row) =>
+    typeof row.author_user_id === 'string' && row.author_user_id.length > 0 && !blocked.has(row.author_user_id));
+  queryClient.setQueryData(['shorts-viral-row'], datedAnswer(shorts, askedAt));
+  const seededShorts = new Set(shorts.map((row) => row.id));
   // Stamped now, with the payload's own lifetimes: this runs inside the page loader, so "now"
   // is when the answer arrived — the only clock a token's usability may be judged by.
-  primePlaybackTokens(payload.shorts.tokens, { ttl: payload.shorts.ttl, posterTtl: payload.shorts.poster_ttl });
+  primePlaybackTokens(
+    Object.fromEntries(Object.entries(payload.shorts.tokens).filter(([id]) => seededShorts.has(id))),
+    { ttl: payload.shorts.ttl, posterTtl: payload.shorts.poster_ttl },
+  );
 }
 
 export type HomeFeedStatus = 'anonymous' | 'loading' | 'error' | 'ready';
@@ -275,7 +348,24 @@ export function useHomeFeed({
    * One feed page: the shared part (the Worker's edge-cached route, or the direct reads below
    * as its fallback), formatted, with its personal layer attached unless `withOverlay` is off.
    */
-  const loadFeedPage = async (rawParam: unknown, { withOverlay }: { withOverlay: boolean }): Promise<HomeFeedPage> => {
+  const loadFeedPage = async (rawParam: unknown, options: { withOverlay: boolean }): Promise<HomeFeedPage> => {
+    // A first page tells the strips around the feed (lib/homeAggregatorClient.ts) that an answer
+    // for them may be on its way, and then what it was — so they wait for it instead of asking
+    // for their own data in parallel. Settled on every path: whatever was not settled as served,
+    // off or unavailable by the time the page is done (or failed) releases them as "skipped".
+    const stripsEpoch = normalizeFeedPageParam(rawParam).page === 0 && !isAnonymous ? beginHomeFirstPage() : null;
+    try {
+      return await loadFeedPageFor(rawParam, options, stripsEpoch);
+    } finally {
+      if (stripsEpoch !== null) settleHomeFirstPage(stripsEpoch, 'skipped');
+    }
+  };
+
+  const loadFeedPageFor = async (
+    rawParam: unknown,
+    { withOverlay }: { withOverlay: boolean },
+    stripsEpoch: number | null,
+  ): Promise<HomeFeedPage> => {
     // Normalised rather than destructured directly: a page param can come back from the
     // persisted cache in an older shape. See normalizeFeedPageParam.
     const { page, turismoCursor, generation: continuedGeneration, aggregatorCursor } = normalizeFeedPageParam(rawParam);
@@ -357,6 +447,8 @@ export function useHomeFeed({
       // returned; a page of a feed it did not start loads the old way.
       if (!isAnonymous && !postsFromSession && homeAggregatorState() !== 'off'
           && (page === 0 || typeof aggregatorCursor === 'string')) {
+        // The strips holding for this page count its timeout from here, as the request does.
+        if (stripsEpoch !== null) homeFirstPageSent(stripsEpoch);
         const outcome = await fetchHomePage(
           workerToken,
           page === 0 ? null : aggregatorCursor ?? null,
@@ -370,7 +462,14 @@ export function useHomeFeed({
           journeysData = aggregated.page.journeys;
           eventsData = aggregated.page.events;
           helpData = aggregated.page.help;
-          if (page === 0 && viewerId) seedHomeStrips(queryClient, viewerId, aggregated);
+          // A first page a newer one has replaced seeds nothing: it was assembled earlier.
+          if (stripsEpoch !== null && viewerId && isLatestHomeFirstPage(stripsEpoch)) {
+            seedHomeStrips(queryClient, viewerId, aggregated);
+          }
+        }
+        // After the seed, so a strip released by "served" finds its data already in place.
+        if (stripsEpoch !== null) {
+          settleHomeFirstPage(stripsEpoch, outcome.kind === 'served' ? (viewerId ? 'served' : 'skipped') : outcome.kind);
         }
       }
 
@@ -396,6 +495,10 @@ export function useHomeFeed({
         }
       }
     }
+    // The aggregator was not asked for this first page (feed sessions, the read routes off, or it
+    // is remembered "off"): nothing is coming for the strips, so they fetch their own now rather
+    // than at their deadline. A no-op when it was asked and has already been settled above.
+    if (stripsEpoch !== null) settleHomeFirstPage(stripsEpoch, 'skipped');
 
     // Keyed on turismoData rather than postsData: session mode can leave postsData already
     // filled while turismo/journeys/events still need their normal fetch.

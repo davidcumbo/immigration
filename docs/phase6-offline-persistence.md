@@ -36,7 +36,7 @@ Deliberately **not** a general storage abstraction and **not** a new library (`i
 | `feed` | PUBLIC, EXPIRY-AWARE (turismo items inside it) | `Feed.tsx` — viewer interaction flags are NEVER embedded (Phase 4/5 split); this query is public post/journey/event data only |
 | `blog-posts` | PUBLIC SAFE | `BlogPage.tsx` — `is_published = true` only, no viewer scoping |
 | `turismo-posts` | PUBLIC, EXPIRY-AWARE | `get_paginated_turismo_posts` RPC — no per-viewer fields; DB-level expiry predicate added this Phase 5→6 boundary (`20260829090000_turismo_posts_expiry_filter.sql`), client-side `storyExpiry.ts` filter still applied on top |
-| `turismo-stories-strip` | PUBLIC, EXPIRY-AWARE | Same RPC as above |
+| ~~`turismo-stories-strip`~~ | Removed 2026-10-16 | The Home aggregator seeds it with one viewer's block-filtered list — persisted, its gaps would tell who is blocked (`queryPolicy.ts`) |
 | `community` | PUBLIC SAFE | `useCommunityData()` — aggregate group/leader/event data, a profile COUNT, nothing per-viewer |
 | `profile-market-items-preview` | PUBLIC SAFE | `ProfilePage.tsx` — global active-listings preview, not scoped to the viewed OR viewing profile despite the name |
 
@@ -53,7 +53,7 @@ No root was added to the allowlist this phase. IndexedDB's larger quota was expl
 | Feature | Offline read | Why |
 |---|---|---|
 | Feed | ✅ Bounded pages (`maxPages: 5`) render from the IndexedDB-restored snapshot; viewer interaction flags (stamped/saved/reposted) fall back to `false` — safe defaults, never a stale or cross-account value, since `feed-interactions` is never persisted and simply resolves `undefined` offline (`Feed.tsx`'s `feedItemsWithInteractions` already handled this in Phase 4/5) |
-| Stories | ✅ Restored from `turismo-posts`/`turismo-stories-strip`; `expires_at` is still enforced at render via `storyExpiry.ts` regardless of where the data came from — an offline device cannot show a story that expired while it was disconnected |
+| Stories | ✅ Restored from `turismo-posts`; `expires_at` is still enforced at render via `storyExpiry.ts` regardless of where the data came from — an offline device cannot show a story that expired while it was disconnected. (The Home strip is not restored since 2026-10-16, and never draws a story without a block answer.) |
 | Blog | ✅ Restored list; individual article content depends on what was already fetched |
 | Community | ✅ Restored aggregate view |
 | Profiles | Partial — only the market-items sidebar preview persists; the profile itself is not on the allowlist (was not before this phase either) |

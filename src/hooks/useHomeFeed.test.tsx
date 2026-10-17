@@ -162,6 +162,22 @@ describe('progressive home feed requests', () => {
   });
 });
 
+describe('the Shorts row the first page seeds', () => {
+  it('leaves out a Short whose author cannot be named: no block answer can cover it', async () => {
+    const served = response(['first'], null);
+    if (served.kind !== 'served') throw new Error('unreachable');
+    served.payload.shorts = {
+      rows: [{ id: 'named', author_user_id: 'u1' }, { id: 'nameless', author_user_id: null }, { id: 'absent' }, { id: 'empty', author_user_id: '' }],
+      tokens: {},
+      ttl: 60,
+    };
+    mocks.page.mockResolvedValue(served);
+    await render(true);
+    await until(() => current.status === 'ready');
+    expect((client.getQueryData<Array<{ id: string }>>(['shorts-viral-row']) ?? []).map((row) => row.id)).toEqual(['named']);
+  });
+});
+
 /**
  * After an iOS resume, React state still holds the expired access token; supabase-js refreshes
  * it before it answers getSession(). Measured 2026-10-11..15: /api/home/page and /api/feed/page

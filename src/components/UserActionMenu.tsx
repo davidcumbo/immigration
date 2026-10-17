@@ -33,8 +33,6 @@ export interface UserActionMenuProps {
   userName: string;
   open: boolean;
   onClose: () => void;
-  /** Fires after a successful block/unblock/mute/unmute, with the NEW relationship kind. */
-  onRelationshipChange?: (kind: 'none' | 'block' | 'mute') => void;
   /** Adds a "delete conversation" row (the message thread's own "…" menu passes this). */
   onDeleteConversation?: () => void;
   /** Only the delete row — for threads with a business or the platform, where block/mute/report don't apply. */
@@ -74,7 +72,6 @@ export function UserActionMenu({
   userName,
   open,
   onClose,
-  onRelationshipChange,
   onDeleteConversation,
   deleteOnly,
 }: UserActionMenuProps) {
@@ -108,15 +105,16 @@ export function UserActionMenu({
 
   const kind: RelationshipKind = relationship?.kind ?? 'none';
 
-  const afterChange = (nextKind: RelationshipKind) => {
+  const afterChange = () => {
     // The recommendation profile that decided what to show this viewer just changed
     // (a new exclusion), so every cached ranking and accompany entry is stale. Prefix
-    // invalidations, not a page reload — exactly the surfaces that matter refetch.
+    // invalidations, not a page reload — exactly the surfaces that matter refetch. What was
+    // already drawn needs no refetch to honour a block or a mute: blockUser records it for
+    // this session, and the surfaces showing this person's content drop it at once.
     invalidateAfterBlockChange(queryClient);
     queryClient.invalidateQueries({
       queryKey: [...queryKeys.recommendations.all, 'relationship', userId],
     });
-    onRelationshipChange?.(nextKind);
   };
 
   const runAction = async (action: () => Promise<void>, successKey: string) => {
@@ -134,28 +132,28 @@ export function UserActionMenu({
   const handleMute = () =>
     void runAction(async () => {
       await blockUser(userId, 'mute');
-      afterChange('mute');
+      afterChange();
       onClose();
     }, 'recMuteSuccess');
 
   const handleUnmute = () =>
     void runAction(async () => {
       await unblockUser(userId);
-      afterChange('none');
+      afterChange();
       onClose();
     }, 'recUnmuteSuccess');
 
   const handleUnblock = () =>
     void runAction(async () => {
       await unblockUser(userId);
-      afterChange('none');
+      afterChange();
       onClose();
     }, 'recUnblockSuccess');
 
   const confirmBlock = () =>
     void runAction(async () => {
       await blockUser(userId, 'block');
-      afterChange('block');
+      afterChange();
       setConfirmingBlock(false);
       onClose();
     }, 'recBlockSuccess');

@@ -25,6 +25,7 @@ vi.mock('@upstash/redis/cloudflare', () => ({
 import worker from './index';
 import { resetCircuitBreaker, resetRedisClient } from './cache/redis';
 import { cacheKeys } from './cache/keys';
+import { TTL } from './cache/ttl';
 
 const USER_ID = 'a2f6b4d0-6666-4a11-9999-abcdefabcdef';
 const SHORT_ID = 'c0cb992a-6a37-46dc-af2e-2c44d126b2f9';
@@ -97,7 +98,12 @@ const CACHED = {
   UPSTASH_REDIS_REST_TOKEN: 'test-token-not-a-real-secret',
 };
 
-const ctx: any = { waitUntil: vi.fn() };
+/** Work handed to ctx.waitUntil (background refreshes, the cache write after a miss). */
+let background: Promise<unknown>[] = [];
+const ctx: any = { waitUntil: (work: Promise<unknown>) => { background.push(work); } };
+const settleBackground = async () => { await Promise.all(background); background = []; };
+/** A cached hub as the route stores it: the value and when it stops being fresh. */
+const envelope = (value: unknown, freshForMs: number) => ({ v: value, f: Date.now() + freshForMs });
 
 function stubUpstream(context: Record<string, unknown> = { found: true, basis: 'video', query: 'Realidades sobre a França' }) {
   const calls: { url: string; init: RequestInit }[] = [];
@@ -137,6 +143,7 @@ beforeEach(() => {
   resetRedisClient();
   blockedResponse = [];
   rateAllowed = true;
+  background = [];
   aiSearch = { search: vi.fn(async () => ({ chunks: [
     { score: 0.9, item: { key: `search/v1/job/${JOB_ID}.md` } },
     { score: 0.8, item: { key: `search/v1/short/${SHORT_ID}.md` } },       // the Short itself: dropped
@@ -249,7 +256,7 @@ describe('GET /api/paths/short-hub — what reaches Postgres', () => {
 
 describe('GET /api/paths/short-hub — caching', () => {
   it('serves a hit without touching Postgres or AI Search (only the block check runs)', async () => {
-    redis.get.mockImplementation(async (key: string) => (key === cacheKeys.shortHub(SHORT_ID) ? HUB : null));
+    redis.get.mockImplementation(async (key: string) => (key === cacheKeys.shortHub(SHORT_ID) ? envelope(HUB, 60_000) : null));
     const calls = stubUpstream();
     const response = await get(SHORT_ID, env(CACHED), authed());
     expect(response.status).toBe(200);
@@ -257,11 +264,67 @@ describe('GET /api/paths/short-hub — caching', () => {
     expect(rpcCalls(calls, 'get_cached_short_hub')).toHaveLength(0);
     expect(aiSearch!.search).not.toHaveBeenCalled();
     expect(rpcCalls(calls, 'rec_blocked_among')).toHaveLength(1);
+    expect(background).toHaveLength(0);
+  });
+
+  it('serves a hub past its day at once and rebuilds it after the response (only the first open ever waits)', async () => {
+    redis.get.mockImplementation(async (key: string) => (key === cacheKeys.shortHub(SHORT_ID) ? envelope(HUB, -1000) : null));
+    const calls = stubUpstream();
+    const response = await get(SHORT_ID, env(CACHED), authed());
+    expect(response.status).toBe(200);
+    expect((await response.json()).found).toBe(true);
+    // Nothing was built before answering…
+    expect(rpcCalls(calls, 'get_cached_short_hub')).toHaveLength(0);
+    // …the rebuild runs in the background and stores a fresh day, kept for the stale window too.
+    expect(background).toHaveLength(1);
+    await settleBackground();
+    expect(rpcCalls(calls, 'get_cached_short_hub')).toHaveLength(1);
+    const write = redis.set.mock.calls.find((call) => call[0] === cacheKeys.shortHub(SHORT_ID))!;
+    expect((write[1] as { f: number }).f).toBeGreaterThan(Date.now() + (TTL.SHORT_HUB - 60) * 1000);
+    expect((write[2] as { ex: number }).ex).toBeGreaterThan(TTL.SHORT_HUB);
+  });
+
+  it('never serves a stale "not public" answer: a Short published since is seen on the next open', async () => {
+    redis.get.mockImplementation(async (key: string) => (key === cacheKeys.shortHub(SHORT_ID) ? envelope({ found: false }, -1000) : null));
+    const calls = stubUpstream();
+    const response = await get(SHORT_ID, env(CACHED), authed());
+    expect((await response.json()).found).toBe(true);
+    expect(rpcCalls(calls, 'get_cached_short_hub')).toHaveLength(1);
+  });
+
+  it('asks both rate-limit windows at once, not one after the other', async () => {
+    stubUpstream();
+    let inFlight = 0;
+    let peak = 0;
+    const limiter = {
+      idFromName: (name: string) => name,
+      get: () => ({
+        fetch: async (input: string, init: RequestInit) => {
+          if (input.endsWith('/shared-read-rpc')) return rateLimiter().get().fetch(input, init);
+          inFlight += 1;
+          peak = Math.max(peak, inFlight);
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          inFlight -= 1;
+          return new Response(JSON.stringify({ allowed: true }), { status: 200 });
+        },
+      }),
+    };
+    expect((await get(SHORT_ID, env({ RATE_LIMITER: limiter }), authed())).status).toBe(200);
+    expect(peak).toBe(2);
+  });
+
+  it('builds without AI Search when it is switched off, as production now runs (SEARCH_AI_ENABLED)', async () => {
+    const calls = stubUpstream();
+    expect((await get(SHORT_ID, env({ SEARCH_AI_ENABLED: 'false' }), authed())).status).toBe(200);
+    expect(aiSearch!.search).not.toHaveBeenCalled();
+    expect(JSON.parse(String(rpcCalls(calls, 'get_cached_short_hub')[0].init.body)).p_semantic).toEqual([]);
+    expect(fs.readFileSync(path.join(process.cwd(), 'wrangler.worker.jsonc'), 'utf8')).toContain('"SEARCH_AI_ENABLED": "false"');
   });
 
   it('keys by the Short only — no user, no token — and writes both layers on a miss', async () => {
     stubUpstream();
     await get(SHORT_ID, env(CACHED), authed());
+    await settleBackground();
     const keys = redis.set.mock.calls.map((call) => String(call[0])).filter((k) => !k.endsWith(':lock'));
     expect(keys).toContain(cacheKeys.shortHub(SHORT_ID));
     expect(keys).toContain(cacheKeys.shortHubContext(SHORT_ID));

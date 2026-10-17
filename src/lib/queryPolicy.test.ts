@@ -30,6 +30,11 @@ describe('central query policy', () => {
     }
   });
 
+  it('does not persist the Home stories strip: the aggregator seeds it with one viewer\'s block-filtered list', () => {
+    expect(isPersistablePublicQueryKey(['turismo-stories-strip'])).toBe(false);
+    expect(isPersistablePublicQueryKey(['turismo-posts'])).toBe(true);
+  });
+
   it('normalizes null, undefined and malformed query data to an empty array', () => {
     expect(normalizeQueryArray(null)).toEqual([]);
     expect(normalizeQueryArray(undefined)).toEqual([]);

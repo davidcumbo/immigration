@@ -97,7 +97,7 @@ export function resetMetrics(): void {
  */
 export function logCacheOutcome(
   resource: string,
-  outcome: 'hit' | 'miss' | 'error' | 'bypass',
+  outcome: 'hit' | 'stale' | 'miss' | 'error' | 'bypass',
   latencyMs: number,
   tier: 'kv' | 'redis' | 'none' = 'none',
 ): void {

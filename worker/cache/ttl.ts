@@ -122,6 +122,14 @@ export const TTL = {
    * applied per request, after the cache (handlePathsShortHub).
    */
   SHORT_HUB: 24 * 60 * 60,
+  /**
+   * How long past that day a hub is still served while the open that finds it stale rebuilds it
+   * in the background (owner, 2026-10-17: "se já tem cache, não deve demorar"). With 30 Shorts
+   * and a few panel opens a day, every open was the first of its day and paid the full build
+   * (19 of 19 measured, 3.6 s average). The day still bounds staleness for whoever opens next:
+   * one stale answer at most, then the rebuilt one.
+   */
+  SHORT_HUB_STALE: 7 * 24 * 60 * 60,
   /** A Short that is not public (or Paths switched off): remembered briefly. */
   SHORT_HUB_NEGATIVE: 60,
 
