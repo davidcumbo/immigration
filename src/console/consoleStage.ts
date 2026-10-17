@@ -25,7 +25,7 @@ export interface ConsoleFacts {
   sessionEmail: string | null;
   /** From supabase.auth.mfa.getAuthenticatorAssuranceLevel(); undefined while unknown. */
   assurance: { current: string | null; next: string | null } | undefined;
-  /** Admin, financial staff or an active worker — undefined while unknown. */
+  /** An admin or an active worker — undefined while unknown. */
   staff: boolean | undefined;
 }
 

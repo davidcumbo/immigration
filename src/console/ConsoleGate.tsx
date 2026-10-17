@@ -18,10 +18,9 @@ import { useIdleTimeout } from './useIdleTimeout';
  */
 export function ConsoleGate({ children }: { children: React.ReactNode }) {
   const { t } = useLanguage();
-  const { session, sessionLoading, loading, worker } = useAuth();
+  const { session, sessionLoading, loading, worker, profile } = useAuth();
   const [identity, setIdentity] = useState<string | null | undefined>(undefined);
   const [assurance, setAssurance] = useState<ConsoleFacts['assurance']>(undefined);
-  const [staff, setStaff] = useState<boolean | undefined>(undefined);
 
   useEffect(() => {
     let alive = true;
@@ -44,23 +43,11 @@ export function ConsoleGate({ children }: { children: React.ReactNode }) {
     void readAssurance();
   }, [session, readAssurance]);
 
-  // Staff = an active worker, or admin/financial staff (fin_can_view() is is_admin() or a financial
-  // role). Asked only once the second factor is verified.
-  const userId = session?.user?.id ?? null;
+  // Staff = an active worker or an admin, from the account the session already loaded (no extra
+  // request). Decided only once the second factor is verified; the database still authorizes
+  // every action on its own.
   const verified = assurance?.current === 'aal2';
-  useEffect(() => {
-    if (!userId || !verified || loading) {
-      if (!userId) setStaff(undefined);
-      return;
-    }
-    if (worker) {
-      setStaff(true);
-      return;
-    }
-    let alive = true;
-    void supabase.rpc('fin_can_view').then(({ data, error }) => alive && setStaff(!error && data === true));
-    return () => { alive = false; };
-  }, [userId, verified, loading, worker]);
+  const staff = !session || !verified || loading ? undefined : Boolean(worker) || profile?.role === 'admin';
 
   const stage = consoleStage({
     identity,
