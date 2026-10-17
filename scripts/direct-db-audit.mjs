@@ -52,7 +52,25 @@ import path from 'node:path';
 // 2026-10-16: 737 after wave 2's packages A and C: the communities rail's group_members read and the
 // two test-only daily counters (user_follows, group_members) are gone (A), and the menu's and
 // Settings' two dating_profiles reads became one shared query (C, hooks/useDatingParticipating.ts).
-const BASELINE = 737;
+// 2026-10-17: 728 after wave 2's package D (profile page diet): ProfilePage no longer reads your own
+// row, the posts count (it rides on the grid's request), attendance (two event_participants reads)
+// or groups in two steps, and its never-called activation insert is gone (−7); BusinessPage's
+// never-called activation insert (−1); MyGroups' two-step membership read became the one embedded
+// request it shares with the profile card, lib/memberGroups.ts (−2 there, +1 in the helper).
+// 2026-10-17: 721 after package E (profile cover, countries, cover ads): no screen reads `countries`
+// itself any more — ProfilePage's cover, nationalLeaders, communityClient, CreateEventPage and
+// AdminLeadershipTab ask lib/referenceGeo.ts (−5); the cover ads of ProfilePage and ChatGroupPage
+// are one shared read, useCoverAds in lib/shortsAds.ts (−2, +1), and BusinessPage's, never drawn,
+// is gone (−1).
+// 2026-10-17: 719 after the legacy cover ads were removed (the owner): useCoverAds' read in
+// lib/shortsAds.ts and AdminPage's never-opened CreateCoverAdModal insert into `cover_ads` (−2).
+// 2026-10-17: 705 after the whole legacy ad system was removed (the owner: HIMMIH Ads replaces it):
+// AdminPage's "Capa & Chat" tab — the `advertisements` list, delete and Geral count, the
+// `ad_plans` list, insert and delete, review_advertisement, and the continents/community_groups
+// reads only that tab used (−9); AdComposerModal's `ad_plans` read and `advertisements` insert
+// (−2); lib/shortsAds.ts' two `advertisements` reads for the old ad page (−2); the professional
+// hub's `advertisements` read (−1).
+const BASELINE = 705;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.

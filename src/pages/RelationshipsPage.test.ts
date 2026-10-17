@@ -21,6 +21,8 @@ type Call = { kind: 'rpc' | 'from'; name: string; op: string; filters: Array<[st
 const state = vi.hoisted(() => ({
   discover: [] as unknown[],
   matches: [] as unknown[],
+  /** The caller's own dating_profiles row. */
+  mine: null as Record<string, unknown> | null,
   likeError: null as unknown,
   calls: [] as Call[],
   toasts: [] as Array<{ message: string; type: string }>,
@@ -35,7 +37,7 @@ vi.mock('../lib/supabase', () => ({
     from: (table: string) => {
       const call: Call = { kind: 'from', name: table, op: 'select', filters: [] };
       state.calls.push(call);
-      const answer = () => (table === 'dating_likes' ? { data: [], error: null } : { data: null, error: null });
+      const answer = () => (table === 'dating_likes' ? { data: [], error: null } : { data: state.mine, error: null });
       const chain: Record<string, unknown> = {
         select: () => chain,
         eq: (column: string, value: unknown) => { call.filters.push([column, value]); return chain; },
@@ -89,6 +91,8 @@ vi.mock('../components/ui/PageFilters', () => ({
 }));
 
 import { RelationshipsPage } from './RelationshipsPage';
+import { setDatingParticipating } from '../hooks/useDatingParticipating';
+import { queryKeys } from '../lib/queryKeys';
 
 const person = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
   user_id: id,
@@ -110,11 +114,11 @@ const button = (text: string) => Array.from(host.querySelectorAll('button')).fin
 const contactLinks = () => Array.from(host.querySelectorAll('a'))
   .map((a) => a.getAttribute('href') ?? '')
   .filter((href) => href.includes('wa.me') || href.includes('instagram.com'));
-const mount = async () => {
+const mount = async (client = new QueryClient()) => {
   await act(async () => {
     root.render(React.createElement(
       QueryClientProvider,
-      { client: new QueryClient() },
+      { client },
       React.createElement(MemoryRouter, null, React.createElement(RelationshipsPage)),
     ));
   });
@@ -122,7 +126,7 @@ const mount = async () => {
 };
 
 beforeEach(() => {
-  Object.assign(state, { discover: [], matches: [], likeError: null, calls: [], toasts: [] });
+  Object.assign(state, { discover: [], matches: [], mine: null, likeError: null, calls: [], toasts: [] });
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -215,5 +219,61 @@ describe('sending an interest', () => {
     await click(button('Conectar'));
     expect(state.toasts).toEqual([{ message: 'Enviou demasiados interesses. Tente novamente mais tarde.', type: 'error' }]);
     expect(host.textContent).toContain('Beatriz');
+  });
+});
+
+/**
+ * Whether the person is discoverable is Settings' switch (dating_profiles.participating). It
+ * writes only that column and the shared entry (hooks/useDatingParticipating.ts); this page used
+ * to keep a copy of it in its own cached row and save it back with every field it saved — so
+ * reopening it after turning Relationship Mode off, and touching any field, made the person
+ * discoverable again without their choosing it.
+ */
+describe('the discoverability switch belongs to Settings', () => {
+  const selectLookingFor = async (value: string) => {
+    const select = host.querySelector('select');
+    if (!select) throw new Error('looking-for select not found');
+    await act(async () => {
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await settle();
+  };
+
+  it('stays off after Settings turns it off, when this page is opened again and a field is saved', async () => {
+    state.mine = { user_id: 'me', participating: true, looking_for: 'both', interests: ['viagens'], whatsapp: null, instagram: null };
+    const client = new QueryClient();
+    await mount(client);
+    await click(button('Meu Perfil'));
+    expect(host.textContent).toContain('relationshipModeVisible');
+
+    // Settings turns Relationship Mode off: the row's participating, and the entry it shares.
+    act(() => root.unmount());
+    state.mine = { ...state.mine, participating: false };
+    setDatingParticipating(client, 'me', false);
+
+    // Opened again while its own copy of the row is still cached (the warm path).
+    root = createRoot(host);
+    state.calls = [];
+    await mount(client);
+    await click(button('Meu Perfil'));
+    expect(host.textContent).toContain('relationshipModeHidden');
+    expect(host.textContent).not.toContain('relationshipModeVisible');
+
+    await selectLookingFor('dating');
+    const saved = state.calls.find((call) => call.name === 'dating_profiles' && call.op === 'upsert');
+    expect(saved?.row).toMatchObject({ user_id: 'me', looking_for: 'dating' });
+    expect(saved?.row).not.toHaveProperty('participating');
+    expect(client.getQueryData(queryKeys.dating.participating('me'))).toBe(false);
+  });
+
+  it('never writes it when a field is saved for someone without a row yet: a new row starts hidden', async () => {
+    await mount();
+    await click(button('Meu Perfil'));
+    expect(host.textContent).toContain('relationshipModeHidden');
+    await selectLookingFor('friendship');
+    const saved = state.calls.find((call) => call.name === 'dating_profiles' && call.op === 'upsert');
+    expect(saved?.row).toMatchObject({ user_id: 'me', looking_for: 'friendship' });
+    expect(saved?.row).not.toHaveProperty('participating');
   });
 });

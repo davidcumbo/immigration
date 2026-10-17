@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
 import { Check, Images, ImagePlus, Loader2, Trash2, X } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { useImageCropper } from '../components/useImageCropper';
@@ -13,7 +12,6 @@ import { PROFILE_INTEREST_KEYS } from '../lib/profileInterests';
 import { GEO_CONTINENTS, continentFromStoredName, countriesOf, countryByCode, geoLanguage } from '../lib/geo/countries';
 import type { GeoContinent } from '../lib/geo/types';
 import { deleteFromR2, mediaKeyFromUrl, uploadToR2 } from '../lib/storage';
-import { queryKeys } from '../lib/queryKeys';
 import { cn } from '../lib/utils';
 import { UiField, UiChips } from '../components/ui/Surface';
 import { CanvasPicker } from '../components/canvas/CanvasPicker';
@@ -74,7 +72,6 @@ export function ProfileEditPage() {
   const { user, profile, refreshProfile } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { requestCrop, cropper } = useImageCropper();
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -267,7 +264,6 @@ export function ProfileEditPage() {
       orphans.forEach((url) => void discardObject(url));
 
       await refreshProfile();
-      queryClient.invalidateQueries({ queryKey: queryKeys.profiles.detail(user.id) });
       addToast(t('profileSavedSuccessfully'), 'success');
       navigate('/profile');
     } catch (err: any) {

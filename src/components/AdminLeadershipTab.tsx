@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Search, Globe, Users, Loader2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { fetchAllCountries } from '../lib/referenceGeo';
 import { useLanguage } from '../lib/LanguageContext';
 import { matchDestinationCountry } from '../lib/communityGeo';
 import { AdminLeadershipCountryDetail } from './AdminLeadershipCountryDetail';
@@ -23,8 +24,9 @@ export function AdminLeadershipTab() {
 
   const fetchList = async () => {
     setLoading(true);
-    const [{ data: countryRows }, { data: leaderRows }, { data: coordRows }] = await Promise.all([
-      supabase.from('countries').select('id, name').order('name'),
+    // The countries from the geography reference (already ordered by name), not a read of their own.
+    const [countryRows, { data: leaderRows }, { data: coordRows }] = await Promise.all([
+      fetchAllCountries(),
       supabase.from('profiles').select('leadership_country_id, full_name').eq('platform_role', 'leader'),
       supabase.from('profiles').select('leadership_country_id').eq('platform_role', 'coordinator'),
     ]);
@@ -38,7 +40,7 @@ export function AdminLeadershipTab() {
       if (c.leadership_country_id) coordCountByCountry.set(c.leadership_country_id, (coordCountByCountry.get(c.leadership_country_id) || 0) + 1);
     });
 
-    const rows: CountryRow[] = (countryRows || []).map((c: any) => ({
+    const rows: CountryRow[] = countryRows.map((c) => ({
       id: c.id,
       name: c.name,
       flag: matchDestinationCountry(c.name)?.flag || null,

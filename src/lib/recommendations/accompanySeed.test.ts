@@ -43,6 +43,34 @@ describe('seedAccompanyStatuses', () => {
     expect(client.getQueryData(status('pending'))).toEqual({ following: true });
   });
 
+  it('keeps an entry waiting to be read back — a follow that settled with no button mounted to re-read it', async () => {
+    const client = new QueryClient();
+    client.setQueryData(status('settled'), { following: true }, { updatedAt: 1_000 });
+    const follow = client.getMutationCache().build(client, {
+      mutationKey: status('settled'),
+      mutationFn: async () => undefined,
+      // As useAccompanyRelationship settles: the status is marked for a re-read, which nothing makes.
+      onSettled: () => client.invalidateQueries({ queryKey: status('settled') }),
+    });
+    await follow.execute(undefined);
+    expect(client.isMutating({ mutationKey: status('settled') })).toBe(0);
+
+    // A list asked before the follow settled, answered from before the server took it.
+    seedAccompanyStatuses(client, VIEWER, [['settled', { following: false }]], 2_000);
+
+    expect(client.getQueryData(status('settled'))).toEqual({ following: true });
+    expect(client.getQueryState(status('settled'))?.isInvalidated).toBe(true);
+  });
+
+  it('fills an entry whose own read failed: an error is not an answer', () => {
+    const client = new QueryClient();
+    client.getQueryCache().build(client, { queryKey: status('failed') }).setState({ status: 'error', error: new Error('down') });
+
+    seedAccompanyStatuses(client, VIEWER, [['failed', { following: true }]], 2_000);
+
+    expect(client.getQueryData(status('failed'))).toEqual({ following: true });
+  });
+
   it('writes only under the viewer it was given', () => {
     const client = new QueryClient();
     seedAccompanyStatuses(client, VIEWER, [['someone', { following: false }]], 2_000);

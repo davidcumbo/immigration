@@ -1,8 +1,9 @@
 import React, { Suspense, lazy, useRef } from 'react';
-import { defaultShouldDehydrateQuery, type Query } from '@tanstack/react-query';
+import { defaultShouldDehydrateQuery, hashKey, type Query } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { indexedDbPersister, PERSISTENCE_BUSTER, queryClient } from '../lib/queryClient';
 import { isPersistablePublicQueryKey } from '../lib/queryPolicy';
+import { FEED_QUERY_KEY, holdsOnlySharedFeedPages } from '../lib/feedQuery';
 import { currentRoute, reportPerformanceMetric } from '../lib/performance/reportMetric';
 
 // Development tooling must never increase the production download. Keeping the
@@ -13,13 +14,18 @@ const ReactQueryDevtools = import.meta.env.DEV
     })))
   : null;
 
+const FEED_QUERY_HASH = hashKey(FEED_QUERY_KEY);
+
 // IndexedDB, like localStorage, is readable by any script running on the
 // origin (and trivially inspectable in devtools) — moving storage backend in
 // Phase 6 changed nothing about this. The central policy still permits only
-// explicitly reviewed public data to survive a browser restart.
-function shouldDehydrateQuery(query: Query): boolean {
+// explicitly reviewed public data to survive a browser restart — and for the
+// Home feed, whose key cannot say whose selection it holds, only data that is
+// the same for every viewer (lib/feedQuery.ts holdsOnlySharedFeedPages).
+export function shouldDehydrateQuery(query: Query): boolean {
   return (
     isPersistablePublicQueryKey(query.queryKey)
+    && (query.queryHash !== FEED_QUERY_HASH || holdsOnlySharedFeedPages(query.state.data))
     && defaultShouldDehydrateQuery(query)
   );
 }

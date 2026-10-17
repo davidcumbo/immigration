@@ -81,7 +81,6 @@ export const QUERY_ROOTS = Object.freeze([
   'feed',
   'feed-interactions',
   'shorts',
-  'stories',
   'messages',
   'notifications',
   'profiles',
@@ -124,7 +123,6 @@ export const queryKeys = {
      * row. The marker is also what keeps it off the device, though its root is persisted.
      */
     shortsGrid: (viewerId: ViewerId) => viewerScoped(['feed', 'shorts-grid'], viewerId),
-    ads: () => ['feed', 'ads'] as const,
   },
 
   /**
@@ -168,24 +166,6 @@ export const queryKeys = {
     all: ['shorts'] as const,
     /** Viewer-scoped: the config names which pages this account may publish to. */
     config: (viewerId: ViewerId) => viewerScoped(['shorts', 'config'], viewerId),
-    detail: (shortId: string) => ['shorts', 'detail', shortId] as const,
-    viralRow: () => ['shorts', 'viral-row'] as const,
-    /** Public Shorts for a business page. */
-    forPage: (businessPageId: string) => ['shorts', 'page', businessPageId] as const,
-    /** The owner's studio view of a page, including drafts and moderation state. */
-    studioForPage: (businessPageId: string, viewerId: ViewerId) =>
-      viewerScoped(['shorts', 'page-studio', businessPageId], viewerId),
-    ads: () => ['shorts', 'ads'] as const,
-  },
-
-  stories: {
-    all: ['stories'] as const,
-    strip: () => ['stories', 'strip'] as const,
-    feed: () => ['stories', 'feed'] as const,
-    viewers: (storyId: string) => ['stories', 'viewers', storyId] as const,
-    /** Coordinates are pre-quantised by the caller; see turismoStoriesClient. */
-    nearby: (latitude: string, longitude: string) =>
-      ['stories', 'nearby', latitude, longitude] as const,
   },
 
   /** The journeys grid: published journeys and the reader's own drafts, so viewer-scoped. */
@@ -210,10 +190,11 @@ export const queryKeys = {
   profiles: {
     all: ['profiles'] as const,
     detail: (profileId: string) => ['profiles', 'detail', profileId] as const,
-    communityStats: (profileId: string) => ['profiles', 'community-stats', profileId] as const,
     posts: (profileId: string) => ['profiles', 'posts', profileId] as const,
     reposts: (profileId: string) => ['profiles', 'reposts', profileId] as const,
     journeys: (profileId: string) => ['profiles', 'journeys', profileId] as const,
+    /** The upcoming events of a country, by the name a profile stores — a profile's cover slides. */
+    coverEvents: (countryName: string) => ['profiles', 'cover-events', countryName] as const,
     /**
      * The viewer's stamps/reposts/saves on a profile's journey cards, and their counters
      * (lib/journeyViewerState.ts). Viewer-scoped — it is a statement about this viewer — with
@@ -323,8 +304,8 @@ export const queryKeys = {
   reference: {
     all: ['reference'] as const,
     geo: () => ['reference', 'geo'] as const,
-    advertisement: (advertisementId: string) => ['reference', 'advertisement', advertisementId] as const,
-    activeAdvertisements: () => ['reference', 'advertisements-active'] as const,
+    /** One country of the geography reference (lib/referenceGeo.ts), by `countries.id`. */
+    country: (countryId: string) => ['reference', 'country', countryId] as const,
   },
 
   credits: {
@@ -411,6 +392,8 @@ export const queryKeys = {
    */
   accompany: {
     all: ['accompany'] as const,
+    /** Every per-profile status below (the prefix of `status`). */
+    statuses: ['accompany', 'status'] as const,
     status: (viewerId: ViewerId, userId: string) =>
       viewerScoped(['accompany', 'status', userId], viewerId),
     statusBatch: (viewerId: ViewerId, userIds: string[]) =>

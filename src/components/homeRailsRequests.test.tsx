@@ -9,12 +9,13 @@
  * account the viewer accompanies and rec_surface_communities never a group they are in, so
  * neither rail needs a second read: no status batch, no per-card status, no membership read.
  *
- * And a list's answer never undoes a follow the viewer has just tapped.
+ * And a list's answer never undoes a follow the viewer has just tapped, and a status read that
+ * fails is not asked again by retries or remounts.
  */
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, type DefaultOptions } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const VIEWER = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -30,6 +31,8 @@ const net = vi.hoisted(() => ({
   peopleGate: null as Promise<void> | null,
   /** Releases a follow_user in flight: the server takes the follow. */
   releaseFollow: null as (() => void) | null,
+  /** rec_accompany_status times out, as Postgres answers under load (an unrecognised error). */
+  statusFails: false,
 }));
 
 vi.mock('../lib/supabase', () => ({
@@ -49,10 +52,15 @@ vi.mock('../lib/supabase', () => ({
           .map((id) => ({ id, score: 1, reason: 'country', display: { name: `Group ${id}` } }));
         return ok({ surface: 'communities', personalized: true, items });
       }
-      if (name === 'rec_accompany_status') return ok({ following: net.followed.has(String(args.p_user_id)) });
+      if (name === 'rec_accompany_status') {
+        if (net.statusFails) {
+          return Promise.resolve({ data: null, error: { code: '57014', message: 'canceling statement due to statement timeout' } });
+        }
+        return ok({ following: net.followed.has(String(args.p_user_id)) });
+      }
       if (name === 'rec_accompany_status_batch') {
         const ids = Array.isArray(args.p_user_ids) ? (args.p_user_ids as string[]) : [];
-        return ok(Object.fromEntries(ids.map((id) => [id, { following: net.followed.has(id), followedBy: false }])));
+        return ok(Object.fromEntries(ids.map((id) => [id, { following: net.followed.has(id) }])));
       }
       if (name === 'list_companions') {
         return ok(['c1', 'c2', 'c3'].map((id) => ({
@@ -101,6 +109,8 @@ import { CompanionsListSheet } from './CompanionsListSheet';
 import { PEOPLE_PER_RAIL, PEOPLE_SUGGESTIONS_LIMIT } from '../lib/peopleSuggestions';
 import { COMMUNITIES_PER_RAIL } from '../lib/communitySuggestions';
 import { queryKeys } from '../lib/queryKeys';
+import { invalidateAfterBlockChange } from '../lib/recommendations/blocking';
+import { smartQueryRetry } from '../lib/queryRetry';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -148,8 +158,14 @@ function calls(name: string): number {
   return net.rpc.filter((call) => call.name === name).length;
 }
 
-async function mount(tree: React.ReactNode) {
-  client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+/**
+ * The app's own retry policy (lib/queryClient.ts), with the waits between attempts cut short: an
+ * unrecognised Supabase error is retried twice unless the query says otherwise.
+ */
+const APP_RETRY = { retry: smartQueryRetry, retryDelay: () => 1 };
+
+async function mount(tree: React.ReactNode, queries: DefaultOptions['queries'] = { retry: false }) {
+  client = new QueryClient({ defaultOptions: { queries, mutations: { retry: false } } });
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -170,6 +186,7 @@ beforeEach(() => {
   net.followed = new Set();
   net.peopleGate = null;
   net.releaseFollow = null;
+  net.statusFails = false;
 });
 
 afterEach(() => {
@@ -231,6 +248,88 @@ describe('a list answered after a tap never undoes the follow', () => {
   });
 });
 
+describe('a list answered after a follow settled never undoes it either', () => {
+  it('keeps a follow that settled with no button mounted, while the rail was being asked', async () => {
+    // Followed from the profile page...
+    await mount(<AccompanyButton userId="p1" userName="Person p1" />);
+    await until(() => Boolean(button('accompany Person p1')));
+    await act(async () => { button('accompany Person p1')!.click(); });
+    await until(() => Boolean(button('stopAccompanying Person p1')));
+
+    // ...then Home opens before the server has taken it: the rail is asked, and answered as of
+    // before the follow — p1 is still on it, "not accompanied".
+    let releaseRail!: () => void;
+    net.peopleGate = new Promise<void>((resolve) => { releaseRail = resolve; });
+    await act(async () => root.render(<QueryClientProvider client={client}><MemoryRouter><HomeRails /></MemoryRouter></QueryClientProvider>));
+    await until(() => net.rpc.some((call) => call.name === 'rec_recommend' && call.args.p_surface === 'people'));
+
+    // The follow settles while no button for p1 is mounted: nothing reads its status back.
+    act(() => net.releaseFollow!());
+    await settle(60);
+    expect(button('stopAccompanying Person p1')).toBeNull();
+
+    releaseRail();
+    await until(() => Boolean(button('stopAccompanying Person p1') ?? button('accompany Person p1')));
+    await settle(60);
+    expect(button('stopAccompanying Person p1')).not.toBeNull();
+    expect(client.getQueryData(queryKeys.accompany.status(VIEWER, 'p1'))).toEqual({ following: true });
+  });
+});
+
+describe('a status read that fails in a brownout, under the app\'s retry policy', () => {
+  it('costs one request per button, and none more when a button for that profile mounts again', async () => {
+    net.statusFails = true;
+    const tree = (shown: boolean) => (
+      <QueryClientProvider client={client}><MemoryRouter>
+        {shown && <AccompanyButton userId="p1" userName="Person p1" />}
+      </MemoryRouter></QueryClientProvider>
+    );
+    await mount(<AccompanyButton userId="p1" userName="Person p1" />, APP_RETRY);
+    await until(() => Boolean(button('accompany Person p1')));
+    await settle(80);
+    expect(calls('rec_accompany_status')).toBe(1);
+
+    // Another screen, then back: well within the status's ten minutes.
+    await act(async () => root.render(tree(false)));
+    await act(async () => root.render(tree(true)));
+    await settle(80);
+    expect(calls('rec_accompany_status')).toBe(1);
+    expect(button('accompany Person p1')).not.toBeNull();
+  });
+});
+
+describe('a block made while the rails are on screen', () => {
+  const ranking = () => net.rpc.filter((call) => call.name === 'rec_recommend').map((call) => String(call.args.p_surface)).sort();
+
+  it('costs the rails\' own refetch, which seeds their cards again — not one status read per card', async () => {
+    await mountHome();
+    net.rpc = [];
+
+    // A post author elsewhere on the Home is blocked, as UserActionMenu does after block_user.
+    act(() => invalidateAfterBlockChange(client, VIEWER, 'feed-author'));
+    await settle(120);
+
+    expect(ranking()).toEqual(['communities', 'people']);
+    expect(calls('rec_accompany_status')).toBe(0);
+    expect(calls('rec_accompany_status_batch')).toBe(0);
+    expect(net.tables).toEqual([]);
+    for (const id of net.people) {
+      expect(client.getQueryState(queryKeys.accompany.status(VIEWER, id))?.isInvalidated).toBe(false);
+    }
+  });
+
+  it('reads back only the status with the blocked account itself — the one edge a block tears down', async () => {
+    await mountHome();
+    net.rpc = [];
+
+    act(() => invalidateAfterBlockChange(client, VIEWER, 'p1'));
+    await settle(120);
+
+    expect(ranking()).toEqual(['communities', 'people']);
+    expect(net.rpc.filter((call) => call.name === 'rec_accompany_status').map((call) => call.args.p_user_id)).toEqual(['p1']);
+  });
+});
+
 describe('the other lists with accompany buttons', () => {
   it('Search: one status request for the whole list, none per row', async () => {
     net.followed = new Set(['p2']);
@@ -252,5 +351,35 @@ describe('the other lists with accompany buttons', () => {
     expect(net.rpc.map((call) => call.name)).toEqual(['list_companions']);
     expect(button('accompany Person c1')).not.toBeNull();
     expect(button('accompany Person c3')).not.toBeNull();
+  });
+
+  it('Companheiros reopened ten minutes later: one request, for the list — no row asks for its own', async () => {
+    // The sheet stays mounted on the profile while closed; its rows' statuses leave the cache
+    // five minutes after the rows do (sensitiveQueryOptions), the list does not.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      net.followed = new Set(['c2']);
+      const sheet = (open: boolean) => (
+        <QueryClientProvider client={client}><MemoryRouter>
+          <CompanionsListSheet userId="profile-x" kind="companions" open={open} onClose={() => undefined} />
+        </MemoryRouter></QueryClientProvider>
+      );
+      await mount(<CompanionsListSheet userId="profile-x" kind="companions" open onClose={() => undefined} />);
+      await until(() => Boolean(button('stopAccompanying Person c2')));
+      await act(async () => root.render(sheet(false)));
+      await until(() => !button('stopAccompanying Person c2')); // its exit animation has let the rows go
+      await act(async () => { vi.advanceTimersByTime(10 * 60_000); });
+      expect(client.getQueryData(queryKeys.accompany.status(VIEWER, 'c2'))).toBeUndefined();
+
+      net.rpc = [];
+      await act(async () => root.render(sheet(true)));
+      await until(() => net.rpc.length > 0 && Boolean(button('stopAccompanying Person c2')));
+      await settle(60);
+
+      expect(net.rpc.map((call) => call.name)).toEqual(['list_companions']);
+      expect(button('accompany Person c1')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

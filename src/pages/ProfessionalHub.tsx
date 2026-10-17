@@ -225,7 +225,7 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
               {section === 'messages' && <MessagesSection business={business} />}
               {section === 'content' && <ContentSection business={business} />}
               {section === 'finance' && <FinanceSection business={business} />}
-              {section === 'analytics' && <AnalyticsSection business={business} />}
+              {section === 'analytics' && <AnalyticsSection />}
               {section === 'mypage' && <MyPageSection business={business} />}
             </Suspense>
           </main>

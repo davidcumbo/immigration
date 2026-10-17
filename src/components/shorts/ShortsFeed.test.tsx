@@ -23,9 +23,9 @@ const mocks = vi.hoisted(() => ({ viewer: 'alice' as string | undefined, enabled
 vi.mock('../../lib/AuthContext', () => ({ useAuth: () => ({ session: mocks.viewer ? { user: { id: mocks.viewer } } : null, profile: { accompanying_count: 0 } }) }));
 // The cadence itself is the real one (lib/discovery/budget.ts): these two hooks only answer
 // whether the rail may be shown, and with which budget it is planned.
-vi.mock('../../hooks/usePeopleSuggestionFrequency', () => ({ usePeopleSuggestionFrequency: () => ({ enabled: mocks.enabled, addedToday: 0, budget: railBudget() }) }));
+vi.mock('../../hooks/usePeopleSuggestionFrequency', () => ({ usePeopleSuggestionFrequency: () => ({ enabled: mocks.enabled, budget: railBudget() }) }));
 vi.mock('../../hooks/usePeopleSuggestions', () => ({ usePeopleSuggestions: () => ({ people: mocks.people, dismiss: vi.fn() }) }));
-vi.mock('../../hooks/useCommunitySuggestionFrequency', () => ({ useCommunitySuggestionFrequency: () => ({ enabled: mocks.enabled, joinedToday: 0, budget: railBudget() }) }));
+vi.mock('../../hooks/useCommunitySuggestionFrequency', () => ({ useCommunitySuggestionFrequency: () => ({ enabled: mocks.enabled, budget: railBudget() }) }));
 vi.mock('../../hooks/useCommunitySuggestions', () => ({ useCommunitySuggestions: () => ({ communities: mocks.groups, join: vi.fn(), dismiss: vi.fn(), busy: false }) }));
 // The ads engine is stood in for: adAt(n) is 'the ad after the n-th Short', the placement rule is real.
 vi.mock('../../lib/sponsoredShorts', async () => ({ ...(await vi.importActual<object>('../../lib/sponsoredShorts')), useSponsoredShorts: () => ({ adAt: (n: number) => mocks.ad(n) }) }));

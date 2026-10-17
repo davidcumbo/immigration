@@ -45,7 +45,13 @@ interface AuthContextType {
    */
   sessionLoading: boolean;
   signOut: () => Promise<void>;
-  refreshProfile: () => Promise<void>;
+  /**
+   * Reads the account again. After an edit (the default) it supersedes a read in flight, which
+   * may predate the change. `ifMissing` is a screen that found no account once `loading` had
+   * cleared: it joins a read still in flight (the 8 s failsafe gave up on it, the network did
+   * not) and loads only when none has succeeded — a slow read is never doubled.
+   */
+  refreshProfile: (options?: { ifMissing?: boolean }) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -190,9 +196,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return promise;
   };
 
-  const refreshProfile = async () => {
+  const refreshProfile = async (options?: { ifMissing?: boolean }) => {
     const activeSession = sessionRef.current;
-    if (activeSession?.user) await loadAccount(activeSession, 'MANUAL');
+    if (activeSession?.user) await loadAccount(activeSession, options?.ifMissing ? 'MISSING' : 'MANUAL');
   };
 
   useEffect(() => {

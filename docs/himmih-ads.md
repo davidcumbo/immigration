@@ -333,9 +333,17 @@ on conflict (user_id) do update set ads_role = excluded.ads_role;
 | `user_roles.ads_role` | new nullable column for staff |
 
 Targeting lives in `ad_sets.targeting` as allowlisted JSON rather than an `ad_targeting_rules`
-table. Unknown keys are rejected, so sensitive targeting cannot be stored at all. The existing
-`advertisements` / `ad_plans` feed/cover/Shorts ads are **untouched** and keep working. Their
-migration onto this model belongs to Phase 3.
+table. Unknown keys are rejected, so sensitive targeting cannot be stored at all.
+
+**The legacy admin ad system is removed from the code (2026-10-17, the owner: "se já existe o
+HIMMIH Ads, não vejo o sentido de manter anúncios de admin").** That system was the
+`advertisements`, `cover_ads` and `ad_plans` tables and the `review_advertisement` RPC, created
+from the admin dashboard's "Capa & Chat" tab and the professional hub's "Patrocinar a minha
+página" form. Their production rows were already deleted; nothing in the browser or the Worker
+reads or writes them any more (pinned by `src/lib/legacyAdsRemoved.test.ts`), and
+`/publicidade/:id` resolves HIMMIH Ads units only. The tables and their functions, policies and
+triggers are dropped by a later migration, applied only AFTER the release that stopped using them
+is live — `src/lib/database.types.ts` keeps their generated types until then.
 
 ### RLS and grants
 
@@ -562,7 +570,6 @@ below is half-built.
     `AD_REQUESTED … CLICKED` events and billable-event rules.
   - Batched `ads_record_spend` (already implemented and tested), hourly and daily rollups, and
     replay protection by event id.
-  - Migrating the existing `advertisements` feed ads onto this model.
   - Load and concurrency benchmarks with Ads off vs on.
 - **Phase 4**: Promote Post (flag `ads.promote_post`), fraud scoring, and PDF export (CSV already
   exists).

@@ -14,7 +14,6 @@ import { useDiscoveryMix } from './useDiscoveryMix';
 export function usePeopleSuggestionFrequency(viewerId: string | undefined, enabled: boolean) {
   const mix = useDiscoveryMix({ viewerId, enabled });
   return {
-    addedToday: mix.profile.addedToday,
     budget: mix.budget,
     enabled: enabled && mix.ready && mix.cooldownReady('people'),
   };

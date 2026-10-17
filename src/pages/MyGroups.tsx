@@ -14,18 +14,12 @@ import { UiEmptyState } from '../components/ui/Surface';
 import { CountryFlag } from '../components/ui/CountryFlag';
 import { OTHER_DESTINATION_KEY } from '../lib/communityGeo';
 import { sectionsByDestination } from '../lib/groupsByDestination';
+import { fetchMemberGroups, type MemberGroup } from '../lib/memberGroups';
 import { useNationalLeaders } from '../hooks/useNationalLeaders';
 import { NationalLeaderCard } from '../components/community/NationalLeaderCard';
 
 /** The columns the page shows — host_country_code puts each group under its destination country. */
 const MY_GROUP_COLUMNS = 'id, name, flag, host_country_code';
-
-interface CommunityGroup {
-  id: string;
-  name: string;
-  flag: string | null;
-  host_country_code: string | null;
-}
 
 export default function MyGroups() {
   const { t, language } = useLanguage();
@@ -57,48 +51,30 @@ export default function MyGroups() {
   }, [user?.id]);
   const [notice, setNotice] = React.useState<string | null>(null);
 
-  const { data: groups, isLoading, error } = useQuery<CommunityGroup[]>({
+  const { data: groups, isLoading, error } = useQuery<MemberGroup[]>({
     queryKey: ['my-groups', user?.id],
     enabled: !!user?.id,
     queryFn: async () => {
       if (!user?.id) return [];
 
       try {
-        // 1. Fetch group IDs where user is a member
-        const { data: memberData, error: memberError } = await supabase
-          .from('group_members')
-          .select('group_id')
-          .eq('user_id', user.id);
-
-        if (memberError) console.warn('Error fetching group_members in MyGroups:', memberError);
-
-        // 2. Fetch groups created by the user
-        const { data: createdData, error: createdError } = await supabase
-          .from('community_groups')
-          .select(MY_GROUP_COLUMNS)
-          .eq('created_by', user.id);
-
-        if (createdError) console.warn('Error fetching created groups in MyGroups:', createdError);
-
-        const memberGroupIds = (memberData?.map(m => m.group_id).filter(Boolean) as string[]) || [];
-        const createdGroups = (createdData as CommunityGroup[]) || [];
-
-        // Determine which member group IDs are not yet in createdGroups
-        const missingIds = memberGroupIds.filter(id => !createdGroups.some(g => g.id === id));
-
-        let joinedGroups: CommunityGroup[] = [];
-        if (missingIds.length > 0) {
-          const { data: fetchedJoined, error: joinedError } = await supabase
+        // The groups the user is in (one request, each group embedded) and the ones they created.
+        const [joinedGroups, { data: createdData, error: createdError }] = await Promise.all([
+          fetchMemberGroups(user.id).catch((memberError): MemberGroup[] => {
+            console.warn('Error fetching group_members in MyGroups:', memberError);
+            return [];
+          }),
+          supabase
             .from('community_groups')
             .select(MY_GROUP_COLUMNS)
-            .in('id', missingIds);
+            .eq('created_by', user.id),
+        ]);
 
-          if (joinedError) console.warn('Error fetching missing joined groups:', joinedError);
-          if (fetchedJoined) joinedGroups = fetchedJoined as CommunityGroup[];
-        }
+        if (createdError) console.warn('Error fetching created groups in MyGroups:', createdError);
+        const createdGroups = (createdData as MemberGroup[]) || [];
 
         // Combine unique groups
-        const map = new Map<string, CommunityGroup>();
+        const map = new Map<string, MemberGroup>();
         [...createdGroups, ...joinedGroups].forEach(g => {
           if (g && g.id) map.set(g.id, g);
         });

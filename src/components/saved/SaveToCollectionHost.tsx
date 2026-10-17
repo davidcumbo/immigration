@@ -46,7 +46,7 @@ export function SaveToCollectionHost() {
   }, [prompt]);
 
   const snackbar = prompt?.mode === 'snackbar' ? prompt : null;
-  usePrefetchSavedCollections(!!snackbar);
+  const prefetchCollections = usePrefetchSavedCollections();
 
   return (
     <>
@@ -70,6 +70,7 @@ export function SaveToCollectionHost() {
               <button
                 type="button"
                 className="saved-snackbar-action"
+                onPointerDown={prefetchCollections}
                 onClick={() => {
                   setSheetItem(snackbar.ref);
                   dismissSavePrompt();

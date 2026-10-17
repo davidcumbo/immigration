@@ -6,6 +6,12 @@ import { readSource } from '../test/readSource';
 import { latestMigrationDefinition } from '../test/migrations';
 import { ContactProfileHeader, ContactProfileAction, ContactProfileTabs } from '../components/ContactProfileHeader';
 
+/** ProfilePage's PROFILE_PAGE_COLUMNS: what it holds of a profile row (your own comes from profiles_private). */
+function pageColumns(page: string): string[] {
+  const list = page.match(/const PROFILE_PAGE_COLUMNS = \[([^\]]*)\] as const;/)?.[1] ?? '';
+  return [...list.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
+}
+
 let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
@@ -242,7 +248,7 @@ describe('contact profile header', () => {
   // for whoever reads through the path that lacks it.
   it('exposes the cartaz columns on every read path the profile page uses', () => {
     const page = readSource('src/pages/ProfilePage.tsx');
-    expect(page).toMatch(/\.select\('id, username, [^']*\bposter_url, poster_background_id\b[^']*'\)/);
+    expect(pageColumns(page)).toEqual(expect.arrayContaining(['poster_url', 'poster_background_id']));
 
     const direct = latestMigrationDefinition(/CREATE OR REPLACE FUNCTION public\.get_profile_by_id\(/i, /\$function\$;|\$\$;/);
     expect(direct).toContain("'poster_url', p.poster_url");
@@ -263,7 +269,7 @@ describe('contact profile header', () => {
   // editor writes, so its fallback seed never shows a place as blank.
   it('exposes the destination on every read path the profile page uses', () => {
     const page = readSource('src/pages/ProfilePage.tsx');
-    expect(page).toMatch(/\.select\('id, username, [^']*\bdestination_country\b[^']*'\)/);
+    expect(pageColumns(page)).toContain('destination_country');
     expect(page).toContain("t('destinationCountry')");
 
     const direct = latestMigrationDefinition(/CREATE OR REPLACE FUNCTION public\.get_profile_by_id\(/i, /\$function\$;|\$\$;/);
@@ -276,6 +282,16 @@ describe('contact profile header', () => {
     for (const column of ['destination_country_code', 'destination_country', 'country_code', 'origin_country_code', 'current_city_id', 'origin_city_id']) {
       expect(view).toContain(`p.${column}`);
     }
+  });
+
+  // Your own profile is the session's row (profiles_private) cut down to the page's columns, so a
+  // column the page lists but the view lacks would simply be blank on your own profile.
+  it('lists only columns the session view has', () => {
+    const view = latestMigrationDefinition(/create or replace view public\.profiles_private\b/i, /;\s*\n/);
+    const columns = pageColumns(readSource('src/pages/ProfilePage.tsx'));
+    expect(columns.length).toBeGreaterThan(20);
+    for (const column of columns) expect(view, column).toMatch(new RegExp(`\\bp\\.${column}\\b`));
+    expect(columns).not.toContain('email');
   });
 
   it('draws every glass surface of the header with the platform liquid', () => {

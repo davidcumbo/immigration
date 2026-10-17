@@ -1,59 +1,33 @@
-import React, { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
-  AlertCircle, BarChart2, Megaphone, Star, Users, Calendar, CheckCircle2, Info,
+  AlertCircle, BarChart2, Star, Users, Calendar, CheckCircle2, Info,
 } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { QUERY_TIMING } from '../../lib/queryPolicy';
-import { supabase } from '../../lib/supabase';
 import { fetchHubAnalytics, hubQueryKeys } from '../../lib/professionalHub';
-import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
-import { AdComposerModal } from '../ads/AdComposerModal';
 import {
-  SectionHeading, HubCard, EmptyState, MetricCard, MetricSkeletons, HubButton,
-  StatusBadge,
+  SectionHeading, HubCard, EmptyState, MetricCard, MetricSkeletons,
 } from './HubPrimitives';
 import { cn } from '../../lib/utils';
 
 /**
- * Analytics, and the growth tools that belong next to it.
+ * Analytics.
  *
  * Only metrics the platform actually measures today appear as numbers. Page
  * views and search impressions are NOT measured anywhere in this codebase, so
  * instead of rendering a comforting 0 the section says plainly that they are
  * not measured yet -- a fake zero is worse than an honest gap.
- *
- * "Sponsor my page" lives here rather than occupying prime dashboard space on
- * the public page. The feature is unchanged: the same AdComposerModal, the same
- * pending -> admin review -> active flow.
  */
-export function AnalyticsSection({ business }: { business: HubBusinessProfile }) {
+export function AnalyticsSection() {
   const { t } = useLanguage();
   const { user } = useAuth();
-  const queryClient = useQueryClient();
-  const [showComposer, setShowComposer] = useState(false);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: hubQueryKeys.analytics(user?.id ?? ''),
     queryFn: fetchHubAnalytics,
     enabled: !!user?.id,
-    staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
-  });
-
-  const adsKey = ['professional-hub', 'ads', business.id];
-  const { data: myAds } = useQuery({
-    queryKey: adsKey,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('advertisements')
-        .select('id, title, placement, status, review_note')
-        .eq('business_page_id', business.id)
-        .order('created_at', { ascending: false })
-        .limit(10);
-      if (error) throw error;
-      return data ?? [];
-    },
     staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
   });
 
@@ -178,68 +152,6 @@ export function AnalyticsSection({ business }: { business: HubBusinessProfile })
             </ul>
           </HubCard>
         </section>
-      )}
-
-      {/* ---------------- Growth / sponsorship ---------------- */}
-      <section>
-        <SectionHeading
-          title={t('hubGrowth') || 'Crescimento'}
-          description={t('sponsoredAdsPitch') || undefined}
-          right={
-            <HubButton variant="primary" onClick={() => setShowComposer(true)}>
-              <Megaphone size={12} />
-              {t('sponsorMyPage') || 'Patrocinar a minha página'}
-            </HubButton>
-          }
-        />
-
-        {(myAds?.length ?? 0) > 0 && (
-          <HubCard>
-            <ul className="divide-y divide-border">
-              {myAds!.map((ad: any) => (
-                <li key={ad.id} className="flex items-start justify-between gap-3 p-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground truncate">
-                      {ad.title?.trim() || t('sponsored') || 'Patrocinado'}
-                    </p>
-                    <p className="text-xs font-bold text-muted-foreground mt-0.5">
-                      {ad.placement === 'cover'
-                        ? t('profileCover')
-                        : ad.placement === 'feed'
-                          ? t('feedPlacement')
-                          : t('shortsPlacement')}
-                    </p>
-                    {/* The admin's reason is the only actionable thing on a rejection. */}
-                    {ad.status === 'rejected' && ad.review_note && (
-                      <p className="text-xs font-semibold text-muted-foreground opacity-80 mt-1">
-                        {ad.review_note}
-                      </p>
-                    )}
-                  </div>
-                  <StatusBadge
-                    tone={ad.status === 'active' ? 'accent' : 'neutral'}
-                    label={
-                      ad.status === 'active'
-                        ? t('adStatusActive') || 'Ativo'
-                        : ad.status === 'rejected'
-                          ? t('adStatusRejected') || 'Rejeitado'
-                          : t('adStatusPending') || 'Pendente'
-                    }
-                  />
-                </li>
-              ))}
-            </ul>
-          </HubCard>
-        )}
-      </section>
-
-      {showComposer && (
-        <AdComposerModal
-          mode="business"
-          businessPageId={business.id}
-          onClose={() => setShowComposer(false)}
-          onCreated={() => queryClient.invalidateQueries({ queryKey: adsKey })}
-        />
       )}
     </div>
   );

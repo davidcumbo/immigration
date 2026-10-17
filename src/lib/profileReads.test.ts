@@ -30,9 +30,38 @@ describe('the profile grid (ProfilePage)', () => {
     expect(PAGE).toContain(".lt('created_at', oldest.repostedAt)");
   });
 
-  it('"N Posts" is how many there are, not how many are loaded', () => {
+  it('"N Posts" is how many there are, not how many are loaded — counted by the grid\'s own request', () => {
     expect(PAGE).toContain('<span>{postsTotal}</span>');
-    expect(PAGE).toContain("select('id', { count: 'exact', head: true })");
+    expect(PAGE).toContain(".select(PROFILE_POST_SELECT, { count: 'exact' })");
+    expect(PAGE).toContain('total: res.count ?? posts.length');
+    // No second, HEAD-only request for the count.
+    expect(PAGE).not.toContain('head: true');
+  });
+});
+
+describe('the rest of a profile visit (ProfilePage)', () => {
+  it('your own row is the session\'s, cut down to the page\'s columns — never read again', () => {
+    expect(PAGE).not.toMatch(/\.from\('profiles'\)/);
+    expect(PAGE).toContain('{ ...profilePageRow(ownRow), leadership_country:');
+    expect(PAGE).toContain('countryById(leadershipCountryId as string)');
+    expect(PAGE).not.toContain("'email'");
+  });
+
+  it('someone else\'s row only through the block-aware reads', () => {
+    expect(PAGE).toContain("rpc('get_profile_by_id', { p_user_id: effectiveId })");
+    expect(PAGE).toContain('enabled: !!effectiveId && !isOwnProfile,');
+  });
+
+  it('no attendance read: the badge is the row\'s visa count', () => {
+    expect(PAGE).not.toContain("from('event_participants')");
+    expect(PAGE).toContain('{(profile.community_visas || 0) > 0 && (');
+  });
+
+  it('the sidebar cards wait for a profile to show and for what draws them', () => {
+    expect(PAGE).toContain("const sidebarCardsShown = !!profile && (wide || activeTab === 'about');");
+    expect(PAGE).toContain('fetchMemberGroups(effectiveId as string, 5)');
+    expect(PAGE).not.toContain("from('group_members')");
+    expect(PAGE).not.toContain("from('community_groups')");
   });
 });
 

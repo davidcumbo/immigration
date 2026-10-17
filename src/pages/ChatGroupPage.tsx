@@ -5,7 +5,6 @@ import { queryKeys } from '../lib/queryKeys';
 import { recordRecEvent } from '../lib/recommendations/signals';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Skeleton } from '../components/ui/Skeleton';
-import { safeExternalHref } from '../lib/safeUrl';
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { ShareMenu } from '../components/ShareMenu';
@@ -257,9 +256,6 @@ export function ChatGroupPage() {
   const [groupMembersCount, setGroupMembersCount] = useState<number | null>(null);
   const [groupCreatedAt, setGroupCreatedAt] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'content' | 'topics'>('topics');
-  const [ads, setAds] = useState<any[]>([]);
-  const [currentAdIndex, setCurrentAdIndex] = useState(0);
-  const [userProfile, setUserProfile] = useState<any>(() => authProfile ?? null);
   const [groupVideos, setGroupVideos] = useState<any[]>([]);
   const [loadingVideos, setLoadingVideos] = useState(false);
   const [selectedVideo, setSelectedVideo] = useState<any>(null);
@@ -409,44 +405,6 @@ export function ChatGroupPage() {
   const [activeMessageMenuId, setActiveMessageMenuId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (userProfile || !currentUserId) {
-      const fetchAds = async () => {
-        try {
-          const now = new Date().toISOString();
-          const { data: allAds } = await supabase
-            .from('advertisements')
-            .select('*')
-            .eq('placement', 'cover')
-            .eq('status', 'active')
-            .gt('expires_at', now);
-          
-          if (allAds) {
-            const filtered = allAds.filter(ad => {
-              if (!userProfile) return true; // Show global ads if no profile
-              const continentMatch = !ad.target_continent || ad.target_continent === userProfile.continent;
-              const countryMatch = !ad.target_country || ad.target_country === userProfile.country;
-              return continentMatch && countryMatch;
-            });
-            setAds(filtered);
-          }
-        } catch (error) {
-          console.error('Error fetching ads:', error);
-        }
-      };
-      fetchAds();
-    }
-  }, [userProfile, currentUserId]);
-
-  useEffect(() => {
-    if (ads.length > 1) {
-      const timer = setInterval(() => {
-        setCurrentAdIndex((prev) => (prev + 1) % ads.length);
-      }, 10000);
-      return () => clearInterval(timer);
-    }
-  }, [ads]);
-
-  useEffect(() => {
     if (id) {
       fetchGroupName();
     }
@@ -561,10 +519,6 @@ export function ChatGroupPage() {
   useEffect(() => {
     setCurrentUserId(authUser?.id || null);
   }, [authUser?.id]);
-
-  useEffect(() => {
-    if (authProfile) setUserProfile(authProfile);
-  }, [authProfile]);
 
   // The Realtime handlers below outlive the render that created them. They read "what is
   // true now" from these refs instead of closing over it — which is what lets the channel
@@ -1484,55 +1438,7 @@ export function ChatGroupPage() {
             className="h-32 md:h-48 w-full transition-colors duration-500 relative rounded-lg overflow-hidden"
             style={{ backgroundColor: currentTopicId ? getVariant(currentTopicColor, 0.2) : (groupColor || '#1d9bf0') }}
           >
-            {ads.length > 0 ? (
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={currentAdIndex}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 1 }}
-                  className="w-full h-full relative"
-                >
-                  {ads[currentAdIndex].type === 'image' ? (
-                    <img 
-                      src={ads[currentAdIndex].image_url} 
-                      alt={t('adAlt')} 
-                      className="w-full h-full object-cover"
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center bg-surface-2 text-center p-4">
-                      <h2 className="text-sm md:text-2xl font-semibold text-foreground mb-1 tracking-tighter line-clamp-1">{ads[currentAdIndex].title}</h2>
-                      <p className="max-w-2xl text-muted-foreground text-xs md:text-xs font-medium mb-2 leading-relaxed line-clamp-1 md:line-clamp-2">{ads[currentAdIndex].content}</p>
-                      <div className="flex flex-wrap justify-center gap-2">
-                         {ads[currentAdIndex].code_ref && (
-                          <button
-                            onClick={() => navigate(`/profile-redirect/${ads[currentAdIndex].code_ref}`)}
-                            className="bg-surface border border-border text-foreground px-3 py-1 md:px-6 md:py-2 rounded-lg font-semibold text-xs md:text-sm hover:bg-background transition-all flex items-center gap-1"
-                          >
-                            ID: {ads[currentAdIndex].code_ref}
-                          </button>
-                        )}
-                        {ads[currentAdIndex].link_url && (
-                          <a 
-                            href={safeExternalHref(ads[currentAdIndex].link_url)}
-                            target="_blank" 
-                            rel="noopener noreferrer"
-                            className="bg-cta text-cta-foreground px-3 py-1 md:px-6 md:py-2 rounded-lg font-bold text-xs md:text-sm hover:bg-cta-hover transition-all border border-cta"
-                          >
-                            {t('visitSite')}
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                  <div className="absolute top-2 right-2 bg-black/40 backdrop-blur-md text-xs font-semibold tracking-[0.2em] text-white/40 px-2 py-0.5 rounded-full border border-white/5 z-10">
-                    {t('sponsored')}
-                  </div>
-                </motion.div>
-              </AnimatePresence>
-            ) : groupBannerUrl ? (
+            {groupBannerUrl ? (
               <img src={groupBannerUrl} alt="" className="w-full h-full object-cover" />
             ) : (
               <div 

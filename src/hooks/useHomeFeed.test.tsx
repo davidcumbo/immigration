@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useHomeFeed } from './useHomeFeed';
 import type { HomePageOutcome, HomePagePayload } from '../lib/homeAggregatorClient';
 import { POST_MODERATION_SELECT } from '../lib/postModeration';
+import { FEED_QUERY_KEY } from '../lib/feedQuery';
+import { shouldDehydrateQuery } from '../components/QueryProvider';
 
 const mocks = vi.hoisted(() => ({
   page: vi.fn(), config: vi.fn(), overlay: vi.fn(), from: vi.fn(), rpc: vi.fn(), getSession: vi.fn(),
@@ -234,6 +236,58 @@ describe('the Worker routes get the token supabase-js holds now', () => {
     expect(mocks.page).not.toHaveBeenCalled();
     expect(feedPageBearers).toEqual([]);
     expect(mocks.from).toHaveBeenCalledWith('posts');
+  });
+});
+
+/**
+ * The feed query is persisted to IndexedDB under a key with no viewer in it. The aggregator's page
+ * is this viewer's ranked selection without the authors they blocked or muted, and the direct
+ * reads hand a viewer their own posts under review: neither may reach the device.
+ */
+describe('which feeds may be written to the device', () => {
+  const approved = (id: string) => ({ ...directPost(id), status: 'approved' });
+  const persistable = () => shouldDehydrateQuery(client.getQueryCache().find({ queryKey: FEED_QUERY_KEY, exact: true })!);
+
+  beforeEach(() => {
+    mocks.rpc.mockResolvedValue({ data: [], error: null });
+    mocks.overlay.mockResolvedValue({ stamped: [], reposted: [], saved: [], blocked: [], order: null, storyOrder: null });
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('never the page the aggregator chose for this viewer', async () => {
+    await render(true);
+    await until(() => current.status === 'ready');
+    expect(current.items.map((item) => item.id)).toEqual(['first']);
+    expect(persistable()).toBe(false);
+  });
+
+  it('the shared page from the Worker\'s edge cache, the same for every viewer', async () => {
+    mocks.page.mockResolvedValue({ kind: 'unavailable' });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      posts: [approved('edge-post')], turismo: [], journeys: [], events: [], help: [],
+    }), { status: 200 })));
+    await render(true);
+    await until(() => current.status === 'ready');
+    expect(current.items.map((item) => item.id)).toEqual(['edge-post']);
+    expect(persistable()).toBe(true);
+  });
+
+  it('the direct reads only while every post on them is approved — never with the viewer\'s own post under review', async () => {
+    mocks.page.mockResolvedValue({ kind: 'unavailable' });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 503 })));
+    mocks.from.mockImplementation(directRead([approved('public-post')]));
+    await render(true);
+    await until(() => current.status === 'ready');
+    expect(persistable()).toBe(true);
+
+    act(() => root.unmount());
+    client.clear();
+    root = createRoot(host);
+    mocks.from.mockImplementation(directRead([approved('public-post'), { ...directPost('my-pending-post'), status: 'pending' }]));
+    await render(true);
+    await until(() => current.status === 'ready');
+    expect(current.items.map((item) => item.id)).toContain('my-pending-post');
+    expect(persistable()).toBe(false);
   });
 });
 
