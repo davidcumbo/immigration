@@ -298,8 +298,9 @@ export async function blockUser(
   kind: BlockKind = 'block',
   reason?: BlockReason
 ): Promise<void> {
-  // The account it is made for: if another is adopted by the time the server answers (a sign-out,
-  // an account switch), that one never takes it up — it is not theirs.
+  // The account it is made for: stored under that account whatever happens meanwhile (it signs in
+  // again within the caches' lifetime and takes it up), but if another is adopted by the time the
+  // server answers (a sign-out, an account switch), this page lifetime never shows it to that one.
   const viewerId = sessionBlocksViewer;
   const { error } = await supabase.rpc('block_user', {
     p_user_id: userId,
@@ -307,7 +308,6 @@ export async function blockUser(
     p_reason: reason ?? null,
   });
   if (error) throw error;
-  if (sessionBlocksViewer !== viewerId) return;
   if (viewerId !== null) {
     const now = Date.now();
     writeStoredBlocks([
@@ -315,18 +315,19 @@ export async function blockUser(
       { viewerId, id: userId, until: now + HOME_PAGE_MAX_AGE_MS },
     ]);
   }
+  if (sessionBlocksViewer !== viewerId) return;
   publishSessionBlocks(new Set(sessionBlockIds).add(userId));
 }
 
 /** Undoes a block or a mute. What the server answered before still hides the account until it is asked again. */
 export async function unblockUser(userId: string): Promise<void> {
-  const viewerId = sessionBlocksViewer; // as blockUser: dropped here if another account is adopted meanwhile
+  const viewerId = sessionBlocksViewer; // as blockUser: stored for that account, shown only to it
   const { error } = await supabase.rpc('unblock_user', { p_user_id: userId });
   if (error) throw error;
-  if (sessionBlocksViewer !== viewerId) return;
   if (viewerId !== null) {
     writeStoredBlocks(storedBlocksWithout(viewerId, userId, Date.now()));
   }
+  if (sessionBlocksViewer !== viewerId) return;
   const next = new Set(sessionBlockIds);
   next.delete(userId);
   publishSessionBlocks(next);

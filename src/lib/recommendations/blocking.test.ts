@@ -286,19 +286,27 @@ describe('what this page lifetime knows is blocked, and since when (knownBlocks)
     await blocking;
     expect(sessionBlocks().size).toBe(0);
     expect(knownBlocks('viewer-b').size).toBe(0);
-    expect(window.localStorage.getItem('himmih.session.blocks')).toBeNull();
-    // An unblock of uY that A started before the switch does not undo B's own block of uY.
+    // … but it is stored for the account that made it (round 9): signed in again, it takes it up.
+    const storedAfterBlock = JSON.parse(window.localStorage.getItem('himmih.session.blocks') ?? '[]') as Array<{ viewerId: string; id: string }>;
+    expect(storedAfterBlock.map((entry) => `${entry.viewerId}:${entry.id}`)).toEqual([`${VIEWER}:uX`]);
+  });
+
+  it('round 9: an unblock answered after another account was adopted takes the stored entry of the account that made it off the device, and only that', async () => {
+    // An unblock of uY that A started before the switch does not undo B's own block of uY — and it
+    // does take A's own stored entry off the device (round 9).
     clearSessionBlocks();
     adoptSessionBlocksViewer(VIEWER);
     const unblocking = unblockUser('uY');
     clearSessionBlocks();
-    const stored = JSON.stringify([{ viewerId: 'viewer-b', id: 'uY', until: Date.now() + 10_000 }]);
-    window.localStorage.setItem('himmih.session.blocks', stored);
+    const until = Date.now() + 10_000;
+    window.localStorage.setItem('himmih.session.blocks', JSON.stringify([
+      { viewerId: VIEWER, id: 'uY', until }, { viewerId: 'viewer-b', id: 'uY', until },
+    ]));
     adoptSessionBlocksViewer('viewer-b');
     expect([...sessionBlocks()]).toEqual(['uY']);
     await unblocking;
     expect([...sessionBlocks()]).toEqual(['uY']);
-    expect(window.localStorage.getItem('himmih.session.blocks')).toBe(stored);
+    expect(window.localStorage.getItem('himmih.session.blocks')).toBe(JSON.stringify([{ viewerId: 'viewer-b', id: 'uY', until }]));
   });
 
   it('dates an answer by when its question left; an answer of unknown date is as old as can be', () => {
