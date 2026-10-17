@@ -1774,7 +1774,6 @@ const pt: Record<string, string> = {
   "searchCountries": "Pesquisar países...",
   "searchServices": "Pesquisar serviços...",
   "searchSpecialists": "Pesquisar especialistas...",
-  "serviceBook": "Reservar",
   "serviceSortNewest": "Mais recentes",
   "serviceSortPriceAsc": "Preço: do mais baixo",
   "serviceSortPriceDesc": "Preço: do mais alto",
@@ -5141,7 +5140,29 @@ const pt: Record<string, string> = {
   "bookingZoneShared": "O especialista verá também a hora no seu fuso horário ({zone}).",
   "bookingCalendarDescription": "Marcação na HIMMIH",
   "bookingCalendarVideoPlace": "Videochamada HIMMIH",
-  "adminServiceChanged": "O proprietário alterou este serviço depois de o abrir. A lista mostra agora a nova versão: reveja-a antes de decidir."
+  "adminServiceChanged": "O proprietário alterou este serviço depois de o abrir. A lista mostra agora a nova versão: reveja-a antes de decidir.",
+  "serviceBook": "Marcar",
+  "adminVideoTitle": "Videochamadas face-to-face",
+  "adminVideoDesc": "Desligar trava de imediato todas as marcações, salas e chamadas de vídeo da plataforma, sem publicar nada.",
+  "adminVideoStateOn": "Ligadas para os especialistas",
+  "adminVideoStateOff": "Desligadas",
+  "adminVideoPilot": "piloto: {n} negócio(s)",
+  "adminVideoChanged": "Alterado por {name} em {date}",
+  "adminVideoChangeCode": "Alterar o código de segurança",
+  "adminVideoTurnOffTitle": "Desligar as videochamadas?",
+  "adminVideoTurnOffBody": "Ninguém poderá marcar nem entrar numa videochamada. As marcações já feitas mantêm-se; só não terão chamada até voltar a ligar.",
+  "adminVideoTurnOff": "Desligar",
+  "adminVideoTurnOnTitle": "Voltar a ligar as videochamadas?",
+  "adminVideoTurnOnBody": "As videochamadas são pagas pela plataforma. Escreva o código de segurança para confirmar.",
+  "adminVideoTurnOn": "Ligar",
+  "adminVideoCodeLabel": "Código de segurança",
+  "adminVideoSetCodeTitle": "Código de segurança das videochamadas",
+  "adminVideoSetCodeBody": "Este código é pedido sempre que as videochamadas são ligadas. Pelo menos 8 caracteres; guarde-o fora da plataforma.",
+  "adminVideoCurrentCode": "Código atual",
+  "adminVideoNewCode": "Novo código",
+  "adminVideoSaveCode": "Guardar código",
+  "adminVideoOffToast": "Videochamadas desligadas.",
+  "adminVideoOnToast": "Videochamadas ligadas."
 };
 
 export default pt;

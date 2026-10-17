@@ -13,6 +13,7 @@ import {
 } from '../lib/serviceCatalog';
 import { rpcRefusal } from '../lib/rpcFallback';
 import { Skeleton } from './ui/Skeleton';
+import { AdminMentoringVideoSwitch } from './AdminMentoringVideoSwitch';
 
 type QueueFilter = 'pending' | 'active' | 'rejected';
 
@@ -138,6 +139,8 @@ export const AdminServiceApprovals: React.FC<AdminServiceApprovalsProps> = ({ on
 
   return (
     <div className="bg-background border border-border rounded-sm overflow-hidden">
+      {/* Face-to-face is a mode of the services: its switch lives on top of their queue. */}
+      <AdminMentoringVideoSwitch />
       <div className="p-5 sm:p-6 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h3 className="text-sm font-semibold text-foreground">

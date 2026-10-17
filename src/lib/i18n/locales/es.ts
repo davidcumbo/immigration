@@ -1774,7 +1774,6 @@ const es: Record<string, string> = {
   "searchCountries": "Buscar países...",
   "searchServices": "Buscar servicios...",
   "searchSpecialists": "Buscar especialistas...",
-  "serviceBook": "Reservar",
   "serviceSortNewest": "Más recientes",
   "serviceSortPriceAsc": "Precio: de menor a mayor",
   "serviceSortPriceDesc": "Precio: de mayor a menor",
@@ -5141,7 +5140,29 @@ const es: Record<string, string> = {
   "bookingZoneShared": "El especialista también verá la hora en tu zona horaria ({zone}).",
   "bookingCalendarDescription": "Reserva en HIMMIH",
   "bookingCalendarVideoPlace": "Videollamada HIMMIH",
-  "adminServiceChanged": "El propietario cambió este servicio después de que lo abrieras. La lista muestra ahora la nueva versión: revísala de nuevo antes de decidir."
+  "adminServiceChanged": "El propietario cambió este servicio después de que lo abrieras. La lista muestra ahora la nueva versión: revísala de nuevo antes de decidir.",
+  "serviceBook": "Reservar",
+  "adminVideoTitle": "Videollamadas face-to-face",
+  "adminVideoDesc": "Desactivarlo detiene al instante todas las reservas, salas y llamadas de vídeo de la plataforma, sin publicar nada.",
+  "adminVideoStateOn": "Activadas para los especialistas",
+  "adminVideoStateOff": "Desactivadas",
+  "adminVideoPilot": "piloto: {n} negocio(s)",
+  "adminVideoChanged": "Cambiado por {name} el {date}",
+  "adminVideoChangeCode": "Cambiar el código de seguridad",
+  "adminVideoTurnOffTitle": "¿Desactivar las videollamadas?",
+  "adminVideoTurnOffBody": "Nadie podrá reservar ni entrar en una videollamada. Las reservas ya hechas se mantienen; solo no tendrán llamada hasta que vuelva a activarla.",
+  "adminVideoTurnOff": "Desactivar",
+  "adminVideoTurnOnTitle": "¿Volver a activar las videollamadas?",
+  "adminVideoTurnOnBody": "Las videollamadas las paga la plataforma. Escriba el código de seguridad para confirmar.",
+  "adminVideoTurnOn": "Activar",
+  "adminVideoCodeLabel": "Código de seguridad",
+  "adminVideoSetCodeTitle": "Código de seguridad de las videollamadas",
+  "adminVideoSetCodeBody": "Este código se pide cada vez que se activan las videollamadas. Al menos 8 caracteres; guárdelo fuera de la plataforma.",
+  "adminVideoCurrentCode": "Código actual",
+  "adminVideoNewCode": "Nuevo código",
+  "adminVideoSaveCode": "Guardar código",
+  "adminVideoOffToast": "Videollamadas desactivadas.",
+  "adminVideoOnToast": "Videollamadas activadas."
 };
 
 export default es;

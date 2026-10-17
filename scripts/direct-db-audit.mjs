@@ -79,7 +79,10 @@ import path from 'node:path';
 // ProfilePage (−12), their `business_profiles` lookups (−4) and BusinessPage's `notifications`
 // inserts (−3), which the database now writes; MyReservationsPage's event read moved to
 // lib/eventReservations.ts (±1).
-const BASELINE = 687;
+// 2026-10-17: 690 — the console's face-to-face switch (AdminMentoringVideoSwitch → lib/mentoringAdmin.ts):
+// admin_mentoring_video_state, admin_set_mentoring_video and admin_set_security_code (+3). Admin-only
+// RPCs that read and write one settings row; there is no Worker route for the console's settings.
+const BASELINE = 690;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.

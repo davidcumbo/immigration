@@ -1774,7 +1774,6 @@ const fr: Record<string, string> = {
   "searchCountries": "Rechercher des pays...",
   "searchServices": "Rechercher des services...",
   "searchSpecialists": "Rechercher des spécialistes...",
-  "serviceBook": "Réserver",
   "serviceSortNewest": "Plus récents",
   "serviceSortPriceAsc": "Prix : croissant",
   "serviceSortPriceDesc": "Prix : décroissant",
@@ -5141,7 +5140,29 @@ const fr: Record<string, string> = {
   "bookingZoneShared": "Le spécialiste verra aussi l'heure dans votre fuseau horaire ({zone}).",
   "bookingCalendarDescription": "Rendez-vous sur HIMMIH",
   "bookingCalendarVideoPlace": "Appel vidéo HIMMIH",
-  "adminServiceChanged": "Le propriétaire a modifié ce service après que vous l'avez ouvert. La liste affiche maintenant la nouvelle version : examinez-la à nouveau avant de décider."
+  "adminServiceChanged": "Le propriétaire a modifié ce service après que vous l'avez ouvert. La liste affiche maintenant la nouvelle version : examinez-la à nouveau avant de décider.",
+  "serviceBook": "Réserver",
+  "adminVideoTitle": "Appels vidéo face-to-face",
+  "adminVideoDesc": "Le désactiver arrête aussitôt toutes les réservations, salles et appels vidéo de la plateforme, sans déploiement.",
+  "adminVideoStateOn": "Activés pour les spécialistes",
+  "adminVideoStateOff": "Désactivés",
+  "adminVideoPilot": "pilote : {n} entreprise(s)",
+  "adminVideoChanged": "Modifié par {name} le {date}",
+  "adminVideoChangeCode": "Changer le code de sécurité",
+  "adminVideoTurnOffTitle": "Désactiver les appels vidéo ?",
+  "adminVideoTurnOffBody": "Personne ne pourra réserver ni rejoindre un appel vidéo. Les réservations déjà faites restent ; elles n'auront pas d'appel tant que vous ne réactivez pas.",
+  "adminVideoTurnOff": "Désactiver",
+  "adminVideoTurnOnTitle": "Réactiver les appels vidéo ?",
+  "adminVideoTurnOnBody": "Les appels vidéo sont payés par la plateforme. Saisissez le code de sécurité pour confirmer.",
+  "adminVideoTurnOn": "Activer",
+  "adminVideoCodeLabel": "Code de sécurité",
+  "adminVideoSetCodeTitle": "Code de sécurité des appels vidéo",
+  "adminVideoSetCodeBody": "Ce code est demandé chaque fois que les appels vidéo sont activés. Au moins 8 caractères ; conservez-le hors de la plateforme.",
+  "adminVideoCurrentCode": "Code actuel",
+  "adminVideoNewCode": "Nouveau code",
+  "adminVideoSaveCode": "Enregistrer le code",
+  "adminVideoOffToast": "Appels vidéo désactivés.",
+  "adminVideoOnToast": "Appels vidéo activés."
 };
 
 export default fr;

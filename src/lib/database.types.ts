@@ -11657,6 +11657,11 @@ export type Database = {
         Args: { p_code: string; p_enabled: boolean }
         Returns: Json
       }
+      admin_mentoring_video_state: { Args: never; Returns: Json }
+      admin_set_mentoring_video: {
+        Args: { p_code?: string; p_enabled: boolean }
+        Returns: Json
+      }
       admin_set_security_code: {
         Args: { p_current_code?: string; p_key: string; p_new_code: string }
         Returns: Json

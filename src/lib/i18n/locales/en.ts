@@ -1774,7 +1774,6 @@ const en: Record<string, string> = {
   "searchCountries": "Search countries...",
   "searchServices": "Search services...",
   "searchSpecialists": "Search specialists...",
-  "serviceBook": "Book",
   "serviceSortNewest": "Newest",
   "serviceSortPriceAsc": "Price: low to high",
   "serviceSortPriceDesc": "Price: high to low",
@@ -5141,7 +5140,29 @@ const en: Record<string, string> = {
   "bookingZoneShared": "The specialist will also see the time in your time zone ({zone}).",
   "bookingCalendarDescription": "Booking on HIMMIH",
   "bookingCalendarVideoPlace": "HIMMIH video call",
-  "adminServiceChanged": "The owner changed this service after you opened it. The list now shows the new version: review it again before deciding."
+  "adminServiceChanged": "The owner changed this service after you opened it. The list now shows the new version: review it again before deciding.",
+  "serviceBook": "Book",
+  "adminVideoTitle": "Face-to-face video calls",
+  "adminVideoDesc": "Turning it off stops every video booking, room and call on the platform at once, with no deploy.",
+  "adminVideoStateOn": "On for the specialists",
+  "adminVideoStateOff": "Off",
+  "adminVideoPilot": "pilot: {n} business(es)",
+  "adminVideoChanged": "Last changed by {name} on {date}",
+  "adminVideoChangeCode": "Change the security code",
+  "adminVideoTurnOffTitle": "Turn off video calls?",
+  "adminVideoTurnOffBody": "No one will be able to book or join a video call. Bookings already made stay; they just will not have a call until you turn it back on.",
+  "adminVideoTurnOff": "Turn off",
+  "adminVideoTurnOnTitle": "Turn video calls back on?",
+  "adminVideoTurnOnBody": "Video calls are paid by the platform. Enter the security code to confirm.",
+  "adminVideoTurnOn": "Turn on",
+  "adminVideoCodeLabel": "Security code",
+  "adminVideoSetCodeTitle": "Security code for video calls",
+  "adminVideoSetCodeBody": "This code is asked whenever video calls are turned on. At least 8 characters; keep it outside the platform.",
+  "adminVideoCurrentCode": "Current code",
+  "adminVideoNewCode": "New code",
+  "adminVideoSaveCode": "Save code",
+  "adminVideoOffToast": "Video calls are off.",
+  "adminVideoOnToast": "Video calls are on."
 };
 
 export default en;

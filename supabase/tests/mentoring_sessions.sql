@@ -17,6 +17,8 @@
 \pset tuples_only on
 \pset format unaligned
 begin;
+-- Video is on, as production has it since 2026-10-17 (20261017140000 makes this key the switch).
+update public.platform_settings set bool_value = true where key = 'mentoring_video_bookings';
 
 create function pg_temp.act(p_user text) returns void language plpgsql as $$
 begin
@@ -850,6 +852,22 @@ set local role service_role;
 select pg_temp.check(public.mentoring_on_demand_claim(pg_temp.id('MT'), pg_temp.id('NOCL'), 60) = '{"state": "unavailable"}'::jsonb, 'a NULL eligibility at the door: unavailable');
 select pg_temp.check(public.mentoring_materialize_due(48, pg_temp.ids('B'), 100) = 0 and pg_temp.sid('NOCL') is null, 'and the scanner gives it no row');
 reset role;
+
+-- The console's switch (20261017140000): off, nothing video goes on — not the ticket, not the list,
+-- not the scanner, not a room — for a booking that is otherwise eligible; on again, it is back.
+select pg_temp.act_none();
+update public.platform_settings set bool_value = false where key = 'mentoring_video_bookings';
+select pg_temp.check((select f.eligible is false from public.mentoring_booking_facts(pg_temp.id('EARLY')) f), 'off: an eligible video booking is not eligible');
+select pg_temp.act('MT'); set local role authenticated;
+select pg_temp.check(pg_temp.ticket('EARLY') = '{"state": "unavailable"}'::jsonb, 'off: the ticket answers unavailable');
+select pg_temp.check(public.mentoring_upcoming() = '[]'::jsonb, 'off: the Entrar list is empty');
+reset role;
+set local role service_role;
+select pg_temp.check(public.mentoring_materialize_due(168, null, 1000) = 0, 'off: the scanner prepares nothing');
+select pg_temp.check(public.mentoring_provision_claim(500, 60) = '[]'::jsonb, 'off: no room is provisioned');
+reset role;
+update public.platform_settings set bool_value = true where key = 'mentoring_video_bookings';
+select pg_temp.check((select f.eligible from public.mentoring_booking_facts(pg_temp.id('EARLY')) f), 'on again: the booking is eligible');
 
 do $$ begin raise notice 'ALL MENTORING SESSIONS TESTS PASSED'; end $$;
 rollback;
