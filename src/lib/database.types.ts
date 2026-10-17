@@ -2717,34 +2717,82 @@ export type Database = {
       }
       bookings: {
         Row: {
-          booking_date: string | null
-          booking_time: string | null
+          booking_date: string
+          booking_time: string
           business_id: string | null
+          busy_until: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
           created_at: string | null
+          currency: string | null
+          customer_time_zone: string | null
+          decided_at: string | null
+          decision_reason: string | null
+          duration_minutes: number
+          ends_at: string
           id: string
+          mode: string
+          price: number | null
           service_id: string | null
+          starts_at: string
           status: string | null
+          time_zone: string
+          updated_at: string
           user_id: string | null
+          zone_assumed: boolean
         }
         Insert: {
-          booking_date?: string | null
-          booking_time?: string | null
+          booking_date?: string
+          booking_time?: string
           business_id?: string | null
+          busy_until: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           created_at?: string | null
+          currency?: string | null
+          customer_time_zone?: string | null
+          decided_at?: string | null
+          decision_reason?: string | null
+          duration_minutes: number
+          ends_at: string
           id?: string
+          mode?: string
+          price?: number | null
           service_id?: string | null
+          starts_at: string
           status?: string | null
+          time_zone: string
+          updated_at?: string
           user_id?: string | null
+          zone_assumed?: boolean
         }
         Update: {
-          booking_date?: string | null
-          booking_time?: string | null
+          booking_date?: string
+          booking_time?: string
           business_id?: string | null
+          busy_until?: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           created_at?: string | null
+          currency?: string | null
+          customer_time_zone?: string | null
+          decided_at?: string | null
+          decision_reason?: string | null
+          duration_minutes?: number
+          ends_at?: string
           id?: string
+          mode?: string
+          price?: number | null
           service_id?: string | null
+          starts_at?: string
           status?: string | null
+          time_zone?: string
+          updated_at?: string
           user_id?: string | null
+          zone_assumed?: boolean
         }
         Relationships: [
           {
@@ -9060,56 +9108,80 @@ export type Database = {
         Row: {
           admin_message: string | null
           amount: number | null
+          archived_at: string | null
           available_days: string[] | null
           available_hours: string[] | null
           business_id: string | null
+          confirmation: string
           created_at: string | null
           currency: string | null
-          description: string | null
+          description: string
           duration: string | null
           id: string
           moderated_at: string | null
           moderated_by: string | null
           name: string | null
-          price: number | null
+          paused: boolean
+          price: number
+          session_minutes: number
           status: string
           title: string | null
+          turnaround_unit: string | null
+          turnaround_value: number | null
+          updated_at: string
+          video_mode: string
         }
         Insert: {
           admin_message?: string | null
           amount?: number | null
+          archived_at?: string | null
           available_days?: string[] | null
           available_hours?: string[] | null
           business_id?: string | null
+          confirmation?: string
           created_at?: string | null
           currency?: string | null
-          description?: string | null
+          description?: string
           duration?: string | null
           id?: string
           moderated_at?: string | null
           moderated_by?: string | null
           name?: string | null
-          price?: number | null
+          paused?: boolean
+          price?: number
+          session_minutes?: number
           status?: string
           title?: string | null
+          turnaround_unit?: string | null
+          turnaround_value?: number | null
+          updated_at?: string
+          video_mode?: string
         }
         Update: {
           admin_message?: string | null
           amount?: number | null
+          archived_at?: string | null
           available_days?: string[] | null
           available_hours?: string[] | null
           business_id?: string | null
+          confirmation?: string
           created_at?: string | null
           currency?: string | null
-          description?: string | null
+          description?: string
           duration?: string | null
           id?: string
           moderated_at?: string | null
           moderated_by?: string | null
           name?: string | null
-          price?: number | null
+          paused?: boolean
+          price?: number
+          session_minutes?: number
           status?: string
           title?: string | null
+          turnaround_unit?: string | null
+          turnaround_value?: number | null
+          updated_at?: string
+          video_mode?: string
         }
         Relationships: [
           {
@@ -12059,13 +12131,43 @@ export type Database = {
         Args: { p_country_id: string; p_user_id: string }
         Returns: Json
       }
+      availability_get: { Args: never; Returns: Json }
+      availability_save: { Args: { p_payload: Json }; Returns: Json }
       block_user: {
         Args: { p_kind?: string; p_reason?: string; p_user_id: string }
         Returns: Json
       }
-      booking_taken_slots: {
-        Args: { p_date: string; p_service_id: string }
-        Returns: string[]
+      booking_cancel: {
+        Args: { p_booking_id: string; p_reason?: string | null }
+        Returns: Json
+      }
+      booking_create: {
+        Args: {
+          p_customer_time_zone?: string | null
+          p_mode: string
+          p_note?: string | null
+          p_service_id: string
+          p_starts_at: string
+        }
+        Returns: Json
+      }
+      booking_decide: {
+        Args: { p_booking_id: string; p_decision: string; p_reason?: string | null }
+        Returns: Json
+      }
+      booking_list: {
+        Args: {
+          p_as?: string | null
+          p_counterpart?: string | null
+          p_cursor?: string | null
+          p_limit?: number
+          p_scope?: string | null
+        }
+        Returns: Json
+      }
+      booking_menu: {
+        Args: { p_business_id: string }
+        Returns: Json
       }
       cancel_my_registration: {
         Args: { p_registration_id: string }
@@ -13845,6 +13947,9 @@ export type Database = {
         Args: { p_limit?: number; p_prefix: string; p_types?: string[] }
         Returns: Json
       }
+      service_list_mine: { Args: never; Returns: Json }
+      service_remove: { Args: { p_service_id: string }; Returns: Json }
+      service_save: { Args: { p_payload: Json; p_service_id?: string | null }; Returns: Json }
       session_bootstrap: { Args: never; Returns: Json }
       session_pulse: { Args: never; Returns: Json }
       shorts_abort_upload: {

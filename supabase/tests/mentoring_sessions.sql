@@ -5,8 +5,8 @@
 --   ONE ANSWER   A stranger, a missing booking, a self-booking, a blocked pair, a banned party and a
 --                business without a zone all get {"state":"unavailable"} and nothing else.
 --   OWN TOKEN    The ticket releases the caller's own sealed token, inside the window, when ready.
---   THE CLOCK    starts_at is the booking's wall clock read in the business's zone; the duration
---                comes from the service's text, clamped; every decision uses now().
+--   THE CLOCK    starts_at is the booking's own instant and duration (A18, A32); every decision uses now().
+--   VIDEO ONLY   Only a booking made in video mode gets a room (mentoring_booking_facts, A32).
 --   LEASES       Scanners claim under a lease; a wrong lease changes nothing; failures back off.
 --   ONE LIVE ROW A closed row never blocks a fresh one; every lookup reads the scheduled row.
 --   NULL REFUSES The gates do not lean on the table's NOT NULLs: a NULL operand is refused.
@@ -46,17 +46,19 @@ create function pg_temp.check(p_ok boolean, p_label text) returns void language 
 begin
   if p_ok is not true then raise exception 'ASSERTION FAILED: %', p_label; end if;
 end $$;
--- A booking as the business left it after deciding, written by the server (no JWT): the slot is
--- the wall clock of p_at in p_tz, which is what the booking screen stores. A null p_user or
--- p_status is written as NULL (the NULL REFUSES block, after the NOT NULLs are lifted).
-create function pg_temp.book(p_name text, p_user text, p_business text, p_service text, p_at timestamptz, p_status text, p_tz text default 'UTC')
+-- A booking as the business left it after deciding, written by the server (no JWT). The slot is the
+-- instant p_at (bookings are absolute, A18), offered in the zone p_tz. Video is the mode the
+-- mentoring path serves, so a booking is a video one unless the test says otherwise. A null p_user
+-- or p_status is written as NULL (the NULL REFUSES block).
+create function pg_temp.book(p_name text, p_user text, p_business text, p_service text, p_at timestamptz, p_status text,
+                             p_tz text default 'UTC', p_mode text default 'video', p_minutes integer default 60)
 returns void language plpgsql as $$
 declare
-  v_local timestamp := p_at at time zone p_tz;
   v_id uuid;
 begin
-  insert into public.bookings (user_id, business_id, service_id, booking_date, booking_time, status)
-  values (case when p_user is null then null else pg_temp.id(p_user) end, pg_temp.id(p_business), pg_temp.id(p_service), v_local::date, v_local::time, p_status)
+  insert into public.bookings (user_id, business_id, service_id, status, starts_at, ends_at, busy_until, time_zone, duration_minutes, mode)
+  values (case when p_user is null then null else pg_temp.id(p_user) end, pg_temp.id(p_business), pg_temp.id(p_service), p_status,
+          p_at, p_at + make_interval(mins => p_minutes), p_at + make_interval(mins => p_minutes), p_tz, p_minutes, p_mode)
   returning id into v_id;
   perform set_config('test.' || p_name, v_id::text, false);
 end $$;
@@ -117,7 +119,7 @@ $$;
 grant execute on all functions in schema pg_temp to anon, authenticated, service_role;
 
 -- MT owns B (zone UTC). CL and C2 are customers. OT owns BO. MN owns BN, which has NO zone.
--- ML owns BL (Europe/Lisbon). MH owns BH (UTC, later Asia/Tokyo). BK is blocked by MT. ST is a
+-- ML owns BL (Europe/Lisbon). MH owns BH (UTC). BK is blocked by MT. ST is a
 -- stranger. BU is a banned customer; MB, a deactivated account, owns BB. T is the minute the
 -- transaction started.
 select pg_temp.act_none();
@@ -127,7 +129,7 @@ declare
   v uuid;
 begin
   perform set_config('test.T', date_trunc('minute', now())::text, false);
-  foreach n in array array['MT', 'CL', 'C2', 'OT', 'ST', 'BK', 'MN', 'ML', 'MH', 'BU', 'MB'] loop
+  foreach n in array array['MT', 'CL', 'C2', 'OT', 'ST', 'BK', 'MN', 'ML', 'MH', 'BU', 'MB', 'MX', 'MY'] loop
     v := gen_random_uuid();
     perform set_config('test.' || n, v::text, false);
     insert into auth.users (id, email) values (v, lower(n) || '-' || left(v::text, 8) || '@mentoring-test.invalid');
@@ -155,6 +157,16 @@ begin
   insert into public.business_profiles (owner_id, name, business_name, status, timezone)
   values (pg_temp.id('MB'), 'Dono desativado', 'Dono desativado', 'active', 'UTC') returning id into v;
   perform set_config('test.BB', v::text, false);
+  -- Bookings of one business may not overlap (bookings_no_overlap), and two of the in-window fixtures
+  -- must overlap now. They sit in businesses of their own, with mentors of their own (one business per owner).
+  insert into public.business_profiles (owner_id, name, business_name, status, timezone)
+  values (pg_temp.id('MX'), 'Mentora X', 'Mentora X', 'active', 'UTC') returning id into v;
+  perform set_config('test.BR2', v::text, false);
+  insert into public.business_profiles (owner_id, name, business_name, status, timezone)
+  values (pg_temp.id('MY'), 'Mentor Y', 'Mentor Y', 'active', 'UTC') returning id into v;
+  perform set_config('test.BR3', v::text, false);
+  insert into public.services (business_id, title, status, duration) values (pg_temp.id('BR2'), 'Sessao de X', 'active', '60 minutos') returning id into v;
+  perform set_config('test.SR2', v::text, false);
 
   -- The durations as the service editor writes them (pt/en, and the app's "45 mins" fallback).
   insert into public.services (business_id, title, status, duration) values (pg_temp.id('B'), 'Sessao de 60', 'active', '60 minutos') returning id into v;
@@ -177,25 +189,28 @@ end $$;
 
 -- The bookings. Approved unless said otherwise; the slot is T + offset, in the business's zone.
 select pg_temp.book('EARLY', 'CL', 'B', 'S60', pg_temp.t(interval '2 hours'), 'approved');
-select pg_temp.book('IN',    'CL', 'B', 'S90', pg_temp.t(interval '-5 minutes'), 'approved');
+select pg_temp.book('IN',    'CL', 'B', 'S90', pg_temp.t(interval '-5 minutes'), 'approved', 'UTC', 'video', 90);
 select pg_temp.book('OVER',  'CL', 'B', 'S60', pg_temp.t(interval '-4 hours'), 'approved');
-select pg_temp.book('PEND',  'CL', 'B', 'S60', pg_temp.t(interval '1 hour'), 'pending');
+select pg_temp.book('PEND',  'CL', 'B', 'S60', pg_temp.t(interval '1500 minutes'), 'pending');
 select pg_temp.book('REJ',   'CL', 'B', 'S60', pg_temp.t(interval '70 minutes'), 'rejected');
 select pg_temp.book('CANC',  'CL', 'B', 'S60', pg_temp.t(interval '80 minutes'), 'cancelled');
 select pg_temp.book('DONE',  'CL', 'B', 'S60', pg_temp.t(interval '-2 hours'), 'completed');
-select pg_temp.book('SELF',  'MT', 'B', 'S60', pg_temp.t(interval '30 minutes'), 'approved');
-select pg_temp.book('BLK',   'BK', 'B', 'S60', pg_temp.t(interval '40 minutes'), 'approved');
+-- The bookings of one business may not overlap (bookings_no_overlap): SELF, BLK, BAN and PEND sit
+-- apart from the others, which the refusals below do not depend on.
+select pg_temp.book('SELF',  'MT', 'B', 'S60', pg_temp.t(interval '200 minutes'), 'approved');
+select pg_temp.book('BLK',   'BK', 'B', 'S60', pg_temp.t(interval '300 minutes'), 'approved');
+select pg_temp.book('STD',   'CL', 'B', 'S60', pg_temp.t(interval '600 minutes'), 'approved', 'UTC', 'standard');
 select pg_temp.book('NOTZ',  'C2', 'BN', 'SN', pg_temp.t(interval '20 minutes'), 'approved');
-select pg_temp.book('OTHER', 'C2', 'BO', 'S2H', pg_temp.t(interval '50 minutes'), 'approved');
+select pg_temp.book('OTHER', 'C2', 'BO', 'S2H', pg_temp.t(interval '50 minutes'), 'approved', 'UTC', 'video', 120);
 select pg_temp.book('LIS',   'C2', 'BL', 'SL', pg_temp.t(interval '2 hours'), 'approved', 'Europe/Lisbon');
 select pg_temp.book('FAR',   'CL', 'B', 'S60', pg_temp.t(interval '80 hours'), 'approved');
-select pg_temp.book('HF',    'C2', 'BH', 'SH', pg_temp.t(interval '3 hours'), 'approved');
-select pg_temp.book('HP',    'C2', 'BH', 'SH', pg_temp.t(interval '-2 hours'), 'approved');
+select pg_temp.book('HF',    'C2', 'BH', 'SH', pg_temp.t(interval '3 hours'), 'approved', 'UTC', 'video', 45);
+select pg_temp.book('HP',    'C2', 'BH', 'SH', pg_temp.t(interval '-2 hours'), 'approved', 'UTC', 'video', 45);
 select pg_temp.book('CJ',    'CL', 'B', 'S60', pg_temp.t(interval '-5 hours'), 'approved');
 select pg_temp.book('CU1',   'C2', 'B', 'S60', pg_temp.t(interval '-6 hours'), 'approved');
 select pg_temp.book('CU2',   'C2', 'B', 'S60', pg_temp.t(interval '-7 hours'), 'approved');
 select pg_temp.book('CB',    'C2', 'B', 'S60', pg_temp.t(interval '5 hours'), 'cancelled');
-select pg_temp.book('BAN',   'BU', 'B', 'S60', pg_temp.t(interval '45 minutes'), 'approved');
+select pg_temp.book('BAN',   'BU', 'B', 'S60', pg_temp.t(interval '400 minutes'), 'approved');
 select pg_temp.book('BANO',  'C2', 'BB', 'SB', pg_temp.t(interval '55 minutes'), 'approved');
 -- OVER was provisioned and is long over: the ticket must say ended and hand out nothing.
 select pg_temp.session_row('OVER', 'B', 'MT', 'CL', pg_temp.t(interval '-4 hours'), 60, 'mtg_over', false, false);
@@ -234,9 +249,9 @@ declare
     'public.mentoring_close_claim(integer, integer)',
     'public.mentoring_close_record(uuid, uuid, boolean)'];
   signed_in text[] := array[
-    'public.mentoring_join_ticket(uuid)', 'public.mentoring_mark_joined(uuid)', 'public.mentoring_upcoming()', 'public.hub_set_timezone(text)'];
+    'public.mentoring_join_ticket(uuid)', 'public.mentoring_mark_joined(uuid)', 'public.mentoring_upcoming()'];
   internal text[] := array[
-    'public.mentoring_duration_minutes(text)', 'public.mentoring_starts_at(date, time, text)', 'public.mentoring_booking_facts(uuid)',
+    'public.mentoring_booking_facts(uuid)',
     'public.mentoring_claim_fields(uuid)', 'public.mentoring_refuse(integer, text, text)', 'public.validate_business_timezone()'];
 begin
   foreach f in array service_only loop
@@ -284,13 +299,11 @@ set local role anon;
 select pg_temp.expect_error('select public.mentoring_provision_claim(10, 60)', 'permission denied');
 select pg_temp.expect_error(format('select public.mentoring_join_ticket(%L)', pg_temp.id('IN')), 'permission denied');
 select pg_temp.expect_error('select public.mentoring_upcoming()', 'permission denied');
-select pg_temp.expect_error(format('select public.hub_set_timezone(%L)', 'UTC'), 'permission denied');
 reset role;
 
--- ── THE CLOCK: Lisbon in summer and winter, the zone trigger, the duration text ────────────
-select pg_temp.check(public.mentoring_starts_at(date '2026-07-01', time '10:00', 'Europe/Lisbon') = timestamptz '2026-07-01 09:00:00+00', 'Lisbon in summer is UTC+1');
-select pg_temp.check(public.mentoring_starts_at(date '2026-12-01', time '10:00', 'Europe/Lisbon') = timestamptz '2026-12-01 10:00:00+00', 'Lisbon in winter is UTC');
-select pg_temp.check(public.mentoring_starts_at(date '2026-12-01', time '10:00', null) is null, 'no zone, no instant');
+-- ── THE CLOCK: the instant is the booking's own (A18), the zone is validated, the duration is stored ──
+-- The wall clock is converted once, when the slot is booked (scheduling_v2): the mentor's scanner
+-- reads starts_at and never converts, so a session row can only carry what the booking carries.
 select pg_temp.expect_error(format($q$update public.business_profiles set timezone = 'Mars/Olympus' where id = %L$q$, pg_temp.id('B')), 'Fuso hor');
 select pg_temp.run(format($q$update public.business_profiles set timezone = '  UTC  ' where id = %L$q$, pg_temp.id('B')));
 select pg_temp.check((select timezone from public.business_profiles where id = pg_temp.id('B')) = 'UTC', 'the zone is stored trimmed');
@@ -298,46 +311,9 @@ select pg_temp.run(format($q$update public.business_profiles set timezone = '' w
 select pg_temp.check((select timezone from public.business_profiles where id = pg_temp.id('B')) is null, 'an empty zone is no zone');
 select pg_temp.run(format($q$update public.business_profiles set timezone = 'UTC' where id = %L$q$, pg_temp.id('B')));
 
-select pg_temp.check(public.mentoring_duration_minutes('90 minutes') = 90, '90 minutes');
-select pg_temp.check(public.mentoring_duration_minutes('2 hours') = 120, '2 hours');
-select pg_temp.check(public.mentoring_duration_minutes('1 hora') = 60, '1 hora');
-select pg_temp.check(public.mentoring_duration_minutes('3 days') = 60, '3 days -> an hour');
-select pg_temp.check(public.mentoring_duration_minutes('3 dias') = 60, '3 dias -> an hour');
-select pg_temp.check(public.mentoring_duration_minutes('garbage') = 60, 'garbage -> an hour');
-select pg_temp.check(public.mentoring_duration_minutes(null) = 60, 'null -> an hour');
-select pg_temp.check(public.mentoring_duration_minutes('5 minutes') = 15, '5 minutes clamps up to 15');
-select pg_temp.check(public.mentoring_duration_minutes('10 hours') = 180, '10 hours clamps down to 180');
-select pg_temp.check(public.mentoring_duration_minutes('45 minutos') = 45, '45 minutos (pt editor)');
-select pg_temp.check(public.mentoring_duration_minutes('45 mins') = 45, '45 mins (app fallback)');
-select pg_temp.check(public.mentoring_duration_minutes('2 horas') = 120, '2 horas');
-select pg_temp.check(public.mentoring_duration_minutes('1 h') = 60, '1 h');
-select pg_temp.check(public.mentoring_duration_minutes('60 min') = 60, '60 min');
-select pg_temp.check(public.mentoring_duration_minutes('1,5 horas') = 90, '1,5 horas');
-select pg_temp.check(public.mentoring_duration_minutes('2 heures') = 120, '2 heures (fr editor)');
--- The strings production holds (read 2026-10-15): minutes are read; days and months are an hour.
-select pg_temp.check(public.mentoring_duration_minutes('7 days') = 60, '7 days -> an hour');
-select pg_temp.check(public.mentoring_duration_minutes('7 dias') = 60, '7 dias -> an hour');
-select pg_temp.check(public.mentoring_duration_minutes('5 days') = 60, '5 days -> an hour');
-select pg_temp.check(public.mentoring_duration_minutes('12 dias') = 60, '12 dias -> an hour');
-select pg_temp.check(public.mentoring_duration_minutes('2 dias') = 60, '2 dias -> an hour');
-select pg_temp.check(public.mentoring_duration_minutes('3 mois') = 60, '3 mois -> an hour (not 3 m)');
-select pg_temp.check(public.mentoring_duration_minutes('3 months') = 60, '3 months -> an hour');
-select pg_temp.check(public.mentoring_duration_minutes('2 semanas') = 60, '2 semanas -> an hour');
-select pg_temp.check(public.mentoring_duration_minutes('2 weeks') = 60, '2 weeks -> an hour');
--- One number, one unit: a composite is not read, it is an hour (documented in the migration).
-select pg_temp.check(public.mentoring_duration_minutes('1h30') = 60, '1h30: an unparseable composite -> an hour');
-select pg_temp.check(public.mentoring_duration_minutes('2 hours 15 minutes') = 60, 'a composite with words -> an hour');
--- Case, spacing, punctuation and the other editors' words.
-select pg_temp.check(public.mentoring_duration_minutes('45 MINUTOS') = 45, 'case does not matter');
-select pg_temp.check(public.mentoring_duration_minutes('90min') = 90, 'no space');
-select pg_temp.check(public.mentoring_duration_minutes('45 min.') = 45, 'a trailing period');
-select pg_temp.check(public.mentoring_duration_minutes('45m') = 45, '45m');
-select pg_temp.check(public.mentoring_duration_minutes('2h') = 120, '2h');
-select pg_temp.check(public.mentoring_duration_minutes('1 hr') = 60 and public.mentoring_duration_minutes('2 hrs') = 120, 'hr / hrs');
-select pg_temp.check(public.mentoring_duration_minutes('1 minuto') = 15 and public.mentoring_duration_minutes('1 minute') = 15, 'one minute clamps up');
-select pg_temp.check(public.mentoring_duration_minutes('1 heure') = 60 and public.mentoring_duration_minutes('1 hour') = 60, 'heure / hour');
-select pg_temp.check(public.mentoring_duration_minutes('1.5h') = 90, 'a decimal point');
-select pg_temp.check(public.mentoring_duration_minutes('') = 60, 'empty -> an hour');
+-- The duration is the booking's own: no text parser is left behind (scheduling_v2 owns the columns).
+select pg_temp.check(to_regproc('public.mentoring_duration_minutes') is null and to_regproc('public.mentoring_starts_at') is null,
+  'the text parsers of the old model are gone');
 
 -- ── ONE ANSWER: the ticket before anything is provisioned ──────────────────────────────────
 select pg_temp.act('CL'); set local role authenticated;
@@ -382,6 +358,7 @@ select pg_temp.check(pg_temp.ticket('IN') ->> 'state' = 'not_provisioned', 'the 
 select pg_temp.check(pg_temp.ticket('IN') ->> 'role' = 'mentor', 'the owner is the mentor');
 select pg_temp.check(pg_temp.ticket('EARLY') ->> 'role' = 'mentor', 'the owner is the mentor of every booking of the business');
 select pg_temp.check(pg_temp.ticket('SELF') = '{"state": "unavailable"}'::jsonb, 'a self-booking: unavailable');
+select pg_temp.check(pg_temp.ticket('STD') = '{"state": "unavailable"}'::jsonb, 'a standard-mode booking is no video session: unavailable (eligibility needs mode video)');
 select pg_temp.check(pg_temp.ticket('BLK') = '{"state": "unavailable"}'::jsonb, 'a blocked pair: unavailable for the mentor');
 select pg_temp.check(pg_temp.ticket('OTHER') = '{"state": "unavailable"}'::jsonb, 'another business''s booking: unavailable');
 reset role;
@@ -435,8 +412,15 @@ select pg_temp.check(pg_temp.sid('SELF') is null and pg_temp.sid('BLK') is null 
                      'nothing else got a row (the banned customer''s booking included)');
 select pg_temp.check(pg_temp.sf('IN', 'duration_minutes') = '90' and pg_temp.sf('IN', 'time_zone') = 'UTC'
                      and pg_temp.sf('IN', 'starts_at')::timestamptz = pg_temp.t(interval '-5 minutes')
-                     and pg_temp.sf('IN', 'ends_at')::timestamptz = pg_temp.t(interval '85 minutes'), 'the row carries the clock and the parsed duration');
+                     and pg_temp.sf('IN', 'ends_at')::timestamptz = pg_temp.t(interval '85 minutes'), 'the row carries the clock and the booking''s duration');
 select pg_temp.check(pg_temp.sf('IN', 'provision_state') = 'pending' and pg_temp.sf('IN', 'status') = 'scheduled' and pg_temp.sf('IN', 'close_state') = 'none', 'born pending, scheduled, open');
+-- The duration CHECK of the session row is 15 to 240 minutes (the widened limit, A-table of §1.9).
+reset role;
+select pg_temp.expect_error(format($q$update public.mentoring_sessions set duration_minutes = 241 where id = %L$q$, pg_temp.sid('IN')), 'check constraint');
+select pg_temp.expect_error(format($q$update public.mentoring_sessions set duration_minutes = 14 where id = %L$q$, pg_temp.sid('IN')), 'check constraint');
+select pg_temp.run(format($q$update public.mentoring_sessions set duration_minutes = 240 where id = %L$q$, pg_temp.sid('IN')));
+select pg_temp.check(pg_temp.sf('IN', 'duration_minutes') = '240', 'the session accepts a four hour duration');
+select pg_temp.run(format($q$update public.mentoring_sessions set duration_minutes = 90 where id = %L$q$, pg_temp.sid('IN')));
 set local role service_role;
 select pg_temp.check(public.mentoring_materialize_due(1, null, 100) = 1, 'one hour ahead: OTHER only (not BAN, not BANO, whose owner is deactivated)');
 reset role;
@@ -461,10 +445,10 @@ select pg_temp.check(pg_temp.sid('NOTZ') is null and pg_temp.sid('SELF') is null
 -- over (its booking still approved — the clock alone excludes it); WD's booking was withdrawn
 -- after the row was born; ORPH's booking is gone. The closing scanner takes them later.
 select pg_temp.act_none();
-select pg_temp.book('POV', 'CL', 'B', 'S60', pg_temp.t(interval '-190 minutes'), 'approved');
-select pg_temp.session_row('POV', 'B', 'MT', 'CL', pg_temp.t(interval '-190 minutes'), 60, null, false, false);
-select pg_temp.book('WD', 'C2', 'B', 'S60', pg_temp.t(interval '35 minutes'), 'approved');
-select pg_temp.session_row('WD', 'B', 'MT', 'C2', pg_temp.t(interval '35 minutes'), 60, null, false, false);
+select pg_temp.book('POV', 'CL', 'BR2', 'SR2', pg_temp.t(interval '-190 minutes'), 'approved');
+select pg_temp.session_row('POV', 'BR2', 'MX', 'CL', pg_temp.t(interval '-190 minutes'), 60, null, false, false);
+select pg_temp.book('WD', 'C2', 'B', 'S60', pg_temp.t(interval '1000 minutes'), 'approved');
+select pg_temp.session_row('WD', 'B', 'MT', 'C2', pg_temp.t(interval '1000 minutes'), 60, null, false, false);
 update public.bookings set status = 'cancelled' where id = pg_temp.id('WD');
 select set_config('test.ORPH', pg_temp.session_row(null, 'B', 'MT', 'C2', pg_temp.t(interval '10 minutes'), 60, null, false, false)::text, false);
 select pg_temp.check(pg_temp.sf('POV', 'provision_state') = 'pending' and pg_temp.sf('POV', 'next_attempt_at')::timestamptz <= now()
@@ -586,7 +570,7 @@ reset role;
 select pg_temp.check(pg_temp.sid('NOTZ') is null and pg_temp.sid('SELF') is null and pg_temp.sid('PEND') is null, 'and no row was created for them');
 -- OTHER: inside its window? Not yet (T+50). A booking inside the window with no row: NEW.
 select pg_temp.act_none();
-select pg_temp.book('NEW', 'C2', 'BO', 'S2H', pg_temp.t(interval '-10 minutes'), 'approved');
+select pg_temp.book('NEW', 'C2', 'BR3', 'S2H', pg_temp.t(interval '-10 minutes'), 'approved', 'UTC', 'video', 120);
 set local role service_role;
 select set_config('test.od1', public.mentoring_on_demand_claim(pg_temp.id('C2'), pg_temp.id('NEW'), 60)::text, false);
 reset role;
@@ -596,14 +580,14 @@ select pg_temp.check(pg_temp.sf('NEW', 'attempts') = '1' and (current_setting('t
 select pg_temp.check(pg_temp.sf('NEW', 'duration_minutes') = '120' and pg_temp.sf('NEW', 'ends_at')::timestamptz = pg_temp.t(interval '110 minutes'), 'with the service''s 2 hours');
 select pg_temp.check(current_setting('test.od1')::jsonb ->> 'client_name' = (select full_name from public.profiles where id = pg_temp.id('C2')), 'and the names');
 set local role service_role;
-select pg_temp.check(public.mentoring_on_demand_claim(pg_temp.id('OT'), pg_temp.id('NEW'), 60) = '{"state": "busy"}'::jsonb, 'the mentor at the same door: busy while the lease lives');
+select pg_temp.check(public.mentoring_on_demand_claim(pg_temp.id('MY'), pg_temp.id('NEW'), 60) = '{"state": "busy"}'::jsonb, 'the mentor at the same door: busy while the lease lives');
 select pg_temp.check(public.mentoring_on_demand_claim(pg_temp.id('C2'), pg_temp.id('NEW'), 60) = '{"state": "busy"}'::jsonb, 'the same person again: busy');
 -- The attempt fails for good; the next person at the door still gets one more try.
 select public.mentoring_provision_fail(pg_temp.sid('NEW'), (current_setting('test.od1')::jsonb ->> 'lease_token')::uuid, 60, 'provider_500', true);
 reset role;
 select pg_temp.check(pg_temp.sf('NEW', 'provision_state') = 'failed', 'parked');
 set local role service_role;
-select set_config('test.od2', public.mentoring_on_demand_claim(pg_temp.id('OT'), pg_temp.id('NEW'), 60)::text, false);
+select set_config('test.od2', public.mentoring_on_demand_claim(pg_temp.id('MY'), pg_temp.id('NEW'), 60)::text, false);
 reset role;
 select pg_temp.check(current_setting('test.od2')::jsonb ->> 'state' = 'claimed' and current_setting('test.od2')::jsonb ->> 'role' = 'mentor', 'claimed by the mentor');
 select pg_temp.check(pg_temp.sf('NEW', 'provision_state') = 'pending' and pg_temp.sf('NEW', 'attempts') = '2', 'back in the queue, counted');
@@ -677,7 +661,7 @@ select pg_temp.check(not public.mentoring_mark_joined(pg_temp.id('IN')), 'a stra
 reset role;
 -- A token of one's own is what counts, not provision_state = 'ready': NEW is half provisioned
 -- (the mentor's token only), and the mentor did enter the room.
-select pg_temp.act('OT'); set local role authenticated;
+select pg_temp.act('MY'); set local role authenticated;
 select pg_temp.check(public.mentoring_mark_joined(pg_temp.id('NEW')), 'the mentor of a half-provisioned room records joining with their own token');
 select pg_temp.check(pg_temp.ticket('NEW') ->> 'state' = 'not_provisioned' and (pg_temp.ticket('NEW') ->> 'joined_recorded')::boolean
                      and pg_temp.ticket('NEW') ->> 'provider_meeting_id' = 'mtg_new', 'while the ticket still says not_provisioned (and names the meeting)');
@@ -699,39 +683,20 @@ select pg_temp.check(public.mentoring_mark_joined(pg_temp.id('NEW')), 'and now t
 reset role;
 select pg_temp.check(pg_temp.sf('NEW', 'client_joined_at')::timestamptz = now(), 'the customer''s column');
 
--- ── hub_set_timezone: the owner's own business, validated, future rows re-read ─────────────
+-- ── The zone of a business moves no booking: an instant is absolute (A18). The zone is set by the
+-- owner's schedule (availability_save, scheduling_v2), and the session rows keep what they were booked with.
 select pg_temp.act_none();
 select pg_temp.session_row('HP', 'BH', 'MH', 'C2', pg_temp.t(interval '-2 hours'), 45, 'mtg_hp', true, true);
-select pg_temp.act('MH'); set local role authenticated;
-select pg_temp.expect_error($q$select public.hub_set_timezone('Mars/Olympus')$q$, 'timezone_invalid');
-select pg_temp.expect_error($q$select public.hub_set_timezone('')$q$, 'timezone_invalid');
-select pg_temp.expect_error($q$select public.hub_set_timezone(null)$q$, 'timezone_invalid');
-select pg_temp.run($q$select public.hub_set_timezone('Asia/Tokyo')$q$);
-reset role;
-select pg_temp.check((select timezone from public.business_profiles where id = pg_temp.id('BH')) = 'Asia/Tokyo', 'the zone is set');
-select pg_temp.check(pg_temp.sf('HF', 'time_zone') = 'Asia/Tokyo' and pg_temp.sf('HF', 'starts_at')::timestamptz = pg_temp.t(interval '3 hours') - interval '9 hours'
-                     and pg_temp.sf('HF', 'ends_at')::timestamptz = pg_temp.t(interval '3 hours') - interval '9 hours' + interval '45 minutes', 'the future row is re-read in Tokyo (UTC+9)');
+update public.business_profiles set timezone = 'Asia/Tokyo' where id = pg_temp.id('BH');
+select pg_temp.check(pg_temp.sf('HF', 'time_zone') = 'UTC' and pg_temp.sf('HF', 'starts_at')::timestamptz = pg_temp.t(interval '3 hours'),
+                     'a zone change leaves the future row where it was');
 select pg_temp.check(pg_temp.sf('HP', 'time_zone') = 'UTC' and pg_temp.sf('HP', 'starts_at')::timestamptz = pg_temp.t(interval '-2 hours'), 'the past row keeps its instant');
-select pg_temp.check((select timezone from public.business_profiles where id = pg_temp.id('B')) = 'UTC', 'only the caller''s business moved');
-select pg_temp.act('ST'); set local role authenticated;
-select pg_temp.expect_error($q$select public.hub_set_timezone('UTC')$q$, 'not authorized');
-reset role;
-select pg_temp.act_none();
-select pg_temp.expect_error($q$select public.hub_set_timezone('UTC')$q$, 'not authenticated');
--- The per-user throttle (10 an hour, the community RPCs' own): the refused calls above were rolled
--- back with their hit, so MH has one; nine more pass, the eleventh is refused and not counted.
-select pg_temp.act('MH'); set local role authenticated;
-select pg_temp.run($q$select public.hub_set_timezone('Asia/Tokyo')$q$) from generate_series(1, 9);
-select pg_temp.expect_error($q$select public.hub_set_timezone('Asia/Tokyo')$q$, 'Too many requests');
-reset role;
-select pg_temp.check((select r.hits from public.community_rate_limits r where r.actor_id = pg_temp.id('MH') and r.action = 'mentoring.timezone') = 10,
-                     'ten calls in the hour; the eleventh was refused');
-select pg_temp.act_none();
+update public.business_profiles set timezone = 'UTC' where id = pg_temp.id('BH');
 
 -- ── Upcoming: both roles, the window, never a token ────────────────────────────────────────
-select pg_temp.book('NOROW', 'CL', 'B', 'S60', pg_temp.t(interval '90 minutes'), 'approved');
-select pg_temp.book('CX', 'CL', 'B', 'S60', pg_temp.t(interval '-20 minutes'), 'approved');
-select pg_temp.session_row('CX', 'B', 'MT', 'CL', pg_temp.t(interval '-20 minutes'), 60, 'mtg_cx', true, true);
+select pg_temp.book('NOROW', 'CL', 'B', 'S60', pg_temp.t(interval '1100 minutes'), 'approved');
+select pg_temp.book('CX', 'CL', 'BR2', 'SR2', pg_temp.t(interval '-20 minutes'), 'approved');
+select pg_temp.session_row('CX', 'BR2', 'MX', 'CL', pg_temp.t(interval '-20 minutes'), 60, 'mtg_cx', true, true);
 update public.mentoring_sessions set status = 'closed', close_state = 'done', close_reason = 'ended', closed_at = now() where booking_id = pg_temp.id('CX');
 select pg_temp.act('CL'); set local role authenticated;
 -- CX was closed early and its booking is approved again: the closed row no longer speaks for
@@ -740,11 +705,15 @@ select pg_temp.check(pg_temp.ticket('CX') ->> 'state' = 'not_provisioned' and pg
                      and not (pg_temp.ticket('CX') ? 'token_sealed'), 'closed early, approved again: judged afresh, the closed row''s token never released');
 select set_config('test.up_cl', public.mentoring_upcoming()::text, false);
 reset role;
-select pg_temp.check(pg_temp.listed(current_setting('test.up_cl')::jsonb) = pg_temp.ids('CX', 'IN', 'NOROW', 'EARLY'), 'the customer: from three hours ago to three days ahead, in order');
-select pg_temp.check((select bool_and(e ->> 'role' = 'client' and e ->> 'counterpart_name' = 'Consultoria B' and (e ->> 'business_id')::uuid = pg_temp.id('B'))
-                        from jsonb_array_elements(current_setting('test.up_cl')::jsonb) e), 'as client, facing the business, which is named for the Worker''s pilot filter');
-select pg_temp.check(current_setting('test.up_cl')::jsonb -> 0 -> 'status' = 'null'::jsonb and current_setting('test.up_cl')::jsonb -> 1 ->> 'status' = 'scheduled'
-                     and current_setting('test.up_cl')::jsonb -> 2 -> 'status' = 'null'::jsonb, 'the scheduled row''s status, or null without one (CX''s closed row does not count)');
+select pg_temp.check(pg_temp.listed(current_setting('test.up_cl')::jsonb) = pg_temp.ids('CX', 'IN', 'EARLY', 'NOROW'), 'the customer: from three hours ago to three days ahead, in order (video only: STD is standard)');
+select pg_temp.check((select bool_and(e ->> 'role' = 'client' and (
+                          (e ->> 'business_id')::uuid = pg_temp.id('B') and e ->> 'counterpart_name' = 'Consultoria B')
+                        or ((e ->> 'business_id')::uuid = pg_temp.id('BR2') and e ->> 'counterpart_name' = 'Mentora X'))
+                        from jsonb_array_elements(current_setting('test.up_cl')::jsonb) e), 'as client, facing the business of each booking');
+-- The status of each row, by booking: the scheduled row's status, or null without one. CX's closed row does not count.
+select pg_temp.check((select e -> 'status' = 'null'::jsonb from jsonb_array_elements(current_setting('test.up_cl')::jsonb) e where e ->> 'booking_id' = pg_temp.id('CX')::text)
+                     and (select e ->> 'status' = 'scheduled' from jsonb_array_elements(current_setting('test.up_cl')::jsonb) e where e ->> 'booking_id' = pg_temp.id('IN')::text),
+                     'CX, whose row is closed, shows no status; IN, with its scheduled row, shows scheduled');
 select pg_temp.check((current_setting('test.up_cl')::jsonb -> 1 ->> 'starts_at')::timestamptz = pg_temp.t(interval '-5 minutes')
                      and (current_setting('test.up_cl')::jsonb -> 1 ->> 'join_opens_at')::timestamptz = pg_temp.t(interval '-15 minutes')
                      and (current_setting('test.up_cl')::jsonb -> 1 ->> 'ends_at')::timestamptz = pg_temp.t(interval '85 minutes'), 'the clock of IN');
@@ -752,15 +721,15 @@ select pg_temp.check(not (current_setting('test.up_cl') ~* 'token|participant|le
 select pg_temp.act('MT'); set local role authenticated;
 select set_config('test.up_mt', public.mentoring_upcoming()::text, false);
 reset role;
-select pg_temp.check(pg_temp.listed(current_setting('test.up_mt')::jsonb) = pg_temp.ids('CX', 'IN', 'NOROW', 'EARLY'), 'the owner: the same four (not SELF, not the blocked pair, not the old ones)');
+select pg_temp.check(pg_temp.listed(current_setting('test.up_mt')::jsonb) = pg_temp.ids('IN', 'EARLY', 'NOROW'), 'the owner: the same three of B, video only (not SELF, not the blocked pair, not the old ones, not CX, whose mentor is another)');
 select pg_temp.check((select bool_and(e ->> 'role' = 'mentor' and e ->> 'counterpart_name' = (select full_name from public.profiles where id = pg_temp.id('CL')))
                         from jsonb_array_elements(current_setting('test.up_mt')::jsonb) e), 'as mentor, facing the customer');
 select pg_temp.act('C2'); set local role authenticated;
 select set_config('test.up_c2', public.mentoring_upcoming()::text, false);
 reset role;
-select pg_temp.check(pg_temp.listed(current_setting('test.up_c2')::jsonb) = pg_temp.ids('HP', 'NEW', 'OTHER', 'LIS'), 'C2: HP, NEW, OTHER, LIS (not NOTZ, not HF now in Tokyo, not the cancelled or old ones)');
+select pg_temp.check(pg_temp.listed(current_setting('test.up_c2')::jsonb) = pg_temp.ids('HP', 'NEW', 'OTHER', 'LIS', 'HF'), 'C2: HP, NEW, OTHER, LIS, HF (not NOTZ, not the cancelled or old ones)');
 select pg_temp.act('MH'); set local role authenticated;
-select pg_temp.check(pg_temp.listed(public.mentoring_upcoming()) = pg_temp.ids('HP'), 'the Hub owner: HP only');
+select pg_temp.check(pg_temp.listed(public.mentoring_upcoming()) = pg_temp.ids('HP', 'HF'), 'the Hub owner: HP and HF (the video bookings of BH in the window)');
 reset role;
 select pg_temp.act('ST'); set local role authenticated;
 select pg_temp.check(public.mentoring_upcoming() = '[]'::jsonb, 'a stranger: nothing');
@@ -773,7 +742,7 @@ select pg_temp.check(public.mentoring_upcoming() = '[]'::jsonb, 'no JWT: nothing
 
 -- ── ONE LIVE ROW: a booking closed early and approved again gets a fresh scheduled row ─────
 set local role service_role;
-select pg_temp.check(public.mentoring_materialize_due(48, pg_temp.ids('B'), 100) = 2, 'B again: CX (closed early) and NOROW get rows');
+select pg_temp.check(public.mentoring_materialize_due(48, pg_temp.ids('B', 'BR2'), 100) = 2, 'B and BR2 again: NOROW and CX (closed early) get rows');
 select pg_temp.check(public.mentoring_materialize_due(48, pg_temp.ids('B'), 100) = 0, 'and only once');
 reset role;
 select pg_temp.check((select count(*) from public.mentoring_sessions s where s.booking_id = pg_temp.id('CX')) = 2
@@ -788,8 +757,8 @@ select pg_temp.check((pg_temp.ticket('CX') ->> 'session_id')::uuid = pg_temp.id(
 reset role;
 -- The same at the door: RB's room was closed, the booking approved again, the customer arrives.
 select pg_temp.act_none();
-select pg_temp.book('RB', 'CL', 'B', 'S60', pg_temp.t(interval '-8 minutes'), 'approved');
-select set_config('test.RB_closed', pg_temp.session_row('RB', 'B', 'MT', 'CL', pg_temp.t(interval '-8 minutes'), 60, 'mtg_rb', true, true)::text, false);
+select pg_temp.book('RB', 'CL', 'BH', 'SH', pg_temp.t(interval '-8 minutes'), 'approved', 'UTC', 'video', 45);
+select set_config('test.RB_closed', pg_temp.session_row('RB', 'BH', 'MH', 'CL', pg_temp.t(interval '-8 minutes'), 45, 'mtg_rb', true, true)::text, false);
 update public.mentoring_sessions set status = 'closed', close_state = 'done', close_reason = 'ended', closed_at = now() where id = pg_temp.id('RB_closed');
 set local role service_role;
 select set_config('test.od_rb', public.mentoring_on_demand_claim(pg_temp.id('CL'), pg_temp.id('RB'), 60)::text, false);
@@ -820,7 +789,7 @@ select pg_temp.check((select bool_and(e ->> 'provider_meeting_id' in ('mtg_cj', 
 select pg_temp.check(pg_temp.sf('CU1', 'close_state') = 'done' and pg_temp.sf('CU1', 'status') = 'closed' and pg_temp.sf('CU1', 'close_reason') = 'unused', 'never provisioned: closed as unused');
 select pg_temp.check(pg_temp.sf('CU2', 'close_state') = 'pending' and pg_temp.sf('CU2', 'status') = 'scheduled' and pg_temp.sf('CU2', 'lease_token') is not null, 'a meeting nobody came to still goes to the provider');
 select pg_temp.check(pg_temp.sf('OVER', 'close_state') = 'pending' and pg_temp.sf('OVER', 'status') = 'scheduled' and pg_temp.sf('OVER', 'lease_token') is not null, 'the ready room nobody used too');
-select pg_temp.check(pg_temp.sf('HF', 'close_state') = 'done' and pg_temp.sf('HF', 'close_reason') = 'unused', 'the row the zone change moved into the past, never provisioned: unused');
+select pg_temp.check(pg_temp.sf('HF', 'close_state') = 'none' and pg_temp.sf('HF', 'status') = 'scheduled', 'HF is still ahead (its instant did not move with the zone): not closed');
 select pg_temp.check(pg_temp.sf('POV', 'close_state') = 'done' and pg_temp.sf('POV', 'close_reason') = 'unused', 'pending and over, never provisioned: unused');
 select pg_temp.check(pg_temp.sf('WD', 'close_state') = 'done' and pg_temp.sf('WD', 'close_reason') = 'unused', 'withdrawn before provisioning: unused');
 select pg_temp.check((select s.close_state = 'done' and s.close_reason = 'unused' from public.mentoring_sessions s where s.id = pg_temp.id('ORPH')), 'booking gone before provisioning: unused');
@@ -871,7 +840,7 @@ reset role;
 -- A booking with NO customer: `eligible` reads NULL (owner <> NULL), and `if not eligible` would
 -- let the owner through to a state; IS DISTINCT FROM TRUE refuses.
 select pg_temp.act_none();
-select pg_temp.book('NOCL', null, 'B', 'S60', pg_temp.t(interval '25 minutes'), 'approved');
+select pg_temp.book('NOCL', null, 'B', 'S60', pg_temp.t(interval '1400 minutes'), 'approved');
 select pg_temp.check((select f.eligible is null from public.mentoring_booking_facts(pg_temp.id('NOCL')) f), 'the fixture: eligible is NULL, not false');
 select pg_temp.act('MT'); set local role authenticated;
 select pg_temp.check(pg_temp.ticket('NOCL') = '{"state": "unavailable"}'::jsonb, 'a NULL eligibility: unavailable to the owner');

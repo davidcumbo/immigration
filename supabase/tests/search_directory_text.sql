@@ -64,10 +64,20 @@ select pg_temp.check((pg_temp.indexed('service', 'S')).extra ~ 'Silva & Associad
 update public.business_profiles set business_name = 'Silva Advogados' where id = pg_temp.id('B');
 select pg_temp.check((pg_temp.indexed('service', 'S')).extra ~ 'Silva Advogados',
   'renaming the business re-projects its services');
--- Changing anything else does not touch them.
+-- Changing anything else does not touch them: the projections of the service do not grow.
+select set_config('test.projections_before', (select count(*)::text from public.search_projection_log where entity_type = 'service' and entity_id = pg_temp.id('S')), false);
 update public.business_profiles set address = 'Lisboa' where id = pg_temp.id('B');
-select pg_temp.check((select count(*) from public.search_projection_log where entity_type = 'service' and entity_id = pg_temp.id('S')) = 2,
+select pg_temp.check((select count(*)::text from public.search_projection_log where entity_type = 'service' and entity_id = pg_temp.id('S')) = current_setting('test.projections_before'),
   'an address change does not re-project the services');
+
+-- Visibility (A34): a paused or archived service leaves the index, and a resumed one comes back.
+select pg_temp.check((pg_temp.indexed('service', 'S')).removed is not true, 'a listed service is indexed before the pause');
+update public.services set paused = true where id = pg_temp.id('S');
+select pg_temp.check((pg_temp.indexed('service', 'S')).removed is true, 'pausing a service removes its search document');
+update public.services set paused = false where id = pg_temp.id('S');
+select pg_temp.check((pg_temp.indexed('service', 'S')).removed is not true, 'resuming a service indexes it again');
+update public.services set archived_at = now() where id = pg_temp.id('S');
+select pg_temp.check((pg_temp.indexed('service', 'S')).removed is true, 'archiving a service removes its search document');
 
 -- ── MARKET ──────────────────────────────────────────────────────────────────────────────────
 select public.search_project_entity('market_item', pg_temp.id('M'));

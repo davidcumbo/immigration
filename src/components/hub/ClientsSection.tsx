@@ -7,10 +7,12 @@ import {
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
-import { QUERY_TIMING } from '../../lib/queryPolicy';
+import { localeTag } from '../../lib/i18n/language';
+import { sensitiveQueryOptions } from '../../lib/queryOptions';
+import { formatBookingWhen, viewerTimeZone } from '../../lib/bookingTime';
 import {
   CLIENT_STAGES, addHubClientNote, deleteHubClientNote, fetchHubClientDetail,
-  fetchHubClients, formatBookingSlot, hubQueryKeys, hubStageLabelKey,
+  fetchHubClients, hubQueryKeys, hubStageLabelKey,
   setHubClientStage, type ClientStage,
 } from '../../lib/professionalHub';
 import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
@@ -30,7 +32,7 @@ function ClientDetail({
   businessId: string;
   onClose: () => void;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { user } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
@@ -38,10 +40,10 @@ function ClientDetail({
   const [noteDraft, setNoteDraft] = useState('');
 
   const { data, isLoading } = useQuery({
+    ...sensitiveQueryOptions(),
     queryKey: hubQueryKeys.clientDetail(user?.id ?? '', clientId),
     queryFn: () => fetchHubClientDetail(clientId),
     enabled: !!user?.id,
-    staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
   });
 
   const invalidate = () => {
@@ -84,11 +86,11 @@ function ClientDetail({
       <div className="ui-liquid-dialog ui-liquid-dialog--drawer relative w-full sm:max-w-md h-full overflow-y-auto">
         <div className="sticky top-0 backdrop-blur-xl border-b border-border px-3 sm:px-4 py-3 flex items-center gap-3">
           <div className="w-9 h-9 rounded-full overflow-hidden border border-border shrink-0">
-            <Avatar src={data?.client?.avatar_url ?? ''} className="w-full h-full" />
+            <Avatar src={data?.client?.avatarUrl ?? ''} className="w-full h-full" />
           </div>
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-semibold text-foreground break-words">
-              {data?.client?.full_name || t('hubUnknownClient') || 'Cliente'}
+              {data?.client?.fullName || t('hubUnknownClient')}
             </h2>
           </div>
           <button
@@ -157,7 +159,7 @@ function ClientDetail({
                       <div key={b.id} className="p-2.5">
                         <div className="flex items-start justify-between gap-2">
                           <p className="text-sm font-semibold text-foreground min-w-0 break-words">
-                            {b.service_title || t('hubNoService') || 'Sem serviço'}
+                            {b.serviceTitle || t('hubNoService')}
                           </p>
                           <StatusBadge
                             tone={b.status === 'approved' ? 'accent' : 'neutral'}
@@ -165,8 +167,7 @@ function ClientDetail({
                           />
                         </div>
                         <p className="text-xs font-bold text-muted-foreground mt-0.5 break-words">
-                          {formatBookingSlot(b.booking_date, b.booking_time)}
-                          {b.service_price ? ` · ${b.service_price} ${b.service_currency ?? ''}` : ''}
+                          {formatBookingWhen(b, 'specialist', viewerTimeZone(), localeTag(language), t)}
                         </p>
                       </div>
                     ))}
@@ -220,7 +221,7 @@ function ClientDetail({
                         </p>
                         <div className="flex items-center justify-between gap-2 mt-1.5">
                           <span className="text-xs font-bold text-muted-foreground">
-                            {new Date(n.created_at).toLocaleDateString()}
+                            {new Date(n.createdAt).toLocaleDateString()}
                           </span>
                           <button
                             type="button"
@@ -252,10 +253,10 @@ export function ClientsSection({ business }: { business: HubBusinessProfile }) {
   const [openClient, setOpenClient] = useState<string | null>(null);
 
   const { data, isLoading, isError } = useQuery({
+    ...sensitiveQueryOptions(),
     queryKey: hubQueryKeys.clients(user?.id ?? '', stage, search),
     queryFn: () => fetchHubClients(stage, search),
     enabled: !!user?.id,
-    staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
   });
 
   if (isError) {

@@ -1,4 +1,5 @@
-import { parseDateAndTime } from './datetime';
+import type { BookingItem } from '../bookings';
+import { parseDateAndTime, utcDateTimeOf } from './datetime';
 import { sanitizeText } from './describe';
 import { CalendarError, type CalendarEvent } from './types';
 
@@ -92,58 +93,41 @@ export function buildEventUrl(eventId: string, origin?: string): string {
   return buildAppUrl(`/eventos/${encodeURIComponent(eventId)}`, origin);
 }
 
-/** Canonical link back to the specialist/business page a booking was made with. */
-export function buildBookingUrl(businessId: string, origin?: string): string {
-  return buildAppUrl(`/specialists/${encodeURIComponent(businessId)}`, origin);
-}
+const BOOKING_DESCRIPTION = 'Marcação na HIMMIH';
+const BOOKING_VIDEO_LOCATION = 'Videochamada HIMMIH';
 
 /**
- * The subset of a bookings row (plus its joined service/business) this layer
- * may see. Same reasoning as EventRowForCalendar: an explicit structural type
- * rather than the generated Row, so nothing exported grows just because a
- * column was added to `bookings` later.
+ * A booking as a normalized CalendarEvent, like any other "thing happening at a time": the
+ * generators do not need to know a booking produced it. Both ends are real instants (UTC), so every
+ * calendar shows the same moment. A video booking links to its session page and names the place; a
+ * standard one links to the booking list. Nothing else leaves the app: no note, no price.
  */
-export interface BookingRowForCalendar {
-  id: string;
-  booking_date: string | null;
-  booking_time?: string | null;
-  service?: { title?: string | null } | null;
-  business?: { id?: string | null; business_name?: string | null; address?: string | null } | null;
-}
-
-/**
- * Turns a confirmed service booking into the same normalized CalendarEvent
- * shape an event uses — from the caller's perspective, a booking is just
- * another "thing happening at a time", and the generators do not need to know
- * which kind produced it.
- */
-export function toBookingCalendarEvent(
-  row: BookingRowForCalendar,
-  options: { origin?: string } = {},
-): CalendarEvent {
-  const serviceTitle = sanitizeText(row.service?.title, 200);
-  const businessName = sanitizeText(row.business?.business_name, 200);
+export function toBookingCalendarEvent(item: BookingItem, options: { origin?: string } = {}): CalendarEvent {
+  const serviceTitle = sanitizeText(item.service?.title, 200);
+  const businessName = sanitizeText(item.business.name, 200);
   const title = serviceTitle && businessName
     ? `${serviceTitle} — ${businessName}`
     : serviceTitle || businessName;
 
-  if (!row.id || !title) {
+  if (!item.id || !title) {
     throw new CalendarError('missing_data', 'Booking is missing an id or a service/business name');
   }
 
-  const start = parseDateAndTime(row.booking_date, row.booking_time, null);
-  if (!start) {
-    throw new CalendarError('invalid_date', 'Booking has no usable date');
+  const start = utcDateTimeOf(item.startsAt);
+  const end = utcDateTimeOf(item.endsAt);
+  if (!start || !end) {
+    throw new CalendarError('invalid_date', 'Booking has no usable start or end');
   }
 
+  const video = item.mode === 'video';
   return {
-    id: row.id,
+    id: item.id,
     title,
-    description: null,
-    location: sanitizeText(row.business?.address, 200) || null,
-    url: row.business?.id ? buildBookingUrl(row.business.id, options.origin) : null,
+    description: BOOKING_DESCRIPTION,
+    location: video ? BOOKING_VIDEO_LOCATION : null,
+    url: buildAppUrl(video ? `/session/${encodeURIComponent(item.id)}` : '/reservations', options.origin),
     organizer: businessName || null,
     start,
-    end: null,
+    end,
   };
 }

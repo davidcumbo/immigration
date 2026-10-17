@@ -1623,6 +1623,83 @@ describe('RateLimiter Durable Object (fixed-window counter)', () => {
     }
   });
 
+  // The service-role shared reads (SHARED_READ_SERVICE_RPC_FUNCTIONS): the object authenticates
+  // upstream with the service key itself, so the caller sends no token — and one it sends anyway
+  // never reaches PostgREST.
+  const serviceRead = (coordinator: RateLimiter, headers: Record<string, string>, functionName = 'booking_slots_shared') =>
+    coordinator.fetch(new Request('https://rpc-coordinator/shared-read-rpc', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ functionName, body: { p_service_id: 'aaaaaaaa-1111-4111-8111-bbbbbbbbbbbb', p_week_start: '2026-10-19' } }),
+    }));
+
+  it('runs an allowlisted service function with the service key and never with a caller token', async () => {
+    const upstream = vi.fn(async () => Response.json({ bookable: false }));
+    vi.stubGlobal('fetch', upstream);
+    const coordinator = new RateLimiter(makeState(), {
+      SUPABASE_URL: 'https://db.test',
+      SUPABASE_ANON_KEY: 'anon-key',
+      SUPABASE_SERVICE_ROLE_KEY: 'service-key',
+    } as any);
+    try {
+      expect((await serviceRead(coordinator, {})).status).toBe(200);
+      expect((await serviceRead(coordinator, { Authorization: 'Bearer caller-jwt' })).status).toBe(200);
+      expect(upstream).toHaveBeenCalledTimes(2);
+      for (const [url, init] of upstream.mock.calls as unknown as Array<[string, RequestInit]>) {
+        expect(url).toBe('https://db.test/rest/v1/rpc/booking_slots_shared');
+        const headers = init.headers as Record<string, string>;
+        expect(headers.apikey).toBe('service-key');
+        expect(headers.Authorization).toBe('Bearer service-key');
+      }
+      expect(JSON.stringify(upstream.mock.calls)).not.toContain('caller-jwt');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('answers 503 for a service function without the key, and keeps refusing every other name', async () => {
+    const upstream = vi.fn(async () => Response.json([]));
+    vi.stubGlobal('fetch', upstream);
+    const unconfigured = new RateLimiter(makeState(), { SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon-key' } as any);
+    const configured = new RateLimiter(makeState(), {
+      SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon-key', SUPABASE_SERVICE_ROLE_KEY: 'service-key',
+    } as any);
+    try {
+      expect((await serviceRead(unconfigured, {})).status).toBe(503);
+      // Neither list: a client RPC and a service-role lease function are not reachable here.
+      for (const name of ['booking_create', 'booking_housekeeping', 'mentoring_provision_claim']) {
+        expect((await serviceRead(configured, { Authorization: 'Bearer caller-jwt' }, name)).status, name).toBe(400);
+      }
+      // The caller-token reads still need the caller's token; the service key never stands in for it.
+      expect((await serviceRead(configured, {}, 'get_cached_feed_page')).status).toBe(401);
+      expect(upstream).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('bounds service reads with the same three-in-flight semaphore', async () => {
+    let active = 0;
+    let maxActive = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      active -= 1;
+      return Response.json({ bookable: false });
+    }));
+    const coordinator = new RateLimiter(makeState(), {
+      SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon-key', SUPABASE_SERVICE_ROLE_KEY: 'service-key',
+    } as any);
+    try {
+      const responses = await Promise.all(Array.from({ length: 9 }, () => serviceRead(coordinator, {})));
+      expect(responses.every((response) => response.status === 200)).toBe(true);
+      expect(maxActive).toBe(3);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
 });
 
 describe('Social toggle writes (production hardening)', () => {
@@ -1804,14 +1881,13 @@ describe('Social toggle writes (production hardening)', () => {
   });
 
   // --- Video mentoring (worker/mentoring/api.ts) -----------------------------------------
-  // The handlers have their own suite; here only the Worker's wiring: the three routes are
+  // The handlers have their own suite; here only the Worker's wiring: the two routes are
   // registered in the method sets, so a wrong method is a 405 with the right Allow, not a 404.
   describe('video mentoring routes', () => {
-    it('registers join and timezone as POST and upcoming as GET', async () => {
+    it('registers join as POST and upcoming as GET', async () => {
       stubSocialFetch({ userId: 'user-1' });
       for (const [path, method, allow] of [
         ['/api/mentoring/join', 'GET', 'POST'],
-        ['/api/mentoring/timezone', 'GET', 'POST'],
         ['/api/mentoring/upcoming', 'POST', 'GET'],
       ] as const) {
         const response = await worker.fetch(
@@ -1822,6 +1898,24 @@ describe('Social toggle writes (production hardening)', () => {
         expect(response.status).toBe(405);
         expect(response.headers.get('Allow')).toBe(allow);
       }
+    });
+
+    it('no longer has a time-zone route: the zone is saved with the weekly schedule (availability_save)', async () => {
+      const calls = stubSocialFetch({ userId: 'user-1' });
+      for (const method of ['GET', 'POST'] as const) {
+        const response = await worker.fetch(
+          new Request('https://example.test/api/mentoring/timezone', {
+            method,
+            headers: { Authorization: `Bearer ${TEST_JWT}`, 'Content-Type': 'application/json' },
+            ...(method === 'POST' ? { body: JSON.stringify({ timeZone: 'Europe/Lisbon' }) } : {}),
+          }),
+          socialEnv,
+          { waitUntil: vi.fn() } as any,
+        );
+        expect(response.status).toBe(404);
+        expect(response.headers.get('Allow')).toBeNull();
+      }
+      expect(calls.some((call) => call.url.includes('hub_set_timezone'))).toBe(false);
     });
 
     it('answers 404 MENTORING_OFF on the right method while the flag is absent, before any session check', async () => {
@@ -1835,6 +1929,77 @@ describe('Social toggle writes (production hardening)', () => {
       expect(response.status).toBe(404);
       await expect(response.json()).resolves.toMatchObject({ error: 'MENTORING_OFF' });
       expect(fetchSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  // --- Booking times (worker/bookings/api.ts) ----------------------------------------------
+  // The handler has its own suite; here the Worker's wiring: a GET route, the per-user limiter
+  // and the shared-read semaphore on the one RATE_LIMITER binding, the service read sent with no
+  // caller token, and the platform's cache tier in front of it.
+  describe('booking times route', () => {
+    const SERVICE_ID = 'aaaaaaaa-1111-4111-8111-bbbbbbbbbbbb';
+
+    it('is registered as GET: another method is a 405 with Allow: GET', async () => {
+      stubSocialFetch({ userId: 'user-1' });
+      const response = await post('/api/bookings/slots', {});
+      expect(response.status).toBe(405);
+      expect(response.headers.get('Allow')).toBe('GET');
+    });
+
+    it('reads a week through the semaphore with no caller token, then serves the next viewer from the cache', async () => {
+      stubSocialFetch({ userId: 'user-1' });
+      const semaphoreCalls: RequestInit[] = [];
+      const limiterObjects: string[] = [];
+      const kvStore = new Map<string, string>();
+      const bindings = {
+        RATE_LIMITER: {
+          idFromName: (name: string) => name,
+          get: (name: string) => ({
+            fetch: async (url: string, init: RequestInit) => {
+              if (url !== 'https://rpc-coordinator/shared-read-rpc') {
+                limiterObjects.push(name);
+                return Response.json({ allowed: true });
+              }
+              semaphoreCalls.push(init);
+              const { body } = JSON.parse(String(init.body));
+              return Response.json({
+                bookable: true, reason: null, time_zone: 'Europe/Lisbon', session_minutes: 60,
+                week_start: body.p_week_start, horizon_ends_at: '2099-01-01T00:00:00+00:00', slots: [],
+              });
+            },
+          }),
+        },
+        CACHE_KV: {
+          get: async (key: string) => (kvStore.has(key) ? JSON.parse(kvStore.get(key)!) : null),
+          put: async (key: string, value: string) => { kvStore.set(key, value); },
+          delete: async (key: string) => { kvStore.delete(key); },
+        },
+      };
+      const from = new Date(Date.now() + 60 * 60_000);
+      const to = new Date(from.getTime() + 24 * 60 * 60_000);
+      const get = () => worker.fetch(
+        new Request(`https://example.test/api/bookings/slots?${new URLSearchParams({ service: SERVICE_ID, from: from.toISOString(), to: to.toISOString() })}`, {
+          headers: { Authorization: `Bearer ${TEST_JWT}` },
+        }),
+        { ...socialEnv, ...bindings },
+        { waitUntil: vi.fn() } as any,
+      );
+
+      const first = await get();
+      expect(first.status).toBe(200);
+      expect(first.headers.get('Cache-Control')).toBe('private, max-age=0');
+      const reads = semaphoreCalls.length;
+      expect(reads).toBeGreaterThanOrEqual(1);
+      for (const init of semaphoreCalls) {
+        expect(new Headers(init.headers).get('Authorization')).toBeNull();
+        expect(JSON.parse(String(init.body))).toMatchObject({ functionName: 'booking_slots_shared', body: { p_service_id: SERVICE_ID } });
+      }
+      expect(limiterObjects).toEqual(['booking-slots:user-1']);
+      expect([...kvStore.keys()].length).toBe(reads);
+      expect([...kvStore.keys()].every((key) => key.startsWith(`himmi:v2:booking:slots:${SERVICE_ID}:`))).toBe(true);
+
+      expect((await get()).status).toBe(200);
+      expect(semaphoreCalls).toHaveLength(reads);
     });
   });
 

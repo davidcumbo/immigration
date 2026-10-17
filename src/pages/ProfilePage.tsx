@@ -2,8 +2,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { User, Users, MapPin, Calendar, Pencil, Grid, MessageSquare, Share, Shield, MoreHorizontal, Copy, Check, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe, BarChart3, ChevronRight, FileText, Plane } from 'lucide-react';
 import { UiSectionLabel, UiEmptyState } from '../components/ui/Surface';
 import { ContactProfileHeader, ContactProfileAction } from '../components/ContactProfileHeader';
-import { Avatar } from '../components/Avatar';
-import { JoinSessionButton } from '../components/mentoring/JoinSessionButton';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
@@ -14,7 +12,7 @@ import { businessCache } from '../lib/businessCache';
 import { Skeleton, PostGridSkeleton } from '../components/ui/Skeleton';
 import { ProfilePageSkeleton } from '../components/ProfilePageSkeleton';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { sensitiveQueryOptions, publicContentQueryOptions } from '../lib/queryOptions';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { queryKeys } from '../lib/queryKeys';
@@ -46,9 +44,9 @@ import { CoinAmount } from '../components/CoinAmount';
 
 // "Salvos" is its own page now (/saved, with collections) rather than a tab; a remembered
 // 'saved' tab from before falls back to the default through isProfileTab.
-type ProfileTab = 'posts' | 'about' | 'reposts' | 'reservations' | 'journey';
+type ProfileTab = 'posts' | 'about' | 'reposts' | 'journey';
 const isProfileTab = (value: unknown): value is ProfileTab =>
-  ['posts', 'about', 'reposts', 'reservations', 'journey'].includes(String(value));
+  ['posts', 'about', 'reposts', 'journey'].includes(String(value));
 
 /** Short "25 Aug" style label for a cover event. Falls back to the raw value
  *  rather than rendering "Invalid Date" if the column is ever malformed. */
@@ -617,33 +615,6 @@ export function ProfilePage() {
     [filteredJourneys, journeyState],
   );
 
-  const { data: rawUserBookings = [], isLoading: loadingBookings } = useQuery({
-    ...sensitiveQueryOptions(),
-    // Same reasoning as saved-items above: gated to isOwnProfile, so
-    // effectiveId is always the viewer's own id whenever this actually runs.
-    queryKey: queryKeys.bookings.forUser(effectiveId),
-    queryFn: async () => {
-      if (!effectiveId) return [];
-      const { data, error } = await supabase
-        .from('bookings')
-        .select(`
-          id,
-          status,
-          booking_date,
-          booking_time,
-          business:business_profiles(id, business_name, logo_url, owner_id),
-          service:services(id, title)
-        `)
-        .eq('user_id', effectiveId)
-        .order('booking_date', { ascending: false });
-      if (error) throw error;
-      return data;
-    },
-    // Drawn by the services sidebar card and by the "Reservas" tab — asked for when one of them is.
-    enabled: isOwnProfile && !!effectiveId && (sidebarCardsShown || activeTab === 'reservations'),
-  });
-  const userBookings = Array.isArray(rawUserBookings) ? rawUserBookings : [];
-
   // "My CV": the id of this member's Professional Profile, only when they made it public
   // (talent_profile_public_cv). Anything else — private, recruiters only, none — hides the button.
   const { data: publicCvId } = useQuery({
@@ -708,23 +679,6 @@ export function ProfilePage() {
     staleTime: 1000 * 60 * 5,
   });
 
-  const deleteBookingMutation = useMutation({
-    mutationFn: async (bookingId: string) => {
-      const { error } = await supabase
-        .from('bookings')
-        .delete()
-        .eq('id', bookingId);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.bookings.forUser(effectiveId) });
-    },
-  });
-
-  const handleDeleteBooking = (bookingId: string) => {
-    if (!confirm(t('confirmDeleteBooking'))) return;
-    deleteBookingMutation.mutate(bookingId);
-  };
 
   const handleCopyId = () => {
     const idToCopy = businessProfile?.public_id || `EDX-USR-${profile?.id.slice(0, 6).toUpperCase()}`;
@@ -1126,58 +1080,13 @@ export function ProfilePage() {
       </div>
     </div>
 
-    {/* My Hired Services (Bookings) */}
-    <div className="bg-surface border border-border rounded-sm overflow-hidden">
-      <div className="p-3 border-b border-border flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-          <Briefcase size={12} className="text-accent" />
-          {t('services')}
-        </h3>
-        {userBookings.length > 0 && (
-          <Link
-            to="/services"
-            className="text-xs font-semibold text-accent hover:underline transition-colors"
-          >
-            {t('viewAllPlural')}
-          </Link>
-        )}
-      </div>
-      <div className="p-2 space-y-1.5">
-        {!userBookings || userBookings.length === 0 ? (
-          <div className="p-4 text-center bg-background/20 border border-border rounded-sm">
-            <p className="text-xs text-muted-foreground font-semibold">{t('noServiceHired')}</p>
-          </div>
-        ) : (
-          userBookings.slice(0, 5).map((booking: any) => (
-            <div 
-              key={booking.id}
-              className="flex items-center gap-3 p-2 bg-surface-2 rounded-sm border border-border hover:border-muted-foreground transition-colors group"
-            >
-              <div className="w-8 h-8 rounded-sm bg-surface border border-border overflow-hidden flex items-center justify-center">
-                <img 
-                  src={booking.business?.logo_url || 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?q=80&w=150'} 
-                  alt={booking.business?.business_name} 
-                  className="w-full h-full object-cover opacity-80"
-                />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h4 className="text-sm font-semibold truncate text-foreground leading-tight">{booking.service?.title}</h4>
-                <p className="text-xs text-accent font-semibold mt-0.5">{booking.business?.business_name}</p>
-              </div>
-              <span className={cn(
-                "text-xs px-1.5 py-0.5 rounded-sm font-semibold border",
-                booking.status === 'approved' ? "bg-accent/10 text-accent border-accent/20" : 
-                booking.status === 'pending' ? "bg-accent/10 text-accent border-accent/20" : 
-                "bg-accent/10 text-accent border-accent/20"
-              )}>
-                {booking.status === 'approved' ? t('confirmed') : 
-                 booking.status === 'rejected' ? t('rejected') : t('pending')}
-              </span>
-            </div>
-          ))
-        )}
-      </div>
-    </div>
+    {/* The bookings are listed on /reservations; the profile links there. */}
+    <section className="ui-card ui-liquid">
+      <Link to="/reservations" className="ui-row">
+        <span className="ui-row-title">{t('myReservations')}</span>
+        <ChevronRight size={18} className="text-muted-foreground" aria-hidden="true" />
+      </Link>
+    </section>
 
     {/* The "Sobre o cidadão" card that used to close this list is gone: it was a
         second About card in the same column, repeating the country the "Sobre"
@@ -1243,37 +1152,12 @@ export function ProfilePage() {
         </Link>
       </section>
 
-      <UiSectionLabel>{t('services')}</UiSectionLabel>
+      <UiSectionLabel>{t('myReservations')}</UiSectionLabel>
       <section className="ui-card ui-liquid">
-        {!userBookings || userBookings.length === 0 ? (
-          <div className="ui-row">
-            <p className="ui-row-desc">{t('noServiceHired')}</p>
-          </div>
-        ) : (
-          userBookings.slice(0, 5).map((booking: any) => (
-            <div key={booking.id} className="ui-row ui-row--media">
-              <span className="ui-row-thumb">
-                <img
-                  src={booking.business?.logo_url || 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?q=80&w=150'}
-                  alt={booking.business?.business_name}
-                />
-              </span>
-              <span className="min-w-0">
-                <span className="ui-row-title block truncate">{booking.service?.title}</span>
-                <span className="ui-row-desc block truncate">{booking.business?.business_name}</span>
-              </span>
-              <span className="ui-chip ui-chip--sm ui-chip--accent">
-                {booking.status === 'approved' ? t('confirmed') : booking.status === 'rejected' ? t('rejected') : t('pending')}
-              </span>
-            </div>
-          ))
-        )}
-        {userBookings.length > 0 && (
-          <Link to="/services" className="ui-row">
-            <span className="ui-row-title">{t('viewAllPlural')}</span>
-            <ChevronRight size={18} className="text-muted-foreground" aria-hidden="true" />
-          </Link>
-        )}
+        <Link to="/reservations" className="ui-row">
+          <span className="ui-row-title">{t('viewAllPlural')}</span>
+          <ChevronRight size={18} className="text-muted-foreground" aria-hidden="true" />
+        </Link>
       </section>
     </>
   );
@@ -1355,7 +1239,7 @@ export function ProfilePage() {
               // not in the row of circles.
               options={<>
                 {isOwnProfile && <>
-                  <button type="button" onClick={() => setActiveTab('reservations')}><Ticket size={18} />{t('reservations') || 'Reservas'}</button>
+                  <button type="button" onClick={() => navigate('/reservations')}><Ticket size={18} />{t('myReservations')}</button>
                   <button type="button" onClick={() => navigate('/saved')}><Bookmark size={18} />{t('savedPageTitle')}</button>
                 </>}
                 {cvOption}
@@ -1383,10 +1267,7 @@ export function ProfilePage() {
                   { id: 'about', label: t('about') || 'Sobre', icon: User, hideOnDesktop: true },
                   { id: 'reposts', label: t('reposts') || 'Reposts', icon: Repeat2, hideOnDesktop: false },
                   { id: 'journey', label: t('journey') || 'Jornada', icon: Compass, hideOnDesktop: false },
-                  // Own-only sections are opened from the "…" menu; the tab
-                  // only joins the bar once selected, so it can stay highlighted.
-                  isOwnProfile && activeTab === 'reservations' && { id: 'reservations', label: t('reservations') || 'Reservas', icon: Ticket, hideOnDesktop: false }
-                ].filter((tab): tab is { id: string; label: string; icon: typeof Grid; hideOnDesktop: boolean } => !!tab).map((tab) => (
+                ].map((tab) => (
                   <button
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id as any)}
@@ -1588,63 +1469,6 @@ export function ProfilePage() {
                         />
                       )}
                     </div>
-                  </div>
-                )}
-                {activeTab === 'reservations' && isOwnProfile && (
-                  <div>
-                    {/* The reference format: one card, one row per booking, a hairline
-                        between rows; the empty state is the reference's own. */}
-                    {loadingBookings ? (
-                      <section className="ui-card ui-card--flush ui-liquid">
-                        <Skeleton className="h-[70px] w-full rounded-none" />
-                        <Skeleton className="h-[70px] w-full rounded-none border-t border-border" />
-                      </section>
-                    ) : userBookings.length === 0 ? (
-                      <UiEmptyState className="ui-card--flush ui-liquid" icon={<Ticket size={26} />} title={t('noReservationsYet')} />
-                    ) : (
-                      <section className="ui-card ui-card--flush ui-liquid">
-                        {userBookings.map((booking: any) => (
-                          <div key={booking.id} className="ui-row ui-row--media">
-                            <span className="ui-row-thumb">
-                              <Avatar src={booking.business?.logo_url} className="h-full w-full object-cover" />
-                            </span>
-                            <div className="min-w-0">
-                              <p className="ui-row-title truncate">{booking.business?.business_name}</p>
-                              <p className="ui-row-desc truncate">{booking.service?.title}</p>
-                              <p className="ui-row-desc">
-                                {booking.status === 'approved' ? t('confirmed') : booking.status === 'rejected' ? t('rejected') : t('pending')}
-                                {' · '}{String(booking.booking_date || '').split('-').reverse().join('/')}
-                                {' · '}{String(booking.booking_time || '').slice(0, 5)}
-                              </p>
-                            </div>
-                            <div className="flex shrink-0 items-center gap-2">
-                              {/* The video session, as the row's own icon control: only while it is open. */}
-                              {booking.status === 'approved' && <JoinSessionButton bookingId={booking.id} compact />}
-                              {booking.status === 'approved' && (
-                                <Link
-                                  to={`/messages?type=user&id=${booking.business?.owner_id}`}
-                                  title={t('messageBusiness')}
-                                  aria-label={t('messageBusiness')}
-                                  className="ui-control ui-control--liquid"
-                                >
-                                  <MessageCircle size={16} />
-                                </Link>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteBooking(booking.id)}
-                                disabled={deleteBookingMutation.isPending}
-                                title={t('deleteBooking')}
-                                aria-label={t('deleteBooking')}
-                                className="ui-control ui-control--liquid"
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </section>
-                    )}
                   </div>
                 )}
                 </motion.div>

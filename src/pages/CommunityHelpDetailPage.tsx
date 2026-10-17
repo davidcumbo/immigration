@@ -7,7 +7,8 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useHelpDetail } from '../hooks/queries/useCommunityManagement';
 import { Avatar } from '../components/Avatar';
 import { CommunityHelpContributeModal } from '../components/community/CommunityHelpContributeModal';
-import { formatMoney, helpStageLabel } from '../components/community/CommunityShared';
+import { helpStageLabel } from '../components/community/CommunityShared';
+import { formatMoney } from '../lib/money';
 import type { HelpFulfillmentStage } from '../lib/communityClient';
 
 // Independent from status/progress — see CommunityHelpMemberSection.tsx's

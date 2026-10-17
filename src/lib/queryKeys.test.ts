@@ -68,6 +68,26 @@ describe('queryKeys factory', () => {
     expect(queryKeys.bookings.all).toEqual(['bookings']);
   });
 
+  it('every booking key sits under the bookings root, so one invalidation reaches the whole schedule', () => {
+    const keys = [
+      queryKeys.bookings.list(USER_A, 'specialist', 'requests'),
+      queryKeys.bookings.withCounterpart(USER_A, 'other'),
+      queryKeys.bookings.menu(USER_A, 'biz-1'),
+      queryKeys.bookings.slots(USER_A, 'svc-1', '2026-10-19'),
+      queryKeys.bookings.myServices(USER_A),
+      queryKeys.bookings.availability(USER_A),
+      queryKeys.bookings.eventReservations(USER_A),
+    ];
+    for (const key of keys) expect(key.slice(0, 1)).toEqual(queryKeys.bookings.all);
+  });
+
+  it('a booking list, a week of slots and a scope never share a cache entry with another', () => {
+    expect(queryKeys.bookings.list(USER_A, 'customer', 'past')).not.toEqual(queryKeys.bookings.list(USER_A, 'customer', 'upcoming'));
+    expect(queryKeys.bookings.list(USER_A, 'customer', 'upcoming')).not.toEqual(queryKeys.bookings.list(USER_A, 'specialist', 'requests'));
+    expect(queryKeys.bookings.slots(USER_A, 'svc-1', '2026-10-19')).not.toEqual(queryKeys.bookings.slots(USER_A, 'svc-1', '2026-10-26'));
+    expect(queryKeys.bookings.menu(USER_A, 'biz-1')).not.toEqual(queryKeys.bookings.menu(USER_A, 'biz-2'));
+  });
+
   it('detail keys are prefixed by their domain, so a root invalidation reaches them', () => {
     const detail = queryKeys.profiles.detail('p1');
     expect(detail.slice(0, 1)).toEqual(queryKeys.profiles.all);
@@ -83,7 +103,12 @@ describe('queryKeys factory', () => {
       [queryKeys.notifications.list(USER_A), queryKeys.notifications.list(USER_B)],
       [queryKeys.profiles.saved(USER_A), queryKeys.profiles.saved(USER_B)],
       [queryKeys.profiles.joinedGroups(USER_A), queryKeys.profiles.joinedGroups(USER_B)],
-      [queryKeys.bookings.forUser(USER_A), queryKeys.bookings.forUser(USER_B)],
+      [queryKeys.bookings.list(USER_A, 'customer', 'upcoming'), queryKeys.bookings.list(USER_B, 'customer', 'upcoming')],
+      [queryKeys.bookings.withCounterpart(USER_A, 'other'), queryKeys.bookings.withCounterpart(USER_B, 'other')],
+      [queryKeys.bookings.menu(USER_A, 'biz-1'), queryKeys.bookings.menu(USER_B, 'biz-1')],
+      [queryKeys.bookings.slots(USER_A, 'svc-1', '2026-10-19'), queryKeys.bookings.slots(USER_B, 'svc-1', '2026-10-19')],
+      [queryKeys.bookings.myServices(USER_A), queryKeys.bookings.myServices(USER_B)],
+      [queryKeys.bookings.availability(USER_A), queryKeys.bookings.availability(USER_B)],
       [queryKeys.bookings.eventReservations(USER_A), queryKeys.bookings.eventReservations(USER_B)],
       [queryKeys.community.myInPerson(USER_A), queryKeys.community.myInPerson(USER_B)],
       [queryKeys.community.myGroups(USER_A), queryKeys.community.myGroups(USER_B)],

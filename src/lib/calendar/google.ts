@@ -42,8 +42,9 @@ export function buildGoogleCalendarUrl(event: CalendarEvent): string {
 
 /**
  * Google's `dates` parameter: `start/end`, either `YYYYMMDD` for all-day or
- * `YYYYMMDDTHHMMSS` for timed. All-day end dates are exclusive in Google's
- * model, so a single-day event ends on the following day.
+ * `YYYYMMDDTHHMMSS` for timed (with the Z suffix for a UTC instant, a booking).
+ * All-day end dates are exclusive in Google's model, so a single-day event ends
+ * on the following day.
  */
 function formatRange(event: CalendarEvent, end: ReturnType<typeof resolveEnd>): string {
   if (event.start.allDay) {

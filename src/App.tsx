@@ -149,7 +149,6 @@ function BookingModalSlot() {
 // Wrapper for BusinessPage to provide real data from Supabase
 function BusinessPageWrapper() {
   const { id } = useParams();
-  const { t } = useLanguage();
   const { user } = useAuth();
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -186,19 +185,13 @@ function BusinessPageWrapper() {
           avatar: publicProfile.logo_url,
           cover: publicProfile.cover_url,
           coverBackgroundId: publicProfile.cover_background_id,
-          bio: publicProfile.bio || t('mockBusinessBio'),
-          location: publicProfile.address || t('portugal'),
+          bio: publicProfile.bio || null,
+          location: publicProfile.address || null,
           continent_id: publicProfile.continent_id,
           country_id: publicProfile.country_id,
-          experience: '10+ Years',
-          rating: 4.9,
-          reviewsCount: publicProfile.reviews_count ?? 128,
           isVerified: publicProfile.is_verified,
           status: 'active',
           public_id: publicProfile.public_id,
-          // Services require an authenticated read today; an anonymous visitor sees the
-          // profile without the services list rather than a broken query.
-          services: [],
         });
         return;
       }
@@ -231,14 +224,6 @@ function BusinessPageWrapper() {
         return;
       }
 
-      // Fetch services for this business
-      const { data: servicesData, error: servicesError } = await supabase
-        .from('services')
-        .select('*')
-        .eq('business_id', id);
-
-      if (servicesError) throw servicesError;
-
       setProfile({
         id: businessData.id,
         ownerId: businessData.owner_id,
@@ -249,26 +234,13 @@ function BusinessPageWrapper() {
         avatar: businessData.logo_url,
         cover: businessData.cover_url,
         coverBackgroundId: businessData.cover_background_id,
-        bio: businessData.bio || t('mockBusinessBio'),
-        location: businessData.address || t('portugal'),
+        bio: businessData.bio || null,
+        location: businessData.address || null,
         continent_id: businessData.continent_id,
         country_id: businessData.country_id,
-        experience: '10+ Years',
-        rating: 4.9,
-        reviewsCount: 128,
         isVerified: businessData.is_verified,
         status: businessData.status,
         public_id: businessData.public_id,
-        services: (servicesData ?? []).map((s: any) => ({
-          id: s.id,
-          title: s.title || s.name,
-          price: s.price,
-          currency: s.currency,
-          duration: s.duration || '45 mins',
-          description: s.description,
-          available_days: s.available_days,
-          available_hours: s.available_hours
-        }))
       });
     } catch (err) {
       console.error('Error fetching business profile:', err);

@@ -220,7 +220,7 @@ export function AdFeedCard({ ad, session, className, priority = false }: AdFeedC
               <span className="ui-row-title line-clamp-2">{unit.headline}</span>
               <span className="ui-row-desc block truncate">{unit.destinationHost}</span>
             </div>
-            <span className="ui-pill ui-pill--primary ui-pill--keep-label shrink-0 !font-bold !text-black">
+            <span className="ui-pill ui-pill--primary ui-pill--keep-label shrink-0">
               {adCtaLabel(t, unit.cta)}
             </span>
           </Link>
@@ -270,7 +270,7 @@ export function AdFeedCard({ ad, session, className, priority = false }: AdFeedC
             <span className="ui-row-title line-clamp-2">{unit.headline}</span>
             <span className="ui-row-desc block truncate">{unit.destinationHost}</span>
           </div>
-          <span className="ui-pill ui-pill--primary ui-pill--keep-label shrink-0 !font-bold !text-black">
+          <span className="ui-pill ui-pill--primary ui-pill--keep-label shrink-0">
             {adCtaLabel(t, unit.cta)}
           </span>
         </div>

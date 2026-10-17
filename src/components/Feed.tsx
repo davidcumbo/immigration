@@ -592,7 +592,7 @@ export function Feed() {
                       exit={{ opacity: 0, y: reduceMotion ? 0 : -8 }}
                       transition={reduceMotion ? { duration: 0 } : motionSprings.control}
                       onClick={feed.showNewPosts}
-                      className="ui-pill ui-pill--primary ui-pill--keep-label absolute top-0 font-black text-black"
+                      className="ui-pill ui-pill--primary ui-pill--keep-label absolute top-0"
                     >
                       <ArrowUp size={14} strokeWidth={2.8} className="shrink-0" />
                       {t('feedNewPosts') || 'Novas publicações'}

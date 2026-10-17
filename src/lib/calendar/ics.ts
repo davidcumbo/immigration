@@ -9,7 +9,9 @@ import type { CalendarEvent } from './types';
 // Only what Apple Calendar and other iCalendar clients actually need for a
 // one-off event. No VTIMEZONE component is emitted, which is deliberate: this
 // writer never produces a TZID-anchored time unless the event carries a real
-// IANA zone, and IMMIH does not store one today (see CalendarDateTime).
+// IANA zone, and IMMIH does not store one for its events today (see
+// CalendarDateTime). A booking is a UTC instant, written with the Z suffix,
+// which needs no VTIMEZONE either.
 
 const CRLF = '\r\n';
 const PRODID = '-//IMMIH//Events//EN';
@@ -113,6 +115,7 @@ export function buildIcs(event: CalendarEvent, now: Date = new Date()): string {
     // Floating local time (RFC 5545 section 3.3.5, form one): no Z, no TZID.
     // This is the honest encoding of a wall-clock value stored without an
     // offset — it asserts no UTC instant, so it cannot assert a wrong one.
+    // A UTC instant (a booking) gets its Z from formatDateTime, so it lands here too.
     lines.push(property('DTSTART', formatDateTime(event.start)));
     lines.push(property('DTEND', formatDateTime(end)));
   }

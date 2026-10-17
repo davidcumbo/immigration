@@ -6,7 +6,8 @@ import { BarChart3, Info } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useCommunityOverview } from '../../hooks/queries/useCommunityManagement';
 import type { CommunityScopeState } from './types';
-import { SectionCard, formatMoney } from './CommunityShared';
+import { SectionCard } from './CommunityShared';
+import { formatMoney } from '../../lib/money';
 
 // Chart tokens: the Tailwind v4 @theme block only compiles the `--color-*`
 // namespace (bg-accent, text-accent, ...) — there is no bare `--accent`, so

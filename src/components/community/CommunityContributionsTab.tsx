@@ -16,10 +16,11 @@ import { Skeleton } from '../ui/Skeleton';
 import { CommunityModal } from './CommunityModal';
 import type { CommunityTabProps } from './types';
 import type { ContributionCurrencyTotal } from '../../lib/communityClient';
+import { formatMoney } from '../../lib/money';
 import {
   Badge, EmptyState, MobileList, Pagination, ResponsiveTable, SectionCard, StatCard,
   StatCardSkeleton, displayName, errorMessage, fieldClass, formatDate,
-  formatDateTime, formatMoney, primaryButtonClass, secondaryButtonClass,
+  formatDateTime, primaryButtonClass, secondaryButtonClass,
 } from './CommunityShared';
 
 const PAGE_SIZE = 25;

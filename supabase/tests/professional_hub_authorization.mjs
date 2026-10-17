@@ -22,6 +22,7 @@
  * .mcp.json. Project ref: SUPABASE_PROJECT_REF or the default below.
  */
 import { readFileSync } from 'node:fs';
+import { schedulingInjection } from './scheduling_migrations.mjs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
@@ -104,6 +105,7 @@ function preamble() {
   // grant happens here, while we still hold the privileges to make it.
   return `
 begin;
+${schedulingInjection()}
 create temp table results(check_name text, outcome text) on commit drop;
 grant insert, select on results to authenticated;`;
 }

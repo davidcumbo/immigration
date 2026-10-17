@@ -7,25 +7,52 @@
 -- 20261005311000_dating_privacy_a_server_side_discovery.sql (read from pg_policies,
 -- pg_constraint and information_schema on 2026-10-05), so the suites prove the migrations
 -- against the real starting point rather than against tables that were already safe.
+-- `services`, `notifications`, `financial_currencies` and the functions declared below are
+-- written as production had them before 20261015160000_services_scheduling_v2.sql (pg_catalog,
+-- 2026-10-16), for the same reason.
 
-create table public.services (
-  id uuid primary key default gen_random_uuid(),
-  business_id uuid references public.business_profiles(id) on delete cascade,
-  title text,
-  status text default 'pending',
-  available_days text[],
-  available_hours text[]
-);
-alter table public.services enable row level security;
-create policy services_select_public on public.services for select using (
-  status = 'active'
-  or exists (select 1 from public.business_profiles bp
-              where bp.id = services.business_id and bp.owner_id = (select auth.uid()))
-  or (select public.is_admin()));
-create policy services_delete_owner on public.services for delete using (
-  exists (select 1 from public.business_profiles bp
-           where bp.id = services.business_id and bp.owner_id = (select auth.uid())));
-revoke all on public.services from anon;
+-- btree_gist, which the scheduling overlap constraints need, lives in this schema in production.
+create schema if not exists extensions;
+
+-- Production functions that 20261015160000 rewrites in place, drops, or re-attaches to a
+-- trigger, declared with their production signature and privileges (pg_proc.proacl,
+-- 2026-10-16). The runner replaces each body with the production one, verbatim from its
+-- migration (extract() in run_platform_db_tests.sh), before any migration runs. CREATE OR
+-- REPLACE keeps the privileges declared here, as it keeps production's: that is what the
+-- scheduling suite asserts after the rewrite. Privileges: "service" functions keep only
+-- postgres and service_role; "client" ones add authenticated.
+create function public.render_notification_email(p_kind text, p_lang text, p_params jsonb)
+returns table (subject text, body text, cta_text text) language plpgsql as $$ begin end $$;
+create function public.dispatch_notification_email(p_notification_id uuid) returns void language plpgsql as $$ begin end $$;
+create function public.create_booking_reminders() returns void language plpgsql as $$ begin end $$;
+create function public.enforce_service_moderation() returns trigger language plpgsql as $$ begin end $$;
+create function public.notify_owner_pending_booking() returns trigger language plpgsql as $$ begin end $$;
+create function public.search_sync_row() returns trigger language plpgsql as $$ begin end $$;
+create function public.search_project_entity(p_entity_type text, p_entity_id uuid) returns void language plpgsql as $$ begin end $$;
+revoke all on function public.render_notification_email(text, text, jsonb), public.dispatch_notification_email(uuid),
+  public.create_booking_reminders(), public.enforce_service_moderation(), public.notify_owner_pending_booking(),
+  public.search_sync_row(), public.search_project_entity(text, uuid)
+  from public, anon, authenticated;
+
+create function public.moderate_service(p_service_id uuid, p_status text, p_note text default null)
+returns jsonb language plpgsql as $$ begin end $$;
+create function public.fin_pending_approval_modules() returns table (module text, pending_count bigint)
+language plpgsql as $$ begin end $$;
+create function public.hub_overview() returns jsonb language plpgsql as $$ begin end $$;
+create function public.hub_clients(p_stage text default null, p_search text default null, p_limit integer default 50, p_offset integer default 0)
+returns table (client_id uuid, full_name text, avatar_url text, stage text, bookings_total bigint, bookings_pending bigint,
+               next_appointment_at timestamptz, last_interaction_at timestamptz, note_count bigint)
+language plpgsql as $$ begin end $$;
+create function public.hub_client_detail(p_client_id uuid) returns jsonb language plpgsql as $$ begin end $$;
+create function public.hub_finance_summary() returns jsonb language plpgsql as $$ begin end $$;
+create function public.hub_analytics() returns jsonb language plpgsql as $$ begin end $$;
+create function public.search_hydrate_v1(p_candidates jsonb) returns jsonb language plpgsql as $$ begin end $$;
+create function public.get_cached_business_suggestions(p_business_id uuid) returns jsonb language plpgsql as $$ begin end $$;
+revoke all on function public.moderate_service(uuid, text, text), public.fin_pending_approval_modules(),
+  public.hub_overview(), public.hub_clients(text, text, integer, integer), public.hub_client_detail(uuid),
+  public.hub_finance_summary(), public.hub_analytics(), public.search_hydrate_v1(jsonb),
+  public.get_cached_business_suggestions(uuid)
+  from public, anon;
 
 create table public.user_blocks (
   blocker_id uuid not null references public.profiles(id) on delete cascade,
@@ -70,7 +97,7 @@ create table public.community_rate_limits (
 alter table public.community_rate_limits enable row level security;
 revoke all on public.community_rate_limits from anon, authenticated;
 
--- community_rate_limit() (extracted verbatim by the runner: hub_set_timezone applies it) writes an
+-- community_rate_limit() (extracted verbatim by the runner: the scheduling RPCs apply it) writes an
 -- audit row through this when it refuses a caller; the audit table is not under test here. The
 -- parameter list is production's (20260821130000_community_management_rpcs.sql).
 create function public.community_audit_write(
@@ -85,6 +112,60 @@ create function public.has_pending_compliance() returns boolean language sql sta
   select coalesce(nullif(current_setting('test.pending_compliance', true), '')::boolean, false)
 $$;
 create function public.worker_has_permission(p_permission text) returns boolean language sql stable as $$ select false $$;
+
+-- services as production has it: created outside the migrations, with the owner write policies
+-- and the restrictive compliance gates 20261015160000 drops, and the moderation and search
+-- triggers it re-attaches.
+create table public.services (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references public.business_profiles(id) on delete cascade,
+  title text,
+  description text,
+  price numeric,
+  amount numeric,
+  currency varchar(20),
+  created_at timestamptz default now(),
+  duration text,
+  name text,
+  available_days text[],
+  available_hours text[],
+  status text not null default 'pending',
+  admin_message text,
+  moderated_at timestamptz,
+  moderated_by uuid,
+  constraint services_status_check check (status in ('pending', 'active', 'rejected')),
+  constraint services_admin_message_len check (admin_message is null or char_length(admin_message) <= 2000)
+);
+alter table public.services enable row level security;
+revoke all on public.services from anon, authenticated;
+grant select, insert, update, delete on public.services to authenticated;
+create policy services_select_public on public.services for select using (
+  status = 'active'
+  or exists (select 1 from public.business_profiles bp
+              where bp.id = services.business_id and bp.owner_id = (select auth.uid()))
+  or (select public.is_admin()));
+create policy services_select_staff on public.services for select to authenticated
+  using ((select public.worker_has_permission('approvals')) or (select public.worker_has_permission('geral')));
+create policy services_insert_owner on public.services for insert with check (
+  exists (select 1 from public.business_profiles bp
+           where bp.id = services.business_id and bp.owner_id = (select auth.uid())));
+create policy services_update_owner on public.services for update
+  using (exists (select 1 from public.business_profiles bp
+                  where bp.id = services.business_id and bp.owner_id = (select auth.uid())))
+  with check (exists (select 1 from public.business_profiles bp
+                       where bp.id = services.business_id and bp.owner_id = (select auth.uid())));
+create policy services_delete_owner on public.services for delete using (
+  exists (select 1 from public.business_profiles bp
+           where bp.id = services.business_id and bp.owner_id = (select auth.uid())));
+create policy compliance_gate_insert_services on public.services as restrictive for insert to authenticated
+  with check (not (select public.has_pending_compliance()));
+create policy compliance_gate_update_services on public.services as restrictive for update to authenticated
+  using (not (select public.has_pending_compliance()));
+create trigger enforce_service_moderation_trg before insert or update on public.services
+  for each row execute function public.enforce_service_moderation();
+create trigger search_sync_services
+  after insert or delete or update of title, name, description, duration, business_id, status, moderated_at
+  on public.services for each row execute function public.search_sync_row();
 
 create table public.bookings (
   id uuid primary key default gen_random_uuid(),
@@ -120,6 +201,8 @@ create policy compliance_gate_insert_bookings on public.bookings as restrictive 
   with check (not (select public.has_pending_compliance()));
 create policy compliance_gate_update_bookings on public.bookings as restrictive for update to authenticated
   using (not (select public.has_pending_compliance()));
+create trigger trg_notify_owner_pending_booking after insert on public.bookings
+  for each row execute function public.notify_owner_pending_booking();
 
 -- ── Relationships ("Namoro & Amizade") ──────────────────────────────────────────────────────
 -- The profile fields the page shows. In production `authenticated` holds a column-level SELECT
@@ -183,7 +266,8 @@ create policy dating_likes_delete on public.dating_likes for delete to authentic
 alter table public.profiles
   add column if not exists username text, add column if not exists avatar_url text,
   add column if not exists country text, add column if not exists current_city text,
-  add column if not exists preferred_language text;
+  add column if not exists email text, add column if not exists language text default 'en',
+  add column if not exists preferred_language character varying default 'en';
 alter table public.business_profiles
   add column if not exists business_name text, add column if not exists logo_url text,
   add column if not exists categories text[], add column if not exists category text,
@@ -207,13 +291,38 @@ revoke all on public.platform_settings from anon, authenticated;
 grant select on public.platform_settings to anon, authenticated;
 insert into public.platform_settings (key, bool_value) values ('post_moderation_enabled', false);
 
+-- notifications as production has it after 20261015140000: members read their own rows and flip
+-- is_read; every write is a SECURITY DEFINER function's.
 create table public.notifications (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid, business_id uuid, booking_id uuid,
-  type text, title text, content text, status text, scheduled_for timestamptz,
-  is_read boolean default false, dedupe_key text, created_at timestamptz default now(),
-  email_status text default 'pending', email_sent_at timestamptz, email_params jsonb, link_path text
+  user_id uuid not null references auth.users(id) on delete cascade,
+  business_id uuid,
+  booking_id uuid references public.bookings(id) on delete cascade,
+  type text not null default 'appointment_reminder',
+  title text,
+  content text,
+  status text not null default 'pending',
+  scheduled_for timestamptz,
+  is_read boolean not null default false,
+  dedupe_key text not null,
+  created_at timestamptz not null default now(),
+  email_status text not null default 'skip',
+  email_sent_at timestamptz,
+  email_params jsonb,
+  link_path text,
+  constraint notifications_dedupe_key_unique unique (dedupe_key),
+  constraint notifications_email_status_check check (email_status in ('pending', 'sending', 'sent', 'failed', 'skip'))
 );
+create index idx_notifications_booking_id on public.notifications (booking_id);
+alter table public.notifications enable row level security;
+revoke all on public.notifications from anon, authenticated;
+grant select, delete on public.notifications to authenticated;
+grant update (is_read) on public.notifications to authenticated;
+create policy notifications_select_own on public.notifications for select to authenticated
+  using (user_id = (select auth.uid()) and (scheduled_for is null or scheduled_for <= now()));
+create policy notifications_update_own on public.notifications for update to authenticated
+  using (user_id = (select auth.uid()) and (scheduled_for is null or scheduled_for <= now()))
+  with check (user_id = (select auth.uid()) and (scheduled_for is null or scheduled_for <= now()) and is_read);
 
 create table public.workers (
   id uuid primary key references public.profiles(id) on delete cascade,
@@ -244,10 +353,6 @@ create function public.fin_record(
 -- service and market_item branches. The projection's writers are stood in for by a recorder:
 -- the suite asserts on the text a document WOULD be indexed with, not on the index itself.
 -- ---------------------------------------------------------------------------
-alter table public.services
-  add column if not exists name text, add column if not exists description text,
-  add column if not exists duration text, add column if not exists created_at timestamptz default now(),
-  add column if not exists moderated_at timestamptz;
 -- market_items as production has it (20260711000000 + what pg_policies and
 -- information_schema.role_table_grants showed on 2026-10-07), so
 -- 20261007160000_market_listing_details_and_cart.sql is proven against the real starting point.
@@ -335,3 +440,97 @@ $$;
 create function public.search_doc_remove(p_entity_type text, p_entity_id uuid) returns void language sql as $$
   insert into public.search_projection_log (entity_type, entity_id, removed) values (p_entity_type, p_entity_id, true);
 $$;
+
+-- ---------------------------------------------------------------------------
+-- Services and scheduling v2 (20261015160000) — what it reads besides the tables above, as
+-- production has it (information_schema and pg_policies on 2026-10-16).
+-- ---------------------------------------------------------------------------
+create table public.financial_currencies (
+  code text primary key constraint financial_currencies_code_check check (code ~ '^[A-Z]{3}$'),
+  name text not null,
+  symbol text,
+  minor_units smallint not null default 2 constraint financial_currencies_minor_units_check check (minor_units between 0 and 4),
+  is_active boolean not null default true,
+  sort_order integer not null default 100
+);
+alter table public.financial_currencies enable row level security;
+revoke all on public.financial_currencies from anon, authenticated;
+grant select on public.financial_currencies to authenticated;
+create policy financial_currencies_select on public.financial_currencies for select to anon, authenticated using (true);
+insert into public.financial_currencies (code, name, symbol, minor_units, sort_order) values
+  ('USD', 'US Dollar', '$', 2, 1), ('EUR', 'Euro', '€', 2, 2), ('AOA', 'Kwanza angolano', 'Kz', 2, 3),
+  ('CVE', 'Escudo cabo-verdiano', '$', 2, 4), ('XOF', 'Franco CFA (BCEAO)', 'F', 0, 5),
+  ('XAF', 'Franco CFA (BEAC)', 'F', 0, 6), ('MZN', 'Metical moçambicano', 'MT', 2, 7),
+  ('GBP', 'Libra esterlina', '£', 2, 8), ('BRL', 'Real brasileiro', 'R$', 2, 9);
+
+-- The Professional Hub's CRM tables and the counted tables of the Hub and approval summaries,
+-- with the columns those functions read.
+create table public.professional_client_relationships (
+  business_id uuid not null references public.business_profiles(id) on delete cascade,
+  client_id uuid not null references public.profiles(id) on delete cascade,
+  stage text not null default 'new_lead',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (business_id, client_id)
+);
+create table public.professional_client_notes (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.business_profiles(id) on delete cascade,
+  client_id uuid not null references public.profiles(id) on delete cascade,
+  author_id uuid not null references public.profiles(id) on delete cascade,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+create table public.reviews (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid references public.business_profiles(id) on delete cascade,
+  user_id uuid,
+  rating smallint,
+  created_at timestamptz default now()
+);
+create table public.accommodations (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid,
+  status text default 'pending'
+);
+create table public.interactive_menus (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null,
+  status text not null default 'pending'
+);
+alter table public.professional_client_relationships enable row level security;
+alter table public.professional_client_notes enable row level security;
+alter table public.reviews enable row level security;
+alter table public.accommodations enable row level security;
+alter table public.interactive_menus enable row level security;
+
+-- The e-mail path: dispatch_notification_email reads the Resend key from Vault and posts through
+-- pg_net. Here the key is a fixed test value and every post is captured in net.http_requests, so
+-- a suite reads the html an e-mail would carry.
+create schema net;
+create table net.http_requests (
+  id bigint generated always as identity primary key,
+  url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer
+);
+create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}',
+                              headers jsonb default '{"Content-Type": "application/json"}', timeout_milliseconds integer default 5000)
+returns bigint language sql as $$
+  insert into net.http_requests (url, body, params, headers, timeout_milliseconds)
+  values (url, body, params, headers, timeout_milliseconds) returning id;
+$$;
+create schema vault;
+create table vault.decrypted_secrets (name text primary key, decrypted_secret text);
+insert into vault.decrypted_secrets (name, decrypted_secret) values ('resend_api_key', 'test-resend-key');
+
+-- The search projection the scheduling release keeps from production (search_project_entity, re-pulled
+-- 2026-10-17): its market branch reads the listing's organization and details, its article branch reads
+-- post_moderation (created by 20261015190000, which the runner applies before the release, as production
+-- did). Production has subcategory NOT NULL; the shim keeps it nullable, the fixtures predate it.
+create table public.organizations (
+  id uuid primary key default gen_random_uuid(),
+  name text not null
+);
+alter table public.market_items
+  add column organization_id uuid references public.organizations(id) on delete cascade,
+  add column brand text,
+  add column subcategory text;

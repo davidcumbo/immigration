@@ -10,6 +10,9 @@ import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
+import { localeTag } from '../lib/i18n/language';
+import { formatBookingWhen, viewerTimeZone } from '../lib/bookingTime';
+import { CONFIRMATION_LABEL_KEYS, VIDEO_MODE_LABEL_KEYS, formatServicePrice, formatSession } from '../lib/serviceCatalog';
 
 interface AdminBusinessDetailProps {
   businessId: string;
@@ -24,8 +27,9 @@ interface AdminBusinessDetailProps {
 export function AdminBusinessDetail({
   businessId, onBack, onMessage, onAction, onOpenUser, refreshKey = 0,
 }: AdminBusinessDetailProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { addToast } = useToast();
+  const locale = localeTag(language);
   const [loading, setLoading] = useState(true);
   const [business, setBusiness] = useState<any>(null);
   const [posts, setPosts] = useState<any[]>([]);
@@ -72,7 +76,7 @@ export function AdminBusinessDetail({
             .eq('business_id', businessId),
           supabase
             .from('services')
-            .select('id, title, name, description, price, amount, currency, duration, created_at')
+            .select('id, title, description, price, currency, session_minutes, confirmation, video_mode, created_at')
             .eq('business_id', businessId)
             .order('created_at', { ascending: false }),
           supabase
@@ -83,7 +87,7 @@ export function AdminBusinessDetail({
           // Visible to admins since migration 20260726000003.
           supabase
             .from('bookings')
-            .select('id, status, created_at, booking_date, booking_time, user_id, service_id')
+            .select('id, status, created_at, starts_at, ends_at, time_zone, zone_assumed, user_id, service_id')
             .eq('business_id', businessId)
             .order('created_at', { ascending: false }),
           supabase
@@ -168,7 +172,7 @@ export function AdminBusinessDetail({
   );
 
   const money = (value?: number | null, currency?: string | null) =>
-    value === null || value === undefined ? '—' : `${value} ${(currency || '').toUpperCase()}`.trim();
+    value === null || value === undefined ? '—' : formatServicePrice(value, currency ?? null, locale, t('serviceFree'));
 
   if (loading) {
     return (
@@ -385,7 +389,7 @@ export function AdminBusinessDetail({
                     <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
                       <th className="px-6 py-4">{t('name')}</th>
                       <th className="px-6 py-4">{t('price')}</th>
-                      <th className="px-6 py-4">{t('duration')}</th>
+                      <th className="px-6 py-4">{t('serviceSessionLength')}</th>
                       <th className="px-6 py-4">{t('created')}</th>
                     </tr>
                   </thead>
@@ -393,12 +397,16 @@ export function AdminBusinessDetail({
                     {services.map((service) => (
                       <tr key={service.id} className="hover:bg-white/[0.01] transition-colors">
                         <td className="px-6 py-4 text-xs font-bold text-foreground">
-                          {service.title || service.name || '—'}
+                          <span className="block">{service.title}</span>
+                          <span className="block font-semibold text-muted-foreground">{t(CONFIRMATION_LABEL_KEYS[service.confirmation])}</span>
+                          {service.video_mode !== 'off' && (
+                            <span className="block font-semibold text-muted-foreground">
+                              {`${t('adminServiceFaceToFace')} · ${t(VIDEO_MODE_LABEL_KEYS[service.video_mode])}`}
+                            </span>
+                          )}
                         </td>
-                        <td className="px-6 py-4 text-xs text-muted-foreground">
-                          {money(service.price ?? service.amount, service.currency)}
-                        </td>
-                        <td className="px-6 py-4 text-xs text-muted-foreground">{service.duration || '—'}</td>
+                        <td className="px-6 py-4 text-xs text-muted-foreground">{money(service.price, service.currency)}</td>
+                        <td className="px-6 py-4 text-xs text-muted-foreground">{formatSession(service.session_minutes, locale)}</td>
                         <td className="px-6 py-4 text-xs text-muted-foreground">{formatDate(service.created_at)}</td>
                       </tr>
                     ))}
@@ -472,8 +480,13 @@ export function AdminBusinessDetail({
                             {client?.full_name || '—'}
                           </td>
                           <td className="px-6 py-4 text-xs text-muted-foreground">
-                            {booking.booking_date ? formatDate(booking.booking_date) : '—'}
-                            {booking.booking_time ? ` · ${booking.booking_time}` : ''}
+                            {formatBookingWhen(
+                              { startsAt: booking.starts_at, endsAt: booking.ends_at, timeZone: booking.time_zone, zoneAssumed: booking.zone_assumed },
+                              'specialist',
+                              viewerTimeZone(),
+                              locale,
+                              t,
+                            )}
                           </td>
                           <td className="px-6 py-4">
                             <span className={statusClass(booking.status)}>{t(booking.status) || booking.status}</span>

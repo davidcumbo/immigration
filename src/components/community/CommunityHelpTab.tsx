@@ -23,8 +23,9 @@ import type { HelpStatus } from '../../lib/communityClient';
 import { ReasonModal } from './CommunityContributionsTab';
 import {
   Badge, EmptyState, MobileList, Pagination, ResponsiveTable, SectionCard,
-  displayName, errorMessage, formatDateTime, formatMoney, helpStageLabel, primaryButtonClass, secondaryButtonClass,
+  displayName, errorMessage, formatDateTime, helpStageLabel, primaryButtonClass, secondaryButtonClass,
 } from './CommunityShared';
+import { formatMoney } from '../../lib/money';
 
 const PAGE_SIZE = 25;
 

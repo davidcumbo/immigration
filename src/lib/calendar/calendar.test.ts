@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { BookingItem } from '../bookings';
 import {
   CalendarError,
   addMinutes,
@@ -417,58 +418,80 @@ describe('toCalendarEvent', () => {
 });
 
 describe('toBookingCalendarEvent', () => {
-  const bookingRow = {
+  const booking: BookingItem = {
     id: 'bk-1',
-    booking_date: '2026-09-10',
-    booking_time: '15:00:00',
-    service: { title: 'Consulta de Vistos' },
-    business: { id: 'biz-1', business_name: 'IMMIH Legal', address: 'Rua A, 12, Lisboa' },
+    status: 'approved',
+    mode: 'standard',
+    startsAt: '2026-09-10T14:00:00.000Z',
+    endsAt: '2026-09-10T15:00:00.000Z',
+    timeZone: 'Europe/Lisbon',
+    customerTimeZone: 'Europe/Lisbon',
+    zoneAssumed: false,
+    durationMinutes: 60,
+    price: null,
+    currency: null,
+    customerNote: 'secret note',
+    decisionReason: null,
+    cancelReason: null,
+    cancelledBy: null,
+    createdAt: '2026-09-01T10:00:00.000Z',
+    decidedAt: '2026-09-01T11:00:00.000Z',
+    viewerRole: 'customer',
+    service: { id: 'svc-1', title: 'Consulta de Vistos' },
+    business: { id: 'biz-1', name: 'IMMIH Legal', logoUrl: null, ownerId: 'owner-1' },
+    customer: null,
+    can: { cancel: false, approve: false, reject: false, calendar: true, message: true, bookAgain: false },
   };
 
-  it('normalizes a confirmed booking into a calendar event', () => {
-    const event = toBookingCalendarEvent(bookingRow, { origin: 'https://immitrip.com' });
+  it('normalizes a booking into an event at its real instants', () => {
+    const event = toBookingCalendarEvent(booking, { origin: 'https://immitrip.com' });
     expect(event.title).toBe('Consulta de Vistos — IMMIH Legal');
-    expect(event.location).toBe('Rua A, 12, Lisboa');
-    expect(event.url).toBe('https://immitrip.com/specialists/biz-1');
+    expect(event.url).toBe('https://immitrip.com/reservations');
+    expect(event.location).toBeNull();
+    expect(event.description).toBe('Marcação na HIMMIH');
     expect(event.organizer).toBe('IMMIH Legal');
-    expect(event.start).toMatchObject({ year: 2026, month: 9, day: 10, hour: 15, minute: 0 });
-    expect(event.end).toBeNull();
+    expect(event.start).toEqual({ year: 2026, month: 9, day: 10, hour: 14, minute: 0, allDay: false, utc: true });
+    expect(event.end).toMatchObject({ hour: 15, minute: 0, utc: true });
   });
 
-  it('falls back to whichever of service/business name is present', () => {
-    expect(toBookingCalendarEvent({ ...bookingRow, business: null }).title).toBe('Consulta de Vistos');
-    expect(toBookingCalendarEvent({ ...bookingRow, service: null }).title).toBe('IMMIH Legal');
+  it('links a video booking to its session and names the place', () => {
+    const event = toBookingCalendarEvent({ ...booking, mode: 'video' }, { origin: 'https://immitrip.com' });
+    expect(event.url).toBe('https://immitrip.com/session/bk-1');
+    expect(event.location).toBe('Videochamada HIMMIH');
   });
 
-  it('carries no field beyond the allowed set — no owner id, no payment data', () => {
-    const event = toBookingCalendarEvent({
-      ...bookingRow,
-      // @ts-expect-error deliberately passing fields the type does not declare
-      status: 'approved',
-      user_id: 'user-secret',
-    });
-    expect(Object.keys(event).sort()).toEqual(
-      ['description', 'end', 'id', 'location', 'organizer', 'start', 'title', 'url'],
-    );
-    expect(JSON.stringify(event)).not.toContain('user-secret');
+  it('falls back to whichever of the service and business names is present', () => {
+    expect(toBookingCalendarEvent({ ...booking, service: null }).title).toBe('IMMIH Legal');
+    expect(toBookingCalendarEvent({ ...booking, business: { ...booking.business, name: null } }).title).toBe('Consulta de Vistos');
   });
 
-  it('omits the URL when the business has no id', () => {
-    expect(toBookingCalendarEvent({ ...bookingRow, business: { business_name: 'IMMIH Legal' } }).url).toBeNull();
+  it('exports a UTC instant with the Z suffix and no zone, so every reader sees the same moment', () => {
+    const url = new URL(buildGoogleCalendarUrl(toBookingCalendarEvent(booking)));
+    expect(url.searchParams.get('ctz')).toBeNull();
+    expect(url.searchParams.get('dates')).toBe('20260910T140000Z/20260910T150000Z');
+    const ics = buildIcs(toBookingCalendarEvent(booking), FIXED_NOW);
+    expect(ics).toContain('DTSTART:20260910T140000Z');
+    expect(ics).toContain('DTEND:20260910T150000Z');
+    expect(ics).not.toContain('TZID');
+  });
+
+  it('carries no field beyond the allowed set: no note, no price, no owner id', () => {
+    const event = toBookingCalendarEvent(booking);
+    expect(Object.keys(event).sort()).toEqual(['description', 'end', 'id', 'location', 'organizer', 'start', 'title', 'url']);
+    expect(JSON.stringify(event)).not.toContain('secret note');
+    expect(JSON.stringify(event)).not.toContain('owner-1');
+  });
+
+  it('leaves the organizer out when the business has no name', () => {
+    expect(toBookingCalendarEvent({ ...booking, business: { ...booking.business, name: null } }).organizer).toBeNull();
   });
 
   it('throws when neither a service nor a business name is available', () => {
-    expect(() => toBookingCalendarEvent({ ...bookingRow, service: null, business: null }))
+    expect(() => toBookingCalendarEvent({ ...booking, service: null, business: { ...booking.business, name: null } }))
       .toThrow(CalendarError);
   });
 
-  it('throws when the booking date is unusable', () => {
-    expect(() => toBookingCalendarEvent({ ...bookingRow, booking_date: 'soon' })).toThrow(CalendarError);
-  });
-
-  it('produces a floating time, matching the wall-clock-only bookings schema', () => {
-    const url = new URL(buildGoogleCalendarUrl(toBookingCalendarEvent(bookingRow)));
-    expect(url.searchParams.get('ctz')).toBeNull();
-    expect(url.searchParams.get('dates')).toBe('20260910T150000/20260910T170000');
+  it('throws when an instant is unusable', () => {
+    expect(() => toBookingCalendarEvent({ ...booking, startsAt: 'soon' })).toThrow(CalendarError);
   });
 });

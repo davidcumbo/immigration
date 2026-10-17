@@ -1,11 +1,14 @@
--- Bookings integrity — the rules of 20261005310000_bookings_integrity.sql, as executable checks.
--- Runs in BEGIN ... ROLLBACK on a DISPOSABLE database (supabase/tests/run_platform_db_tests.sh).
+-- Bookings integrity — the rules of the scheduling release (20261015160000_services_scheduling_v2.sql),
+-- as executable checks on the bookings table. Runs in BEGIN ... ROLLBACK on a DISPOSABLE database
+-- (supabase/tests/run_platform_db_tests.sh). The full model is in scheduling_v2.sql; this suite holds
+-- the integrity rules that must survive any change to the functions around them.
 --
---   REQUEST     A booking is born pending, by the person it is for, for something bookable.
---   DECISION    Only the business confirms or declines; the customer can only withdraw.
---   ONE SLOT    One confirmed booking per service, day and hour — also when the guard is absent.
---   SILENCE     A refusal caused by a block reads exactly like any other "not available".
---   VISIBILITY  Everyone can learn which hours are taken; nobody learns by whom.
+--   WRITES     nobody writes a booking directly: every change goes through an RPC (grants)
+--   REQUEST    a request is born pending, through booking_create, for something bookable
+--   ONE SLOT   a pending or approved booking holds its slot for its business (exclusion constraint)
+--   DECISION   only the business's owner decides; anyone else learns nothing (the same 404)
+--   SILENCE    a block reads exactly like any other "not available"
+--   PRIVACY    a customer's note is read by the two parties, never through the table
 
 \set QUIET on
 \pset tuples_only on
@@ -17,238 +20,154 @@ begin
   perform set_config('request.jwt.claim.sub', coalesce(current_setting('test.' || p_user, true), ''), true);
   perform set_config('request.jwt.claims', jsonb_build_object('sub', current_setting('test.' || p_user, true), 'role', 'authenticated', 'aal', 'aal1')::text, true);
 end $$;
--- No JWT at all: the trusted server-side path, where the guards step aside.
 create function pg_temp.act_none() returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claim.sub', '', true);
   perform set_config('request.jwt.claims', '', true);
 end $$;
 create function pg_temp.id(p_name text) returns uuid language sql as $$ select current_setting('test.' || p_name)::uuid $$;
-create function pg_temp.day(p_name text) returns date language sql as $$ select current_setting('test.' || p_name)::date $$;
-create function pg_temp.run(p_sql text) returns void language plpgsql as $$ begin execute p_sql; end $$;
-create function pg_temp.error_of(p_sql text) returns text language plpgsql as $$
-begin
-  execute p_sql;
-  return null;
-exception when others then
-  return sqlerrm;
-end $$;
-create function pg_temp.expect_error(p_sql text, p_pattern text) returns void language plpgsql as $$
-begin
-  execute p_sql;
-  raise exception 'EXPECTED_ERROR_MISSING /%/ for: %', p_pattern, p_sql;
-exception when others then
-  if sqlerrm like 'EXPECTED_ERROR_MISSING%' then raise; end if;
-  if sqlerrm !~* p_pattern then raise exception 'WRONG ERROR for: %  got "%" wanted /%/', p_sql, sqlerrm, p_pattern; end if;
-end $$;
+create function pg_temp.d(p_name text) returns date language sql as $$ select current_setting('test.' || p_name)::date $$;
+create function pg_temp.at_local(p_day date, p_hhmm text) returns timestamptz language sql as $$
+  select (p_day + p_hhmm::time) at time zone 'Europe/Lisbon'
+$$;
 create function pg_temp.check(p_ok boolean, p_label text) returns void language plpgsql as $$
 begin
   if p_ok is not true then raise exception 'ASSERTION FAILED: %', p_label; end if;
 end $$;
--- The insert the booking screen sends. A NULL status leaves the column to its default.
-create function pg_temp.booking_sql(p_user text, p_business text, p_service text, p_day date, p_time text, p_status text default 'pending')
-returns text language sql as $$
-  select format(
-    'insert into public.bookings (user_id, business_id, service_id, booking_date, booking_time, status) values (%L, %L, %L, %L, %L, %s)',
-    pg_temp.id(p_user), pg_temp.id(p_business), pg_temp.id(p_service), p_day, p_time,
-    case when p_status is null then 'default' else quote_literal(p_status) end)
+-- The refusal a statement raised: its hint and HTTP status, or null when it succeeded.
+create function pg_temp.refusal(p_sql text) returns text language plpgsql as $$
+declare v_detail text; begin
+  execute p_sql;
+  return null;
+exception when sqlstate 'PGRST' then
+  get stacked diagnostics v_detail = pg_exception_detail;
+  return (sqlerrm::jsonb ->> 'hint') || ' ' || (v_detail::jsonb ->> 'status');
+end $$;
+create function pg_temp.expect_hint(p_sql text, p_hint text, p_status text) returns void language plpgsql as $$
+declare r text; begin
+  r := pg_temp.refusal(p_sql);
+  if r is distinct from p_hint || ' ' || p_status then
+    raise exception 'WRONG REFUSAL "%" wanted "% %" for: %', r, p_hint, p_status, p_sql;
+  end if;
+end $$;
+create function pg_temp.state_of(p_sql text) returns text language plpgsql as $$
+begin execute p_sql; return null; exception when others then return sqlstate; end $$;
+create function pg_temp.expect_state(p_sql text, p_state text) returns void language plpgsql as $$
+declare v text; begin
+  v := pg_temp.state_of(p_sql);
+  if v is distinct from p_state then raise exception 'STATE % wanted % for: %', v, p_state, p_sql; end if;
+end $$;
+create function pg_temp.book(p_service text, p_day date, p_hhmm text) returns jsonb language sql as $$
+  select public.booking_create(pg_temp.id(p_service), pg_temp.at_local(p_day, p_hhmm), 'standard', null, null)
 $$;
--- The booking a customer holds for one slot.
-create function pg_temp.slot_sql(p_set text, p_user text, p_service text, p_day date, p_time text)
-returns text language sql as $$
-  select format(
-    'update public.bookings set %s where user_id = %L and service_id = %L and booking_date = %L and booking_time = %L',
-    p_set, pg_temp.id(p_user), pg_temp.id(p_service), p_day, p_time)
-$$;
-create function pg_temp.status_of(p_user text, p_service text, p_day date, p_time text) returns text language sql as $$
-  select status from public.bookings
-   where user_id = pg_temp.id(p_user) and service_id = pg_temp.id(p_service)
-     and booking_date = p_day and booking_time = p_time::time
+create function pg_temp.status_of(p_booking text) returns text language sql as $$
+  select status from public.bookings where id = pg_temp.id(p_booking)
 $$;
 grant execute on all functions in schema pg_temp to anon, authenticated, service_role;
 
--- C1, C2: customers. OW: owns the business. OT: owns another business. BL: blocked by the
--- owner. BM: has blocked the owner. ST: a stranger. R: the customer who asks too often.
+-- OW owns B (Europe/Lisbon, 09:00–18:00 every day) and its service SA (manual confirmation).
+-- C1 and C2 are customers, BL is blocked by OW, OT owns another business, ST is a stranger.
 do $$
 declare
   n text;
   v uuid;
-  all_days text[] := array['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  d date := (now() at time zone 'Europe/Lisbon')::date + 3;
 begin
-  foreach n in array array['C1', 'C2', 'OW', 'OT', 'BL', 'BM', 'ST', 'R'] loop
+  perform set_config('test.D', d::text, false);
+  foreach n in array array['OW', 'C1', 'C2', 'BL', 'OT', 'ST'] loop
     v := gen_random_uuid();
     perform set_config('test.' || n, v::text, false);
-    insert into auth.users (id, email) values (v, lower(n) || '-' || left(v::text, 8) || '@bookings-test.invalid');
-    insert into public.profiles (id, full_name) values (v, 'User ' || n);
+    insert into auth.users (id, email) values (v, lower(n) || '-' || left(v::text, 8) || '@integrity-test.invalid');
+    insert into public.profiles (id, full_name, email) values (v, 'Pessoa ' || n, lower(n) || '@integrity-test.invalid');
   end loop;
-
-  insert into public.business_profiles (owner_id, name, status) values (pg_temp.id('OW'), 'Consultoria', 'active') returning id into v;
+  insert into public.business_profiles (owner_id, name, business_name, status, timezone)
+  values (pg_temp.id('OW'), 'Integridade', 'Integridade', 'active', 'Europe/Lisbon') returning id into v;
   perform set_config('test.B', v::text, false);
-  insert into public.business_profiles (owner_id, name, status) values (pg_temp.id('OW'), 'Ainda em analise', 'pending') returning id into v;
-  perform set_config('test.BI', v::text, false);
-  insert into public.business_profiles (owner_id, name, status) values (pg_temp.id('OT'), 'Outro negocio', 'active') returning id into v;
-  perform set_config('test.BO', v::text, false);
-
-  -- S1: written by the business page editor (full English day names, listed hours).
-  insert into public.services (business_id, title, status, available_days, available_hours)
-  values (pg_temp.id('B'), 'Consulta', 'active', array['Monday', 'Wednesday'], array['09:00', '10:00', '11:00']) returning id into v;
-  perform set_config('test.S1', v::text, false);
-  -- S2: written by the Professional Hub editor (short day keys, no hours).
-  insert into public.services (business_id, title, status, available_days, available_hours)
-  values (pg_temp.id('B'), 'Sessao', 'active', all_days, null) returning id into v;
-  perform set_config('test.S2', v::text, false);
-  -- SP: not approved by moderation yet.
-  insert into public.services (business_id, title, status, available_days, available_hours)
-  values (pg_temp.id('B'), 'Por aprovar', 'pending', all_days, null) returning id into v;
-  perform set_config('test.SP', v::text, false);
-  -- SI: an active service of a business that is not public.
-  insert into public.services (business_id, title, status, available_days, available_hours)
-  values (pg_temp.id('BI'), 'De negocio fechado', 'active', all_days, null) returning id into v;
-  perform set_config('test.SI', v::text, false);
-  -- SR: every hour of every day, for the customer who asks too often.
-  insert into public.services (business_id, title, status, available_days, available_hours)
-  values (pg_temp.id('B'), 'Todas as horas', 'active', all_days,
-          (select array_agg(lpad(h::text, 2, '0') || ':00' order by h) from generate_series(0, 23) h)) returning id into v;
-  perform set_config('test.SR', v::text, false);
-
-  -- The next Monday, Tuesday and Wednesday that are not today.
-  foreach n in array array['mon', 'tue', 'wed'] loop
-    perform set_config('test.' || upper(n), (
-      select d::date::text from generate_series(current_date + 1, current_date + 7, interval '1 day') d
-       where lower(to_char(d, 'Dy')) = n limit 1), false);
-  end loop;
-
-  insert into public.user_blocks (blocker_id, blocked_id, kind)
-  values (pg_temp.id('OW'), pg_temp.id('BL'), 'block'), (pg_temp.id('BM'), pg_temp.id('OW'), 'block');
+  insert into public.availability_rules (business_id, weekday, start_minute, end_minute) select v, x, 540, 1080 from generate_series(1, 7) x;
+  insert into public.services (business_id, title, status, session_minutes) values (v, 'Sessão íntegra', 'active', 60) returning id into v;
+  perform set_config('test.SA', v::text, false);
+  insert into public.business_profiles (owner_id, name, business_name, status, timezone)
+  values (pg_temp.id('OT'), 'Outro', 'Outro', 'active', 'Europe/Lisbon') returning id into v;
+  insert into public.user_blocks (blocker_id, blocked_id, kind) values (pg_temp.id('OW'), pg_temp.id('BL'), 'block');
+  -- An identifier that exists nowhere: the answer for an unknown service.
+  perform set_config('test.NOSUCH', gen_random_uuid()::text, false);
 end $$;
 
--- ── REQUEST: born pending, by the person it is for ─────────────────────────────────────────
+-- ── WRITES: a client never writes a booking directly ────────────────────────────────────────
 select pg_temp.act('C1'); set local role authenticated;
-select pg_temp.run(pg_temp.booking_sql('C1', 'B', 'S1', pg_temp.day('MON'), '09:00', null));
-select pg_temp.check(pg_temp.status_of('C1', 'S1', pg_temp.day('MON'), '09:00') = 'pending', 'a request without a status is pending');
-select pg_temp.expect_error(pg_temp.booking_sql('C1', 'B', 'S1', pg_temp.day('MON'), '10:00', 'approved'), 'booking_forbidden');
-select pg_temp.expect_error(pg_temp.booking_sql('C1', 'B', 'S1', pg_temp.day('MON'), '10:00', 'completed'), 'booking_forbidden');
-select pg_temp.expect_error(pg_temp.booking_sql('C2', 'B', 'S1', pg_temp.day('MON'), '10:00'), 'booking_forbidden');
-
--- ── REQUEST: only for something bookable ───────────────────────────────────────────────────
-select pg_temp.expect_error(pg_temp.booking_sql('C1', 'BO', 'S1', pg_temp.day('MON'), '10:00'), 'booking_unavailable');
-select pg_temp.expect_error(pg_temp.booking_sql('C1', 'B', 'SP', pg_temp.day('MON'), '10:00'), 'booking_unavailable');
-select pg_temp.expect_error(pg_temp.booking_sql('C1', 'BI', 'SI', pg_temp.day('MON'), '10:00'), 'booking_unavailable');
--- S1 is offered on Mondays and Wednesdays, at 09:00, 10:00 and 11:00.
-select pg_temp.expect_error(pg_temp.booking_sql('C1', 'B', 'S1', pg_temp.day('TUE'), '09:00'), 'booking_invalid_slot');
-select pg_temp.expect_error(pg_temp.booking_sql('C1', 'B', 'S1', pg_temp.day('MON'), '12:00'), 'booking_invalid_slot');
-select pg_temp.expect_error(pg_temp.booking_sql('C1', 'B', 'S1', pg_temp.day('MON') - 14, '09:00'), 'booking_invalid_slot');
-select pg_temp.expect_error(pg_temp.booking_sql('C1', 'B', 'S1', pg_temp.day('MON') + 371, '09:00'), 'booking_invalid_slot');
--- The Hub's short day keys are understood, and a service without listed hours takes whole hours.
-select pg_temp.run(pg_temp.booking_sql('C1', 'B', 'S2', pg_temp.day('TUE'), '14:00'));
-select pg_temp.expect_error(pg_temp.booking_sql('C1', 'B', 'S2', pg_temp.day('TUE'), '14:30'), 'booking_invalid_slot');
--- Seconds cannot be used to step around the one-per-slot rule.
-select pg_temp.run(pg_temp.booking_sql('C1', 'B', 'S1', pg_temp.day('WED'), '10:00:30'));
-select pg_temp.check(pg_temp.status_of('C1', 'S1', pg_temp.day('WED'), '10:00:00') = 'pending', 'seconds are dropped from the hour');
--- A double tap is one request.
-select pg_temp.expect_error(pg_temp.booking_sql('C1', 'B', 'S1', pg_temp.day('MON'), '09:00'), 'booking_already_requested');
-select pg_temp.check((select count(*) from public.bookings where user_id = pg_temp.id('C1')) = 3, 'refused requests left no rows');
+select pg_temp.expect_state(format($q$insert into public.bookings (user_id, business_id, service_id, status, starts_at, ends_at, busy_until, time_zone, duration_minutes)
+  values (%L, %L, %L, 'approved', now() + interval '2 days', now() + interval '2 days 1 hour', now() + interval '2 days 1 hour', 'Europe/Lisbon', 60)$q$,
+  pg_temp.id('C1'), pg_temp.id('B'), pg_temp.id('SA')), '42501');
+select pg_temp.expect_state(format($q$update public.bookings set status = 'approved' where business_id = %L$q$, pg_temp.id('B')), '42501');
+select pg_temp.expect_state('delete from public.bookings', '42501');
 reset role;
-
--- Another customer may ask for the same hour while nobody holds it.
-select pg_temp.act('C2'); set local role authenticated;
-select pg_temp.run(pg_temp.booking_sql('C2', 'B', 'S1', pg_temp.day('MON'), '09:00'));
-reset role;
-
--- ── SILENCE: a block reads like any other "not available" ──────────────────────────────────
-select pg_temp.act('BL'); set local role authenticated;
-select pg_temp.expect_error(pg_temp.booking_sql('BL', 'B', 'S1', pg_temp.day('MON'), '10:00'), 'booking_unavailable');
-select set_config('test.blocked_error', pg_temp.error_of(pg_temp.booking_sql('BL', 'B', 'S1', pg_temp.day('MON'), '10:00')), false);
-reset role;
-select pg_temp.act('BM'); set local role authenticated;
-select pg_temp.expect_error(pg_temp.booking_sql('BM', 'B', 'S1', pg_temp.day('MON'), '10:00'), 'booking_unavailable');
-reset role;
-select pg_temp.act('C1'); set local role authenticated;
-select pg_temp.check(
-  pg_temp.error_of(pg_temp.booking_sql('C1', 'B', 'SP', pg_temp.day('MON'), '10:00')) = current_setting('test.blocked_error'),
-  'a blocked customer gets the same answer as for a service that is not open');
-
--- ── DECISION: the customer cannot decide, only withdraw ────────────────────────────────────
-select pg_temp.expect_error(pg_temp.slot_sql($q$status = 'approved'$q$, 'C1', 'S1', pg_temp.day('MON'), '09:00'), 'booking_forbidden');
-select pg_temp.expect_error(pg_temp.slot_sql($q$status = 'completed'$q$, 'C1', 'S1', pg_temp.day('MON'), '09:00'), 'booking_forbidden');
-select pg_temp.expect_error(pg_temp.slot_sql($q$booking_time = '11:00'$q$, 'C1', 'S1', pg_temp.day('MON'), '09:00'), 'booking_forbidden');
-select pg_temp.expect_error(pg_temp.slot_sql('booking_date = booking_date + 7', 'C1', 'S1', pg_temp.day('MON'), '09:00'), 'booking_forbidden');
-select pg_temp.expect_error(pg_temp.slot_sql(format('service_id = %L', pg_temp.id('S2')), 'C1', 'S1', pg_temp.day('MON'), '09:00'), 'booking_forbidden');
-select pg_temp.expect_error(pg_temp.slot_sql(format('user_id = %L', pg_temp.id('C2')), 'C1', 'S1', pg_temp.day('MON'), '09:00'), 'booking_forbidden');
-select pg_temp.run(pg_temp.slot_sql($q$status = 'cancelled'$q$, 'C1', 'S2', pg_temp.day('TUE'), '14:00'));
-select pg_temp.check(pg_temp.status_of('C1', 'S2', pg_temp.day('TUE'), '14:00') = 'cancelled', 'the customer may withdraw');
-reset role;
-
--- ── DECISION and ONE SLOT: the business confirms one booking per hour ──────────────────────
-select pg_temp.act('OW'); set local role authenticated;
-select pg_temp.run(pg_temp.slot_sql($q$status = 'approved'$q$, 'C1', 'S1', pg_temp.day('MON'), '09:00'));
-select pg_temp.check(pg_temp.status_of('C1', 'S1', pg_temp.day('MON'), '09:00') = 'approved', 'the business confirms a request');
-select pg_temp.expect_error(pg_temp.slot_sql($q$status = 'approved'$q$, 'C2', 'S1', pg_temp.day('MON'), '09:00'), 'booking_slot_taken');
-select pg_temp.expect_error(pg_temp.slot_sql($q$status = 'completed'$q$, 'C2', 'S1', pg_temp.day('MON'), '09:00'), 'booking_slot_taken');
-select pg_temp.expect_error(pg_temp.slot_sql($q$status = 'pending'$q$, 'C1', 'S1', pg_temp.day('MON'), '09:00'), 'booking_forbidden');
-select pg_temp.expect_error(pg_temp.slot_sql('booking_date = booking_date + 7', 'C1', 'S1', pg_temp.day('MON'), '09:00'), 'booking_forbidden');
-select pg_temp.expect_error(pg_temp.slot_sql('service_id = null', 'C1', 'S1', pg_temp.day('MON'), '09:00'), 'booking_forbidden');
-reset role;
-
--- The same rule with the guard out of the way (no JWT): the index and the constraint hold.
 select pg_temp.act_none();
-select pg_temp.expect_error(pg_temp.slot_sql($q$status = 'approved'$q$, 'C2', 'S1', pg_temp.day('MON'), '09:00'), 'bookings_one_confirmed_per_slot');
-select pg_temp.expect_error(pg_temp.slot_sql($q$status = 'maybe'$q$, 'C2', 'S1', pg_temp.day('MON'), '09:00'), 'bookings_status_known');
-select pg_temp.expect_error(pg_temp.booking_sql('C2', 'B', 'S1', pg_temp.day('MON'), '09:00'), 'bookings_one_open_request_per_customer');
 
--- ── VISIBILITY: which hours are taken, never by whom ───────────────────────────────────────
-select pg_temp.act('ST'); set local role authenticated;
-select pg_temp.check(public.booking_taken_slots(pg_temp.id('S1'), pg_temp.day('MON')) = array['09:00'], 'a confirmed hour is reported to anyone signed in');
-select pg_temp.check(public.booking_taken_slots(pg_temp.id('S1'), pg_temp.day('WED')) = '{}'::text[], 'a pending request is not reported');
-select pg_temp.check((select count(*) from public.bookings) = 0, 'a stranger still reads no booking');
-select pg_temp.expect_error(pg_temp.booking_sql('ST', 'B', 'S1', pg_temp.day('MON'), '09:00'), 'booking_slot_taken');
+-- ── REQUEST: born pending, through the RPC, for something bookable ─────────────────────────
+select pg_temp.act('C1'); set local role authenticated;
+select set_config('test.b1', (pg_temp.book('SA', pg_temp.d('D'), '10:00'))->>'id', false);
+select pg_temp.check(pg_temp.status_of('b1') = 'pending', 'a request made through the RPC is pending');
+-- The same request again is the same booking (idempotent replay, A24), not a second one.
+select pg_temp.check((pg_temp.book('SA', pg_temp.d('D'), '10:00'))->>'id' = current_setting('test.b1'), 'a repeated request returns the same booking');
 reset role;
-set local role anon;
-select pg_temp.expect_error(format('select public.booking_taken_slots(%L, %L)', pg_temp.id('S1'), pg_temp.day('MON')), 'permission denied');
+select pg_temp.act('C2'); set local role authenticated;
+select pg_temp.expect_hint($q$select pg_temp.book('SA', pg_temp.d('D'), '10:30')$q$, 'booking_slot_taken', '409');
 reset role;
 
--- A completed appointment keeps its hour; a declined one gives it back.
+-- ── ONE SLOT: the exclusion constraint is the last guard, even with the guards out of the way ──
+select pg_temp.act_none();
+select pg_temp.expect_state(format($q$insert into public.bookings (user_id, business_id, service_id, status, starts_at, ends_at, busy_until, time_zone, duration_minutes)
+  values (%L, %L, %L, 'pending', %L, %L, %L, 'Europe/Lisbon', 60)$q$,
+  pg_temp.id('C2'), pg_temp.id('B'), pg_temp.id('SA'), pg_temp.at_local(pg_temp.d('D'), '10:30'), pg_temp.at_local(pg_temp.d('D'), '11:30'),
+  pg_temp.at_local(pg_temp.d('D'), '11:30')), '23P01');
+-- A declined request holds nothing: the same slot is free for the next customer.
 select pg_temp.act('OW'); set local role authenticated;
-select pg_temp.run(pg_temp.slot_sql($q$status = 'completed'$q$, 'C1', 'S1', pg_temp.day('MON'), '09:00'));
-select pg_temp.check(public.booking_taken_slots(pg_temp.id('S1'), pg_temp.day('MON')) = array['09:00'], 'a completed appointment keeps its hour');
-select pg_temp.expect_error(pg_temp.slot_sql($q$status = 'approved'$q$, 'C2', 'S1', pg_temp.day('MON'), '09:00'), 'booking_slot_taken');
-select pg_temp.run(pg_temp.slot_sql($q$status = 'rejected'$q$, 'C1', 'S1', pg_temp.day('MON'), '09:00'));
-select pg_temp.run(pg_temp.slot_sql($q$status = 'approved'$q$, 'C2', 'S1', pg_temp.day('MON'), '09:00'));
-select pg_temp.check(pg_temp.status_of('C2', 'S1', pg_temp.day('MON'), '09:00') = 'approved', 'a declined booking frees the hour for another');
+select pg_temp.check((public.booking_decide(pg_temp.id('b1'), 'reject', 'Sem vaga'))->>'status' = 'rejected', 'the owner declines the request');
+reset role;
+select pg_temp.act('C2'); set local role authenticated;
+select pg_temp.check((pg_temp.book('SA', pg_temp.d('D'), '10:00'))->>'status' = 'pending', 'a declined slot is free again');
 reset role;
 
--- ── Isolation: another business neither reads nor decides ──────────────────────────────────
+-- ── DECISION: only the owner decides; a stranger, another owner or the customer sees a 404 ──
+select pg_temp.act('C2'); set local role authenticated;
+select pg_temp.expect_hint($q$select public.booking_decide(pg_temp.id('b1'), 'approve', null)$q$, 'booking_unavailable', '404');
+reset role;
 select pg_temp.act('OT'); set local role authenticated;
-with touched as (update public.bookings set status = 'rejected' where business_id = pg_temp.id('B') returning 1)
-select pg_temp.check((select count(*) from touched) = 0, 'another business cannot decide these bookings');
-select pg_temp.check((select count(*) from public.bookings where business_id = pg_temp.id('B')) = 0, 'another business cannot read them');
+select pg_temp.expect_hint($q$select public.booking_decide(pg_temp.id('b1'), 'approve', null)$q$, 'booking_unavailable', '404');
+reset role;
+select pg_temp.act('ST'); set local role authenticated;
+select pg_temp.expect_hint($q$select public.booking_decide(gen_random_uuid(), 'approve', null)$q$, 'booking_unavailable', '404');
 reset role;
 
--- ── Deleting a service keeps its bookings (the foreign key's own update passes the guard) ──
-select pg_temp.act('OW'); set local role authenticated;
-delete from public.services where id = pg_temp.id('S2');
+-- ── SILENCE: a block reads exactly like any other "not available" ──────────────────────────
+select pg_temp.act('BL'); set local role authenticated;
+select pg_temp.expect_hint($q$select pg_temp.book('SA', pg_temp.d('D'), '12:00')$q$, 'booking_unavailable', '404');
 reset role;
-select pg_temp.check((select count(*) from public.bookings where user_id = pg_temp.id('C1') and service_id is null and status = 'cancelled') = 1,
-  'deleting a service keeps its bookings, without the service');
-
--- ── How often: the twenty-first request in an hour is refused ──────────────────────────────
-select pg_temp.act('R'); set local role authenticated;
-do $$
-begin
-  for h in 0..19 loop
-    perform pg_temp.run(pg_temp.booking_sql('R', 'B', 'SR', pg_temp.day('MON'), lpad(h::text, 2, '0') || ':00'));
-  end loop;
-end $$;
-select pg_temp.expect_error(pg_temp.booking_sql('R', 'B', 'SR', pg_temp.day('MON'), '20:00'), 'rate_limited');
+select pg_temp.act('C2'); set local role authenticated;
+select pg_temp.expect_hint($q$select pg_temp.book('NOSUCH', pg_temp.d('D'), '12:00')$q$, 'booking_unavailable', '404');
 reset role;
 
--- ── Privileges ─────────────────────────────────────────────────────────────────────────────
-select pg_temp.check(not has_table_privilege('anon', 'public.bookings', 'select, insert, update, delete'), 'anon holds nothing on bookings');
-select pg_temp.check(not has_function_privilege('authenticated', 'public.bookings_guard_insert()', 'execute'), 'the insert guard is not callable');
-select pg_temp.check(not has_function_privilege('authenticated', 'public.bookings_guard_update()', 'execute'), 'the update guard is not callable');
-select pg_temp.check(not has_function_privilege('authenticated', 'public.booking_refuse(integer, text, text)', 'execute'), 'the refusal helper is not callable');
-select pg_temp.check(has_function_privilege('authenticated', 'public.booking_taken_slots(uuid, date)', 'execute'), 'signed-in users can ask which hours are taken');
-select pg_temp.check(not has_function_privilege('anon', 'public.booking_taken_slots(uuid, date)', 'execute'), 'anon cannot');
+-- ── PRIVACY: a note reaches the two parties through the RPC, never through the table ───────
+select pg_temp.act_none();
+insert into public.booking_notes (booking_id, customer_note) values (pg_temp.id('b1'), 'Preciso de ajuda com o visto');
+select pg_temp.act('C1'); set local role authenticated;
+select pg_temp.expect_state('select customer_note from public.booking_notes', '42501');
+select pg_temp.check((select (public.booking_list('customer', 'past', 30, null, null))->'items'->0->>'customer_note') = 'Preciso de ajuda com o visto',
+  'the customer reads the note through booking_list');
+reset role;
+select pg_temp.act('ST'); set local role authenticated;
+select pg_temp.check(jsonb_array_length((public.booking_list('customer', 'upcoming', 30, null, null))->'items') = 0,
+  'a stranger reads no booking at all');
+reset role;
+
+-- ── TRANSITIONS: a decided booking does not go back to pending ──────────────────────────────
+select pg_temp.act_none();
+select pg_temp.check(pg_temp.state_of($q$update public.bookings set status = 'pending' where id = pg_temp.id('b1')$q$) is not null,
+  'a rejected booking cannot go back to pending (the transition trigger refuses it)');
+
+-- ── RATE: the insert limit is on the table (20 an hour per customer, §1.0.4) ────────────────
+select pg_temp.check(exists (select 1 from pg_trigger where tgname = 'rate_limit_booking_insert' and tgrelid = 'public.bookings'::regclass),
+  'the booking insert rate limit is attached');
 
 do $$ begin raise notice 'ALL BOOKINGS INTEGRITY TESTS PASSED'; end $$;
 rollback;

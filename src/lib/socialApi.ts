@@ -70,7 +70,7 @@ async function authedWorkerPost<T>(path: string, body: unknown): Promise<T> {
   return payload as T;
 }
 
-async function authedWorkerGet<T>(path: string, headers: Record<string, string> = {}): Promise<T> {
+export async function authedWorkerGet<T>(path: string, headers: Record<string, string> = {}): Promise<T> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new WorkerApiError('You must be signed in.', 401, 'UNAUTHORIZED');
@@ -307,7 +307,7 @@ function readJoinRefusal(err: WorkerApiError): MentoringJoinOutcome {
  * Video mentoring — see worker/mentoring/api.ts. `join` hands back the caller's participant token
  * for an approved booking inside its window; the token lives in memory (lib/mentoring.ts) and is
  * never written to React Query, which persists to IndexedDB. `upcoming` is what the Join buttons
- * draw from; `setTimezone` is the business owner's IANA zone (bookings are stored as local time).
+ * draw from.
  */
 export const mentoringApi = {
   join: async (bookingId: string): Promise<MentoringJoinResult> => {
@@ -337,8 +337,6 @@ export const mentoringApi = {
     };
   },
   upcoming: () => authedWorkerGet<MentoringUpcomingResponse>('/api/mentoring/upcoming'),
-  // 204 on success: the helper's empty-body fallback resolves to {} — nothing to read.
-  setTimezone: (timeZone: string) => authedWorkerPost<unknown>('/api/mentoring/timezone', { timeZone }).then(() => undefined),
 };
 
 /** A short, user-facing message for a failed toggle — rate-limit-aware, falls back otherwise. */

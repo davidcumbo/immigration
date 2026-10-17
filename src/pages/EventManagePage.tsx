@@ -8,7 +8,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cityKey } from '../lib/communityPermissions';
 import { useCommunityContributions, useCommunityEventParticipants } from '../hooks/queries/useCommunityManagement';
-import { formatMoney } from '../components/community/CommunityShared';
+import { formatMoney } from '../lib/money';
 
 const QrScanner = React.lazy(() => import('../components/QrScanner').then((module) => ({ default: module.QrScanner })));
 

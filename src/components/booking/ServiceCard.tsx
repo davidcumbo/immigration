@@ -1,0 +1,171 @@
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { Video } from 'lucide-react';
+import { useLanguage } from '../../lib/LanguageContext';
+import { localeTag } from '../../lib/i18n/language';
+import {
+  formatServicePrice,
+  formatSession,
+  formatTurnaround,
+  serviceStatusKey,
+  type ServiceOwner,
+  type ServicePublic,
+} from '../../lib/serviceCatalog';
+import { cn } from '../../lib/utils';
+
+/**
+ * One service, in the three places a service is shown: the public list (a customer books it), the
+ * owner's list (the specialist edits it) and the booking flow (the customer picks it). The facts
+ * and badges are the same everywhere; only the action differs.
+ *
+ * `videoOpen` says whether the face-to-face mode is offered right now. Only the sources that know
+ * (booking_menu, service_list_mine) can say so; a directory row cannot, so its card never shows the
+ * badge (A3, E27).
+ */
+interface CardBase {
+  videoOpen: boolean;
+}
+
+export type ServiceCardProps =
+  | (CardBase & {
+      variant: 'public';
+      service: ServicePublic;
+      /** Opens the booking flow. Omitted where the card only informs. */
+      onBook?: () => void;
+      /** Writes to the specialist, for a service that is not bookable right now. */
+      onMessage?: () => void;
+      /** The reason the service cannot be booked, when the menu says so. */
+      notice?: string | null;
+    })
+  | (CardBase & {
+      variant: 'select';
+      service: ServicePublic;
+      selected: boolean;
+      onSelect: () => void;
+    })
+  | (CardBase & {
+      variant: 'owner';
+      service: ServiceOwner;
+      busy?: boolean;
+      onEdit?: () => void;
+      onTogglePause?: () => void;
+      onRemove?: () => void;
+      /** Shown for a refused service: sends it back to review with the edits made. */
+      onResubmit?: () => void;
+      /** Where the specialist manages the services in the Hub. */
+      manageTo?: string;
+    });
+
+export function ServiceCard(props: ServiceCardProps) {
+  const { t, language } = useLanguage();
+  const locale = localeTag(language);
+  const { service } = props;
+  const facts = [
+    formatSession(service.sessionMinutes, locale),
+    formatServicePrice(service.price, service.currency, locale, t('serviceFree')),
+    formatTurnaround(service.turnaroundValue, service.turnaroundUnit, t),
+  ].filter(Boolean).join(' · ');
+
+  const badges = (
+    <>
+      <span className="ui-chip">{t(service.confirmation === 'auto' ? 'serviceConfirmAuto' : 'serviceConfirmManual')}</span>
+      {props.videoOpen && service.videoMode !== 'off' && (
+        <span className="ui-chip" aria-label={t('serviceFaceAria')}>
+          <Video size={13} aria-hidden="true" />
+          {t(service.videoMode === 'only' ? 'serviceFaceOnly' : 'serviceFaceOptional')}
+        </span>
+      )}
+    </>
+  );
+
+  const header = (
+    <div className="min-w-0">
+      <p className="ui-row-title">{service.title}</p>
+      <p className="ui-row-desc">{facts}</p>
+    </div>
+  );
+
+  if (props.variant === 'select') {
+    return (
+      <button
+        type="button"
+        aria-pressed={props.selected}
+        onClick={props.onSelect}
+        className={cn('ui-card ui-card--padded flex w-full flex-col gap-3 text-left', props.selected && 'border-accent')}
+      >
+        {header}
+        <div className="flex flex-wrap gap-2">{badges}</div>
+      </button>
+    );
+  }
+
+  if (props.variant === 'public') {
+    const canBook = service.bookable !== false;
+    return (
+      <article className="ui-card ui-card--padded flex flex-col gap-3">
+        {header}
+        <div className="flex flex-wrap gap-2">{badges}</div>
+        {props.notice && <p className="ui-row-desc">{props.notice}</p>}
+        <div className="flex flex-wrap gap-2">
+          {canBook && props.onBook && (
+            <button
+              type="button"
+              onClick={props.onBook}
+              aria-label={`${t('bookNow')}: ${service.title}`}
+              className="ui-pill ui-pill--primary ui-pill--keep-label"
+            >
+              {t('bookNow')}
+            </button>
+          )}
+          {!canBook && props.onMessage && (
+            <button type="button" onClick={props.onMessage} className="ui-pill ui-pill--keep-label">
+              {t('serviceMessage')}
+            </button>
+          )}
+        </div>
+      </article>
+    );
+  }
+
+  const upcoming = `${service.upcomingCount} ${t(service.upcomingCount === 1 ? 'bookingUpcomingOne' : 'bookingUpcomingMany')}`;
+  return (
+    <article className="ui-card ui-card--padded flex flex-col gap-3">
+      {header}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="ui-chip">{t(serviceStatusKey(service))}</span>
+        {badges}
+        <span className="ui-row-desc">{upcoming}</span>
+      </div>
+      {service.status === 'rejected' && service.adminMessage && (
+        <p className="text-error text-sm">{service.adminMessage}</p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {props.onEdit && (
+          <button type="button" onClick={props.onEdit} disabled={props.busy} className="ui-pill ui-pill--keep-label">
+            {t('serviceEdit')}
+          </button>
+        )}
+        {props.onResubmit && (
+          <button type="button" onClick={props.onResubmit} disabled={props.busy} className="ui-pill ui-pill--primary ui-pill--keep-label">
+            {t('serviceResubmit')}
+          </button>
+        )}
+        {props.onTogglePause && (
+          <button type="button" onClick={props.onTogglePause} disabled={props.busy} className="ui-pill ui-pill--keep-label">
+            {t(service.paused ? 'serviceResume' : 'servicePause')}
+          </button>
+        )}
+        {props.onRemove && (
+          <button type="button" onClick={props.onRemove} disabled={props.busy} className="ui-pill ui-pill--keep-label">
+            {t('serviceRemove')}
+          </button>
+        )}
+        {props.manageTo && (
+          <Link to={props.manageTo} className="ui-pill ui-pill--keep-label">
+            {t('serviceManageInPanel')}
+          </Link>
+        )}
+      </div>
+    </article>
+  );
+}

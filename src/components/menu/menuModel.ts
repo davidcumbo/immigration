@@ -108,7 +108,7 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   const jobs = go('jobs', Briefcase, L('jobs', 'Empregos'), '/jobs');
   const market = go('market', ShoppingBag, L('marketCentral', 'Mercado'), '/market');
   const scholarships = go('scholarships', Star, L('scholarships', 'Bolsas de Estudo'), '/statistics');
-  const reservations = go('reservations', Calendar, L('myReservations', 'Minhas Reservas'), '/reservations');
+  const reservations = go('reservations', Calendar, L('myReservations', 'As minhas marcações'), '/reservations');
   const saved = go('saved', Bookmark, L('savedPageTitle', 'Guardados'), '/saved');
   const profile = go('profile', User, L('profile', 'Perfil'), '/profile', { subtitle: ctx.handle ? `@${ctx.handle}` : undefined });
   const credits = go('credits', Sparkles, L('aiCredits', 'Créditos de IA'), '/credits');

@@ -10,14 +10,15 @@
  * run where it can be seen in Workers Logs, retried and switched off without touching SQL.
  *
  * WHAT THIS DOES NOT DO — and the measurement says so plainly. These are plpgsql functions; the
- * work itself still executes inside Postgres. On the same counters the three functions cost
+ * work itself still executes inside Postgres. On the same counters the three functions it took
+ * over from pg_cron cost
  * 732 285 ms, about 3.48 % of database CPU, and moving the trigger does not remove a millisecond
  * of that. Only rewriting the logic would, which would mean many more round trips and would very
  * likely be worse. What this change buys is the 0.23 %, the removal of a component with a known
  * history of taking the site down, and control. It is not a throughput win, and must not be sold
  * as one.
  *
- * DOUBLE-RUN IS THE REAL HAZARD. Two of these three have outward side effects: one sends the
+ * DOUBLE-RUN IS THE REAL HAZARD. Two of those three have outward side effects: one sends the
  * pending notification emails, one advances advertising lifecycle state. If this ran while the
  * matching pg_cron job were still scheduled, every tick would fire twice and people would get
  * duplicate email. That is why `DB_JOBS` is born "off" and why the cutover is two steps, in this
@@ -32,6 +33,13 @@
  * The calls run SEQUENTIALLY, not in parallel. pg_cron deliberately staggered them across minutes
  * 0/5, 2/5 and 4/5 to keep only one of them on the database at a time, and running them one after
  * another preserves that without needing three cron expressions.
+ *
+ * A FOURTH JOB WAS BORN HERE (services & scheduling v2): booking_housekeeping expires the requests
+ * nobody answered, completes the sessions that are over and cancels the bookings of a business
+ * left without an owner. It replaced no pg_cron job (`was: 'none'`), so it has no fallback: with
+ * DB_JOBS "off" nothing does that work. It runs FIRST, so an expiry it writes is emailed by
+ * dispatch_pending_notification_emails in the same tick and create_booking_reminders never
+ * reminds anyone of a booking that tick expired.
  */
 
 /** The cron expression this runs on — the Worker's existing five-minute tick. */
@@ -48,10 +56,13 @@ export interface DbJobsEnv {
 }
 
 /**
- * The jobs, in the order pg_cron fired them. `fn` is a parameterless SECURITY DEFINER function
- * owned by postgres; `was` records the pg_cron schedule it replaces so the two can be compared.
+ * The jobs, in the order they run: booking_housekeeping first (see the header), then the three in
+ * the order pg_cron fired them. `fn` is a parameterless SECURITY DEFINER function owned by
+ * postgres; `was` records the pg_cron schedule it replaces so the two can be compared, and 'none'
+ * means it replaced no pg_cron job.
  */
 export const DB_JOBS = Object.freeze([
+  Object.freeze({ name: 'booking_housekeeping', fn: 'booking_housekeeping', was: 'none' }),
   Object.freeze({ name: 'create_booking_reminders', fn: 'create_booking_reminders', was: '*/5 * * * *' }),
   Object.freeze({ name: 'dispatch_pending_notification_emails', fn: 'dispatch_pending_notification_emails', was: '2-59/5 * * * *' }),
   Object.freeze({ name: 'ads_lifecycle_tick', fn: 'ads_lifecycle_tick', was: '4-59/5 * * * *' }),

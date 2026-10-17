@@ -51,11 +51,6 @@ const SITES: MigratedSite[] = [
     keyExpression: 'queryKeys.business.interactiveMenu(business.id)',
     totalExpectedOccurrences: 1, // invalidation only; definition is in the shared module
   },
-  {
-    file: 'src/pages/MyReservationsPage.tsx',
-    keyExpression: "queryKeys.bookings.forBusiness(businessProfile?.id ?? '')",
-    totalExpectedOccurrences: 3, // 1 definition + 2 invalidations (update-status, cancel)
-  },
   // The profile's saved list (`queryKeys.profiles.saved(effectiveId)`) left ProfilePage with the
   // saved tab: Guardados is its own page under `queryKeys.savedItems`, see savedCollections.test.ts.
   {
@@ -63,12 +58,33 @@ const SITES: MigratedSite[] = [
     keyExpression: 'queryKeys.profiles.saved(effectiveId)',
     totalExpectedOccurrences: 0,
   },
-  {
-    file: 'src/pages/ProfilePage.tsx',
-    keyExpression: 'queryKeys.bookings.forUser(effectiveId)',
-    totalExpectedOccurrences: 2, // 1 definition + 1 invalidation (delete-booking)
-  },
 ];
+
+/** Every production source file under src: the checks that must hold across the whole app. */
+function productionSources(dir: string = path.join(process.cwd(), 'src')): string[] {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return productionSources(full);
+    return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [full] : [];
+  });
+}
+
+describe('the booking keys that were replaced are gone from the factory and from every caller', () => {
+  it('the factory no longer offers forUser, forBusiness, forConversation or business.services', () => {
+    expect('forUser' in queryKeys.bookings).toBe(false);
+    expect('forBusiness' in queryKeys.bookings).toBe(false);
+    expect('forConversation' in queryKeys.bookings).toBe(false);
+    expect('services' in queryKeys.business).toBe(false);
+  });
+
+  it('no production source still builds one of them', () => {
+    const REMOVED = /queryKeys\.(bookings\.(forUser|forBusiness|forConversation)|business\.services)\(/;
+    const offenders = productionSources()
+      .filter((file) => REMOVED.test(fs.readFileSync(file, 'utf8')))
+      .map((file) => path.relative(process.cwd(), file));
+    expect(offenders).toEqual([]);
+  });
+});
 
 describe('migrated query keys have a matching invalidation, not an orphaned one', () => {
   for (const site of SITES) {
@@ -146,19 +162,16 @@ describe('the shared interactive-menu query is genuinely shared', () => {
 });
 
 describe('the factory produces exactly what each migrated site assumes', () => {
-  it('business.interactiveMenu and bookings.forBusiness are NOT viewer-scoped', () => {
-    // Both are shared-by-anyone-authorized data (a business's public menu; a
-    // business's booking list) — deliberately keyed by the business id alone,
-    // not the caller. Asserting the shape here means a future change to
-    // viewer-scope these functions would be caught as an intentional API
-    // change to review, not discovered by a silently-broken invalidation.
+  it('business.interactiveMenu is NOT viewer-scoped', () => {
+    // A business's public menu is shared by anyone authorised to see it, so it is keyed by the
+    // business id alone. Asserting the shape here means a future change to viewer-scope it would be
+    // an intentional API change to review, not a silently broken invalidation.
     expect(queryKeys.business.interactiveMenu('biz-1')).toEqual(['business', 'interactive-menu', 'biz-1']);
-    expect(queryKeys.bookings.forBusiness('biz-1')).toEqual(['bookings', 'for-business', 'biz-1']);
   });
 
-  it('profiles.saved, bookings.forUser and community.myInPerson ARE viewer-scoped', () => {
+  it('profiles.saved, the booking lists and community.myInPerson ARE viewer-scoped', () => {
     const saved = queryKeys.profiles.saved('user-1');
-    const bookings = queryKeys.bookings.forUser('user-1');
+    const bookings = queryKeys.bookings.list('user-1', 'customer', 'upcoming');
     const inPerson = queryKeys.community.myInPerson('user-1');
     for (const key of [saved, bookings, inPerson]) {
       expect(key).toContain('viewer');

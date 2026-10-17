@@ -5,14 +5,17 @@
  *                                                  session of that booking, inside its window
  *   GET  /api/mentoring/upcoming                 → the caller's sessions, three hours back and
  *                                                  three days ahead (never a token)
- *   POST /api/mentoring/timezone  { timeZone }   → the business's IANA zone (bookings are local)
+ *
+ * The business's time zone is no longer set here: it is part of the specialist's weekly schedule
+ * (availability_save, Hub › Horário), and bookings are stored as absolute instants.
  *
  * WHO MAY JOIN is decided by the database, on every request, as the caller: `mentoring_join_ticket`
  * answers one of ready | not_provisioned | too_early | ended | not_approved | unavailable from
  * primary-key reads under the caller's own JWT, and `unavailable` is ONE shape for every reason —
- * a missing booking, a stranger, a self-booking, a blocked pair, a business without a time zone —
- * so the route cannot be used to learn which booking ids exist. The Worker caches no part of that
- * decision anywhere; the only memory it keeps is the imported seal key.
+ * a missing booking, a stranger, a self-booking, a blocked pair, a business without a time zone,
+ * a booking not made as a face-to-face (video) session — so the route cannot be used to learn
+ * which booking ids exist. The Worker caches no part of that decision anywhere; the only memory
+ * it keeps is the imported seal key.
  *
  * THE FAST PATH MAKES NO PROVIDER CALL. A ready session's token is already in the row, sealed; the
  * route opens it (seal.ts) and hands it over, no-store, with the meeting id the ticket carries.
@@ -41,21 +44,18 @@
 import { normalizeUserText } from '../../src/lib/textSecurity';
 import type { RpcResult } from '../supabaseRpc';
 import { allowJoinBudget, drainBudget, TOTAL_BUDGET_BUCKET } from './budget';
-import { businessServed, mentoringEnabled, mentoringMode, mentoringNumbers, type MentoringEnv } from './config';
+import { businessServed, mentoringEnabled, mentoringNumbers, type MentoringEnv } from './config';
 import { addParticipant, createMeeting, setMeetingInactive, type ProviderResult } from './provider';
 import { openSealed, seal, sealAad, toDatabaseBase64 } from './seal';
 
 export const MENTORING_JOIN_ROUTE = '/api/mentoring/join';
 export const MENTORING_UPCOMING_ROUTE = '/api/mentoring/upcoming';
-export const MENTORING_TIMEZONE_ROUTE = '/api/mentoring/timezone';
 
 export const JOIN_RATE = { windowSeconds: 600, max: 30 } as const;
 /** On-demand minting is the expensive branch of a join: a handful per person is plenty. */
 export const MINT_RATE = { windowSeconds: 600, max: 5 } as const;
 export const UPCOMING_RATE = { windowSeconds: 60, max: 60 } as const;
-export const TIMEZONE_RATE = { windowSeconds: 3600, max: 10 } as const;
 export const JOIN_BODY_MAX_BYTES = 512;
-export const TIMEZONE_BODY_MAX_BYTES = 256;
 /** How long one join holds the row while it mints: two provider calls and three RPCs at the most. */
 export const ON_DEMAND_LEASE_SECONDS = 30;
 /** A person may stay this long after the end before the player sends them out. */
@@ -70,13 +70,10 @@ export const COUNTERPART_NAME_MAX = 120;
 export const UPCOMING_MAX_ROWS = 200;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-/** An IANA zone name's shape (Europe/Lisbon, America/Argentina/Buenos_Aires, Etc/GMT+1, UTC); the database decides validity. */
-const TIME_ZONE_RE = /^[A-Za-z][A-Za-z0-9_+-]{0,30}(?:\/[A-Za-z0-9_+-]{1,30}){0,3}$/;
 
 export type MentoringRole = 'mentor' | 'client';
 
 export interface MentoringDeps {
-  securityHeaders: Record<string, string>;
   getBearerToken(request: Request): string | null;
   getUserId(token: string | null): Promise<string | null>;
   /** The confirmation that never trusts the signature alone (worker/index.ts getUserIdFresh): before anything is spent. */
@@ -102,8 +99,8 @@ export type MentoringServiceEnv = Pick<MentoringEnv, 'SUPABASE_URL' | 'SUPABASE_
 /**
  * Service-role functions the mentoring code may call — and nothing else with that key. Every one
  * of them is the cron's or the on-demand join's half of a lease protocol on mentoring_sessions;
- * the per-viewer decisions (`mentoring_join_ticket`, `mentoring_mark_joined`, `mentoring_upcoming`,
- * `hub_set_timezone`) run as the caller and are deliberately absent.
+ * the per-viewer decisions (`mentoring_join_ticket`, `mentoring_mark_joined`, `mentoring_upcoming`)
+ * run as the caller and are deliberately absent.
  */
 export const MENTORING_SERVICE_RPCS = new Set([
   'mentoring_materialize_due',
@@ -599,38 +596,4 @@ export async function handleMentoringUpcoming(request: Request, env: MentoringEn
     sessions.push(row.session);
   }
   return deps.json({ enabled: true, sessions }, 200);
-}
-
-// ── Time zone ───────────────────────────────────────────────────────────────────────────
-
-export async function handleMentoringTimezone(request: Request, env: MentoringEnv, deps: MentoringDeps): Promise<Response> {
-  if (mentoringMode(env) === 'off') return deps.json(OFF, 404);
-  const token = deps.getBearerToken(request);
-  const userId = await deps.getUserId(token);
-  if (!userId || !token) return deps.json(UNAUTHORIZED, 401);
-  if (!(await deps.allowRateLimit(userId, 'mentoring-timezone', TIMEZONE_RATE.windowSeconds, TIMEZONE_RATE.max).catch(() => false))) {
-    return rateLimited(deps, TIMEZONE_RATE.windowSeconds);
-  }
-  const body = await readBody<{ timeZone?: unknown }>(request, deps, TIMEZONE_BODY_MAX_BYTES);
-  if (body instanceof Response) return body;
-  const invalid = { error: 'TIMEZONE_INVALID', code: 'TIMEZONE_INVALID', message: 'That is not a known time zone.' };
-  const timeZone = typeof body?.timeZone === 'string' ? body.timeZone.trim() : '';
-  if (!TIME_ZONE_RE.test(timeZone)) return deps.json(invalid, 400);
-
-  // The database validates against pg_timezone_names, requires the caller's business
-  // (hub_require_business) and moves that business's future sessions in one transaction.
-  const result = await deps.callUserRpc('hub_set_timezone', { p_time_zone: timeZone }, token).catch(() => null);
-  if (!result) return serverError(deps);
-  if (result.ok) {
-    return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store', ...deps.securityHeaders } });
-  }
-  const data = isRecord(result.data) ? result.data : {};
-  if (data.hint === 'timezone_invalid' || data.code === '22023') return deps.json(invalid, 400);
-  if (data.code === '42501') return deps.json({ error: 'Not allowed.', code: 'FORBIDDEN' }, 403);
-  // hub_set_timezone carries its own per-user throttle (community_rate_limit, 10 per hour-aligned
-  // window, errcode 53400); it counts differently from the limiter above, so it can refuse a call the
-  // Durable Object allowed. That is a 429, not a server error.
-  if (data.code === '53400') return rateLimited(deps, TIMEZONE_RATE.windowSeconds);
-  logEvent('mentoring_timezone', { status: 503, rpcStatus: result.status, code: typeof data.code === 'string' ? data.code : undefined });
-  return serverError(deps);
 }

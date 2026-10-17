@@ -22,16 +22,16 @@ import { socialApi, messageApi } from '../lib/socialApi';
 import { fetchContinents as fetchContinentsReference, fetchCountriesByContinent } from '../lib/referenceGeo';
 import { sanitizeHtml } from '../lib/sanitize';
 import { useBooking } from '../lib/BookingContext';
-import { bookingErrorMessageKey } from '../lib/bookings';
 import { useToast } from '../lib/ToastContext';
 import { businessCache } from '../lib/businessCache';
-import { fetchBusinessSuggestions, mapSuggestedServices } from '../lib/businessSuggestionsClient';
+import { fetchBusinessSuggestions } from '../lib/businessSuggestionsClient';
 import { freshAccessToken } from '../lib/freshAccessToken';
 import { WORKER_READ_ROUTES_ENABLED } from '../lib/workerReadRoutes';
 import { openMessages } from '../lib/desktopMessages';
 import { ShareMenu } from './ShareMenu';
 import { ImageUpload } from './ImageUpload';
 import { LoginRequiredModal } from './LoginRequiredModal';
+import { BusinessServices } from './booking/BusinessServices';
 import { RichTextEditor, RichTextToolbar } from './RichTextEditor';
 import { PostSlidesEditor, COVER_KEY } from './PostSlidesEditor';
 import { CanvasPicker } from './canvas/CanvasPicker';
@@ -49,7 +49,6 @@ import { interactiveMenuQueryOptions } from '../lib/interactiveMenuQuery';
 import { saveInteractiveMenu } from '../lib/interactiveMenuSave';
 import { InteractiveMenuEditor } from './InteractiveMenuEditor';
 import { FollowBusinessButton } from './FollowBusinessButton';
-import { useRefreshOnVisible } from '../hooks/useRefreshOnVisible';
 
 /** One of this page's own advertising submissions, as shown in the professional panel. */
 import { BusinessShortsTab } from './shorts/BusinessShortsTab';
@@ -63,17 +62,6 @@ import { VerifiedBadge } from './VerifiedBadge';
 /** Posts per page on a business's grid; "Ver mais" asks for the next. */
 const BUSINESS_POSTS_PAGE_SIZE = 30;
 
-interface Service {
-  id: string;
-  title: string;
-  price: string;
-  currency?: string;
-  duration: string;
-  description: string;
-  available_days?: string[];
-  available_hours?: string[];
-}
-
 interface BusinessProfileProps {
   id: string;
   name: string;
@@ -84,19 +72,16 @@ interface BusinessProfileProps {
   cover: string;
   /** A Canvas photo picked instead of an uploaded cover — takes precedence over `cover`. */
   coverBackgroundId?: string | null;
-  bio: string;
-  location: string;
+  /** Absent when the specialist has not written it: the page shows nothing rather than a placeholder. */
+  bio: string | null;
+  location: string | null;
   continent?: string;
   country?: string;
   continent_id?: string;
   country_id?: string;
-  experience: string;
-  rating: number;
-  reviewsCount: number;
   isVerified: boolean;
   status?: string;
   public_id?: string;
-  services: Service[];
   ownerId?: string;
 }
 
@@ -300,7 +285,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const [countries, setCountries] = useState<any[]>([]);
   const [loadingLocations, setLoadingLocations] = useState(false);
   const [showCreatePost, setShowCreatePost] = useState(false);
-  const [showCreateService, setShowCreateService] = useState(false);
   const [newPostContent, setNewPostContent] = useState('');
   const [newPostTitle, setNewPostTitle] = useState('');
   const [newPostImage, setNewPostImage] = useState<string | null>(null);
@@ -358,8 +342,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const [hasMorePosts, setHasMorePosts] = useState(false);
   const [reviews, setReviews] = useState<any[]>([]);
   const [loadingReviews, setLoadingReviews] = useState(false);
-  const [businessNotifications, setBusinessNotifications] = useState<any[]>([]);
-  const [loadingNotifications, setLoadingNotifications] = useState(false);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [newReview, setNewReview] = useState({ rating: 5, comment: '' });
   const [submittingReview, setSubmittingReview] = useState(false);
@@ -368,17 +350,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const [stampedPostIds, setStampedPostIds] = useState<Set<string>>(new Set());
   const [repostedPostIds, setRepostedPostIds] = useState<Set<string>>(new Set());
   const [showRejectedModal, setShowRejectedModal] = useState(false);
-  const [newService, setNewService] = useState({
-    name: '',
-    description: '',
-    price: '',
-    currency: 'Dólar',
-    durationUnit: 'minutes',
-    durationValue: '45',
-    availableDays: [] as string[],
-    availableHours: [] as string[]
-  });
-  const [bookings, setBookings] = useState<any[]>([]);
   const [showContactModal, setShowContactModal] = useState(false);
   const [contactRecipient, setContactRecipient] = useState<{ id: string; name: string } | null>(null);
   const [contactMessage, setContactMessage] = useState('');
@@ -388,7 +359,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const [selectedProfilePost, setSelectedProfilePost] = useState<any | null>(null);
   const [followerCount, setFollowerCount] = useState<number | null>(null);
   const [suggestedSpecialists, setSuggestedSpecialists] = useState<any[]>([]);
-  const [suggestedServices, setSuggestedServices] = useState<any[]>([]);
   const [relatedCommunities, setRelatedCommunities] = useState<any[]>([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
   const [searchParams] = useSearchParams();
@@ -443,12 +413,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             if (cached) {
               setSuggestedSpecialists(cached.specialists as any[]);
               setRelatedCommunities(cached.communities as any[]);
-              setSuggestedServices(mapSuggestedServices(cached.specialists, cached.services, {
-                id: profile.id,
-                name: profile.name,
-                avatar: profile.avatar,
-                services: profile.services,
-              }));
               return;
             }
           }
@@ -492,62 +456,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           .select('*')
           .limit(4);
         setRelatedCommunities(communitiesData || []);
-
-        // 3. Fetch typical suggested services
-        const otherBusinessIds = finalSpecialists.map(s => s.id);
-        let finalServices: any[] = [];
-        
-        if (otherBusinessIds.length > 0) {
-          // Services live in their own table keyed by business_id; business_profiles
-          // has no `services` column and never did. Asking for one made PostgREST
-          // reject the entire request with 42703 ("column business_profiles.services
-          // does not exist" — visible in the production postgres logs), so this block
-          // silently rendered nothing while still costing a round-trip. Reading the
-          // real table also lets the moderation filter apply, which the old shape had
-          // no way to express. Name and logo come from the specialists already loaded
-          // above, so the extra business_profiles fetch is gone entirely.
-          const businessById = new Map(finalSpecialists.map((b: any) => [b.id, b]));
-          const { data: servicesData } = await supabase
-            .from('services')
-            .select('id, business_id, title, price, currency, duration, description')
-            .in('business_id', otherBusinessIds.slice(0, 3))
-            .eq('status', 'active');
-
-          // Unchanged from the original intent: at most two services per business.
-          const takenPerBusiness = new Map<string, number>();
-          (servicesData || []).forEach((s: any) => {
-            const taken = takenPerBusiness.get(s.business_id) || 0;
-            if (taken >= 2) return;
-            takenPerBusiness.set(s.business_id, taken + 1);
-            const biz: any = businessById.get(s.business_id);
-            finalServices.push({
-              id: s.id,
-              title: s.title,
-              price: s.price,
-              currency: s.currency || 'EUR',
-              duration: s.duration,
-              description: s.description,
-              businessId: s.business_id,
-              businessName: biz?.business_name,
-              businessLogo: biz?.logo_url
-            });
-          });
-        }
-        
-        if (finalServices.length < 3 && profile.services && profile.services.length > 0) {
-          profile.services.forEach(s => {
-            if (finalServices.length < 4) {
-              finalServices.push({
-                ...s,
-                businessId: profile.id,
-                businessName: profile.name,
-                businessLogo: profile.avatar
-              });
-            }
-          });
-        }
-        setSuggestedServices(finalServices);
-        
       } catch (err) {
         console.error('Error fetching suggestions:', err);
       } finally {
@@ -575,74 +483,8 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
         setReviews(cached);
       }
       fetchReviews();
-    } else if (activeTab === 'appointments' && isOwner) {
-      const cachedNotify = businessCache.get<any[]>(`notifications_${profile.id}`);
-      const cachedBookings = businessCache.get<any[]>(`bookings_${profile.id}`);
-      
-      if (cachedNotify) setBusinessNotifications(cachedNotify);
-      fetchBusinessNotifications();
-      
-      if (cachedBookings) setBookings(cachedBookings);
-      fetchBookings();
     }
   }, [activeTab, profile.id, isOwner]);
-
-  // Appointments stay current without a Realtime channel (owner's rule, 2026-10-05: Realtime
-  // is for chats only). An owner used to hold one here for as long as their page was open —
-  // on every tab, appointments or not — and half of it never delivered anything: `bookings`
-  // was never in the supabase_realtime publication, so only the notifications half fired.
-  // Now the two lists are re-read when the owner comes back to the tab and, while the
-  // appointments tab is the one on screen, once a minute. Nothing runs on any other tab.
-  useRefreshOnVisible(
-    () => {
-      // Silent: a background re-read must not swap a list the owner is reading for a spinner.
-      fetchBusinessNotifications({ silent: true });
-      fetchBookings();
-    },
-    { enabled: isOwner && activeTab === 'appointments', pollMs: 60_000 },
-  );
-
-  const fetchBusinessNotifications = async ({ silent = false }: { silent?: boolean } = {}) => {
-    try {
-      if (!silent) setLoadingNotifications(true);
-      const { data, error } = await supabase
-        .from('notifications')
-        .select('*')
-        .eq('business_id', profile.id)
-        .order('created_at', { ascending: false });
-      
-      if (error) throw error;
-      const notifications = data || [];
-      setBusinessNotifications(notifications);
-      businessCache.set(`notifications_${profile.id}`, notifications);
-      
-      // Mark as read if tab is active
-      if (activeTab === 'appointments' && data && data.some(n => !n.is_read)) {
-        await supabase
-          .from('notifications')
-          .update({ is_read: true })
-          .eq('business_id', profile.id)
-          .eq('is_read', false);
-      }
-    } catch (err) {
-      console.error('Error fetching business notifications:', err);
-    } finally {
-      setLoadingNotifications(false);
-    }
-  };
-
-  const deleteNotification = async (id: string) => {
-    try {
-      const { error } = await supabase
-        .from('notifications')
-        .delete()
-        .eq('id', id);
-      if (error) throw error;
-      setBusinessNotifications(prev => prev.filter(n => n.id !== id));
-    } catch (err) {
-      console.error('Error deleting notification:', err);
-    }
-  };
 
   const fetchReviews = async () => {
     try {
@@ -700,11 +542,10 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     }
   };
 
-  const averageRating = reviews.length > 0 
-    ? (reviews.reduce((acc, rev) => acc + rev.rating, 0) / reviews.length).toFixed(1) 
-    : profile.rating;
-
-  const totalReviews = reviews.length > 0 ? reviews.length : profile.reviewsCount;
+  // The rating is what the reviews this page has read say, never an invented average: the figure
+  // appears only once there is a review to average.
+  const totalReviews = reviews.length;
+  const averageRating = totalReviews > 0 ? (reviews.reduce((acc, rev) => acc + rev.rating, 0) / totalReviews).toFixed(1) : null;
 
   const toProfilePost = (post: any) => ({
     id: post.id,
@@ -738,49 +579,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     isReposted: repostedPostIds.has(post.id)
   });
 
-  const fetchBookings = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('bookings')
-        .select(`
-          *,
-          user:profiles(full_name, avatar_url),
-          service:services(title)
-        `)
-        .eq('business_id', profile.id)
-        .order('booking_date', { ascending: true })
-        .order('booking_time', { ascending: true });
-      
-      if (error) throw error;
-      const bookingsData = data || [];
-      setBookings(bookingsData);
-      businessCache.set(`bookings_${profile.id}`, bookingsData);
-    } catch (err) {
-      console.error('Error fetching bookings:', err);
-    }
-  };
-
-  const updateBookingStatus = async (bookingId: string, status: 'approved' | 'rejected' | 'completed' | 'cancelled') => {
-    try {
-      const { error } = await supabase
-        .from('bookings')
-        .update({ status })
-        .eq('id', bookingId);
-
-      if (error) throw error;
-      
-      addToast(t(status === 'approved' ? 'bookingApproved' : status === 'rejected' ? 'bookingRejected' : 'bookingCancelled'), 'success');
-      fetchBookings();
-    } catch (err) {
-      console.error('Error updating booking status:', err);
-      addToast(t(bookingErrorMessageKey(err, 'errorUpdatingStatus')), 'error');
-    }
-  };
-
-  /**
-   * The business's posts, newest first, BUSINESS_POSTS_PAGE_SIZE at a time ("Ver mais" asks for
-   * the next). It used to read every post the business had ever published on each visit.
-   */
   const fetchPosts = async (more = false) => {
     try {
       if (more) setLoadingMorePosts(true);
@@ -898,8 +696,8 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     setEditForm({
       business_name: profile.name,
       categories: profile.categories,
-      bio: profile.bio,
-      address: profile.location,
+      bio: profile.bio ?? '',
+      address: profile.location ?? '',
       email: profile.email || '',
       phone: profile.phone || '',
       logo_url: profile.avatar,
@@ -1169,69 +967,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     }
   };
 
-  const handleCreateService = async () => {
-    if (!newService.name || !newService.price) return;
-    try {
-      setIsSubmitting(true);
-      const durationLabel = newService.durationUnit === 'minutes' ? t('minutes').toLowerCase() : 
-                           newService.durationUnit === 'hours' ? t('hours').toLowerCase() :
-                           newService.durationUnit === 'days' ? t('days').toLowerCase() :
-                           t('months').toLowerCase();
-      
-      const duration = `${newService.durationValue} ${durationLabel}`;
-      
-      const { error } = await supabase
-        .from('services')
-        .insert({
-          business_id: profile.id,
-          title: newService.name,
-          description: newService.description,
-          price: Number(newService.price),
-          currency: newService.currency,
-          duration: duration,
-          available_days: newService.availableDays,
-          available_hours: newService.availableHours
-        });
-
-      if (error) throw error;
-      setShowCreateService(false);
-      setNewService({ 
-        name: '', 
-        description: '', 
-        price: '', 
-        currency: 'Kwanza', 
-        durationUnit: 'minutes', 
-        durationValue: '45', 
-        availableDays: [], 
-        availableHours: [] 
-      });
-      addToast(t('serviceCreated'), 'success');
-      window.location.reload();
-    } catch (err) {
-      console.error('Error creating service:', err);
-      addToast(t('errorCreatingService'), 'error');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleDeleteService = async (serviceId: string) => {
-    if (!confirm(t('confirmDeleteService'))) return;
-    try {
-      const { error } = await supabase
-        .from('services')
-        .delete()
-        .eq('id', serviceId);
-      
-      if (error) throw error;
-      addToast(t('serviceDeleted'), 'success');
-      window.location.reload();
-    } catch (err) {
-      console.error('Error deleting service:', err);
-      addToast(t('errorDeletingService'), 'error');
-    }
-  };
-
   const handleBookClick = (serviceId?: string) => {
     openBooking(profile.id, serviceId);
   };
@@ -1329,11 +1064,10 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <span>{t('followers')}</span>
                     </div>
                     <button type="button" onClick={() => setActiveTab('services')}>
-                      <span>{profile.services?.length || 0}</span>
                       <span>{t('services')}</span>
                     </button>
                     <button type="button" onClick={() => setActiveTab('reviews')}>
-                      <span>{averageRating}</span>
+                      <span>{averageRating ?? '—'}</span>
                       <span>{t('reviewsLabel')}</span>
                     </button>
                   </div>
@@ -1394,9 +1128,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           {tab === 'reviews' && <Star aria-hidden="true" />}
                           {tab === 'appointments' && <Calendar aria-hidden="true" />}
                           <span className="contact-profile-tab-label">{label}</span>
-                          {tab === 'appointments' && (businessNotifications.some(n => !n.is_read) || bookings.some(b => b.status === 'pending')) && (
-                            <span className="absolute right-[18%] top-[18%] h-2 w-2 rounded-full bg-accent" />
-                          )}
                         </button>
                       );
                     })}
@@ -1496,41 +1227,13 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             )}
 
             {activeTab === 'services' && (
-              // The reference format (/profile/edit): the service's name and description as a
-              // row, its duration and price as field rows (label left, value right), the action
-              // closing the card — hairlines between rows, 14px between cards.
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-[14px]">
-                {profile.services.map((service) => (
-                  <section key={service.id} className="ui-card ui-card--flush ui-liquid">
-                    <div className="ui-row">
-                      <div className="min-w-0">
-                        <p className="ui-row-title">{service.title}</p>
-                        {service.description && <p className="ui-row-desc line-clamp-2">{service.description}</p>}
-                      </div>
-                    </div>
-                    <div className="ui-field">
-                      <span className="ui-field-label ui-field-label--inline">{t('duration') || 'Duração'}</span>
-                      <p className="ui-row-title">{service.duration}</p>
-                    </div>
-                    <div className="ui-field">
-                      <span className="ui-field-label ui-field-label--inline">{t('price') || 'Preço'}</span>
-                      <p className="ui-row-title">{service.price} {service.currency || 'USD'}</p>
-                    </div>
-                    <div className="ui-row ui-row--actions">
-                      {isOwner ? (
-                        <button type="button" onClick={() => handleDeleteService(service.id)} className="ui-pill ui-pill--keep-label w-full">
-                          {t('deleteService')}
-                        </button>
-                      ) : (
-                        <button type="button" onClick={() => handleBookClick(service.id)} className="ui-pill ui-pill--primary ui-pill--keep-label w-full">
-                          <Calendar size={16} className="shrink-0" />
-                          <span className="ui-pill-label">{t('bookNow')}</span>
-                        </button>
-                      )}
-                    </div>
-                  </section>
-                ))}
-              </div>
+              <BusinessServices
+                businessId={profile.id}
+                viewerId={viewer?.id ?? null}
+                onBook={(serviceId) => handleBookClick(serviceId)}
+                onMessage={profile.ownerId ? () => openMessages(navigate, `/messages?type=user&id=${profile.ownerId}`) : undefined}
+                onSignIn={() => setShowLoginModal(true)}
+              />
             )}
 
               {activeTab === 'menu' && interactiveMenu && (
@@ -1579,141 +1282,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             )}
 
             {activeTab === 'appointments' && isOwner && (
-              <div className="space-y-8">
-                {/* Bookings Section */}
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between px-2">
-                    <p className="ui-row-title">
-                      <Calendar size={16} className="text-accent" />
-                      {t('appointments')}
-                    </p>
-                  </div>
-
-                  {bookings.filter(b => b.status === 'pending').length > 0 && (
-                    <div className="space-y-3">
-                      <p className="text-sm font-semibold text-accent tracking-[0.2em] ml-1 mb-2">{t('pendingRequests')}</p>
-                      {/* The reference format: one card, a row per request, a hairline between. */}
-                      <section className="ui-card ui-card--flush ui-liquid">
-                        {bookings.filter(b => b.status === 'pending').map((booking) => (
-                          <div key={booking.id} className="ui-row ui-row--media">
-                            <span className="ui-row-thumb ui-row-thumb--round">
-                              <Avatar src={booking.user?.avatar_url} className="w-full h-full" />
-                            </span>
-                            <div className="min-w-0">
-                              <p className="ui-row-title truncate">{booking.user?.full_name}</p>
-                              <p className="ui-row-desc">{booking.service?.title} • {booking.booking_date} {booking.booking_time}</p>
-                            </div>
-                            <div className="flex shrink-0 items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => openMessages(navigate, `/messages?type=user&id=${booking.user_id}&businessId=${profile.id}`)}
-                                title={t('message')}
-                                aria-label={t('message')}
-                                className="ui-control ui-control--liquid"
-                              >
-                                <MessageSquare size={16} />
-                              </button>
-                              <button type="button" onClick={() => updateBookingStatus(booking.id, 'approved')} className="ui-pill ui-pill--primary" title={t('approve')}>
-                                <Check size={16} /><span className="ui-pill-label">{t('approve')}</span>
-                              </button>
-                              <button type="button" onClick={() => updateBookingStatus(booking.id, 'rejected')} className="ui-pill" title={t('reject')}>
-                                <X size={16} /><span className="ui-pill-label">{t('reject')}</span>
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </section>
-                    </div>
-                  )}
-
-                  {bookings.filter(b => b.status === 'approved').length > 0 && (
-                    <div className="space-y-3">
-                      <p className="text-sm font-semibold text-accent tracking-[0.2em] ml-1 mb-2">{t('confirmedAppointments')}</p>
-                      <section className="ui-card ui-card--flush ui-liquid">
-                        {bookings.filter(b => b.status === 'approved').reverse().slice(0, 10).map((booking) => (
-                          <div key={booking.id} className="ui-row ui-row--media">
-                            <span className="ui-row-thumb ui-row-thumb--round">
-                              <Avatar src={booking.user?.avatar_url} className="w-full h-full" />
-                            </span>
-                            <div className="min-w-0">
-                              <p className="ui-row-title truncate">{booking.user?.full_name}</p>
-                              <p className="ui-row-desc">{booking.service?.title} • {booking.booking_date} {booking.booking_time}</p>
-                            </div>
-                            <div className="flex shrink-0 items-center gap-2">
-                              <span className="ui-chip ui-chip--sm ui-chip--accent"><CheckCircle2 size={12} /> {t('confirmed')}</span>
-                              <button
-                                type="button"
-                                onClick={() => openMessages(navigate, `/messages?type=user&id=${booking.user_id}&businessId=${profile.id}`)}
-                                title={t('message')}
-                                aria-label={t('message')}
-                                className="ui-control ui-control--liquid"
-                              >
-                                <MessageSquare size={16} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => updateBookingStatus(booking.id, 'cancelled')}
-                                title={t('cancel')}
-                                aria-label={t('cancel')}
-                                className="ui-control ui-control--liquid"
-                              >
-                                <X size={16} />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </section>
-                    </div>
-                  )}
-
-                  {bookings.length === 0 && (
-                    <UiEmptyState className="ui-card--flush ui-liquid" icon={<Calendar size={26} />} title={t('noBookingsYet')} />
-                  )}
-                </div>
-
-                {/* Notifications Section */}
-                <div className="space-y-4 pt-8 border-t border-border">
-                  <p className="ui-row-title">
-                    <Bell size={16} className="text-accent" />
-                    {t('notifications')}
-                  </p>
-                  
-                  <div className="space-y-3">
-                    {loadingNotifications ? (
-                      <div className="flex justify-center p-12">
-                        <Loader2 className="animate-spin text-accent" size={24} />
-                      </div>
-                    ) : businessNotifications.length === 0 ? (
-                      <UiEmptyState className="ui-card--flush ui-liquid" icon={<Bell size={26} />} title={t('noNotifications')} />
-                    ) : (
-                      <section className="ui-card ui-card--flush ui-liquid">
-                        {businessNotifications.map((notification) => (
-                          <div key={notification.id} className="ui-row">
-                            <div className="min-w-0">
-                              <p className="ui-row-title flex items-center gap-2">
-                                {!notification.is_read && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />}
-                                <span className="min-w-0">{notification.title}</span>
-                              </p>
-                              <p className="ui-row-desc">{notification.content || notification.message}</p>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => deleteNotification(notification.id)}
-                              title={t('delete') || 'Remover'}
-                              aria-label={t('delete') || 'Remover'}
-                              className="ui-control ui-control--liquid"
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                          </div>
-                        ))}
-                      </section>
-                    )}
-                  </div>
-                </div>
-              </div>
+              <section className="ui-card ui-card--flush ui-card--padded">
+                <h3 className="ui-section-label">{t('appointments')}</h3>
+                <p className="ui-row-desc mt-2">{t('bookingsInPanel')}</p>
+                <Link to="/dashboard?section=schedule" className="ui-pill ui-pill--primary ui-pill--keep-label mt-4 inline-flex">
+                  {t('bookingsOpenAgenda')}
+                </Link>
+              </section>
             )}
-
             {activeTab === 'reviews' && (
               <div className="space-y-6">
                 <div className="ui-card ui-card--flush ui-card--padded ui-liquid text-center flex flex-col items-center">
@@ -1811,12 +1387,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 </div>
               )}
 
+              {averageRating !== null && (
               <div className="flex items-center gap-3 text-sm text-foreground">
                 <Star size={20} className="text-accent fill-accent" />
                 <div>
                   <p className="font-bold text-base">{averageRating} <span className="text-muted-foreground font-normal ml-1">({totalReviews} {t('reviewsCount')})</span></p>
                 </div>
               </div>
+              )}
             </div>
             
             {isOwner && (
@@ -1889,57 +1467,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             )}
           </div>
 
-          {/* 2. Sugestão de Serviços */}
-          <div className="ui-card ui-card--flush ui-card--padded">
-            <div className="flex items-center gap-2 mb-4 border-b border-border pb-3">
-              <Briefcase size={16} className="text-accent" />
-              <h3 className="ui-section-label">{t('suggestedServices')}</h3>
-            </div>
-            
-            {loadingSuggestions ? (
-              <div className="space-y-4">
-                {[1, 2, 3].map(i => (
-                  <div key={i} className="space-y-2 animate-pulse">
-                    <div className="h-3 bg-surface-2 rounded w-2/3" />
-                    <div className="h-2.5 bg-surface-2 rounded w-full" />
-                  </div>
-                ))}
-              </div>
-            ) : suggestedServices.length === 0 ? (
-              <p className="text-sm text-muted-foreground font-semibold">{t('noSuggestedService')}</p>
-            ) : (
-              <div className="space-y-3">
-                {suggestedServices.slice(0, 3).map((service, idx) => (
-                  <div key={idx} className="p-4 bg-surface-2/30 border-border/50 hover:border-accent/30 transition-all flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center gap-2 mb-1.5">
-                        <span className="text-xs font-semibold text-accent bg-accent/10 px-1.5 py-0.5 rounded-sm">Recomendado</span>
-                        <span className="text-xs font-semibold text-muted-foreground">{service.duration}</span>
-                      </div>
-                      <p className="ui-row-title">{service.title}</p>
-                      <p className="text-xs text-muted-foreground font-bold mt-0.5 line-clamp-1">por {service.businessName}</p>
-                    </div>
-                    <div className="mt-3 pt-2.5 border-t border-border/30 flex items-center justify-between">
-                      <span className="text-sm font-semibold text-accent">{service.price} {service.currency || 'EUR'}</span>
-                      <button 
-                        onClick={() => {
-                          if (service.businessId === profile.id) {
-                            handleBookClick(service.id);
-                          } else {
-                            navigate(`/specialists/${service.businessId}`);
-                          }
-                        }}
-                        className="ui-chip ui-chip--sm"
-                      >
-                        {t('scheduleBtn')}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
           {/* 3. Comunidades Relacionadas */}
           <div className="ui-card ui-card--flush ui-card--padded">
             <div className="flex items-center gap-2 mb-4 border-b border-border pb-3">
@@ -1983,179 +1510,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
         </aside>
       </div> {/* grid grid-cols-1 lg:grid-cols-12 gap-6 */}
     </div> {/* max-w-7xl */}
-      {/* Create Service Modal */}
-      <AnimatePresence>
-        {showCreateService && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowCreateService(false)}
-              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
-            />
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="ui-card ui-card--flush ui-liquid-dialog relative w-full max-w-lg flex flex-col max-h-[90vh]"
-            >
-              <div className="p-4 border-b border-border flex items-center justify-between shrink-0">
-                <h3 className="ui-section-label">{t('createService')}</h3>
-                <button onClick={() => setShowCreateService(false)} className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground">
-                  <X size={20} />
-                </button>
-              </div>
-              <div className="p-6 space-y-6 overflow-y-auto scrollbar-hide">
-                <UiField label={t('serviceName')}>
-                  <input 
-                    type="text" 
-                    value={newService.name}
-                    onChange={(e) => setNewService({ ...newService, name: e.target.value })}
-                    className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
-                    placeholder={t('serviceNamePlaceholder')}
-                  />
-                </UiField>
-                <UiField label={t('description')}>
-                  <textarea 
-                    value={newService.description}
-                    onChange={(e) => setNewService({ ...newService, description: e.target.value })}
-                    rows={3}
-                    className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none resize-none"
-                    placeholder={t('serviceDescriptionPlaceholder')}
-                  />
-                </UiField>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <UiField label={t('price')}>
-                    <div className="flex gap-2">
-                      <select 
-                        value={newService.currency}
-                        onChange={(e) => setNewService({ ...newService, currency: e.target.value })}
-                        className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
-                      >
-                        <option value="Kwanza">{t('kwanza')}</option>
-                        <option value="Dólar">{t('dollar')}</option>
-                        <option value="Euro">{t('euro')}</option>
-                        <option value="CFA">CFA</option>
-                        <option value="Rand">{t('rand')}</option>
-                        <option value="Meticais">{t('meticais')}</option>
-                      </select>
-                      <input 
-                        type="text" 
-                        value={newService.price}
-                        onChange={(e) => setNewService({ ...newService, price: e.target.value })}
-                        className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none flex-1"
-                        placeholder="0.00"
-                      />
-                    </div>
-                  </UiField>
-                  <UiField label={t('duration')}>
-                    <div className="flex gap-2">
-                      <select 
-                        value={newService.durationUnit}
-                        onChange={(e) => {
-                          const unit = e.target.value;
-                          let defaultValue = '45';
-                          if (unit === 'hours') defaultValue = '1';
-                          if (unit === 'days') defaultValue = '1';
-                          if (unit === 'months') defaultValue = '1';
-                          setNewService({ ...newService, durationUnit: unit, durationValue: defaultValue });
-                        }}
-                        className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
-                      >
-                        <option value="minutes">{t('minutes')}</option>
-                        <option value="hours">{t('hours')}</option>
-                        <option value="days">{t('days')}</option>
-                        <option value="months">{t('months')}</option>
-                      </select>
-                      <select 
-                        value={newService.durationValue}
-                        onChange={(e) => setNewService({ ...newService, durationValue: e.target.value })}
-                        className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none flex-1"
-                      >
-                        {newService.durationUnit === 'minutes' && Array.from({ length: 16 }, (_, i) => i + 40).map(v => (
-                          <option key={v} value={v.toString()}>{v}</option>
-                        ))}
-                        {newService.durationUnit === 'hours' && Array.from({ length: 6 }, (_, i) => i + 1).map(v => (
-                          <option key={v} value={v.toString()}>{v}</option>
-                        ))}
-                        {newService.durationUnit === 'days' && Array.from({ length: 20 }, (_, i) => i + 1).map(v => (
-                          <option key={v} value={v.toString()}>{v}</option>
-                        ))}
-                        {newService.durationUnit === 'months' && Array.from({ length: 4 }, (_, i) => i + 1).map(v => (
-                          <option key={v} value={v.toString()}>{v}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </UiField>
-                </div>
-
-                <UiField label={t('availableDays')}>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                    {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => (
-                      <label key={day} className="ui-pill cursor-pointer">
-                        <input 
-                          type="checkbox" 
-                          checked={newService.availableDays.includes(day)}
-                          onChange={(e) => {
-                            const days = e.target.checked 
-                              ? [...newService.availableDays, day]
-                              : newService.availableDays.filter(d => d !== day);
-                            setNewService({ ...newService, availableDays: days });
-                          }}
-                          className="w-4 h-4 rounded-sm border-border bg-surface text-accent focus:ring-accent"
-                        />
-                        <span className="text-xs text-foreground font-semibold">{t(day.toLowerCase())}</span>
-                      </label>
-                    ))}
-                  </div>
-                </UiField>
-
-                <UiField label={t('availableHours')}>
-                  <div className="grid grid-cols-4 md:grid-cols-6 gap-2 max-h-40 overflow-y-auto pr-2 scrollbar-hide">
-                    {Array.from({ length: 24 }).map((_, i) => {
-                      const hour = `${i.toString().padStart(2, '0')}:00`;
-                      return (
-                        <label key={hour} className="ui-pill cursor-pointer">
-                          <input 
-                            type="checkbox" 
-                            checked={newService.availableHours.includes(hour)}
-                            onChange={(e) => {
-                              const hours = e.target.checked 
-                                ? [...newService.availableHours, hour].sort()
-                                : newService.availableHours.filter(h => h !== hour);
-                              setNewService({ ...newService, availableHours: hours });
-                            }}
-                            className="w-4 h-4 rounded-sm border-border bg-surface text-accent focus:ring-accent"
-                          />
-                          <span className="text-sm text-foreground font-semibold">{hour}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </UiField>
-              </div>
-              <div className="p-6 flex items-center justify-end gap-3 border-t border-border">
-                <button 
-                  onClick={() => setShowCreateService(false)}
-                  className="px-6 py-2.5 text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  {t('cancel')}
-                </button>
-                <button 
-                  onClick={handleCreateService}
-                  disabled={isSubmitting || !newService.name || !newService.price}
-                  className="ui-pill ui-pill--primary ui-pill--keep-label disabled:opacity-50"
-                >
-                  {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />}
-                  {t('create')}
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
       {/* Create Post Modal — mirrors ProfilePage's composer exactly: cover
           templates only (no photo upload), written on directly. */}
       {isOwner && showCreatePost && (

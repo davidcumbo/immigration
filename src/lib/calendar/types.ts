@@ -57,6 +57,12 @@ export interface CalendarDateTime {
   timezone?: string | null;
   /** True for a date-only (all-day) entry. */
   allDay?: boolean;
+  /**
+   * True when the fields are the UTC clock of a real instant, which is what a booking is: the
+   * database stores its start and end as instants. Written with the Z suffix, so every calendar
+   * shows the same moment whatever zone it is opened in, and no zone is needed.
+   */
+  utc?: true;
 }
 
 export type CalendarProvider = 'google' | 'apple';

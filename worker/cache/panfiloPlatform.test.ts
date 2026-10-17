@@ -76,6 +76,41 @@ describe('loadPanfiloList', () => {
     expect(kvStore.size).toBe(6);
   });
 
+  it('asks for listed services only — active, not paused, not archived, of an active business — whoever warms the key', async () => {
+    answer = () => json([]);
+    await loadPanfiloList(ENV, 'token-of-the-owner', 'services');
+    const query = new URL(requests[0].url).searchParams;
+    expect(query.get('status')).toBe('eq.active');
+    expect(query.get('paused')).toBe('is.false');
+    expect(query.get('archived_at')).toBe('is.null');
+    expect(query.get('business_profiles.status')).toBe('eq.active');
+    // !inner: a service whose business the filter refuses is not returned at all, not returned bare.
+    expect(query.get('select')).toBe('id,title,name,business_id,business_profiles!inner(status,deactivated_until)');
+  });
+
+  it('drops a service whose business is still deactivated, and caches the rows without the embedded business', async () => {
+    const day = 86_400_000;
+    const service = (n: number, deactivatedUntil: unknown) => ({
+      id: `3333333${n}-3333-4333-8333-333333333333`, title: `Serviço ${n}`, name: null, business_id: `4444444${n}-4444-4444-8444-444444444444`,
+      business_profiles: { status: 'active', deactivated_until: deactivatedUntil },
+    });
+    answer = () => json([
+      service(1, null),
+      service(2, new Date(Date.now() - day).toISOString()),
+      service(3, new Date(Date.now() + day).toISOString()),
+      service(4, 'not a date'),
+    ]);
+    const rows = await loadPanfiloList(ENV, 'token', 'services');
+    const expected = [1, 2].map((n) => {
+      const { business_profiles: _business, ...rest } = service(n, null);
+      return rest;
+    });
+    expect(rows).toEqual(expected);
+    const cached = JSON.parse(kvStore.get('himmi:v2:panfilo:services')!);
+    expect(cached.value).toEqual(expected);
+    expect(JSON.stringify(cached)).not.toContain('business_profiles');
+  });
+
   it('never remembers a failed or reshaped read as "nothing": it throws, caches nothing, and the next message reads again', async () => {
     answer = () => new Response('down', { status: 503 });
     await expect(loadPanfiloList(ENV, 'token', 'accommodations')).rejects.toThrow('panfilo_platform_accommodations_503');

@@ -6,7 +6,8 @@ import {
   useMyHelpRequests, useMyHelpParticipation, useCancelHelpRequest, useUpdateHelpFulfillmentStage,
 } from '../../hooks/queries/useCommunityManagement';
 import type { HelpFulfillmentStage, HelpStatus } from '../../lib/communityClient';
-import { Badge, EmptyState, SectionCard, errorMessage, formatDate, formatMoney } from './CommunityShared';
+import { Badge, EmptyState, SectionCard, errorMessage, formatDate } from './CommunityShared';
+import { formatMoney } from '../../lib/money';
 import { Skeleton } from '../ui/Skeleton';
 import { CommunityHelpCreateModal, type HelpDraftExisting } from './CommunityHelpCreateModal';
 

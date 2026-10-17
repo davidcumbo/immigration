@@ -46,6 +46,11 @@ export const INFINITE_QUERY_MAX_PAGES = Object.freeze({
    * far more than anyone scrolls through a directory before searching it instead.
    */
   directory: 10,
+  /**
+   * The booking lists (the Agenda, "As minhas marcações"): a page is 30 bookings, so five pages keep
+   * at most 150 rows, and a longer list is read back page by page on demand.
+   */
+  bookings: 5,
 });
 
 /**

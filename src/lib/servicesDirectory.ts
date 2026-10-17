@@ -1,28 +1,39 @@
 import { supabase } from './supabase';
 import { fetchReviewSummaries } from './specialistsDirectory';
+import { parseServicePublic, type ServicePublic } from './serviceCatalog';
+import { isWireRecord, wireShapeError, type WireRecord } from './schedulingWire';
 
 /**
  * /services — the directory's data, a page at a time (hooks/useDirectoryList.ts).
  *
- * Only ACTIVE services of a page the reader may see (the inner join drops a service whose
- * business is not visible), and only the columns a card draws. The search index holds active
- * services only, so browsing and searching answer from the same set; a business's own pending
- * service is in its dashboard, not in the public directory.
- *
- * Two things the card used to invent:
- *   - a rating of "5.0" on every service: it read a `rating` the query never selected. The
- *     business's real average now, or no rating when it has no reviews;
- *   - "Profissional verificado" on every service. Shown now only for a verified business.
+ * Only LISTED services reach the page: active, not paused, not archived, of a business that is
+ * listed (active and not deactivated for the time being). That is the rule the database applies
+ * (service_is_listed and business_is_listed), so the directory, its search and the booking screen
+ * agree. Two things the card used to invent are gone: a "5.0" rating on every service (now the
+ * business's real average, or none), and "Profissional verificado" on every service (now shown only
+ * for a verified business).
  */
-export const SERVICE_COLUMNS = 'id, business_id, title, name, price, currency, duration, created_at, business_profiles!inner (id, business_name, name, is_verified, logo_url, categories, category, address)';
+export const SERVICE_COLUMNS = [
+  'id',
+  'business_id',
+  'title',
+  'description',
+  'session_minutes',
+  'turnaround_value',
+  'turnaround_unit',
+  'price',
+  'currency',
+  'confirmation',
+  'video_mode',
+  'status',
+  'paused',
+  'created_at',
+  'business_profiles!inner (id, business_name, name, is_verified, logo_url, status, deactivated_until, categories, category, address)',
+].join(', ');
 
-export interface ServiceListing {
-  id: string;
+/** A directory row: a service as the booking screen reads it, plus the business it belongs to. Its bookable is null (E27). */
+export interface ServiceListing extends ServicePublic {
   businessId: string;
-  title: string;
-  price: number | null;
-  currency: string | null;
-  duration: string | null;
   businessName: string;
   businessLogo: string | null;
   businessVerified: boolean;
@@ -34,34 +45,46 @@ export interface ServiceListing {
   reviews: number;
 }
 
-interface ServiceRow {
-  id: string;
-  business_id: string;
-  title: string | null;
-  name: string | null;
-  price: number | null;
-  currency: string | null;
-  duration: string | null;
-  business_profiles: { id: string; business_name: string | null; name: string | null; is_verified: boolean | null; logo_url: string | null; categories?: string[] | null; category?: string | null; address?: string | null } | null;
+/** The listing rule, written once for both reads. The embedded filters are the business's; the time test matches business_is_listed. */
+function listedServices() {
+  return supabase
+    .from('services')
+    .select(SERVICE_COLUMNS)
+    .eq('status', 'active')
+    .eq('paused', false)
+    .is('archived_at', null)
+    .eq('business_profiles.status', 'active')
+    .or(`deactivated_until.is.null,deactivated_until.lt.${new Date().toISOString()}`, { referencedTable: 'business_profiles' });
 }
 
-async function toListings(rows: ServiceRow[]): Promise<ServiceListing[]> {
-  const summaries = await fetchReviewSummaries([...new Set(rows.map((row) => row.business_id))]);
-  return rows.map((row) => {
-    const summary = summaries.get(row.business_id);
-    const business = row.business_profiles;
+/** The business a row belongs to, as the embedded join returns it. A row without it is a contract bug. */
+function businessOf(row: WireRecord): WireRecord {
+  if (!isWireRecord(row.business_profiles)) throw wireShapeError('servicesDirectory', 'business_profiles');
+  return row.business_profiles;
+}
+
+function categoriesOf(business: WireRecord): string[] {
+  if (Array.isArray(business.categories)) return business.categories.filter((value): value is string => typeof value === 'string');
+  return typeof business.category === 'string' && business.category !== '' ? [business.category] : [];
+}
+
+async function toListings(rows: unknown[]): Promise<ServiceListing[]> {
+  const listed = rows.map((row) => {
+    if (!isWireRecord(row) || typeof row.business_id !== 'string') throw wireShapeError('servicesDirectory', 'business_id');
+    return { service: parseServicePublic(row), businessId: row.business_id, business: businessOf(row) };
+  });
+  const summaries = await fetchReviewSummaries([...new Set(listed.map((entry) => entry.businessId))]);
+  return listed.map(({ service, businessId, business }) => {
+    const summary = summaries.get(businessId);
+    const name = typeof business.business_name === 'string' && business.business_name !== '' ? business.business_name : business.name;
     return {
-      id: row.id,
-      businessId: row.business_id,
-      title: (row.title ?? '').trim() || (row.name ?? ''),
-      price: row.price,
-      currency: row.currency,
-      duration: row.duration,
-      businessName: business?.business_name ?? business?.name ?? '',
-      businessLogo: business?.logo_url ?? null,
-      businessVerified: Boolean(business?.is_verified),
-      businessCategories: business?.categories ?? (business?.category ? [business.category] : []),
-      businessLocation: (business?.address ?? '').trim(),
+      ...service,
+      businessId,
+      businessName: typeof name === 'string' ? name : '',
+      businessLogo: typeof business.logo_url === 'string' ? business.logo_url : null,
+      businessVerified: business.is_verified === true,
+      businessCategories: categoriesOf(business),
+      businessLocation: typeof business.address === 'string' ? business.address.trim() : '',
       rating: summary && summary.reviews > 0 ? summary.rating : null,
       reviews: summary?.reviews ?? 0,
     };
@@ -78,50 +101,36 @@ export interface ServiceFilters {
   location: string | null;
   currency: string | null;
   maxPrice: number | null;
-  /** Minutes; `duration` is free text in the table, so this one is applied to what was read. */
+  /** The longest session, in minutes. */
   maxDuration: number | null;
   verifiedOnly: boolean;
-  /** The specialist's average; reviews live elsewhere, so this one too is applied to what was read. */
+  /** The specialist's average; reviews live elsewhere, so this one is applied to what was read. */
   minRating: number | null;
 }
 export const DEFAULT_SERVICE_FILTERS: ServiceFilters = {
   sort: 'newest', category: null, location: null, currency: null, maxPrice: null, maxDuration: null, verifiedOnly: false, minRating: null,
 };
 
-/** The minutes a duration says ("60", "60 min", "1h30"), or null when it says none. */
-export function durationMinutes(duration: string | null): number | null {
-  if (!duration) return null;
-  const hours = /(\d+)\s*h(?:\s*(\d+))?/i.exec(duration);
-  if (hours) return Number(hours[1]) * 60 + (hours[2] ? Number(hours[2]) : 0);
-  const minutes = /\d+/.exec(duration);
-  return minutes ? Number(minutes[0]) : null;
-}
-
 /** Every filter, on one service — what a search found, and what the database could not apply. */
 export function matchesServiceFilters(service: ServiceListing, filters: ServiceFilters): boolean {
   if (filters.category && !service.businessCategories.includes(filters.category)) return false;
   if (filters.location && service.businessLocation !== filters.location) return false;
   if (filters.currency && service.currency !== filters.currency) return false;
-  if (filters.maxPrice !== null && (service.price === null || service.price > filters.maxPrice)) return false;
+  if (filters.maxPrice !== null && service.price > filters.maxPrice) return false;
   if (filters.verifiedOnly && !service.businessVerified) return false;
-  if (filters.maxDuration !== null) {
-    const minutes = durationMinutes(service.duration);
-    if (minutes === null || minutes > filters.maxDuration) return false;
-  }
+  if (filters.maxDuration !== null && service.sessionMinutes > filters.maxDuration) return false;
   if (filters.minRating !== null && (service.rating === null || service.rating < filters.minRating)) return false;
   return true;
 }
 
 /** One page of the directory under `filters`: newest first (a service without a date last), or by price. */
 export async function fetchServicesPage(range: { from: number; to: number }, filters: ServiceFilters = DEFAULT_SERVICE_FILTERS): Promise<ServiceListing[]> {
-  let query = supabase
-    .from('services')
-    .select(SERVICE_COLUMNS)
-    .eq('status', 'active');
+  let query = listedServices();
   if (filters.category) query = query.contains('business_profiles.categories', [filters.category]);
   if (filters.location) query = query.eq('business_profiles.address', filters.location);
   if (filters.currency) query = query.eq('currency', filters.currency);
   if (filters.maxPrice !== null) query = query.lte('price', filters.maxPrice);
+  if (filters.maxDuration !== null) query = query.lte('session_minutes', filters.maxDuration);
   if (filters.verifiedOnly) query = query.eq('business_profiles.is_verified', true);
   const ordered = filters.sort === 'newest'
     ? query.order('created_at', { ascending: false, nullsFirst: false })
@@ -130,16 +139,12 @@ export async function fetchServicesPage(range: { from: number; to: number }, fil
     .order('id', { ascending: false })
     .range(range.from, range.to);
   if (error) throw error;
-  return toListings((data ?? []) as unknown as ServiceRow[]);
+  return toListings(data ?? []);
 }
 
 /** The services a search ranked, read in full (the directory restores the search's order). */
 export async function fetchServicesByIds(ids: string[]): Promise<ServiceListing[]> {
-  const { data, error } = await supabase
-    .from('services')
-    .select(SERVICE_COLUMNS)
-    .eq('status', 'active')
-    .in('id', ids);
+  const { data, error } = await listedServices().in('id', ids);
   if (error) throw error;
-  return toListings((data ?? []) as unknown as ServiceRow[]);
+  return toListings(data ?? []);
 }

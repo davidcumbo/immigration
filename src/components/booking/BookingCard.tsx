@@ -1,0 +1,135 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Video } from 'lucide-react';
+import { useLanguage } from '../../lib/LanguageContext';
+import { localeTag } from '../../lib/i18n/language';
+import { useBooking } from '../../lib/BookingContext';
+import { bookingErrorMessageKey, type BookingItem } from '../../lib/bookings';
+import { formatBookingWhen, viewerTimeZone } from '../../lib/bookingTime';
+import { toBookingCalendarEvent } from '../../lib/calendar';
+import { openMessages } from '../../lib/desktopMessages';
+import { cn } from '../../lib/utils';
+import { Avatar } from '../Avatar';
+import { AddToCalendarButton } from '../AddToCalendarButton';
+import { JoinSessionButton } from '../mentoring/JoinSessionButton';
+import { HubButton } from '../hub/HubPrimitives';
+import { BookingReasonDialog } from './BookingReasonDialog';
+import {
+  bookingStatusKey, messageHref, reasonAction, writtenReason, type ReasonKind,
+} from './bookingCardModel';
+import { useBookingAction } from './useBookings';
+
+export type BookingCardVariant = 'customer' | 'specialist' | 'compact';
+
+/**
+ * One booking as a card, from the server's booking_item. The variant names whose view it is: a
+ * customer sees the business, a specialist the customer and the note. `compact` follows the viewer's
+ * own role instead, since a conversation lists bookings of both kinds. Every action follows the
+ * server's `can` flags, so a button appears only where the server allows the action.
+ */
+export function BookingCard({ item, variant }: { item: BookingItem; variant: BookingCardVariant }) {
+  const { t, language } = useLanguage();
+  const navigate = useNavigate();
+  const { openBooking } = useBooking();
+  const action = useBookingAction(item.id);
+  const [reasonKind, setReasonKind] = useState<ReasonKind | null>(null);
+  const role = variant === 'compact' ? item.viewerRole : variant;
+  const { can, service } = item;
+  const counterpart = role === 'customer'
+    ? { name: item.business.name, avatar: item.business.logoUrl, fallback: t('specialist') }
+    : { name: item.customer?.name ?? null, avatar: item.customer?.avatarUrl ?? null, fallback: t('hubUnknownClient') };
+  const href = messageHref(item);
+  const reason = writtenReason(item);
+  const errorKey = action.isError ? bookingErrorMessageKey(action.error) : null;
+  const pendingKind = action.isPending ? action.variables?.kind : undefined;
+
+  return (
+    <article className={cn('ui-card flex min-w-0 flex-col gap-3 p-3 sm:p-4', variant === 'compact' && 'gap-2 p-3')}>
+      <div className="flex min-w-0 items-start gap-3">
+        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-border">
+          <Avatar src={counterpart.avatar ?? ''} className="h-full w-full" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="break-words text-sm font-semibold text-foreground">{counterpart.name || counterpart.fallback}</p>
+          <p className="break-words text-xs font-semibold text-muted-foreground">
+            {service?.title || t('hubNoService')}
+          </p>
+          <p className="break-words text-xs font-semibold text-muted-foreground">
+            {formatBookingWhen(item, role, viewerTimeZone(), localeTag(language), t)}
+          </p>
+        </div>
+        <span className={cn('ui-chip ui-chip--sm shrink-0', item.status === 'approved' && 'ui-chip--accent')}>
+          {t(bookingStatusKey(item))}
+        </span>
+      </div>
+
+      {item.mode === 'video' && (
+        <span role="img" aria-label={t('serviceFaceAria')} className="ui-chip ui-chip--sm ui-chip--accent w-fit">
+          <Video size={12} aria-hidden="true" />
+          {t('bookingFaceBadge')}
+        </span>
+      )}
+
+      {role === 'specialist' && item.customerNote && (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-xs font-semibold text-accent">{t('bookingNoteSummary')}</summary>
+          <p className="mt-2 whitespace-pre-line break-words text-sm text-foreground">{item.customerNote}</p>
+        </details>
+      )}
+
+      {reason && (
+        <p className="break-words text-xs font-semibold text-muted-foreground">
+          {t('bookingReasonLabel')}: {reason}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        {item.mode === 'video' && <JoinSessionButton bookingId={item.id} compact={variant === 'compact'} />}
+        {role === 'specialist' && can.approve && (
+          <HubButton variant="primary" disabled={action.isPending} onClick={() => action.mutate({ kind: 'approve' })}>
+            {pendingKind === 'approve' ? t('bookingSending') : t('approve')}
+          </HubButton>
+        )}
+        {role === 'specialist' && can.reject && (
+          <HubButton disabled={action.isPending} onClick={() => setReasonKind('reject')}>
+            {t('bookingActionReject')}
+          </HubButton>
+        )}
+        {can.calendar && (
+          <AddToCalendarButton
+            event={toBookingCalendarEvent(item, { origin: window.location.origin })}
+            compact
+          />
+        )}
+        {href && <HubButton onClick={() => openMessages(navigate, href)}>{t('message')}</HubButton>}
+        {can.cancel && (
+          <HubButton
+            disabled={action.isPending}
+            onClick={() => setReasonKind(role === 'customer' ? 'cancel_customer' : 'cancel_specialist')}
+          >
+            {t('cancel')}
+          </HubButton>
+        )}
+        {role === 'customer' && can.bookAgain && service && (
+          <HubButton onClick={() => openBooking(item.business.id, service.id)}>
+            {t('bookingActionBookAgain')}
+          </HubButton>
+        )}
+      </div>
+
+      {errorKey && reasonKind === null && (
+        <p role="alert" className="text-sm font-semibold text-error">{t(errorKey)}</p>
+      )}
+
+      {reasonKind && (
+        <BookingReasonDialog
+          kind={reasonKind}
+          pending={action.isPending}
+          error={errorKey ? t(errorKey) : null}
+          onConfirm={(text) => action.mutate(reasonAction(reasonKind, text), { onSuccess: () => setReasonKind(null) })}
+          onClose={() => setReasonKind(null)}
+        />
+      )}
+    </article>
+  );
+}

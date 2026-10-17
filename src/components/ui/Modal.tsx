@@ -4,6 +4,7 @@ import { usePlatformReducedMotion } from './PlatformMotion';
 import { X } from 'lucide-react';
 import { useScrollLock } from '../../lib/scrollLock';
 import { motionDurations, motionSprings } from '../../lib/motion';
+import { useLanguage } from '../../lib/LanguageContext';
 
 /**
  * Shared modal shell: fixed inset, dimmed and blurred page behind, bottom sheet on a phone /
@@ -30,6 +31,7 @@ export function Modal({
   /** Stacking layer. A dialog that can open over the Shorts viewer (z-[120]–[140]) needs more. */
   layer?: string;
 }) {
+  const { t } = useLanguage();
   const reduceMotion = usePlatformReducedMotion();
   // The page behind is held by the platform's one scroll lock (lib/scrollLock.ts) for as long as
   // the modal is mounted. Escape reads onClose through a ref so the listener is attached once.
@@ -42,6 +44,15 @@ export function Modal({
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+  // A keyboard or screen-reader user is taken into the dialog and back to what opened it, never left
+  // on the page under the overlay. The heading takes the focus, not a control, so nothing is pressed
+  // by accident. There is no Tab loop: a popover portalled from inside the dialog would be unreachable.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    headingRef.current?.focus();
+    return () => opener?.focus();
   }, []);
 
   return (
@@ -74,8 +85,8 @@ export function Modal({
         className={`ui-liquid-dialog ui-liquid-dialog--sheet relative flex max-h-[100dvh] w-full min-w-0 flex-col overflow-hidden sm:max-h-[calc(100dvh-2rem)] ${wide ? 'sm:max-w-4xl' : 'sm:max-w-xl'}`}
       >
         <div className="ui-sheet-head">
-          <h3 className="ui-section-label">{title}</h3>
-          <button type="button" onClick={onClose} aria-label="Close" className="ui-control ui-control--liquid">
+          <h3 ref={headingRef} tabIndex={-1} className="ui-section-label focus:outline-none">{title}</h3>
+          <button type="button" onClick={onClose} aria-label={t('close')} className="ui-control ui-control--liquid">
             <X size={18} />
           </button>
         </div>

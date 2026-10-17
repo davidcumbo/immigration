@@ -10,7 +10,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  handleMentoringJoin, handleMentoringTimezone, handleMentoringUpcoming, JOIN_RATE, MENTORING_SERVICE_RPCS, MINT_RATE,
+  handleMentoringJoin, handleMentoringUpcoming, JOIN_RATE, MENTORING_SERVICE_RPCS, MINT_RATE,
   mentoringServiceRpc, readUpcomingRow, roleToMint, type MentoringDeps,
 } from './api';
 import { resetSealKeyCache, seal, sealAad, toDatabaseBase64 } from './seal';
@@ -64,7 +64,6 @@ function deps(overrides: Partial<MentoringDeps> & { rpc?: Rpc; userId?: string |
   const whoIs = async (token: string | null) => (token ? (userId === undefined ? USER : userId) : null);
   return {
     waited,
-    securityHeaders: { 'X-Test': '1' },
     getBearerToken: (request) => request.headers.get('Authorization')?.replace(/^Bearer /, '') ?? null,
     getUserId: whoIs,
     getUserIdFresh: whoIs,
@@ -558,49 +557,5 @@ describe('GET /api/mentoring/upcoming', () => {
   it('answers 503 on an RPC failure and 429 on the limiter', async () => {
     expect((await handleMentoringUpcoming(get('/api/mentoring/upcoming'), env(), deps({ rpc: () => ({ ok: false, status: 404, data: {} }) }))).status).toBe(503);
     expect((await handleMentoringUpcoming(get('/api/mentoring/upcoming'), env(), deps({ allowRateLimit: async () => false }))).status).toBe(429);
-  });
-});
-
-describe('POST /api/mentoring/timezone', () => {
-  const tz = (body: unknown, token: string | null = 'jwt') => post('/api/mentoring/timezone', body, token);
-
-  it('answers 204 after hub_set_timezone, with no-store and the security headers', async () => {
-    const rpc = vi.fn((fn: string, args: Record<string, unknown>) => { expect(fn).toBe('hub_set_timezone'); expect(args).toEqual({ p_time_zone: 'Europe/Lisbon' }); return { ok: true, status: 204, data: {} }; });
-    const response = await handleMentoringTimezone(tz({ timeZone: ' Europe/Lisbon ' }), env(), deps({ rpc }));
-    expect(response.status).toBe(204);
-    expect(response.headers.get('Cache-Control')).toBe('no-store');
-    expect(response.headers.get('X-Test')).toBe('1');
-    expect(rpc).toHaveBeenCalledTimes(1);
-  });
-
-  it('answers 400 TIMEZONE_INVALID for a name that is not shaped like a zone (no RPC) and for the database’s refusal', async () => {
-    const rpc = vi.fn(() => ({ ok: true, status: 204, data: {} }));
-    for (const value of ['', 'Europe/Lisbon; drop', 'x'.repeat(80), 42, null, '/Lisbon']) {
-      const response = await handleMentoringTimezone(tz({ timeZone: value }), env(), deps({ rpc }));
-      expect(response.status).toBe(400);
-      expect(await response.json()).toMatchObject({ error: 'TIMEZONE_INVALID', code: 'TIMEZONE_INVALID' });
-    }
-    expect(rpc).not.toHaveBeenCalled();
-    const refused = await handleMentoringTimezone(tz({ timeZone: 'Mars/Olympus' }), env(), deps({ rpc: () => ({ ok: false, status: 400, data: { code: 'P0001', message: 'unknown time zone', hint: 'timezone_invalid' } }) }));
-    expect(refused.status).toBe(400);
-    expect(await refused.json()).toMatchObject({ error: 'TIMEZONE_INVALID' });
-    const noBusiness = await handleMentoringTimezone(tz({ timeZone: 'Europe/Lisbon' }), env(), deps({ rpc: () => ({ ok: false, status: 403, data: { code: '42501' } }) }));
-    expect(noBusiness.status).toBe(403);
-    // The database's own hour-window throttle (community_rate_limit) is a 429, never a 503.
-    const throttled = await handleMentoringTimezone(tz({ timeZone: 'Europe/Lisbon' }), env(), deps({ rpc: () => ({ ok: false, status: 503, data: { code: '53400', message: 'Too many requests. Please wait and try again.' } }) }));
-    expect(throttled.status).toBe(429);
-    expect(throttled.headers.get('Retry-After')).toBe('3600');
-    expect((await handleMentoringTimezone(tz({ timeZone: 'Europe/Lisbon' }), env(), deps({ rpc: () => ({ ok: false, status: 500, data: {} }) }))).status).toBe(503);
-  });
-
-  it('needs a session, the flag (configuration aside) and the limiter', async () => {
-    expect((await handleMentoringTimezone(tz({ timeZone: 'Europe/Lisbon' }, null), env(), deps())).status).toBe(401);
-    expect((await handleMentoringTimezone(tz({ timeZone: 'Europe/Lisbon' }), env({ MENTORING_VIDEO: 'off' }), deps())).status).toBe(404);
-    expect((await handleMentoringTimezone(tz({ timeZone: 'Europe/Lisbon' }), env({ REALTIMEKIT_API_TOKEN: undefined }), deps())).status).toBe(204);
-    const limiter = vi.fn(async () => false);
-    const response = await handleMentoringTimezone(tz({ timeZone: 'Europe/Lisbon' }), env(), deps({ allowRateLimit: limiter }));
-    expect(response.status).toBe(429);
-    expect(limiter).toHaveBeenCalledWith(USER, 'mentoring-timezone', 3600, 10);
-    expect((await handleMentoringTimezone(tz({ timeZone: 'Europe/Lisbon', pad: 'x'.repeat(300) }), env(), deps())).status).toBe(413);
   });
 });

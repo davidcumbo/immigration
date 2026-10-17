@@ -26,3 +26,25 @@ const MISSING_FUNCTION_CODES = new Set(['PGRST202', '42883']);
 export function isMissingRpc(error: RpcErrorLike | null | undefined): boolean {
   return Boolean(error?.code && MISSING_FUNCTION_CODES.has(error.code));
 }
+
+/**
+ * A refusal the database chose on purpose: an HTTP status and a stable hint (booking_refuse, and
+ * the booking insert's rate limit). The status and the hint decide the message; the text of the
+ * error is never shown, because it is written for logs.
+ */
+export interface RpcRefusal {
+  status: number;
+  hint: string;
+  details: string | null;
+}
+
+/** PostgREST echoes the HTTP status as text in `code`: '409', never a SQLSTATE such as '53400'. */
+const HTTP_STATUS_CODE = /^[1-5]\d{2}$/;
+
+export function rpcRefusal(error: unknown): RpcRefusal | null {
+  if (typeof error !== 'object' || error === null || !('code' in error) || !('hint' in error)) return null;
+  const details = 'details' in error ? error.details : null;
+  if (typeof error.code !== 'string' || !HTTP_STATUS_CODE.test(error.code)) return null;
+  if (typeof error.hint !== 'string' || error.hint.length === 0) return null;
+  return { status: Number(error.code), hint: error.hint, details: typeof details === 'string' ? details : null };
+}

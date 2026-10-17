@@ -1,8 +1,10 @@
 # Runbook — video mentoring (Cloudflare RealtimeKit)
 
 What it is: one-to-one video between the owner of a business (`business_profiles.owner_id`, the
-mentor) and the customer of an APPROVED booking (`bookings.user_id`, the client), inside the app,
-through Cloudflare RealtimeKit. No recording, no chat, no payment (owner decisions). The database
+mentor) and the customer of an APPROVED face-to-face booking (`bookings.user_id`, the client;
+`bookings.mode = 'video'` — the specialist switched face-to-face on for that service and the client
+booked it in that mode), inside the app, through Cloudflare RealtimeKit. Any other booking never
+gets a session. No recording, no chat, no payment (owner decisions). The database
 decides who may join, on every request; the Worker prepares meetings ahead of time within a
 provider budget, seals the participant tokens before they are stored, and hands each party its own
 token inside the session's window. The browser joins the call with that token and talks to the
@@ -13,7 +15,12 @@ four REST calls, `budget` the shared provider budget, `api` the routes, `provisi
 `src/lib/socialApi.ts` (`mentoringApi`), the call page (`/session/:bookingId`). Config:
 `wrangler.worker.jsonc` (vars), secrets below, `.dev.vars.example` for local names. Migration:
 `20261015120000_mentoring_video_sessions.sql` (the table, the window rules, the lease functions).
-Tests: `worker/mentoring/*.test.ts`, the three routes in `worker/index.test.ts`.
+Tests: `worker/mentoring/*.test.ts`, the two routes in `worker/index.test.ts`.
+
+The business's time zone is not set here: the specialist saves it with the weekly schedule in
+Hub › Horário (`availability_save`, migration `20261015160000_services_scheduling_v2.sql`), and
+bookings are stored as absolute instants (`starts_at`), so changing the zone moves no session.
+The old `POST /api/mentoring/timezone` route and `hub_set_timezone` are gone.
 
 ## Order of operations (each step its own go)
 
@@ -56,21 +63,55 @@ Tests: `worker/mentoring/*.test.ts`, the three routes in `worker/index.test.ts`.
    gate keeps byte-identical to the Worker's) and the call page itself live there: without this
    deploy the SDK's hosts are not allowed by the page's CSP and there is no `/session/:bookingId`
    to open. Worker first, then Pages.
-7. **Pilot**: approve a booking for a pilot business, set the business's time zone
-   (`POST /api/mentoring/timezone`), watch the next `mentoring_provision` line materialize and
-   provision it (`provisioned: 1`), then join from both accounts inside the window: ticket 200,
+7. **Pilot**: once the Worker says `pilot` (step 5), open video bookings in the database for the
+   pilot businesses (the mirror below: the database opens second). The pilot business needs
+   its time zone and weekly schedule (Hub › Horário) and a service with face-to-face switched on;
+   book it from a client account as a face-to-face session, approve it, watch the next
+   `mentoring_provision` line materialize and provision it (`provisioned: 1`), then join from
+   both accounts inside the window: ticket 200,
    the call connects (the CSP names `wss://socket-edge.realtime.cloudflare.com` and the other
    provider hosts in both copies — the gate checks it), screen share works, the call ends 15 min
    after `ends_at` (`leaveAt`). Confirm in the dashboard that the meeting was NOT recorded, and
    that the next tick after `ends_at + 30 min` closes it (`closed: 1`): kicked, then INACTIVE.
-8. **On**: `MENTORING_VIDEO: "on"`, deploy the Worker. Every business with a time zone is served.
+8. **On**: `MENTORING_VIDEO: "on"`, deploy the Worker, then the database mirror for `on`. Every
+   business with a time zone is served.
 
-Rollback at any step: `MENTORING_VIDEO: "off"` and a vars deploy — routes answer `MENTORING_OFF`,
+Rollback at any step: the database mirror back to `off` FIRST (no new face-to-face booking can be
+made), then `MENTORING_VIDEO: "off"` and a vars deploy — routes answer `MENTORING_OFF`,
 the cron stops, every row and every meeting stays harmless (a meeting is nothing but an id until a
 token is used). Kill switch without a deploy: `wrangler secret delete REALTIMEKIT_API_TOKEN` makes
 the feature unconfigured on the next isolate (same effect, no code path at all). Rooms already
 open stay open until their tokens are revoked (below): switching off does not end calls in
 progress, and the cron that would end them is off too — set INACTIVE by hand if that matters.
+
+## The database mirror of the switch
+
+Whether a client may BOOK a face-to-face session is the database's to say (`booking_menu`,
+`booking_create`, `service_save` read `video_bookings_open(business)`), so the Worker's switch has a
+mirror there: the `platform_settings` row `mentoring_video_bookings` (`bool_value`, born `false`) and
+the table `mentoring_video_pilot` (one row per pilot business id). Keep them in step with the vars:
+
+| `MENTORING_VIDEO` | `mentoring_video_bookings` | `mentoring_video_pilot` |
+| --- | --- | --- |
+| `off` | `false` | (ignored) |
+| `pilot` | `true` | exactly the ids in `MENTORING_VIDEO_PILOT_BUSINESSES` |
+| `on` | `true` | empty |
+
+To open, the Worker first and the database second; to close, the database first and the Worker
+second — so a face-to-face booking never exists for a business the Worker would not serve. As
+`postgres` (SQL editor or Management API), for example for the pilot:
+
+```sql
+begin;
+delete from public.mentoring_video_pilot;
+insert into public.mentoring_video_pilot (business_id) values ('<pilot business id>');
+update public.platform_settings set bool_value = true, updated_at = now() where key = 'mentoring_video_bookings';
+commit;
+```
+
+With the key `false`, the specialist's editor shows face-to-face as unavailable, the booking menu
+reports every service as without video, and a face-to-face booking is refused; nothing stored is
+rewritten, so closing and reopening loses no setting.
 
 ## Tokens: what they are and how they end
 
@@ -150,9 +191,10 @@ hour) — verify the current price on Cloudflare's pricing page before raising t
 
 ## What the cron does (every five minutes, `worker/mentoring/provision.ts`)
 
-1. `mentoring_materialize_due(72, pilot ids or null, limit)` — sessions for approved bookings
-   starting within 72 h (30 min back), `limit` = min(1000, cap − materialized today). The day's
-   counter lives in KV (`himmi:v2:mentoring:materialized:<yyyy-mm-dd>`); without it nothing is
+1. `mentoring_materialize_due(72, pilot ids or null, limit)` — sessions for approved face-to-face
+   (`mode = 'video'`) bookings starting within 72 h (30 min back, by `starts_at`), `limit` =
+   min(1000, cap − materialized today). The day's counter lives in KV
+   (`himmi:v2:mentoring:materialized:<yyyy-mm-dd>`); without it nothing is
    materialized (fail closed; the join path still works on demand).
 2. a chunk of the cron's share and of the total budget (halving until granted);
 3. closing FIRST, within its reserve: `mentoring_close_claim(min(200, reserve / 2), 300)` hands

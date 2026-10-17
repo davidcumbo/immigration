@@ -10,6 +10,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { PageHeader } from '../components/ui/PageHeader';
 import { UiEmptyState, UiSegmented } from '../components/ui/Surface';
+import { Switch } from '../components/ui/Switch';
 import { JobCardSkeleton } from '../components/ui/Skeleton';
 import { TalentTabs } from '../components/talentProfile/TalentTabs';
 import { useCvLabels } from '../components/talentProfile/useCvLabels';
@@ -410,12 +411,17 @@ function ShowToggle({ profile, patch, section }: { profile: TalentProfile; patch
   const hidden = new Set(profile.hidden_sections ?? []);
   const shown = !hidden.has(key);
   return (
-    <button type="button" role="switch" aria-checked={shown} aria-label={`${t('tpShowOnCv')}: ${t(`tpSection_${section}`)}`}
-      onClick={() => patch({ hidden_sections: shown ? [...hidden, key] : [...hidden].filter((k) => k !== key) })}
-      className="tp-choice tp-choice--sm shrink-0">
-      {shown ? <Eye size={13} aria-hidden="true" /> : <EyeOff size={13} aria-hidden="true" />}
-      {shown ? t('tpShown') : t('tpHidden')}
-    </button>
+    <div className="flex shrink-0 items-center gap-3">
+      <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+        {shown ? <Eye size={13} aria-hidden="true" /> : <EyeOff size={13} aria-hidden="true" />}
+        {shown ? t('tpShown') : t('tpHidden')}
+      </span>
+      <Switch
+        checked={shown}
+        label={`${t('tpShowOnCv')}: ${t(`tpSection_${section}`)}`}
+        onChange={(next) => patch({ hidden_sections: next ? [...hidden].filter((k) => k !== key) : [...hidden, key] })}
+      />
+    </div>
   );
 }
 
@@ -530,11 +536,17 @@ function PrivacySection({ profile, patch, onDelete }: { profile: TalentProfile; 
             {profile.visibility === 'private' ? t('tpDiscoverablePrivate') : t('tpDiscoverableDesc')}
           </span>
         </span>
-        <button type="button" role="switch" aria-checked={Boolean(profile.discoverable) && profile.visibility !== 'private'} aria-label={t('tpDiscoverable')}
-          disabled={profile.visibility === 'private'} onClick={() => patch({ discoverable: !profile.discoverable })}
-          className="tp-choice tp-choice--sm shrink-0">
-          {profile.discoverable && profile.visibility !== 'private' ? t('tpOn') : t('tpOff')}
-        </button>
+        <div className="flex shrink-0 items-center gap-3">
+          <span className="text-xs font-semibold text-muted-foreground">
+            {profile.discoverable && profile.visibility !== 'private' ? t('tpOn') : t('tpOff')}
+          </span>
+          <Switch
+            checked={Boolean(profile.discoverable) && profile.visibility !== 'private'}
+            label={t('tpDiscoverable')}
+            disabled={profile.visibility === 'private'}
+            onChange={(next) => patch({ discoverable: next })}
+          />
+        </div>
       </div>
       {profile.visibility === 'public' && link && (
         <div className="flex flex-col gap-2 rounded-2xl border border-border p-3">

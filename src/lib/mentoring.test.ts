@@ -486,17 +486,11 @@ describe('the SDK stays in one lazy chunk', () => {
     expect(readSource('src/components/ui/surface.css')).toContain('[data-liquid="dark"]) { --color-error: var(--theme-error-on-dark); }');
   });
 
-  it('the Join button is the X blue with black, bold type', () => {
+  it('the Join button is the platform primary pill, not a hand-rolled blue (surface.css paints it X blue, black and bold)', () => {
     const button = readSource('src/components/mentoring/JoinSessionButton.tsx');
-    expect(button).toContain('bg-[#1d9bf0]');
-    expect(button).toContain('hover:bg-[#1a8cd8]');
-    expect(button).toContain('text-black');
-    expect(button).toContain('font-bold');
-    expect(button).not.toMatch(/ui-pill--primary|ui-control--primary|text-white/);
-  });
-
-  it('the time zone card\'s Save is black bold lettering on the blue, like every button on the accent', () => {
-    const card = readSource('src/components/mentoring/TimezoneCard.tsx');
-    expect(card).toMatch(/variant="primary" className="!font-bold !text-black"/);
+    expect(button).toContain('ui-pill ui-pill--primary ui-pill--keep-label');
+    expect(button).toContain('ui-control ui-control--primary');
+    expect(button).not.toMatch(/bg-\[#1d9bf0\]|text-white/);
+    expect(readSource('src/components/ui/surface.css')).toMatch(/body \.ui-pill--primary \{[^}]*color: #000000;[^}]*font-weight: 700;/);
   });
 });

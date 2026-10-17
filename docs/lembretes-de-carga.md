@@ -295,6 +295,31 @@ tempo da base a quente. **O quê:** juntar `rec_get_config()` à chamada por vis
 (uma instrução em vez de duas) e semear a query `recommendations.config` com a resposta. Atenção:
 `homeFeedSessions` decide o caminho do feed — medir a ordem em que a Home precisa dele.
 
+## 12. Marcações: horários livres (`booking_slots_shared`) e listas (`booking_list`)
+
+**Hoje (desenho de 2026-10-16, ainda sem tráfego):** os horários livres de um serviço chegam pela
+rota `GET /api/bookings/slots` (`worker/bookings/api.ts`): uma entrada KV partilhada por
+serviço-semana (60 s) e, quando falha, `booking_slots_shared` — uma só consulta set-based (dias ×
+regras × passos, um anti-join às marcações pelo índice `bookings_open_business_starts_idx`) — pelo
+semáforo de leituras partilhadas (3 em voo, 24 em fila; fila cheia = 503, nunca uma semana vazia).
+Nenhuma leitura de horários por visitante chega ao Postgres. As listas ("As minhas marcações",
+Agenda) são `booking_list` por visitante, página a página por cursor, no máximo 100 linhas.
+
+**Porque espera:** com 17 marcações e 8 serviços, gerar a semana no momento custa menos do que
+manter uma tabela pré-calculada e as invalidações de que ela precisaria.
+
+**Fazer quando:**
+- `booking_slots_shared` > 5 chamadas/s sustentadas, ou p95 > 20 ms → **pré-calcular** a
+  disponibilidade por serviço-semana numa tabela, refrescada a cada mudança de marcação (criar,
+  decidir, cancelar, expirar) e de horário (`availability_save`) ou de serviço (`service_save`); a
+  rota passa a ler essa tabela em vez do gerador.
+- `booking_list` p95 > 20 ms → índices de cobertura para os âmbitos mais lidos (cliente
+  `upcoming`, especialista `requests` e `upcoming`), ou passá-la para trás de uma rota do Worker.
+
+**Como medir:** `pg_stat_statements` para as duas funções (taxa actual, ver acima); no Worker, as
+linhas `cache` com `resource: "booking_slots"` (hit/miss) e `shared_read_rpc` com
+`function: "booking_slots_shared"` (`queued_ms`, `upstream_ms`); os 503 da rota em `himmih_api`.
+
 ## Não esperar pela carga (pendentes de segurança/correcção)
 
 - **Realtime:** não está a replicar e oscila; retirá-lo a favor do hub de chat depois de o hub ser
