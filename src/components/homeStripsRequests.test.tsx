@@ -833,6 +833,61 @@ describe('two first pages in flight at once (a pull to refresh, "back to the top
     expect(shortDrawn('sh1')).toBe(true);
     expect(homePages()).toHaveLength(1);
   });
+
+  // A block answer is kept per author set, and the strip's rows can move to another set after it:
+  // the answer for the set held then is older, or not in yet, or fails. None of them may draw sX.
+
+  /**
+   * The seed of PAGE_WITH_X (rows {u1, uX}, "nobody is blocked", order [s1, sX]); then uX blocks the
+   * viewer, a refresh fails, and the strip's own rows {u1, u9, uX} get a check that names uX.
+   */
+  async function blockLearntAboutOtherAuthors() {
+    await homeWithX();
+    net.blocked = ['uX'];
+    net.rows = [S1, OPEN_STORY, BLOCKED_STORY];
+    net.home = 'unavailable';
+    act(() => { void client!.invalidateQueries({ queryKey: ['turismo-stories-strip'] }); });
+    act(() => { void feed!.refresh(); });
+    await advance(800);
+    expect(stripRequests()).toContain('rpc:rec_blocked_among');
+    expect(drawn('s1')).toBe(true);
+    expect(drawn('sX')).toBe(false);
+  }
+
+  it('PA: the rows go back to the seeded author set, whose older answer said "nobody is blocked": sX is never drawn, and nothing more is asked', async () => {
+    await blockLearntAboutOtherAuthors();
+    const before = stripRequests();
+    // s9 is gone (deleted, expired off the server): the rows are {u1, uX} again — the seed's key.
+    net.rows = [S1, BLOCKED_STORY];
+    act(() => { void client!.invalidateQueries({ queryKey: ['turismo-stories-strip'] }); });
+    const strip = await watchStrip('s1', 1500, 'sX');
+    expect(strip.neverSeen).toBe(false);
+    expect(drawn('s1')).toBe(true);
+    expect(stripRequests()).toEqual([...before, 'rpc:get_paginated_turismo_posts'].sort());
+  });
+
+  it('PB: the rows become a new author set whose check is on its way: the seeded order from before the block does not vouch for sX', async () => {
+    await blockLearntAboutOtherAuthors();
+    const before = stripRequests();
+    net.rows = [S1, BLOCKED_STORY, NEW_STORY];
+    net.latency.block = 3000;
+    act(() => { void client!.invalidateQueries({ queryKey: ['turismo-stories-strip'] }); });
+    const strip = await watchStrip('s1', 1500, 'sX');
+    expect(strip.neverSeen).toBe(false);
+    expect(drawn('s1')).toBe(true);
+    expect(stripRequests()).toEqual([...before, 'rpc:get_paginated_turismo_posts', 'rpc:rec_blocked_among'].sort());
+  });
+
+  it('PC: … and that check FAILS: sX stays hidden, and nothing more is asked', async () => {
+    await blockLearntAboutOtherAuthors();
+    const before = stripRequests();
+    net.rows = [S1, BLOCKED_STORY, NEW_STORY];
+    net.blockedAnswer = 'error';
+    act(() => { void client!.invalidateQueries({ queryKey: ['turismo-stories-strip'] }); });
+    const strip = await watchStrip('s1', 1500, 'sX');
+    expect(strip.neverSeen).toBe(false);
+    expect(stripRequests()).toEqual([...before, 'rpc:get_paginated_turismo_posts', 'rpc:rec_blocked_among'].sort());
+  });
 });
 
 describe('a block or a mute the viewer makes is honoured at once, asking nothing', () => {

@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Camera, Plus } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
@@ -17,7 +17,7 @@ import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { fetchRecommendations } from '../lib/recommendations/client';
 import { fetchBlockedAmong } from '../lib/recommendations/blocking';
-import { HOME_STRIP_LIMIT, homeStripAuthorIds } from '../lib/homeStrips';
+import { HOME_STRIP_LIMIT, LAST_CLEARANCE_MAX_AGE_MS, homeStripAuthorIds, knownStoryBlocks } from '../lib/homeStrips';
 import { storiesStripDraw } from '../lib/storiesStrip';
 import { useReadyGate } from '../hooks/useReadyGate';
 import { useBefore } from '../hooks/useBefore';
@@ -40,13 +40,6 @@ const STRIP_LIMIT = HOME_STRIP_LIMIT;
  * aggregator's answer). It never lifts the block check: see `blockAnswered` below.
  */
 const STRIP_READY_DEADLINE_MS = 1200;
-
-/**
- * The oldest answer whose cleared authors may stay on the strip while a NEW author set is being
- * checked, and the oldest block answer that stands while a fresher one is on its way: no older than
- * the strip's own answers are kept in the cache once nothing observes them (sensitiveQueryOptions).
- */
-const LAST_CLEARANCE_MAX_AGE_MS = QUERY_TIMING.sensitiveGcTime;
 
 /** The oldest ranking that still vouches for a story without a block answer: its staleTime (sensitiveQueryOptions). */
 const RANKING_FRESH_MS = QUERY_TIMING.frequentlyChangingStaleTime;
@@ -238,6 +231,30 @@ export function StoriesCoverflow() {
   const blockChecking = blockPending || (blockAnswer === undefined && blockFetchStatus === 'fetching');
   const sessionBlocked = useSessionBlocks();
 
+  // Whoever a block answer about ANOTHER author set names (lib/homeStrips.ts knownStoryBlocks): one
+  // given in the last LAST_CLEARANCE_MAX_AGE_MS, or after the answer that stands now. The answer for
+  // the authors held now can be older than one about other authors (the rows went back to an older
+  // set, or on to a new one still being checked or whose check failed); neither it, nor a ranking or
+  // a clearance from before, may draw an author that newer answer named. Read through the query
+  // cache's own events, so the strip is drawn again the moment such an answer lands; reading it asks
+  // for nothing.
+  const queryClient = useQueryClient();
+  const knownSince = blockAnswer === undefined ? Number.POSITIVE_INFINITY : blockAnsweredAt;
+  const subscribeToCache = useCallback(
+    (onChange: () => void) => queryClient.getQueryCache().subscribe(onChange),
+    [queryClient],
+  );
+  const knownBlockedList = useSyncExternalStore(subscribeToCache, () =>
+    knownStoryBlocks(
+      queryClient.getQueryCache(),
+      viewerId,
+      Math.min(Date.now() - LAST_CLEARANCE_MAX_AGE_MS, knownSince),
+    ).join(','));
+  const knownBlocked = useMemo<ReadonlySet<string>>(
+    () => (knownBlockedList === '' ? NO_ACCOUNTS : new Set(knownBlockedList.split(','))),
+    [knownBlockedList],
+  );
+
   // The authors the last answer that stood cleared, and when it came: while a NEW author set is
   // being checked (a refetch brought a new story), they stay on the strip — only the unchecked ones
   // wait — so a refresh neither flashes the skeleton nor draws an unchecked story. Only while that
@@ -295,10 +312,11 @@ export function StoriesCoverflow() {
     stories: expiredFiltered,
     answer: blockAnswer,
     sessionBlocks: sessionBlocked,
+    knownBlocked,
     ranking: (storyRanking?.items ?? []).map((item) => item.id),
     rankingFresh,
     cleared: clearedWhileChecking,
-  }), [expiredFiltered, blockAnswer, sessionBlocked, storyRanking, rankingFresh, clearedWhileChecking]);
+  }), [expiredFiltered, blockAnswer, sessionBlocked, knownBlocked, storyRanking, rankingFresh, clearedWhileChecking]);
   const activeStories = draw.shown;
 
   // What each card says: only the author's name (the owner, 2026-10-08) — the avatar is drawn

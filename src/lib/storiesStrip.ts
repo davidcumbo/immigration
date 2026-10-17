@@ -26,6 +26,11 @@ export interface StoriesStripInput<T extends StripStory> {
   answer: ReadonlySet<string> | undefined;
   /** Accounts the viewer blocked or muted in this session (lib/recommendations/blocking.ts). */
   sessionBlocks: ReadonlySet<string>;
+  /**
+   * Accounts a block answer about ANOTHER author set names, given recently or after `answer`
+   * (lib/homeStrips.ts knownStoryBlocks): hidden whatever `answer`, a ranking or `cleared` says.
+   */
+  knownBlocked: ReadonlySet<string>;
   /** The ranker's order, story ids. */
   ranking: readonly string[];
   /** The ranking is a fresh answer (not stale, not invalidated): only then does it vouch for a story. */
@@ -44,7 +49,7 @@ export interface StoriesStripInput<T extends StripStory> {
  * them names it, so its status is unknown and it is refused (`mayShow`).
  */
 export interface StoryAllowance {
-  /** The standing answer's blocked authors, with this session's blocks. */
+  /** The standing answer's blocked authors, with the other answers' known blocks and this session's. */
   blocked: ReadonlySet<string>;
   /** Authors of held stories a standing answer cleared — or, while it is re-asked, the last one did. */
   authors: ReadonlySet<string>;
@@ -70,22 +75,24 @@ const byRank = (rank: ReadonlyMap<string, number>) => (a: StripStory, b: StripSt
   (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER);
 
 export function storiesStripDraw<T extends StripStory>(input: StoriesStripInput<T>): StoriesStripDraw<T> {
-  const { stories, answer, sessionBlocks, ranking, rankingFresh, cleared } = input;
+  const { stories, answer, sessionBlocks, knownBlocked, ranking, rankingFresh, cleared } = input;
   const rank = new Map(ranking.map((id, index) => [id, index]));
   const vouched: ReadonlySet<string> = rankingFresh ? new Set(ranking) : NOBODY;
+  // Known from other answers, or blocked in this session: hidden in both branches below.
+  const alwaysBlocked = withSessionBlocks(knownBlocked, sessionBlocks);
 
   if (answer === undefined) {
     // FAIL CLOSED. Shown are only the stories a fresh ranking vouched for, and — while their
     // re-check is on its way — those whose author the last answer cleared. Ranked first, in the
-    // ranker's order. Nothing else from the held list.
-    const allowance: StoryAllowance = { blocked: sessionBlocks, authors: cleared, stories: vouched };
+    // ranker's order. Nothing else from the held list, and never an author a block answer named.
+    const allowance: StoryAllowance = { blocked: alwaysBlocked, authors: cleared, stories: vouched };
     return {
       shown: stories.filter((story) => mayShow(allowance, story)).sort(byRank(rankingFresh ? rank : new Map())),
       allowance,
     };
   }
 
-  const blocked = withSessionBlocks(answer, sessionBlocks);
+  const blocked = withSessionBlocks(answer, alwaysBlocked);
   const notBlocked = blocked.size > 0 ? stories.filter((story) => !blocked.has(story.user_id)) : [...stories];
   const allowance: StoryAllowance = { blocked, authors: new Set(notBlocked.map((story) => story.user_id)), stories: vouched };
   if (rank.size === 0) return { shown: notBlocked, allowance };

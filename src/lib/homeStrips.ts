@@ -5,6 +5,18 @@
  * key and the seed would land nowhere.
  */
 
+import type { QueryCache } from '@tanstack/react-query';
+import { queryKeys } from './queryKeys';
+import { QUERY_TIMING } from './queryPolicy';
+
+/**
+ * How long a block answer of the stories strip is remembered over the answers for other author
+ * sets (`knownStoryBlocks`), and the oldest answer whose cleared authors may stay drawn while a new
+ * author set is checked: no older than the strip's own answers are kept once nothing observes them
+ * (sensitiveQueryOptions).
+ */
+export const LAST_CLEARANCE_MAX_AGE_MS = QUERY_TIMING.sensitiveGcTime;
+
 /** Enough to fill the stories coverflow several swipes deep without paging it. */
 export const HOME_STRIP_LIMIT = 12;
 
@@ -16,6 +28,27 @@ export const HOME_STRIP_LIMIT = 12;
  */
 export function homeStripAuthorIds(stories: ReadonlyArray<{ user_id: string }>): string[] {
   return Array.from(new Set(stories.map((story) => story.user_id))).sort();
+}
+
+/**
+ * Everyone a stories-strip block answer held for `viewerId` names as blocked with the viewer —
+ * whichever author set the answer was about — if it was given at or after `since`, sorted. An
+ * answer is a key per author set, so the answer for the set held NOW can be older than one
+ * given since about another set (a refetch brought other rows, a page seeded a third): that
+ * newer block must not be undone by the older answer, nor by a ranking or a clearance from
+ * before it. So both the Home aggregator's seed (hooks/useHomeFeed.ts) and the strip's draw
+ * (components/StoriesCoverflow.tsx, lib/storiesStrip.ts) hide whoever this names. It only adds
+ * blocks: hiding more is safe, and the strip's next answer outlives it.
+ */
+export function knownStoryBlocks(cache: QueryCache, viewerId: string | null | undefined, since: number): string[] {
+  if (!viewerId) return [];
+  const known = new Set<string>();
+  for (const query of cache.findAll({ queryKey: queryKeys.recommendations.blockedAmongScope(viewerId, 'stories') })) {
+    const { data, dataUpdatedAt } = query.state;
+    if (!(data instanceof Set) || dataUpdatedAt < since) continue;
+    data.forEach((id) => { if (typeof id === 'string') known.add(id); });
+  }
+  return [...known].sort();
 }
 
 /**

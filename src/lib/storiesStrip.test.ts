@@ -25,6 +25,7 @@ function draw(input: Partial<StoriesStripInput<StripStory>>) {
     stories: [S1, S9, SX, SY],
     answer: undefined,
     sessionBlocks: NONE,
+    knownBlocked: NONE,
     ranking: [],
     rankingFresh: true,
     cleared: NONE,
@@ -61,6 +62,16 @@ describe('the Home stories strip: what it may draw', () => {
 
   it('with no answer, a session block wins over a vouch and over a clearance', () => {
     expect(draw({ ranking: ['sX'], cleared: new Set(['uX']), sessionBlocks: new Set(['uX']) })).toEqual({ shown: [], allowed: [] });
+  });
+
+  it('a block another author set\'s answer named wins over the standing answer for this set', () => {
+    expect(draw({ answer: new Set(), knownBlocked: new Set(['uX']) })).toEqual({ shown: ['s1', 's9', 'sY'], allowed: ['s1', 's9', 'sY'] });
+    expect(draw({ answer: new Set(), knownBlocked: new Set(['uX']), ranking: ['sX', 's1'] }).shown).toEqual(['s1']);
+  });
+
+  it('with no answer, a block another author set\'s answer named wins over a vouch and over a clearance', () => {
+    expect(draw({ ranking: ['sX', 's9'], cleared: new Set(['uX', 'u1']), knownBlocked: new Set(['uX']) }))
+      .toEqual({ shown: ['s9', 's1'], allowed: ['s1', 's9'] });
   });
 });
 
