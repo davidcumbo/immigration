@@ -178,6 +178,7 @@ const es: Record<string, string> = {
   "marketOtherCategories": "Otras categorías",
   "orgProducts": "Productos",
   "orgOpenJobs": "Vacantes abiertas",
+  "orgSearchPlaceholder": "Buscar en {name}",
   "orgNotFound": "Esta organización no está disponible.",
   "orgLoadError": "No se pudo abrir esta página.",
   "orgNoProductsYet": "Aún no hay productos a la venta.",

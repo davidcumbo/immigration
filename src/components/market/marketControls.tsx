@@ -68,8 +68,6 @@ export function useMarketSaving() {
   return { canSave: !!session, savedIds: savedIds.ids, savedCount: savedIds.count, pendingId, toggleSaved };
 }
 
-export type MarketSaving = ReturnType<typeof useMarketSaving>;
-
 /** The cart in the bar: the round control every page's bar uses, with how many products it holds. */
 export function CartControl({ count }: { count: number }) {
   const { t } = useLanguage();
