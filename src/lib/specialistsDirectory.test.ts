@@ -82,9 +82,10 @@ describe('what /specialists reads', () => {
     expect(PAGE).toContain('return directory.pages.flatMap((page) => {');
   });
 
-  it('the rating badge is drawn only when there are reviews, black on the blue accent', () => {
+  it('the rating is drawn only when there are reviews, as bare stars in the blue', () => {
     expect(PAGE).toContain('{specialist.rating !== null && (');
-    expect(PAGE).toContain('bg-accent text-black');
+    expect(PAGE).toContain('<span className="specialist-card-rating" role="img"');
+    expect(readSource('src/components/specialists/specialists.css')).toContain('.specialist-card-rating > svg.specialist-star-on { fill: #1d9bf0; }');
   });
 
   // The owner, 2026-10-17: "os cards e o input de pesquisa, como a página de produtos dentro duma

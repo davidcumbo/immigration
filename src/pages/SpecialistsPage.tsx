@@ -242,9 +242,9 @@ function SpecialistCard({ specialist }: { specialist: Specialist }) {
               <div className="specialist-card-marks-row">
                 {/* The rating as stars only — no number (owner, 2026-10-17); its value is read out. */}
                 {specialist.rating !== null && (
-                  <span className="specialist-card-rating bg-accent text-black" role="img" aria-label={`${specialist.rating.toFixed(1)} / 5`}>
+                  <span className="specialist-card-rating" role="img" aria-label={`${specialist.rating.toFixed(1)} / 5`}>
                     {[1, 2, 3, 4, 5].map((star) => (
-                      <Star key={star} className={star <= Math.round(specialist.rating!) ? 'fill-black' : undefined} aria-hidden="true" />
+                      <Star key={star} className={star <= Math.round(specialist.rating!) ? 'specialist-star-on' : 'specialist-star-off'} aria-hidden="true" />
                     ))}
                   </span>
                 )}

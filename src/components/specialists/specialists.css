@@ -143,20 +143,18 @@ body .specialist-card-name {
 }
 .specialist-card-place > svg { flex: none; width: 11px; height: 11px; }
 :is(#root, body) .specialist-card-seal { flex: none; width: 26px; height: 26px; vertical-align: 0; }
-/* The rating: black and bold on the blue (the colours come from `bg-accent text-black`). */
+/* The rating: the stars alone, no frame around them (owner, 2026-10-17: "remova o contorno que está nas
+   estrelas") — filled in the HIMMIH blue up to the average, the rest a white veil; no stroke. */
 .specialist-card-rating {
   display: inline-flex;
   align-items: center;
   gap: 1px;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 800;
   line-height: 1;
-  white-space: nowrap;
 }
-.specialist-card-rating > svg { flex: none; width: 11px; height: 11px; }
+.specialist-card-rating > svg { stroke: none; }
+.specialist-card-rating > svg.specialist-star-on { fill: #1d9bf0; }
+.specialist-card-rating > svg.specialist-star-off { fill: rgba(255, 255, 255, 0.6); }
+.specialist-card-rating > svg { flex: none; width: 14px; height: 14px; }
 @supports (width: 1cqi) {
   body .specialist-card-name {
     left: clamp(8px, 6cqi, 12px);
@@ -178,13 +176,7 @@ body .specialist-card-name {
   }
   .specialist-card-place > svg { width: clamp(9px, 6cqi, 11px); height: clamp(9px, 6cqi, 11px); }
   :is(#root, body) .specialist-card-seal { width: clamp(20px, 14cqi, 26px); height: clamp(20px, 14cqi, 26px); }
-  .specialist-card-rating {
-    gap: 1px;
-    height: clamp(20px, 13cqi, 24px);
-    padding: 0 clamp(6px, 4.4cqi, 8px);
-    font-size: clamp(10px, 6.6cqi, 12px);
-  }
-  .specialist-card-rating > svg { width: clamp(9px, 6cqi, 11px); height: clamp(9px, 6cqi, 11px); }
+  .specialist-card-rating > svg { width: clamp(11px, 7.6cqi, 15px); height: clamp(11px, 7.6cqi, 15px); }
 }
 
 /* What a specialist has, under the photo: the category, then the menu of services. */
