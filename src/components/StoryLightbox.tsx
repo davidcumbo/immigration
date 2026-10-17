@@ -28,6 +28,7 @@ import type { AdSlotChoice } from '../lib/ads/types';
 import { StoryAdSlide } from './ads/StoryAdSlide';
 import { markStorySeen } from '../lib/storySeen';
 import { StoryEndSlide } from './StoryEndSlide';
+import { useStoryBox } from './story/useStoryBox';
 import { fetchCompanions } from '../lib/recommendations/accompany';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
@@ -128,40 +129,6 @@ interface StoryLightboxProps {
    * see `stories` below — including one the caller no longer holds.
    */
   allowance?: StoryAllowance;
-}
-
-/**
- * Below this width the viewer is genuinely full-screen (a phone IS the screen, so that's
- * what "exactly like Instagram" means there). At or above it — a real desktop window — a
- * full-bleed story stretched across the whole browser width looked broken, not immersive,
- * so it goes back to what this viewer always did on desktop: a centred, phone-proportioned
- * card over a dimmed backdrop. Same breakpoint the rest of the app treats as "desktop"
- * (Tailwind's `md`).
- */
-const DESKTOP_BREAKPOINT = 768;
-const MODAL_MAX_WIDTH = 420;
-const MODAL_ASPECT = 16 / 9;
-
-function useStoryBox() {
-  const read = () => {
-    const vw = typeof window === 'undefined' ? 1024 : window.innerWidth;
-    const vh = typeof window === 'undefined' ? 768 : window.innerHeight;
-    const isDesktop = vw >= DESKTOP_BREAKPOINT;
-    if (!isDesktop) {
-      return { isDesktop, left: 0, top: 0, width: vw, height: vh };
-    }
-    const width = Math.min(vw - 48, MODAL_MAX_WIDTH);
-    const height = Math.min(vh - 48, Math.round(width * MODAL_ASPECT));
-    return { isDesktop, left: (vw - width) / 2, top: (vh - height) / 2, width, height };
-  };
-
-  const [box, setBox] = useState(read);
-  useEffect(() => {
-    const onResize = () => setBox(read());
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-  return box;
 }
 
 /**

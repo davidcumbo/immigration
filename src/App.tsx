@@ -127,6 +127,7 @@ import logoImg from './assets/images/regenerated_image_1778660882384.png';
 import { QueryProvider } from './components/QueryProvider';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PublishSlot } from './components/publish/PublishSlot';
+import { ActiveCallHost } from './components/mentoring/call/ActiveCallHost';
 import { UpdateAvailableBanner } from './components/UpdateAvailableBanner';
 import { InstallPromptProvider } from './lib/InstallPromptContext';
 import { InstallPromptSheet } from './components/InstallPromptSheet';
@@ -703,6 +704,9 @@ function AppContent() {
         {session && <Suspense fallback={null}><SaveToCollectionHost /></Suspense>}
         {/* Shorts and stories being published in the background — on every screen, until they finish. */}
         {session?.user?.id && <PublishSlot userId={session.user.id} />}
+        {/* The video call in progress: full screen on its /session page, a floating window on every
+            other one (lib/activeCall.ts). Draws nothing — and downloads nothing — without a call. */}
+        {session && <ActiveCallHost />}
         {/* Admin-issued photo/GPS demands lock the app until fulfilled (RLS-backed). */}
         {session && <ComplianceGate />}
       </BookingProvider>

@@ -9,6 +9,7 @@ import { uploadToR2 } from './storage';
 import { logWorkerSession, type WorkerPermission } from './financeClient';
 import { clearPlaybackTokenCache } from './shortsClient';
 import { clearMentoringJoins } from './mentoring';
+import { clearActiveCall } from './activeCall';
 import { clearRouteState } from './routeState';
 import { resetHomeAggregator } from './homeAggregatorClient';
 import { adoptSessionBlocksViewer, clearSessionBlocks } from './recommendations/blocking';
@@ -276,6 +277,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // The same for video-session participant tokens (lib/mentoring.ts): one would let the
           // next account on this device walk into the previous one's call.
           clearMentoringJoins();
+          // And the call in progress, if any: it is that account's (lib/activeCall.ts).
+          clearActiveCall();
           clearRouteState();
           // Whether the Home aggregator serves this account (it decides per account), what its
           // first pages said — a page of the leaving account still in flight must not seed the
@@ -318,6 +321,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     queryClient.clear();
     clearPlaybackTokenCache();
     clearMentoringJoins();
+    clearActiveCall();
     clearRouteState();
     resetHomeAggregator();
     clearSessionBlocks();

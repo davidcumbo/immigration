@@ -1,4 +1,6 @@
 import { supabase } from './supabase';
+import { normalizeUserText } from './textSecurity';
+import { safeHttpsHref } from './safeUrl';
 
 /**
  * Client for the Worker-mediated social toggle routes (production hardening).
@@ -217,6 +219,10 @@ export interface MentoringJoinReady {
   /** endsAt + 15 min: when the player sends the person out by itself. */
   leaveAt: string;
   meetingId: string | null;
+  /** The call screen's header: the booked service, and the other party as the platform shows them ('' / null when absent). */
+  serviceTitle: string;
+  counterpartName: string;
+  counterpartAvatarUrl: string | null;
 }
 
 export type MentoringJoinFailureReason = 'unauthorized' | 'locked' | 'rateLimited' | 'invalid' | 'server' | 'network';
@@ -269,6 +275,8 @@ export interface MentoringUpcomingResponse {
 }
 
 const PREPARING_RETRY_AFTER_DEFAULT = 3;
+/** The longest service title or name the call header shows (the Worker's own bound is the same or lower). */
+const JOIN_TEXT_MAX = 120;
 const isMentoringRole = (value: unknown): value is MentoringRole => value === 'mentor' || value === 'client';
 /** A body's `now` stamp, read as data: the string it is, or nothing. */
 const serverNowOf = (body: Record<string, unknown>): string | undefined => (typeof body.now === 'string' ? body.now : undefined);
@@ -333,6 +341,10 @@ export const mentoringApi = {
       endsAt: data.endsAt,
       leaveAt: data.leaveAt,
       meetingId: typeof data.meetingId === 'string' ? data.meetingId : null,
+      // Shown as text and as an <img src>: bounded and cleaned here too, whatever the Worker sent.
+      serviceTitle: normalizeUserText(data.serviceTitle, JOIN_TEXT_MAX).trim(),
+      counterpartName: normalizeUserText(data.counterpartName, JOIN_TEXT_MAX).trim(),
+      counterpartAvatarUrl: safeHttpsHref(data.counterpartAvatarUrl) ?? null,
       ...(serverNow ? { serverNow } : {}),
     };
   },

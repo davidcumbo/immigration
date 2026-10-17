@@ -601,6 +601,10 @@ body .ui-segmented > button {
   font-size: 14px;
   font-weight: 600;
 }
+/* Options that share the whole width in equal parts (a full-width choice whose labels differ in
+   length, the booking's Face-to-Face | Chat) — a line under it can then sit under each option. */
+body .ui-segmented--fill { display: flex; }
+body .ui-segmented--fill > button { flex: 1 1 0; min-width: 0; }
 body .ui-segmented > button[aria-pressed="true"],
 body .ui-segmented > button[aria-selected="true"],
 body .ui-segmented > button[aria-checked="true"] {

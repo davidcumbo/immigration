@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Video } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { localeTag } from '../../lib/i18n/language';
 import { cn } from '../../lib/utils';
 import { formatSessionTime, useMentoringUpcoming, useSessionPhase } from '../../lib/mentoring';
+import { prefetchCall } from './call/loadCallRuntime';
 
 /**
  * The ONE control that opens a video mentoring session, wherever a booking is listed: the Hub's
@@ -33,6 +34,11 @@ export function JoinSessionButton({ bookingId, compact = false, fill = false, cl
   const { enabled, byBooking } = useMentoringUpcoming();
   const session = enabled ? byBooking.get(bookingId) : undefined;
   const phase = useSessionPhase(session);
+  // While the button can be pressed, everything the press needs is fetched ahead: the session
+  // page, the call with its SDK, a warm connection to the provider (the owner: "ultra rápido").
+  useEffect(() => {
+    if (phase === 'open') prefetchCall();
+  }, [phase]);
   if (!session || phase === 'hidden') return null;
 
   const label = t('mentoringJoin');
