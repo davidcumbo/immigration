@@ -64,8 +64,16 @@ describe('the Home stories strip: what it may draw', () => {
     expect(draw({ ranking: ['s9', 'sX'], rankingFresh: false })).toEqual({ shown: [], allowed: [] });
   });
 
-  it('with no answer: the authors the last answer cleared, ranked ones first', () => {
-    expect(draw({ cleared: byAuthor(['u1', 'u9']), ranking: ['s9'] })).toEqual({ shown: ['s9', 's1'], allowed: ['s1', 's9'] });
+  it('with no answer: the authors the last answer cleared — but only what a ranking that arrived since still ranks (fail closed)', () => {
+    // Without a ranking, the clearance by author stands while the re-check is on its way.
+    expect(draw({ cleared: byAuthor(['u1', 'u9']) })).toEqual({ shown: ['s1', 's9'], allowed: ['s1', 's9'] });
+    // A ranking that has arrived since leaves s1 out. On this surface the ranker's exclusions are
+    // blocks and mutes, and the clearance came from an answer no ranking applied to, so it says
+    // nothing about that exclusion: s1 is neither drawn nor allowed by its author's clearance.
+    // (It used to be drawn after the ranked ones: an author clearance outweighed a newer exclusion.)
+    expect(draw({ cleared: byAuthor(['u1', 'u9']), ranking: ['s9'] })).toEqual({ shown: ['s9'], allowed: ['s9'] });
+    // A stale ranking excludes the same way; it just vouches for nothing on its own.
+    expect(draw({ cleared: byAuthor(['u1', 'u9']), ranking: ['s9'], rankingFresh: false })).toEqual({ shown: ['s9'], allowed: ['s9'] });
   });
 
   it('with no answer, a session block wins over a vouch and over a clearance', () => {
@@ -78,8 +86,9 @@ describe('the Home stories strip: what it may draw', () => {
   });
 
   it('with no answer, a block another author set\'s answer named wins over a vouch and over a clearance', () => {
-    expect(draw({ ranking: ['sX', 's9'], cleared: byAuthor(['uX', 'u1']), knownBlocked: new Set(['uX']) }))
+    expect(draw({ ranking: ['sX', 's9', 's1'], cleared: byAuthor(['uX', 'u1']), knownBlocked: new Set(['uX']) }))
       .toEqual({ shown: ['s9', 's1'], allowed: ['s1', 's9'] });
+    expect(draw({ cleared: byAuthor(['uX', 'u1']), knownBlocked: new Set(['uX']) })).toEqual({ shown: ['s1'], allowed: ['s1'] });
   });
 });
 
@@ -113,7 +122,9 @@ describe('what the strip lets the story viewer show: covered by the current answ
   });
 
   it('a failed or missing answer covers nobody: only the clearance while it is re-asked, and the vouched', () => {
-    expect(draw({ cleared: byAuthor(['u9']), ranking: ['sY'] }).allowed).toEqual(['s9', 'sY']);
+    expect(draw({ cleared: byAuthor(['u9']) }).allowed).toEqual(['s9']);
+    // … and a fresh ranking that leaves s9 out takes it out of the clearance too (fail closed).
+    expect(draw({ cleared: byAuthor(['u9']), ranking: ['sY'] }).allowed).toEqual(['sY']);
   });
 });
 

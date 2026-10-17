@@ -84,7 +84,6 @@ export interface StoriesStripDraw<T extends StripStory> {
 }
 
 const NOBODY: ReadonlySet<string> = new Set();
-const NO_RANK: ReadonlyMap<string, number> = new Map();
 
 export function mayShow(allowance: StoryAllowance, story: StripStory): boolean {
   return !allowance.blocked.has(story.user_id)
@@ -106,16 +105,22 @@ export function storiesStripDraw<T extends StripStory>(input: StoriesStripInput<
   if (answer === undefined) {
     // FAIL CLOSED. Shown are only the stories a fresh ranking vouched for, and — while their
     // re-check is on its way — what the last standing answer let the strip draw: by author, or by
-    // story when a ranking applied to it. Ranked first, in the ranker's order. Nothing else from the
-    // held list, and never an account `blocked` names.
-    const allowance: StoryAllowance = {
+    // story when a ranking applied to it. Never an account `blocked` names.
+    const byClearance: StoryAllowance = {
       blocked,
       authors: cleared?.authors ?? NOBODY,
       stories: union(cleared?.stories ?? NOBODY, vouched),
     };
+    if (rank.size === 0) {
+      return { shown: stories.filter((story) => mayShow(byClearance, story)), allowance: byClearance, clearance: undefined };
+    }
+    // A ranking applies here as it does to a standing answer: what it leaves out is not drawn, nor
+    // allowed — even a story whose author the clearance named (that clearance came from an answer no
+    // ranking applied to; a ranking that has arrived since and leaves the story out knows better).
+    const shown = stories.filter((story) => rank.has(story.id) && mayShow(byClearance, story)).sort(byRank(rank));
     return {
-      shown: stories.filter((story) => mayShow(allowance, story)).sort(byRank(rankingFresh ? rank : NO_RANK)),
-      allowance,
+      shown,
+      allowance: { blocked, authors: NOBODY, stories: union(new Set(shown.map((story) => story.id)), vouched) },
       clearance: undefined,
     };
   }

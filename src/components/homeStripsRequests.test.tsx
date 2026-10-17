@@ -1711,3 +1711,40 @@ describe('round 7: what the strip knew of a block is never lost, and a ranking d
     expect(stripRequests()).toEqual(['rpc:rec_recommend']);
   });
 });
+
+describe('round 7, the residual edge: a clearance by author does not outweigh a ranking that arrives while the re-check is in flight', () => {
+  it('the standing answer had no ranking (clearance by author); a fresh ranking that leaves sX out lands mid-check: sX leaves the strip and the viewer at once, nothing extra is asked', async () => {
+    // The aggregator off, the ranker answering nothing: the strip's rows [s1, sX], cleared by author.
+    net.home = 'off';
+    net.rows = [S1, BLOCKED_STORY];
+    await openHome();
+    await advance(600);
+    expect(drawn('sX')).toBe(true);
+    openStory('s1');
+    expect(inViewer()).toEqual(['s1', 'sX']);
+    // uX blocks the viewer. The rows come back with a new author set whose check is slow (3 s), and
+    // the ranking is asked again: it answers at 350 ms, leaving sX out.
+    net.blocked = ['uX'];
+    net.storyOrder = ['s1'];
+    net.rows = [S1, BLOCKED_STORY, NEW_STORY];
+    net.latency.block = 3000;
+    net.asked = [];
+    act(() => {
+      void client!.invalidateQueries({ queryKey: ['turismo-stories-strip'] });
+      void client!.invalidateQueries({ queryKey: queryKeys.recommendations.surface(VIEWER, 'stories', HOME_STRIP_LIMIT) });
+    });
+    await advance(400);
+    let onStrip = drawn('sX');
+    let inTheViewer = Boolean(inViewer()?.includes('sX'));
+    for (let elapsed = 0; elapsed < 2500; elapsed += STEP_MS) {
+      await advance(STEP_MS);
+      if (drawn('sX')) onStrip = true;
+      if (inViewer()?.includes('sX')) inTheViewer = true;
+    }
+    expect(onStrip).toBe(false);
+    expect(inTheViewer).toBe(false);
+    expect(drawn('s1')).toBe(true);
+    expect(inViewer()).toEqual(['s1']);
+    expect(stripRequests()).toEqual(['rpc:get_paginated_turismo_posts', 'rpc:rec_blocked_among', 'rpc:rec_recommend']);
+  });
+});
