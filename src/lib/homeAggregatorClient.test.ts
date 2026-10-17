@@ -102,6 +102,9 @@ describe('fetchHomePage', () => {
 
     it('a page that answers in time leaves no timer behind', async () => {
       await fetchHomePage('jwt', null, [], transport(200, PAYLOAD, 1_000));
+      // jsdom's localStorage.setItem (the page remembers "serving") queues a 0 ms storage-event timer of its
+      // own; run it, so what is left can only be the page's 6 s abort timer — which must be gone.
+      vi.advanceTimersByTime(0);
       expect(vi.getTimerCount()).toBe(0);
     });
   });
