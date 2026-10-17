@@ -411,6 +411,8 @@ export const queryKeys = {
    */
   accompany: {
     all: ['accompany'] as const,
+    /** Every per-profile status below (the prefix of `status`). */
+    statuses: ['accompany', 'status'] as const,
     status: (viewerId: ViewerId, userId: string) =>
       viewerScoped(['accompany', 'status', userId], viewerId),
     statusBatch: (viewerId: ViewerId, userIds: string[]) =>

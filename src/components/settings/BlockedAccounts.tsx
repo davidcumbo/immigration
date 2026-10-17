@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
 import { cn } from '../../lib/utils';
@@ -27,6 +28,7 @@ const CARD = 'ui-card ui-card--padded';
 export function BlockedAccounts() {
   const { t } = useLanguage();
   const { addToast } = useToast();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [blocked, setBlocked] = useState<BlockedUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,7 +54,7 @@ export function BlockedAccounts() {
     setBlocked(blocked.filter((b) => b.id !== userId));
     try {
       await unblockUser(userId);
-      invalidateAfterBlockChange(queryClient);
+      invalidateAfterBlockChange(queryClient, user?.id, userId);
       addToast(t('recSaved') || 'Saved', 'success');
     } catch {
       setBlocked(previous);

@@ -101,6 +101,7 @@ import { CompanionsListSheet } from './CompanionsListSheet';
 import { PEOPLE_PER_RAIL, PEOPLE_SUGGESTIONS_LIMIT } from '../lib/peopleSuggestions';
 import { COMMUNITIES_PER_RAIL } from '../lib/communitySuggestions';
 import { queryKeys } from '../lib/queryKeys';
+import { invalidateAfterBlockChange } from '../lib/recommendations/blocking';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -256,6 +257,38 @@ describe('a list answered after a follow settled never undoes it either', () => 
     await settle(60);
     expect(button('stopAccompanying Person p1')).not.toBeNull();
     expect(client.getQueryData(queryKeys.accompany.status(VIEWER, 'p1'))).toEqual({ following: true });
+  });
+});
+
+describe('a block made while the rails are on screen', () => {
+  const ranking = () => net.rpc.filter((call) => call.name === 'rec_recommend').map((call) => String(call.args.p_surface)).sort();
+
+  it('costs the rails\' own refetch, which seeds their cards again — not one status read per card', async () => {
+    await mountHome();
+    net.rpc = [];
+
+    // A post author elsewhere on the Home is blocked, as UserActionMenu does after block_user.
+    act(() => invalidateAfterBlockChange(client, VIEWER, 'feed-author'));
+    await settle(120);
+
+    expect(ranking()).toEqual(['communities', 'people']);
+    expect(calls('rec_accompany_status')).toBe(0);
+    expect(calls('rec_accompany_status_batch')).toBe(0);
+    expect(net.tables).toEqual([]);
+    for (const id of net.people) {
+      expect(client.getQueryState(queryKeys.accompany.status(VIEWER, id))?.isInvalidated).toBe(false);
+    }
+  });
+
+  it('reads back only the status with the blocked account itself — the one edge a block tears down', async () => {
+    await mountHome();
+    net.rpc = [];
+
+    act(() => invalidateAfterBlockChange(client, VIEWER, 'p1'));
+    await settle(120);
+
+    expect(ranking()).toEqual(['communities', 'people']);
+    expect(net.rpc.filter((call) => call.name === 'rec_accompany_status').map((call) => call.args.p_user_id)).toEqual(['p1']);
   });
 });
 
