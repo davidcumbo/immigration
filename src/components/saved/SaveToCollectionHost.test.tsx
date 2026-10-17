@@ -13,7 +13,7 @@ import { readSource } from '../../test/readSource';
  */
 vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
 vi.mock('./SaveToCollectionSheet', () => ({ SaveToCollectionSheet: () => null }));
-vi.mock('../../hooks/useSavedCollections', () => ({ usePrefetchSavedCollections: () => undefined }));
+vi.mock('../../hooks/useSavedCollections', () => ({ usePrefetchSavedCollections: () => () => undefined }));
 
 import { SaveToCollectionHost } from './SaveToCollectionHost';
 
