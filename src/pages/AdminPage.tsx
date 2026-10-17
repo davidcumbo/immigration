@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { openSafeExternalUrl, safeExternalHref } from '../lib/safeUrl';
-import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Activity, Users2, Clapperboard, Compass, Brain, RefreshCw, BadgeCheck } from 'lucide-react';
+import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Activity, Users2, Clapperboard, Compass, Brain, RefreshCw, BadgeCheck } from 'lucide-react';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Avatar } from '../components/Avatar';
@@ -29,8 +29,6 @@ import { supabase } from '../lib/supabase';
 import { messageApi } from '../lib/socialApi';
 import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from '../components/useImageCropper';
-import { AdComposerModal } from '../components/ads/AdComposerModal';
-import { AD_PLAN_COLUMNS, adPlacementLabel, formatAdPrice, parseAdPriceToCents, type AdPlan } from '../lib/adPlans';
 import { manageUser as workerManageUser, type WorkerPermission } from '../lib/financeClient';
 import {
   getAllPlansForAdmin,
@@ -257,8 +255,7 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
 // 'home' (the worker's own landing tab, not something to grant) maps to a
 // permission a worker can be granted — see
 // supabase/migrations/20260814100000_workers_all_admin_tabs.sql for the RLS
-// grants each key unlocks server-side. 'publicity_cover_chat' shares
-// 'publicity' — same underlying data, just a second view of it.
+// grants each key unlocks server-side.
 const WORKER_TAB_PERMISSION: Record<string, WorkerPermission> = {
   geral: 'geral',
   users: 'users',
@@ -268,7 +265,6 @@ const WORKER_TAB_PERMISSION: Record<string, WorkerPermission> = {
   activations: 'activations',
   deactivated: 'deactivated',
   publicity: 'publicity',
-  publicity_cover_chat: 'publicity',
   scholarships: 'scholarships',
   blog: 'blog',
   messages: 'messages',
@@ -293,7 +289,7 @@ export function AdminPage() {
   const { worker, session } = useAuth();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = (searchParams.get('tab') || 'geral') as 'home' | 'geral' | 'users' | 'businesses' | 'leadership' | 'activations' | 'publicity' | 'publicity_cover_chat' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews' | 'financial' | 'shorts' | 'paths' | 'verifications';
+  const activeTab = (searchParams.get('tab') || 'geral') as 'home' | 'geral' | 'users' | 'businesses' | 'leadership' | 'activations' | 'publicity' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews' | 'financial' | 'shorts' | 'paths' | 'verifications';
   // Memoised deliberately: queryKeys.admin.page() builds a fresh array on every
   // call, and this key is a dependency of both the warm-restore effect and the
   // snapshot-write effect below. Unmemoised, its identity changed on every
@@ -308,15 +304,6 @@ export function AdminPage() {
   const setActiveTab = (tab: string) => {
     setSearchParams({ tab });
   };
-  const [continents, setContinents] = useState<any[]>(() => cachedAdminPage?.continents || []);
-  const [countries, setCountries] = useState<any[]>(() => cachedAdminPage?.countries || []);
-  const [groups, setGroups] = useState<any[]>(() => cachedAdminPage?.groups || []);
-  const [publicities, setPublicities] = useState<any[]>(() => cachedAdminPage?.publicities || []);
-  // Pricing plans the administration sells to business pages, and the blank-slate form for
-  // adding one. Editing an existing plan is deliberately not offered: a plan a page already
-  // submitted against is a quoted price, so it is deactivated and replaced, never rewritten.
-  const [adPlans, setAdPlans] = useState<AdPlan[]>(() => cachedAdminPage?.adPlans || []);
-  const [adPlanForm, setAdPlanForm] = useState({ name: '', placement: 'feed', duration_days: 7, price: '', display_seconds: 8 });
   const [approvalSection, setApprovalSection] = useState<'posts' | 'business' | 'services' | 'menus' | 'accommodations'>('posts');
   const [approvalPendingCounts, setApprovalPendingCounts] = useState<Record<string, number>>(() => cachedAdminPage?.approvalPendingCounts || {});
   const [users, setUsers] = useState<any[]>(() => cachedAdminPage?.users || []);
@@ -421,7 +408,6 @@ export function AdminPage() {
     };
   }, [showInstructionModal, selectedInstruction, aiInstructionForm, aiInstructions, brainReadIds]);
   const [analyticsData, setAnalyticsData] = useState<any>(() => cachedAdminPage?.analyticsData || null);
-  const [showCreatePublicityModal, setShowCreatePublicityModal] = useState(false);
 
   // --- AI credits management ---
   const [creditWallets, setCreditWallets] = useState<any[]>(() => cachedAdminPage?.creditWallets || []);
@@ -512,83 +498,6 @@ export function AdminPage() {
     read_time: 5,
     is_published: true
   });
-
-  const handleCreateAdPlan = async () => {
-    const cents = parseAdPriceToCents(adPlanForm.price);
-    if (!adPlanForm.name.trim() || cents === null) {
-      addToast(t('invalidPrice'), 'error');
-      return;
-    }
-    try {
-      setLoading(true);
-      const { error } = await supabase.from('ad_plans').insert({
-        name: adPlanForm.name.trim(),
-        placement: adPlanForm.placement,
-        duration_days: Number(adPlanForm.duration_days) || 7,
-        price_cents: cents,
-        // Only carried for the Shorts placement — a feed plan has no on-screen timer.
-        display_seconds: adPlanForm.placement === 'shorts' ? Number(adPlanForm.display_seconds) || 8 : null,
-      });
-      if (error) throw error;
-      addToast(t('planSaved'), 'success');
-      setAdPlanForm({ name: '', placement: 'feed', duration_days: 7, price: '', display_seconds: 8 });
-      fetchData();
-    } catch (error: any) {
-      addToast(error.message, 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDeleteAdPlan = async (id: string) => {
-    if (!confirm(t('confirmDelete') || 'Eliminar?')) return;
-    try {
-      const { error } = await supabase.from('ad_plans').delete().eq('id', id);
-      if (error) throw error;
-      addToast(t('planDeleted'), 'success');
-      fetchData();
-    } catch (error: any) {
-      addToast(error.message, 'error');
-    }
-  };
-
-  /**
-   * Approving is what sponsors a business's submission and puts it live.
-   *
-   * Routed through the `review_advertisement` RPC rather than a direct UPDATE so the expiry
-   * is computed in Postgres from the plan the page actually chose — a duration the browser
-   * cannot influence — and so the status flip and the expiry land in one statement.
-   */
-  const handleReviewAd = async (adId: string, approve: boolean) => {
-    const note = approve ? null : (prompt(t('rejectAd') + ':') ?? null);
-    try {
-      setActionLoading(true);
-      const { error } = await supabase.rpc('review_advertisement', {
-        p_ad_id: adId,
-        p_approve: approve,
-        p_note: note,
-      });
-      if (error) throw error;
-      addToast(approve ? t('adApproved') : t('adRejected'), 'success');
-      fetchData();
-    } catch (error: any) {
-      addToast(error.message, 'error');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleDeletePublicity = async (id: string) => {
-    if (!confirm(t('confirmDeleteAd'))) return;
-    try {
-      const { error } = await supabase.from('advertisements').delete().eq('id', id);
-      if (error) throw error;
-      addToast(t('toastAdDeleted'), 'success');
-      fetchData();
-    } catch (error: any) {
-      addToast(error.message, 'error');
-    }
-  };
 
   const handleSaveAiInstruction = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1022,11 +931,6 @@ export function AdminPage() {
       const warm = queryClient.getQueryData<any>(adminPageKey);
       if (warm) {
         loadedTabRef.current = activeTab;
-        setContinents(warm.continents || []);
-        setCountries(warm.countries || []);
-        setGroups(warm.groups || []);
-        setPublicities(warm.publicities || []);
-        setAdPlans(warm.adPlans || []);
         setApprovalPendingCounts(warm.approvalPendingCounts || {});
         setUsers(warm.users || []);
         setBusinesses(warm.businesses || []);
@@ -1063,16 +967,15 @@ export function AdminPage() {
     // until its own results land.
     if (loadedTabRef.current !== activeTab) return;
     queryClient.setQueryData(adminPageKey, {
-      continents, countries, groups, publicities, adPlans, approvalPendingCounts,
-      users, businesses, oldUsers, oldBusinesses, activationRequests, chatUsers,
+      approvalPendingCounts, users, businesses, oldUsers, oldBusinesses, activationRequests, chatUsers,
       scholarships, reports, aiInstructions, instructionUsage,
       analyticsData, creditWallets, creditPackages, creditCosts,
       creditPurchaseRequests, aiPlans, aiPendingRequests, aiActiveSubscriptions,
       blogPosts, badReviewPages,
     });
   }, [
-    loading, access, activeTab, adminPageKey, queryClient, continents, countries, groups,
-    publicities, adPlans, approvalPendingCounts, users, businesses, oldUsers,
+    loading, access, activeTab, adminPageKey, queryClient,
+    approvalPendingCounts, users, businesses, oldUsers,
     oldBusinesses, activationRequests, chatUsers, scholarships,
     reports, aiInstructions, instructionUsage, analyticsData, creditWallets,
     creditPackages, creditCosts, creditPurchaseRequests, aiPlans,
@@ -1184,8 +1087,7 @@ export function AdminPage() {
           { data: bookings },
           { data: groupMembers },
           { data: messages },
-          { data: groups },
-          { data: ads }
+          { data: groups }
         ] = await Promise.all([
           supabase.from('profiles').select('id, created_at, full_name').order('created_at'),
           supabase.from('business_profiles').select('created_at, category').order('created_at'),
@@ -1194,8 +1096,7 @@ export function AdminPage() {
           supabase.from('bookings').select('created_at').order('created_at'),
           supabase.from('group_members').select('group_id'),
           supabase.from('admin_user_messages').select('created_at').order('created_at'),
-          supabase.from('community_groups').select('id, name'),
-          supabase.from('advertisements').select('id, status')
+          supabase.from('community_groups').select('id, name')
         ]);
 
         const processTimeSeries = (data: any[] | null) => {
@@ -1252,29 +1153,8 @@ export function AdminPage() {
           totalPosts: posts?.length || 0,
           totalServices: services?.length || 0,
           totalReservations: bookings?.length || 0,
-          totalPublicity: ads?.filter(a => a.status === 'active').length || 0,
           aiUsage: Math.floor((profiles?.length || 0) * 0.45) // Simulated AI usage until we have a real log table
         });
-      } else if (activeTab === 'publicity' || activeTab === 'publicity_cover_chat') {
-        const [
-          { data: ads },
-          { data: conts },
-          { data: commGroups }
-        ] = await Promise.all([
-          supabase.from('advertisements').select('*').order('created_at', { ascending: false }),
-          supabase.from('continents').select('*').order('name'),
-          supabase.from('community_groups').select('*').order('name')
-        ]);
-        setPublicities(ads || []);
-        // Pricing plans are edited on the same tab the campaigns live on, so they load with
-        // it rather than behind their own fetch.
-        const { data: plans } = await supabase
-          .from('ad_plans')
-          .select(AD_PLAN_COLUMNS)
-          .order('sort_order');
-        setAdPlans((plans ?? []) as AdPlan[]);
-        setContinents(conts || []);
-        setGroups(commGroups || []);
       } else if (activeTab === 'users') {
         // profiles_private, not profiles: the users tab shows email and the
         // moderation fields, which the base table no longer grants to sessions.
@@ -1768,7 +1648,6 @@ export function AdminPage() {
             { id: 'activations', label: t('tabActivations') || 'Ativações', icon: Globe },
             { id: 'deactivated', label: t('tabDeactivated') || 'Desativados', icon: Ban },
             { id: 'publicity', label: t('tabPublicity') || 'Histórias', icon: FileText },
-            { id: 'publicity_cover_chat', label: t('tabPublicityCoverChat') || 'Capa & Chat', icon: ImageIcon },
             { id: 'scholarships', label: t('tabScholarships') || 'Bolsas', icon: BookOpen },
             { id: 'blog', label: t('tabBlog'), icon: Edit },
             { id: 'messages', label: t('tabMessages') || 'Mensagens', icon: MessageSquare },
@@ -1846,7 +1725,6 @@ export function AdminPage() {
               {activeTab === 'activations' && (t('tabActivations') || 'Ativações')}
               {activeTab === 'deactivated' && (t('tabDeactivated') || 'Desativados')}
               {activeTab === 'publicity' && (t('tabPublicity') || 'Histórias')}
-              {activeTab === 'publicity_cover_chat' && (t('tabPublicityCoverChat') || 'Capa & Chat')}
               {activeTab === 'scholarships' && (t('tabScholarships') || 'Bolsas')}
               {activeTab === 'blog' && t('tabBlog')}
               {activeTab === 'messages' && (t('tabMessages') || 'Mensagens')}
@@ -1868,7 +1746,6 @@ export function AdminPage() {
               {activeTab === 'activations' && t('adminActivationsDesc')}
               {activeTab === 'deactivated' && t('adminDeactivatedDesc')}
               {activeTab === 'publicity' && t('adminPublicityDesc')}
-              {activeTab === 'publicity_cover_chat' && t('adminPublicityCoverChatDesc')}
               {activeTab === 'scholarships' && t('adminScholarshipsDesc')}
               {activeTab === 'blog' && t('adminBlogDesc')}
               {activeTab === 'messages' && t('adminMessagesDesc')}
@@ -1894,14 +1771,13 @@ export function AdminPage() {
           {activeTab === 'geral' && analyticsData && (
             <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
               {/* Stats Overview */}
-              <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
                 {[
                   { label: t('usersPlural'), value: analyticsData.totalUsers, icon: User },
                   { label: t('catBusiness'), value: analyticsData.totalBusinesses, icon: Building2 },
                   { label: 'Posts', value: analyticsData.totalPosts, icon: FileText },
                   { label: t('servicesLabel'), value: analyticsData.totalServices, icon: Globe },
                   { label: 'Reservas', value: analyticsData.totalReservations, icon: CheckCircle2 },
-                  { label: 'Publicidade', value: analyticsData.totalPublicity, icon: Zap },
                 ].map((stat, i) => (
                   <motion.div 
                     key={stat.label}
@@ -2732,215 +2608,6 @@ export function AdminPage() {
                   <div className="bg-surface/40 rounded-sm p-6 border border-border">
                     <Stories isFullPage={true} isAdmin={true} />
                   </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'publicity_cover_chat' && (
-            <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-              <div className="space-y-8">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div>
-                    <h3 className="text-sm font-semibold text-foreground">{t('coverChatAdManagement')}</h3>
-                    <p className="text-xs font-semibold text-muted-foreground opacity-70 mt-1">{t('coverChatAdConfigDesc')}</p>
-                  </div>
-                  <button 
-                    onClick={() => setShowCreatePublicityModal(true)}
-                    className="px-6 py-3 bg-cta text-cta-foreground font-semibold rounded-sm text-xs hover:opacity-95 transition-all flex items-center gap-2 active:scale-95"
-                  >
-                    <Plus size={16} /> {t('createNewAd')}
-                  </button>
-                </div>
-
-                {/* Approval queue. Business pages submit through the same form this
-                    dashboard uses, but their rows land as `pending` and only go live once
-                    sponsored here. Shown above the campaign grid because it is the only part
-                    of this tab where somebody else is waiting on the administration. */}
-                <div className="bg-surface/30 border border-border rounded-sm p-6">
-                  <h4 className="text-sm font-semibold text-foreground mb-1">{t('pendingAdsTitle')}</h4>
-                  <p className="text-xs font-semibold text-muted-foreground opacity-70 mb-6">{t('adReviewNotice')}</p>
-                  {publicities.filter((ad) => ad.status === 'pending').length === 0 ? (
-                    <p className="py-8 text-center text-xs font-semibold text-muted-foreground">{t('noPendingAds')}</p>
-                  ) : (
-                    <div className="space-y-3">
-                      {publicities.filter((ad) => ad.status === 'pending').map((ad) => {
-                        const plan = adPlans.find((p) => p.id === ad.plan_id);
-                        return (
-                          <div key={ad.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-sm border border-border bg-surface p-4">
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-semibold text-foreground">{ad.title || t('sponsored')}</p>
-                              <p className="mt-1 text-xs font-bold text-muted-foreground">
-                                {adPlacementLabel(ad.placement, t)}
-                                {plan ? ` · ${plan.name} · ${formatAdPrice(plan.price_cents, plan.currency)}` : ''}
-                              </p>
-                            </div>
-                            <div className="flex shrink-0 items-center gap-2">
-                              <button
-                                onClick={() => handleReviewAd(ad.id, false)}
-                                disabled={actionLoading}
-                                className="px-4 py-2 rounded-sm border border-border bg-surface-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
-                              >
-                                {t('rejectAd')}
-                              </button>
-                              <button
-                                onClick={() => handleReviewAd(ad.id, true)}
-                                disabled={actionLoading}
-                                className="px-4 py-2 rounded-sm border border-cta bg-cta text-xs font-semibold text-cta-foreground hover:opacity-90 transition-all active:scale-95 disabled:opacity-50"
-                              >
-                                {t('approveAd')}
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Pricing. What a business page pays for each placement. */}
-                <div className="bg-surface/30 border border-border rounded-sm p-6">
-                  <h4 className="text-sm font-semibold text-foreground mb-1">{t('adPlansTitle')}</h4>
-                  <p className="text-xs font-semibold text-muted-foreground opacity-70 mb-6">{t('adPlansDesc')}</p>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
-                    <input
-                      type="text"
-                      value={adPlanForm.name}
-                      onChange={(e) => setAdPlanForm({ ...adPlanForm, name: e.target.value })}
-                      placeholder={t('planNameLabel')}
-                      className="bg-surface border border-border rounded-sm p-3 text-xs font-semibold text-foreground outline-none focus:border-accent/50 transition-colors"
-                    />
-                    <select
-                      value={adPlanForm.placement}
-                      onChange={(e) => setAdPlanForm({ ...adPlanForm, placement: e.target.value })}
-                      className="bg-surface border border-border rounded-sm p-3 text-xs font-bold text-foreground outline-none focus:border-accent/50 transition-colors appearance-none"
-                    >
-                      <option value="feed">{t('feedPlacement')}</option>
-                      <option value="shorts">{t('shortsPlacement')}</option>
-                    </select>
-                    <input
-                      type="number"
-                      min={1}
-                      value={adPlanForm.duration_days}
-                      onChange={(e) => setAdPlanForm({ ...adPlanForm, duration_days: Number(e.target.value) })}
-                      placeholder={t('daysLabel')}
-                      className="bg-surface border border-border rounded-sm p-3 text-xs font-bold text-foreground outline-none focus:border-accent/50 transition-colors"
-                    />
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={adPlanForm.price}
-                      onChange={(e) => setAdPlanForm({ ...adPlanForm, price: e.target.value })}
-                      placeholder={`${t('priceLabel')} (€)`}
-                      className="bg-surface border border-border rounded-sm p-3 text-xs font-bold text-foreground outline-none focus:border-accent/50 transition-colors"
-                    />
-                    <button
-                      onClick={handleCreateAdPlan}
-                      className="px-4 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
-                    >
-                      {t('newAdPlan')}
-                    </button>
-                  </div>
-
-                  {adPlans.length === 0 ? (
-                    <p className="py-6 text-center text-xs font-semibold text-muted-foreground">{t('noAdPlansAvailable')}</p>
-                  ) : (
-                    <div className="border border-border rounded-sm divide-y divide-border">
-                      {adPlans.map((plan) => (
-                        <div key={plan.id} className="flex items-center justify-between p-4">
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-foreground">{plan.name}</p>
-                            <p className="mt-1 text-xs font-bold text-muted-foreground">
-                              {adPlacementLabel(plan.placement, t)}
-                              {' · '}{plan.duration_days} {t('daysLabel')}
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-4">
-                            <span className="text-sm font-semibold text-accent">{formatAdPrice(plan.price_cents, plan.currency)}</span>
-                            <button
-                              onClick={() => handleDeleteAdPlan(plan.id)}
-                              className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm transition-all active:scale-90"
-                              aria-label={t('delete')}
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {/* Pending submissions live in the approval queue above; showing them
-                      here too would list the same ad twice on one screen. */}
-                  {publicities.filter((ad) => ad.status !== 'pending').length === 0 ? (
-                    <div className="col-span-full py-20 text-center text-muted-foreground bg-surface/30 rounded-sm border border-dashed border-border text-xs">
-                      {t('noAdvertisingFound')}
-                    </div>
-                  ) : (
-                    publicities.filter((ad) => ad.status !== 'pending').map((ad) => (
-                      <div key={ad.id} className="bg-surface/30 border border-border rounded-sm overflow-hidden group hover:border-accent/30 transition-all">
-                        <div className="h-48 bg-background relative overflow-hidden">
-                          {ad.type === 'image' ? (
-                            <img src={ad.image_url || undefined} alt={t('adPreviewAlt')} className="w-full h-full object-cover opacity-60 group-hover:opacity-100 group-hover:scale-105 transition-transform duration-500" referrerPolicy="no-referrer" />
-                          ) : (
-                            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-accent/5">
-                              <FileText className="text-accent mb-2" size={24} />
-                              <h4 className="font-bold text-xs text-foreground">{ad.title}</h4>
-                              <p className="text-sm text-muted-foreground line-clamp-2 mt-2">{ad.content}</p>
-                            </div>
-                          )}
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-                          <div className="absolute top-4 right-4 flex gap-2">
-                            <div className="px-2 py-1 bg-accent text-accent-foreground text-xs font-semibold rounded-sm">
-                              {ad.placement}
-                            </div>
-                            <div className="px-2 py-1 bg-background border border-border text-foreground text-xs font-semibold rounded-sm">
-                              {ad.type}
-                            </div>
-                            {/* A rejected campaign stays in the list so the decision is
-                                auditable, so the grid has to say which one it is looking at. */}
-                            {ad.status === 'rejected' && (
-                              <div className="px-2 py-1 bg-background border border-border text-muted-foreground text-xs font-semibold rounded-sm">
-                                {t('adStatusRejected')}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                        <div className="p-6 space-y-4">
-                          <div className="space-y-2">
-                            <div className="flex items-center gap-2">
-                              <MapPin size={12} className="text-accent" />
-                              <p className="text-xs font-semibold text-muted-foreground">
-                                {ad.target_continent || 'Todos os Continentes'} {ad.target_country ? `- ${ad.target_country}` : (ad.target_continent ? '- Todos os Países' : '')}
-                              </p>
-                            </div>
-                            {ad.target_group_id && (
-                              <div className="flex items-center gap-2">
-                                <Users size={12} className="text-accent" />
-                                <p className="text-xs font-semibold text-muted-foreground">{t('specificGroup')}</p>
-                              </div>
-                            )}
-                          </div>
-                          
-                          <div className="flex items-center justify-between text-xs font-semibold pt-4 border-t border-border">
-                            <div className="flex items-center gap-2 text-muted-foreground">
-                              <Clock size={12} className="text-accent" />
-                              <span>Expira em: {new Date(ad.expires_at).toLocaleDateString()}</span>
-                            </div>
-                            <button 
-                              onClick={() => handleDeletePublicity(ad.id)}
-                              className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm transition-all active:scale-90"
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  )}
                 </div>
               </div>
             </div>
@@ -5259,18 +4926,6 @@ export function AdminPage() {
 
       {/* Detail Modal (for verifications) */}
       <AnimatePresence>
-      </AnimatePresence>
-      {/* The advertisement form lives in one shared component (see AdComposerModal):
-          this dashboard and a business page's professional panel render the SAME form, so
-          what an ad contains cannot drift between the two places that create one. */}
-      <AnimatePresence>
-        {showCreatePublicityModal && (
-          <AdComposerModal
-            mode="admin"
-            onClose={() => setShowCreatePublicityModal(false)}
-            onCreated={fetchData}
-          />
-        )}
       </AnimatePresence>
       </main>
       </div>

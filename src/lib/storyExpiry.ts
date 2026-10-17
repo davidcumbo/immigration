@@ -17,8 +17,8 @@
  *
  * Filtering client-side at render/select is the smallest correct fix: it
  * closes both gaps in one place, needs no migration, and matches how the rest
- * of this codebase already handles expiry (geoPinsClient, shortsAds,
- * ChatGroupPage and ProfilePage all apply an `expires_at` predicate).
+ * of this codebase already handles expiry (geoPinsClient, ChatGroupPage and
+ * ProfilePage all apply an `expires_at` predicate).
  *
  * Adding the predicate to the RPC as well would additionally stop expired rows
  * being transferred at all — worth doing, but it is a production database

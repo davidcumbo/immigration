@@ -11,8 +11,8 @@
  * the defaults below mirror that row's own defaults. If you retune the weights, retune them
  * there; these constants exist so tests have something concrete to assert against.
  *
- * Deliberately free of React and Supabase imports, exactly like `adsRelevance.ts`, so it
- * runs in the plain node test environment the rest of the suite uses.
+ * Deliberately free of React and Supabase imports, so it runs in the plain node test
+ * environment the rest of the suite uses.
  */
 
 import type { PathConfidence, PathSignalType } from './types';

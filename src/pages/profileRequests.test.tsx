@@ -177,7 +177,6 @@ vi.mock('../lib/recommendations/signals', () => ({ recordRecEvent: vi.fn(), reco
 import { ProfilePage } from './ProfilePage';
 import { clearRouteState } from '../lib/routeState';
 import { smartQueryRetry } from '../lib/queryRetry';
-import { readSource } from '../test/readSource';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -525,13 +524,5 @@ describe('no ads on a cover', () => {
 
     expect(reads('advertisements')).toHaveLength(0);
     expect(host.textContent).toContain('Encontro');
-  });
-
-  it('the group page, the specialist page and the profile page have no advertisements read', () => {
-    for (const file of ['src/pages/ChatGroupPage.tsx', 'src/components/BusinessPage.tsx', 'src/pages/ProfilePage.tsx']) {
-      const source = readSource(file);
-      expect(source, file).not.toContain("from('advertisements')");
-      expect(source, file).not.toContain('lib/shortsAds');
-    }
   });
 });

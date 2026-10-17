@@ -64,7 +64,13 @@ import path from 'node:path';
 // is gone (−1).
 // 2026-10-17: 719 after the legacy cover ads were removed (the owner): useCoverAds' read in
 // lib/shortsAds.ts and AdminPage's never-opened CreateCoverAdModal insert into `cover_ads` (−2).
-const BASELINE = 719;
+// 2026-10-17: 705 after the whole legacy ad system was removed (the owner: HIMMIH Ads replaces it):
+// AdminPage's "Capa & Chat" tab — the `advertisements` list, delete and Geral count, the
+// `ad_plans` list, insert and delete, review_advertisement, and the continents/community_groups
+// reads only that tab used (−9); AdComposerModal's `ad_plans` read and `advertisements` insert
+// (−2); lib/shortsAds.ts' two `advertisements` reads for the old ad page (−2); the professional
+// hub's `advertisements` read (−1).
+const BASELINE = 705;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.
