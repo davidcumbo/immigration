@@ -83,6 +83,19 @@ describe('what the strip lets the story viewer show: covered by the current answ
     expect(draw({ stories: [S1], answer: new Set(), ranking: ['s1', 'sG'], rankingFresh: false }).allowed).toEqual(['s1']);
   });
 
+  it('with a standing answer, a ranking that applies decides by story: one it left out is refused, though its author is held and cleared', () => {
+    // The answer (about u1 and uX) predates uX blocking the viewer; the fresh ranking left sX out.
+    const result = storiesStripDraw({
+      stories: [S1, SX], answer: new Set(), sessionBlocks: NONE, knownBlocked: NONE,
+      ranking: ['s1'], rankingFresh: true, cleared: NONE,
+    });
+    expect(result.shown.map((story) => story.id)).toEqual(['s1']);
+    expect(allowedOf(result.allowance)).toEqual(['s1']);
+    expect(lightboxStoriesAllowed([S1, SX], NONE, result.allowance).map((story) => story.id)).toEqual(['s1']);
+    // … and a stale ranking that applies still draws (and allows) only what it ranked.
+    expect(draw({ stories: [S1, SX], answer: new Set(), ranking: ['s1'], rankingFresh: false })).toEqual({ shown: ['s1'], allowed: ['s1'] });
+  });
+
   it('a vouch never outweighs an answer that names the author blocked', () => {
     expect(draw({ stories: [S1], answer: new Set(['uX']), ranking: ['s1', 'sX'] }).allowed).toEqual(['s1']);
   });

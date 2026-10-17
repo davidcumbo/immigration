@@ -39,6 +39,10 @@ export function homeStripAuthorIds(stories: ReadonlyArray<{ user_id: string }>):
  * before it. So both the Home aggregator's seed (hooks/useHomeFeed.ts) and the strip's draw
  * (components/StoriesCoverflow.tsx, lib/storiesStrip.ts) hide whoever this names. It only adds
  * blocks: hiding more is safe, and the strip's next answer outlives it.
+ *
+ * The bound after an unblock (accepted): an author a seed's answer named stays out until that
+ * answer is LAST_CLEARANCE_MAX_AGE_MS (five minutes) old, and returns with the next first page
+ * after that window — on the stories strip and in the Shorts row alike.
  */
 export function knownStoryBlocks(cache: QueryCache, viewerId: string | null | undefined, since: number): string[] {
   if (!viewerId) return [];

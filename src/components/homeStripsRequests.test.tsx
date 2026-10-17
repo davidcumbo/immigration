@@ -1497,6 +1497,47 @@ describe('the story viewer, open over the strip: the same rule as the strip, for
     expect(inViewer()).toBeNull();
   });
 
+  /**
+   * The aggregator off: the strip fetched its rows [s1, sX] and ranking [s1, sX]; 30 s later its rows
+   * are refetched with a new author set (their block answer newer than the ranking) and the reader
+   * opens `open`. Then uX blocks the viewer, and only the ranking is asked again (a reconnect at 70 s:
+   * the ranking is stale, the block answer, 40 s old, is not) — it leaves sX out.
+   */
+  async function rankingLeavesXOut(open: string) {
+    net.home = 'off';
+    net.rows = [S1, BLOCKED_STORY];
+    net.storyOrder = ['s1', 'sX'];
+    await openHome();
+    await advance(600);
+    expect(drawn('sX')).toBe(true);
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    net.rows = [S1, BLOCKED_STORY, NEW_STORY];
+    act(() => { void client!.invalidateQueries({ queryKey: ['turismo-stories-strip'] }); });
+    await advance(600);
+    expect(drawn('s1')).toBe(true);
+    expect(drawn('sX')).toBe(true);
+    openStory(open);
+    expect(inViewer()).toEqual(['s1', 'sX']);
+    await act(async () => { await vi.advanceTimersByTimeAsync(40_000); });
+    net.blocked = ['uX'];
+    net.storyOrder = ['s1'];
+    net.asked = [];
+    act(() => { void client!.invalidateQueries({ queryKey: queryKeys.recommendations.surface(VIEWER, 'stories', HOME_STRIP_LIMIT) }); });
+    await advance(600);
+    expect(stripRequests()).toEqual(['rpc:rec_recommend']);
+    expect(drawn('sX')).toBe(false);
+  }
+
+  it('a fresh ranking that leaves a story out takes it out of the open viewer too, though the standing block answer cleared its author', async () => {
+    await rankingLeavesXOut('s1');
+    expect(inViewer()).toEqual(['s1']);
+  });
+
+  it('… and closes when that story is the one being read', async () => {
+    await rankingLeavesXOut('sX');
+    expect(inViewer()).toBeNull();
+  });
+
   it('a story the strip still holds and has cleared stays: the viewer is frozen against everything but a block', async () => {
     await homeWithXFirst();
     openStory('s1');

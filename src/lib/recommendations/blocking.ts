@@ -78,11 +78,20 @@ function isStoredBlock(value: unknown): value is StoredBlock {
   return typeof entry.viewerId === 'string' && typeof entry.id === 'string' && typeof entry.until === 'number';
 }
 
+/** The blocks, of every account, in a stored value that a page from before them can still bring back. */
+function parseStoredBlocks(value: string | null, now: number): StoredBlock[] {
+  try {
+    const parsed: unknown = JSON.parse(value ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter(isStoredBlock).filter((entry) => entry.until > now) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** The stored blocks, of every account, that a page from before them can still bring back. */
 function readStoredBlocks(now: number): StoredBlock[] {
   try {
-    const parsed: unknown = JSON.parse(globalThis.localStorage?.getItem(STORAGE_KEY) ?? '[]');
-    return Array.isArray(parsed) ? parsed.filter(isStoredBlock).filter((entry) => entry.until > now) : [];
+    return parseStoredBlocks(globalThis.localStorage?.getItem(STORAGE_KEY) ?? null, now);
   } catch {
     return [];
   }
@@ -107,13 +116,24 @@ function publishSessionBlocks(next: ReadonlySet<string>): void {
   });
 }
 
-/** Takes up what this viewer blocked in another page lifetime or tab, as long as it is stored. */
-function takeUpStoredBlocks(): void {
+/**
+ * Takes up what this viewer blocked in another page lifetime or tab, as long as it is stored — and,
+ * given the value another tab replaced (`previous`), lets go of what that tab unblocked: an entry
+ * that had not expired and is gone now. Nothing else removes a stored entry before it expires
+ * (a block replaces its own, a sign-out keeps them), so this is the viewer's unblock, from any tab.
+ * An entry that merely expired is not let go of: this page lifetime keeps hiding its own blocks.
+ */
+function takeUpStoredBlocks(previous: string | null = null): void {
   const viewerId = sessionBlocksViewer;
   if (viewerId === null) return;
-  const stored = readStoredBlocks(Date.now()).filter((entry) => entry.viewerId === viewerId).map((entry) => entry.id);
-  if (stored.every((id) => sessionBlockIds.has(id))) return;
-  publishSessionBlocks(new Set([...sessionBlockIds, ...stored]));
+  const now = Date.now();
+  const ofViewer = (entries: StoredBlock[]) => entries.filter((entry) => entry.viewerId === viewerId).map((entry) => entry.id);
+  const stored = new Set(ofViewer(readStoredBlocks(now)));
+  const unblocked = ofViewer(parseStoredBlocks(previous, now)).filter((id) => !stored.has(id) && sessionBlockIds.has(id));
+  if (unblocked.length === 0 && [...stored].every((id) => sessionBlockIds.has(id))) return;
+  const next = new Set([...sessionBlockIds, ...stored]);
+  unblocked.forEach((id) => next.delete(id));
+  publishSessionBlocks(next);
 }
 
 /**
@@ -125,7 +145,7 @@ export function adoptSessionBlocksViewer(viewerId: string): void {
   if (!listeningToOtherTabs && typeof window !== 'undefined') {
     listeningToOtherTabs = true;
     window.addEventListener('storage', (event) => {
-      if (event.key === STORAGE_KEY) takeUpStoredBlocks();
+      if (event.key === STORAGE_KEY) takeUpStoredBlocks(event.oldValue);
     });
   }
   takeUpStoredBlocks();

@@ -193,6 +193,27 @@ describe('a block outlives the page it was made on, for as long as a page from b
     expect([...sessionBlocks()]).toEqual(['uX']);
   });
 
+  it('another tab\'s unblock lets go of it here too (the stored entry it removed); an entry that merely expired does not', async () => {
+    adoptSessionBlocksViewer(VIEWER);
+    const until = Date.now() + 10_000;
+    const both = JSON.stringify([{ viewerId: VIEWER, id: 'uX', until }, { viewerId: VIEWER, id: 'uM', until }]);
+    // Tab A blocks uX and uM: this tab takes them up.
+    window.localStorage.setItem('himmih.session.blocks', both);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'himmih.session.blocks', oldValue: null, newValue: both }));
+    expect([...sessionBlocks()].sort()).toEqual(['uM', 'uX']);
+    // Tab A unblocks uX: its stored entry is removed, and this tab lets go of it.
+    const onlyM = JSON.stringify([{ viewerId: VIEWER, id: 'uM', until }]);
+    window.localStorage.setItem('himmih.session.blocks', onlyM);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'himmih.session.blocks', oldValue: both, newValue: onlyM }));
+    expect([...sessionBlocks()]).toEqual(['uM']);
+    // An expired entry dropped from storage is not an unblock: this tab's own block stays.
+    await blockUser('uZ');
+    const expired = JSON.stringify([{ viewerId: VIEWER, id: 'uM', until }, { viewerId: VIEWER, id: 'uZ', until: Date.now() - 1 }]);
+    window.localStorage.setItem('himmih.session.blocks', onlyM);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'himmih.session.blocks', oldValue: expired, newValue: onlyM }));
+    expect([...sessionBlocks()].sort()).toEqual(['uM', 'uZ']);
+  });
+
   it('an unblock takes it off the device too; nothing is stored before an account is adopted', async () => {
     adoptSessionBlocksViewer(VIEWER);
     await blockUser('uX');
