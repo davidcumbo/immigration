@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useScrollLock } from '../lib/scrollLock';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
+import { useCoverAds } from '../lib/shortsAds';
 import { recordRecEvent } from '../lib/recommendations/signals';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -257,9 +258,11 @@ export function ChatGroupPage() {
   const [groupMembersCount, setGroupMembersCount] = useState<number | null>(null);
   const [groupCreatedAt, setGroupCreatedAt] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'content' | 'topics'>('topics');
-  const [ads, setAds] = useState<any[]>([]);
+  // The banner's sponsored slides, targeted at the viewer's own place (lib/shortsAds.ts).
+  const ads = useCoverAds(authProfile ? { continent: authProfile.continent ?? null, country: authProfile.country ?? null } : null);
   const [currentAdIndex, setCurrentAdIndex] = useState(0);
-  const [userProfile, setUserProfile] = useState<any>(() => authProfile ?? null);
+  // An index left over from a longer list (an ad that expired) wraps instead of pointing past the end.
+  const shownAd = ads.length > 0 ? ads[currentAdIndex % ads.length] : null;
   const [groupVideos, setGroupVideos] = useState<any[]>([]);
   const [loadingVideos, setLoadingVideos] = useState(false);
   const [selectedVideo, setSelectedVideo] = useState<any>(null);
@@ -409,35 +412,6 @@ export function ChatGroupPage() {
   const [activeMessageMenuId, setActiveMessageMenuId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (userProfile || !currentUserId) {
-      const fetchAds = async () => {
-        try {
-          const now = new Date().toISOString();
-          const { data: allAds } = await supabase
-            .from('advertisements')
-            .select('*')
-            .eq('placement', 'cover')
-            .eq('status', 'active')
-            .gt('expires_at', now);
-          
-          if (allAds) {
-            const filtered = allAds.filter(ad => {
-              if (!userProfile) return true; // Show global ads if no profile
-              const continentMatch = !ad.target_continent || ad.target_continent === userProfile.continent;
-              const countryMatch = !ad.target_country || ad.target_country === userProfile.country;
-              return continentMatch && countryMatch;
-            });
-            setAds(filtered);
-          }
-        } catch (error) {
-          console.error('Error fetching ads:', error);
-        }
-      };
-      fetchAds();
-    }
-  }, [userProfile, currentUserId]);
-
-  useEffect(() => {
     if (ads.length > 1) {
       const timer = setInterval(() => {
         setCurrentAdIndex((prev) => (prev + 1) % ads.length);
@@ -561,10 +535,6 @@ export function ChatGroupPage() {
   useEffect(() => {
     setCurrentUserId(authUser?.id || null);
   }, [authUser?.id]);
-
-  useEffect(() => {
-    if (authProfile) setUserProfile(authProfile);
-  }, [authProfile]);
 
   // The Realtime handlers below outlive the render that created them. They read "what is
   // true now" from these refs instead of closing over it — which is what lets the channel
@@ -1484,7 +1454,7 @@ export function ChatGroupPage() {
             className="h-32 md:h-48 w-full transition-colors duration-500 relative rounded-lg overflow-hidden"
             style={{ backgroundColor: currentTopicId ? getVariant(currentTopicColor, 0.2) : (groupColor || '#1d9bf0') }}
           >
-            {ads.length > 0 ? (
+            {shownAd ? (
               <AnimatePresence mode="wait">
                 <motion.div
                   key={currentAdIndex}
@@ -1494,29 +1464,29 @@ export function ChatGroupPage() {
                   transition={{ duration: 1 }}
                   className="w-full h-full relative"
                 >
-                  {ads[currentAdIndex].type === 'image' ? (
+                  {shownAd.type === 'image' ? (
                     <img 
-                      src={ads[currentAdIndex].image_url} 
+                      src={shownAd.image_url} 
                       alt={t('adAlt')} 
                       className="w-full h-full object-cover"
                       referrerPolicy="no-referrer"
                     />
                   ) : (
                     <div className="w-full h-full flex flex-col items-center justify-center bg-surface-2 text-center p-4">
-                      <h2 className="text-sm md:text-2xl font-semibold text-foreground mb-1 tracking-tighter line-clamp-1">{ads[currentAdIndex].title}</h2>
-                      <p className="max-w-2xl text-muted-foreground text-xs md:text-xs font-medium mb-2 leading-relaxed line-clamp-1 md:line-clamp-2">{ads[currentAdIndex].content}</p>
+                      <h2 className="text-sm md:text-2xl font-semibold text-foreground mb-1 tracking-tighter line-clamp-1">{shownAd.title}</h2>
+                      <p className="max-w-2xl text-muted-foreground text-xs md:text-xs font-medium mb-2 leading-relaxed line-clamp-1 md:line-clamp-2">{shownAd.content}</p>
                       <div className="flex flex-wrap justify-center gap-2">
-                         {ads[currentAdIndex].code_ref && (
+                         {shownAd.code_ref && (
                           <button
-                            onClick={() => navigate(`/profile-redirect/${ads[currentAdIndex].code_ref}`)}
+                            onClick={() => navigate(`/profile-redirect/${shownAd.code_ref}`)}
                             className="bg-surface border border-border text-foreground px-3 py-1 md:px-6 md:py-2 rounded-lg font-semibold text-xs md:text-sm hover:bg-background transition-all flex items-center gap-1"
                           >
-                            ID: {ads[currentAdIndex].code_ref}
+                            ID: {shownAd.code_ref}
                           </button>
                         )}
-                        {ads[currentAdIndex].link_url && (
+                        {shownAd.link_url && (
                           <a 
-                            href={safeExternalHref(ads[currentAdIndex].link_url)}
+                            href={safeExternalHref(shownAd.link_url)}
                             target="_blank" 
                             rel="noopener noreferrer"
                             className="bg-cta text-cta-foreground px-3 py-1 md:px-6 md:py-2 rounded-lg font-bold text-xs md:text-sm hover:bg-cta-hover transition-all border border-cta"

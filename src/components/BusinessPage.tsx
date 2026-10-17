@@ -256,16 +256,13 @@ function PostItem({
 export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   // The viewer, as the session already knows them. This page used to find out again on every
   // visit: its own auth listener, two `auth.getUser()` round trips to the Auth server, and two
-  // reads of the viewer's own profile (profiles_private for the ads' targeting, profiles for
-  // the name on a request) — all of which AuthContext has loaded once, at sign-in.
+  // reads of the viewer's own profile (profiles_private, profiles for the name on a request) —
+  // all of which AuthContext has loaded once, at sign-in. (It also read the cover ads, which it
+  // never drew; that read is gone.)
   const { session, user: viewer, profile: viewerProfile } = useAuth();
-  const currentUserId = viewer?.id ?? null;
-  const userProfile = viewerProfile ?? null;
   const currentUserProfile = viewerProfile ?? null;
 
   const [showAllCategories, setShowAllCategories] = useState(false);
-  const [ads, setAds] = useState<any[]>([]);
-  const [currentAdIndex, setCurrentAdIndex] = useState(0);
   const [activeTab, setActiveTab] = useState<'posts' | 'shorts' | 'services' | 'reviews' | 'appointments' | 'menu'>('posts');
   const [isOwner, setIsOwner] = useState(false);
   const [isCheckingOwnership, setIsCheckingOwnership] = useState(true);
@@ -370,8 +367,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const [activeSharePostId, setActiveSharePostId] = useState<string | null>(null);
   const [stampedPostIds, setStampedPostIds] = useState<Set<string>>(new Set());
   const [repostedPostIds, setRepostedPostIds] = useState<Set<string>>(new Set());
-  const [isActivating, setIsActivating] = useState(false);
-  const [activationRequestSent, setActivationRequestSent] = useState(false);
   const [showRejectedModal, setShowRejectedModal] = useState(false);
   const [newService, setNewService] = useState({
     name: '',
@@ -562,44 +557,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
     fetchSuggestions();
   }, [profile.id, profile.categories]);
-
-  React.useEffect(() => {
-    if (userProfile || !currentUserId) {
-      const fetchAds = async () => {
-        try {
-          const now = new Date().toISOString();
-          const { data: allAds } = await supabase
-            .from('advertisements')
-            .select('*')
-            .eq('placement', 'cover')
-            .eq('status', 'active')
-            .gt('expires_at', now);
-          
-          if (allAds) {
-            const filtered = allAds.filter(ad => {
-              if (!userProfile) return true;
-              const continentMatch = !ad.target_continent || ad.target_continent === userProfile.continent;
-              const countryMatch = !ad.target_country || ad.target_country === userProfile.country;
-              return continentMatch && countryMatch;
-            });
-            setAds(filtered);
-          }
-        } catch (error) {
-          console.error('Error fetching ads:', error);
-        }
-      };
-      fetchAds();
-    }
-  }, [userProfile, currentUserId]);
-
-  React.useEffect(() => {
-    if (ads.length > 1) {
-      const timer = setInterval(() => {
-        setCurrentAdIndex((prev) => (prev + 1) % ads.length);
-      }, 10000);
-      return () => clearInterval(timer);
-    }
-  }, [ads]);
 
   // Tab-specific data loading
   React.useEffect(() => {
@@ -1072,7 +1029,8 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const checkOwnership = () => {
     const isPageOwner = !!viewer && viewer.id === profile.ownerId;
     setIsOwner(isPageOwner);
-    if (viewer && isPageOwner) {
+    // Only a page that is not active can have had its reactivation refused.
+    if (viewer && isPageOwner && profile.status !== 'active') {
       fetchActivationRequestStatus(viewer.id, profile.id);
     }
     setIsCheckingOwnership(false);
@@ -1090,13 +1048,8 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
         .limit(1)
         .maybeSingle();
 
-      if (data) {
-        if (data.status === 'pending') {
-          setActivationRequestSent(true);
-        } else if (data.status === 'rejected' && profile.status !== 'active') {
-          setShowRejectedModal(true);
-        }
-      }
+      // A newer pending request means not refused.
+      if (data?.status === 'rejected') setShowRejectedModal(true);
     } catch (err) {
       console.error('Error fetching activation request status:', err);
     }
@@ -1309,32 +1262,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       addToast(t('errorSendingMessage'), 'error');
     } finally {
       setSendingMessage(false);
-    }
-  };
-
-  const handleRequestActivation = async () => {
-    try {
-      setIsActivating(true);
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { error } = await supabase
-        .from('activation_requests')
-        .insert({
-          user_id: user.id,
-          business_id: profile.id,
-          status: 'pending',
-          reason: 'Owner requested reactivation via business page.'
-        });
-
-      if (error) throw error;
-      setActivationRequestSent(true);
-      addToast(t('activationRequestSent'), 'success');
-    } catch (err) {
-      console.error('Error requesting activation:', err);
-      addToast(t('errorRequestingActivation'), 'error');
-    } finally {
-      setIsActivating(false);
     }
   };
 

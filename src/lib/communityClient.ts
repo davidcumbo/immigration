@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { countryByName } from './referenceGeo';
 import type { Database } from './database.types';
 import type {
   AssignableRole,
@@ -836,13 +837,8 @@ export async function fetchMyCommunityCountries(): Promise<MyCommunityCountry[]>
   const profileCountry = (profile as { country: string | null } | null)?.country;
   if (!profileCountry) return [];
 
-  const { data: match } = await supabase
-    .from('countries')
-    .select('id, name')
-    .ilike('name', profileCountry)
-    .limit(1)
-    .maybeSingle();
-  return match ? [match as MyCommunityCountry] : [];
+  const match = await countryByName(profileCountry);
+  return match ? [{ id: match.id, name: match.name }] : [];
 }
 
 export interface HelpChapterRow {

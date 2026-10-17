@@ -16,7 +16,12 @@ import { ProfilePageSkeleton } from '../components/ProfilePageSkeleton';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { sensitiveQueryOptions, publicContentQueryOptions } from '../lib/queryOptions';
+import { QUERY_TIMING } from '../lib/queryPolicy';
 import { queryKeys } from '../lib/queryKeys';
+import { countryById, countryByName } from '../lib/referenceGeo';
+import { useCoverAds } from '../lib/shortsAds';
+import { fetchMemberGroups } from '../lib/memberGroups';
+import { useMinWidth } from '../hooks/useMinWidth';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { mapReferencedArticle, POST_REFERENCE_SELECT } from '../lib/postReference';
@@ -58,6 +63,28 @@ function formatCoverEventDate(value: string | null | undefined): string {
 /** Posts per page on a profile's grids (posts, reposts); "Ver mais" asks for the next. */
 const PROFILE_GRID_PAGE_SIZE = 30;
 
+/** From this width (Tailwind's `lg`) the desktop aside draws the sidebar cards; below it, only the "Sobre" tab does. */
+const SIDEBAR_MIN_WIDTH = 1024;
+
+/**
+ * The columns of a profile row this page holds, and nothing else. Your own row is the session's
+ * (useAuth().profile, read once at sign-in from profiles_private), cut down to these: that row also
+ * carries the email and the moderation fields, which a profile page has no business holding.
+ * Someone else's arrives already projected to the same list (get_profile_by_id,
+ * get_cached_profile_view), with `leadership_country` embedded.
+ */
+const PROFILE_PAGE_COLUMNS = [
+  'id', 'username', 'full_name', 'created_at', 'role', 'avatar_url', 'poster_url', 'poster_background_id',
+  'continent', 'country', 'language', 'preferred_language', 'theme', 'gender', 'birth_date', 'bio',
+  'origin_continent', 'origin_country', 'origin_city', 'current_city', 'destination_country', 'spoken_languages',
+  'profession', 'interests', 'platform_role', 'leadership_country_id', 'leadership_city', 'appointed_at',
+  'appointed_by', 'community_visas',
+] as const;
+
+function profilePageRow(row: Record<string, any>): Record<string, any> {
+  return Object.fromEntries(PROFILE_PAGE_COLUMNS.map((column) => [column, row[column] ?? null]));
+}
+
 /**
  * A grid post with what its tile draws — and no list of its likes, comments or reposts. The
  * moderation note comes from post_moderation, whose policy returns it only to the post's author
@@ -76,7 +103,7 @@ export function ProfilePage() {
   const { addToast } = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { session, profile: authenticatedProfile } = useAuth();
+  const { session, profile: authenticatedProfile, loading: accountLoading } = useAuth();
   const sessionUser = session?.user;
   const effectiveId = profileId || sessionUser?.id;
   const isOwnProfile = !profileId || profileId === sessionUser?.id;
@@ -94,14 +121,8 @@ export function ProfilePage() {
     (isOwnProfile ? 'journey' : 'posts') as ProfileTab,
     isProfileTab,
   );
-  const [isActivating, setIsActivating] = useState(false);
-  const [activationRequestSent, setActivationRequestSent] = useState(false);
   const [showRejectedModal, setShowRejectedModal] = useState(false);
-  const [ads, setAds] = useState<any[]>([]);
-  // Upcoming events in this member's own country, shown in the cover rotation
-  // alongside sponsored slides so the community's calendar reaches them where
-  // they already look. Read-only and public — events_select is USING (true).
-  const [coverEvents, setCoverEvents] = useState<any[]>([]);
+  const wide = useMinWidth(SIDEBAR_MIN_WIDTH);
   const [currentAdIndex, setCurrentAdIndex] = useState(0);
   const [isAdPaused, setIsAdPaused] = useState(false);
 
@@ -125,149 +146,93 @@ export function ProfilePage() {
     return token ? fetchProfileView(effectiveId, token) : null;
   };
 
-  const { data: profile, isLoading: loadingProfile } = useQuery({
+  // Someone else's profile. Routed through the Worker's view or an RPC rather than a direct
+  // `profiles` select: a block in either direction must hide the other person's profile page (see
+  // 20260910240000_block_hides_profile_page.sql), and profiles' own SELECT policy is USING(true) —
+  // correct for rendering authorship elsewhere, wrong for "open this person's profile". Both answer
+  // null for a block, same as a deleted profile, and the `!profile` branch below renders that.
+  const { data: otherProfile, isLoading: loadingOtherProfile } = useQuery({
     queryKey: queryKeys.profiles.detail(effectiveId || ''),
     queryFn: async () => {
       if (!effectiveId) return null;
       const cached = await readProfileView();
-      // Cast to match the shape Supabase's typed query below infers — this route returns
-      // the same PostgREST rows, just fetched through the Worker's cache instead.
+      // Cast to match the shape the RPC below answers — this route returns the same row,
+      // just fetched through the Worker's cache instead.
       if (cached) return cached.profile as any;
-      if (!isOwnProfile) {
-        // Routed through an RPC rather than a direct `profiles` select: a block in either
-        // direction must hide the other person's profile page (see
-        // 20260910240000_block_hides_profile_page.sql), and profiles' own SELECT policy is
-        // USING(true) — correct for rendering authorship elsewhere, wrong for "open this
-        // person's profile". The RPC returns null for a block, same as a deleted profile,
-        // and the existing `!profile` branch below already renders that.
-        const { data, error } = await supabase.rpc('get_profile_by_id', { p_user_id: effectiveId });
-        if (error) throw error;
-        return data;
-      }
-      const { data, error } = await supabase
-        .from('profiles')
-        // Named columns, not `*`: profiles is column-restricted, and a public
-        // profile page has no business reading email or the moderation fields.
-        .select('id, username, full_name, created_at, role, avatar_url, poster_url, poster_background_id, continent, country, language, preferred_language, theme, gender, birth_date, bio, origin_continent, origin_country, origin_city, current_city, destination_country, spoken_languages, profession, interests, platform_role, leadership_country_id, leadership_city, appointed_at, appointed_by, community_visas, leadership_country:countries!leadership_country_id(name)')
-        .eq('id', effectiveId)
-        .single();
+      const { data, error } = await supabase.rpc('get_profile_by_id', { p_user_id: effectiveId });
       if (error) throw error;
       return data;
     },
-    enabled: !!effectiveId,
+    enabled: !!effectiveId && !isOwnProfile,
     staleTime: 1000 * 60 * 5,
-    // The auth bootstrap already fetched the signed-in member's profile. Reuse
-    // that data in this same query while it synchronizes instead of flashing a
-    // second full-page skeleton. Public profiles still cold-load normally.
-    placeholderData:
-      isOwnProfile && authenticatedProfile?.id === effectiveId
-        ? authenticatedProfile
-        : undefined,
   });
+
+  // Your own profile is the row the session already holds — no request of its own; it changes
+  // when the session's does (refreshProfile after an edit). The leader's country name comes from
+  // the shared geography reference (one cached Worker answer), not from a join.
+  const ownRow = isOwnProfile && authenticatedProfile?.id === effectiveId ? authenticatedProfile : null;
+  const leadershipCountryId: string | null = ownRow?.leadership_country_id ?? null;
+  const { data: leadershipCountry } = useQuery({
+    queryKey: queryKeys.reference.country(leadershipCountryId ?? ''),
+    queryFn: () => countryById(leadershipCountryId as string),
+    enabled: leadershipCountryId !== null,
+    staleTime: QUERY_TIMING.referenceStaleTime,
+    gcTime: QUERY_TIMING.referenceGcTime,
+  });
+  const ownProfile = useMemo(
+    () => ownRow && { ...profilePageRow(ownRow), leadership_country: leadershipCountry ? { name: leadershipCountry.name } : null },
+    [ownRow, leadershipCountry],
+  );
+
+  const profile = isOwnProfile ? ownProfile : otherProfile;
+  const loadingProfile = isOwnProfile ? accountLoading : loadingOtherProfile;
+
+  // The three sidebar cards (market, groups, services) are drawn by the desktop aside and, below
+  // it, by the "Sobre" tab — and only for a profile there is to show. Someone else's read answers
+  // null for a block in either direction (the Worker's view fails closed when it cannot check), so
+  // a blocked, hidden or deleted profile never has its cards — its groups — asked for.
+  const sidebarCardsShown = !!profile && (wide || activeTab === 'about');
 
   // The cartaz can be a Canvas photo instead of an upload — resolved client-side
   // against the static catalog, never a database query.
-  const { data: posterCanvasEntry } = useCanvasEntry((profile as any)?.poster_background_id ?? null);
+  const { data: posterCanvasEntry } = useCanvasEntry(profile?.poster_background_id ?? null);
 
   const accompanyRel = useAccompanyRelationship(effectiveId, 'profile');
 
-  const { data: communityStats } = useQuery({
-    queryKey: queryKeys.profiles.communityStats(effectiveId || ''),
+  // The cover: sponsored slides first, then the soonest upcoming events in this member's country —
+  // the community's calendar where they already look. Both are keyed by the profile's place (its
+  // continent and country), not by the profile object, so a profile drawn twice asks once.
+  const coverCountry: string | null = profile?.country ?? null;
+  const ads = useCoverAds(profile ? { continent: profile.continent ?? null, country: coverCountry } : null);
+  const { data: coverEvents } = useQuery({
+    ...publicContentQueryOptions(),
+    queryKey: queryKeys.profiles.coverEvents(coverCountry ?? ''),
     queryFn: async () => {
-      // Never use the shared profile cache here. Live event_participants RLS is
-      // viewer-dependent, so caching an admin/organizer result globally would leak attendance.
-      const [{ count }, { data: lastAttended }] = await Promise.all([
-        supabase.from('event_participants').select('id', { count: 'exact', head: true }).eq('user_id', effectiveId).eq('status', 'presente'),
-        supabase.from('event_participants').select('checkin_at, events(title, city)').eq('user_id', effectiveId).eq('status', 'presente').order('checkin_at', { ascending: false }).limit(1).maybeSingle(),
-      ]);
-      return {
-        eventsAttended: count || 0,
-        lastEventTitle: (lastAttended as any)?.events?.title || null,
-        lastEventCity: (lastAttended as any)?.events?.city || null,
-        lastParticipationAt: (lastAttended as any)?.checkin_at || null,
-      };
+      // The country's id from the geography reference (no request of its own), then its events —
+      // public rows (events_select is USING (true)), columns listed explicitly.
+      const country = await countryByName(coverCountry as string);
+      if (!country) return [];
+      const today = new Date().toISOString().slice(0, 10);
+      const { data, error } = await supabase
+        .from('events')
+        .select('id, title, city, venue_name, event_date, start_time, category')
+        .eq('country_id', country.id)
+        .gte('event_date', today)
+        .order('event_date', { ascending: true })
+        .limit(5);
+      if (error) throw error;
+      return data ?? [];
     },
-    enabled: !!effectiveId,
-    staleTime: 1000 * 60 * 5,
+    enabled: coverCountry !== null,
   });
-
-  useEffect(() => {
-    if (profile) {
-      const fetchAds = async () => {
-        const cacheKey = ['profiles', 'cover-ads', profile.continent || '', profile.country || ''] as const;
-        const cached = queryClient.getQueryData<any[]>(cacheKey);
-        const cachedState = queryClient.getQueryState(cacheKey);
-        if (cached) setAds(cached);
-        if (cachedState && Date.now() - cachedState.dataUpdatedAt < publicContentQueryOptions().staleTime) return;
-        try {
-          const now = new Date().toISOString();
-          const { data: allAds } = await supabase
-            .from('advertisements')
-            .select('*')
-            .eq('placement', 'cover')
-            .eq('status', 'active')
-            .gt('expires_at', now);
-          
-          if (allAds) {
-            const filtered = allAds.filter(ad => {
-              const continentMatch = !ad.target_continent || ad.target_continent === profile.continent;
-              const countryMatch = !ad.target_country || ad.target_country === profile.country;
-              return continentMatch && countryMatch;
-            });
-            setAds(filtered);
-            queryClient.setQueryData(cacheKey, filtered);
-          }
-        } catch (error) {
-          console.error('Error fetching ads:', error);
-        }
-      };
-      fetchAds();
-
-      const fetchCoverEvents = async () => {
-        if (!profile.country) return;
-        const cacheKey = ['profiles', 'cover-events', profile.country] as const;
-        const cached = queryClient.getQueryData<any[]>(cacheKey);
-        const cachedState = queryClient.getQueryState(cacheKey);
-        if (cached) setCoverEvents(cached);
-        if (cachedState && Date.now() - cachedState.dataUpdatedAt < publicContentQueryOptions().staleTime) return;
-        try {
-          // Match the member's country by name via the countries table, then take
-          // the soonest upcoming events there. Columns are listed explicitly —
-          // select('*') is refused for anon by the column-level grant.
-          const { data: countryRow } = await supabase
-            .from('countries')
-            .select('id')
-            .eq('name', profile.country)
-            .maybeSingle();
-          if (!countryRow) return;
-
-          const today = new Date().toISOString().slice(0, 10);
-          const { data: eventRows } = await supabase
-            .from('events')
-            .select('id, title, city, venue_name, event_date, start_time, category')
-            .eq('country_id', countryRow.id)
-            .gte('event_date', today)
-            .order('event_date', { ascending: true })
-            .limit(5);
-          const nextEvents = eventRows || [];
-          setCoverEvents(nextEvents);
-          queryClient.setQueryData(cacheKey, nextEvents);
-        } catch (error) {
-          console.error('Error fetching cover events:', error);
-        }
-      };
-      fetchCoverEvents();
-    }
-  }, [profile, queryClient]);
 
   // Auto-advance the cover slideshow. Pauses while the pointer is over it (or a
   // control has focus) so it can't slide out from under someone mid-interaction.
-  // Sponsored slides first, then the soonest upcoming events in this member's
-  // country. One rotation, so the cover never shows two competing carousels.
+  // One rotation, so the cover never shows two competing carousels.
   const coverSlides = useMemo(
     () => [
-      ...ads.map((ad: any) => ({ kind: 'ad' as const, key: `ad-${ad.id}`, data: ad })),
-      ...coverEvents.map((event: any) => ({ kind: 'event' as const, key: `event-${event.id}`, data: event })),
+      ...ads.map((ad) => ({ kind: 'ad' as const, key: `ad-${ad.id}`, data: ad })),
+      ...(coverEvents ?? []).map((event) => ({ kind: 'event' as const, key: `event-${event.id}`, data: event })),
     ],
     [ads, coverEvents],
   );
@@ -305,14 +270,16 @@ export function ProfilePage() {
     staleTime: 1000 * 60 * 10,
   });
 
+  // "Your reactivation was refused": only a business that is not active can be in that state, so
+  // the newest request is read only while it is not. A newer pending request means not refused.
   const { data: activationRequest } = useQuery({
     ...sensitiveQueryOptions(),
     queryKey: queryKeys.business.activationRequest(businessProfile?.id ?? ''),
     queryFn: async () => {
-      if (!isOwnProfile || !businessProfile || !sessionUser) return null;
+      if (!businessProfile || !sessionUser) return null;
       const { data, error } = await supabase
         .from('activation_requests')
-        .select('*')
+        .select('status')
         .eq('user_id', sessionUser.id)
         .eq('business_id', businessProfile.id)
         .in('status', ['pending', 'rejected'])
@@ -322,42 +289,12 @@ export function ProfilePage() {
       if (error) throw error;
       return data;
     },
-    enabled: isOwnProfile && !!businessProfile && !!sessionUser,
+    enabled: isOwnProfile && !!businessProfile && businessProfile.status !== 'active' && !!sessionUser,
   });
 
   useEffect(() => {
-    if (activationRequest) {
-      if (activationRequest.status === 'pending') {
-        setActivationRequestSent(true);
-      } else if (activationRequest.status === 'rejected' && businessProfile?.status !== 'active') {
-        setShowRejectedModal(true);
-      }
-    }
-  }, [activationRequest, businessProfile?.status]);
-
-  const handleRequestActivation = async () => {
-    if (!businessProfile || !sessionUser) return;
-    try {
-      setIsActivating(true);
-      const { error } = await supabase
-        .from('activation_requests')
-        .insert({
-          user_id: sessionUser.id,
-          business_id: businessProfile.id,
-          status: 'pending',
-          reason: 'Owner requested reactivation via profile page.'
-        });
-
-      if (error) throw error;
-      setActivationRequestSent(true);
-      addToast(t('activationRequestSent'), 'success');
-    } catch (err) {
-      console.error('Error requesting activation:', err);
-      addToast(t('errorRequestingActivation'), 'error');
-    } finally {
-      setIsActivating(false);
-    }
-  };
+    if (activationRequest?.status === 'rejected') setShowRejectedModal(true);
+  }, [activationRequest]);
 
 
   /**
@@ -414,24 +351,18 @@ export function ProfilePage() {
         // A payload cached before 20261005336000 holds every post and no count.
         return { posts: cached.posts.map(toGridPost), total: cached.postsCount ?? cached.posts.length };
       }
-      const [res, counted] = await Promise.all([
-        supabase
-          .from('posts')
-          .select(PROFILE_POST_SELECT)
-          .eq('author_id', effectiveId)
-          .is('business_id', null)
-          .order('created_at', { ascending: false })
-          .limit(PROFILE_GRID_PAGE_SIZE),
-        // Under the same RLS as the grid, so the two always agree.
-        supabase
-          .from('posts')
-          .select('id', { count: 'exact', head: true })
-          .eq('author_id', effectiveId)
-          .is('business_id', null),
-      ]);
+      // The count rides on the page's own request (its Content-Range), under the same RLS, so
+      // the two always agree — it used to be a second request.
+      const res = await supabase
+        .from('posts')
+        .select(PROFILE_POST_SELECT, { count: 'exact' })
+        .eq('author_id', effectiveId)
+        .is('business_id', null)
+        .order('created_at', { ascending: false })
+        .limit(PROFILE_GRID_PAGE_SIZE);
       if (res.error) throw res.error;
       const posts = (res.data ?? []).map(toGridPost);
-      return { posts, total: counted.count ?? posts.length };
+      return { posts, total: res.count ?? posts.length };
     },
     enabled: !!effectiveId,
     staleTime: 1000 * 60 * 5,
@@ -505,7 +436,8 @@ export function ProfilePage() {
         full: rows.length >= PROFILE_GRID_PAGE_SIZE,
       };
     },
-    enabled: !!effectiveId,
+    // Asked when the tab opens: nothing else on the page draws reposts.
+    enabled: !!effectiveId && activeTab === 'reposts',
     staleTime: 1000 * 60 * 5,
   });
 
@@ -695,7 +627,8 @@ export function ProfilePage() {
       if (error) throw error;
       return data;
     },
-    enabled: isOwnProfile && !!effectiveId,
+    // Drawn by the services sidebar card and by the "Reservas" tab — asked for when one of them is.
+    enabled: isOwnProfile && !!effectiveId && (sidebarCardsShown || activeTab === 'reservations'),
   });
   const userBookings = Array.isArray(rawUserBookings) ? rawUserBookings : [];
 
@@ -726,31 +659,8 @@ export function ProfilePage() {
     // factory/call-site mismatch worth reconciling later.
     ...publicContentQueryOptions(),
     queryKey: ['user-joined-groups', effectiveId],
-    queryFn: async () => {
-      if (!effectiveId) return [];
-      try {
-        const { data: memberData } = await supabase
-          .from('group_members')
-          .select('group_id')
-          .eq('user_id', effectiveId)
-          .limit(10);
-
-        const groupIds = (memberData?.map(m => m.group_id).filter(Boolean) as string[]) || [];
-        if (groupIds.length === 0) return [];
-
-        const { data: groupsData } = await supabase
-          .from('community_groups')
-          .select('id, name, flag')
-          .in('id', groupIds)
-          .limit(5);
-
-        return groupsData || [];
-      } catch (e) {
-        console.error('Error fetching user joined groups in ProfilePage:', e);
-        return [];
-      }
-    },
-    enabled: !!effectiveId,
+    queryFn: () => fetchMemberGroups(effectiveId as string, 5),
+    enabled: sidebarCardsShown,
   });
 
   // Sidebar's "Mercado de Emigrantes" preview — real, recent, active listings
@@ -779,6 +689,7 @@ export function ProfilePage() {
       // why its own dozen .toFixed calls are safe.
       return (data || []).map((item) => ({ ...item, price: Number(item.price) }));
     },
+    enabled: sidebarCardsShown,
     staleTime: 1000 * 60 * 5,
   });
 
@@ -1426,7 +1337,9 @@ export function ProfilePage() {
               {!isOwnProfile && <div className="flex justify-center"><AccompanyButton userId={profile.id} userName={profile.full_name} surface="profile" /></div>}
 
 
-              {((profile.community_visas || 0) > 0 || (communityStats?.eventsAttended || 0) > 0) && (
+              {/* A visa is counted at every check-in (trg_event_checkin_visa), so a member who
+                  attended has one: the row says it, with no attendance read. */}
+              {(profile.community_visas || 0) > 0 && (
                 <button type="button" onClick={() => isOwnProfile && navigate('/profile/community')} disabled={!isOwnProfile} className="contact-profile-card ui-liquid flex items-center justify-center gap-3 text-sm font-bold">
                   <Users size={20} />{t('inPersonCommunityMember') || 'Membro da Comunidade Presencial'}
                 </button>

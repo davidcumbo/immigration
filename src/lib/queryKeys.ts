@@ -209,10 +209,11 @@ export const queryKeys = {
   profiles: {
     all: ['profiles'] as const,
     detail: (profileId: string) => ['profiles', 'detail', profileId] as const,
-    communityStats: (profileId: string) => ['profiles', 'community-stats', profileId] as const,
     posts: (profileId: string) => ['profiles', 'posts', profileId] as const,
     reposts: (profileId: string) => ['profiles', 'reposts', profileId] as const,
     journeys: (profileId: string) => ['profiles', 'journeys', profileId] as const,
+    /** The upcoming events of a country, by the name a profile stores — a profile's cover slides. */
+    coverEvents: (countryName: string) => ['profiles', 'cover-events', countryName] as const,
     /**
      * The viewer's stamps/reposts/saves on a profile's journey cards, and their counters
      * (lib/journeyViewerState.ts). Viewer-scoped — it is a statement about this viewer — with
@@ -322,8 +323,12 @@ export const queryKeys = {
   reference: {
     all: ['reference'] as const,
     geo: () => ['reference', 'geo'] as const,
+    /** One country of the geography reference (lib/referenceGeo.ts), by `countries.id`. */
+    country: (countryId: string) => ['reference', 'country', countryId] as const,
     advertisement: (advertisementId: string) => ['reference', 'advertisement', advertisementId] as const,
     activeAdvertisements: () => ['reference', 'advertisements-active'] as const,
+    /** Every running legacy cover ad (lib/shortsAds.ts useCoverAds): public rows, one list for every screen. */
+    coverAdvertisements: () => ['reference', 'advertisements-cover'] as const,
   },
 
   credits: {

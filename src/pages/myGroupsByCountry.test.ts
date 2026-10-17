@@ -8,9 +8,11 @@ import { readSource } from '../test/readSource';
 const PAGE = readSource('src/pages/MyGroups.tsx');
 
 describe('Meus Grupos by destination country', () => {
-  it('reads each group\'s destination country with the group, in the same two reads as before', () => {
+  it('reads each group\'s destination country with the group: the joined ones embedded in the memberships, the created ones by creator', () => {
     expect(PAGE).toContain("const MY_GROUP_COLUMNS = 'id, name, flag, host_country_code';");
-    expect(PAGE.match(/\.select\(MY_GROUP_COLUMNS\)/g)).toHaveLength(2);
+    expect(PAGE.match(/\.select\(MY_GROUP_COLUMNS\)/g)).toHaveLength(1);
+    expect(PAGE).toContain('fetchMemberGroups(user.id)');
+    expect(readSource('src/lib/memberGroups.ts')).toContain('!inner(id, name, flag, host_country_code)');
     // The seeded member_count column holds made-up figures: never read here.
     expect(PAGE).not.toMatch(/\bmember_count\b/);
   });

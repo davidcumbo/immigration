@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { OTHER_DESTINATION_KEY, getDestinationDbName, getDestinationLabel } from './communityGeo';
+import { countryByName } from './referenceGeo';
 
 /**
  * A country's HIMMIH national leader — "Líder Oficial HIMMIH — Portugal": the profile whose
@@ -21,23 +22,17 @@ function countryNameOf(key: string): string | undefined {
 }
 
 /**
- * Each destination key's `countries` row id (key → id). Best-effort, as the pages always had it: a
- * key with no row — or a failed read — simply has no leader; the groups still show.
+ * Each destination key's `countries` row id (key → id), from the geography reference. Best-effort,
+ * as the pages always had it: a key with no row — or no reference — simply has no leader; the
+ * groups still show.
  */
 export async function countryIdsByDestination(keys: readonly string[]): Promise<Record<string, string>> {
-  const nameByKey = new Map<string, string>();
-  for (const key of keys) {
-    const name = countryNameOf(key);
-    if (name) nameByKey.set(key, name);
-  }
-  if (nameByKey.size === 0) return {};
-  const { data } = await supabase.from('countries').select('id, name').in('name', [...new Set(nameByKey.values())]);
-  const idByName = new Map((data ?? []).map((country: { id: string; name: string }) => [country.name, country.id]));
   const ids: Record<string, string> = {};
-  for (const [key, name] of nameByKey) {
-    const id = idByName.get(name);
-    if (id) ids[key] = id;
-  }
+  await Promise.all(keys.map(async (key) => {
+    const name = countryNameOf(key);
+    const country = name ? await countryByName(name) : null;
+    if (country) ids[key] = country.id;
+  }));
   return ids;
 }
 
