@@ -124,7 +124,6 @@ export const queryKeys = {
      * row. The marker is also what keeps it off the device, though its root is persisted.
      */
     shortsGrid: (viewerId: ViewerId) => viewerScoped(['feed', 'shorts-grid'], viewerId),
-    ads: () => ['feed', 'ads'] as const,
   },
 
   /**

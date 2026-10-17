@@ -52,7 +52,7 @@ vi.mock('../lib/supabase', () => ({
       if (name === 'rec_accompany_status') return ok({ following: net.followed.has(String(args.p_user_id)) });
       if (name === 'rec_accompany_status_batch') {
         const ids = Array.isArray(args.p_user_ids) ? (args.p_user_ids as string[]) : [];
-        return ok(Object.fromEntries(ids.map((id) => [id, { following: net.followed.has(id), followedBy: false }])));
+        return ok(Object.fromEntries(ids.map((id) => [id, { following: net.followed.has(id) }])));
       }
       if (name === 'list_companions') {
         return ok(['c1', 'c2', 'c3'].map((id) => ({
