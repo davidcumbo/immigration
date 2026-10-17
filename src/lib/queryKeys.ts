@@ -81,7 +81,6 @@ export const QUERY_ROOTS = Object.freeze([
   'feed',
   'feed-interactions',
   'shorts',
-  'stories',
   'messages',
   'notifications',
   'profiles',
@@ -167,24 +166,6 @@ export const queryKeys = {
     all: ['shorts'] as const,
     /** Viewer-scoped: the config names which pages this account may publish to. */
     config: (viewerId: ViewerId) => viewerScoped(['shorts', 'config'], viewerId),
-    detail: (shortId: string) => ['shorts', 'detail', shortId] as const,
-    viralRow: () => ['shorts', 'viral-row'] as const,
-    /** Public Shorts for a business page. */
-    forPage: (businessPageId: string) => ['shorts', 'page', businessPageId] as const,
-    /** The owner's studio view of a page, including drafts and moderation state. */
-    studioForPage: (businessPageId: string, viewerId: ViewerId) =>
-      viewerScoped(['shorts', 'page-studio', businessPageId], viewerId),
-    ads: () => ['shorts', 'ads'] as const,
-  },
-
-  stories: {
-    all: ['stories'] as const,
-    strip: () => ['stories', 'strip'] as const,
-    feed: () => ['stories', 'feed'] as const,
-    viewers: (storyId: string) => ['stories', 'viewers', storyId] as const,
-    /** Coordinates are pre-quantised by the caller; see turismoStoriesClient. */
-    nearby: (latitude: string, longitude: string) =>
-      ['stories', 'nearby', latitude, longitude] as const,
   },
 
   /** The journeys grid: published journeys and the reader's own drafts, so viewer-scoped. */
@@ -325,7 +306,6 @@ export const queryKeys = {
     geo: () => ['reference', 'geo'] as const,
     /** One country of the geography reference (lib/referenceGeo.ts), by `countries.id`. */
     country: (countryId: string) => ['reference', 'country', countryId] as const,
-    advertisement: (advertisementId: string) => ['reference', 'advertisement', advertisementId] as const,
   },
 
   credits: {

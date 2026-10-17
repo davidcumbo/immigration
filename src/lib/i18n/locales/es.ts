@@ -891,8 +891,6 @@ const es: Record<string, string> = {
   "confirmDeleteService": "¿Estás seguro de que deseas eliminar este servicio?",
   "serviceDeleted": "Servicio eliminado con éxito",
   "errorDeletingService": "Error al eliminar el servicio",
-  "activationRequestSent": "¡Solicitud de activación enviada con éxito!",
-  "errorRequestingActivation": "Error al solicitar la activación.",
   "pageUnavailable": "Página No Disponible",
   "businessDeactivatedByAdmin": "Esta página ha sido desactivada por la administración.",
   "backToSpecialists": "Volver a Especialistas",

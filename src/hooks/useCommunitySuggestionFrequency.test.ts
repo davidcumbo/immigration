@@ -50,29 +50,31 @@ describe('community rail frequency, from the discovery budget', () => {
     render(); await settle();
     expect(mocks.profile).toHaveBeenCalledWith('alice');
     expect(current.enabled).toBe(true);
-    expect(current.joinedToday).toBe(0);
+    expect(current.budget.reasons).not.toContain('acted_today');
     markCommunitySuggestionsSeen('alice'); render(); await settle();
     expect(current.enabled).toBe(true);
   });
 
+  // A refreshed answer is seen through the budget it feeds: five joins today ease the ask off.
   it('updates after the existing join/leave recommendation invalidation', async () => {
     render(); await settle();
     mocks.profile.mockResolvedValue(resolved({ joinedToday: 5 }));
     await act(async () => { await client.invalidateQueries({ queryKey: queryKeys.recommendations.all }); });
     await settle();
-    expect(current.joinedToday).toBe(5);
+    expect(mocks.profile).toHaveBeenCalledTimes(2);
+    expect(current.budget.reasons).toContain('acted_today');
   });
 
   it('does not reuse another account\'s answer, and starts a fresh day at midnight', async () => {
     render(); await settle();
-    mocks.profile.mockResolvedValue(resolved({ joinedToday: 2 }));
+    mocks.profile.mockResolvedValue(resolved({ joinedToday: 5 }));
     render('bob'); await settle();
-    expect(current.joinedToday).toBe(2);
+    expect(current.budget.reasons).toContain('acted_today');
     expect(mocks.profile.mock.calls.at(-1)?.[0]).toBe('bob');
     mocks.profile.mockResolvedValue(resolved({ joinedToday: 0 }));
     vi.setSystemTime(new Date(2026, 8, 29, 0, 1));
     act(() => window.dispatchEvent(new Event('focus'))); await settle(); await settle();
-    expect(current.joinedToday).toBe(0);
+    expect(current.budget.reasons).not.toContain('acted_today');
   });
 
   it('does not read a failed answer as zero, and asks nothing while disabled', async () => {
@@ -80,7 +82,8 @@ describe('community rail frequency, from the discovery budget', () => {
     expect(mocks.profile).not.toHaveBeenCalled();
     mocks.profile.mockResolvedValue(UNKNOWN_DISCOVERY_PROFILE);
     render(); await settle(); await settle();
-    expect(current.joinedToday).toBeNull();
+    // Zeros would read as "in no group" (network_empty); unknown is the neutral baseline.
+    expect(current.budget.reasons).toEqual(['neutral']);
     expect(current.enabled).toBe(true);
   });
 

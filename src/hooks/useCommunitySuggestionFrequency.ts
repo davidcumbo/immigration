@@ -8,7 +8,6 @@ import { useDiscoveryMix } from './useDiscoveryMix';
 export function useCommunitySuggestionFrequency(viewerId: string | undefined, enabled: boolean) {
   const mix = useDiscoveryMix({ viewerId, enabled });
   return {
-    joinedToday: mix.profile.joinedToday,
     budget: mix.budget,
     enabled: enabled && mix.ready && mix.cooldownReady('communities'),
   };

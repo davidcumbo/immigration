@@ -53,7 +53,7 @@ describe('people rail frequency, from the discovery budget', () => {
     render(); await settle();
     expect(mocks.profile).toHaveBeenCalledWith('alice');
     expect(current.enabled).toBe(true);
-    expect(current.addedToday).toBe(0);
+    expect(current.budget.reasons).not.toContain('acted_today');
     expect(current.budget.targetShare).toBe(DISCOVERY_SHARE_BASE);
     // Marking the rail seen must not remove it — or the rails below it — from the feed the
     // reader is still scrolling through.
@@ -61,24 +61,26 @@ describe('people rail frequency, from the discovery budget', () => {
     expect(current.enabled).toBe(true);
   });
 
+  // A refreshed answer is seen through the budget it feeds: five follows today ease the ask off.
   it('updates after the existing follow/unfollow recommendation invalidation', async () => {
     render(); await settle();
     mocks.profile.mockResolvedValue(resolved({ addedToday: 5 }));
     await act(async () => { await client.invalidateQueries({ queryKey: queryKeys.recommendations.all }); });
     await settle();
-    expect(current.addedToday).toBe(5);
+    expect(mocks.profile).toHaveBeenCalledTimes(2);
+    expect(current.budget.reasons).toContain('acted_today');
   });
 
   it('does not reuse another account\'s answer, and starts a fresh day at midnight', async () => {
     render(); await settle();
-    mocks.profile.mockResolvedValue(resolved({ addedToday: 2 }));
+    mocks.profile.mockResolvedValue(resolved({ addedToday: 5 }));
     render('bob'); await settle();
-    expect(current.addedToday).toBe(2);
+    expect(current.budget.reasons).toContain('acted_today');
     expect(mocks.profile.mock.calls.at(-1)?.[0]).toBe('bob');
     mocks.profile.mockResolvedValue(resolved({ addedToday: 0 }));
     vi.setSystemTime(new Date(2026, 8, 29, 0, 1));
     act(() => window.dispatchEvent(new Event('focus'))); await settle(); await settle();
-    expect(current.addedToday).toBe(0);
+    expect(current.budget.reasons).not.toContain('acted_today');
   });
 
   it('does not read a failed answer as zero, and asks nothing while disabled', async () => {
@@ -86,7 +88,8 @@ describe('people rail frequency, from the discovery budget', () => {
     expect(mocks.profile).not.toHaveBeenCalled();
     mocks.profile.mockResolvedValue(UNKNOWN_DISCOVERY_PROFILE);
     render(); await settle(); await settle();
-    expect(current.addedToday).toBeNull();
+    // Zeros would read as "follows nobody" (network_empty); unknown is the neutral baseline.
+    expect(current.budget.reasons).toEqual(['neutral']);
     // An unknown profile is not a reason to hide suggestions: the cadence falls back to its
     // neutral baseline instead.
     expect(current.enabled).toBe(true);
