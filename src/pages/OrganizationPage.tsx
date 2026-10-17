@@ -12,7 +12,7 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { FilterDialog, filterSelectClassName } from '../components/ui/PageFilters';
 import { DirectoryFooter } from '../components/ui/DirectoryFooter';
 import { VerifiedBadge } from '../components/VerifiedBadge';
-import { MarketProductCard } from '../components/market/MarketProductCard';
+import { MarketProductGrid, MarketProductGridSkeleton } from '../components/market/MarketProductCard';
 import { CartControl, MarketSearchBar, useMarketSaving } from '../components/market/marketControls';
 import { useMarketText } from '../components/market/MarketListingFacts';
 import { useGoBack } from '../hooks/useGoBack';
@@ -46,10 +46,12 @@ function initials(name: string): string {
  * deve ser clicável e abrir a página da organização onde mostra tudo", "abra assim", then measured
  * against his screenshots): the cover to the very top with Back, the cart and the filters over it, the
  * round logo on its lower edge, the name with a round "about" button, three facts, the search and — right
- * after it — the products as tiles four across. The categories are a filter in the bar, not a section.
- * Jobs and "Sobre" come below. Everything arrives through the Worker (GET /api/org/page).
+ * after it — the products. The search and the products are a category page's own (owner, 2026-10-17: "os
+ * cards e o input de pesquisa, como a página de produtos dentro duma categoria"): the same MarketSearchBar
+ * and the same MarketProductGrid, cart on every picture. The categories are a filter in the bar, not a
+ * section. Jobs and "Sobre" come below. Everything arrives through the Worker (GET /api/org/page).
  *
- * "Ver mais" (owner, 2026-10-10: "se for ao descer, ponha ver mais") appears under the tiles only when the
+ * "Ver mais" (owner, 2026-10-10: "se for ao descer, ponha ver mais") appears under the products only when the
  * organization has more products than one page of 24 — the list does not load by itself as it is scrolled.
  * Pages are bounded like every directory (INFINITE_QUERY_MAX_PAGES.directory); past that the visitor searches or filters.
  */
@@ -133,14 +135,7 @@ export function OrganizationPage() {
                 </li>
               ))}
             </ul>
-            <div className="market-grid market-grid--tiles" aria-hidden="true">
-              {Array.from({ length: 8 }, (_, index) => (
-                <div key={index} className="market-cell market-cell--tile">
-                  <div className="market-cell-media animate-pulse" />
-                  <Skeleton className="mx-auto h-3 w-4/5" />
-                </div>
-              ))}
-            </div>
+            <MarketProductGridSkeleton label={t('searchingRealAds')} />
           </div>
         )}
       </div>
@@ -221,37 +216,22 @@ export function OrganizationPage() {
             value={searchQuery}
             onChange={setSearchQuery}
             onSubmit={() => resultsHeading.current?.focus({ preventScroll: true })}
-            label={t('orgSearchPlaceholder').replace('{name}', org.name)}
+            label={t('marketSearchPlaceholder')}
           />
           <h2 ref={resultsHeading} tabIndex={-1} className="sr-only market-results-label">{term ? t('marketResults') : selectedLabel || t('orgProducts')}</h2>
           {products.length === 0 && !updating ? (
             <p className="org-empty">{filtering ? t('noProductFound') : t('orgNoProductsYet')}</p>
           ) : (
-            <div className={cn('market-grid market-grid--tiles transition-opacity', updating && 'opacity-60')} aria-busy={updating}>
-              {products.map((item) => (
-                <MarketProductCard
-                  key={item.id}
-                  tile
-                  item={item}
-                  isOwn={item.isMine}
-                  saved={saving.savedIds.has(item.id)}
-                  canSave={saving.canSave}
-                  saving={saving.pendingId === item.id}
-                  onToggleSave={(target, source) => void saving.toggleSaved(target, source)}
-                />
-              ))}
-            </div>
+            <MarketProductGrid items={products} saving={saving} updating={updating} />
           )}
-          <div className="org-more">
-            <DirectoryFooter
-              isLoading={false}
-              isError={page.isError}
-              hasMore={canLoadMore}
-              isFetchingMore={page.isFetchingNextPage}
-              loadMore={() => void page.fetchNextPage()}
-              retry={() => void (page.isFetchNextPageError ? page.fetchNextPage() : page.refetch())}
-            />
-          </div>
+          <DirectoryFooter
+            isLoading={false}
+            isError={page.isError}
+            hasMore={canLoadMore}
+            isFetchingMore={page.isFetchingNextPage}
+            loadMore={() => void page.fetchNextPage()}
+            retry={() => void (page.isFetchNextPageError ? page.fetchNextPage() : page.refetch())}
+          />
         </>
       )}
 

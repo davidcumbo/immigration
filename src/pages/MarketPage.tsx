@@ -27,7 +27,7 @@ import {
   isMarketSort, marketCategoryPath, matchesMarketFilters, stripLeadingEmoji, type MarketBrowseFilters,
 } from '../lib/marketListing';
 import { CoinAmount } from '../components/CoinAmount';
-import { MarketProductCard } from '../components/market/MarketProductCard';
+import { MarketProductGrid, MarketProductGridSkeleton } from '../components/market/MarketProductCard';
 import { MarketCategoryGrid } from '../components/market/MarketCategoryGrid';
 import { CartControl, MarketSearchBar, SellControl, useMarketSaving } from '../components/market/marketControls';
 import { MarketDeliveryRows, MarketDetailRows, MarketPrice, MarketRating, MarketTags, useMarketText } from '../components/market/MarketListingFacts';
@@ -561,18 +561,7 @@ export function MarketPage() {
 
         <h2 ref={resultsHeading} tabIndex={-1} className="ui-section-label market-results-label">{sectionLabel}</h2>
         {loadingRows ? (
-          <div className="market-grid" aria-busy="true" aria-label={t('searchingRealAds')}>
-            {Array.from({ length: 8 }, (_, index) => (
-              <div key={index} className="market-cell" aria-hidden="true">
-                <Skeleton className="aspect-square w-full rounded-2xl" />
-                <div className="market-cell-body">
-                  <Skeleton className="h-3.5 w-5/6" />
-                  <Skeleton className="h-3.5 w-1/2" />
-                  <Skeleton className="h-5 w-2/5" />
-                </div>
-              </div>
-            ))}
-          </div>
+          <MarketProductGridSkeleton label={t('searchingRealAds')} />
         ) : items.length === 0 && !directory.isError && !(directory.searching && directory.hasMore) ? (
           // A search answers for every category and this page keeps its own, so an empty page of
           // results with more behind it is not "nothing found": "Ver mais" stays, the verdict waits.
@@ -587,19 +576,7 @@ export function MarketPage() {
             }
           />
         ) : (
-          <div className={cn('market-grid transition-opacity', directory.isUpdating && 'opacity-60')} aria-busy={directory.isUpdating}>
-            {items.map((item) => (
-              <MarketProductCard
-                key={item.id}
-                item={item}
-                isOwn={item.isMine}
-                saved={saving.savedIds.has(item.id)}
-                canSave={saving.canSave}
-                saving={saving.pendingId === item.id}
-                onToggleSave={(target, source) => void saving.toggleSaved(target, source)}
-              />
-            ))}
-          </div>
+          <MarketProductGrid items={items} saving={saving} updating={directory.isUpdating} />
         )}
         {!loadingRows && <DirectoryFooter {...directory} />}
 

@@ -148,7 +148,8 @@ body .market-search > .ui-input:focus-visible { outline: 2px solid #1d9bf0; outl
 
 /* ── the grid: eBay's product field (owner's rule, 2026-10-08) — cards without a frame, two
    across on a phone, three on a tablet, four on a desktop. Each card is a rounded square picture
-   box with the cart control on its corner, then the title and the price, nothing else. */
+   box with the cart control on its corner, then the title and the price, nothing else. A category's
+   page and an organization's page both list their products in it (MarketProductGrid). */
 .market-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -288,37 +289,6 @@ body .market-cell-body {
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-/* ── the tile (owner, 2026-10-10: "os produtos deve estar assim, exactamente organizados", from a shop
-   app's "Comprar por categoria", measured at 375 pt): a product the way that grid lists a category —
-   four across on a phone, the picture in a small rounded square with a hairline, the name centred
-   under it (12px on 15.3px lines), then the price. Five across from 640px, six from 900px. A tile has
-   no cart control: the picture opens the product, where it is bought. */
-.market-grid--tiles {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 25px 16px;
-  margin: 0 0 18px;
-  padding: 0 12px;
-}
-@media (min-width: 640px) { .market-grid--tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 28px 16px; padding: 0 4px; } }
-@media (min-width: 900px) { .market-grid--tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-.market-cell--tile { gap: 9px; }
-body .market-cell--tile .market-cell-media { border: 1px solid var(--color-border); border-radius: 8px; }
-body .market-cell--tile .market-cell-body { align-items: center; gap: 4px; padding: 0; text-align: center; }
-.market-cell--tile .market-cell-title {
-  -webkit-line-clamp: 3;
-  color: var(--color-foreground);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.275;
-  text-align: center;
-}
-.market-cell--tile .market-price { justify-content: center; margin-top: 0; gap: 2px 4px; }
-.market-cell--tile .market-price-symbol { font-size: 11px; }
-.market-cell--tile .market-price-amount { font-size: 13px; }
-@media (min-width: 640px) {
-  .market-cell--tile .market-cell-title { font-size: 13px; }
-}
-
 /* ── the listing page: the picture beside the buy box from a tablet up ─────────────────── */
 .market-detail { display: grid; gap: 0; }
 @media (min-width: 1024px) {

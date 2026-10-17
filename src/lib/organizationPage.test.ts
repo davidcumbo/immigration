@@ -57,28 +57,41 @@ describe("an organization's page", () => {
     expect(readSource('src/pages/JobsPage.tsx')).toContain('<OrganizationLine organization={job.organization} linked />');
   });
 
-  // The owner's rules of 2026-10-10, written down so a later change cannot undo them quietly.
-  it('lists the products as tiles right after the search, with the category in the filter and "Ver mais" only when there is more', () => {
+  // The owner's rules, written down so a later change cannot undo them quietly.
+  it('lists the products right after the search, with the category in the filter and "Ver mais" only when there is more', () => {
     const PAGE = readSource('src/pages/OrganizationPage.tsx');
-    // "Os produtos devem estar mesmo aí fora" / "a categoria deve estar no botão de filtro": no category section.
+    // 2026-10-10 — "Os produtos devem estar mesmo aí fora" / "a categoria deve estar no botão de filtro": no category section.
     expect(PAGE).not.toContain('MarketCategoryGrid');
     expect(PAGE).toContain("<FilterDialog title={t('filters')} triggerLabel={t('filters')}>");
     // "Logo depois do botão de pesquisa, devem aparecer os produtos".
     const search = PAGE.indexOf('<MarketSearchBar');
-    // The last one: the loading skeleton, earlier in the file, draws the same grid.
-    const tiles = PAGE.lastIndexOf('market-grid market-grid--tiles');
+    const grid = PAGE.indexOf('<MarketProductGrid ');
     expect(search).toBeGreaterThan(-1);
-    expect(tiles).toBeGreaterThan(search);
-    expect(PAGE.slice(search, tiles)).not.toContain('<UiSectionLabel');
-    expect(PAGE).toContain('<MarketProductCard');
-    expect(PAGE).toMatch(/<MarketProductCard[\s\S]*?\btile\b/);
-    expect(readSource('src/components/market/MarketProductCard.tsx')).toContain("tile && 'market-cell--tile'");
-    expect(readSource('src/components/market/market.css')).toMatch(/\.market-grid--tiles \{\s*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/);
+    expect(grid).toBeGreaterThan(search);
+    expect(PAGE.slice(search, grid)).not.toContain('<UiSectionLabel');
     // "Se for ao descer, ponha ver mais": the platform's footer, only while another page exists and under the page cap.
     expect(PAGE).toContain('hasMore={canLoadMore}');
     expect(PAGE).toContain('(page.data?.pages.length ?? 0) < INFINITE_QUERY_MAX_PAGES.directory');
     // It does not load by itself as it is scrolled: the button is the way.
     expect(PAGE).not.toContain('useLoadMoreOnVisible');
+  });
+
+  it('draws its search and its products exactly as a category page does', () => {
+    // 2026-10-17 — "os cards e o input de pesquisa, como a página de produtos dentro duma categoria": the
+    // category page's own search (its words too), its own grid of cards with the cart on each picture, and
+    // its own loading grid. One component each, so the two pages cannot drift apart.
+    const PAGE = readSource('src/pages/OrganizationPage.tsx');
+    const CATEGORY = readSource('src/pages/MarketPage.tsx');
+    for (const source of [PAGE, CATEGORY]) {
+      expect(source).toMatch(/<MarketSearchBar(?:(?!\/>)[\s\S])*label=\{t\('marketSearchPlaceholder'\)\}/);
+      expect(source).toMatch(/<MarketProductGrid items=\{\w+\} saving=\{saving\} updating=\{[\w.]+\} \/>/);
+      expect(source).toContain("<MarketProductGridSkeleton label={t('searchingRealAds')} />");
+      expect(source).not.toContain('<MarketProductCard');
+    }
+    // No second form of the card, and nothing on the organization's page restyles the search or the cards.
+    expect(readSource('src/components/market/MarketProductCard.tsx')).not.toMatch(/\btile\b/);
+    expect(readSource('src/components/market/market.css')).not.toMatch(/--tiles?\b/);
+    expect(readSource('src/components/organization/organization.css')).not.toMatch(/\.market-(search|grid|cell)/);
   });
 
   it('draws the cover from the top of the page, under the bar, with the hill at every width', () => {

@@ -4,7 +4,9 @@ import { Loader2, ShoppingCart } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { cn } from '../../lib/utils';
 import type { MarketItem } from '../../lib/marketDirectory';
+import { Skeleton } from '../ui/Skeleton';
 import { MarketPrice } from './MarketListingFacts';
+import type { MarketSaving } from './marketControls';
 import './market.css';
 
 /**
@@ -12,9 +14,6 @@ import './market.css';
  * square box with the cart control on its corner, then only the title and the price. The whole card
  * opens the listing, where everything else is. The cart control is the platform's save: a saved
  * product goes to the "Carrinho" collection in Guardados, and the symbol fills when it is there.
- *
- * `tile` is the small form an organization's page lists its products in (market.css `.market-cell--tile`):
- * four across, the name centred under the picture, no cart control — the saving props are unused there.
  */
 export function MarketProductCard({
   item,
@@ -23,7 +22,6 @@ export function MarketProductCard({
   canSave,
   saving,
   onToggleSave,
-  tile = false,
 }: {
   item: MarketItem;
   isOwn: boolean;
@@ -33,18 +31,17 @@ export function MarketProductCard({
   saving: boolean;
   /** `source` is the picture the "fly to cart" animation starts from. */
   onToggleSave: (item: MarketItem, source: HTMLElement | null) => void;
-  tile?: boolean;
 }) {
   const { t } = useLanguage();
   const href = `/market/${item.id}`;
   const media = useRef<HTMLAnchorElement>(null);
 
   return (
-    <article className={cn('market-cell', tile && 'market-cell--tile')}>
+    <article className="market-cell">
       <Link ref={media} to={href} className="market-cell-media" aria-label={item.name}>
         <img src={item.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
       </Link>
-      {canSave && !isOwn && !tile && (
+      {canSave && !isOwn && (
         <button
           type="button"
           className="ui-control market-cell-save"
@@ -62,5 +59,48 @@ export function MarketProductCard({
         <MarketPrice item={item} coins={false} />
       </Link>
     </article>
+  );
+}
+
+/**
+ * Products, wherever HIMMIH BUY lists them — a category's page and an organization's page — drawn by
+ * this one grid, so they cannot drift apart (owner, 2026-10-17: an organization's products "exatamente
+ * assim … como a página de produtos dentro duma categoria"). Two across on a phone, three on a tablet,
+ * four on a desktop (market.css `.market-grid`). `updating` dims what is on screen while the next answer
+ * is on its way.
+ */
+export function MarketProductGrid({ items, saving, updating = false }: { items: MarketItem[]; saving: MarketSaving; updating?: boolean }) {
+  return (
+    <div className={cn('market-grid transition-opacity', updating && 'opacity-60')} aria-busy={updating}>
+      {items.map((item) => (
+        <MarketProductCard
+          key={item.id}
+          item={item}
+          isOwn={item.isMine}
+          saved={saving.savedIds.has(item.id)}
+          canSave={saving.canSave}
+          saving={saving.pendingId === item.id}
+          onToggleSave={(target, source) => void saving.toggleSaved(target, source)}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** The same grid while its first products load: the cards' shapes, empty. */
+export function MarketProductGridSkeleton({ label }: { label: string }) {
+  return (
+    <div className="market-grid" aria-busy="true" aria-label={label}>
+      {Array.from({ length: 8 }, (_, index) => (
+        <div key={index} className="market-cell" aria-hidden="true">
+          <Skeleton className="aspect-square w-full rounded-2xl" />
+          <div className="market-cell-body">
+            <Skeleton className="h-3.5 w-5/6" />
+            <Skeleton className="h-3.5 w-1/2" />
+            <Skeleton className="h-5 w-2/5" />
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

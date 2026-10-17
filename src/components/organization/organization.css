@@ -4,11 +4,13 @@
    screen with Back, the cart and the filters floating over it; its lower edge is a shallow hill (the
    sheet below rises 8 px, its crest left of the centre); the logo straddles that edge; the name is large
    with a round "about" button at the far end; three facts follow — a small tinted disc behind an
-   outlined icon, the value under it; then the search and, right after it, the products as tiles.
+   outlined icon, the value under it; then the search and, right after it, the products — both drawn
+   exactly as a category's page draws them (market.css), which nothing here restyles (owner, 2026-10-17:
+   "os cards e o input de pesquisa, como a página de produtos dentro duma categoria").
    Unlayered like surface.css and market.css: no Tailwind utility sits on these elements for a property
    this file sets. (surface.css also forces the platform radius on any element carrying a `rounded-*`
-   class — `body .ui-page [class*="rounded-"]` — so the cover, the logo and the tile skeletons here are
-   plain divs: a `rounded-sm` Skeleton would out-rank the radii below.) */
+   class — `body .ui-page [class*="rounded-"]` — so the cover and the logo skeletons here are plain
+   divs: a `rounded-sm` Skeleton would out-rank the radii below.) */
 
 /* ── the bar over the cover: transparent while the name is still on the page, glass once it is under it.
    Its title is centred on the bar itself (out of the flow), so the right-hand capsule can be exactly as wide
@@ -186,16 +188,6 @@ body .org-info:active { transform: scale(0.94); }
 }
 @media (min-width: 640px) {
   .org-facts { justify-content: flex-start; gap: 56px; padding: 0 20px; }
-}
-
-/* The search sits on the page's 16 px margins like everything above it, and so does "Ver mais". */
-.org-page .market-search { margin: 0 12px 18px; }
-.org-more { padding: 0 12px; }
-@media (min-width: 640px) { .org-page .market-search { margin-inline: 4px; } .org-more { padding: 0 4px; } }
-/* A phone as narrow as 320 keeps four columns: tighter gaps and a size down so a word still fits. */
-@media (max-width: 359px) {
-  .org-page .market-grid--tiles { gap: 22px 10px; }
-  .org-page .market-cell--tile .market-cell-title { font-size: 11px; }
 }
 
 .org-empty { margin: 0 16px 14px; color: var(--color-muted-foreground); font-size: 14px; font-weight: 500; }
