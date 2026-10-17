@@ -14,7 +14,7 @@ import { fetchReviewSummaries } from './specialistsDirectory';
  *     business's real average now, or no rating when it has no reviews;
  *   - "Profissional verificado" on every service. Shown now only for a verified business.
  */
-export const SERVICE_COLUMNS = 'id, business_id, title, name, price, currency, duration, created_at, business_profiles!inner (id, business_name, name, is_verified, logo_url)';
+export const SERVICE_COLUMNS = 'id, business_id, title, name, price, currency, duration, created_at, business_profiles!inner (id, business_name, name, is_verified, logo_url, categories, category, address)';
 
 export interface ServiceListing {
   id: string;
@@ -26,6 +26,9 @@ export interface ServiceListing {
   businessName: string;
   businessLogo: string | null;
   businessVerified: boolean;
+  /** The specialist's categories and address, for the filters ('' / [] when it has none). */
+  businessCategories: string[];
+  businessLocation: string;
   /** The business's reviews: their average to one decimal, or null when it has none. */
   rating: number | null;
   reviews: number;
@@ -39,7 +42,7 @@ interface ServiceRow {
   price: number | null;
   currency: string | null;
   duration: string | null;
-  business_profiles: { id: string; business_name: string | null; name: string | null; is_verified: boolean | null; logo_url: string | null } | null;
+  business_profiles: { id: string; business_name: string | null; name: string | null; is_verified: boolean | null; logo_url: string | null; categories?: string[] | null; category?: string | null; address?: string | null } | null;
 }
 
 async function toListings(rows: ServiceRow[]): Promise<ServiceListing[]> {
@@ -57,19 +60,73 @@ async function toListings(rows: ServiceRow[]): Promise<ServiceListing[]> {
       businessName: business?.business_name ?? business?.name ?? '',
       businessLogo: business?.logo_url ?? null,
       businessVerified: Boolean(business?.is_verified),
+      businessCategories: business?.categories ?? (business?.category ? [business.category] : []),
+      businessLocation: (business?.address ?? '').trim(),
       rating: summary && summary.reviews > 0 ? summary.rating : null,
       reviews: summary?.reviews ?? 0,
     };
   });
 }
 
-/** One page of the directory: newest first, a service without a date last. */
-export async function fetchServicesPage(range: { from: number; to: number }): Promise<ServiceListing[]> {
-  const { data, error } = await supabase
+/** The filters of /services (owner, 2026-10-17: "com filtros completos"). */
+export type ServiceSort = 'newest' | 'price_asc' | 'price_desc';
+export const SERVICE_SORTS: readonly ServiceSort[] = ['newest', 'price_asc', 'price_desc'];
+export interface ServiceFilters {
+  sort: ServiceSort;
+  /** A specialist category, an address, a currency as stored — or null for any. */
+  category: string | null;
+  location: string | null;
+  currency: string | null;
+  maxPrice: number | null;
+  /** Minutes; `duration` is free text in the table, so this one is applied to what was read. */
+  maxDuration: number | null;
+  verifiedOnly: boolean;
+  /** The specialist's average; reviews live elsewhere, so this one too is applied to what was read. */
+  minRating: number | null;
+}
+export const DEFAULT_SERVICE_FILTERS: ServiceFilters = {
+  sort: 'newest', category: null, location: null, currency: null, maxPrice: null, maxDuration: null, verifiedOnly: false, minRating: null,
+};
+
+/** The minutes a duration says ("60", "60 min", "1h30"), or null when it says none. */
+export function durationMinutes(duration: string | null): number | null {
+  if (!duration) return null;
+  const hours = /(\d+)\s*h(?:\s*(\d+))?/i.exec(duration);
+  if (hours) return Number(hours[1]) * 60 + (hours[2] ? Number(hours[2]) : 0);
+  const minutes = /\d+/.exec(duration);
+  return minutes ? Number(minutes[0]) : null;
+}
+
+/** Every filter, on one service — what a search found, and what the database could not apply. */
+export function matchesServiceFilters(service: ServiceListing, filters: ServiceFilters): boolean {
+  if (filters.category && !service.businessCategories.includes(filters.category)) return false;
+  if (filters.location && service.businessLocation !== filters.location) return false;
+  if (filters.currency && service.currency !== filters.currency) return false;
+  if (filters.maxPrice !== null && (service.price === null || service.price > filters.maxPrice)) return false;
+  if (filters.verifiedOnly && !service.businessVerified) return false;
+  if (filters.maxDuration !== null) {
+    const minutes = durationMinutes(service.duration);
+    if (minutes === null || minutes > filters.maxDuration) return false;
+  }
+  if (filters.minRating !== null && (service.rating === null || service.rating < filters.minRating)) return false;
+  return true;
+}
+
+/** One page of the directory under `filters`: newest first (a service without a date last), or by price. */
+export async function fetchServicesPage(range: { from: number; to: number }, filters: ServiceFilters = DEFAULT_SERVICE_FILTERS): Promise<ServiceListing[]> {
+  let query = supabase
     .from('services')
     .select(SERVICE_COLUMNS)
-    .eq('status', 'active')
-    .order('created_at', { ascending: false, nullsFirst: false })
+    .eq('status', 'active');
+  if (filters.category) query = query.contains('business_profiles.categories', [filters.category]);
+  if (filters.location) query = query.eq('business_profiles.address', filters.location);
+  if (filters.currency) query = query.eq('currency', filters.currency);
+  if (filters.maxPrice !== null) query = query.lte('price', filters.maxPrice);
+  if (filters.verifiedOnly) query = query.eq('business_profiles.is_verified', true);
+  const ordered = filters.sort === 'newest'
+    ? query.order('created_at', { ascending: false, nullsFirst: false })
+    : query.order('price', { ascending: filters.sort === 'price_asc', nullsFirst: false });
+  const { data, error } = await ordered
     .order('id', { ascending: false })
     .range(range.from, range.to);
   if (error) throw error;

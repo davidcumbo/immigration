@@ -1,51 +1,114 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Briefcase, Star, Clock } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useBooking } from '../lib/BookingContext';
 import { Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
-import { PageFilterBar } from '../components/ui/PageFilters';
+import { FilterDialog, filterSelectClassName } from '../components/ui/PageFilters';
+import { DirectorySearchBar } from '../components/ui/DirectorySearchBar';
 import { DirectoryFooter } from '../components/ui/DirectoryFooter';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { queryKeys } from '../lib/queryKeys';
 import { useDirectoryList } from '../hooks/useDirectoryList';
-import { fetchServicesByIds, fetchServicesPage, type ServiceListing } from '../lib/servicesDirectory';
+import {
+  DEFAULT_SERVICE_FILTERS, SERVICE_SORTS, fetchServicesByIds, fetchServicesPage, matchesServiceFilters,
+  type ServiceFilters, type ServiceListing, type ServiceSort,
+} from '../lib/servicesDirectory';
 import '../components/services/services.css';
 
 export function ServicesPage() {
   const { t } = useLanguage();
   const { openBooking } = useBooking();
   const [searchTerm, setSearchTerm] = useState('');
+  const [filters, setFilters] = useState<ServiceFilters>(DEFAULT_SERVICE_FILTERS);
+  const setFilter = <K extends keyof ServiceFilters>(key: K, value: ServiceFilters[K]) => setFilters((current) => ({ ...current, [key]: value }));
+  // The results heading: where a submitted search sends the focus.
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
 
-  // A page at a time, searched on the server (hooks/useDirectoryList.ts); see
-  // lib/servicesDirectory.ts for what each card reads.
+  // A page at a time, searched on the server (hooks/useDirectoryList.ts); see lib/servicesDirectory.ts
+  // for what each card reads. Browsing, the database applies what it can of the filters; every filter
+  // is applied again to what was read (a search's results, the duration, the rating).
   const directory = useDirectoryList<ServiceListing>({
-    queryKey: queryKeys.catalog.services(),
+    queryKey: [...queryKeys.catalog.services(), filters],
     search: searchTerm,
     searchType: 'service',
-    browse: fetchServicesPage,
+    browse: (range) => fetchServicesPage(range, filters),
     hydrate: fetchServicesByIds,
   });
-  const services = directory.items;
+  const services = directory.items.filter((service) => matchesServiceFilters(service, filters));
+
+  // The filters' options: every category, place and currency seen while browsing without a filter (a
+  // filtered list would otherwise shrink its own options to the one chosen).
+  const [facets, setFacets] = useState<{ categories: string[]; locations: string[]; currencies: string[] }>({ categories: [], locations: [], currencies: [] });
+  const filtered = JSON.stringify(filters) !== JSON.stringify(DEFAULT_SERVICE_FILTERS);
+  useEffect(() => {
+    if (filtered || directory.searching) return;
+    setFacets((current) => {
+      const categories = new Set(current.categories);
+      const locations = new Set(current.locations);
+      const currencies = new Set(current.currencies);
+      for (const service of directory.items) {
+        service.businessCategories.forEach((category) => categories.add(category));
+        if (service.businessLocation) locations.add(service.businessLocation);
+        if (service.currency) currencies.add(service.currency);
+      }
+      return categories.size === current.categories.length && locations.size === current.locations.length && currencies.size === current.currencies.length
+        ? current
+        : { categories: [...categories], locations: [...locations], currencies: [...currencies] };
+    });
+  }, [directory.items, directory.searching, filtered]);
+  const withChosen = (list: string[], chosen: string | null) => (chosen && !list.includes(chosen) ? [...list, chosen] : list);
+  const sortLabel: Record<ServiceSort, string> = { newest: t('serviceSortNewest'), price_asc: t('serviceSortPriceAsc'), price_desc: t('serviceSortPriceDesc') };
+  const numberOrNull = (value: string) => (value === '' ? null : Number(value));
 
   return (
     <div className="ui-page min-h-screen bg-background text-foreground">
       <div className="max-w-7xl mx-auto px-4 relative z-10">
-        {/* Header */}
-        <PageHeader
-          backTo="/"
-          icon={<Briefcase className="text-accent shrink-0" size={28} />}
-          title={t('availableServices') || 'Serviços Disponíveis'}
-        />
-        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('bookProfessionalServices') || 'Reserva serviços profissionais verificados pela nossa rede de especialistas.'}</p>
+        <PageHeader backTo="/" title={t('availableServices') || 'Serviços Disponíveis'} />
+        {/* Every filter, in the dialog behind the round control at the bar's top right corner. */}
+        <FilterDialog title={t('filters')} triggerLabel={t('filters')}>
+          <select value={filters.sort} onChange={(e) => setFilter('sort', SERVICE_SORTS.find((sort) => sort === e.target.value) ?? 'newest')} className={filterSelectClassName} aria-label={t('serviceSortLabel')}>
+            {SERVICE_SORTS.map((sort) => <option key={sort} value={sort}>{sortLabel[sort]}</option>)}
+          </select>
+          <select value={filters.category ?? ''} onChange={(e) => setFilter('category', e.target.value || null)} className={filterSelectClassName} aria-label={t('category')}>
+            <option value="">{t('allCategories') || 'Qualquer Categoria'}</option>
+            {withChosen(facets.categories, filters.category).map((category) => <option key={category} value={category}>{t(category) || category}</option>)}
+          </select>
+          <select value={filters.location ?? ''} onChange={(e) => setFilter('location', e.target.value || null)} className={filterSelectClassName} aria-label={t('location')}>
+            <option value="">{t('allLocations') || 'Qualquer Localização'}</option>
+            {withChosen(facets.locations, filters.location).map((location) => <option key={location} value={location}>{location}</option>)}
+          </select>
+          <select value={filters.currency ?? ''} onChange={(e) => setFilter('currency', e.target.value || null)} className={filterSelectClassName} aria-label={t('serviceAnyCurrency')}>
+            <option value="">{t('serviceAnyCurrency')}</option>
+            {withChosen(facets.currencies, filters.currency).map((currency) => <option key={currency} value={currency}>{currency}</option>)}
+          </select>
+          <select value={filters.maxPrice ?? ''} onChange={(e) => setFilter('maxPrice', numberOrNull(e.target.value))} className={filterSelectClassName} aria-label={t('serviceAnyPrice')}>
+            <option value="">{t('serviceAnyPrice')}</option>
+            {[50, 100, 250, 500, 1000, 2500].map((value) => <option key={value} value={value}>{t('serviceUpToPrice').replace('{value}', String(value))}</option>)}
+          </select>
+          <select value={filters.maxDuration ?? ''} onChange={(e) => setFilter('maxDuration', numberOrNull(e.target.value))} className={filterSelectClassName} aria-label={t('serviceAnyDuration')}>
+            <option value="">{t('serviceAnyDuration')}</option>
+            {[30, 60, 90, 120].map((n) => <option key={n} value={n}>{t('serviceUpToMinutes').replace('{n}', String(n))}</option>)}
+          </select>
+          <select value={filters.minRating ?? ''} onChange={(e) => setFilter('minRating', numberOrNull(e.target.value))} className={filterSelectClassName} aria-label={t('serviceAnyRating')}>
+            <option value="">{t('serviceAnyRating')}</option>
+            {[4, 3].map((n) => <option key={n} value={n}>{t('serviceRatingAtLeast').replace('{n}', String(n))}</option>)}
+          </select>
+          <select value={filters.verifiedOnly ? 'verified' : ''} onChange={(e) => setFilter('verifiedOnly', e.target.value === 'verified')} className={filterSelectClassName} aria-label={t('serviceVerifiedOnly')}>
+            <option value="">{t('serviceAllSpecialists')}</option>
+            <option value="verified">{t('serviceVerifiedOnly')}</option>
+          </select>
+        </FilterDialog>
 
-        <PageFilterBar
-          searchValue={searchTerm}
-          onSearchChange={setSearchTerm}
-          searchPlaceholder={t('searchServices') || 'Procurar serviços ou empresas...'}
-          className="mb-6"
+        {/* The same search as the specialists' page. */}
+        <DirectorySearchBar
+          value={searchTerm}
+          onChange={setSearchTerm}
+          onSubmit={() => resultsHeading.current?.focus({ preventScroll: true })}
+          label={t('searchServices') || 'Procurar serviços ou empresas...'}
         />
+        <h2 ref={resultsHeading} tabIndex={-1} className="sr-only">{t('availableServices') || 'Serviços Disponíveis'}</h2>
       </div>
 
       <div className="max-w-7xl mx-auto px-4 pb-8">
