@@ -304,6 +304,24 @@ describe('GET /api/paths/short-hub — per-viewer blocking and privacy', () => {
     expect(text).not.toContain('"owner"');
   });
 
+  it.each([
+    ['an error from the check', () => new Response('{}', { status: 500 })],
+    ['an answer that is not a list of ids', () => new Response(JSON.stringify({ blocked: [] }), { status: 200 })],
+    ['a network failure', () => { throw new TypeError('fetch failed'); }],
+  ])('%s answers 503 and never the unfiltered panel', async (_label, answer) => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/auth/v1/user')) return new Response(JSON.stringify({ id: USER_ID }), { status: 200 });
+      if (url.includes('/rest/v1/rpc/get_cached_short_context')) return new Response(JSON.stringify({ found: true, basis: 'video', query: 'q' }), { status: 200 });
+      if (url.includes('/rest/v1/rpc/get_cached_short_hub')) return new Response(JSON.stringify(HUB), { status: 200 });
+      if (url.includes('/rest/v1/rpc/rec_blocked_among')) return answer();
+      return new Response('[]', { status: 200 });
+    }));
+    const response = await get(SHORT_ID, env(), authed());
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain(JOB_ID);
+  });
+
   it('sends every owner (items + publisher) to the block check in one call', async () => {
     const calls = stubUpstream();
     await get(SHORT_ID, env(), authed());

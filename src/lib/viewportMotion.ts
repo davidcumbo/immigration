@@ -40,6 +40,9 @@ export function installPageSpring(element: HTMLElement): () => void {
   const update = () => {
     if (started) return;
     const children = Array.from(element.children).filter(child => (child as HTMLElement).style.display !== 'none');
+    // A page that opts out (`data-motion="off"`, e.g. the Shorts canvas) arrives in place:
+    // its controls must be where the finger is going from the first frame.
+    if (children.some(child => child.matches('[data-motion="off"]'))) { mutations.disconnect(); return; }
     if (!children.length || children.some(child => child.matches('[data-static-shell]') || child.querySelector('[data-static-shell="route"]'))) return;
     const content = targets();
     if (!content.length) return;

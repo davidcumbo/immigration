@@ -20,6 +20,7 @@
 import { cacheGet, cacheSet, cacheDelete } from '../cache/cache';
 import { cacheKeys } from '../cache/keys';
 import type { RedisEnv } from '../cache/redis';
+import { withoutStaffFields } from '../cache/sharedPostRow';
 import { TTL } from '../cache/ttl';
 import { edgeDbCall, type EdgeAnswer } from '../db/hyperdrive';
 import { edgeShadowFor, edgeTransportFor, noteEdgeAnswer, type EdgeTransportEnv, type Transport } from '../db/transport';
@@ -204,31 +205,51 @@ export async function storeSession(env: LeavesEnv, userId: string, sessionId: st
 /**
  * Cards for a page of ids: colo, then KV, then ONE RPC for whatever is left. Ids the database
  * no longer returns (deleted, un-approved since the pool was built) are simply absent.
+ *
+ * No card keeps a staff-only field (sharedPostRow.ts): a cached copy that has one is served
+ * without it and stored again, in the tier it came from, without it; a card from the RPC is
+ * stored only without it.
  */
 export async function hydratePosts(env: LeavesEnv, token: string, ids: readonly string[]): Promise<Map<string, FeedCard>> {
   const unique = Array.from(new Set(ids)).slice(0, HYDRATE_BATCH_MAX);
   const cards = new Map<string, FeedCard>();
   if (unique.length === 0) return cards;
 
+  const writes: Promise<unknown>[] = [];
+  const keep = (id: string, hit: FeedCard, restore: (card: FeedCard) => Promise<unknown>): FeedCard => {
+    const card = withoutStaffFields(hit);
+    cards.set(id, card);
+    if (card !== hit) writes.push(restore(card));
+    return card;
+  };
+
   const local = await Promise.all(unique.map((id) => coloGet(cacheKeys.feedPost(id), isFeedCard)));
-  const afterColo: string[] = [];
-  unique.forEach((id, index) => { const hit = local[index]; if (hit) cards.set(id, hit); else afterColo.push(id); });
-  if (afterColo.length === 0) return cards;
-
-  const warm = await Promise.all(afterColo.map((id) => cacheGet(env, cacheKeys.feedPost(id), isFeedCard, 'feed_post')));
-  const missing: string[] = [];
-  afterColo.forEach((id, index) => {
-    const hit = warm[index];
-    if (hit) { cards.set(id, hit); void coloPut(cacheKeys.feedPost(id), hit, COLO_TTL_SECONDS); }
-    else missing.push(id);
+  const afterColo = unique.filter((id, index) => {
+    const hit = local[index];
+    if (hit) keep(id, hit, (clean) => coloPut(cacheKeys.feedPost(id), clean, COLO_TTL_SECONDS));
+    return !hit;
   });
-  if (missing.length === 0) return cards;
 
-  const rows = await rpc(env, token, 'feed_hydrate_posts', { p_ids: missing }, (value): value is FeedCard[] => Array.isArray(value) && value.every(isFeedCard), 'feed_hydrate_posts');
-  await Promise.all(rows.map((row) => {
-    cards.set(row.id, row);
-    return Promise.all([cacheSet(env, cacheKeys.feedPost(row.id), row, TTL.FEED_POST, 'feed_post'), coloPut(cacheKeys.feedPost(row.id), row, COLO_TTL_SECONDS)]);
-  }));
+  const warm = afterColo.length === 0 ? []
+    : await Promise.all(afterColo.map((id) => cacheGet(env, cacheKeys.feedPost(id), isFeedCard, 'feed_post')));
+  const missing = afterColo.filter((id, index) => {
+    const hit = warm[index];
+    if (hit) {
+      const card = keep(id, hit, (clean) => cacheSet(env, cacheKeys.feedPost(id), clean, TTL.FEED_POST, 'feed_post'));
+      void coloPut(cacheKeys.feedPost(id), card, COLO_TTL_SECONDS);
+    }
+    return !hit;
+  });
+
+  if (missing.length > 0) {
+    const rows = await rpc(env, token, 'feed_hydrate_posts', { p_ids: missing }, (value): value is FeedCard[] => Array.isArray(value) && value.every(isFeedCard), 'feed_hydrate_posts');
+    for (const row of rows) {
+      const card = withoutStaffFields(row);
+      cards.set(card.id, card);
+      writes.push(cacheSet(env, cacheKeys.feedPost(card.id), card, TTL.FEED_POST, 'feed_post'), coloPut(cacheKeys.feedPost(card.id), card, COLO_TTL_SECONDS));
+    }
+  }
+  await Promise.all(writes);
   return cards;
 }
 

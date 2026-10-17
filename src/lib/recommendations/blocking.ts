@@ -11,9 +11,11 @@
  * modified client cannot undo a block by not calling us.
  */
 
+import type { QueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 import { HOME_PAGE_MAX_AGE_MS } from '../homeAggregatorClient';
 import { LAST_CLEARANCE_MAX_AGE_MS } from '../homeStrips';
+import { queryKeys } from '../queryKeys';
 
 export type BlockKind = 'block' | 'mute';
 
@@ -331,6 +333,16 @@ export async function unblockUser(userId: string): Promise<void> {
   const next = new Set(sessionBlockIds);
   next.delete(userId);
   publishSessionBlocks(next);
+}
+
+/**
+ * After a block, mute or unblock: every cached ranking (a new exclusion, or one lifted) and
+ * every accompany entry — the lists leave out blocked accounts, and the statuses are held
+ * for ten minutes (useAccompanyRelationship), far longer than a block may take to show.
+ */
+export function invalidateAfterBlockChange(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: queryKeys.recommendations.all });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.accompany.all });
 }
 
 /**

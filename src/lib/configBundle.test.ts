@@ -12,7 +12,7 @@ import {
   loadConfigPart, resetConfigBundle, type ConfigBundleTransport, type ConfigPart,
 } from './configBundle';
 import { fetchRecConfig } from './recommendations/client';
-import { fetchPathsConfig } from './paths/pathsClient';
+import { fetchPathsConfig, isPathsConfigFallback } from './paths/pathsClient';
 import { fetchShortsConfig } from './shortsClient';
 import { fetchSupportContactId } from './supportContact';
 import { DEFAULT_REC_CONFIG } from './recommendations/types';
@@ -235,6 +235,16 @@ describe('each fetcher asks for its own part and falls back to its own direct RP
       expect(rpc).toHaveBeenCalledWith(fn);
     });
   }
+
+  it('fetchPathsConfig: a failed read is the shared fallback object, a real answer never is', async () => {
+    // The Shorts rail must not take a failed read for "this viewer has no Paths".
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => route(input)));
+    expect(isPathsConfigFallback(await fetchPathsConfig())).toBe(false);
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({}, { status: 503 })));
+    expect(isPathsConfigFallback(await fetchPathsConfig())).toBe(false);
+    rpc.mockImplementation(async () => ({ data: null, error: { message: 'down' } }));
+    expect(isPathsConfigFallback(await fetchPathsConfig())).toBe(true);
+  });
 
   it('the four fetchers started together cost ONE request', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => route(input));

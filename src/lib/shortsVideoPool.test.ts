@@ -134,6 +134,28 @@ describe('the element pool', () => {
     releaseShortVideo(next);
   });
 
+  it('activates the pool on a MUTED play tap too, without touching the sound', () => {
+    // iOS Low Power Mode refuses every fresh element until a tap has touched it; a muted
+    // feed used to need one tap per Short because only the unmuted tap reached the pool.
+    const active = acquireShortVideo();
+    const next = acquireShortVideo();
+    setActiveShortVideo(active);
+    Object.defineProperty(active, 'paused', { value: false, configurable: true });
+    play.mockClear();
+    load.mockClear();
+
+    unlockShortVideoSound({ muted: true });
+
+    // The waiting element and the spares were activated inside the gesture…
+    expect(play.mock.instances).toContain(next);
+    expect(load).toHaveBeenCalled();
+    // …and the playing one keeps the sound exactly as the viewer has it.
+    expect(active.muted).toBe(true);
+    expect(play.mock.instances).not.toContain(active);
+    releaseShortVideo(active);
+    releaseShortVideo(next);
+  });
+
   it('does not restart a clip the viewer paused just because they turned sound on', () => {
     const active = acquireShortVideo();
     setActiveShortVideo(active);

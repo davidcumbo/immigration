@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({ rpc: vi.fn(async () => ({ error: null })) }));
 vi.mock('./supabase', () => ({ AUTH_STORAGE_KEY: 'edx-immigration-auth-token', supabase: { rpc: mocks.rpc } }));
 vi.mock('./socialApi', () => ({ socialApi: {} }));
 
-import { recordShortEngagementOnExit } from './shortsClient';
+import { recordShortEngagementOnExit, resetWorkerCapabilitiesForTests } from './shortsClient';
 import { resetEngagementPipeline, sendToPipeline } from './engagementPipeline';
 
 const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
@@ -72,6 +72,25 @@ describe('recordShortEngagementOnExit', () => {
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer jwt-1');
     expect(JSON.parse(String(init.body)).items).toEqual([{ shortId: 'short-1', surface: 'for_you', events: [{ type: 'impression' }] }]);
     expect(mocks.rpc).not.toHaveBeenCalled();
+    resetEngagementPipeline();
+  });
+
+  it('on exit too, the Worker in production is never sent a playback_error, nor a batch of nothing else', async () => {
+    window.localStorage.setItem('edx-immigration-auth-token', JSON.stringify({ access_token: 'jwt-1' }));
+    resetWorkerCapabilitiesForTests();
+    await sendToPipeline(
+      { shortId: 'short-0', surface: 'for_you', events: [{ type: 'impression' }] },
+      'jwt-1',
+      'id-0',
+      { fetch: (async () => new Response(null, { status: 202 })) as unknown as typeof fetch, now: Date.now },
+    );
+    recordShortEngagementOnExit('short-1', [{ type: 'playback_error', reason: 'stalled' }], 'for_you');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    recordShortEngagementOnExit('short-1', [{ type: 'view', watch_ms: 3000 }, { type: 'playback_error', reason: 'stalled' }], 'for_you');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body)).items[0].events).toEqual([{ type: 'view', watch_ms: 3000 }]);
     resetEngagementPipeline();
   });
 });

@@ -62,7 +62,18 @@ export interface HomePagePayload {
     journeys?: { stamped: string[]; reposted: string[]; saved: string[] };
   };
   stories: Array<Record<string, unknown> & { id: string; user_id: string }>;
-  shorts: { rows: HomeShortRow[]; tokens: Record<string, { exp: number; sig: string }>; ttl: number };
+  /**
+   * The row's playback tokens, in the mint route's own shape: the playback pair, and — from a
+   * Worker that mints them — the day-long poster pair (`p_exp`/`p_sig`, lifetime `poster_ttl`)
+   * and the Short's rendition list. Everything beyond `exp`/`sig` is optional, so an older
+   * Worker's payload still validates; lib/shortsClient.ts stamps the lifetimes on receipt.
+   */
+  shorts: {
+    rows: HomeShortRow[];
+    tokens: Record<string, { exp: number; sig: string; p_exp?: number; p_sig?: string; renditions?: unknown }>;
+    ttl: number;
+    poster_ttl?: number;
+  };
   reasons: Record<string, string>;
   personalized: boolean;
   generatedAt: string;

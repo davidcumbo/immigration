@@ -5,7 +5,7 @@ import { useToast } from '../lib/ToastContext';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { fetchRecommendations, markNotInterested } from '../lib/recommendations/client';
-import { fetchAccompanyStatusBatch } from '../lib/recommendations/accompany';
+import { seedAccompanyStatuses } from '../lib/recommendations/accompany';
 import { recordRecEvent } from '../lib/recommendations/signals';
 import { recordDiscoveryDismissal } from '../lib/discovery/sessionState';
 import type { RecResult } from '../lib/recommendations/types';
@@ -22,15 +22,14 @@ export function usePeopleSuggestions(enabled = true, surface = 'people') {
     ...sensitiveQueryOptions(),
     queryKey: key,
     queryFn: async () => {
+      const startedAt = Date.now();
       const result = await fetchRecommendations('people', PEOPLE_SUGGESTIONS_LIMIT);
-      const ids = normalizePeopleSuggestions(result.items, viewerId ?? '').map((person) => person.id);
-      const statuses = await fetchAccompanyStatusBatch(ids);
-      // Seed the shared relationship cache in one request, before cards mount.
-      // Buttons keep using the existing optimistic follow/unfollow mutations.
-      for (const id of ids) {
-        if (statuses[id]) client.setQueryData(queryKeys.accompany.status(viewerId, id), statuses[id]);
-      }
-      return { ...result, items: result.items.filter((item) => !statuses[item.id]?.following) };
+      // rec_surface_people never offers an account the viewer already accompanies (its
+      // candidate pool leaves out their user_follows), so every card starts at "Acompanhar"
+      // without asking. The buttons keep their optimistic follow/unfollow.
+      const people = normalizePeopleSuggestions(result.items, viewerId ?? '');
+      seedAccompanyStatuses(client, viewerId, people.map((person) => [person.id, { following: false }]), startedAt);
+      return result;
     },
     enabled: enabled && Boolean(viewerId),
   });

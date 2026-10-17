@@ -26,6 +26,7 @@ export function AccompanyButton({
   surface,
   size = 'default',
   iconOnly = false,
+  awaitingList = false,
 }: {
   userId: string;
   userName?: string | null;
@@ -42,11 +43,13 @@ export function AccompanyButton({
    * regardless of this flag, so screen readers see no difference.
    */
   iconOnly?: boolean;
+  /** The list around this button is still answering its status — see useAccompanyRelationship. */
+  awaitingList?: boolean;
 }) {
   const { session } = useAuth();
   const { t } = useLanguage();
   const { addToast } = useToast();
-  const rel = useAccompanyRelationship(userId, surface, false);
+  const rel = useAccompanyRelationship(userId, surface, { includeCounts: false, awaitingList });
   const [menuOpen, setMenuOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 

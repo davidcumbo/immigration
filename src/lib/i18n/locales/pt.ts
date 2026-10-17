@@ -579,7 +579,7 @@ const pt: Record<string, string> = {
   "shortComposerErrCompressedTooBig": "Mesmo otimizado, o vídeo excede o tamanho máximo ({mb} MB). Escolhe um vídeo mais curto.",
   "shortComposerPreviewPlay": "Reproduzir pré-visualização",
   "shortComposerPreviewPause": "Pausar pré-visualização",
-  "shortComposerHorizontal": "Este vídeo é horizontal: vai aparecer com barras laterais, nunca esticado nem cortado.",
+  "shortComposerHorizontal": "Este vídeo é horizontal: vai aparecer inteiro, com faixas pretas em cima e em baixo — nunca esticado nem cortado.",
   "shortComposerChange": "Trocar vídeo",
   "shortComposerSectionPage": "Publicar como",
   "shortComposerPageFallback": "Página",

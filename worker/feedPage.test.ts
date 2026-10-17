@@ -62,7 +62,11 @@ const CACHED_ENV: any = {
 
 const ctx: any = { waitUntil: vi.fn() };
 
-function stubUpstream() {
+/**
+ * What rec_blocked_among answers (the blocked ids among those asked, or the raw Response for a
+ * failure), and the posts get_cached_feed_page returns.
+ */
+function stubUpstream(blockAnswer: string[] | (() => Response) = [], posts: Record<string, unknown>[] = POSTS) {
   const calls: { url: string; init: RequestInit }[] = [];
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input);
@@ -70,8 +74,15 @@ function stubUpstream() {
     if (url.includes('/auth/v1/user')) {
       return new Response(JSON.stringify({ id: USER_ID }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
+    if (url.includes('/rest/v1/rpc/rec_blocked_among')) {
+      if (typeof blockAnswer === 'function') return blockAnswer();
+      const asked = (JSON.parse(String(init.body)) as { p_ids: string[] }).p_ids;
+      return new Response(JSON.stringify(asked.filter((id) => blockAnswer.includes(id))), {
+        status: 200, headers: { 'Content-Type': 'application/json' },
+      });
+    }
     if (url.includes('/rest/v1/rpc/get_cached_feed_page')) {
-      return new Response(JSON.stringify({ posts: POSTS, turismo: [], journeys: JOURNEYS, events: EVENTS, help: HELP }), {
+      return new Response(JSON.stringify({ posts, turismo: [], journeys: JOURNEYS, events: EVENTS, help: HELP }), {
         status: 200, headers: { 'Content-Type': 'application/json' },
       });
     }
@@ -190,6 +201,39 @@ describe('GET /api/feed/page — Redis behaviour', () => {
   });
 });
 
+describe('GET /api/feed/page — the block check fails closed', () => {
+  const OTHER = 'c4f6b4d0-5555-4a11-9999-abcdefabcdef';
+  const CACHED = {
+    posts: [...POSTS, { id: 'p-2', title: 'Outro', content: 'x', created_at: '2026-08-30T00:00:00Z', author_id: OTHER }],
+    turismo: [{ id: 's-1', user_id: OTHER, created_at: '2026-08-30T00:00:00Z' }],
+    journeys: JOURNEYS, events: EVENTS, help: HELP,
+  };
+
+  it('leaves out a blocked author\'s posts and stories', async () => {
+    redis.get.mockResolvedValue(CACHED);
+    const calls = stubUpstream([OTHER]);
+    const response = await get(CACHED_ENV, authed());
+    expect(response.status).toBe(200);
+    expect(calls.some((c) => c.url.includes('get_cached_feed_page'))).toBe(false);
+    const body = await response.json();
+    expect(body.posts.map((p: { id: string }) => p.id)).toEqual(['p-1']);
+    expect(body.turismo).toEqual([]);
+  });
+
+  it.each([
+    ['an error from the check', () => new Response('boom', { status: 500 })],
+    ['an answer that is not a list of ids', () => new Response(JSON.stringify([{ id: OTHER }]), { status: 200, headers: { 'Content-Type': 'application/json' } })],
+    ['a network failure', () => { throw new TypeError('fetch failed'); }],
+  ])('%s answers 503 and never the unfiltered page', async (_label, answer) => {
+    redis.get.mockResolvedValue(CACHED);
+    const calls = stubUpstream(answer);
+    const response = await get(CACHED_ENV, authed());
+    expect(calls.some((c) => c.url.includes('get_cached_feed_page'))).toBe(false);
+    expect(response.status).toBe(503);
+    expect(JSON.stringify(await response.json())).not.toContain('Outro');
+  });
+});
+
 /**
  * The SQL function and the Worker's validator must agree on the payload's shape.
  *
@@ -226,6 +270,7 @@ describe('GET /api/feed/page — the SQL and the Worker agree on the payload', (
       const url = String(input);
       if (url.includes('/auth/v1/user')) return Response.json({ id: USER_ID });
       if (url.includes('/rest/v1/rpc/get_cached_feed_page')) return Response.json(payload);
+      if (url.includes('/rest/v1/rpc/rec_blocked_among')) return Response.json([]);
       return new Response('not found', { status: 404 });
     }));
   }
@@ -244,5 +289,75 @@ describe('GET /api/feed/page — the SQL and the Worker agree on the payload', (
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const response = await get(NO_CACHE_ENV, authed());
     expect(response.status).not.toBe(200);
+  });
+});
+
+/**
+ * A moderation decision is staff data (20261015190000_post_moderation_record.sql). The SQL live
+ * before that migration emits `moderation_note` on every post, null or not, and a page cached
+ * then still carries it. The Worker strips the staff fields from every post it reads — from the
+ * function or from the cache — before serving or storing it (worker/cache/sharedPostRow.ts), so
+ * it works whichever lands first and never re-stores a copy with them.
+ */
+describe('GET /api/feed/page — staff-only fields never travel in the shared entry', () => {
+  const NOTE = { moderation_note: 'nota-privada', moderated_by: USER_ID, moderated_at: '2026-10-01T00:00:00Z' };
+  const EMPTY_NOTE = { moderation_note: null, moderated_by: null, moderated_at: null };
+  const page = (posts: Record<string, unknown>[]) => ({ posts, turismo: [], journeys: JOURNEYS, events: EVENTS, help: HELP });
+  const KEY = cacheKeys.feedPage(0, null);
+  const pageRpcCalls = (calls: { url: string }[]) => calls.filter((c) => c.url.includes('/rest/v1/rpc/get_cached_feed_page'));
+
+  function fakeKv(seed: Record<string, unknown>) {
+    const store = new Map(Object.entries(seed).map(([key, value]) => [key, JSON.stringify({ value, expiresAt: Date.now() + 60_000 })]));
+    return {
+      store,
+      get: vi.fn(async (key: string) => { const raw = store.get(key); return raw ? JSON.parse(raw) : null; }),
+      put: vi.fn(async (key: string, value: string) => { store.set(key, value); }),
+      delete: vi.fn(async (key: string) => { store.delete(key); }),
+    };
+  }
+
+  it.each([['with a note', NOTE], ['all null', EMPTY_NOTE]])("the old SQL's posts (staff keys %s) are served without them, and cached without them", async (_label, staff) => {
+    redis.get.mockResolvedValue(null);
+    stubUpstream([], [{ ...POSTS[0], ...staff }]);
+
+    const response = await get(CACHED_ENV, authed());
+
+    expect(response.status).toBe(200);
+    expect((await response.json() as { posts: unknown[] }).posts).toEqual(POSTS);
+    expect(redis.set).toHaveBeenCalledWith(KEY, page(POSTS), expect.anything());
+  });
+
+  it('a cached page whose post carries a note is served without it and stored again without it — no database read', async () => {
+    redis.get.mockResolvedValue(page([{ ...POSTS[0], ...NOTE }]));
+    const calls = stubUpstream();
+
+    const response = await get(CACHED_ENV, authed());
+
+    expect(response.status).toBe(200);
+    expect((await response.json() as { posts: unknown[] }).posts).toEqual(POSTS);
+    expect(pageRpcCalls(calls)).toHaveLength(0);
+    expect(redis.set).toHaveBeenCalledWith(KEY, page(POSTS), expect.anything());
+  });
+
+  it('on the KV tier, the copy with a note is replaced by the clean one', async () => {
+    const kv = fakeKv({ [KEY]: page([{ ...POSTS[0], ...NOTE }]) });
+    const calls = stubUpstream();
+
+    const response = await get({ ...NO_CACHE_ENV, CACHE_KV: kv }, authed());
+
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(await response.json())).not.toContain('nota-privada');
+    expect(pageRpcCalls(calls)).toHaveLength(0);
+    expect(JSON.parse(kv.store.get(KEY) ?? '{}').value).toEqual(page(POSTS));
+  });
+
+  it('a clean cached page is served as it is and not written again', async () => {
+    redis.get.mockResolvedValue(page(POSTS));
+    stubUpstream();
+
+    const response = await get(CACHED_ENV, authed());
+
+    expect(response.status).toBe(200);
+    expect(redis.set.mock.calls.map((call) => call[0])).not.toContain(KEY);
   });
 });

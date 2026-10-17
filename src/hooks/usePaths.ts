@@ -10,6 +10,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useAuth } from '../lib/AuthContext';
+import { freshAccessToken } from '../lib/freshAccessToken';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import {
@@ -19,6 +20,7 @@ import {
   fetchPathDetail,
   fetchPathsConfig,
   fetchRelatedVideos,
+  isPathsConfigFallback,
   setPathState,
 } from '../lib/paths/pathsClient';
 import { setPathSignalsDisabled } from '../lib/paths/signals';
@@ -40,6 +42,16 @@ import {
  * account there is no reason to buffer behavioural events the server would discard.
  */
 export function usePathsConfig(): PathsConfig {
+  return usePathsConfigState().config;
+}
+
+/**
+ * The same flags, plus whether the server has really answered (`known`). Until then — and
+ * after a read that failed, which fetchPathsConfig answers with the all-off default —
+ * `config` is all-off, and a layout that must not move later (the Shorts rail) has to tell
+ * that apart from a real "off".
+ */
+export function usePathsConfigState(): { config: PathsConfig; known: boolean } {
   const { session } = useAuth();
   const viewerId = session?.user.id;
 
@@ -48,6 +60,9 @@ export function usePathsConfig(): PathsConfig {
     queryKey: queryKeys.paths.config(viewerId),
     enabled: Boolean(session),
     queryFn: fetchPathsConfig,
+    // Keep the fetcher's own object: structural sharing would copy a fallback after an earlier
+    // real answer into a fresh object, and isPathsConfigFallback could no longer see it.
+    structuralSharing: false,
   });
 
   const config = data ?? DEFAULT_PATHS_CONFIG;
@@ -56,7 +71,7 @@ export function usePathsConfig(): PathsConfig {
     setPathSignalsDisabled(!config.paths_enabled);
   }, [config.paths_enabled]);
 
-  return config;
+  return { config, known: data !== undefined && !isPathsConfigFallback(data) };
 }
 
 /** The viewer's eligible Paths. Empty whenever suggestions are not enabled for them. */
@@ -171,11 +186,11 @@ export function useShortHub(
 ): { hub: ShortHub | undefined; isLoading: boolean; isError: boolean; retry: () => void } {
   const { session } = useAuth();
   const config = usePathsConfig();
-  const token = session?.access_token;
+  const viewerId = session?.user.id;
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: queryKeys.paths.shortHub(session?.user.id, shortId ?? ''),
-    enabled: Boolean(token) && Boolean(shortId) && config.paths_enabled && options.enabled,
+    queryKey: queryKeys.paths.shortHub(viewerId, shortId ?? ''),
+    enabled: Boolean(viewerId) && Boolean(shortId) && config.paths_enabled && options.enabled,
     staleTime: SHORT_HUB_STALE_MS,
     gcTime: SHORT_HUB_GC_MS,
     refetchOnMount: false,
@@ -183,7 +198,9 @@ export function useShortHub(
     refetchOnWindowFocus: false,
     retry: 1,
     queryFn: async () => {
-      const hub = await fetchShortHub(shortId as string, token as string);
+      // The token supabase-js holds now (lib/freshAccessToken.ts), not React state's expired copy.
+      const token = viewerId ? await freshAccessToken(viewerId) : null;
+      const hub = token ? await fetchShortHub(shortId as string, token) : null;
       // Thrown, not returned: a failure must not be cached for 30 minutes as "nothing here".
       if (!hub) throw new Error('short_hub_unavailable');
       return hub;

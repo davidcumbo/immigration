@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { FEED_QUERY_KEY, INITIAL_FEED_PAGE_PARAM, normalizeFeedPageParam, type FeedPageParam } from '../lib/feedQuery';
 import { INFINITE_QUERY_MAX_PAGES, QUERY_TIMING } from '../lib/queryPolicy';
 import { WORKER_READ_ROUTES_ENABLED } from '../lib/workerReadRoutes';
+import { freshAccessToken } from '../lib/freshAccessToken';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { queryKeys } from '../lib/queryKeys';
 import { fetchFeedSessionPage, fetchRecConfig, openFeedSession } from '../lib/recommendations/client';
@@ -14,6 +15,7 @@ import { groupStoriesByAuthor } from '../lib/storyFeedGroups';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { mapReferencedArticle, POST_REFERENCE_SELECT } from '../lib/postReference';
+import { pendingModerationNote, POST_MODERATION_SELECT } from '../lib/postModeration';
 import { fetchFeedOverlay } from '../lib/feedOverlayClient';
 import { mergeFeedOverlay, rankingForGeneration, uncoveredFeedIds, type FeedOverlay } from '../lib/feedOverlay';
 import {
@@ -205,7 +207,12 @@ function seedHomeStrips(
     typeof row.author_user_id === 'string' && row.author_user_id.length > 0 && !blocked.has(row.author_user_id));
   queryClient.setQueryData(['shorts-viral-row'], datedAnswer(shorts, askedAt));
   const seededShorts = new Set(shorts.map((row) => row.id));
-  primePlaybackTokens(Object.fromEntries(Object.entries(payload.shorts.tokens).filter(([id]) => seededShorts.has(id))));
+  // Stamped now, with the payload's own lifetimes: this runs inside the page loader, so "now"
+  // is when the answer arrived — the only clock a token's usability may be judged by.
+  primePlaybackTokens(
+    Object.fromEntries(Object.entries(payload.shorts.tokens).filter(([id]) => seededShorts.has(id))),
+    { ttl: payload.shorts.ttl, posterTtl: payload.shorts.poster_ttl },
+  );
 }
 
 export type HomeFeedStatus = 'anonymous' | 'loading' | 'error' | 'ready';
@@ -377,7 +384,7 @@ export function useHomeFeed({
     const postsProjection = `
           id, title, content, image_url, background_id, youtube_url, created_at, author_id, business_id,
           text_align, vertical_align, likes_count, comments_count, reposts_count,
-          status, moderation_note,
+          status, ${POST_MODERATION_SELECT},
           author:profiles(name:full_name, avatar:avatar_url, role),
           business:business_profiles(id, name:business_name, avatar:logo_url, is_verified, public_id),
           ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}
@@ -426,9 +433,12 @@ export function useHomeFeed({
 
     // Both Worker read routes below sit behind the same measured kill switch
     // (lib/workerReadRoutes.ts): with it off, this page loads from the direct Supabase reads
-    // further down, exactly as before either route existed.
+    // further down, exactly as before either route existed. The token is the one supabase-js
+    // holds now (lib/freshAccessToken.ts), never React state's copy, which is expired after a
+    // resume and turned both routes into 401s and this page into the direct reads.
     let aggregated: HomePagePayload | null = null;
-    if (WORKER_READ_ROUTES_ENABLED && session?.access_token) {
+    const workerToken = WORKER_READ_ROUTES_ENABLED && viewerId ? await freshAccessToken(viewerId) : null;
+    if (workerToken) {
       // The Home aggregator (lib/homeAggregatorClient.ts, worker/feed/): one request answers the
       // whole page — the posts already in this viewer's order, hydrated, with the personal layer,
       // plus the stories strip and the Shorts row the surfaces around the feed are seeded with.
@@ -440,7 +450,7 @@ export function useHomeFeed({
         // The strips holding for this page count its timeout from here, as the request does.
         if (stripsEpoch !== null) homeFirstPageSent(stripsEpoch);
         const outcome = await fetchHomePage(
-          session.access_token,
+          workerToken,
           page === 0 ? null : aggregatorCursor ?? null,
           [],
           { fetch: (...args: Parameters<typeof fetch>) => fetch(...args), now: Date.now },
@@ -468,7 +478,7 @@ export function useHomeFeed({
           const params = new URLSearchParams({ page: String(page) });
           if (turismoCursor) params.set('turismoCursor', turismoCursor);
           const response = await fetch(`/api/feed/page?${params.toString()}`, {
-            headers: { Authorization: `Bearer ${session.access_token}` },
+            headers: { Authorization: `Bearer ${workerToken}` },
           });
           if (response.ok) {
             const cached = await response.json();
@@ -578,9 +588,11 @@ export function useHomeFeed({
         poll: mapPollRow(post.poll),
         referencedArticle: mapReferencedArticle(post.referenced_article),
         // RLS only ever hands a non-approved post back to its own author (or staff): this is
-        // what lets PostCard show "aguarda aprovação, visível só para si".
+        // what lets PostCard show "aguarda aprovação, visível só para si". Its note comes with it,
+        // from the moderation record only that author (or an admin) can read — and only for
+        // a post still pending or rejected (lib/postModeration.ts).
         status: post.status,
-        moderation_note: post.moderation_note,
+        moderation_note: pendingModerationNote(post),
         likes: post.likes_count || 0,
         comments: post.comments_count || 0,
         reposts: post.reposts_count || 0,

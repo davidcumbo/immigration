@@ -12,14 +12,16 @@
  * follow_user, never here. This module only records the decision and asks for state back.
  */
 
+import type { QueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
+import { queryKeys, type ViewerId } from '../queryKeys';
 
+/** Whether the viewer accompanies one profile — what every accompany button draws. */
 export interface AccompanyStatus {
   following: boolean;
-  followedBy: boolean;
 }
 
-const EMPTY_STATUS: AccompanyStatus = { following: false, followedBy: false };
+const EMPTY_STATUS: AccompanyStatus = { following: false };
 
 export interface Companion {
   id: string;
@@ -72,6 +74,27 @@ export async function fetchAccompanyStatusBatch(
   }
 }
 
+/**
+ * Writes statuses a list already answered into the per-profile entries the buttons read
+ * (queryKeys.accompany.status), so no card asks for its own. Only where the entry is missing
+ * or older than `fetchStartedAt`, and no follow or unfollow of that profile is in flight
+ * (useAccompanyRelationship keys its mutations by the same status key): a tap writes its
+ * optimistic value at once, and a list answered before the server took the tap must not undo it.
+ */
+export function seedAccompanyStatuses(
+  queryClient: QueryClient,
+  viewerId: ViewerId,
+  statuses: Iterable<readonly [userId: string, status: AccompanyStatus]>,
+  fetchStartedAt: number,
+): void {
+  for (const [userId, status] of statuses) {
+    const key = queryKeys.accompany.status(viewerId, userId);
+    const updatedAt = queryClient.getQueryState(key)?.dataUpdatedAt ?? 0;
+    if (updatedAt >= fetchStartedAt || queryClient.isMutating({ mutationKey: key }) > 0) continue;
+    queryClient.setQueryData<AccompanyStatus>(key, status);
+  }
+}
+
 /** Companheiros: who accompanies this profile. */
 export async function fetchCompanions(
   userId: string,
@@ -108,17 +131,4 @@ export async function fetchAccompanying(
   } catch {
     return [];
   }
-}
-
-/** Active relationships added by this viewer during their local calendar day.
- * Existing SELECT RLS restricts this read to the authenticated viewer's edges.
- * Keep failures unresolved so a network error cannot trigger the highest cadence.
- */
-export async function fetchDailyAccompanyCount(viewerId: string, start: string, end: string): Promise<number> {
-  const { count, error } = await supabase.from('user_follows')
-    .select('followed_id', { count: 'exact', head: true })
-    .eq('follower_id', viewerId).gte('created_at', start).lt('created_at', end);
-  if (error) throw error;
-  if (count == null) throw new Error('Daily accompany count unavailable');
-  return count;
 }

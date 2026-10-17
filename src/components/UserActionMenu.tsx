@@ -9,7 +9,7 @@ import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
-import { blockUser, unblockUser } from '../lib/recommendations/blocking';
+import { blockUser, invalidateAfterBlockChange, unblockUser } from '../lib/recommendations/blocking';
 import { REPORT_REASONS } from '../lib/reportReasons';
 
 /**
@@ -107,11 +107,11 @@ export function UserActionMenu({
 
   const afterChange = () => {
     // The recommendation profile that decided what to show this viewer just changed
-    // (a new exclusion), so every cached ranking is stale. A prefix invalidation, not a
-    // page reload — exactly the surfaces that matter refetch, nothing else does. What was
+    // (a new exclusion), so every cached ranking and accompany entry is stale. Prefix
+    // invalidations, not a page reload — exactly the surfaces that matter refetch. What was
     // already drawn needs no refetch to honour a block or a mute: blockUser records it for
     // this session, and the surfaces showing this person's content drop it at once.
-    queryClient.invalidateQueries({ queryKey: queryKeys.recommendations.all });
+    invalidateAfterBlockChange(queryClient);
     queryClient.invalidateQueries({
       queryKey: [...queryKeys.recommendations.all, 'relationship', userId],
     });

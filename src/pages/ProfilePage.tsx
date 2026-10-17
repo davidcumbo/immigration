@@ -20,6 +20,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { mapReferencedArticle, POST_REFERENCE_SELECT } from '../lib/postReference';
+import { pendingModerationNote, POST_MODERATION_SELECT } from '../lib/postModeration';
 import { CreatePostModal } from '../components/CreatePostModal';
 import { getCachedCanvasEntry, getCanvasCategory, getCanvasManifest, resolveCanvasUrl } from '../lib/canvas/catalog';
 import { useCanvasEntry } from '../hooks/useCanvasCatalog';
@@ -33,6 +34,7 @@ import { applyJourneyState, journeyViewerStateQueryOptions } from '../lib/journe
 import { useAuth } from '../lib/AuthContext';
 import { useAccompanyRelationship } from '../hooks/useAccompanyRelationship';
 import { fetchProfileView } from '../lib/profileViewClient';
+import { freshAccessToken } from '../lib/freshAccessToken';
 import { WORKER_READ_ROUTES_ENABLED } from '../lib/workerReadRoutes';
 import { useRouteUiState } from '../hooks/useRouteUiState';
 import { shouldShowInitialSkeleton } from '../lib/initialLoading';
@@ -56,12 +58,16 @@ function formatCoverEventDate(value: string | null | undefined): string {
 /** Posts per page on a profile's grids (posts, reposts); "Ver mais" asks for the next. */
 const PROFILE_GRID_PAGE_SIZE = 30;
 
-/** A grid post with what its tile draws — and no list of its likes, comments or reposts. */
+/**
+ * A grid post with what its tile draws — and no list of its likes, comments or reposts. The
+ * moderation note comes from post_moderation, whose policy returns it only to the post's author
+ * and the admins (20261015190000): anyone else's posts, and every repost, embed null.
+ */
 const PROFILE_POST_SELECT = `
   *,
   author:profiles(name:full_name, avatar:avatar_url, role),
   business:business_profiles(id, name:business_name, avatar:logo_url, is_verified),
-  ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}
+  ${POST_MODERATION_SELECT}, ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}
 `;
 
 export function ProfilePage() {
@@ -105,19 +111,28 @@ export function ProfilePage() {
   useEffect(() => {
     if (searchParams.get('edit') || searchParams.get('refArticle')) setShowCreatePost(true);
   }, [searchParams]);
+
+  /**
+   * Someone else's profile from the Worker's cache (src/lib/profileViewClient.ts,
+   * worker/cache/profileView.ts) — one request however many queries below ask — or null, and
+   * each query reads directly. Own-profile viewing always reads directly (private tabs need it).
+   * The token is the one supabase-js holds now (lib/freshAccessToken.ts), never React state's
+   * copy, which is expired after a resume and made every one of these reads go direct.
+   */
+  const readProfileView = async () => {
+    if (!WORKER_READ_ROUTES_ENABLED || isOwnProfile || !effectiveId || !sessionUser) return null;
+    const token = await freshAccessToken(sessionUser.id);
+    return token ? fetchProfileView(effectiveId, token) : null;
+  };
+
   const { data: profile, isLoading: loadingProfile } = useQuery({
     queryKey: queryKeys.profiles.detail(effectiveId || ''),
     queryFn: async () => {
       if (!effectiveId) return null;
-      // Someone else's profile is servable from the Worker's Redis cache — see
-      // src/lib/profileViewClient.ts and worker/cache/profileView.ts. Own-profile viewing
-      // always uses the direct read below (private tabs need it regardless).
-      if (WORKER_READ_ROUTES_ENABLED && !isOwnProfile && session?.access_token) {
-        const cached = await fetchProfileView(effectiveId, session.access_token);
-        // Cast to match the shape Supabase's typed query below infers — this route returns
-        // the same PostgREST rows, just fetched through the Worker's cache instead.
-        if (cached) return cached.profile as any;
-      }
+      const cached = await readProfileView();
+      // Cast to match the shape Supabase's typed query below infers — this route returns
+      // the same PostgREST rows, just fetched through the Worker's cache instead.
+      if (cached) return cached.profile as any;
       if (!isOwnProfile) {
         // Routed through an RPC rather than a direct `profiles` select: a block in either
         // direction must hide the other person's profile page (see
@@ -276,10 +291,8 @@ export function ProfilePage() {
     queryKey: queryKeys.profiles.businessSummary(effectiveId || ''),
     queryFn: async () => {
       if (!effectiveId) return null;
-      if (WORKER_READ_ROUTES_ENABLED && !isOwnProfile && session?.access_token) {
-        const cached = await fetchProfileView(effectiveId, session.access_token);
-        if (cached) return cached.businessProfile as any;
-      }
+      const cached = await readProfileView();
+      if (cached) return cached.businessProfile as any;
       const { data, error } = await supabase
         .from('business_profiles')
         .select('id, public_id, status, owner_id')
@@ -380,7 +393,7 @@ export function ProfilePage() {
       // RLS only returns a non-approved post to its own author (or an admin),
       // so surfacing the state here is safe and tells them where it stands.
       status: post.status,
-      moderation_note: post.moderation_note,
+      moderation_note: pendingModerationNote(post),
       likes: post.likes_count ?? 0,
       comments: post.comments_count ?? 0,
       reposts: post.reposts_count ?? 0,
@@ -396,12 +409,10 @@ export function ProfilePage() {
     queryKey: queryKeys.profiles.posts(effectiveId || ''),
     queryFn: async (): Promise<{ posts: any[]; total: number }> => {
       if (!effectiveId) return { posts: [], total: 0 };
-      if (WORKER_READ_ROUTES_ENABLED && !isOwnProfile && session?.access_token) {
-        const cached = await fetchProfileView(effectiveId, session.access_token);
-        if (cached) {
-          // A payload cached before 20261005336000 holds every post and no count.
-          return { posts: cached.posts.map(toGridPost), total: cached.postsCount ?? cached.posts.length };
-        }
+      const cached = await readProfileView();
+      if (cached) {
+        // A payload cached before 20261005336000 holds every post and no count.
+        return { posts: cached.posts.map(toGridPost), total: cached.postsCount ?? cached.posts.length };
       }
       const [res, counted] = await Promise.all([
         supabase
@@ -476,11 +487,7 @@ export function ProfilePage() {
     queryKey: queryKeys.profiles.reposts(effectiveId || ''),
     queryFn: async (): Promise<{ reposts: any[]; full: boolean }> => {
       if (!effectiveId) return { reposts: [], full: false };
-      let rows: any[] | null = null;
-      if (WORKER_READ_ROUTES_ENABLED && !isOwnProfile && session?.access_token) {
-        const cached = await fetchProfileView(effectiveId, session.access_token);
-        if (cached) rows = cached.reposts;
-      }
+      let rows: any[] | null = (await readProfileView())?.reposts ?? null;
       if (rows === null) {
         const res = await supabase
           .from('reposts')
@@ -576,11 +583,7 @@ export function ProfilePage() {
     queryKey: queryKeys.profiles.journeys(effectiveId),
     queryFn: async ({ signal }) => {
       if (!effectiveId) return [];
-      let data: any[] | null = null;
-      if (WORKER_READ_ROUTES_ENABLED && !isOwnProfile && session?.access_token) {
-        const cached = await fetchProfileView(effectiveId, session.access_token);
-        if (cached) data = cached.journeys;
-      }
+      let data: any[] | null = (await readProfileView())?.journeys ?? null;
       if (data === null) {
         // Cancelled if the visitor navigates away before this resolves — a
         // profile visit that immediately bounces to another page no longer

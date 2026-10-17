@@ -75,7 +75,8 @@ export interface PostProps {
   referencedArticle?: ReferencedArticle | null;
   /** Moderation state. Only the author and admins ever receive a non-approved post. */
   status?: 'pending' | 'approved' | 'rejected';
-  /** Admin's message attached to the moderation decision. */
+  /** The moderator's message with the decision: set only on a pending or rejected post, for its
+   *  author or an admin (lib/postModeration.ts). */
   moderation_note?: string | null;
   likes: number;
   comments: number;

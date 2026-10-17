@@ -7,8 +7,9 @@ import { useTheme } from '../lib/ThemeContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
+import { setDatingParticipating, useDatingParticipating } from '../hooks/useDatingParticipating';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { COIN_NAME } from '../lib/panfiloCoins';
 import { CoinAmount } from '../components/CoinAmount';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
@@ -56,48 +57,33 @@ export function SettingsPage() {
     requestedSection === 'preferences' ? 'preferences' : 'account',
   );
   const { installed: pwaInstalled, openManually: openInstallPrompt } = useInstallPrompt();
-  const [datingParticipating, setDatingParticipating] = useState<boolean | null>(null);
   const [savingDating, setSavingDating] = useState(false);
   const [hasBusinessProfile, setHasBusinessProfile] = useState(false);
 
   // Relationship mode = dating_profiles.participating, the switch that decides
   // whether this account appears in other people's Discover tab. It lives here
   // rather than inside the Relationships page because it is an account-level
-  // privacy preference, not something you set while browsing.
-  useEffect(() => {
-    if (!user) {
-      setDatingParticipating(null);
-      return;
-    }
-    let cancelled = false;
-    supabase
-      .from('dating_profiles')
-      .select('participating')
-      .eq('user_id', user.id)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (!cancelled) setDatingParticipating(data?.participating ?? false);
-      });
-    return () => { cancelled = true; };
-  }, [user]);
+  // privacy preference, not something you set while browsing. The same entry the
+  // platform menu reads (hooks/useDatingParticipating.ts), so a save shows there too.
+  const queryClient = useQueryClient();
+  const datingParticipating = useDatingParticipating(!!user);
 
   const toggleRelationshipMode = async () => {
-    if (!user || datingParticipating === null || savingDating) return;
+    if (!user || datingParticipating === undefined || savingDating) return;
     const next = !datingParticipating;
     setSavingDating(true);
     // Optimistic, then reverted if the write fails — this is a visibility
     // switch, so the UI must never claim a state the database does not hold.
-    setDatingParticipating(next);
+    setDatingParticipating(queryClient, user.id, next);
     const { error } = await supabase
       .from('dating_profiles')
       .upsert({ user_id: user.id, participating: next }, { onConflict: 'user_id' });
     setSavingDating(false);
     if (error) {
-      setDatingParticipating(!next);
+      setDatingParticipating(queryClient, user.id, !next);
       addToast(t('errorSavingProfile'), 'error');
       return;
     }
-    window.dispatchEvent(new Event('dating_participating_updated'));
     addToast(next ? t('relationshipModeOnToast') : t('relationshipModeOffToast'), 'info');
   };
 
@@ -267,7 +253,7 @@ export function SettingsPage() {
                       aria-checked={datingParticipating === true}
                       aria-label={t('relationshipMode')}
                       onClick={toggleRelationshipMode}
-                      disabled={!user || datingParticipating === null || savingDating}
+                      disabled={!user || datingParticipating === undefined || savingDating}
                       className={cn(
                         'w-12 h-6 rounded-full relative shrink-0 transition-colors disabled:opacity-50',
                         datingParticipating ? 'bg-accent' : 'bg-border'

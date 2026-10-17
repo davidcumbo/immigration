@@ -40,6 +40,7 @@ const CALLER_TOKEN = `${encodeTestJwtPart({ alg: 'ES256', kid: 'legacy-test', ty
 
 const PROFILE = { id: PROFILE_ID, username: 'maria', full_name: 'Maria' };
 const POSTS = [{ id: 'p-1', author_id: PROFILE_ID, status: 'approved' }];
+const VIEW = { profile: PROFILE, posts: POSTS, reposts: [], journeys: [], businessProfile: null };
 const MIGRATION = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/20260901133000_cached_shared_read_rpcs.sql'), 'utf8');
 
 const NO_CACHE_ENV: any = {
@@ -56,7 +57,8 @@ const CACHED_ENV: any = {
 
 const ctx: any = { waitUntil: vi.fn() };
 
-function stubUpstream() {
+/** What users_are_blocked answers (a boolean, or the raw Response for a failure), and what get_cached_profile_view returns. */
+function stubUpstream(blockAnswer: boolean | (() => Response) = false, view: Record<string, unknown> = VIEW) {
   const calls: { url: string; init: RequestInit }[] = [];
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input);
@@ -64,11 +66,13 @@ function stubUpstream() {
     if (url.includes('/auth/v1/user')) {
       return new Response(JSON.stringify({ id: USER_ID }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
+    if (url.includes('/rest/v1/rpc/users_are_blocked')) {
+      return typeof blockAnswer === 'function'
+        ? blockAnswer()
+        : new Response(JSON.stringify(blockAnswer), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
     if (url.includes('/rest/v1/rpc/get_cached_profile_view')) {
-      return new Response(JSON.stringify({
-        profile: PROFILE, posts: POSTS, reposts: [], journeys: [],
-        businessProfile: null,
-      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify(view), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
     // reposts, turismo_journeys, event_participants, business_profiles all default to empty.
     return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -197,5 +201,93 @@ describe('GET /api/profile/view — Redis behaviour', () => {
 
     expect(response.status).toBe(200);
     expect(calls.filter((c) => c.url.includes('/rest/v1/')).length).toBeGreaterThan(0);
+  });
+});
+
+describe('GET /api/profile/view — the block check fails closed', () => {
+  const CACHED_PAYLOAD = { profile: PROFILE, posts: POSTS, reposts: [], journeys: [], businessProfile: null };
+
+  it('a block in either direction answers the empty view', async () => {
+    redis.get.mockResolvedValue(CACHED_PAYLOAD);
+    stubUpstream(true);
+    const response = await get(PROFILE_ID, CACHED_ENV, authed());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ profile: null, posts: [], reposts: [], journeys: [], businessProfile: null });
+  });
+
+  it.each([
+    ['an error from the check', () => new Response('boom', { status: 500 })],
+    ['an answer that is not a boolean', () => new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } })],
+    ['a network failure', () => { throw new TypeError('fetch failed'); }],
+  ])('%s answers 503 and never the cached profile', async (_label, answer) => {
+    redis.get.mockResolvedValue(CACHED_PAYLOAD);
+    stubUpstream(answer);
+    const response = await get(PROFILE_ID, CACHED_ENV, authed());
+    expect(response.status).toBe(503);
+    expect(JSON.stringify(await response.json())).not.toContain('maria');
+  });
+
+  it('the owner viewing their own profile needs no block check', async () => {
+    const calls = stubUpstream(() => new Response('boom', { status: 500 }));
+    const response = await get(USER_ID, NO_CACHE_ENV, authed());
+    expect(response.status).toBe(200);
+    expect(calls.some((c) => c.url.includes('users_are_blocked'))).toBe(false);
+  });
+});
+
+/**
+ * A moderation decision is staff data (20261015190000_post_moderation_record.sql). Before that
+ * migration this view serialized the whole posts row — the note, the moderator's id and the time
+ * included, null or not — for the profile's posts AND the posts it reposted, and a view cached
+ * then still carries them. The Worker strips them from every post row before serving or storing
+ * the view (worker/cache/sharedPostRow.ts), whatever SQL is live.
+ */
+describe('GET /api/profile/view — staff-only fields never travel in the shared entry', () => {
+  const NOTE = { moderation_note: 'nota-privada', moderated_by: USER_ID, moderated_at: '2026-10-01T00:00:00Z' };
+  const EMPTY_NOTE = { moderation_note: null, moderated_by: null, moderated_at: null };
+  const REPOSTED = { id: 'p-9', author_id: USER_ID, status: 'approved' };
+  const CLEAN = { ...VIEW, reposts: [{ created_at: '2026-10-01T00:00:00Z', post: REPOSTED }] };
+  const withStaff = (staff: Record<string, unknown>) => ({
+    ...VIEW,
+    posts: [{ ...POSTS[0], ...staff }],
+    reposts: [{ created_at: '2026-10-01T00:00:00Z', post: { ...REPOSTED, ...staff } }],
+  });
+  const KEY = cacheKeys.profileView(PROFILE_ID);
+  const viewRpcCalls = (calls: { url: string }[]) => calls.filter((c) => c.url.includes('/rest/v1/rpc/get_cached_profile_view'));
+
+  it.each([['with a note', NOTE], ['all null', EMPTY_NOTE]])("the old SQL's post rows (staff keys %s), own and reposted, are served without them, and cached without them", async (_label, staff) => {
+    redis.get.mockResolvedValue(null);
+    stubUpstream(false, withStaff(staff));
+
+    const response = await get(PROFILE_ID, CACHED_ENV, authed());
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(CLEAN);
+    expect(redis.set).toHaveBeenCalledWith(KEY, CLEAN, expect.anything());
+  });
+
+  it('a cached view carrying a note is served without it and stored again without it — no database read', async () => {
+    redis.get.mockResolvedValue(withStaff(NOTE));
+    const calls = stubUpstream();
+
+    const response = await get(PROFILE_ID, CACHED_ENV, authed());
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(CLEAN);
+    expect(viewRpcCalls(calls)).toHaveLength(0);
+    expect(redis.set).toHaveBeenCalledWith(KEY, CLEAN, expect.anything());
+  });
+
+  it('a repost whose post is gone (null) is served as it is, and a clean view is not written again', async () => {
+    const view = { ...VIEW, reposts: [{ created_at: '2026-10-01T00:00:00Z', post: null }] };
+    redis.get.mockResolvedValue(view);
+    const calls = stubUpstream();
+
+    const response = await get(PROFILE_ID, CACHED_ENV, authed());
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(view);
+    expect(viewRpcCalls(calls)).toHaveLength(0);
+    expect(redis.set.mock.calls.map((call) => call[0])).not.toContain(KEY);
   });
 });

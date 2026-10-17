@@ -9,8 +9,18 @@ dropped), right after the tab wrote one of these facts itself (`?fresh=1`), when
 notification falls due, or when the entry expires (10 minutes; 2 minutes while it says "unread
 messages: yes").
 
-**State (2026-10-10): built, tested, rehearsed — and SWITCHED OFF** (`SESSION_PULSE_EDGE: "off"`)
-until the owner chooses how the route confirms tokens (see "The owner's decision" below).
+**State (2026-10-15 21:48Z): ON** — `SESSION_PULSE_EDGE: "on"`, `SESSION_PULSE_AUTH: "local"` (the
+owner's decision of 2026-10-15, see "The owner's decision" below), Worker 78c569c4 from d74a167c.
+Both migrations are applied: 20261015140000 (notifications) earlier the same day, 20261015141000 (the
+triggers) at ~21:45Z, before the Worker. From 2026-10-10 until then it was built, tested, rehearsed
+and switched off.
+
+First measurement (one open tab, 21:51–22:01Z; Analytics Engine `himmih_api` + the Supabase edge
+logs): 11 pulses answered by the edge, all 200; Postgres saw 2 `session_pulse()` calls from the Worker
+(the first miss and the 10-minute expiry) instead of 11 direct ones. No Auth `/user` call came from
+the pulse route: the Worker's once-a-minute confirmations in those minutes came from
+`/api/events/shorts` (the platform check), and the one minute with a pulse and telemetry but no
+confirmation is the 60-second verdict cache. The queries are under "Verify".
 
 Code: `worker/session/pulse.ts` (route, entry lifetime), `worker/cache/sessionPulse.ts` (entry,
 validation), `worker/events/pulseEvents.ts` (drops: database events and message sends),
@@ -328,6 +338,31 @@ select r.status_code, count(*), max(r.created) from net._http_response r
 -- the direct RPC should fall to roughly a tenth (pg_stat_statements, role authenticated)
 select calls, mean_exec_time from extensions.pg_stat_statements where query ilike '%session_pulse%';
 ```
+
+What the edge answered, per minute and route (Analytics Engine SQL API, dataset `himmih_api`;
+`blob1` = route, `double2` = status):
+
+```sql
+SELECT toStartOfMinute(timestamp) AS m, blob1 AS route, double2 AS status, count() AS n
+FROM himmih_api WHERE timestamp >= now() - INTERVAL '1' HOUR GROUP BY m, route, status ORDER BY m
+```
+
+Who reached PostgREST and Auth (Supabase unified logs, `GET /v1/projects/{ref}/analytics/endpoints/logs`,
+one day per query; the Worker's requests carry `request.cf.asOrganization = 'Cloudflare, Inc.'`):
+
+```sql
+select toStartOfMinute(timestamp) as m,
+  countIf(log_attributes['request.cf.asOrganization'] != 'Cloudflare, Inc.'
+          and position(log_attributes['request.url'], '/rpc/session_pulse') > 0) as direct_pulse,
+  countIf(log_attributes['request.cf.asOrganization'] = 'Cloudflare, Inc.'
+          and position(log_attributes['request.url'], '/rpc/session_pulse') > 0) as worker_pulse,
+  countIf(log_attributes['request.cf.asOrganization'] = 'Cloudflare, Inc.'
+          and position(log_attributes['request.url'], '/auth/v1/user') > 0) as worker_auth_user
+from logs where source = 'edge_logs' group by m order by m
+```
+
+A minute with an Auth confirmation and no Worker route but the pulse would mean the pulse route is
+confirming tokens (it must not under `local`).
 
 Worker logs: `{"msg":"db_event","kind":"session_pulse",…,"invalidated":n,"failed":0}` per event;
 `session_pulse_send_drop_failed` when a send's drop could not be confirmed; `session_pulse_unavailable`

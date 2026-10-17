@@ -7822,6 +7822,35 @@ export type Database = {
           },
         ]
       }
+      post_moderation: {
+        Row: {
+          moderated_at: string
+          moderated_by: string | null
+          note: string | null
+          post_id: string
+        }
+        Insert: {
+          moderated_at?: string
+          moderated_by?: string | null
+          note?: string | null
+          post_id: string
+        }
+        Update: {
+          moderated_at?: string
+          moderated_by?: string | null
+          note?: string | null
+          post_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_moderation_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: true
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       post_reactions: {
         Row: {
           created_at: string

@@ -1,11 +1,10 @@
 import { suggestionDay } from './suggestionDay';
 import { normalizeUserText } from './textSecurity';
 import { safeHref } from './safeUrl';
-import type { RecItem, RecResult } from './recommendations/types';
+import type { RecItem } from './recommendations/types';
 
 export const COMMUNITY_SUGGESTIONS_LIMIT = 50;
 export const COMMUNITIES_PER_RAIL = 6;
-export interface CommunitySuggestionsResult extends RecResult { joinedCount: number | null }
 
 export function communitySuggestionPolicy(joinedCount: number | null, joinedToday?: number | null) {
   if (joinedToday != null && Number.isInteger(joinedToday) && joinedToday >= 0) {

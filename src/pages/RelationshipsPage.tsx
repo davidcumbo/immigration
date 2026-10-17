@@ -29,6 +29,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
+import { setDatingParticipating } from '../hooks/useDatingParticipating';
 
 function calculateAge(birthDate?: string | null): number | null {
   if (!birthDate) return null;
@@ -200,6 +201,8 @@ export function RelationshipsPage() {
         supabase.rpc('dating_matches')
       ]);
 
+      // The menu and Settings read the same switch: this row answers it for them.
+      if (!mineRes.error) setDatingParticipating(queryClient, user.id, mineRes.data?.participating ?? false);
       if (mineRes.data) {
         setDatingSettings({
           participating: mineRes.data.participating,
@@ -271,9 +274,9 @@ export function RelationshipsPage() {
       addToast(language === 'pt' ? 'Erro ao salvar suas preferências.' : 'Error saving your preferences.', 'error');
       return;
     }
-    // Tells the Sidebar (see Navigation.tsx) to re-check whether "Namoro & Amizade"
-    // belongs in the menu now — it's only shown once participating is true.
-    window.dispatchEvent(new Event('dating_participating_updated'));
+    // The platform menu shows "Namoro & Amizade" only once participating is true: it reads
+    // this same entry (hooks/useDatingParticipating.ts), written here without a request.
+    setDatingParticipating(queryClient, user.id, updated.participating);
     queryClient.setQueryData(relationshipsKey, (current: any) => ({
       ...current,
       datingSettings: updated,

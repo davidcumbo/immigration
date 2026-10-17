@@ -362,6 +362,26 @@ body .saved-cover-option[aria-pressed="true"] { border-color: #1d9bf0; }
 @media (min-width: 768px) {
   .saved-snackbar { bottom: 24px; }
 }
+/* On the Shorts canvas the action rail runs down the right edge, right where this sat: it took
+   the taps meant for "Mais opções" and the Path compass for five seconds after every save.
+   There the snackbar keeps left of the rail. On a phone the canvas is the screen; from 768px it
+   is a 9:16 column in the middle (ShortsPage), so the snackbar stays centred and narrows enough
+   to clear the rail (the column's right 52px, plus a gap). */
+.saved-snackbar.saved-snackbar--beside-rail {
+  left: 12px;
+  right: 68px;
+  width: auto;
+  margin-left: 0;
+}
+@media (min-width: 768px) {
+  .saved-snackbar.saved-snackbar--beside-rail {
+    --saved-snackbar-width: min(480px, calc(100dvh * 9 / 16 - 136px), calc(100% - 24px));
+    left: 50%;
+    right: auto;
+    width: var(--saved-snackbar-width);
+    margin-left: calc(var(--saved-snackbar-width) / -2);
+  }
+}
 .saved-snackbar-label {
   flex: 1 1 auto;
   min-width: 0;

@@ -4,6 +4,8 @@
  * Keep query timing and persistence decisions here so new screens inherit the
  * same performance and privacy guarantees instead of inventing local defaults.
  */
+import { VIEWER_SCOPE_MARKER } from './queryKeys';
+
 export const QUERY_TIMING = Object.freeze({
   realtimeStaleTime: 0,
   minimumRefetchInterval: 30_000,
@@ -87,9 +89,17 @@ export const PERSISTED_PUBLIC_QUERY_ROOTS = Object.freeze([
 
 const persistedPublicQueryRoots = new Set<string>(PERSISTED_PUBLIC_QUERY_ROOTS);
 
+/**
+ * An allowlisted root AND no viewer marker anywhere in the key. The root alone is not
+ * enough: 'community' and 'feed' also hold per-viewer entries (the viewer's own event
+ * registrations and contributions, their groups, the Shorts grid), and those carry the
+ * viewerScoped() marker precisely because their answer is about one person.
+ */
 export function isPersistablePublicQueryKey(queryKey: readonly unknown[]): boolean {
   const root = queryKey[0];
-  return typeof root === 'string' && persistedPublicQueryRoots.has(root);
+  return typeof root === 'string'
+    && persistedPublicQueryRoots.has(root)
+    && !queryKey.includes(VIEWER_SCOPE_MARKER);
 }
 
 /**

@@ -34,6 +34,7 @@ import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { fetchStoryComments, type StoryCommentRow } from '../lib/storyCommentsClient';
 import { useSessionBlocks } from '../hooks/useSessionBlocks';
 import { lightboxStoriesAllowed, type StoryAllowance } from '../lib/storiesStrip';
+import { freshAccessToken } from '../lib/freshAccessToken';
 
 // Opened by very few stories on screen (only poll stories, and only their
 // creator ever taps into it) — same lazy pattern PostCard uses for its own
@@ -379,12 +380,16 @@ export function StoryLightbox({
   useEffect(() => (viewerOpen ? () => releaseUnseenSlots('STORIES') : undefined), [viewerOpen]);
 
   // The latest comment shown over the story on screen: the same cached Worker route the thread
-  // itself reads (storyCommentsClient), for the ACTIVE story only, kept a minute — light.
+  // itself reads (storyCommentsClient), for the ACTIVE story only, kept a minute — light. With
+  // the token supabase-js holds now (lib/freshAccessToken.ts), not React state's expired copy.
   const peekStoryId = viewerOpen ? activeId : null;
   const { data: peekThread } = useQuery({
     queryKey: ['story-comments-peek', peekStoryId],
-    queryFn: () => fetchStoryComments(peekStoryId as string, session?.access_token as string),
-    enabled: Boolean(peekStoryId && session?.access_token),
+    queryFn: async () => {
+      const token = user ? await freshAccessToken(user.id) : null;
+      return token ? fetchStoryComments(peekStoryId as string, token) : null;
+    },
+    enabled: Boolean(peekStoryId && user),
     staleTime: 60_000,
   });
   const lastComment = useMemo(() => {

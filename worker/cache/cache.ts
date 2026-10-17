@@ -309,6 +309,14 @@ export interface GetOrSetOptions<T> {
    * here rather than at the call site means the negative TTL is still declared in ttl.ts.
    */
   ttlForValue?: (value: T) => number;
+  /**
+   * Optional: takes out of a value what must never be served from this entry, whether it came
+   * from the cache or from `load`. Returns the very same value when there is nothing to take out.
+   * A cached value it changes is served changed AND stored again in its place, so a copy an older
+   * deploy wrote is neither served nor kept for the rest of its TTL; a loaded value is stored
+   * only as it returns it.
+   */
+  strip?: (value: T) => T;
 }
 
 /**
@@ -326,12 +334,20 @@ export async function cacheGetOrSet<T>(
   options: GetOrSetOptions<T>,
 ): Promise<T> {
   const { key, ttlSeconds, resource, load, validate, ttlForValue } = options;
+  const strip = options.strip ?? ((value: T) => value);
   const startedAt = Date.now();
+  const ttlOf = (value: T) => (ttlForValue ? ttlForValue(value) : ttlSeconds);
+  // A hit, served as `strip` leaves it; a copy it changed replaces the one in the cache.
+  const served = async (cached: T): Promise<T> => {
+    const value = strip(cached);
+    if (value !== cached) await cacheSet(env, key, value, ttlOf(value), resource);
+    return value;
+  };
 
   if (!cacheIsEnabled(env)) {
     recordCacheEvent(resource, 'postgres_fallback');
     logCacheOutcome(resource, 'bypass', 0);
-    return load();
+    return strip(await load());
   }
 
   const tier = kvCacheIsEnabled(env) ? 'kv' : 'redis';
@@ -340,7 +356,7 @@ export async function cacheGetOrSet<T>(
   if (cached !== null) {
     recordCacheEvent(resource, 'cache_hit');
     logCacheOutcome(resource, 'hit', Date.now() - startedAt, tier);
-    return cached;
+    return served(cached);
   }
 
   recordCacheEvent(resource, 'cache_miss');
@@ -366,7 +382,7 @@ export async function cacheGetOrSet<T>(
       if (republished !== null) {
         recordCacheEvent(resource, 'cache_hit');
         logCacheOutcome(resource, 'hit', Date.now() - startedAt, tier);
-        return republished;
+        return served(republished);
       }
     }
   }
@@ -374,13 +390,13 @@ export async function cacheGetOrSet<T>(
   // Authoritative read. If this throws, the error propagates — a Postgres failure is a real
   // failure and must not be masked by the cache layer.
   recordCacheEvent(resource, 'postgres_fallback');
-  const fresh = await load();
+  const fresh = strip(await load());
 
   // Only publish a payload this deploy would itself accept back.
   if (validate(fresh)) {
     // Awaited, but its failure is ignored on purpose: `cacheSet` already resolves false
     // rather than throwing, so a write failure cannot turn this successful read into an error.
-    await cacheSet(env, key, fresh, ttlForValue ? ttlForValue(fresh) : ttlSeconds, resource);
+    await cacheSet(env, key, fresh, ttlOf(fresh), resource);
   }
 
   logCacheOutcome(resource, 'miss', Date.now() - startedAt, tier);

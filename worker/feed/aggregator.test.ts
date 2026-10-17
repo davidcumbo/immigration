@@ -519,6 +519,57 @@ describe('assembleHomePage', () => {
   });
 });
 
+/**
+ * A moderation decision is staff data (20261015190000_post_moderation_record.sql). The SQL live
+ * before that migration puts `moderation_note` on every card, null or not, and a card cached by
+ * id then still carries it, for up to two hours. Every card loses the staff fields before it is
+ * served or stored (worker/cache/sharedPostRow.ts), whatever SQL is live.
+ */
+describe('hydrated cards never carry a staff-only field', () => {
+  const STAFF_FIELDS = ['moderation_note', 'moderated_by', 'moderated_at'];
+  const NOTE = { moderation_note: 'nota-privada', moderated_by: uuid(9), moderated_at: hoursAgo(2) };
+  const EMPTY_NOTE = { moderation_note: null, moderated_by: null, moderated_at: null };
+  const carriesStaff = (card: object) => STAFF_FIELDS.some((field) => field in card);
+  const stored = (kv: ReturnType<typeof fakeKv>, id: string) => JSON.parse(kv.store.get(cacheKeys.feedPost(id)) ?? '{}').value;
+  const assemble = (kv: ReturnType<typeof fakeKv>) =>
+    assembleHomePage({ env: makeEnv(kv), token: 'jwt', userId: USER, cursor: null, excludeShorts: [], now: () => NOW, newId: () => uuid(42) });
+
+  it('a cached card carrying a note is served without it and stored again without it — no hydration', async () => {
+    const kv = fakeKv();
+    for (const post of POOL_POSTS) {
+      kv.store.set(cacheKeys.feedPost(post.id), JSON.stringify({
+        value: { id: post.id, created_at: post.created_at, author_id: post.author_id, ...NOTE },
+        expiresAt: Date.now() + 3_600_000,
+      }));
+    }
+    const { calls, fetchMock } = fakeSupabase();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const payload = await assemble(kv);
+
+    expect(payload.page.posts).toHaveLength(HOME_PAGE_SIZE);
+    expect(payload.page.posts.some(carriesStaff)).toBe(false);
+    expect(calls).not.toContain('feed_hydrate_posts');
+    for (const card of payload.page.posts) {
+      expect(stored(kv, card.id)).toEqual({ id: card.id, created_at: card.created_at, author_id: card.author_id });
+    }
+  });
+
+  it.each([['with a note', NOTE], ['all null', EMPTY_NOTE]])("the old SQL's cards (staff keys %s) are served without them, and cached without them", async (_label, staff) => {
+    const kv = fakeKv();
+    const { fetchMock } = fakeSupabase({
+      feed_hydrate_posts: (body) => body.p_ids.map((id: string) => ({ id, created_at: hoursAgo(1), author_id: uuid(1), ...staff })),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const payload = await assemble(kv);
+
+    expect(payload.page.posts).toHaveLength(HOME_PAGE_SIZE);
+    expect(payload.page.posts.some(carriesStaff)).toBe(false);
+    for (const card of payload.page.posts) expect(carriesStaff(stored(kv, card.id))).toBe(false);
+  });
+});
+
 describe('GET /api/home/page', () => {
   const deps = (userId: string | null = USER) => ({
     getBearerToken: (request: Request) => request.headers.get('Authorization')?.replace(/^Bearer /, '') ?? null,

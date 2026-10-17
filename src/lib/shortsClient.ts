@@ -15,6 +15,11 @@ import { DEFAULT_SHORTS_CONFIG, SHORTS_PLAYBACK } from './shortsConfig';
 import { CONTENT_TAGS_MESSAGES, contentTagsErrorFrom } from './paths/contentTags';
 import { busyRetryDelayMs, engagementPipelineState, sendToPipeline } from './engagementPipeline';
 import { loadConfigPart } from './configBundle';
+import { timeoutSignal } from './timeoutSignal';
+import { SHORT_RENDITION_FILE_RE, isRenditionLabel } from './shortsRenditionLadder';
+import type { ShortRendition } from './shortsRenditionLadder';
+
+export type { ShortRendition } from './shortsRenditionLadder';
 
 export interface ShortFeedItem {
   id: string;
@@ -71,19 +76,56 @@ export interface ShortStudioItem {
   published_at: string | null;
 }
 
-export interface ShortEngagementEvent {
-  type:
-    | 'impression' | 'view' | 'watch' | 'completed' | 'replayed' | 'skipped'
-    | 'shared' | 'profile_visit' | 'followed' | 'not_interested';
-  watch_ms?: number;
-  percent?: number;
-}
+/**
+ * Why a card could not play, in the fixed vocabulary the Worker's telemetry accepts. The
+ * ranking never sees these: the ingest route writes them to Analytics Engine and drops them
+ * before the queue, and the direct RPC path strips them here (see recordShortEngagementDirect).
+ * Nothing is sent at all until the Worker has shown it records them (workerRecordsPlaybackErrors).
+ */
+export const SHORT_PLAYBACK_ERROR_REASONS = [
+  'no_token', 'refused', 'undecided', 'expired', 'missing', 'transient', 'stalled', 'decode', 'autoplay_blocked',
+] as const;
+export type ShortPlaybackErrorReason = (typeof SHORT_PLAYBACK_ERROR_REASONS)[number];
 
-/** A playback token is minted per short and lives a couple of hours. */
+export type ShortEngagementEvent =
+  | {
+      type:
+        | 'impression' | 'view' | 'watch' | 'completed' | 'replayed' | 'skipped'
+        | 'shared' | 'profile_visit' | 'followed' | 'not_interested';
+      watch_ms?: number;
+      percent?: number;
+    }
+  | { type: 'playback_error'; reason: ShortPlaybackErrorReason };
+
+/**
+ * A playback token is minted per short and lives half an hour; the poster pair (`p_exp`,
+ * `p_sig`), when the Worker mints one, lives a day and is accepted only for thumbnail names.
+ *
+ * `usableUntilMs` and `posterUsableUntilMs` are stamped on THIS device, from the moment the
+ * answer arrived and the server's own `ttl` — never derived from `exp`. A phone whose clock
+ * runs half an hour ahead used to judge every fresh token already expired, and showed black
+ * cards on every Short for ever; local elapsed time is the only clock both sides agree on.
+ * `exp` and `sig` are what goes in the URL, and nothing else.
+ */
 export interface ShortPlaybackToken {
   exp: number;
   sig: string;
+  p_exp?: number;
+  p_sig?: string;
+  usableUntilMs: number;
+  posterUsableUntilMs?: number;
+  /** The files this Short can be played from (worker facts cache); absent before a transcode. */
+  renditions?: ShortRendition[];
 }
+
+/** Which use a token is being judged for: the video, or only a poster/thumbnail. */
+export type ShortTokenScope = 'playback' | 'poster';
+
+/** The names the media route serves from shorts/thumbnails/ — in step with worker/shorts.ts THUMBNAIL_FILES. */
+export const SHORT_THUMBNAIL_FILES: ReadonlySet<string> = new Set([
+  'poster.webp', 'poster.jpg', 'poster.png',
+  'thumbnail.webp', 'thumbnail.jpg', 'thumbnail.png',
+]);
 
 /**
  * Turns a Postgres error into something worth showing. The custom S00xx codes come from
@@ -253,10 +295,40 @@ export async function fetchShortById(shortId: string): Promise<ShortFeedItem | n
  * reported as an empty token map.
  */
 export class ShortsPlaybackTokenError extends Error {
-  constructor(readonly status: number) {
+  /**
+   * `status` 0 is the network: the request never got an answer (offline, a dead socket, the
+   * timeout). `retryAfterMs` is the server's own `Retry-After` on a 429/503 — the earliest
+   * moment an AUTOMATIC re-mint makes sense; a tap may always try sooner. `timedOut` marks a
+   * status 0 that is this tab's own deadline: the server may simply be slow, and the query
+   * the request started can still be running there.
+   */
+  constructor(readonly status: number, readonly retryAfterMs?: number, readonly timedOut = false) {
     super(`playback-token request failed (${status})`);
     this.name = 'ShortsPlaybackTokenError';
   }
+}
+
+/**
+ * The server's answer about a batch of ids, in three sets. `refused` is a positive "no"
+ * from the database (unpublished, not visible to this viewer, a blocked author) and is
+ * final for a good while; `undecided` means the Worker could not check (a timed-out RPC,
+ * a restarting PostgREST, a failed block check) and the id deserves another ask. Before
+ * 2026-10-15 both came back as the same silence, and a database hiccup showed a thousand
+ * viewers "Este Short já não está disponível" for Shorts that were perfectly fine.
+ */
+export interface ShortPlaybackTokenBatch {
+  tokens: Record<string, ShortPlaybackToken>;
+  refused: string[];
+  undecided: string[];
+  /**
+   * The lifetimes the server declared, in seconds, for the tokens THIS call minted (the
+   * fallback when every token came from memory). Informational: every token already carries
+   * its own stamp, which is what usability is judged by.
+   */
+  ttl: number;
+  posterTtl?: number;
+  /** A `Retry-After` the server attached to a 200 (rare); automatic re-mints wait this long. */
+  retryAfterMs?: number;
 }
 
 /**
@@ -275,23 +347,114 @@ const playbackTokenCache = new Map<string, ShortPlaybackToken>();
  * Short in the same tick share one request instead of racing two — the duplicate
  * `playback-token` calls that showed up as pending requests in DevTools.
  */
-const inFlightTokenRequests = new Map<string, Promise<Record<string, ShortPlaybackToken>>>();
+const inFlightTokenRequests = new Map<string, Promise<ShortPlaybackTokenBatch>>();
 
 /** Drops a cached token so the next request re-mints it (used after a 403 on the media). */
 export function invalidatePlaybackToken(shortId: string): void {
   playbackTokenCache.delete(shortId);
 }
 
+/** A token as the Worker or the Home aggregator send it: the pairs, maybe stamps, maybe files. */
+export interface ShortPlaybackTokenInput {
+  exp: number;
+  sig: string;
+  p_exp?: number;
+  p_sig?: string;
+  usableUntilMs?: number;
+  posterUsableUntilMs?: number;
+  renditions?: unknown;
+}
+
+/** The lifetimes a mint or aggregator answer declares for its tokens, in seconds. */
+export interface ShortPlaybackTokenTtls {
+  ttl?: unknown;
+  posterTtl?: unknown;
+}
+
+function ttlSeconds(value: unknown, fallback: number | null): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+/**
+ * Keeps only the rendition entries that are what the Worker promised: a ladder label or the
+ * source, a basename that the media route resolves, and real numbers. Anything else is
+ * dropped rather than passed to the player, which would otherwise build a URL from it.
+ */
+function sanitizeRenditions(value: unknown): ShortRendition[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const list: ShortRendition[] = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object') continue;
+    const r = entry as Record<string, unknown>;
+    const label = r.label === 'source' || isRenditionLabel(r.label) ? (r.label as ShortRendition['label']) : null;
+    if (!label || typeof r.file !== 'string' || !SHORT_RENDITION_FILE_RE.test(r.file)) continue;
+    const numbers = [r.width, r.height, r.bytes, r.bitrate];
+    if (!numbers.every((n) => typeof n === 'number' && Number.isFinite(n) && n > 0)) continue;
+    list.push({
+      label, file: r.file,
+      width: r.width as number, height: r.height as number, bytes: r.bytes as number, bitrate: r.bitrate as number,
+    });
+  }
+  return list.length > 0 ? list : undefined;
+}
+
+/**
+ * Stamps a token with the moment it stops being usable ON THIS DEVICE: when it was received
+ * plus the server's ttl, less the safety margin. A stamp that is already there is kept — a
+ * token re-primed from a cached payload must not be given a second life.
+ *
+ * The poster pair is stamped only when the answer declared a lifetime for it; without one it
+ * is as good as absent, and `shortMediaUrl` falls back to the playback pair for the poster.
+ */
+function stampPlaybackToken(
+  input: ShortPlaybackTokenInput,
+  ttls: ShortPlaybackTokenTtls,
+  receivedAtMs: number
+): ShortPlaybackToken | null {
+  if (typeof input.exp !== 'number' || !Number.isFinite(input.exp) || typeof input.sig !== 'string' || !input.sig) {
+    return null;
+  }
+  const margin = SHORTS_PLAYBACK.tokenSafetyMarginSeconds;
+  const ttl = ttlSeconds(ttls.ttl, SHORTS_PLAYBACK.tokenFallbackTtlSeconds) as number;
+  const token: ShortPlaybackToken = {
+    exp: input.exp,
+    sig: input.sig,
+    usableUntilMs: typeof input.usableUntilMs === 'number' && Number.isFinite(input.usableUntilMs)
+      ? input.usableUntilMs
+      : receivedAtMs + (ttl - margin) * 1000,
+  };
+  if (typeof input.p_exp === 'number' && Number.isFinite(input.p_exp) && typeof input.p_sig === 'string' && input.p_sig) {
+    const posterTtl = ttlSeconds(ttls.posterTtl, null);
+    const stamp = typeof input.posterUsableUntilMs === 'number' && Number.isFinite(input.posterUsableUntilMs)
+      ? input.posterUsableUntilMs
+      : posterTtl === null ? null : receivedAtMs + (posterTtl - margin) * 1000;
+    if (stamp !== null) {
+      token.p_exp = input.p_exp;
+      token.p_sig = input.p_sig;
+      token.posterUsableUntilMs = stamp;
+    }
+  }
+  const renditions = sanitizeRenditions(input.renditions);
+  if (renditions) token.renditions = renditions;
+  return token;
+}
+
 /**
  * Tokens minted by the Home aggregator together with the row they belong to
  * (lib/homeAggregatorClient.ts): the row then asks this cache and finds them, so showing the
- * row costs no second request. A token that is not usable (malformed, already expiring) is
- * ignored rather than trusted.
+ * row costs no second request. They are stamped here, with the payload's own `ttl`, at the
+ * moment the page arrived (the caller runs inside the page loader). A token that is not
+ * usable (malformed, already expiring) is ignored rather than trusted.
  */
-export function primePlaybackTokens(tokens: Record<string, ShortPlaybackToken>): number {
+export function primePlaybackTokens(
+  tokens: Record<string, ShortPlaybackTokenInput>,
+  ttls: ShortPlaybackTokenTtls = {},
+  receivedAtMs: number = Date.now()
+): number {
   let primed = 0;
-  for (const [id, token] of Object.entries(tokens)) {
-    if (isPlaybackTokenUsable(token)) {
+  for (const [id, input] of Object.entries(tokens)) {
+    const token = input ? stampPlaybackToken(input, ttls, receivedAtMs) : null;
+    if (token && isPlaybackTokenUsable(token, 'poster', receivedAtMs)) {
       playbackTokenCache.set(id, token);
       primed += 1;
     }
@@ -310,49 +473,145 @@ export function clearPlaybackTokenCache(): void {
   inFlightTokenRequests.clear();
 }
 
-async function requestPlaybackTokens(shortIds: string[]): Promise<Record<string, ShortPlaybackToken>> {
-  const res = await fetch('/api/shorts/playback-token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-    body: JSON.stringify({ short_ids: shortIds }),
+/** `Retry-After` as the server sent it — seconds, or an HTTP date — in milliseconds from now. */
+function retryAfterMsFrom(res: Response, nowMs: number): number | undefined {
+  const header = res.headers.get('Retry-After');
+  if (!header) return undefined;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const at = Date.parse(header);
+  return Number.isFinite(at) ? Math.max(0, at - nowMs) : undefined;
+}
+
+const stringIds = (value: unknown): string[] | null =>
+  Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : null;
+
+/**
+ * `work`, unless `signal` aborts first. The session lookup that precedes the mint has no
+ * timeout of its own — supabase-js waits for ever on a navigator lock another tab holds —
+ * and an ask that never settles is the one thing the feed's rules cannot heal: every re-ask
+ * would join the same promise. The request's one deadline therefore covers it too.
+ */
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(signal.reason);
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener('abort', onAbort, { once: true });
+    work.then(
+      (value) => { signal.removeEventListener('abort', onAbort); resolve(value); },
+      (error: unknown) => { signal.removeEventListener('abort', onAbort); reject(error); },
+    );
   });
-  if (!res.ok) throw new ShortsPlaybackTokenError(res.status);
-  let body: { tokens?: Record<string, ShortPlaybackToken> };
-  try {
-    body = (await res.json()) as { tokens?: Record<string, ShortPlaybackToken> };
-  } catch {
-    // A 200 that is not JSON means the request was answered by something other than the
-    // Worker — in practice the SPA shell, served by whatever handled the route instead.
-    throw new ShortsPlaybackTokenError(res.status);
-  }
-  return body.tokens ?? {};
 }
 
 /**
- * One round trip per batch, not one per media request. The Worker checks each id is
- * actually visible to this viewer before minting, so an unpublished short simply comes
- * back without a token and stays unplayable.
+ * The mint itself. `warm` names the ids (at most the active card and the next, and always a
+ * subset of `shortIds`) whose first file the Worker pre-warms into the colo's cache while the
+ * tokens travel back, so the swipe that follows starts from the edge rather than from R2.
+ *
+ * Bounded by a timeout of its own: iOS suspends an in-flight fetch when the page is sent to
+ * the background and a dead socket after a Wi-Fi/4G handover can take minutes to fail. A
+ * request that never settles used to leave its ids "asked" for ever, with no token, no
+ * verdict and a black card.
+ */
+async function requestPlaybackTokens(shortIds: string[], warm: string[] = []): Promise<ShortPlaybackTokenBatch> {
+  // One deadline for the whole request, the session lookup included (see untilAborted).
+  const signal = timeoutSignal(SHORTS_PLAYBACK.tokenRequestTimeoutMs);
+  let res: Response;
+  try {
+    const auth = await untilAborted(authHeader(), signal);
+    res = await fetch('/api/shorts/playback-token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...auth },
+      body: JSON.stringify(warm.length > 0 ? { short_ids: shortIds, warm } : { short_ids: shortIds }),
+      signal,
+    });
+  } catch {
+    throw new ShortsPlaybackTokenError(0, undefined, signal.aborted);
+  }
+  // Stamped the moment the answer is here, before anything else is awaited: the lifetime
+  // starts now on this device's clock, whatever that clock says.
+  const receivedAtMs = Date.now();
+  if (!res.ok) throw new ShortsPlaybackTokenError(res.status, retryAfterMsFrom(res, receivedAtMs));
+  let body: {
+    tokens?: Record<string, ShortPlaybackTokenInput>;
+    ttl?: unknown;
+    poster_ttl?: unknown;
+    posterTtl?: unknown;
+    refused?: unknown;
+    undecided?: unknown;
+  };
+  try {
+    body = (await res.json()) as typeof body;
+  } catch {
+    // A 200 that is not JSON means the request was answered by something other than the
+    // Worker — in practice the SPA shell, served by whatever handled the route instead. A body
+    // the deadline cut off is not that: the headers came and the rest never did, which is no
+    // answer at all (0), the status the feed asks again about on its own.
+    throw signal.aborted ? new ShortsPlaybackTokenError(0, undefined, true) : new ShortsPlaybackTokenError(res.status);
+  }
+  const ttls: ShortPlaybackTokenTtls = { ttl: body.ttl, posterTtl: body.poster_ttl ?? body.posterTtl };
+  const tokens: Record<string, ShortPlaybackToken> = {};
+  for (const [id, input] of Object.entries(body.tokens ?? {})) {
+    const token = input ? stampPlaybackToken(input, ttls, receivedAtMs) : null;
+    if (token) tokens[id] = token;
+  }
+  const asked = new Set(shortIds);
+  const declaredRefused = stringIds(body.refused);
+  const declaredUndecided = stringIds(body.undecided);
+  let refused: string[];
+  let undecided: string[];
+  if (declaredRefused || declaredUndecided) {
+    // The Worker that tells the verdicts apart is also the one that records playback errors.
+    workerRecordsPlaybackErrors = true;
+    // A Worker that tells the two apart. Only what it positively refused is refused; an id
+    // it listed as undecided — or forgot to list at all — is asked again, never written off.
+    const no = new Set((declaredRefused ?? []).filter((id) => asked.has(id) && !tokens[id]));
+    refused = shortIds.filter((id) => no.has(id));
+    undecided = shortIds.filter((id) => !tokens[id] && !no.has(id));
+  } else {
+    // The answer of a Worker from before the verdict sets existed: silence meant refusal.
+    refused = shortIds.filter((id) => !tokens[id]);
+    undecided = [];
+  }
+  const batch: ShortPlaybackTokenBatch = {
+    tokens, refused, undecided,
+    ttl: ttlSeconds(ttls.ttl, SHORTS_PLAYBACK.tokenFallbackTtlSeconds) as number,
+  };
+  const posterTtl = ttlSeconds(ttls.posterTtl, null);
+  if (posterTtl !== null) batch.posterTtl = posterTtl;
+  const retryAfterMs = retryAfterMsFrom(res, receivedAtMs);
+  if (retryAfterMs !== undefined) batch.retryAfterMs = retryAfterMs;
+  return batch;
+}
+
+/**
+ * One round trip per batch, not one per media request, with the server's verdicts kept
+ * apart (ShortPlaybackTokenBatch). The Worker checks each id is actually visible to this
+ * viewer before minting, so an unpublished short comes back refused and stays unplayable.
  *
  * Ids already holding a usable token are answered from memory without any request at all,
  * which is what makes REOPENING a Short instant rather than a round trip.
  *
- * A failure THROWS rather than resolving to `{}`. Swallowing it is what turned a
+ * A failure THROWS rather than resolving to an empty batch. Swallowing it is what turned a
  * misrouted `/api/shorts/*` (a dev server or a Pages route that never forwards to the
  * Worker) into a permanently black video with no spinner and no error: without a token
  * `shortMediaUrl` returns null, so the player had nothing to fail on and nothing to say.
  */
-export async function fetchPlaybackTokens(shortIds: string[]): Promise<Record<string, ShortPlaybackToken>> {
-  if (shortIds.length === 0) return {};
-
+export async function fetchPlaybackTokenBatch(shortIds: string[], warm: string[] = []): Promise<ShortPlaybackTokenBatch> {
   const unique = Array.from(new Set(shortIds));
-  const result: Record<string, ShortPlaybackToken> = {};
+  const result: ShortPlaybackTokenBatch = {
+    tokens: {}, refused: [], undecided: [], ttl: SHORTS_PLAYBACK.tokenFallbackTtlSeconds,
+  };
+  if (unique.length === 0) return result;
+
   const toMint: string[] = [];
-  const pending: Array<Promise<Record<string, ShortPlaybackToken>>> = [];
+  const pending: Array<Promise<ShortPlaybackTokenBatch>> = [];
 
   for (const id of unique) {
     const cached = playbackTokenCache.get(id);
     if (isPlaybackTokenUsable(cached)) {
-      result[id] = cached;
+      result.tokens[id] = cached;
       continue;
     }
     const inFlight = inFlightTokenRequests.get(id);
@@ -364,15 +623,16 @@ export async function fetchPlaybackTokens(shortIds: string[]): Promise<Record<st
   }
 
   if (toMint.length > 0) {
-    const request = requestPlaybackTokens(toMint).then((minted) => {
-      for (const [id, token] of Object.entries(minted)) playbackTokenCache.set(id, token);
-      return minted;
+    const minting = new Set(toMint);
+    const request = requestPlaybackTokens(toMint, warm.filter((id) => minting.has(id))).then((batch) => {
+      for (const [id, token] of Object.entries(batch.tokens)) playbackTokenCache.set(id, token);
+      return batch;
     });
     for (const id of toMint) inFlightTokenRequests.set(id, request);
     // Cleanup rides on its own chain so it runs on success AND failure without turning a
     // rejection into an unhandled one for the callers below.
     void request
-      .catch(() => ({}))
+      .catch(() => undefined)
       .then(() => {
         for (const id of toMint) {
           if (inFlightTokenRequests.get(id) === request) inFlightTokenRequests.delete(id);
@@ -383,31 +643,67 @@ export async function fetchPlaybackTokens(shortIds: string[]): Promise<Record<st
 
   if (pending.length === 0) return result;
 
+  // A shared in-flight batch answers about more ids than this caller asked for: only this
+  // caller's own ids are read out of it.
+  const asked = new Set(unique);
+  let first = true;
   for (const batch of await Promise.all(pending)) {
     for (const id of unique) {
-      const token = batch[id];
-      if (token) result[id] = token;
+      const token = batch.tokens[id];
+      if (token) result.tokens[id] = token;
     }
+    for (const id of batch.refused) if (asked.has(id) && !result.tokens[id] && !result.refused.includes(id)) result.refused.push(id);
+    for (const id of batch.undecided) if (asked.has(id) && !result.tokens[id] && !result.undecided.includes(id)) result.undecided.push(id);
+    if (batch.retryAfterMs !== undefined) result.retryAfterMs = Math.max(result.retryAfterMs ?? 0, batch.retryAfterMs);
+    // Several answers were merged: the shortest lifetimes are the ones that hold for all.
+    result.ttl = first ? batch.ttl : Math.min(result.ttl, batch.ttl);
+    if (batch.posterTtl !== undefined) result.posterTtl = Math.min(result.posterTtl ?? batch.posterTtl, batch.posterTtl);
+    first = false;
   }
   return result;
 }
 
 /**
+ * The same, for the surfaces that only want the map (grids, posters, the admin panel): an
+ * id the server refused or could not decide about is simply absent.
+ */
+export async function fetchPlaybackTokens(shortIds: string[], warm: string[] = []): Promise<Record<string, ShortPlaybackToken>> {
+  if (shortIds.length === 0) return {};
+  return (await fetchPlaybackTokenBatch(shortIds, warm)).tokens;
+}
+
+/**
  * Whether a token will still be accepted by the time the media request lands.
  *
- * Tokens live two hours. A feed left open longer than that, or a token handed over from a
- * profile grid rendered much earlier, is expired — and the Worker answers an expired token
- * with a 403, not with anything the player can recover from on its own. Treating it as
- * absent is what makes the surrounding code re-mint instead of rendering a dead <video>.
+ * Judged from the stamp written when the token arrived (`usableUntilMs`), never from `exp`
+ * against this device's clock — a phone half an hour ahead used to find every fresh token
+ * already expired and never played a single Short. The Worker answers an expired token with
+ * a 403, not with anything the player can recover from on its own, so treating a token past
+ * its stamp as absent is what makes the surrounding code re-mint instead of rendering a
+ * dead <video>.
+ *
+ * Scope 'poster' is for surfaces that only paint a thumbnail: the day-long poster pair is
+ * enough for them, and so is the playback pair while it lasts.
  */
 export function isPlaybackTokenUsable(
   token: ShortPlaybackToken | undefined | null,
+  scope: ShortTokenScope = 'playback',
   nowMs: number = Date.now()
 ): token is ShortPlaybackToken {
-  if (!token || typeof token.exp !== 'number' || typeof token.sig !== 'string' || !token.sig) {
+  if (!token || typeof token.exp !== 'number' || !Number.isFinite(token.exp) || typeof token.sig !== 'string' || !token.sig) {
     return false;
   }
-  return token.exp - SHORTS_PLAYBACK.tokenSafetyMarginSeconds > nowMs / 1000;
+  const playback = typeof token.usableUntilMs === 'number' && token.usableUntilMs > nowMs;
+  if (scope === 'poster' && posterPairUsable(token, nowMs)) return true;
+  return playback;
+}
+
+function posterPairUsable(token: ShortPlaybackToken, nowMs: number): boolean {
+  return typeof token.p_exp === 'number'
+    && typeof token.p_sig === 'string'
+    && token.p_sig.length > 0
+    && typeof token.posterUsableUntilMs === 'number'
+    && token.posterUsableUntilMs > nowMs;
 }
 
 export type ShortMediaFailure = 'expired' | 'missing' | 'transient';
@@ -420,10 +716,16 @@ export type ShortMediaFailure = 'expired' | 'missing' | 'transient';
  *
  * Probed with a one-byte ranged GET rather than HEAD: the Worker's media route only
  * answers GET, and a range goes straight to R2 without touching the edge cache entry.
+ * Bounded: the probe runs exactly when the network is broken, which is when a new fetch is
+ * most likely to hang, and a hanging probe held the player's recovery lock for ever.
  */
 export async function classifyShortMediaFailure(url: string): Promise<ShortMediaFailure> {
   try {
-    const res = await fetch(url, { method: 'GET', headers: { Range: 'bytes=0-0' } });
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: { Range: 'bytes=0-0' },
+      signal: timeoutSignal(SHORTS_PLAYBACK.mediaProbeTimeoutMs),
+    });
     if (res.status === 403) return 'expired';
     if (res.status === 404) return 'missing';
     if (res.status >= 500) return 'transient';
@@ -438,15 +740,25 @@ export async function classifyShortMediaFailure(url: string): Promise<ShortMedia
 /**
  * Builds a playback URL from an opaque R2 key. The database stores keys, never URLs, so
  * the delivery domain is a deployment concern rather than something baked into data.
+ *
+ * A thumbnail name is signed with the poster pair when the token carries a live one — the
+ * media route accepts that scope for shorts/thumbnails/ keys only — so a card whose playback
+ * token is being renewed keeps its still image instead of going black. Everything else, and
+ * a thumbnail without a poster pair, uses the playback pair: closed when that has expired.
  */
 export function shortMediaUrl(
   shortId: string,
   path: string | null,
   token: ShortPlaybackToken | undefined
 ): string | null {
-  if (!path || !isPlaybackTokenUsable(token)) return null;
+  if (!path || !token) return null;
   const file = path.slice(path.lastIndexOf('/') + 1);
   if (!file) return null;
+  const nowMs = Date.now();
+  if (SHORT_THUMBNAIL_FILES.has(file) && posterPairUsable(token, nowMs)) {
+    return `/shorts-media/${shortId}/${encodeURIComponent(file)}?exp=${token.p_exp}&sig=${token.p_sig}`;
+  }
+  if (!isPlaybackTokenUsable(token, 'playback', nowMs)) return null;
   return `/shorts-media/${shortId}/${encodeURIComponent(file)}?exp=${token.exp}&sig=${token.sig}`;
 }
 
@@ -465,6 +777,9 @@ export async function recordShortEngagement(
 ): Promise<void> {
   if (events.length === 0) return;
   if (engagementPipelineState() !== 'off') {
+    // Nothing the queue would keep: neither the database nor this Worker has a use for it.
+    const sendable = eventsForPipeline(events);
+    if (sendable.length === 0) return;
     let token: string | undefined;
     try {
       token = (await supabase.auth.getSession()).data.session?.access_token;
@@ -472,7 +787,7 @@ export async function recordShortEngagement(
       token = undefined;
     }
     if (token) {
-      const batch = { shortId, surface, events };
+      const batch = { shortId, surface, events: sendable };
       const id = crypto.randomUUID();
       const transport = { fetch: (...args: Parameters<typeof fetch>) => fetch(...args), now: Date.now };
       const outcome = await sendToPipeline(batch, token, id, transport);
@@ -489,16 +804,57 @@ export async function recordShortEngagement(
   await recordShortEngagementDirect(shortId, events, surface);
 }
 
+/**
+ * What the database is sent: everything but `playback_error`. Those are observability for
+ * the Worker (Analytics Engine, no row anywhere) and the RPC would only skip them — while
+ * each one took a slot of the 25 events a batch may carry.
+ */
+function eventsForDatabase(events: ShortEngagementEvent[]): ShortEngagementEvent[] {
+  return events.filter((event) => event.type !== 'playback_error');
+}
+
+/**
+ * Whether the Worker this page talks to records `playback_error` (A10). The Worker before it —
+ * the one in production on 2026-10-16 — skips the type event by event, and answers a batch made
+ * only of them with a 400 after charging the account's engagement limiter (40 a minute, already
+ * refusing about a third of the batches) for it: no telemetry, and real impressions and views
+ * pushed towards a 429. Its mint answers without `refused`/`undecided`; the Worker that splits
+ * those verdicts is the one that records the errors, so the first mint answer carrying them
+ * turns the events on for the rest of the page's life.
+ */
+let workerRecordsPlaybackErrors = false;
+
+/** Test-only: a page that has not yet heard from a verdict-aware Worker. */
+export function resetWorkerCapabilitiesForTests(): void {
+  workerRecordsPlaybackErrors = false;
+}
+
+/**
+ * Whether a mint answer has told refusals apart from undecided ids yet: the same Worker (see
+ * above). Until one has, a refusal is the older Worker's silence, which also covers a check
+ * that merely failed.
+ */
+export function mintTellsVerdictsApart(): boolean {
+  return workerRecordsPlaybackErrors;
+}
+
+/** What the Worker's queue is sent: everything, or everything but `playback_error` (see above). */
+function eventsForPipeline(events: ShortEngagementEvent[]): ShortEngagementEvent[] {
+  return workerRecordsPlaybackErrors ? events : eventsForDatabase(events);
+}
+
 async function recordShortEngagementDirect(
   shortId: string,
   events: ShortEngagementEvent[],
   surface: ShortsSurface
 ): Promise<void> {
+  const stored = eventsForDatabase(events);
+  if (stored.length === 0) return;
   const { error } = await supabase.rpc('shorts_record_engagement', {
     p_short_id: shortId,
     // The RPC takes jsonb; the generated Json type has an index signature our interface
     // deliberately does not, so this crosses that boundary explicitly.
-    p_events: events as unknown as Json,
+    p_events: stored as unknown as Json,
     p_surface: surface,
   });
   if (error && import.meta.env.DEV) console.warn('shorts engagement failed', error);
@@ -537,8 +893,10 @@ export function recordShortEngagementOnExit(
   // The page gets one request and no second chance, so the queue is used only once it has
   // already accepted a batch in this tab; until then, exactly the request this always sent.
   if (token && engagementPipelineState() === 'serving') {
+    const sendable = eventsForPipeline(events);
+    if (sendable.length === 0) return;
     void sendToPipeline(
-      { shortId, surface, events },
+      { shortId, surface, events: sendable },
       token,
       crypto.randomUUID(),
       { fetch: (...args: Parameters<typeof fetch>) => fetch(...args), now: Date.now },
@@ -552,11 +910,13 @@ export function recordShortEngagementOnExit(
     void recordShortEngagementDirect(shortId, events, surface);
     return;
   }
+  const stored = eventsForDatabase(events);
+  if (stored.length === 0) return;
   void fetch(`${url}/rest/v1/rpc/shorts_record_engagement`, {
     method: 'POST',
     keepalive: true,
     headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ p_short_id: shortId, p_events: events, p_surface: surface }),
+    body: JSON.stringify({ p_short_id: shortId, p_events: stored, p_surface: surface }),
   }).catch(() => undefined);
 }
 

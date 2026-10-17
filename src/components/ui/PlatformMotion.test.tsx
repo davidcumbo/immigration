@@ -173,6 +173,31 @@ describe('route and preference behavior', () => {
     stop();
   });
 
+  it('leaves a page that opts out (data-motion="off", the Shorts canvas) exactly where it is', async () => {
+    // The route spring slid the whole Shorts surface for most of a second after it opened,
+    // and a tap in that window landed beside the control it was aimed at.
+    container.innerHTML = '<div data-motion="off"><button>Voltar</button><section>Short</section></div>';
+    const stop = installPageSpring(container);
+    expect(animate).not.toHaveBeenCalled();
+    container.firstElementChild!.append(document.createElement('article'));
+    await Promise.resolve();
+    expect(animate).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('never fades in a Short card under data-motion="off", while other cards still reveal', () => {
+    container.innerHTML = '<div role="feed" data-motion="off"><section style="transform:none">Short</section></div><article class="ui-card" style="transform:none">Post</article>';
+    const stop = installViewportReveals(container);
+    const short = container.querySelector('section')!;
+    const post = container.querySelector('article')!;
+    expect(observe).not.toHaveBeenCalledWith(short);
+    expect(observe).toHaveBeenCalledWith(post);
+    enter(post);
+    expect(animate).toHaveBeenCalledTimes(1);
+    expect(animate.mock.contexts[0]).toBe(post);
+    stop();
+  });
+
   it('releases the page when an existing element becomes fixed during navigation', async () => {
     container.innerHTML = '<article><div>Panel</div></article>';
     const stop = installPageSpring(container);

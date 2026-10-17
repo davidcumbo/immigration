@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Loader2, Plus, Video } from 'lucide-react';
 import { useAuth } from '../lib/AuthContext';
+import { usePathsConfigState } from '../hooks/usePaths';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { DEFAULT_SHORTS_CONFIG, SHORTS_PLAYBACK } from '../lib/shortsConfig';
 import type { ShortFeedItem } from '../lib/shortsClient';
@@ -28,9 +29,15 @@ type Tab = 'for_you' | 'following';
  * a browser tab did, which is the most likely cause of the "Shorts look worse
  * installed" reports investigated in the 2026-09-12 PWA audit. `dvh` rather than
  * `vh` so an iOS address bar collapsing does not leave a card cropped or a gap
- * under it. The video itself stays full-bleed; ShortsFeed/ShortCard's own controls
- * are what carry the safe-area + chrome-clearance padding so they don't sit under
- * the Navbar/BottomNav or an iOS notch/home-indicator.
+ * under it. The canvas stays full-bleed; the video in it is shown whole (shortFitMode
+ * = contain): full width on a phone taller than 9:16, black above and below.
+ * ShortsFeed/ShortCard's own controls are what carry the safe-area + chrome-clearance
+ * padding so they don't sit under the Navbar/BottomNav or an iOS notch/home-indicator.
+ *
+ * `data-motion="off"`: the platform's route spring and scroll reveals never touch this
+ * surface (lib/viewportMotion.ts). They slid the page and faded each Short in for most of
+ * a second after it appeared, and a tap in that window landed beside the control it was
+ * aimed at — measured on the back button, the tabs, "+" and the whole rail.
  */
 export function ShortsPage() {
   const { id: deepLinkId } = useParams<{ id?: string }>();
@@ -51,6 +58,10 @@ export function ShortsPage() {
     queryFn: fetchShortsConfig,
     staleTime: QUERY_TIMING.standardStaleTime,
   });
+  // Asked for with the page, not by the first card: started in the same tick as the Shorts
+  // config, both go out as ONE config-bundle request (lib/configBundle.ts), and the answer is
+  // usually back before the first card is drawn — so the rail is drawn final from the start.
+  usePathsConfigState();
 
   // A deep-linked short opens first and then the normal feed continues beneath it.
   const { data: deepLinkShort = null } = useQuery({
@@ -97,10 +108,10 @@ export function ShortsPage() {
   }
 
   return (
-    <div className="flex h-[100dvh] w-full justify-center overflow-hidden bg-[#1a1a1b]">
+    <div data-motion="off" className="flex h-[100dvh] w-full justify-center overflow-hidden bg-[#1a1a1b]">
       <div className="relative h-full w-full overflow-hidden bg-black md:w-auto md:aspect-[9/16] md:border-x md:border-white/10">
-      {/* Tabs float over the video rather than pushing it down, so a Short always fills
-          the full height it was shot for. They used to clear the fixed Navbar's 2rem; the
+      {/* Tabs float over the canvas rather than pushing it down, so the video keeps the
+          whole canvas to be fitted into. They used to clear the fixed Navbar's 2rem; the
           Navbar no longer draws on this route, so they sit directly under the safe-area
           inset, level with the back and publish controls beside them. */}
       <div className="pointer-events-none absolute inset-x-0 top-[env(safe-area-inset-top)] z-30 flex items-center justify-center gap-1 p-3">
@@ -110,6 +121,10 @@ export function ShortsPage() {
               key={value}
               type="button"
               onClick={() => {
+                // The tab already showing stays as it is. Tapping it used to throw the
+                // feed away and start a new one, so the Short being watched vanished for a
+                // different one. A deep link still gives way to the plain feed.
+                if (value === tab && !deepLinkId) return;
                 setTab(value);
                 // Switching tabs starts a genuinely fresh stream rather than appending to
                 // the previous one.

@@ -467,7 +467,11 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
           // — grows past the plain 3.625rem only when a real safe-area inset is present
           // (installed iOS standalone with a home indicator), a no-op everywhere else.
           location.pathname !== '/admin' && !isShortsRoute && !isMessagesRoute && !isAuthPage && !isCallRoute && "pb-[calc(3.625rem+env(safe-area-inset-bottom))] md:pb-0",
-          "flex-grow relative transition-all duration-300",
+          "flex-grow relative",
+          // Not on Shorts: it is a fixed full-screen canvas, and easing its padding away
+          // (the Navbar's 2rem, on the way in from another page) slid every control 32px
+          // under the finger for 0.3s — measured on the back button, the tabs and the rail.
+          !isShortsRoute && "transition-all duration-300",
           // Matches Navbar's own fixed height (h-[2rem+inset]) — same reasoning.
           !isChatOpenOnMobile && !hideNavbar && !isShortsRoute && !isContactProfileRoute && "pt-[calc(2rem+env(safe-area-inset-top))]",
           isContactProfileRoute && !hideNavbar && !isShortsRoute && "pt-0 md:pt-[calc(2rem+env(safe-area-inset-top))]",

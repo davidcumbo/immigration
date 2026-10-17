@@ -5,6 +5,7 @@
 import { cacheGetOrSet } from './cache';
 import { cacheKeys } from './keys';
 import { callJsonRpc, type RpcEnv } from './rpc';
+import { stripEach, withoutStaffFields } from './sharedPostRow';
 import { TTL } from './ttl';
 
 export interface ProfileViewPayload {
@@ -13,6 +14,10 @@ export interface ProfileViewPayload {
   reposts: Record<string, unknown>[];
   journeys: Record<string, unknown>[];
   businessProfile: Record<string, unknown> | null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isRecordArray(value: unknown): value is Record<string, unknown>[] {
@@ -27,6 +32,23 @@ export function isProfileViewPayload(value: unknown): value is ProfileViewPayloa
   return payload.businessProfile === null || typeof payload.businessProfile === 'object';
 }
 
+/** A repost without a staff-only field on its post — absent or null when the post is gone. */
+function repostWithoutStaffFields(repost: Record<string, unknown>): Record<string, unknown> {
+  if (!isRecord(repost.post)) return repost;
+  const post = withoutStaffFields(repost.post);
+  return post === repost.post ? repost : { ...repost, post };
+}
+
+/**
+ * The view with no staff-only field on any post row it carries — the profile's own and the
+ * reposted ones (sharedPostRow.ts); the very view when none had one.
+ */
+function withoutStaffPostFields(payload: ProfileViewPayload): ProfileViewPayload {
+  const posts = stripEach(payload.posts, withoutStaffFields);
+  const reposts = stripEach(payload.reposts, repostWithoutStaffFields);
+  return posts === payload.posts && reposts === payload.reposts ? payload : { ...payload, posts, reposts };
+}
+
 export function loadProfileView(
   env: RpcEnv,
   token: string,
@@ -37,6 +59,7 @@ export function loadProfileView(
     ttlSeconds: TTL.PROFILE_VIEW,
     resource: 'profile_view',
     validate: isProfileViewPayload,
+    strip: withoutStaffPostFields,
     load: async () => {
       const payload = await callJsonRpc(env, token, 'get_cached_profile_view', {
         p_profile_id: profileId,

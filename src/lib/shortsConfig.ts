@@ -134,6 +134,73 @@ export const SHORTS_PLAYBACK = Object.freeze({
   feedPageSize: 12,
   /** Session-level dedupe list handed back to the feed RPC; bounded server-side too. */
   maxExcludeIds: 200,
+  /**
+   * A feed page that has not answered by now is treated as failed, so the viewer gets the
+   * retry screen instead of a spinner that only a navigation can leave. A hung Supabase
+   * connection has no timeout of its own.
+   */
+  feedPageTimeoutMs: 15_000,
+  /**
+   * The mint request's own timeout. iOS suspends an in-flight fetch when the page goes to the
+   * background and a dead socket on a Wi-Fi/4G handover can take minutes to fail; without
+   * this, the ids of that batch stayed "asked" for ever and their cards stayed black.
+   */
+  tokenRequestTimeoutMs: 10_000,
+  /**
+   * When the server's answer carries no usable `ttl`, a token is assumed to live this long
+   * from the moment it arrived. The Worker has always sent 1800; this is only the fallback.
+   */
+  tokenFallbackTtlSeconds: 1800,
+  /** An id asked about this long ago with no answer at all is asked again (one re-mint owner). */
+  tokenStaleAskingMs: 15_000,
+  /**
+   * The active card's token watchdog: this long without a token and without a verdict asks
+   * the feed for ONE re-mint; the same again and the card gets the retry overlay instead of
+   * a spinner nobody can leave. 6 s + 6 s is the "never more than 12 s black" promise.
+   */
+  tokenStallMs: 6_000,
+  /**
+   * Re-asks for an id the server could not decide about (a timed-out check, a restarting
+   * PostgREST): three attempts, spread out, then the retry button. Each delay is jittered by
+   * `tokenBackoffJitter` so a whole audience hit by one incident does not re-mint in lockstep.
+   */
+  tokenUndecidedBackoffMs: [1000, 3000, 8000] as const,
+  tokenBackoffJitter: 0.3,
+  /** Automatic re-mints for one id before it is declared stalled (the button takes over). */
+  tokenMaxAutomaticRetries: 3,
+  /**
+   * A refusal is the server's positive answer about one Short (unpublished, blocked, not
+   * visible to this viewer) and is not asked again for this long. Shorter than this and a
+   * genuinely refused card in a thousand viewers' windows becomes a per-minute database
+   * query each; longer and a Short republished while the feed is open never comes back.
+   */
+  tokenRefusedForMs: 30 * 60_000,
+  /**
+   * The longest `Retry-After` honoured for automatic mints; the button can always try sooner.
+   * A minute, not the hour the per-account limiter names: the Worker sends `Retry-After: 3600`
+   * on every 429 of /api/shorts/playback-token whatever is left of its window (anchored at the
+   * first mint, so often minutes), and honouring it froze every automatic mint — renewals and
+   * new cards alike — for an hour after the limiter had already cleared, where production asked
+   * again on the next swipe. A minute still honours in full the 10-s 503 of the mint breaker
+   * (docs/shorts-renditions-e-ecra-preto.md A3), and turns a limited viewer into one refused
+   * check a minute.
+   */
+  tokenRetryAfterMaxMs: 60_000,
+  /** The one-byte probe that classifies a media failure; a probe that hangs reads as transient. */
+  mediaProbeTimeoutMs: 5_000,
+  /**
+   * The ceiling on one recovery attempt in the player. The probe above has its own timeout,
+   * but the recovery lock must be released even if the promise never settles — while it was
+   * held, every further error and watchdog tick was ignored and the card never got its
+   * message or its button.
+   */
+  recoveryProbeCeilingMs: 8_000,
+  /**
+   * `playback_error` telemetry: one event per (Short, reason) per card, and no more than this
+   * many per session — a flapping connection must not turn a viewer into a firehose. They
+   * ride the card's own batch and never force a flush of their own.
+   */
+  maxPlaybackErrorsPerSession: 20,
 });
 
 export type ShortsSurface = 'for_you' | 'following' | 'page' | 'direct';
@@ -185,15 +252,24 @@ export const DEFAULT_SHORTS_CONFIG: ShortsConfig = Object.freeze({
 });
 
 /**
- * Fits a video of any shape into a 9:16 viewport without ever stretching it.
- * `contain` letterboxes/pillarboxes; `cover` crops. Anything close to vertical is covered
- * (the crop is imperceptible and fills the screen); anything clearly landscape or square
- * is contained, because cropping it would cut the subject in half.
+ * How a Short's frame sits in the player: whole, never cropped, never stretched.
+ *
+ * The player is the phone's own screen, and its shape is not 9:16: most phones are about
+ * 9:19.5, older ones 9:16, the desktop column something else again. This used to `cover`
+ * anything up to 0.62 wide, on the theory that the crop was imperceptible — on a 390×844
+ * iPhone a 9:16 Short lost about 18 % of its width, 42 px on each side, and captions
+ * burned into the video were cut at both edges (owner, 2026-10-15: "não pode cortar o
+ * short nas laterais"). `contain` gives the frame the full width of a screen narrower than
+ * it, with the remaining height left black above and below; on a screen of the video's own
+ * shape it fills it exactly, as before. Landscape and square videos were already contained.
+ *
+ * Still a function of the frame, so every place that shows a Short — the player, the
+ * composer's preview, the Ads placement preview — answers this in one place.
  */
 export function shortFitMode(width: number | null, height: number | null): 'cover' | 'contain' {
-  if (!width || !height || width <= 0 || height <= 0) return 'cover';
-  const ratio = width / height;
-  return ratio <= 0.62 ? 'cover' : 'contain';
+  void width;
+  void height;
+  return 'contain';
 }
 
 /** Human-readable duration for a caption row: 42 -> "0:42". */

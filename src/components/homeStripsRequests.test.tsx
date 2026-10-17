@@ -111,7 +111,8 @@ vi.mock('../lib/supabase', () => ({
       return reply({ data: name === 'rec_get_config' ? {} : [], error: null }, net.latency.other);
     },
     from: () => chain(),
-    auth: { getSession: async () => ({ data: { session: { access_token: 'jwt-test' } } }) },
+    // The session supabase-js holds, as lib/freshAccessToken.ts reads it for the Worker routes: the viewer's.
+    auth: { getSession: async () => ({ data: { session: { access_token: 'jwt-test', user: { id: 'aaaaaaaa-0000-4000-8000-000000000001' } } } }) },
   },
 }));
 vi.mock('../lib/AuthContext', () => ({ useAuth: () => ({ session: { access_token: 'jwt-test', user: { id: 'aaaaaaaa-0000-4000-8000-000000000001' } } }) }));
