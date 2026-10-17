@@ -55,7 +55,8 @@ function listedServices() {
     .eq('status', 'active')
     .eq('paused', false)
     .is('archived_at', null)
-    .eq('takes_bookings', true)
+    // A computed field (a function of the row), so not in the generated column types.
+    .filter('takes_bookings', 'eq', true)
     .eq('business_profiles.status', 'active')
     .or(`deactivated_until.is.null,deactivated_until.lt.${new Date().toISOString()}`, { referencedTable: 'business_profiles' });
 }

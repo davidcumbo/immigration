@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const calls: Array<[string, unknown[]]> = [];
 let rows: unknown[] = [];
 const builder: Record<string, unknown> = {};
-for (const method of ['select', 'eq', 'in', 'is', 'or', 'order', 'range', 'contains', 'lte']) {
+for (const method of ['select', 'eq', 'in', 'is', 'or', 'order', 'range', 'contains', 'lte', 'filter']) {
   builder[method] = (...args: unknown[]) => { calls.push([method, args]); return builder; };
 }
 builder.then = (resolve: (value: unknown) => unknown) => resolve({ data: rows, error: null });
@@ -59,7 +59,7 @@ describe('what /services reads', () => {
     expect(calls).toContainEqual(['is', ['archived_at', null]]);
     expect(calls).toContainEqual(['eq', ['business_profiles.status', 'active']]);
     // Only what can be booked now: a specialist without a schedule is hidden until they set one.
-    expect(calls).toContainEqual(['eq', ['takes_bookings', true]]);
+    expect(calls).toContainEqual(['filter', ['takes_bookings', 'eq', true]]);
     const deactivation = calls.find(([method]) => method === 'or');
     expect(deactivation?.[1][0]).toMatch(/^deactivated_until\.is\.null,deactivated_until\.lt\./);
     expect(deactivation?.[1][1]).toEqual({ referencedTable: 'business_profiles' });
@@ -74,7 +74,7 @@ describe('what /services reads', () => {
     await fetchServicesByIds(['s1', 's2']);
     expect(calls).toContainEqual(['in', ['id', ['s1', 's2']]]);
     expect(calls).toContainEqual(['eq', ['paused', false]]);
-    expect(calls).toContainEqual(['eq', ['takes_bookings', true]]);
+    expect(calls).toContainEqual(['filter', ['takes_bookings', 'eq', true]]);
   });
 
   // The owner, 2026-10-17: "com filtros completos".
