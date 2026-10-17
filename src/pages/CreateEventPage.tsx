@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Calendar, MapPin, Users, CheckCircle2, ArrowRight, ArrowLeft, ShieldAlert, Coins } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabase';
-import { fetchContinents as fetchContinentsReference, fetchCountriesByContinent } from '../lib/referenceGeo';
+import { countryById, fetchContinents as fetchContinentsReference, fetchCountriesByContinent } from '../lib/referenceGeo';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -92,16 +92,12 @@ export function CreateEventPage() {
       // assignment (see the RLS policy note above), so only Global Admin gets
       // the free continent -> country cascade below.
       if (!isAdmin && profile?.leadership_country_id) {
-        const { data: countryRow } = await supabase
-          .from('countries')
-          .select('id, continent_id, name')
-          .eq('id', profile.leadership_country_id)
-          .maybeSingle();
+        const countryRow = await countryById(profile.leadership_country_id);
         if (countryRow) {
           setCountries([countryRow]);
           setFormData((prev) => ({
             ...prev,
-            continent_id: countryRow.continent_id,
+            continent_id: String(countryRow.continent_id ?? ''),
             country_id: countryRow.id,
             city: isCityLeader ? (profile?.leadership_city || '') : prev.city,
           }));

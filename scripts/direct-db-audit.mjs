@@ -57,7 +57,12 @@ import path from 'node:path';
 // or groups in two steps, and its never-called activation insert is gone (−7); BusinessPage's
 // never-called activation insert (−1); MyGroups' two-step membership read became the one embedded
 // request it shares with the profile card, lib/memberGroups.ts (−2 there, +1 in the helper).
-const BASELINE = 728;
+// 2026-10-17: 721 after package E (profile cover, countries, cover ads): no screen reads `countries`
+// itself any more — ProfilePage's cover, nationalLeaders, communityClient, CreateEventPage and
+// AdminLeadershipTab ask lib/referenceGeo.ts (−5); the cover ads of ProfilePage and ChatGroupPage
+// are one shared read, useCoverAds in lib/shortsAds.ts (−2, +1), and BusinessPage's, never drawn,
+// is gone (−1).
+const BASELINE = 721;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.

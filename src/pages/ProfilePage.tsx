@@ -18,7 +18,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { sensitiveQueryOptions, publicContentQueryOptions } from '../lib/queryOptions';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { queryKeys } from '../lib/queryKeys';
-import { countryById } from '../lib/referenceGeo';
+import { countryById, countryByName } from '../lib/referenceGeo';
+import { useCoverAds } from '../lib/shortsAds';
 import { fetchMemberGroups } from '../lib/memberGroups';
 import { useMinWidth } from '../hooks/useMinWidth';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
@@ -122,11 +123,6 @@ export function ProfilePage() {
   );
   const [showRejectedModal, setShowRejectedModal] = useState(false);
   const wide = useMinWidth(SIDEBAR_MIN_WIDTH);
-  const [ads, setAds] = useState<any[]>([]);
-  // Upcoming events in this member's own country, shown in the cover rotation
-  // alongside sponsored slides so the community's calendar reaches them where
-  // they already look. Read-only and public — events_select is USING (true).
-  const [coverEvents, setCoverEvents] = useState<any[]>([]);
   const [currentAdIndex, setCurrentAdIndex] = useState(0);
   const [isAdPaused, setIsAdPaused] = useState(false);
 
@@ -203,83 +199,40 @@ export function ProfilePage() {
 
   const accompanyRel = useAccompanyRelationship(effectiveId, 'profile');
 
-  useEffect(() => {
-    if (profile) {
-      const fetchAds = async () => {
-        const cacheKey = ['profiles', 'cover-ads', profile.continent || '', profile.country || ''] as const;
-        const cached = queryClient.getQueryData<any[]>(cacheKey);
-        const cachedState = queryClient.getQueryState(cacheKey);
-        if (cached) setAds(cached);
-        if (cachedState && Date.now() - cachedState.dataUpdatedAt < publicContentQueryOptions().staleTime) return;
-        try {
-          const now = new Date().toISOString();
-          const { data: allAds } = await supabase
-            .from('advertisements')
-            .select('*')
-            .eq('placement', 'cover')
-            .eq('status', 'active')
-            .gt('expires_at', now);
-          
-          if (allAds) {
-            const filtered = allAds.filter(ad => {
-              const continentMatch = !ad.target_continent || ad.target_continent === profile.continent;
-              const countryMatch = !ad.target_country || ad.target_country === profile.country;
-              return continentMatch && countryMatch;
-            });
-            setAds(filtered);
-            queryClient.setQueryData(cacheKey, filtered);
-          }
-        } catch (error) {
-          console.error('Error fetching ads:', error);
-        }
-      };
-      fetchAds();
-
-      const fetchCoverEvents = async () => {
-        if (!profile.country) return;
-        const cacheKey = ['profiles', 'cover-events', profile.country] as const;
-        const cached = queryClient.getQueryData<any[]>(cacheKey);
-        const cachedState = queryClient.getQueryState(cacheKey);
-        if (cached) setCoverEvents(cached);
-        if (cachedState && Date.now() - cachedState.dataUpdatedAt < publicContentQueryOptions().staleTime) return;
-        try {
-          // Match the member's country by name via the countries table, then take
-          // the soonest upcoming events there. Columns are listed explicitly —
-          // select('*') is refused for anon by the column-level grant.
-          const { data: countryRow } = await supabase
-            .from('countries')
-            .select('id')
-            .eq('name', profile.country)
-            .maybeSingle();
-          if (!countryRow) return;
-
-          const today = new Date().toISOString().slice(0, 10);
-          const { data: eventRows } = await supabase
-            .from('events')
-            .select('id, title, city, venue_name, event_date, start_time, category')
-            .eq('country_id', countryRow.id)
-            .gte('event_date', today)
-            .order('event_date', { ascending: true })
-            .limit(5);
-          const nextEvents = eventRows || [];
-          setCoverEvents(nextEvents);
-          queryClient.setQueryData(cacheKey, nextEvents);
-        } catch (error) {
-          console.error('Error fetching cover events:', error);
-        }
-      };
-      fetchCoverEvents();
-    }
-  }, [profile, queryClient]);
+  // The cover: sponsored slides first, then the soonest upcoming events in this member's country —
+  // the community's calendar where they already look. Both are keyed by the profile's place (its
+  // continent and country), not by the profile object, so a profile drawn twice asks once.
+  const coverCountry: string | null = profile?.country ?? null;
+  const ads = useCoverAds(profile ? { continent: profile.continent ?? null, country: coverCountry } : null);
+  const { data: coverEvents } = useQuery({
+    ...publicContentQueryOptions(),
+    queryKey: queryKeys.profiles.coverEvents(coverCountry ?? ''),
+    queryFn: async () => {
+      // The country's id from the geography reference (no request of its own), then its events —
+      // public rows (events_select is USING (true)), columns listed explicitly.
+      const country = await countryByName(coverCountry as string);
+      if (!country) return [];
+      const today = new Date().toISOString().slice(0, 10);
+      const { data, error } = await supabase
+        .from('events')
+        .select('id, title, city, venue_name, event_date, start_time, category')
+        .eq('country_id', country.id)
+        .gte('event_date', today)
+        .order('event_date', { ascending: true })
+        .limit(5);
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: coverCountry !== null,
+  });
 
   // Auto-advance the cover slideshow. Pauses while the pointer is over it (or a
   // control has focus) so it can't slide out from under someone mid-interaction.
-  // Sponsored slides first, then the soonest upcoming events in this member's
-  // country. One rotation, so the cover never shows two competing carousels.
+  // One rotation, so the cover never shows two competing carousels.
   const coverSlides = useMemo(
     () => [
-      ...ads.map((ad: any) => ({ kind: 'ad' as const, key: `ad-${ad.id}`, data: ad })),
-      ...coverEvents.map((event: any) => ({ kind: 'event' as const, key: `event-${event.id}`, data: event })),
+      ...ads.map((ad) => ({ kind: 'ad' as const, key: `ad-${ad.id}`, data: ad })),
+      ...(coverEvents ?? []).map((event) => ({ kind: 'event' as const, key: `event-${event.id}`, data: event })),
     ],
     [ads, coverEvents],
   );

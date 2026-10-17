@@ -111,8 +111,18 @@ export async function fetchAllCountries(): Promise<GeoRow[]> {
   return (await loadGeo()).countries;
 }
 
-/** One country by its `countries.id`, from the same payload; null when there is no such row. */
+/**
+ * One country, from the same payload — no request of its own; null when there is no such row.
+ * These are the only lookups of a country: no screen reads `countries` itself any more.
+ */
 export async function countryById(id: string): Promise<GeoRow | null> {
   const wanted = String(id);
   return (await fetchAllCountries()).find((country) => String(country.id) === wanted) ?? null;
+}
+
+/** By name, ignoring case (names are unique) — profiles and groups store the country's name. */
+export async function countryByName(name: string): Promise<GeoRow | null> {
+  const wanted = name.trim().toLowerCase();
+  if (!wanted) return null;
+  return (await fetchAllCountries()).find((country) => country.name.toLowerCase() === wanted) ?? null;
 }

@@ -25,6 +25,8 @@ interface Read {
   select: string;
   options: Record<string, unknown> | undefined;
   single: boolean;
+  /** Every other call on the chain, in order: [method, ...arguments]. */
+  calls: unknown[][];
 }
 
 const net = vi.hoisted(() => ({
@@ -36,6 +38,8 @@ const net = vi.hoisted(() => ({
   business: null as Record<string, unknown> | null,
   /** The newest pending-or-rejected activation request. */
   activation: null as Record<string, unknown> | null,
+  /** The running cover ads. */
+  ads: [] as Array<Record<string, unknown>>,
 }));
 
 /** The session's own row, as profiles_private hands it over: with the columns the page must not hold. */
@@ -63,6 +67,8 @@ vi.mock('../lib/supabase', () => {
   const answer = (read: Read) => {
     switch (read.table) {
       case 'posts': return { data: [], count: 0, error: null };
+      case 'events': return { data: [{ id: 'e1', title: 'Encontro', city: 'Lisboa', venue_name: null, event_date: '2099-01-01', start_time: null, category: null }], error: null };
+      case 'advertisements': return { data: net.ads, error: null };
       case 'reposts':
       case 'turismo_journeys':
       case 'market_items':
@@ -96,7 +102,7 @@ vi.mock('../lib/supabase', () => {
         return Promise.resolve({ data: null, error: null });
       },
       from: (table: string) => {
-        const read: Read = { table, select: '', options: undefined, single: false };
+        const read: Read = { table, select: '', options: undefined, single: false, calls: [] };
         net.reads.push(read);
         const chain: unknown = new Proxy({}, {
           get: (_target, prop) => {
@@ -108,6 +114,8 @@ vi.mock('../lib/supabase', () => {
               if (prop === 'select') {
                 read.select = String(args[0] ?? '');
                 read.options = args[1] as Record<string, unknown> | undefined;
+              } else {
+                read.calls.push([String(prop), ...args]);
               }
               if (prop === 'single' || prop === 'maybeSingle') read.single = true;
               return chain;
@@ -133,6 +141,8 @@ vi.mock('../lib/recommendations/signals', () => ({ recordRecEvent: vi.fn(), reco
 
 import { ProfilePage } from './ProfilePage';
 import { clearRouteState } from '../lib/routeState';
+import { readSource } from '../test/readSource';
+import { useCoverAds, type CoverAdTarget } from '../lib/shortsAds';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -207,7 +217,8 @@ beforeEach(() => {
   net.otherProfile = null;
   net.business = null;
   net.activation = null;
-  auth.profile = { ...auth.profile, community_visas: 0 };
+  net.ads = [];
+  auth.profile = { ...auth.profile, community_visas: 0, country: null, continent: null };
   clearRouteState();
   setDesktop(false);
   Object.assign(globalThis, {
@@ -320,5 +331,88 @@ describe('someone else\'s profile on a desktop (the sidebar is drawn)', () => {
     expect(reads('group_members')).toHaveLength(1);
     expect(reads('market_items')).toHaveLength(1);
     expect(reads('bookings')).toHaveLength(0);
+  });
+});
+
+/** The group page's banner, as ChatGroupPage asks for it: the viewer's own place. */
+function GroupBanner({ target }: { target: CoverAdTarget | null }) {
+  const ads = useCoverAds(target);
+  return <div data-testid="banner">{ads.map((ad) => String(ad.title)).join('|')}</div>;
+}
+
+/** Another screen drawn after the profile, in the same page lifetime (the same query client). */
+async function alsoOpen(element: React.ReactNode) {
+  const second = document.createElement('div');
+  document.body.append(second);
+  const secondRoot = createRoot(second);
+  await act(async () => secondRoot.render(<QueryClientProvider client={client}>{element}</QueryClientProvider>));
+  await settle(80);
+  return { host: second, root: secondRoot };
+}
+
+const inAnHour = () => new Date(Date.now() + 3_600_000).toISOString();
+const COVER_AD = (id: string, extra: Record<string, unknown> = {}) => ({
+  id, type: 'text', title: `Ad ${id}`, content: null, image_url: null, link_url: null, code_ref: null, cta_label: null,
+  display_seconds: null, placement: 'cover', target_continent: null, target_country: null, target_group_id: null,
+  created_at: '2026-10-01T00:00:00Z', expires_at: inAnHour(), ...extra,
+});
+
+describe('the cover of your own profile', () => {
+  it('one events request per open, for the country found in the geography reference — no countries request', async () => {
+    auth.profile = { ...auth.profile, country: 'portugal', continent: 'Europa' };
+    await open('/profile');
+
+    expect(reads('countries')).toHaveLength(0);
+    expect(reads('continents')).toHaveLength(0);
+    expect(reads('events')).toHaveLength(1);
+    expect(reads('events')[0].calls).toContainEqual(['eq', 'country_id', 'c-pt']);
+    expect(host.textContent).toContain('Encontro');
+  });
+});
+
+describe('cover ads', () => {
+  it('one request across the three screens: the profile, the group page, and the specialist page (which never drew them)', async () => {
+    net.ads = [COVER_AD('a1'), COVER_AD('a2', { target_country: 'Angola' })];
+    auth.profile = { ...auth.profile, country: 'Portugal', continent: 'Europa' };
+    await open('/profile');
+    const group = await alsoOpen(<GroupBanner target={{ continent: 'África', country: 'Angola' }} />);
+
+    expect(reads('advertisements')).toHaveLength(1);
+    // Explicit columns — never `*`, which also carried the review note and the submitter.
+    expect(reads('advertisements')[0].select).not.toContain('*');
+    expect(reads('advertisements')[0].select).toContain('expires_at');
+    // Each screen cuts the one list to its own place.
+    expect(host.textContent).toContain('Ad a1');
+    expect(host.textContent).not.toContain('Ad a2');
+    expect(group.host.textContent).toBe('Ad a1|Ad a2');
+
+    const chat = readSource('src/pages/ChatGroupPage.tsx');
+    expect(chat).toContain('useCoverAds(authProfile ?');
+    for (const screen of [chat, readSource('src/components/BusinessPage.tsx'), readSource('src/pages/ProfilePage.tsx')]) {
+      expect(screen).not.toContain("from('advertisements')");
+    }
+    act(() => group.root.unmount());
+    group.host.remove();
+  });
+
+  it('an ad whose time runs out is not drawn again, from the list already held, with no new request', async () => {
+    const expiresAt = Date.now() + 2_000;
+    net.ads = [COVER_AD('a1'), COVER_AD('soon', { expires_at: new Date(expiresAt).toISOString() })];
+    await open('/profile');
+    const group = await alsoOpen(<GroupBanner target={{ continent: null, country: null }} />);
+    expect(group.host.textContent).toBe('Ad a1|Ad soon');
+
+    await settle(expiresAt - Date.now() + 50);
+    await act(async () => group.root.render(<QueryClientProvider client={client}><GroupBanner target={{ continent: null, country: null }} /></QueryClientProvider>));
+    expect(group.host.textContent).toBe('Ad a1');
+    expect(reads('advertisements')).toHaveLength(1);
+    act(() => group.root.unmount());
+    group.host.remove();
+  });
+
+  it('asks for nothing before there is a place', async () => {
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    ({ host, root } = await alsoOpen(<GroupBanner target={null} />));
+    expect(reads('advertisements')).toHaveLength(0);
   });
 });

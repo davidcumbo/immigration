@@ -256,16 +256,13 @@ function PostItem({
 export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   // The viewer, as the session already knows them. This page used to find out again on every
   // visit: its own auth listener, two `auth.getUser()` round trips to the Auth server, and two
-  // reads of the viewer's own profile (profiles_private for the ads' targeting, profiles for
-  // the name on a request) — all of which AuthContext has loaded once, at sign-in.
+  // reads of the viewer's own profile (profiles_private, profiles for the name on a request) —
+  // all of which AuthContext has loaded once, at sign-in. (It also read the cover ads, which it
+  // never drew; that read is gone.)
   const { session, user: viewer, profile: viewerProfile } = useAuth();
-  const currentUserId = viewer?.id ?? null;
-  const userProfile = viewerProfile ?? null;
   const currentUserProfile = viewerProfile ?? null;
 
   const [showAllCategories, setShowAllCategories] = useState(false);
-  const [ads, setAds] = useState<any[]>([]);
-  const [currentAdIndex, setCurrentAdIndex] = useState(0);
   const [activeTab, setActiveTab] = useState<'posts' | 'shorts' | 'services' | 'reviews' | 'appointments' | 'menu'>('posts');
   const [isOwner, setIsOwner] = useState(false);
   const [isCheckingOwnership, setIsCheckingOwnership] = useState(true);
@@ -560,44 +557,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
     fetchSuggestions();
   }, [profile.id, profile.categories]);
-
-  React.useEffect(() => {
-    if (userProfile || !currentUserId) {
-      const fetchAds = async () => {
-        try {
-          const now = new Date().toISOString();
-          const { data: allAds } = await supabase
-            .from('advertisements')
-            .select('*')
-            .eq('placement', 'cover')
-            .eq('status', 'active')
-            .gt('expires_at', now);
-          
-          if (allAds) {
-            const filtered = allAds.filter(ad => {
-              if (!userProfile) return true;
-              const continentMatch = !ad.target_continent || ad.target_continent === userProfile.continent;
-              const countryMatch = !ad.target_country || ad.target_country === userProfile.country;
-              return continentMatch && countryMatch;
-            });
-            setAds(filtered);
-          }
-        } catch (error) {
-          console.error('Error fetching ads:', error);
-        }
-      };
-      fetchAds();
-    }
-  }, [userProfile, currentUserId]);
-
-  React.useEffect(() => {
-    if (ads.length > 1) {
-      const timer = setInterval(() => {
-        setCurrentAdIndex((prev) => (prev + 1) % ads.length);
-      }, 10000);
-      return () => clearInterval(timer);
-    }
-  }, [ads]);
 
   // Tab-specific data loading
   React.useEffect(() => {

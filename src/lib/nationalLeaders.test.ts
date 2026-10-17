@@ -22,34 +22,47 @@ vi.mock('./supabase', () => ({
   },
 }));
 
+/** The geography reference (one cached Worker answer), as lib/referenceGeo.ts serves it. */
+let countries: Array<{ id: string; name: string }> = [];
+const geoLookups: string[] = [];
+vi.mock('./referenceGeo', () => ({
+  countryByName: async (name: string) => {
+    geoLookups.push(name);
+    return countries.find((country) => country.name.toLowerCase() === name.toLowerCase()) ?? null;
+  },
+}));
+
 const { countryIdsByDestination, nationalLeadersByDestination } = await import('./nationalLeaders');
 
-beforeEach(() => { reads.length = 0; rows = {}; });
+beforeEach(() => { reads.length = 0; geoLookups.length = 0; rows = {}; countries = []; });
 
 describe('the HIMMIH national leader of a destination country', () => {
-  it('finds each country by the name the countries table uses — the other communities have none', async () => {
-    rows = { countries: [{ id: 'c-pt', name: 'Portugal' }, { id: 'c-mz', name: 'Moçambique' }] };
+  it('finds each country by the name the countries table uses, in the geography reference — the other communities have none', async () => {
+    countries = [{ id: 'c-pt', name: 'Portugal' }, { id: 'c-mz', name: 'Moçambique' }];
     expect(await countryIdsByDestination(['PT', 'OTHER', 'MZ'])).toEqual({ PT: 'c-pt', MZ: 'c-mz' });
     // MZ is not in the destination list: its Portuguese name still finds its row.
-    expect(reads).toEqual([{ table: 'countries', select: 'id, name', filters: [['in', 'name', ['Portugal', 'Moçambique']]] }]);
+    expect(geoLookups.sort()).toEqual(['Moçambique', 'Portugal']);
+    // No read of `countries` of its own.
+    expect(reads).toEqual([]);
   });
 
   it('is the profile with the leader role for that country — never a coordinator', async () => {
+    countries = [{ id: 'c-pt', name: 'Portugal' }];
     rows = {
-      countries: [{ id: 'c-pt', name: 'Portugal' }],
       profiles: [{ id: 'u-1', full_name: 'Janeth Bekombe', avatar_url: null, leadership_country_id: 'c-pt' }],
     };
     expect(await nationalLeadersByDestination(['PT'])).toEqual({ PT: { id: 'u-1', full_name: 'Janeth Bekombe', avatar_url: null } });
-    expect(reads[1]).toEqual({
+    expect(reads).toEqual([{
       table: 'profiles',
       select: 'id, full_name, avatar_url, leadership_country_id',
       filters: [['in', 'leadership_country_id', ['c-pt']], ['eq', 'platform_role', 'leader']],
-    });
+    }]);
   });
 
   it('reads nothing when there is no country to ask about', async () => {
     expect(await nationalLeadersByDestination(['OTHER'])).toEqual({});
     expect(reads).toEqual([]);
+    expect(geoLookups).toEqual([]);
   });
 });
 
