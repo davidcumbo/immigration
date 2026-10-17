@@ -99,20 +99,27 @@ describe('what /specialists reads', () => {
     expect(PAGE).toContain("<FilterDialog title={t('filters')} triggerLabel={t('filters')}>");
     expect(PAGE).not.toContain('PageFilterBar');
     expect(PAGE).toMatch(/className=\{cn\('specialist-grid transition-opacity'/);
-    // The seal only for a verified specialist, in a round glass control at the photo's corner.
-    expect(PAGE).toMatch(/\{specialist\.isVerified && \(\s*<span className="ui-control specialist-card-seal">\s*<VerifiedBadge label=\{t\('verified'\)\} \/>/);
-    // No price: the name, the category, the place, and the two actions the directory always had.
+    // On the photo: the directory's gradient, the name at its foot, and at the top corner the rating
+    // (when there are reviews) to the left of the bare seal (when HIMMIH verified the specialist).
+    expect(PAGE).toContain('<span className="specialist-card-shade bg-gradient-to-t from-surface via-transparent to-black/40" aria-hidden="true" />');
+    expect(PAGE).toContain('<span className="specialist-card-name">{specialist.name}</span>');
+    const marks = PAGE.slice(PAGE.indexOf('<div className="specialist-card-marks">'));
+    expect(marks.indexOf('specialist-card-rating')).toBeGreaterThan(-1);
+    expect(marks.indexOf('specialist-card-rating')).toBeLessThan(marks.indexOf('<VerifiedBadge'));
+    expect(PAGE).toContain("{specialist.isVerified && <VerifiedBadge className=\"specialist-card-seal\" label={t('verified')} />}");
+    expect(PAGE).not.toMatch(/ui-control specialist-card-seal|VerifiedBadge[^>]*\bring\b/);
+    // No price, and no booking button on the card: the category, the place, and the menu of services.
     expect(PAGE).not.toMatch(/price/i);
-    expect(PAGE).toContain('className="specialist-card-name"');
+    expect(PAGE).not.toContain('openBooking');
+    expect(PAGE).not.toContain("t('bookConsultation')");
     expect(PAGE).toContain('{specialist.location && (');
-    expect(PAGE).toContain("recordRecEvent({ type: 'booking_start', kind: 'specialist', id: specialist.id }, 'specialists');");
-    expect(PAGE).toContain("{t('bookConsultation')}");
     expect(PAGE).toContain("<Link to={`${href}?tab=menu`}");
     const CSS = readSource('src/components/specialists/specialists.css');
     expect(CSS).not.toMatch(/\.market-/);
     expect(CSS).toMatch(/\.specialist-card \{\s*container-type: inline-size;/);
-    expect(CSS).toMatch(/width: clamp\(32px, 21cqi, 38px\);/);
-    // Black, bold letters on the blue (AGENTS.md).
-    expect(CSS).toMatch(/\.specialist-card-book \{ border: 0; color: #000000; background: #1d9bf0; \}/);
+    // The name is sized from the card and held inside it: two lines at most, inset from every edge.
+    expect(CSS).toMatch(/font-size: clamp\(13px, 8\.6cqi, 19px\);/);
+    expect(CSS).toMatch(/body \.specialist-card-name \{[^}]*-webkit-line-clamp: 2;[^}]*overflow: hidden;/);
+    expect(CSS).toMatch(/width: clamp\(20px, 14cqi, 26px\); height: clamp\(20px, 14cqi, 26px\);/);
   });
 });

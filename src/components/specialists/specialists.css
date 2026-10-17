@@ -37,7 +37,7 @@ body .specialist-search > .ui-input:focus-visible { outline: 2px solid #1d9bf0; 
 .specialist-results-label:focus { outline: none; }
 
 /* ── the cards: two across on a phone, three on a tablet, four on a desktop. Rows share one height, so
-   the two actions line up at the foot of every card in a row. */
+   the menu of services lines up at the foot of every card in a row. */
 .specialist-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -81,39 +81,54 @@ body .specialist-card-media > div.specialist-card-photo { background: var(--colo
   body .specialist-card-media:hover > .specialist-card-photo { transform: scale(1.03); }
 }
 
-/* The verification seal, in a round glass control at the photo's top corner (owner, 2026-10-17: "aí onde
-   tem o carrinho no card, deve ter o símbolo de verificado (se for especialista verificado)"). Sized from
-   the card's width ("deve ser responsivo"): 38px on a card of 182px or more (two across on a 390px phone,
-   every tablet and desktop), down to 32px on a 320px phone. A mark, not a button: its name is read out. */
-:is(#root, body) .specialist-card-seal {
+/* The directory's gradient over the photo, as the cards always had it (owner, 2026-10-17: "deve manter o
+   gradiente que existe na parte inferior da foto"): the card's colour rising from the bottom, a light shade
+   at the top (`bg-gradient-to-t from-surface via-transparent to-black/40`). */
+.specialist-card-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* The name on the gradient at the photo's foot ("o nome deve estar sobre a foto, na parte inferior"): sized
+   from the card's width, at most two lines, held inside the photo's edges at every size. */
+body .specialist-card-name {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--color-foreground);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+/* The top corner: the rating, then the verification seal at the very corner ("estrelas de avaliação
+   devem aparecer no lado esquerdo do verificado"). The seal is bare — no circle around it ("remova o
+   contorno") — and both are sized from the card's width ("deve ser responsivo"). */
+.specialist-card-marks {
   position: absolute;
   top: 10px;
   right: 10px;
   z-index: 1;
-  cursor: default;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 20px);
 }
-:is(#root, body) .specialist-card-seal:active { transform: none; }
-:is(#root, body) .specialist-card-seal > .verified-badge { width: 22px; height: 22px; vertical-align: 0; }
-@supports (width: 1cqi) {
-  :is(#root, body) .specialist-card-seal {
-    top: clamp(8px, 5.5cqi, 10px);
-    right: clamp(8px, 5.5cqi, 10px);
-    width: clamp(32px, 21cqi, 38px);
-    height: clamp(32px, 21cqi, 38px);
-  }
-  :is(#root, body) .specialist-card-seal > .verified-badge { width: clamp(18px, 12cqi, 22px); height: clamp(18px, 12cqi, 22px); }
-}
-
-/* The rating, on the photo's lower corner, only when there are reviews: black and bold on the blue
-   (the colours come from `bg-accent text-black`). */
+:is(#root, body) .specialist-card-seal { flex: none; width: 26px; height: 26px; vertical-align: 0; }
+/* The rating: black and bold on the blue (the colours come from `bg-accent text-black`). */
 .specialist-card-rating {
-  position: absolute;
-  left: 10px;
-  bottom: 10px;
-  z-index: 1;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   height: 24px;
   padding: 0 8px;
   border-radius: 999px;
@@ -121,10 +136,32 @@ body .specialist-card-media > div.specialist-card-photo { background: var(--colo
   font-weight: 800;
   line-height: 1;
   white-space: nowrap;
-  pointer-events: none;
+}
+.specialist-card-rating > svg { flex: none; width: 11px; height: 11px; }
+@supports (width: 1cqi) {
+  body .specialist-card-name {
+    left: clamp(8px, 6cqi, 12px);
+    right: clamp(8px, 6cqi, 12px);
+    bottom: clamp(8px, 6cqi, 12px);
+    font-size: clamp(13px, 8.6cqi, 19px);
+  }
+  .specialist-card-marks {
+    top: clamp(7px, 5.5cqi, 10px);
+    right: clamp(7px, 5.5cqi, 10px);
+    gap: clamp(4px, 3.3cqi, 6px);
+    max-width: calc(100% - 2 * clamp(7px, 5.5cqi, 10px));
+  }
+  :is(#root, body) .specialist-card-seal { width: clamp(20px, 14cqi, 26px); height: clamp(20px, 14cqi, 26px); }
+  .specialist-card-rating {
+    gap: clamp(2px, 1.6cqi, 3px);
+    height: clamp(20px, 13cqi, 24px);
+    padding: 0 clamp(6px, 4.4cqi, 8px);
+    font-size: clamp(10px, 6.6cqi, 12px);
+  }
+  .specialist-card-rating > svg { width: clamp(9px, 6cqi, 11px); height: clamp(9px, 6cqi, 11px); }
 }
 
-/* What a specialist has, under the photo: the name, the category and the place, then the two actions. */
+/* What a specialist has, under the photo: the category and the place, then the menu of services. */
 .specialist-card-body {
   display: flex;
   flex: 1 1 auto;
@@ -132,18 +169,6 @@ body .specialist-card-media > div.specialist-card-photo { background: var(--colo
   gap: 4px;
   min-width: 0;
   padding: 0 2px;
-}
-body .specialist-card-name {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  color: var(--color-foreground);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.35;
-  text-decoration: none;
-  overflow-wrap: anywhere;
 }
 .specialist-card-line {
   display: flex;
@@ -162,7 +187,6 @@ body .specialist-card-name {
   margin-top: auto;
   padding-top: 8px;
 }
-:is(#root, body) .specialist-card-book,
 :is(#root, body) .specialist-card-menu {
   display: flex;
   align-items: center;
@@ -171,22 +195,21 @@ body .specialist-card-name {
   min-width: 0;
   height: 36px;
   padding: 0 10px;
+  border: 1px solid var(--color-border);
   border-radius: 999px;
+  color: var(--color-foreground);
+  background: transparent;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
   text-decoration: none;
   transition: background-color 150ms, transform 150ms;
 }
-/* Black, bold letters on the blue (AGENTS.md). */
-:is(#root, body) .specialist-card-book { border: 0; color: #000000; background: #1d9bf0; }
-@media (hover: hover) { :is(#root, body) .specialist-card-book:hover { background: #1a8cd8; } }
-:is(#root, body) .specialist-card-menu { border: 1px solid var(--color-border); color: var(--color-foreground); background: transparent; font-weight: 700; }
 @media (hover: hover) { :is(#root, body) .specialist-card-menu:hover { background: var(--color-surface-2); } }
-:is(#root, body) :is(.specialist-card-book, .specialist-card-menu):active { transform: scale(0.97); }
-/* A narrow card (two across on a phone under ~360px) keeps every word of its actions: the arrow gives
-   way and the letters step down a size, rather than "Ver Menu de S…". */
+:is(#root, body) .specialist-card-menu:active { transform: scale(0.97); }
+/* A narrow card (two across on a phone under ~360px) keeps every word: the arrow gives way and the
+   letters step down a size, rather than "Ver Menu de S…". */
 @container (max-width: 175px) {
-  :is(#root, body) :is(.specialist-card-book, .specialist-card-menu) { padding: 0 6px; font-size: 12px; }
+  :is(#root, body) .specialist-card-menu { padding: 0 6px; font-size: 12px; }
   .specialist-card-menu > svg { display: none; }
 }

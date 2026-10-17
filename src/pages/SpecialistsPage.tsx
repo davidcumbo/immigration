@@ -4,7 +4,6 @@ import { ArrowRight, MapPin, Search, Star, User } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
-import { useBooking } from '../lib/BookingContext';
 import { SEARCH_MAX_QUERY_LENGTH } from '../lib/searchClient';
 import { Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -211,17 +210,19 @@ function SpecialistSearchBar({ value, onChange, onSubmit, label }: { value: stri
 }
 
 /**
- * One specialist: the photo in a rounded square, with — at its top corner — the verification seal in a
- * round glass control when HIMMIH verified the specialist (owner, 2026-10-17: "aí onde tem o carrinho no
- * card, deve ter o símbolo de verificado (se for especialista verificado)", "deve ser responsivo"), and
- * the rating on the photo when there are reviews. Under it, what a specialist has (owner: "os
- * especialistas não têm preço, organize de acordo o que aí existe"): the name, the category (and how many
- * more), the place, then the two actions the directory always had — book a consultation, and the menu of
- * services. The photo and the name open the specialist's page.
+ * One specialist. The photo in a rounded square keeps the directory's gradient — the card's own colour
+ * rising from the bottom, a light shade at the top — and carries (owner, 2026-10-17):
+ *   - at the top corner, the rating when there are reviews and, to its right, the verification seal
+ *     when HIMMIH verified the specialist ("estrelas de avaliação devem aparecer no lado esquerdo do
+ *     verificado"; the seal bare, "remova o contorno");
+ *   - on the gradient at the bottom, the name: sized from the card's width, at most two lines, never
+ *     past the card's edges ("o nome deve estar sobre a foto, na parte inferior").
+ * Under the photo, what a specialist has ("os especialistas não têm preço, organize de acordo o que aí
+ * existe"): the category (and how many more), the place, and the menu of services. The photo and the
+ * name open the specialist's page.
  */
 function SpecialistCard({ specialist }: { specialist: Specialist }) {
   const { t } = useLanguage();
-  const { openBooking } = useBooking();
   const href = `/specialists/${specialist.id}`;
   const [category, ...moreCategories] = specialist.categories;
   const viewed = () => recordRecEvent({ type: 'specialist_view', kind: 'specialist', id: specialist.id }, 'specialists');
@@ -229,23 +230,24 @@ function SpecialistCard({ specialist }: { specialist: Specialist }) {
   return (
     <article className="specialist-card">
       <div className="specialist-card-figure">
-        <Link to={href} onClick={viewed} className="specialist-card-media" aria-label={specialist.name}>
+        <Link to={href} onClick={viewed} className="specialist-card-media">
           <Avatar src={specialist.avatar} alt="" className="specialist-card-photo" iconClassName="h-1/3 w-1/3" />
+          <span className="specialist-card-shade bg-gradient-to-t from-surface via-transparent to-black/40" aria-hidden="true" />
+          <span className="specialist-card-name">{specialist.name}</span>
         </Link>
-        {specialist.isVerified && (
-          <span className="ui-control specialist-card-seal">
-            <VerifiedBadge label={t('verified')} />
-          </span>
-        )}
-        {/* Rating badge — only for a specialist who has reviews. Black on the blue accent. */}
-        {specialist.rating !== null && (
-          <span className="specialist-card-rating bg-accent text-black">
-            <Star size={11} className="fill-black" aria-hidden="true" /> {specialist.rating.toFixed(1)} ({specialist.reviews})
-          </span>
+        {(specialist.rating !== null || specialist.isVerified) && (
+          <div className="specialist-card-marks">
+            {/* Rating badge — only for a specialist who has reviews. Black on the blue accent. */}
+            {specialist.rating !== null && (
+              <span className="specialist-card-rating bg-accent text-black">
+                <Star className="fill-black" aria-hidden="true" /> {specialist.rating.toFixed(1)} ({specialist.reviews})
+              </span>
+            )}
+            {specialist.isVerified && <VerifiedBadge className="specialist-card-seal" label={t('verified')} />}
+          </div>
         )}
       </div>
       <div className="specialist-card-body">
-        <Link to={href} onClick={viewed} className="specialist-card-name">{specialist.name}</Link>
         {category && (
           <p className="specialist-card-line">
             <span className="truncate">{t(category) || category}</span>
@@ -259,18 +261,6 @@ function SpecialistCard({ specialist }: { specialist: Specialist }) {
           </p>
         )}
         <div className="specialist-card-actions">
-          <button
-            type="button"
-            onClick={() => {
-              // Starting a booking is the strongest positive signal any surface here can
-              // produce — it is someone spending money on the recommendation being right.
-              recordRecEvent({ type: 'booking_start', kind: 'specialist', id: specialist.id }, 'specialists');
-              openBooking(specialist.id);
-            }}
-            className="specialist-card-book"
-          >
-            {t('bookConsultation')}
-          </button>
           <Link to={`${href}?tab=menu`} onClick={viewed} className="specialist-card-menu">
             <span className="truncate">{t('viewServiceMenu')}</span>
             <ArrowRight size={14} className="shrink-0" aria-hidden="true" />
@@ -281,17 +271,15 @@ function SpecialistCard({ specialist }: { specialist: Specialist }) {
   );
 }
 
-/** A card while the directory loads: the same photo square, the lines and the two actions. */
+/** A card while the directory loads: the same photo square, the lines and the action. */
 function SpecialistCardSkeleton() {
   return (
     <div className="specialist-card" aria-hidden="true">
       <Skeleton className="aspect-square w-full rounded-2xl" />
       <div className="specialist-card-body">
-        <Skeleton className="h-3.5 w-5/6" />
+        <Skeleton className="h-3 w-2/3" />
         <Skeleton className="h-3 w-1/2" />
-        <Skeleton className="h-3 w-2/5" />
         <div className="specialist-card-actions">
-          <Skeleton className="h-9 w-full rounded-full" />
           <Skeleton className="h-9 w-full rounded-full" />
         </div>
       </div>
