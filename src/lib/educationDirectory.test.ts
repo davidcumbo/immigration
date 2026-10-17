@@ -76,6 +76,30 @@ describe('the institutions that receive many students from Africa', () => {
   });
 });
 
+// The owner, 2026-10-17: "ponha também universidades africanas de renome, ponha mais de 200; só aumenta o
+// que ainda não existe aí".
+describe('the renowned universities of Africa', () => {
+  it('adds more than 200, none already in the other lists, each with its official site', async () => {
+    const { africanUniversities } = await import('../data/africanUniversities');
+    const { africanFriendlyInstitutions } = await import('../data/africanFriendlyInstitutions');
+    const { mockInstitutions } = await import('../data/mockEducationData');
+    expect(africanUniversities.length).toBeGreaterThan(200);
+    const host = (href: string) => officialLink(href)?.host;
+    const earlier = [...mockInstitutions, ...africanFriendlyInstitutions];
+    const hosts = new Set(earlier.map((entry) => host(entry.official_link)));
+    const names = new Set(earlier.map((entry) => entry.name.toLocaleLowerCase()));
+    for (const entry of africanUniversities) {
+      expect(officialLink(entry.official_link), entry.name).not.toBeNull();
+      expect(hosts.has(host(entry.official_link)), entry.name).toBe(false);
+      expect(names.has(entry.name.toLocaleLowerCase()), entry.name).toBe(false);
+      expect([entry.contact_email, entry.phone, entry.application_dates]).toEqual(['', '', '']);
+    }
+    expect(new Set(africanUniversities.map((entry) => host(entry.official_link))).size).toBe(africanUniversities.length);
+    expect(new Set(africanUniversities.map((entry) => entry.name)).size).toBe(africanUniversities.length);
+    expect((await loadInstitutions()).length).toBeGreaterThan(1350);
+  });
+});
+
 // The owner, 2026-10-17: the page "está a colar e travar ou fazer navegação intermediária"; "não pode pesar".
 describe('/education stays light and leaves in one step', () => {
   const PAGE = readSource('src/pages/EducationPage.tsx');
