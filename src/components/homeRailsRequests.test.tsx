@@ -314,4 +314,34 @@ describe('the other lists with accompany buttons', () => {
     expect(button('accompany Person c1')).not.toBeNull();
     expect(button('accompany Person c3')).not.toBeNull();
   });
+
+  it('Companheiros reopened ten minutes later: one request, for the list — no row asks for its own', async () => {
+    // The sheet stays mounted on the profile while closed; its rows' statuses leave the cache
+    // five minutes after the rows do (sensitiveQueryOptions), the list does not.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      net.followed = new Set(['c2']);
+      const sheet = (open: boolean) => (
+        <QueryClientProvider client={client}><MemoryRouter>
+          <CompanionsListSheet userId="profile-x" kind="companions" open={open} onClose={() => undefined} />
+        </MemoryRouter></QueryClientProvider>
+      );
+      await mount(<CompanionsListSheet userId="profile-x" kind="companions" open onClose={() => undefined} />);
+      await until(() => Boolean(button('stopAccompanying Person c2')));
+      await act(async () => root.render(sheet(false)));
+      await until(() => !button('stopAccompanying Person c2')); // its exit animation has let the rows go
+      await act(async () => { vi.advanceTimersByTime(10 * 60_000); });
+      expect(client.getQueryData(queryKeys.accompany.status(VIEWER, 'c2'))).toBeUndefined();
+
+      net.rpc = [];
+      await act(async () => root.render(sheet(true)));
+      await until(() => net.rpc.length > 0 && Boolean(button('stopAccompanying Person c2')));
+      await settle(60);
+
+      expect(net.rpc.map((call) => call.name)).toEqual(['list_companions']);
+      expect(button('accompany Person c1')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

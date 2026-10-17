@@ -37,7 +37,11 @@ export function CompanionsListSheet({
 
   const queryClient = useQueryClient();
 
-  const { data, isLoading } = useQuery({
+  // The list outlives its rows' statuses: the sheet stays mounted on the profile while closed, so
+  // the list is held, while a status leaves the cache five minutes after its row does. Reopened
+  // later, the list refetches behind the rows it still draws — and the rows wait for it
+  // (`awaitingList`) instead of each asking for its status: its answer seeds them all.
+  const { data, isLoading, isFetching } = useQuery({
     queryKey:
       kind === 'companions'
         ? queryKeys.accompany.companions(viewerId, userId)
@@ -131,7 +135,7 @@ export function CompanionsListSheet({
                         </span>
                       </Link>
                       {row.id !== viewerId && (
-                        <AccompanyButton userId={row.id} userName={row.fullName} size="sm" surface="companions_list" />
+                        <AccompanyButton userId={row.id} userName={row.fullName} size="sm" surface="companions_list" awaitingList={isFetching} />
                       )}
                     </div>
                   ))}
