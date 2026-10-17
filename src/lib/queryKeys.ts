@@ -326,9 +326,6 @@ export const queryKeys = {
     /** One country of the geography reference (lib/referenceGeo.ts), by `countries.id`. */
     country: (countryId: string) => ['reference', 'country', countryId] as const,
     advertisement: (advertisementId: string) => ['reference', 'advertisement', advertisementId] as const,
-    activeAdvertisements: () => ['reference', 'advertisements-active'] as const,
-    /** Every running legacy cover ad (lib/shortsAds.ts useCoverAds): public rows, one list for every screen. */
-    coverAdvertisements: () => ['reference', 'advertisements-cover'] as const,
   },
 
   credits: {

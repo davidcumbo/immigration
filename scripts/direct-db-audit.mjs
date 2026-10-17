@@ -62,7 +62,9 @@ import path from 'node:path';
 // AdminLeadershipTab ask lib/referenceGeo.ts (−5); the cover ads of ProfilePage and ChatGroupPage
 // are one shared read, useCoverAds in lib/shortsAds.ts (−2, +1), and BusinessPage's, never drawn,
 // is gone (−1).
-const BASELINE = 721;
+// 2026-10-17: 719 after the legacy cover ads were removed (the owner): useCoverAds' read in
+// lib/shortsAds.ts and AdminPage's never-opened CreateCoverAdModal insert into `cover_ads` (−2).
+const BASELINE = 719;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.

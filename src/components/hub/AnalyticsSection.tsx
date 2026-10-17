@@ -203,11 +203,7 @@ export function AnalyticsSection({ business }: { business: HubBusinessProfile })
                       {ad.title?.trim() || t('sponsored') || 'Patrocinado'}
                     </p>
                     <p className="text-xs font-bold text-muted-foreground mt-0.5">
-                      {ad.placement === 'cover'
-                        ? t('profileCover')
-                        : ad.placement === 'feed'
-                          ? t('feedPlacement')
-                          : t('shortsPlacement')}
+                      {ad.placement === 'feed' ? t('feedPlacement') : t('shortsPlacement')}
                     </p>
                     {/* The admin's reason is the only actionable thing on a rejection. */}
                     {ad.status === 'rejected' && ad.review_note && (

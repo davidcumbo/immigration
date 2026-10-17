@@ -84,87 +84,6 @@ const BRAIN_FEATURE_LABELS: Record<string, string> = {
   auto_list_documents: 'brainFeatureAutoListDocuments',
 } satisfies Record<BrainFeature, string>;
 
-function CreateCoverAdModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
-  const [loading, setLoading] = useState(false);
-  const { t } = useLanguage();
-  const { addToast } = useToast();
-  const [formData, setFormData] = useState({
-    public_id: '',
-    image_url: '',
-    duration_days: 30,
-    status: 'active'
-  });
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      setLoading(true);
-      const { error } = await supabase
-        .from('cover_ads')
-        .insert(formData);
-
-      if (error) throw error;
-      addToast(t('coverAdCreatedSuccess'), 'success');
-      onSuccess();
-    } catch (err) {
-      console.error('Error creating cover ad:', err);
-      addToast(t('coverAdCreateError'), 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="ui-liquid-dialog relative w-full max-w-md p-8">
-        <h3 className="text-2xl font-bold mb-6 text-foreground">{t('createCoverAd')}</h3>
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div>
-            <label className="text-sm font-semibold text-slate-500 mb-2 block">{t('adPublicIdLabel')}</label>
-            <input 
-              required
-              type="text"
-              value={formData.public_id}
-              onChange={(e) => setFormData({ ...formData, public_id: e.target.value })}
-              className="w-full px-4 py-3 bg-border border border-transparent rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
-              placeholder={t('publicIdPlaceholder')}
-            />
-          </div>
-          <div>
-            <label className="text-sm font-semibold text-slate-500 mb-2 block">{t('imageUrlLabel')}</label>
-            <input 
-              required
-              type="url"
-              value={formData.image_url}
-              onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-              className="w-full px-4 py-3 bg-border border border-transparent rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
-              placeholder="https://images.unsplash.com/..."
-            />
-          </div>
-          <div>
-            <label className="text-sm font-semibold text-slate-500 mb-2 block">{t('adDurationDaysLabel')}</label>
-            <input 
-              required
-              type="number"
-              value={formData.duration_days}
-              onChange={(e) => setFormData({ ...formData, duration_days: parseInt(e.target.value) })}
-              className="w-full px-4 py-3 bg-border border border-transparent rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
-              min="1"
-            />
-          </div>
-          <div className="flex gap-4 pt-4">
-            <button type="button" onClick={onClose} className="flex-1 py-3 bg-foreground/5 hover:bg-foreground/10 rounded-xl font-bold transition-all">{t('cancel')}</button>
-            <button type="submit" disabled={loading} className="flex-1 py-3 bg-accent hover:bg-accent-hover text-black font-bold rounded-xl transition-all flex items-center justify-center gap-2 active:scale-95">
-              {loading ? <Loader2 className="animate-spin" size={18} /> : <Plus size={18} />} {t('create')}
-            </button>
-          </div>
-        </form>
-      </motion.div>
-    </div>
-  );
-}
-
 function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolean, onClose: () => void, onCreated: () => void }) {
   const [loading, setLoading] = useState(false);
   const { t } = useLanguage();
@@ -408,7 +327,6 @@ export function AdminPage() {
   const [oldBusinesses, setOldBusinesses] = useState<any[]>(() => cachedAdminPage?.oldBusinesses || []);
   const [activationRequests, setActivationRequests] = useState<any[]>(() => cachedAdminPage?.activationRequests || []);
   const [chatUsers, setChatUsers] = useState<any[]>(() => cachedAdminPage?.chatUsers || []);
-  const [coverAds, setCoverAds] = useState<any[]>(() => cachedAdminPage?.coverAds || []);
   const [scholarships, setScholarships] = useState<any[]>(() => cachedAdminPage?.scholarships || []);
   const [reports, setReports] = useState<any[]>(() => cachedAdminPage?.reports || []);
   const [aiInstructions, setAiInstructions] = useState<any[]>(() => cachedAdminPage?.aiInstructions || []);
@@ -608,7 +526,7 @@ export function AdminPage() {
         placement: adPlanForm.placement,
         duration_days: Number(adPlanForm.duration_days) || 7,
         price_cents: cents,
-        // Only carried for the Shorts placement — a feed or cover plan has no on-screen timer.
+        // Only carried for the Shorts placement — a feed plan has no on-screen timer.
         display_seconds: adPlanForm.placement === 'shorts' ? Number(adPlanForm.display_seconds) || 8 : null,
       });
       if (error) throw error;
@@ -1061,7 +979,6 @@ export function AdminPage() {
     }
   };
   const [showDeactivateModal, setShowDeactivateModal] = useState(false);
-  const [showCreateCoverAdModal, setShowCreateCoverAdModal] = useState(false);
   const [showCreateScholarshipModal, setShowCreateScholarshipModal] = useState(false);
   const [deactivationType, setDeactivationType] = useState<'user' | 'business'>('user');
   const [targetId, setTargetId] = useState<string | null>(null);
@@ -1090,7 +1007,7 @@ export function AdminPage() {
     [worker]
   );
 
-  // Which tab the 28 state variables below currently hold data for. The
+  // Which tab the state variables below currently hold data for. The
   // snapshot written to the cache is a union of every tab's data, so writing it
   // under the wrong tab's key is not harmless: switching to a tab for the first
   // time used to write the PREVIOUS tab's data under the new tab's key (the
@@ -1117,7 +1034,6 @@ export function AdminPage() {
         setOldBusinesses(warm.oldBusinesses || []);
         setActivationRequests(warm.activationRequests || []);
         setChatUsers(warm.chatUsers || []);
-        setCoverAds(warm.coverAds || []);
         setScholarships(warm.scholarships || []);
         setReports(warm.reports || []);
         setAiInstructions(warm.aiInstructions || []);
@@ -1149,7 +1065,7 @@ export function AdminPage() {
     queryClient.setQueryData(adminPageKey, {
       continents, countries, groups, publicities, adPlans, approvalPendingCounts,
       users, businesses, oldUsers, oldBusinesses, activationRequests, chatUsers,
-      coverAds, scholarships, reports, aiInstructions, instructionUsage,
+      scholarships, reports, aiInstructions, instructionUsage,
       analyticsData, creditWallets, creditPackages, creditCosts,
       creditPurchaseRequests, aiPlans, aiPendingRequests, aiActiveSubscriptions,
       blogPosts, badReviewPages,
@@ -1157,7 +1073,7 @@ export function AdminPage() {
   }, [
     loading, access, activeTab, adminPageKey, queryClient, continents, countries, groups,
     publicities, adPlans, approvalPendingCounts, users, businesses, oldUsers,
-    oldBusinesses, activationRequests, chatUsers, coverAds, scholarships,
+    oldBusinesses, activationRequests, chatUsers, scholarships,
     reports, aiInstructions, instructionUsage, analyticsData, creditWallets,
     creditPackages, creditCosts, creditPurchaseRequests, aiPlans,
     aiPendingRequests, aiActiveSubscriptions, blogPosts, badReviewPages,
@@ -2855,7 +2771,7 @@ export function AdminPage() {
                             <div className="min-w-0">
                               <p className="truncate text-sm font-semibold text-foreground">{ad.title || t('sponsored')}</p>
                               <p className="mt-1 text-xs font-bold text-muted-foreground">
-                                {ad.placement === 'cover' ? t('profileCover') : ad.placement === 'feed' ? t('feedPlacement') : t('shortsPlacement')}
+                                {ad.placement === 'feed' ? t('feedPlacement') : t('shortsPlacement')}
                                 {plan ? ` · ${plan.name} · ${formatAdPrice(plan.price_cents, plan.currency)}` : ''}
                               </p>
                             </div>
@@ -2902,7 +2818,6 @@ export function AdminPage() {
                     >
                       <option value="feed">{t('feedPlacement')}</option>
                       <option value="shorts">{t('shortsPlacement')}</option>
-                      <option value="cover">{t('profileCover')}</option>
                     </select>
                     <input
                       type="number"
@@ -2937,7 +2852,7 @@ export function AdminPage() {
                           <div className="min-w-0">
                             <p className="truncate text-sm font-semibold text-foreground">{plan.name}</p>
                             <p className="mt-1 text-xs font-bold text-muted-foreground">
-                              {plan.placement === 'cover' ? t('profileCover') : plan.placement === 'feed' ? t('feedPlacement') : t('shortsPlacement')}
+                              {plan.placement === 'feed' ? t('feedPlacement') : t('shortsPlacement')}
                               {' · '}{plan.duration_days} {t('daysLabel')}
                             </p>
                           </div>
@@ -5189,15 +5104,6 @@ export function AdminPage() {
       </AnimatePresence>
 
       <AnimatePresence>
-        {showCreateCoverAdModal && (
-          <CreateCoverAdModal 
-            onClose={() => setShowCreateCoverAdModal(false)} 
-            onSuccess={() => {
-              setShowCreateCoverAdModal(false);
-              fetchData();
-            }}
-          />
-        )}
         {showCreateScholarshipModal && (
           <CreateScholarshipModal 
             isOpen={showCreateScholarshipModal} 

@@ -19,7 +19,6 @@ import { sensitiveQueryOptions, publicContentQueryOptions } from '../lib/queryOp
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { queryKeys } from '../lib/queryKeys';
 import { countryById, countryByName } from '../lib/referenceGeo';
-import { useCoverAds } from '../lib/shortsAds';
 import { fetchMemberGroups } from '../lib/memberGroups';
 import { useMinWidth } from '../hooks/useMinWidth';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
@@ -123,8 +122,8 @@ export function ProfilePage() {
   );
   const [showRejectedModal, setShowRejectedModal] = useState(false);
   const wide = useMinWidth(SIDEBAR_MIN_WIDTH);
-  const [currentAdIndex, setCurrentAdIndex] = useState(0);
-  const [isAdPaused, setIsAdPaused] = useState(false);
+  const [coverIndex, setCoverIndex] = useState(0);
+  const [isCoverPaused, setIsCoverPaused] = useState(false);
 
   // Opened from PostCard's "Editar" menu (`/profile?edit=<id>`) or from an article's
   // "Criar post com este artigo" button (`/profile?refArticle=<id>`) — CreatePostModal
@@ -199,12 +198,11 @@ export function ProfilePage() {
 
   const accompanyRel = useAccompanyRelationship(effectiveId, 'profile');
 
-  // The cover: sponsored slides first, then the soonest upcoming events in this member's country —
-  // the community's calendar where they already look. Both are keyed by the profile's place (its
-  // continent and country), not by the profile object, so a profile drawn twice asks once.
+  // The cover: the soonest upcoming events in this member's country — the community's calendar
+  // where they already look. Keyed by the profile's country, not by the profile object, so a
+  // profile drawn twice asks once.
   const coverCountry: string | null = profile?.country ?? null;
-  const ads = useCoverAds(profile ? { continent: profile.continent ?? null, country: coverCountry } : null);
-  const { data: coverEvents } = useQuery({
+  const { data: coverEvents = [] } = useQuery({
     ...publicContentQueryOptions(),
     queryKey: queryKeys.profiles.coverEvents(coverCountry ?? ''),
     queryFn: async () => {
@@ -226,31 +224,22 @@ export function ProfilePage() {
     enabled: coverCountry !== null,
   });
 
+  // An index left over from a longer list would point past the end after the
+  // events change, so clamp it whenever the list shrinks.
+  useEffect(() => {
+    if (coverIndex >= coverEvents.length) setCoverIndex(0);
+  }, [coverEvents.length, coverIndex]);
+
   // Auto-advance the cover slideshow. Pauses while the pointer is over it (or a
   // control has focus) so it can't slide out from under someone mid-interaction.
-  // One rotation, so the cover never shows two competing carousels.
-  const coverSlides = useMemo(
-    () => [
-      ...ads.map((ad) => ({ kind: 'ad' as const, key: `ad-${ad.id}`, data: ad })),
-      ...(coverEvents ?? []).map((event) => ({ kind: 'event' as const, key: `event-${event.id}`, data: event })),
-    ],
-    [ads, coverEvents],
-  );
-
-  // An index left over from a longer list would point past the end after the
-  // slides change, so clamp it whenever the list shrinks.
   useEffect(() => {
-    if (currentAdIndex >= coverSlides.length) setCurrentAdIndex(0);
-  }, [coverSlides.length, currentAdIndex]);
-
-  useEffect(() => {
-    if (coverSlides.length > 1 && !isAdPaused) {
+    if (coverEvents.length > 1 && !isCoverPaused) {
       const timer = setInterval(() => {
-        setCurrentAdIndex((prev) => (prev + 1) % coverSlides.length);
+        setCoverIndex((prev) => (prev + 1) % coverEvents.length);
       }, 6000);
       return () => clearInterval(timer);
     }
-  }, [coverSlides.length, isAdPaused]);
+  }, [coverEvents.length, isCoverPaused]);
 
   const { data: businessProfile } = useQuery({
     queryKey: queryKeys.profiles.businessSummary(effectiveId || ''),
@@ -1348,72 +1337,47 @@ export function ProfilePage() {
             <AnimatePresence>
               {showProfileShare && <ShareMenu url={window.location.href} title={profile.full_name || 'Utilizador'} onClose={() => setShowProfileShare(false)} />}
             </AnimatePresence>
-            {coverSlides.length > 0 && (<>            <section
+            {coverEvents.length > 0 && (
+            <section
               className="contact-profile-cover ui-liquid"
-              onMouseEnter={() => setIsAdPaused(true)}
-              onMouseLeave={() => setIsAdPaused(false)}
-              onFocusCapture={() => setIsAdPaused(true)}
-              onBlurCapture={() => setIsAdPaused(false)}
+              onMouseEnter={() => setIsCoverPaused(true)}
+              onMouseLeave={() => setIsCoverPaused(false)}
+              onFocusCapture={() => setIsCoverPaused(true)}
+              onBlurCapture={() => setIsCoverPaused(false)}
             >
-              {coverSlides.length > 0 && (
-                <PostCarousel
-                  activeIndex={currentAdIndex}
-                  onIndexChange={setCurrentAdIndex}
-                  showIndicator={coverSlides.length > 1}
-                  indicatorText={t('profileCoverClickCta') || 'CLICK!'}
-                  showProgress={coverSlides.length > 1}
-                  enableKeyboard={coverSlides.length > 1}
-                  staticHeight
-                  className="h-full"
-                  ariaLabel={t('sponsored')}
-                >
-                  {coverSlides.map((slide) => {
-                    if (slide.kind === 'ad') {
-                      const ad: any = slide.data;
-                      return (
-                        <div key={slide.key} className="w-full h-full relative">
-                          {ad.type === 'image' ? (
-                            <img
-                              src={ad.image_url}
-                              alt={t('adAlt')}
-                              className="w-full h-full object-cover"
-                              referrerPolicy="no-referrer"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex flex-col items-center justify-center bg-surface-2/95 text-center p-4">
-                              <h2 className="text-xl md:text-2xl font-semibold text-foreground mb-1 tracking-tighter line-clamp-1">{ad.title}</h2>
-                              <p className="max-w-2xl text-muted-foreground text-xs font-medium mb-2 leading-relaxed line-clamp-1 md:line-clamp-2">{ad.content}</p>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    }
-
-                    const event: any = slide.data;
-                    return (
-                      <Link
-                        key={slide.key}
-                        to={`/eventos/${event.id}`}
-                        className="w-full h-full relative flex flex-col items-center justify-center bg-surface-2/95 text-center p-4 group/event"
-                      >
-                        <span className="mb-2 inline-flex items-center gap-1.5 rounded-sm border border-white/20 bg-black/40 px-2 py-0.5 text-xs font-bold text-white/80 backdrop-blur-md">
-                          <Calendar size={11} />
-                          {formatCoverEventDate(event.event_date)}
-                          {event.start_time ? ` · ${String(event.start_time).slice(0, 5)}` : ''}
-                        </span>
-                        <h2 className="text-xl md:text-2xl font-semibold text-foreground mb-1 tracking-tighter line-clamp-1 group-hover/event:underline">
-                          {event.title}
-                        </h2>
-                        <p className="max-w-2xl text-muted-foreground text-xs font-medium leading-relaxed line-clamp-1">
-                          {[event.venue_name, event.city].filter(Boolean).join(', ')}
-                        </p>
-                      </Link>
-                    );
-                  })}
-                </PostCarousel>
-              )}
-
-            </section></>)}
+              <PostCarousel
+                activeIndex={coverIndex}
+                onIndexChange={setCoverIndex}
+                showIndicator={coverEvents.length > 1}
+                indicatorText={t('profileCoverClickCta') || 'CLICK!'}
+                showProgress={coverEvents.length > 1}
+                enableKeyboard={coverEvents.length > 1}
+                staticHeight
+                className="h-full"
+                ariaLabel={t('upcomingEvents')}
+              >
+                {coverEvents.map((event) => (
+                  <Link
+                    key={event.id}
+                    to={`/eventos/${event.id}`}
+                    className="w-full h-full relative flex flex-col items-center justify-center bg-surface-2/95 text-center p-4 group/event"
+                  >
+                    <span className="mb-2 inline-flex items-center gap-1.5 rounded-sm border border-white/20 bg-black/40 px-2 py-0.5 text-xs font-bold text-white/80 backdrop-blur-md">
+                      <Calendar size={11} />
+                      {formatCoverEventDate(event.event_date)}
+                      {event.start_time ? ` · ${String(event.start_time).slice(0, 5)}` : ''}
+                    </span>
+                    <h2 className="text-xl md:text-2xl font-semibold text-foreground mb-1 tracking-tighter line-clamp-1 group-hover/event:underline">
+                      {event.title}
+                    </h2>
+                    <p className="max-w-2xl text-muted-foreground text-xs font-medium leading-relaxed line-clamp-1">
+                      {[event.venue_name, event.city].filter(Boolean).join(', ')}
+                    </p>
+                  </Link>
+                ))}
+              </PostCarousel>
+            </section>
+            )}
                           <nav
                 aria-label={t('profileNavigation') || 'Conteúdo do perfil'}
                 className="contact-profile-tabs ui-liquid"

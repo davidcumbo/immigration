@@ -10,7 +10,8 @@ import { fetchContinents, fetchCountriesByContinent, type GeoRow } from '../../l
 import { formatAdPrice, type AdPlan } from '../../lib/adPlans';
 import { cn } from '../../lib/utils';
 
-type Placement = 'cover' | 'feed' | 'shorts';
+const PLACEMENTS = ['feed', 'shorts'] as const;
+type Placement = (typeof PLACEMENTS)[number];
 type AdType = 'image' | 'text';
 
 interface AdComposerModalProps {
@@ -44,7 +45,7 @@ export function AdComposerModal({ mode, businessPageId, onClose, onCreated }: Ad
   const { addToast } = useToast();
   const isBusiness = mode === 'business';
 
-  const [placement, setPlacement] = useState<Placement>(isBusiness ? 'feed' : 'cover');
+  const [placement, setPlacement] = useState<Placement>('feed');
   const [type, setType] = useState<AdType>('image');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
@@ -98,9 +99,9 @@ export function AdComposerModal({ mode, businessPageId, onClose, onCreated }: Ad
 
   // A business can only choose a placement the administration actually sells.
   const availablePlacements = useMemo<Placement[]>(() => {
-    if (!isBusiness) return ['cover', 'feed', 'shorts'];
+    if (!isBusiness) return [...PLACEMENTS];
     const sold = new Set(plans.map((plan) => plan.placement));
-    return (['cover', 'feed', 'shorts'] as const).filter((p) => sold.has(p));
+    return PLACEMENTS.filter((p) => sold.has(p));
   }, [isBusiness, plans]);
 
   useEffect(() => {
@@ -163,7 +164,7 @@ export function AdComposerModal({ mode, businessPageId, onClose, onCreated }: Ad
         image_url: image,
         code_ref: codeRef,
         link_url: link,
-        cta_label: (placement === 'shorts' || placement === 'feed') && ctaLabel.trim() ? ctaLabel.trim() : null,
+        cta_label: ctaLabel.trim() || null,
         display_seconds: seconds,
         target_continent: targetContinent || null,
         target_country: targetCountry || null,
@@ -228,7 +229,7 @@ export function AdComposerModal({ mode, businessPageId, onClose, onCreated }: Ad
                   to nothing at all and the buttons would stack. */}
               <div className={cn(
                 "grid gap-2 p-1 bg-surface-2 rounded-sm border border-border",
-                availablePlacements.length >= 3 ? "grid-cols-3" : availablePlacements.length === 2 ? "grid-cols-2" : "grid-cols-1"
+                availablePlacements.length === 2 ? "grid-cols-2" : "grid-cols-1"
               )}>
                 {availablePlacements.map((option) => (
                   <button
@@ -239,7 +240,7 @@ export function AdComposerModal({ mode, businessPageId, onClose, onCreated }: Ad
                       placement === option ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
                     )}
                   >
-                    {option === 'cover' ? t('profileCover') : option === 'feed' ? t('feedPlacement') : t('shortsPlacement')}
+                    {option === 'feed' ? t('feedPlacement') : t('shortsPlacement')}
                   </button>
                 ))}
               </div>
@@ -334,42 +335,40 @@ export function AdComposerModal({ mode, businessPageId, onClose, onCreated }: Ad
               </div>
             </div>
 
-            {(placement === 'shorts' || placement === 'feed') && (
-              <div className={cn("grid gap-4 pt-2 border-t border-border", placement === 'shorts' && !isBusiness ? "grid-cols-2" : "grid-cols-1")}>
-                {/* An admin tunes the on-screen seconds directly; for a business it is part
-                    of the plan they bought, so there is nothing to choose here. */}
-                {placement === 'shorts' && !isBusiness && (
-                  <div className="space-y-2">
-                    <label className="text-sm font-semibold text-muted-foreground">{t('onScreenDuration')}</label>
-                    <div className="grid grid-cols-4 gap-2">
-                      {[5, 8, 12, 20].map((seconds) => (
-                        <button
-                          key={seconds}
-                          onClick={() => setDisplaySeconds(seconds)}
-                          className={cn(
-                            "py-2.5 rounded-sm border font-semibold text-xs transition-all",
-                            displaySeconds === seconds ? "bg-cta text-cta-foreground border-cta" : "bg-surface text-muted-foreground border-border hover:border-accent/30"
-                          )}
-                        >
-                          {seconds}s
-                        </button>
-                      ))}
-                    </div>
-                    <p className="text-xs font-semibold text-muted-foreground opacity-70">{t('onScreenDurationHint')}</p>
-                  </div>
-                )}
+            <div className={cn("grid gap-4 pt-2 border-t border-border", placement === 'shorts' && !isBusiness ? "grid-cols-2" : "grid-cols-1")}>
+              {/* An admin tunes the on-screen seconds directly; for a business it is part
+                  of the plan they bought, so there is nothing to choose here. */}
+              {placement === 'shorts' && !isBusiness && (
                 <div className="space-y-2">
-                  <label className="text-sm font-semibold text-muted-foreground">{t('ctaLabelField')}</label>
-                  <input
-                    type="text"
-                    value={ctaLabel}
-                    onChange={(e) => setCtaLabel(e.target.value.slice(0, 40))}
-                    className="w-full bg-surface border border-border rounded-sm p-3 text-xs font-bold text-foreground outline-none focus:border-accent/50 transition-colors"
-                    placeholder={t('visitAdvertiser')}
-                  />
+                  <label className="text-sm font-semibold text-muted-foreground">{t('onScreenDuration')}</label>
+                  <div className="grid grid-cols-4 gap-2">
+                    {[5, 8, 12, 20].map((seconds) => (
+                      <button
+                        key={seconds}
+                        onClick={() => setDisplaySeconds(seconds)}
+                        className={cn(
+                          "py-2.5 rounded-sm border font-semibold text-xs transition-all",
+                          displaySeconds === seconds ? "bg-cta text-cta-foreground border-cta" : "bg-surface text-muted-foreground border-border hover:border-accent/30"
+                        )}
+                      >
+                        {seconds}s
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-xs font-semibold text-muted-foreground opacity-70">{t('onScreenDurationHint')}</p>
                 </div>
+              )}
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-muted-foreground">{t('ctaLabelField')}</label>
+                <input
+                  type="text"
+                  value={ctaLabel}
+                  onChange={(e) => setCtaLabel(e.target.value.slice(0, 40))}
+                  className="w-full bg-surface border border-border rounded-sm p-3 text-xs font-bold text-foreground outline-none focus:border-accent/50 transition-colors"
+                  placeholder={t('visitAdvertiser')}
+                />
               </div>
-            )}
+            </div>
           </div>
 
           <div className="space-y-4">

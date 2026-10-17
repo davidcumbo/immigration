@@ -334,8 +334,10 @@ on conflict (user_id) do update set ads_role = excluded.ads_role;
 
 Targeting lives in `ad_sets.targeting` as allowlisted JSON rather than an `ad_targeting_rules`
 table. Unknown keys are rejected, so sensitive targeting cannot be stored at all. The existing
-`advertisements` / `ad_plans` feed/cover/Shorts ads are **untouched** and keep working. Their
-migration onto this model belongs to Phase 3.
+`advertisements` / `ad_plans` feed/Shorts ads are **untouched** and keep working. Their
+migration onto this model belongs to Phase 3. (The legacy cover ads on profile and group pages
+were removed on 2026-10-17: no screen draws them and no form creates them; the `placement`
+check constraint still allows `'cover'`, unchanged.)
 
 ### RLS and grants
 

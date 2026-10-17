@@ -2,11 +2,9 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useScrollLock } from '../lib/scrollLock';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
-import { useCoverAds } from '../lib/shortsAds';
 import { recordRecEvent } from '../lib/recommendations/signals';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Skeleton } from '../components/ui/Skeleton';
-import { safeExternalHref } from '../lib/safeUrl';
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { ShareMenu } from '../components/ShareMenu';
@@ -258,11 +256,6 @@ export function ChatGroupPage() {
   const [groupMembersCount, setGroupMembersCount] = useState<number | null>(null);
   const [groupCreatedAt, setGroupCreatedAt] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'content' | 'topics'>('topics');
-  // The banner's sponsored slides, targeted at the viewer's own place (lib/shortsAds.ts).
-  const ads = useCoverAds(authProfile ? { continent: authProfile.continent ?? null, country: authProfile.country ?? null } : null);
-  const [currentAdIndex, setCurrentAdIndex] = useState(0);
-  // An index left over from a longer list (an ad that expired) wraps instead of pointing past the end.
-  const shownAd = ads.length > 0 ? ads[currentAdIndex % ads.length] : null;
   const [groupVideos, setGroupVideos] = useState<any[]>([]);
   const [loadingVideos, setLoadingVideos] = useState(false);
   const [selectedVideo, setSelectedVideo] = useState<any>(null);
@@ -410,15 +403,6 @@ export function ChatGroupPage() {
   // The flag image that could not be fetched — keyed by its country, so the next group still tries its own.
   const [failedFlagCode, setFailedFlagCode] = useState<string | null>(null);
   const [activeMessageMenuId, setActiveMessageMenuId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (ads.length > 1) {
-      const timer = setInterval(() => {
-        setCurrentAdIndex((prev) => (prev + 1) % ads.length);
-      }, 10000);
-      return () => clearInterval(timer);
-    }
-  }, [ads]);
 
   useEffect(() => {
     if (id) {
@@ -1454,55 +1438,7 @@ export function ChatGroupPage() {
             className="h-32 md:h-48 w-full transition-colors duration-500 relative rounded-lg overflow-hidden"
             style={{ backgroundColor: currentTopicId ? getVariant(currentTopicColor, 0.2) : (groupColor || '#1d9bf0') }}
           >
-            {shownAd ? (
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={currentAdIndex}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 1 }}
-                  className="w-full h-full relative"
-                >
-                  {shownAd.type === 'image' ? (
-                    <img 
-                      src={shownAd.image_url} 
-                      alt={t('adAlt')} 
-                      className="w-full h-full object-cover"
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center bg-surface-2 text-center p-4">
-                      <h2 className="text-sm md:text-2xl font-semibold text-foreground mb-1 tracking-tighter line-clamp-1">{shownAd.title}</h2>
-                      <p className="max-w-2xl text-muted-foreground text-xs md:text-xs font-medium mb-2 leading-relaxed line-clamp-1 md:line-clamp-2">{shownAd.content}</p>
-                      <div className="flex flex-wrap justify-center gap-2">
-                         {shownAd.code_ref && (
-                          <button
-                            onClick={() => navigate(`/profile-redirect/${shownAd.code_ref}`)}
-                            className="bg-surface border border-border text-foreground px-3 py-1 md:px-6 md:py-2 rounded-lg font-semibold text-xs md:text-sm hover:bg-background transition-all flex items-center gap-1"
-                          >
-                            ID: {shownAd.code_ref}
-                          </button>
-                        )}
-                        {shownAd.link_url && (
-                          <a 
-                            href={safeExternalHref(shownAd.link_url)}
-                            target="_blank" 
-                            rel="noopener noreferrer"
-                            className="bg-cta text-cta-foreground px-3 py-1 md:px-6 md:py-2 rounded-lg font-bold text-xs md:text-sm hover:bg-cta-hover transition-all border border-cta"
-                          >
-                            {t('visitSite')}
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                  <div className="absolute top-2 right-2 bg-black/40 backdrop-blur-md text-xs font-semibold tracking-[0.2em] text-white/40 px-2 py-0.5 rounded-full border border-white/5 z-10">
-                    {t('sponsored')}
-                  </div>
-                </motion.div>
-              </AnimatePresence>
-            ) : groupBannerUrl ? (
+            {groupBannerUrl ? (
               <img src={groupBannerUrl} alt="" className="w-full h-full object-cover" />
             ) : (
               <div 

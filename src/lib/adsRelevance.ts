@@ -128,8 +128,7 @@ export function scoreAdRelatedness(current: Advertisement, candidate: Advertisem
  * one must match the viewer's own profile exactly.
  *
  * Every ad-bearing surface (the Shorts overlay, the feed cards) evaluates targeting on the
- * client, the same way ProfilePage already does for cover slides: the campaign list is
- * small and, for the feed placement, served through a public edge cache that must return
+ * client: the campaign list is small and, for the feed placement, served through a public edge cache that must return
  * byte-identical bytes to every visitor — so per-viewer filtering cannot happen upstream of
  * this function.
  */
