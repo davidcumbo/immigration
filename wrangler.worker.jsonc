@@ -442,7 +442,9 @@
     // with recording, livestream, transcription, polls, plugins and chat OFF and screen share ON.
     // 2026-10-17: the owner created the app "HIMMIH FACE-TO-FACE" and the presets `mentor` / `client`,
     // and the three secrets are in. Pilot = the owner's own business (Agencia de Viagem TAGLE) only.
-    "MENTORING_VIDEO": "pilot",
+    // 2026-10-17 (owner: "ative para todos especialista da plataforma"): "on" for every specialist; the
+    // database mirror follows (mentoring_video_pilot emptied). The pilot list below is ignored while "on".
+    "MENTORING_VIDEO": "on",
     "MENTORING_VIDEO_PILOT_BUSINESSES": "d3546756-31d0-42c9-92b7-8fe7f52981af",
     "REALTIMEKIT_APP_ID": "2f84ba57-af2a-4995-8498-033343ba7cc7",
     "REALTIMEKIT_PRESET_MENTOR": "mentor",
