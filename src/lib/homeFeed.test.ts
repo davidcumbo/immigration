@@ -23,7 +23,7 @@ const post = (id: string, author = 'u-' + id, extra: Partial<HomeFeedItem> = {})
   ({ id, type: 'post', authorUserId: author, author: { id: author }, likes: 0, ...extra });
 
 function page(fetchedAt: number, items: HomeFeedItem[], over: Partial<HomeFeedPage> = {}): HomeFeedPage {
-  return { items, nextPage: undefined, nextTurismoCursor: null, fetchedAt, generation: fetchedAt, ranked: false, ...over };
+  return { items, nextPage: undefined, nextTurismoCursor: null, fetchedAt, generation: fetchedAt, ranked: false, shared: true, ...over };
 }
 
 const NOW_GENERATION = 1_000;
