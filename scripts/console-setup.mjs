@@ -138,6 +138,16 @@ export function admittedStaff(staff, allowlist) {
   return staff.filter((email) => chosen.includes(email));
 }
 
+/**
+ * The e-mails the staff policy holds after an apply. The OWNER manages this list in the Cloudflare
+ * dashboard (Zero Trust → Access controls → Policies → "himmih-console staff"): apply never removes
+ * an e-mail already there, it only adds the admitted staff that are missing. Removing someone is
+ * done in the dashboard (and by deactivating them, which the database enforces at once).
+ */
+export function policyEmailsAfterApply(policy, staff) {
+  return [...new Set([...policyEmails(policy), ...staff])].sort();
+}
+
 export function desiredPolicy(emails) {
   if (!emails.length) throw new Error('the staff list is empty — refusing to create an Access policy that admits nobody (or, edited later, everybody)');
   return {
@@ -291,7 +301,8 @@ function planRows(state, staff, desired) {
   const rows = [];
   const row = (resource, action, detail) => rows.push({ resource, action, detail });
   row('login method', 'unchanged', state.idp ? 'One-time PIN (configured)' : "Access's defaults (one-time PIN by e-mail, Cloudflare account login)");
-  row('Access policy', state.policy ? (policyMatches(state.policy, staff) ? 'unchanged' : 'update') : 'create', `allow ${staff.length} staff e-mail(s), one-time PIN`);
+  const emails = policyEmailsAfterApply(state.policy, staff);
+  row('Access policy', state.policy ? (policyMatches(state.policy, emails) ? 'unchanged' : 'update') : 'create', `allow ${emails.length} e-mail(s); dashboard additions kept`);
   const app = desired(state.policy?.id ?? 'policy', state.idp?.id ?? null);
   row('Access application', state.app ? (appMatches(state.app, app) ? 'unchanged' : 'update') : 'create', `‹console host›, ${SESSION_DURATION} sessions, hidden from the App Launcher${app.mfa_config ? ', Access MFA: biometrics or security key' : ''}`);
   if (state.route === undefined) row('Worker route', 'unknown', 'CLOUDFLARE_API_TOKEN is needed to read Worker routes');
@@ -316,11 +327,13 @@ async function apply({ cf, routesApi, secrets, staff, edgeMfa, file, wrangler, o
   if (state.dns && !dnsMatches(state.dns)) throw new Error('a DNS record for ‹console host› exists and is not ours (AAAA 100:: proxied) — nothing was changed');
 
   // 1. The policy, then the application: Access guards the name before anything answers on it.
-  const policyBody = desiredPolicy(staff);
+  //    The owner manages the list in the dashboard; this only adds staff that are missing.
+  const emails = policyEmailsAfterApply(state.policy, staff);
+  const policyBody = desiredPolicy(emails);
   const policy = state.policy
-    ? (policyMatches(state.policy, staff) ? state.policy : await cf.put(`${A}/access/policies/${state.policy.id}`, policyBody, 'Update the staff policy'))
+    ? (policyMatches(state.policy, emails) ? state.policy : await cf.put(`${A}/access/policies/${state.policy.id}`, policyBody, 'Update the staff policy'))
     : await cf.post(`${A}/access/policies`, policyBody, 'Create the staff policy');
-  out(`  ok  Access policy: ${staff.length} staff e-mail(s)`);
+  out(`  ok  Access policy: ${emails.length} e-mail(s) (e-mails added in the dashboard are kept)`);
   const appBody = desiredApp({ host, policyId: policy.id, idpId: state.idp?.id ?? null, edgeMfa });
   const app = state.app
     ? (appMatches(state.app, appBody) ? state.app : await cf.put(`${A}/access/apps/${state.app.id}`, appBody, 'Update the Access application'))

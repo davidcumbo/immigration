@@ -49,6 +49,7 @@ function fakeCloud({ idps = [{ id: 'idp-otp', type: 'onetimepin' }], routes = []
     if (pathname.endsWith('/access/identity_providers')) return ok(idps);
     if (pathname.endsWith('/access/policies') && method === 'GET') return ok(state.policies);
     if (pathname.endsWith('/access/policies') && method === 'POST') { const policy = { id: 'pol-1', ...body }; state.policies = [policy]; return ok(policy); }
+    if (pathname.includes('/access/policies/') && method === 'PUT') { const policy = { id: 'pol-1', ...body }; state.policies = [policy]; return ok(policy); }
     if (pathname.endsWith('/access/apps') && method === 'GET') return ok(state.apps);
     if (pathname.endsWith('/access/apps') && method === 'POST') { const app = { id: 'app-1', aud: AUD, ...body }; state.apps = [app]; return ok(app); }
     if (pathname.endsWith('/dns_records') && method === 'GET') return ok(state.dns);
@@ -227,6 +228,15 @@ describe('the commands, against a stand-in Cloudflare', () => {
     const { cloud } = await call(['apply'], { file });
     const policy = writes(cloud).find((c) => c.url.endsWith('/access/policies'));
     expect(policy.body.include).toEqual([{ email: { email: 'boss@example.com' } }]);
+  });
+
+  it("apply keeps e-mails the owner added in the dashboard, and only adds missing staff", async () => {
+    const file = secretsFile();
+    const manual = { id: 'pol-1', name: 'himmih-console staff', decision: 'allow', include: [{ email: { email: 'helper@example.com' } }], exclude: [], require: [] };
+    const { code, cloud } = await call(['apply'], { file, cloud: fakeCloud({ policies: [manual] }) });
+    expect(code).toBe(0);
+    const put = writes(cloud).find((c) => c.method === 'PUT' && c.url.includes('/access/policies/'));
+    expect(put.body.include.map((rule) => rule.email.email)).toEqual(['ana@example.com', 'boss@example.com', 'helper@example.com']);
   });
 
   it('rollback is a dry run without --yes; with it, the DNS record goes first and Access last', async () => {
