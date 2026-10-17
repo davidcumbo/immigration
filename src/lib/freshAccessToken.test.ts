@@ -37,6 +37,7 @@ const READS_A_SESSION_IT_WAS_HANDED: Record<string, string> = {
   'src/lib/freshAccessToken.ts': 'the one place the live session is read',
   'src/lib/authIdentity.ts': 'compares sessions; sends nothing',
   'src/pages/AuthPage.tsx': "hands the sign-in gateway's new session to supabase.auth.setSession",
+  'src/console/ConsoleSignIn.tsx': "the staff console's sign-in: hands the gateway's new session to supabase.auth.setSession",
 };
 
 /** Reads of the token supabase-js holds now: what getSession() answered, where it was asked. */
