@@ -7,7 +7,10 @@
  *   - a service the customer cannot book is never offered (bookable only);
  *   - the modality step appears only for an optional face-to-face service (A3, §3.4);
  *   - a refused hour keeps the customer on day and time and is never offered again in this dialog (A43);
- *   - the review states the payment, confirmation and video rules the server enforces (A56).
+ *   - the review states the payment, confirmation and video rules the server enforces (A56);
+ *   - a week that cannot be read never ends the flow: the week arrows stay and it can be asked again;
+ *   - one confirmation sends one request, and its success clears any earlier refusal;
+ *   - the dialog belongs to the account that opened it.
  */
 import React, { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -26,6 +29,7 @@ const state = vi.hoisted(() => ({
   closed: 0,
   menu: null as BookingMenu | null,
   slots: null as SlotsWindow | null,
+  slotsError: null as unknown,
   created: [] as Array<Record<string, unknown>>,
   createAnswer: null as { ok: true; item: unknown } | { ok: false; error: unknown } | null,
   messages: [] as string[],
@@ -53,12 +57,15 @@ vi.mock('../lib/mentoring', () => ({
 vi.mock('../lib/bookings', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/bookings')>()),
   fetchBookingMenu: async () => state.menu,
-  fetchSlots: async () => state.slots,
+  fetchSlots: async () => {
+    if (state.slotsError) throw state.slotsError;
+    return state.slots;
+  },
   createBooking: async (input: Record<string, unknown>) => {
     state.created.push(input);
     const answer = state.createAnswer;
     if (!answer) throw new Error('no answer');
-    if (!answer.ok) throw answer.error;
+    if ('error' in answer) throw answer.error;
     return answer.item;
   },
   invalidateScheduling: async () => undefined,
@@ -144,6 +151,7 @@ const BOOKED: BookingItem = {
   can: { cancel: true, approve: false, reject: false, calendar: false, message: true, bookAgain: false },
 };
 
+// The dialog is portalled to <body> (ui/Modal.tsx): the screen is read there, not in the mount node.
 let host: HTMLDivElement;
 let root: Root;
 let client: QueryClient;
@@ -154,19 +162,30 @@ async function settle() {
   }
 }
 
-async function render() {
-  client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  host = document.createElement('div');
-  document.body.appendChild(host);
-  root = createRoot(host);
+async function draw() {
   await act(async () => {
     root.render(createElement(QueryClientProvider, { client }, createElement(MemoryRouter, null, createElement(BookingModal))));
   });
   await settle();
 }
 
+async function render() {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  host = document.createElement('div');
+  document.body.appendChild(host);
+  root = createRoot(host);
+  await draw();
+}
+
+/** From the opening list to the review of the 09:00 hour of a one-service menu. */
+async function reachReview() {
+  await press(document.body.querySelector('[role="group"] button') as HTMLButtonElement | undefined);
+  await press(Array.from(document.body.querySelectorAll('button')).find((button) => button.textContent === '09:00'));
+  await press(buttonWithText('bookingContinue'));
+}
+
 function buttonWithText(text: string): HTMLButtonElement | undefined {
-  return Array.from(host.querySelectorAll('button')).find((button) => button.textContent?.trim() === text);
+  return Array.from(document.body.querySelectorAll('button')).find((button) => button.textContent?.trim() === text);
 }
 
 async function press(button: HTMLButtonElement | undefined) {
@@ -176,7 +195,7 @@ async function press(button: HTMLButtonElement | undefined) {
 }
 
 function headingText(): string {
-  return host.querySelector('h4')?.textContent ?? '';
+  return document.body.querySelector('h4')?.textContent ?? '';
 }
 
 beforeEach(() => {
@@ -184,6 +203,7 @@ beforeEach(() => {
   state.closed = 0;
   state.menu = null;
   state.slots = window();
+  state.slotsError = null;
   state.created = [];
   state.createAnswer = null;
   state.messages = [];
@@ -199,14 +219,14 @@ describe('the services the customer is offered', () => {
     state.menu = menu([service({ id: 'a', title: 'Aberta' }), service({ id: 'b', title: 'Pausada', bookable: false })]);
     await render();
     expect(headingText()).toBe('bookingStepService');
-    expect(host.textContent).toContain('Aberta');
-    expect(host.textContent).not.toContain('Pausada');
+    expect(document.body.textContent).toContain('Aberta');
+    expect(document.body.textContent).not.toContain('Pausada');
   });
 
   it('answers a business with nothing bookable as such', async () => {
     state.menu = menu([service({ bookable: false })]);
     await render();
-    expect(host.textContent).toContain('bookingNoBookableServices');
+    expect(document.body.textContent).toContain('bookingNoBookableServices');
   });
 });
 
@@ -214,15 +234,15 @@ describe('the steps in order', () => {
   it('goes straight to the time when the service is video-free, and never asks for a modality', async () => {
     state.menu = menu([service({ videoMode: 'off' })]);
     await render();
-    await press(host.querySelector('[role="group"] button') as HTMLButtonElement | undefined);
+    await press(document.body.querySelector('[role="group"] button') as HTMLButtonElement | undefined);
     expect(headingText()).toBe('bookingStepSlot');
-    expect(host.querySelector('[role="radiogroup"]')).toBeNull();
+    expect(document.body.querySelector('[role="radiogroup"]')).toBeNull();
   });
 
   it('asks for the modality only when the service offers both', async () => {
     state.menu = menu([service({ videoMode: 'optional' })]);
     await render();
-    await press(host.querySelector('[role="group"] button') as HTMLButtonElement | undefined);
+    await press(document.body.querySelector('[role="group"] button') as HTMLButtonElement | undefined);
     expect(headingText()).toBe('bookingStepMode');
     await press(buttonWithText('bookingContinue'));
     expect(headingText()).toBe('bookingStepSlot');
@@ -231,7 +251,7 @@ describe('the steps in order', () => {
   it('shows the answer a service cannot be booked with, and the message action it allows', async () => {
     state.menu = menu([], { bookable: false, reason: 'no_schedule' });
     await render();
-    expect(host.textContent).toContain('bookingNoSchedule');
+    expect(document.body.textContent).toContain('bookingNoSchedule');
     await press(buttonWithText('serviceMessage'));
     expect(state.messages).toEqual(['/messages?type=user&id=owner-1']);
     expect(state.closed).toBe(1);
@@ -240,8 +260,8 @@ describe('the steps in order', () => {
   it('sends an own service to the Hub instead of offering a booking', async () => {
     state.menu = menu([service()], { bookable: false, reason: 'own_service' });
     await render();
-    expect(host.textContent).toContain('bookingOwnPage');
-    expect(host.querySelector('a')?.getAttribute('href')).toBe('/dashboard?section=services');
+    expect(document.body.textContent).toContain('bookingOwnPage');
+    expect(document.body.querySelector('a')?.getAttribute('href')).toBe('/dashboard?section=services');
   });
 });
 
@@ -249,8 +269,8 @@ describe('a refused hour', () => {
   it('keeps the customer on day and time, and never offers that hour again in this dialog', async () => {
     state.menu = menu([service({ videoMode: 'off' })]);
     await render();
-    await press(host.querySelector('[role="group"] button') as HTMLButtonElement | undefined);
-    await press(Array.from(host.querySelectorAll('button')).find((button) => button.textContent === '10:00'));
+    await press(document.body.querySelector('[role="group"] button') as HTMLButtonElement | undefined);
+    await press(Array.from(document.body.querySelectorAll('button')).find((button) => button.textContent === '10:00'));
     await press(buttonWithText('bookingContinue'));
     expect(headingText()).toBe('bookingStepReview');
 
@@ -258,8 +278,8 @@ describe('a refused hour', () => {
     await press(buttonWithText('bookingConfirmAction'));
 
     expect(headingText()).toBe('bookingStepSlot');
-    expect(host.textContent).toContain('bookingErrorSlotTaken');
-    const times = Array.from(host.querySelectorAll('button')).map((button) => button.textContent);
+    expect(document.body.textContent).toContain('bookingErrorSlotTaken');
+    const times = Array.from(document.body.querySelectorAll('button')).map((button) => button.textContent);
     expect(times).not.toContain('10:00');
     expect(times).toContain('09:00');
   });
@@ -269,41 +289,124 @@ describe('the review and the answer', () => {
   it('states the payment, confirmation and video rules of the chosen service', async () => {
     state.menu = menu([service({ price: 50, confirmation: 'manual', videoMode: 'only' })], { videoAvailable: true });
     await render();
-    await press(host.querySelector('[role="group"] button') as HTMLButtonElement | undefined);
-    await press(Array.from(host.querySelectorAll('button')).find((button) => button.textContent === '09:00'));
+    await press(document.body.querySelector('[role="group"] button') as HTMLButtonElement | undefined);
+    await press(Array.from(document.body.querySelectorAll('button')).find((button) => button.textContent === '09:00'));
     await press(buttonWithText('bookingContinue'));
-    expect(host.textContent).toContain('bookingPaymentNote');
-    expect(host.textContent).toContain('bookingHoldNote');
-    expect(host.textContent).toContain('bookingVideoNote');
-    expect(host.textContent).toContain('bookingConfirmBySpecialist');
+    expect(document.body.textContent).toContain('bookingPaymentNote');
+    expect(document.body.textContent).toContain('bookingHoldNote');
+    expect(document.body.textContent).toContain('bookingVideoNote');
+    expect(document.body.textContent).toContain('bookingConfirmBySpecialist');
   });
 
   it('confirms a manual request, sends the video mode the service fixes, and says it is pending', async () => {
     state.menu = menu([service({ videoMode: 'only', confirmation: 'manual' })]);
     state.createAnswer = { ok: true, item: BOOKED };
     await render();
-    await press(host.querySelector('[role="group"] button') as HTMLButtonElement | undefined);
-    await press(Array.from(host.querySelectorAll('button')).find((button) => button.textContent === '09:00'));
+    await press(document.body.querySelector('[role="group"] button') as HTMLButtonElement | undefined);
+    await press(Array.from(document.body.querySelectorAll('button')).find((button) => button.textContent === '09:00'));
     await press(buttonWithText('bookingContinue'));
     await press(buttonWithText('bookingConfirmAction'));
 
     expect(state.created).toEqual([expect.objectContaining({ serviceId: 'svc-1', startsAt: '2026-10-21T08:00:00Z', mode: 'video', note: null })]);
     expect(headingText()).toBe('bookingSentTitle');
-    expect(host.textContent).toContain('bookingNotifyLine');
-    expect(host.textContent).not.toContain('addToCalendar');
+    expect(document.body.textContent).toContain('bookingNotifyLine');
+    expect(document.body.textContent).not.toContain('addToCalendar');
   });
 
   it('offers the calendar only for a booking the server says can be added, and reads it as confirmed', async () => {
     state.menu = menu([service({ videoMode: 'off', confirmation: 'auto' })]);
     state.createAnswer = { ok: true, item: { ...BOOKED, status: 'approved', can: { ...BOOKED.can, calendar: true } } };
     await render();
-    await press(host.querySelector('[role="group"] button') as HTMLButtonElement | undefined);
-    await press(Array.from(host.querySelectorAll('button')).find((button) => button.textContent === '09:00'));
+    await press(document.body.querySelector('[role="group"] button') as HTMLButtonElement | undefined);
+    await press(Array.from(document.body.querySelectorAll('button')).find((button) => button.textContent === '09:00'));
     await press(buttonWithText('bookingContinue'));
     await press(buttonWithText('bookingConfirmAction'));
 
     expect(headingText()).toBe('bookingConfirmedTitle');
-    expect(host.textContent).not.toContain('bookingNotifyLine');
+    expect(document.body.textContent).not.toContain('bookingNotifyLine');
     expect(buttonWithText('addToCalendar')).toBeDefined();
+  });
+
+  it('tells the customer the specialist will see the time in their zone, which the request carries', async () => {
+    state.menu = menu([service({ videoMode: 'off' })]);
+    await render();
+    await reachReview();
+    expect(document.body.textContent).toContain('bookingZoneShared');
+  });
+});
+
+describe('one confirmation, one request', () => {
+  it('sends a single create when the button is pressed twice before the screen catches up', async () => {
+    state.menu = menu([service({ videoMode: 'off' })]);
+    state.createAnswer = { ok: true, item: BOOKED };
+    await render();
+    await reachReview();
+    const confirmButton = buttonWithText('bookingConfirmAction');
+    if (!confirmButton) throw new Error('button not on screen');
+    await act(async () => {
+      confirmButton.click();
+      confirmButton.click();
+    });
+    await settle();
+    expect(state.created).toHaveLength(1);
+    expect(headingText()).toBe('bookingSentTitle');
+  });
+
+  it('clears an earlier refusal once the request goes through', async () => {
+    state.menu = menu([service({ videoMode: 'off' })]);
+    await render();
+    await reachReview();
+    state.createAnswer = { ok: false, error: { code: '409', hint: 'booking_unavailable', message: 'unavailable', details: null } };
+    await press(buttonWithText('bookingConfirmAction'));
+    expect(document.body.textContent).toContain('bookingErrorUnavailable');
+
+    state.createAnswer = { ok: true, item: BOOKED };
+    await press(buttonWithText('bookingConfirmAction'));
+    expect(state.created).toHaveLength(2);
+    expect(headingText()).toBe('bookingSentTitle');
+    expect(document.body.textContent).not.toContain('bookingErrorUnavailable');
+  });
+});
+
+describe('a week that cannot be read', () => {
+  it('keeps the week arrows and asks again on Retry', async () => {
+    state.menu = menu([service({ videoMode: 'off' })]);
+    state.slotsError = new Error('Service unavailable');
+    await render();
+    await press(document.body.querySelector('[role="group"] button') as HTMLButtonElement | undefined);
+
+    expect(headingText()).toBe('bookingStepSlot');
+    expect(document.body.querySelector('[role="alert"].text-error')?.textContent).toBe('bookingErrorGeneric');
+    expect(document.body.querySelector('[aria-label="bookingNextWeek"]')).not.toBeNull();
+    expect(document.body.querySelector('[aria-label="bookingPreviousWeek"]')).not.toBeNull();
+    expect(buttonWithText('bookingBack')).toBeDefined();
+
+    state.slotsError = null;
+    await press(buttonWithText('retry'));
+    expect(document.body.querySelector('[role="alert"]')).toBeNull();
+    expect(Array.from(document.body.querySelectorAll('button')).some((button) => button.textContent === '09:00')).toBe(true);
+  });
+
+  it('says why a window that cannot be booked offers nothing, with no dangling date', async () => {
+    state.menu = menu([service({ videoMode: 'off' })]);
+    state.slots = window({ bookable: false, reason: 'no_schedule', timeZone: null, sessionMinutes: null, horizonEndsAt: null, slots: [] });
+    await render();
+    await press(document.body.querySelector('[role="group"] button') as HTMLButtonElement | undefined);
+
+    expect(document.body.textContent).toContain('bookingNoSchedule');
+    expect(document.body.textContent).not.toContain('bookingNoSlotsUntilDate');
+  });
+});
+
+describe('the account that opened the dialog', () => {
+  it('starts over when another account signs in, carrying nothing from the first', async () => {
+    state.menu = menu([service({ videoMode: 'off' })]);
+    await render();
+    await reachReview();
+    expect(headingText()).toBe('bookingStepReview');
+
+    state.user = { id: 'customer-2' };
+    await draw();
+    expect(headingText()).toBe('bookingStepService');
   });
 });

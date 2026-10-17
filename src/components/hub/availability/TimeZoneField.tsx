@@ -4,14 +4,14 @@ import { UiField } from '../../ui/Surface';
 import { FormError } from '../FormError';
 
 /**
- * The business zone, typed or picked. The browser's datalist filters the zones the server accepts as
- * the specialist types, so no name the server would refuse is offered; a name typed anyway is named
- * by `error` before saving.
+ * The business zone, typed or picked. The datalist offers the browser's zones and the saved one; a
+ * name of the wrong shape is named by `error` before saving, and a name the server does not know comes
+ * back as its refusal.
  */
 export function TimeZoneField({ value, zones, error, onChange }: {
   value: string;
   zones: readonly string[];
-  /** The message for a zone the server would refuse, or null. */
+  /** The message for a zone of a shape the server refuses, or null. */
   error: string | null;
   onChange: (zone: string) => void;
 }) {

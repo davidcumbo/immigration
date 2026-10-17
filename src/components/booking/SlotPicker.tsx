@@ -1,9 +1,9 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
-import { formatLocalDay, formatSlotTime, sameOffsetAt } from '../../lib/bookingTime';
+import { fillCopy, formatLocalDay, formatSlotTime, sameOffsetAt } from '../../lib/bookingTime';
 import { cn } from '../../lib/utils';
-import type { SlotWeek } from './slotWeek';
+import type { EmptyWeekNotice, SlotWeek } from './slotWeek';
 import { StepTitle } from './StepTitle';
 
 /**
@@ -28,13 +28,19 @@ export interface SlotPickerProps {
   canGoBack: boolean;
   canGoForward: boolean;
   onWeek: (direction: -1 | 1) => void;
-  /** What an empty week says: the week ahead, or the date the horizon reaches. */
-  emptyNotice: 'nextWeek' | 'untilHorizon' | null;
+  /** What an empty week says: the week ahead, the date the horizon reaches, or why nothing can be booked. */
+  emptyNotice: EmptyWeekNotice | null;
   /** The last day anyone can book, in words, for the 'untilHorizon' notice. */
   horizonText: string | null;
   /** Writes to the specialist, offered when nothing can be booked until the horizon. */
   onMessage?: () => void;
   busy: boolean;
+  /**
+   * Why the week could not be read, when it could not. The strip and the week arrows stay, so the
+   * customer can move to another week or ask again.
+   */
+  failure: string | null;
+  onRetry: () => void;
 }
 
 const DAY_NAME = { weekday: 'long', day: 'numeric', month: 'long' } as const;
@@ -78,7 +84,9 @@ export function SlotPicker(props: SlotPickerProps) {
         {week.days.map((entry) => {
           const count = entry.slots.length;
           const offered = !entry.past && count > 0;
-          const countText = count === 0 ? t('bookingNoSlotsDay') : `${count} ${t(count === 1 ? 'bookingSlotOne' : 'bookingSlotMany')}`;
+          const countText = count === 0
+            ? t('bookingNoSlotsDay')
+            : fillCopy(t(count === 1 ? 'bookingSlotCountOne' : 'bookingSlotCountMany'), { count: String(count) });
           return (
             <button
               key={entry.day}
@@ -126,26 +134,49 @@ export function SlotPicker(props: SlotPickerProps) {
         {businessZone !== null && differs(props.weekFromIso) && ` · ${t('bookingZoneSpecialist')} (${businessZone})`}
       </p>
 
-      {props.emptyNotice === 'nextWeek' && (
+      {props.failure !== null ? (
         <div className="mt-4 space-y-3">
-          <p className="text-sm">{t('bookingNoSlotsWeek')}</p>
-          {props.canGoForward && (
-            <button type="button" onClick={() => props.onWeek(1)} className="ui-pill ui-pill--keep-label">
-              {t('bookingNextWeek')}
-            </button>
-          )}
+          <p role="alert" className="text-error text-sm">{props.failure}</p>
+          <button type="button" onClick={props.onRetry} disabled={props.busy} className="ui-pill ui-pill--keep-label disabled:opacity-40">
+            {t('retry')}
+          </button>
         </div>
-      )}
-      {props.emptyNotice === 'untilHorizon' && (
-        <div className="mt-4 space-y-3">
-          <p className="text-sm">{`${t('bookingNoSlotsUntil')} ${props.horizonText ?? ''}`.trim()}</p>
-          {props.onMessage && (
-            <button type="button" onClick={props.onMessage} className="ui-pill ui-pill--keep-label">
-              {t('serviceMessage')}
-            </button>
-          )}
-        </div>
+      ) : (
+        <WeekNotice {...props} />
       )}
     </section>
+  );
+}
+
+/** The line under a week that offers nothing, with the one action it allows. */
+function WeekNotice({ emptyNotice, canGoForward, onWeek, horizonText, onMessage }: SlotPickerProps) {
+  const { t } = useLanguage();
+  if (emptyNotice === null) return null;
+  if (emptyNotice === 'nextWeek') {
+    return (
+      <div className="mt-4 space-y-3">
+        <p className="text-sm">{t('bookingNoSlotsWeek')}</p>
+        {canGoForward && (
+          <button type="button" onClick={() => onWeek(1)} className="ui-pill ui-pill--keep-label">
+            {t('bookingNextWeek')}
+          </button>
+        )}
+      </div>
+    );
+  }
+  if (emptyNotice === 'untilHorizon' && horizonText === null) return null;
+  // A bookable window always names its horizon (parseSlots); an unbookable one says why instead.
+  const line = emptyNotice === 'untilHorizon'
+    ? fillCopy(t('bookingNoSlotsUntilDate'), { date: horizonText })
+    : t(emptyNotice === 'noSchedule' ? 'bookingNoSchedule' : 'bookingUnavailableLine');
+  return (
+    <div className="mt-4 space-y-3">
+      <p className="text-sm">{line}</p>
+      {onMessage && (
+        <button type="button" onClick={onMessage} className="ui-pill ui-pill--keep-label">
+          {t('serviceMessage')}
+        </button>
+      )}
+    </div>
   );
 }

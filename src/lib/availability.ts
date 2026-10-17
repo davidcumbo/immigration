@@ -1,6 +1,8 @@
 import { supabase } from './supabase';
 import { rpcRefusal } from './rpcFallback';
 import { sharedSchedulingErrorKey } from './serviceCatalog';
+import { isWireInteger, isWireRecord, isWireStringOrNull, wireShapeError } from './schedulingWire';
+import { TIME_ZONE_NAME } from './bookingTime';
 
 // A specialist's ONE weekly schedule (owner decision 3): the business time zone, the booking
 // rules, the weekly hours and the days off. Every service books inside it with its own session
@@ -36,16 +38,6 @@ const SETTINGS_KEYS: ReadonlyArray<[keyof BookingRules, string]> = [
 
 // ── Parsers ────────────────────────────────────────────────────────────────────────────────
 
-type Row = Record<string, unknown>;
-
-function isRow(raw: unknown): raw is Row {
-  return typeof raw === 'object' && raw !== null && !Array.isArray(raw);
-}
-
-function shapeError(parser: string, key: string): Error {
-  return new Error(`${parser}: unexpected ${key}`);
-}
-
 function isWeekday(raw: unknown): raw is Weekday {
   return WEEKDAYS.some((day) => day === raw);
 }
@@ -54,39 +46,35 @@ function isSlotStep(raw: unknown): raw is BookingRules['slotStepMinutes'] {
   return raw === 15 || raw === 30 || raw === 60;
 }
 
-function isInteger(raw: unknown): raw is number {
-  return typeof raw === 'number' && Number.isInteger(raw);
-}
-
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function parseRules(raw: unknown): WeeklyRule {
-  if (!isRow(raw) || !isWeekday(raw.weekday) || !isInteger(raw.start_minute) || !isInteger(raw.end_minute)) {
-    throw shapeError('parseAvailability', 'rules');
+  if (!isWireRecord(raw) || !isWeekday(raw.weekday) || !isWireInteger(raw.start_minute) || !isWireInteger(raw.end_minute)) {
+    throw wireShapeError('parseAvailability', 'rules');
   }
   return { weekday: raw.weekday, startMinute: raw.start_minute, endMinute: raw.end_minute };
 }
 
 function parseTimeOff(raw: unknown): TimeOff {
-  if (!isRow(raw)) throw shapeError('parseAvailability', 'time_off');
+  if (!isWireRecord(raw)) throw wireShapeError('parseAvailability', 'time_off');
   const { id, starts_on: startsOn, ends_on: endsOn, note } = raw;
   if (typeof id !== 'string' || typeof startsOn !== 'string' || !ISO_DATE.test(startsOn)
-      || typeof endsOn !== 'string' || !ISO_DATE.test(endsOn) || !(note === null || typeof note === 'string')) {
-    throw shapeError('parseAvailability', 'time_off');
+      || typeof endsOn !== 'string' || !ISO_DATE.test(endsOn) || !isWireStringOrNull(note)) {
+    throw wireShapeError('parseAvailability', 'time_off');
   }
   return { id, startsOn, endsOn, note };
 }
 
 export function parseAvailability(raw: unknown): Availability {
   const name = 'parseAvailability';
-  if (!isRow(raw)) throw shapeError(name, 'row');
+  if (!isWireRecord(raw)) throw wireShapeError(name, 'row');
   const { time_zone: timeZone, ready, settings, rules, time_off: timeOff } = raw;
-  if (!(timeZone === null || typeof timeZone === 'string')) throw shapeError(name, 'time_zone');
-  if (typeof ready !== 'boolean') throw shapeError(name, 'ready');
-  if (!isRow(settings) || !isInteger(settings.min_notice_minutes) || !isInteger(settings.max_advance_days)
-      || !isInteger(settings.buffer_minutes) || !isSlotStep(settings.slot_step_minutes)) throw shapeError(name, 'settings');
-  if (!Array.isArray(rules)) throw shapeError(name, 'rules');
-  if (!Array.isArray(timeOff)) throw shapeError(name, 'time_off');
+  if (!isWireStringOrNull(timeZone)) throw wireShapeError(name, 'time_zone');
+  if (typeof ready !== 'boolean') throw wireShapeError(name, 'ready');
+  if (!isWireRecord(settings) || !isWireInteger(settings.min_notice_minutes) || !isWireInteger(settings.max_advance_days)
+      || !isWireInteger(settings.buffer_minutes) || !isSlotStep(settings.slot_step_minutes)) throw wireShapeError(name, 'settings');
+  if (!Array.isArray(rules)) throw wireShapeError(name, 'rules');
+  if (!Array.isArray(timeOff)) throw wireShapeError(name, 'time_off');
   return {
     timeZone,
     ready,
@@ -102,9 +90,9 @@ export function parseAvailability(raw: unknown): Availability {
 }
 
 function parseConflict(raw: unknown): AvailabilityConflict {
-  if (!isRow(raw) || typeof raw.booking_id !== 'string' || typeof raw.starts_at !== 'string'
+  if (!isWireRecord(raw) || typeof raw.booking_id !== 'string' || typeof raw.starts_at !== 'string'
       || !(raw.status === 'pending' || raw.status === 'approved')) {
-    throw shapeError('saveAvailability', 'conflicts');
+    throw wireShapeError('saveAvailability', 'conflicts');
   }
   return { bookingId: raw.booking_id, startsAt: raw.starts_at, status: raw.status };
 }
@@ -136,7 +124,7 @@ export async function saveAvailability(input: AvailabilityInput): Promise<Availa
     },
   });
   if (error) throw error;
-  if (!isRow(data) || !Array.isArray(data.conflicts)) throw shapeError('saveAvailability', 'conflicts');
+  if (!isWireRecord(data) || !Array.isArray(data.conflicts)) throw wireShapeError('saveAvailability', 'conflicts');
   return { availability: parseAvailability(data), conflicts: data.conflicts.map(parseConflict) };
 }
 
@@ -234,14 +222,34 @@ const ruleKey = (rule: WeeklyRule) => `${rule.weekday}:${rule.startMinute}:${rul
 const timeOffKey = (range: Pick<TimeOff, 'startsOn' | 'endsOn' | 'note'>) =>
   `${range.startsOn}|${range.endsOn}|${range.note?.trim() || ''}`;
 
-/** Whether the draft holds anything the saved schedule does not (order never counts). */
-export function isAvailabilityDirty(saved: Availability, draft: AvailabilityInput): boolean {
-  if (saved.timeZone !== draft.timeZone) return true;
-  const settingsChanged = SETTINGS_KEYS.some(([key]) => saved.settings[key] !== draft.settings[key]);
+/**
+ * Whether the draft holds anything the baseline does not (order never counts). The baseline is the
+ * saved schedule as the editor opens it — a business with no zone yet opens on the device's zone —
+ * so opening the editor is never an edit of its own.
+ */
+export function isAvailabilityDirty(baseline: AvailabilityInput, draft: AvailabilityInput): boolean {
+  if (baseline.timeZone !== draft.timeZone) return true;
+  const settingsChanged = SETTINGS_KEYS.some(([key]) => baseline.settings[key] !== draft.settings[key]);
   if (settingsChanged) return true;
   const sameSet = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join('\n') === [...b].sort().join('\n');
-  return !sameSet(saved.rules.map(ruleKey), draft.rules.map(ruleKey))
-    || !sameSet(saved.timeOff.map(timeOffKey), draft.timeOff.map(timeOffKey));
+  return !sameSet(baseline.rules.map(ruleKey), draft.rules.map(ruleKey))
+    || !sameSet(baseline.timeOff.map(timeOffKey), draft.timeOff.map(timeOffKey));
+}
+
+/**
+ * What is wrong with the business zone, as an i18n key, or null. Only the shape the server accepts and
+ * whether this browser can show clocks in it: the browser's own zone list is no measure, since Chrome's
+ * lacks current spellings the server accepts (Asia/Kolkata, Europe/Kyiv) and some browsers list only
+ * UTC. Whether the name exists is the server's to say, with its timezone_invalid refusal.
+ */
+export function validateTimeZone(name: string): string | null {
+  if (name !== 'UTC' && !TIME_ZONE_NAME.test(name)) return 'availabilityErrorTimeZone';
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: name });
+    return null;
+  } catch {
+    return 'availabilityErrorTimeZone';
+  }
 }
 
 /**

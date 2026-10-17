@@ -19,7 +19,9 @@ import { BookingRulesEditor } from './availability/BookingRulesEditor';
 import { DaysOffEditor } from './availability/DaysOffEditor';
 import { TimeZoneField } from './availability/TimeZoneField';
 import { WeeklyHoursEditor } from './availability/WeeklyHoursEditor';
-import { draftFromAvailability, draftIsValid, localDateIn, validateAvailabilityDraft } from './availability/availabilityDraft';
+import {
+  draftFromAvailability, draftIsValid, localDateIn, validateAvailabilityDraft, zonesIncluding,
+} from './availability/availabilityDraft';
 
 /**
  * Hub › Horário: the one weekly schedule every service books inside — the business zone, the open
@@ -48,11 +50,15 @@ export function AvailabilitySection({ onDirtyChange }: { onDirtyChange: (dirty: 
     ...sensitiveQueryOptions(),
   });
 
-  const current: AvailabilityInput | null = draft ?? (data ? draftFromAvailability(data, viewerTimeZone()) : null);
+  // What the editor opens on: the saved schedule, on the device's zone when none is saved yet. It is
+  // the clean state, so opening the section is not an unsaved edit.
+  const baseline = useMemo(() => (data ? draftFromAvailability(data, viewerTimeZone()) : null), [data]);
+  const current: AvailabilityInput | null = draft ?? baseline;
   // "Today" is the calendar of the zone being edited, so a day off that already ended is refused in place.
   const today = localDateIn(current?.timeZone ?? 'UTC', new Date());
-  const errors = current ? validateAvailabilityDraft(current, today, zones) : null;
-  const dirty = data !== undefined && current !== null && isAvailabilityDirty(data, current);
+  const errors = current ? validateAvailabilityDraft(current, today) : null;
+  const dirty = baseline !== null && current !== null && isAvailabilityDirty(baseline, current);
+  const zoneOptions = useMemo(() => (baseline ? zonesIncluding(zones, baseline.timeZone) : zones), [zones, baseline]);
 
   useEffect(() => {
     onDirtyChange(dirty);
@@ -110,7 +116,7 @@ export function AvailabilitySection({ onDirtyChange }: { onDirtyChange: (dirty: 
       <HubCard className="space-y-3 p-3 sm:p-4">
         <TimeZoneField
           value={current.timeZone}
-          zones={zones}
+          zones={zoneOptions}
           error={errors.timeZone ? t(errors.timeZone) : null}
           onChange={(timeZone) => change({ timeZone })}
         />

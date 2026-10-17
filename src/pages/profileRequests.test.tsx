@@ -327,7 +327,7 @@ describe('your own profile on a phone, default tab', () => {
     expect(cached).not.toContain('private moderation note');
   });
 
-  it('opening "Sobre" asks for each sidebar card once: groups (one embedded request), market, services', async () => {
+  it('opening "Sobre" asks for each sidebar card once: groups (one embedded request), market; the bookings card only links', async () => {
     await open('/profile');
     await openTab('about');
 
@@ -335,7 +335,10 @@ describe('your own profile on a phone, default tab', () => {
     expect(reads('group_members')[0].select).toContain('group:community_groups!group_members_group_id_fkey!inner(');
     expect(reads('community_groups')).toHaveLength(0);
     expect(reads('market_items')).toHaveLength(1);
-    expect(reads('bookings')).toHaveLength(1);
+    // The bookings live on /reservations: the card is a link there and asks for nothing.
+    expect(reads('bookings')).toHaveLength(0);
+    expect(net.rpc).not.toContain('booking_list');
+    expect(host.querySelector('a[href="/reservations"]')).not.toBeNull();
     expect(host.textContent).toContain('r/GroupOne');
   });
 

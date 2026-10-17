@@ -93,16 +93,19 @@ export function buildEventUrl(eventId: string, origin?: string): string {
   return buildAppUrl(`/eventos/${encodeURIComponent(eventId)}`, origin);
 }
 
-const BOOKING_DESCRIPTION = 'Marcação na HIMMIH';
-const BOOKING_VIDEO_LOCATION = 'Videochamada HIMMIH';
-
 /**
  * A booking as a normalized CalendarEvent, like any other "thing happening at a time": the
  * generators do not need to know a booking produced it. Both ends are real instants (UTC), so every
  * calendar shows the same moment. A video booking links to its session page and names the place; a
  * standard one links to the booking list. Nothing else leaves the app: no note, no price.
+ *
+ * The words are the viewer's language: the caller hands in its translator, so this module stays
+ * free of React and of any one language.
  */
-export function toBookingCalendarEvent(item: BookingItem, options: { origin?: string } = {}): CalendarEvent {
+export function toBookingCalendarEvent(
+  item: BookingItem,
+  options: { origin?: string; t: (key: string) => string },
+): CalendarEvent {
   const serviceTitle = sanitizeText(item.service?.title, 200);
   const businessName = sanitizeText(item.business.name, 200);
   const title = serviceTitle && businessName
@@ -123,8 +126,8 @@ export function toBookingCalendarEvent(item: BookingItem, options: { origin?: st
   return {
     id: item.id,
     title,
-    description: BOOKING_DESCRIPTION,
-    location: video ? BOOKING_VIDEO_LOCATION : null,
+    description: options.t('bookingCalendarDescription'),
+    location: video ? options.t('bookingCalendarVideoPlace') : null,
     url: buildAppUrl(video ? `/session/${encodeURIComponent(item.id)}` : '/reservations', options.origin),
     organizer: businessName || null,
     start,

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Video } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -6,7 +6,7 @@ import { localeTag } from '../../lib/i18n/language';
 import { useBooking } from '../../lib/BookingContext';
 import { bookingErrorMessageKey, type BookingItem } from '../../lib/bookings';
 import { formatBookingWhen, viewerTimeZone } from '../../lib/bookingTime';
-import { toBookingCalendarEvent } from '../../lib/calendar';
+import { CalendarError, toBookingCalendarEvent, type CalendarEvent } from '../../lib/calendar';
 import { openMessages } from '../../lib/desktopMessages';
 import { cn } from '../../lib/utils';
 import { Avatar } from '../Avatar';
@@ -22,12 +22,32 @@ import { useBookingAction } from './useBookings';
 export type BookingCardVariant = 'customer' | 'specialist' | 'compact';
 
 /**
+ * The booking as a calendar event, or null when there is nothing to put in a calendar. An old booking
+ * can come back with neither a service title nor a business name; that costs the calendar action, not
+ * the whole page.
+ */
+function bookingCalendarEvent(item: BookingItem, t: (key: string) => string): CalendarEvent | null {
+  try {
+    return toBookingCalendarEvent(item, { origin: window.location.origin, t });
+  } catch (err) {
+    if (!(err instanceof CalendarError)) console.error('Calendar normalization failed:', err);
+    return null;
+  }
+}
+
+/**
  * One booking as a card, from the server's booking_item. The variant names whose view it is: a
  * customer sees the business, a specialist the customer and the note. `compact` follows the viewer's
  * own role instead, since a conversation lists bookings of both kinds. Every action follows the
  * server's `can` flags, so a button appears only where the server allows the action.
+ * `onBookAgain` runs as "Book again" opens the booking dialog, so a sheet holding the card can close
+ * first instead of covering that dialog.
  */
-export function BookingCard({ item, variant }: { item: BookingItem; variant: BookingCardVariant }) {
+export function BookingCard({ item, variant, onBookAgain }: {
+  item: BookingItem;
+  variant: BookingCardVariant;
+  onBookAgain?: () => void;
+}) {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
   const { openBooking } = useBooking();
@@ -42,6 +62,7 @@ export function BookingCard({ item, variant }: { item: BookingItem; variant: Boo
   const reason = writtenReason(item);
   const errorKey = action.isError ? bookingErrorMessageKey(action.error) : null;
   const pendingKind = action.isPending ? action.variables?.kind : undefined;
+  const calendarEvent = useMemo(() => (can.calendar ? bookingCalendarEvent(item, t) : null), [can.calendar, item, t]);
 
   return (
     <article className={cn('ui-card flex min-w-0 flex-col gap-3 p-3 sm:p-4', variant === 'compact' && 'gap-2 p-3')}>
@@ -95,12 +116,7 @@ export function BookingCard({ item, variant }: { item: BookingItem; variant: Boo
             {t('bookingActionReject')}
           </HubButton>
         )}
-        {can.calendar && (
-          <AddToCalendarButton
-            event={toBookingCalendarEvent(item, { origin: window.location.origin })}
-            compact
-          />
-        )}
+        {calendarEvent && <AddToCalendarButton event={calendarEvent} compact />}
         {href && <HubButton onClick={() => openMessages(navigate, href)}>{t('message')}</HubButton>}
         {can.cancel && (
           <HubButton
@@ -111,7 +127,12 @@ export function BookingCard({ item, variant }: { item: BookingItem; variant: Boo
           </HubButton>
         )}
         {role === 'customer' && can.bookAgain && service && (
-          <HubButton onClick={() => openBooking(item.business.id, service.id)}>
+          <HubButton
+            onClick={() => {
+              onBookAgain?.();
+              openBooking(item.business.id, service.id);
+            }}
+          >
             {t('bookingActionBookAgain')}
           </HubButton>
         )}

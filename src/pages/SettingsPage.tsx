@@ -148,7 +148,7 @@ export function SettingsPage() {
                     className={cn(
                       "w-full flex items-center gap-3 px-4 h-[42px] rounded-full text-[13px] font-semibold transition-all",
                       activeSection === item.id
-                        ? "bg-[#1d9bf0] text-white"
+                        ? "bg-[#1d9bf0] text-black font-bold"
                         : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
                     )}
                   >

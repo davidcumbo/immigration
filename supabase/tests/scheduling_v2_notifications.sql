@@ -167,22 +167,36 @@ select pg_temp.check((select email_params->>'lang' = 'fr' from pg_temp.note('P1'
 -- Pending to rejected, with the owner's optional reason.
 select pg_temp.mk('P4', 'C1', 'pending', pg_temp.at_local(current_date + 8, '09:00'));
 update public.bookings set status = 'rejected', decided_at = now(), decision_reason = 'Sem vaga' where id = pg_temp.id('P4');
-select pg_temp.check((select user_id = pg_temp.id('C1') and link_path = '/reservations?tab=past' and email_params->>'reason' = 'Sem vaga'
-                        from pg_temp.note('P4', 'booking_rejected')), 'a rejection carries the reason to the customer, to the past tab');
+select pg_temp.check((select user_id = pg_temp.id('C1') and link_path = '/reservations?tab=past' and content like '%Sem vaga%'
+                        from pg_temp.note('P4', 'booking_rejected')), 'a rejection carries the reason to the customer in the app, to the past tab');
+-- The other party's free text never rides in an e-mail (it could carry a phishing line from noreply@).
+select pg_temp.check((select not (email_params ? 'reason') and email_status = 'pending' from pg_temp.note('P4', 'booking_rejected')),
+  'the rejection e-mail is sent without the reason');
 -- A rejection without a reason carries no reason param (absent, not empty).
 select pg_temp.mk('P5', 'C1', 'pending', pg_temp.at_local(current_date + 8, '15:00'));
 update public.bookings set status = 'rejected', decided_at = now() where id = pg_temp.id('P5');
 select pg_temp.check((select not (email_params ? 'reason') from pg_temp.note('P5', 'booking_rejected')), 'a rejection without a reason omits the param');
--- Customer withdraws a pending request: the owner hears it, on the history tab, with the reason.
+-- Customer withdraws a pending request: the owner hears it, on the history tab, with the reason — in the
+-- app only, so booking and withdrawing in a loop never turns into a stream of e-mails.
 select pg_temp.mk('P6', 'C2', 'pending', pg_temp.at_local(current_date + 9, '10:00'));
 update public.bookings set status = 'cancelled', cancelled_by = 'customer', cancel_reason = 'Mudou de planos', cancelled_at = now() where id = pg_temp.id('P6');
-select pg_temp.check((select user_id = pg_temp.id('OW') and link_path = '/dashboard?section=schedule&view=history' and email_params->>'reason' = 'Mudou de planos'
+select pg_temp.check((select user_id = pg_temp.id('OW') and link_path = '/dashboard?section=schedule&view=history' and content like '%Mudou de planos%'
                         from pg_temp.note('P6', 'booking_cancelled_owner')), 'a customer''s withdrawal goes to the owner''s history with the reason');
--- The specialist cancels an approved booking: the customer hears it, with the reason.
+select pg_temp.check((select email_status = 'skip' and not (email_params ? 'reason') from pg_temp.note('P6', 'booking_cancelled_owner')),
+  'a request withdrawn before any decision sends no e-mail');
+-- A confirmed booking the customer cancels is still e-mailed to the owner — without the free text.
+select pg_temp.mk('P6B', 'C2', 'approved', pg_temp.at_local(current_date + 9, '15:00'));
+update public.bookings set status = 'cancelled', cancelled_by = 'customer', cancel_reason = 'Confirme em http://exemplo.test', cancelled_at = now()
+ where id = pg_temp.id('P6B');
+select pg_temp.check((select email_status = 'pending' and not (email_params ? 'reason') and content like '%exemplo.test%'
+                        from pg_temp.note('P6B', 'booking_cancelled_owner')),
+  'a confirmed booking cancelled by the customer is e-mailed to the owner without the reason, which stays in the app');
+-- The specialist cancels an approved booking: the customer hears it, with the reason (in the app).
 select pg_temp.mk('P7', 'C2', 'approved', pg_temp.at_local(current_date + 10, '10:00'));
 update public.bookings set status = 'cancelled', cancelled_by = 'specialist', cancel_reason = 'Doença', cancelled_at = now() where id = pg_temp.id('P7');
-select pg_temp.check((select user_id = pg_temp.id('C2') and link_path = '/reservations?tab=past' and email_params->>'reason' = 'Doença'
-                        from pg_temp.note('P7', 'booking_cancelled_customer')), 'a specialist cancellation reaches the customer with the reason');
+select pg_temp.check((select user_id = pg_temp.id('C2') and link_path = '/reservations?tab=past' and content like '%Doença%'
+                             and email_status = 'pending' and not (email_params ? 'reason')
+                        from pg_temp.note('P7', 'booking_cancelled_customer')), 'a specialist cancellation reaches the customer with the reason, in the app only');
 -- Expiry and the owner missing: the customer hears booking_expired or booking_cancelled_customer, by the system code.
 select pg_temp.mk('P8', 'C1', 'pending', pg_temp.at_local(current_date + 11, '10:00'));
 update public.bookings set status = 'cancelled', cancelled_by = 'system', cancel_reason = 'expired', cancelled_at = now() where id = pg_temp.id('P8');
@@ -332,6 +346,18 @@ select public.dispatch_notification_email((select id from public.notifications w
 select pg_temp.check((select position('href="https://immitrip.com/reservations?a=1&amp;b=&quot;2&quot;"' in body->>'html') > 0
                         from net.http_requests),
   'the link path is escaped in the href');
+-- A link that would leave the site ('@host', '//host', '\host', a bare word) becomes the notifications page.
+insert into public.notifications (user_id, business_id, type, title, content, status, email_status, email_params, link_path, dedupe_key)
+select pg_temp.id('C1'), pg_temp.id('BN'), 'booking_request', 'Link test', 'Link test', 'pending', 'pending',
+       jsonb_build_object('kind', 'booking_request', 'lang', 'pt'), l.path, 'test:link-host:' || l.n
+  from (values (1, '@evil.test/x'), (2, '//evil.test/x'), (3, '/\evil.test/x'), (4, 'evil.test')) as l(n, path);
+delete from net.http_requests;
+select public.dispatch_notification_email(id) from public.notifications where dedupe_key like 'test:link-host:%';
+select pg_temp.check((select count(*) = 4
+                             and bool_and(position('href="https://immitrip.com/notifications"' in body->>'html') > 0)
+                             and bool_and(position('evil.test' in body->>'html') = 0)
+                        from net.http_requests),
+  'a link that would leave immitrip.com falls back to /notifications');
 
 do $$ begin raise notice 'ALL SCHEDULING V2 NOTIFICATION TESTS PASSED'; end $$;
 rollback;

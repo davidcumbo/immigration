@@ -7,7 +7,9 @@ import type { ServiceOwner, ServicePublic } from '../../lib/serviceCatalog';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
+// Keys answer themselves, except the ones whose sentence carries a placeholder.
+const COPY = vi.hoisted((): Record<string, string> => ({ bookingUpcomingCountOne: '{count} marcação futura' }));
+vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => COPY[key] ?? key, language: 'pt' }) }));
 
 import { ServiceCard, type ServiceCardProps } from './ServiceCard';
 
@@ -69,21 +71,49 @@ describe('the facts every variant shows', () => {
   });
 });
 
+describe('the description', () => {
+  const DESCRIPTION = 'Análise do processo.\n<b>Documentos</b> & prazos';
+
+  it('shows to the customer, as plain text clamped to a few lines, in the public and the select cards', () => {
+    for (const props of [
+      { variant: 'public', service: { ...BASE, description: DESCRIPTION }, videoOpen: false },
+      { variant: 'select', service: { ...BASE, description: DESCRIPTION }, selected: false, videoOpen: false, onSelect: vi.fn() },
+    ] satisfies ServiceCardProps[]) {
+      render(props);
+      const paragraph = host.querySelector('.line-clamp-3');
+      expect(paragraph?.textContent).toBe(DESCRIPTION);
+      // The markup is text: no element was made from it.
+      expect(paragraph?.querySelector('b')).toBeNull();
+      act(() => root.unmount());
+      host.remove();
+    }
+  });
+
+  it('is left out when the service has none, and from the compact owner card', () => {
+    render({ variant: 'public', service: { ...BASE, description: '   ' }, videoOpen: false });
+    expect(host.querySelector('.line-clamp-3')).toBeNull();
+    act(() => root.unmount());
+    host.remove();
+    render({ variant: 'owner', service: { ...OWNER, description: DESCRIPTION }, videoOpen: false });
+    expect(host.textContent).not.toContain('Análise do processo');
+  });
+});
+
 describe('the face-to-face badge', () => {
   it('shows only when the source says video is open (A3, E27)', () => {
     render({ variant: 'public', service: BASE, videoOpen: true });
-    const badge = host.querySelector('[aria-label="serviceFaceAria"]');
+    const badge = host.querySelector('.ui-chip--accent');
     expect(badge?.textContent).toContain('serviceFaceOnly');
     expect(badge?.querySelector('svg')).not.toBeNull();
   });
 
   it('never shows when video is closed or the service has none', () => {
     render({ variant: 'public', service: BASE, videoOpen: false });
-    expect(host.querySelector('[aria-label="serviceFaceAria"]')).toBeNull();
+    expect(host.querySelector('.ui-chip--accent')).toBeNull();
     act(() => root.unmount());
     host.remove();
     render({ variant: 'public', service: { ...BASE, videoMode: 'off' }, videoOpen: true });
-    expect(host.querySelector('[aria-label="serviceFaceAria"]')).toBeNull();
+    expect(host.querySelector('.ui-chip--accent')).toBeNull();
   });
 });
 
@@ -129,7 +159,7 @@ describe('the owner variant', () => {
     });
     expect(host.textContent).toContain('serviceStatusRejected');
     expect(host.querySelector('.text-error')?.textContent).toBe('Descrição incompleta');
-    expect(host.textContent).toContain('1 bookingUpcomingOne');
+    expect(host.textContent).toContain('1 marcação futura');
     expect(host.textContent).toContain('serviceResubmit');
   });
 

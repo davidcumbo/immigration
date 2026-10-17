@@ -247,12 +247,12 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
                 <OverviewSection business={business} onNavigate={goToSection} />
               )}
               {section === 'clients' && <ClientsSection business={business} />}
-              {section === 'schedule' && <ScheduleSection business={business} />}
+              {section === 'schedule' && <ScheduleSection />}
               {section === 'availability' && <AvailabilitySection onDirtyChange={setSectionUnsaved} />}
               {section === 'services' && <ServicesSection />}
               {section === 'messages' && <MessagesSection business={business} />}
               {section === 'content' && <ContentSection business={business} />}
-              {section === 'finance' && <FinanceSection business={business} />}
+              {section === 'finance' && <FinanceSection />}
               {section === 'analytics' && <AnalyticsSection />}
               {section === 'mypage' && <MyPageSection business={business} />}
             </Suspense>

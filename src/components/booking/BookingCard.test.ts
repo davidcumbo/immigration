@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   cancelBooking: vi.fn(),
   invalidateScheduling: vi.fn(),
   bookingErrorMessageKey: vi.fn(() => 'bookingErrorGeneric'),
+  toBookingCalendarEvent: vi.fn((): unknown => ({ title: 'Consulta' })),
+  CalendarError: class CalendarError extends Error {},
 }));
 
 vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
@@ -28,7 +30,10 @@ vi.mock('../../lib/bookings', () => ({
   invalidateScheduling: mocks.invalidateScheduling,
   bookingErrorMessageKey: mocks.bookingErrorMessageKey,
 }));
-vi.mock('../../lib/calendar', () => ({ toBookingCalendarEvent: () => ({ title: 'Consulta' }) }));
+vi.mock('../../lib/calendar', () => ({
+  toBookingCalendarEvent: mocks.toBookingCalendarEvent,
+  CalendarError: mocks.CalendarError,
+}));
 vi.mock('../AddToCalendarButton', () => ({
   AddToCalendarButton: () => createElement('span', null, 'calendar-on'),
 }));
@@ -42,11 +47,13 @@ vi.mock('../ui/Modal', () => ({
 }));
 
 import { BookingCard, type BookingCardVariant } from './BookingCard';
+import { nextBookingCursor } from './useBookings';
+import { INFINITE_QUERY_MAX_PAGES } from '../../lib/queryPolicy';
 
 let host: HTMLDivElement;
 let root: Root;
 
-function render(item: BookingItem, variant: BookingCardVariant): HTMLDivElement {
+function render(item: BookingItem, variant: BookingCardVariant, onBookAgain?: () => void): HTMLDivElement {
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
@@ -56,7 +63,7 @@ function render(item: BookingItem, variant: BookingCardVariant): HTMLDivElement 
       createElement(
         QueryClientProvider,
         { client },
-        createElement(MemoryRouter, null, createElement(BookingCard, { item, variant })),
+        createElement(MemoryRouter, null, createElement(BookingCard, { item, variant, onBookAgain })),
       ),
     );
   });
@@ -101,6 +108,14 @@ describe('the customer view', () => {
     expect(mocks.openBooking).toHaveBeenCalledWith('biz-1', 'svc-1');
   });
 
+  it('lets the sheet holding the card close before the booking dialog opens', async () => {
+    const order: string[] = [];
+    mocks.openBooking.mockImplementationOnce(() => order.push('open'));
+    render(bookingFixture({ can: { ...NO_ACTIONS, bookAgain: true } }), 'compact', () => order.push('close-sheet'));
+    await press('bookingActionBookAgain');
+    expect(order).toEqual(['close-sheet', 'open']);
+  });
+
   it('writes to the owner of the business, and only where the server allows it', async () => {
     render(bookingFixture({ can: { ...NO_ACTIONS, message: true } }), 'customer');
     await press('message');
@@ -110,10 +125,24 @@ describe('the customer view', () => {
   it('shows the calendar action only when the server says the booking is confirmed', () => {
     render(bookingFixture({ can: { ...NO_ACTIONS, calendar: true } }), 'customer');
     expect(host.textContent).toContain('calendar-on');
+    // The event's words are translated: the card hands its translator over.
+    expect(mocks.toBookingCalendarEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'b-1' }),
+      { origin: window.location.origin, t: expect.any(Function) },
+    );
     act(() => root.unmount());
     host.remove();
     render(bookingFixture({ can: NO_ACTIONS }), 'customer');
     expect(host.textContent).not.toContain('calendar-on');
+  });
+
+  it('drops only the calendar action when the booking has nothing to name the event by', () => {
+    mocks.toBookingCalendarEvent.mockImplementationOnce(() => {
+      throw new mocks.CalendarError('missing_data');
+    });
+    render(bookingFixture({ can: { ...NO_ACTIONS, calendar: true, message: true } }), 'customer');
+    expect(host.textContent).not.toContain('calendar-on');
+    expect(button('message')).toBeDefined();
   });
 
   it('shows the face-to-face badge and the video session for a video booking', () => {
@@ -198,6 +227,15 @@ describe('the specialist view', () => {
     expect(button('approve')).toBeUndefined();
     expect(button('cancel')).toBeUndefined();
     expect(button('message')).toBeUndefined();
+  });
+});
+
+describe('the booking list paging', () => {
+  it('pages forward until the list holds its ceiling, and then ends instead of dropping its first page', () => {
+    expect(nextBookingCursor('c-2', 1)).toBe('c-2');
+    expect(nextBookingCursor(null, 1)).toBeUndefined();
+    expect(nextBookingCursor('c-9', INFINITE_QUERY_MAX_PAGES.bookings - 1)).toBe('c-9');
+    expect(nextBookingCursor('c-9', INFINITE_QUERY_MAX_PAGES.bookings)).toBeUndefined();
   });
 });
 

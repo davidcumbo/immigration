@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addLocalDays,
+  fillCopy,
   formatBookingWhen,
   formatLocalDay,
   formatSlotTime,
@@ -175,8 +176,32 @@ describe('formatBookingWhen', () => {
     expect(text).not.toMatch(/Lisbon|WEST|GMT|UTC/);
   });
 
-  it('never throws on a stored zone the runtime does not know, and shows its raw name', () => {
-    const text = formatBookingWhen({ ...booking, timeZone: 'Mars/Olympus' }, 'specialist', 'UTC', 'en-GB', t);
-    expect(text).toMatch(/Mars\/Olympus/);
+  it('never throws on a stored zone the runtime does not know, and labels the clock it printed: UTC', () => {
+    const text = formatBookingWhen({ ...booking, timeZone: 'Mars/Olympus' }, 'specialist', 'Europe/Lisbon', 'en-GB', t);
+    expect(text).toMatch(/09:30–10:30 UTC$/);
+    expect(text).not.toMatch(/Mars/);
+  });
+
+  it('always adds the other clock when a zone is unknown: its offset cannot be assumed to agree', () => {
+    // The viewer reads UTC and the unknown zone also prints UTC; the bracket stays, labelled UTC too.
+    const customer = formatBookingWhen({ ...booking, timeZone: 'Mars/Olympus' }, 'customer', 'UTC', 'en-GB', t);
+    expect(customer).toMatch(/09:30–10:30 UTC \(hora do especialista: 09:30 UTC\)$/);
+    const specialist = formatBookingWhen({ ...booking, timeZone: 'UTC', customerTimeZone: 'Mars/Olympus' }, 'specialist', 'UTC', 'en-GB', t);
+    expect(specialist).toMatch(/\(cliente: 09:30 UTC\)$/);
+  });
+});
+
+describe('fillCopy', () => {
+  it('fills each placeholder where the language put it', () => {
+    expect(fillCopy('{count} horários', { count: '3' })).toBe('3 horários');
+    expect(fillCopy('Sem horários disponíveis até {date}', { date: '31 de dezembro' })).toBe('Sem horários disponíveis até 31 de dezembro');
+  });
+
+  it('writes a value as it is, never expanding replacement patterns', () => {
+    expect(fillCopy('Fuso: {zone}', { zone: "$& $' $` $1" })).toBe("Fuso: $& $' $` $1");
+  });
+
+  it('leaves a placeholder with no value, or a prototype name, as written', () => {
+    expect(fillCopy('{count} {toString}', { count: '1' })).toBe('1 {toString}');
   });
 });

@@ -11,6 +11,7 @@ import {
   CONFIRMATION_LABEL_KEYS, VIDEO_MODE_LABEL_KEYS, formatServicePrice, formatSession,
   type ServiceConfirmation, type ServiceVideoMode,
 } from '../lib/serviceCatalog';
+import { rpcRefusal } from '../lib/rpcFallback';
 import { Skeleton } from './ui/Skeleton';
 
 type QueueFilter = 'pending' | 'active' | 'rejected';
@@ -28,17 +29,24 @@ interface QueueService {
   status: QueueFilter;
   admin_message: string | null;
   created_at: string;
+  updated_at: string;
   business?: { business_name: string | null } | null;
 }
 
 const PILL_CLASS = 'text-xs font-bold text-muted-foreground bg-surface-2 border border-border px-2 py-0.5 rounded-sm';
 
 /**
- * moderate_service refuses a service the moderator's own business owns (42501) and one already archived
- * (P0002). Each is a decision the moderator can understand and act on, so each gets its own sentence
- * rather than the database's message; anything else is a failure to retry.
+ * moderate_service refuses a service the moderator's own business owns (42501), one already archived
+ * (P0002) and one its owner edited after the moderator read it (409 service_changed). Each is a
+ * decision the moderator can understand and act on, so each gets its own sentence rather than the
+ * database's message; anything else is a failure to retry.
  */
+function isServiceChanged(error: unknown): boolean {
+  return rpcRefusal(error)?.hint === 'service_changed';
+}
+
 function moderationErrorKey(error: unknown): string {
+  if (isServiceChanged(error)) return 'adminServiceChanged';
   const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : null;
   if (code === '42501') return 'adminServiceOwnBusiness';
   if (code === 'P0002') return 'adminServiceArchived';
@@ -78,7 +86,7 @@ export const AdminServiceApprovals: React.FC<AdminServiceApprovalsProps> = ({ on
       const [{ data, error }, { count }] = await Promise.all([
         supabase
           .from('services')
-          .select('id, business_id, title, description, price, currency, session_minutes, confirmation, video_mode, status, admin_message, created_at, business:business_profiles(business_name)')
+          .select('id, business_id, title, description, price, currency, session_minutes, confirmation, video_mode, status, admin_message, created_at, updated_at, business:business_profiles(business_name)')
           .eq('status', filter)
           .is('archived_at', null)
           .order('created_at', { ascending: filter === 'pending' })
@@ -105,6 +113,8 @@ export const AdminServiceApprovals: React.FC<AdminServiceApprovalsProps> = ({ on
         p_service_id: service.id,
         p_status: status,
         p_note: notes[service.id]?.trim() || null,
+        // The version the moderator reviewed: an edit made since is refused, never approved unseen.
+        p_seen_updated_at: service.updated_at,
       });
       if (error) throw error;
       addToast(
@@ -119,6 +129,8 @@ export const AdminServiceApprovals: React.FC<AdminServiceApprovalsProps> = ({ on
     } catch (err) {
       console.error('Error moderating service:', err);
       addToast(t(moderationErrorKey(err)), 'error');
+      // The queue shows the owner's new text, to be reviewed again before any decision.
+      if (isServiceChanged(err)) void load();
     } finally {
       setBusyId(null);
     }

@@ -56,21 +56,53 @@ export function UiRow({ title, desc, children }: { title: React.ReactNode; desc?
   );
 }
 
-export function UiSegmented<T extends string>({ options, value, onChange, renderLabel, className }: {
+/**
+ * Arrow keys, Home and End inside a radio group: as the WAI-ARIA radio pattern has it, the focus
+ * and the choice move together, wrapping at either end. Only the chosen radio is a Tab stop.
+ */
+function moveRadio<T>(event: React.KeyboardEvent<HTMLElement>, options: readonly T[], current: T | undefined, choose: (value: T) => void) {
+  const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
+  const back = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
+  if (!forward && !back && event.key !== 'Home' && event.key !== 'End') return;
+  if (options.length === 0) return;
+  event.preventDefault();
+  const at = Math.max(0, current === undefined ? 0 : options.indexOf(current));
+  const next = event.key === 'Home' ? 0
+    : event.key === 'End' ? options.length - 1
+    : (at + (forward ? 1 : -1) + options.length) % options.length;
+  choose(options[next]);
+  event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+}
+
+/**
+ * Two or three options in one track. As a tab list (the default) it switches what the page
+ * shows; as a radio group it is one answer inside a form.
+ */
+export function UiSegmented<T extends string>({ options, value, onChange, renderLabel, className, semantics = 'tablist', label }: {
   options: readonly T[];
   value: T;
   onChange: (value: T) => void;
   renderLabel: (value: T) => React.ReactNode;
   className?: string;
+  semantics?: 'tablist' | 'radiogroup';
+  label?: string;
 }) {
+  const radio = semantics === 'radiogroup';
   return (
-    <div className={cn('ui-segmented', className)} role="tablist">
+    <div
+      className={cn('ui-segmented', className)}
+      role={semantics}
+      aria-label={label}
+      onKeyDown={radio ? (event) => moveRadio(event, options, value, onChange) : undefined}
+    >
       {options.map((option) => (
         <button
           key={option}
           type="button"
-          role="tab"
-          aria-selected={value === option}
+          role={radio ? 'radio' : 'tab'}
+          aria-checked={radio ? value === option : undefined}
+          aria-selected={radio ? undefined : value === option}
+          tabIndex={radio ? (value === option ? 0 : -1) : undefined}
           onClick={() => onChange(option)}
         >
           {renderLabel(option)}
@@ -135,26 +167,45 @@ export function UiTabStrip<T extends string>({ tabs, value, onChange, label, cla
   );
 }
 
-export function UiChips({ options, selected, onToggle, renderLabel }: {
+/**
+ * A row of chips. 'multiple' (the default): each chip toggles on its own. 'single': one answer,
+ * a radio group — arrow keys move it, and only the chosen chip (or the first) is a Tab stop.
+ */
+export function UiChips({ options, selected, onToggle, renderLabel, mode = 'multiple', label }: {
   options: string[];
   selected: string[];
   onToggle: (value: string) => void;
   renderLabel: (value: string) => string;
+  mode?: 'multiple' | 'single';
+  label?: string;
 }) {
+  const single = mode === 'single';
+  const current = single ? options.find((value) => selected.includes(value)) ?? options[0] : undefined;
   return (
-    <div className="ui-chips">
-      {options.map((value) => (
-        <button
-          key={value}
-          type="button"
-          aria-pressed={selected.includes(value)}
-          onClick={() => onToggle(value)}
-          className={cn('ui-chip', selected.includes(value) && 'ui-chip--on')}
-        >
-          {renderLabel(value)}
-          {selected.includes(value) && <Check size={13} />}
-        </button>
-      ))}
+    <div
+      className="ui-chips"
+      role={single ? 'radiogroup' : label ? 'group' : undefined}
+      aria-label={label}
+      onKeyDown={single ? (event) => moveRadio(event, options, current, onToggle) : undefined}
+    >
+      {options.map((value) => {
+        const on = selected.includes(value);
+        return (
+          <button
+            key={value}
+            type="button"
+            role={single ? 'radio' : undefined}
+            aria-checked={single ? on : undefined}
+            aria-pressed={single ? undefined : on}
+            tabIndex={single ? (value === current ? 0 : -1) : undefined}
+            onClick={() => onToggle(value)}
+            className={cn('ui-chip', on && 'ui-chip--on')}
+          >
+            {renderLabel(value)}
+            {on && <Check size={13} />}
+          </button>
+        );
+      })}
     </div>
   );
 }

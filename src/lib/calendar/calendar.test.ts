@@ -120,6 +120,11 @@ describe('buildGoogleCalendarUrl', () => {
     expect(url.searchParams.get('location')).toBe('Casa da Musica, Porto, Portugal');
   });
 
+  it('names the organizer in the details with no label fixed in one language', () => {
+    const details = new URL(buildGoogleCalendarUrl(baseEvent)).searchParams.get('details');
+    expect(details).toBe('Monthly meetup.\n\nAna Silva\n\nhttps://immitrip.com/eventos/abc-123');
+  });
+
   it('encodes special characters instead of letting them alter the query', () => {
     const url = new URL(buildGoogleCalendarUrl({
       ...baseEvent,
@@ -418,6 +423,12 @@ describe('toCalendarEvent', () => {
 });
 
 describe('toBookingCalendarEvent', () => {
+  // The viewer's words come from the caller's translator; the module holds none of its own.
+  const copy: Record<string, string> = {
+    bookingCalendarDescription: 'Booking on HIMMIH',
+    bookingCalendarVideoPlace: 'HIMMIH video call',
+  };
+  const t = (key: string) => copy[key] ?? key;
   const booking: BookingItem = {
     id: 'bk-1',
     status: 'approved',
@@ -444,54 +455,54 @@ describe('toBookingCalendarEvent', () => {
   };
 
   it('normalizes a booking into an event at its real instants', () => {
-    const event = toBookingCalendarEvent(booking, { origin: 'https://immitrip.com' });
+    const event = toBookingCalendarEvent(booking, { origin: 'https://immitrip.com', t });
     expect(event.title).toBe('Consulta de Vistos — IMMIH Legal');
     expect(event.url).toBe('https://immitrip.com/reservations');
     expect(event.location).toBeNull();
-    expect(event.description).toBe('Marcação na HIMMIH');
+    expect(event.description).toBe('Booking on HIMMIH');
     expect(event.organizer).toBe('IMMIH Legal');
     expect(event.start).toEqual({ year: 2026, month: 9, day: 10, hour: 14, minute: 0, allDay: false, utc: true });
     expect(event.end).toMatchObject({ hour: 15, minute: 0, utc: true });
   });
 
   it('links a video booking to its session and names the place', () => {
-    const event = toBookingCalendarEvent({ ...booking, mode: 'video' }, { origin: 'https://immitrip.com' });
+    const event = toBookingCalendarEvent({ ...booking, mode: 'video' }, { origin: 'https://immitrip.com', t });
     expect(event.url).toBe('https://immitrip.com/session/bk-1');
-    expect(event.location).toBe('Videochamada HIMMIH');
+    expect(event.location).toBe('HIMMIH video call');
   });
 
   it('falls back to whichever of the service and business names is present', () => {
-    expect(toBookingCalendarEvent({ ...booking, service: null }).title).toBe('IMMIH Legal');
-    expect(toBookingCalendarEvent({ ...booking, business: { ...booking.business, name: null } }).title).toBe('Consulta de Vistos');
+    expect(toBookingCalendarEvent({ ...booking, service: null }, { t }).title).toBe('IMMIH Legal');
+    expect(toBookingCalendarEvent({ ...booking, business: { ...booking.business, name: null } }, { t }).title).toBe('Consulta de Vistos');
   });
 
   it('exports a UTC instant with the Z suffix and no zone, so every reader sees the same moment', () => {
-    const url = new URL(buildGoogleCalendarUrl(toBookingCalendarEvent(booking)));
+    const url = new URL(buildGoogleCalendarUrl(toBookingCalendarEvent(booking, { t })));
     expect(url.searchParams.get('ctz')).toBeNull();
     expect(url.searchParams.get('dates')).toBe('20260910T140000Z/20260910T150000Z');
-    const ics = buildIcs(toBookingCalendarEvent(booking), FIXED_NOW);
+    const ics = buildIcs(toBookingCalendarEvent(booking, { t }), FIXED_NOW);
     expect(ics).toContain('DTSTART:20260910T140000Z');
     expect(ics).toContain('DTEND:20260910T150000Z');
     expect(ics).not.toContain('TZID');
   });
 
   it('carries no field beyond the allowed set: no note, no price, no owner id', () => {
-    const event = toBookingCalendarEvent(booking);
+    const event = toBookingCalendarEvent(booking, { t });
     expect(Object.keys(event).sort()).toEqual(['description', 'end', 'id', 'location', 'organizer', 'start', 'title', 'url']);
     expect(JSON.stringify(event)).not.toContain('secret note');
     expect(JSON.stringify(event)).not.toContain('owner-1');
   });
 
   it('leaves the organizer out when the business has no name', () => {
-    expect(toBookingCalendarEvent({ ...booking, business: { ...booking.business, name: null } }).organizer).toBeNull();
+    expect(toBookingCalendarEvent({ ...booking, business: { ...booking.business, name: null } }, { t }).organizer).toBeNull();
   });
 
   it('throws when neither a service nor a business name is available', () => {
-    expect(() => toBookingCalendarEvent({ ...booking, service: null, business: { ...booking.business, name: null } }))
+    expect(() => toBookingCalendarEvent({ ...booking, service: null, business: { ...booking.business, name: null } }, { t }))
       .toThrow(CalendarError);
   });
 
   it('throws when an instant is unusable', () => {
-    expect(() => toBookingCalendarEvent({ ...booking, startsAt: 'soon' })).toThrow(CalendarError);
+    expect(() => toBookingCalendarEvent({ ...booking, startsAt: 'soon' }, { t })).toThrow(CalendarError);
   });
 });

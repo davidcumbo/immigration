@@ -371,6 +371,11 @@ begin
     -- internal functions
     ('public.booking_slot_candidates(uuid,timestamptz,timestamptz,boolean,timestamptz)', 's', 'service', true, true),
     ('public.booking_business_state(uuid)', 's', 'service', true, true),
+    ('public.booking_request_terms(uuid,uuid,timestamptz,text)', 's', 'service', true, true),
+    ('public.booking_items(uuid[],uuid,text)', 's', 'service', true, true),
+    ('public.booking_notifications_write(uuid[],text[])', 'v', 'service', true, true),
+    ('public.booking_settings_of(uuid)', 's', 'service', true, true),
+    ('public.service_public_json(public.services,boolean,text)', 'i', 'service', false, false),
     ('public.video_bookings_open(uuid)', 's', 'service', true, true),
     ('public.bookings_notify()', 'v', 'service', true, true),
     ('public.bookings_enforce_transition()', 'v', 'service', true, true),
@@ -390,6 +395,8 @@ begin
     ('public.dispatch_notification_email(uuid)', null, 'service', true, false),
     ('public.validate_business_timezone()', null, 'service', false, false),
     ('public.moderate_service(uuid,text,text)', null, 'client', true, false),
+    ('public.moderate_service(uuid,text,text,timestamptz)', 'v', 'client', true, true),
+    ('public.mentoring_provision_claim(integer,integer)', null, 'service', true, false),
     ('public.fin_pending_approval_modules()', null, 'client', true, false),
     ('public.mentoring_booking_facts(uuid)', null, 'service', true, false),
     ('public.mentoring_upcoming()', null, 'client', true, false),
@@ -1051,8 +1058,9 @@ select pg_temp.check((select (pg_temp.decide('b_c3d', 'reject', '   '))->>'decis
 -- A refused decision costs nothing from the limiter: the counter moved only for the decisions that were made.
 reset role;
 select pg_temp.check(
-  (select coalesce(sum(hits), 0) from public.community_rate_limits where actor_id = pg_temp.id('OW') and action = 'booking.decide') = 5,
-  'only accepted decisions count against booking.decide');
+  (select coalesce(sum(hits), 0) from public.community_rate_limits where actor_id = pg_temp.id('OW') and action = 'booking.approve') = 2
+  and (select coalesce(sum(hits), 0) from public.community_rate_limits where actor_id = pg_temp.id('OW') and action = 'booking.reject') = 3,
+  'only decisions made count, approvals and rejections each against their own budget');
 select pg_temp.act('OW'); set local role authenticated;
 -- A request whose start has passed is expired: approve and reject are both refused (E11).
 select pg_temp.expect_hint($q$select pg_temp.decide('F_EXP', 'approve')$q$, 'booking_expired', '409');
@@ -1428,6 +1436,131 @@ select pg_temp.check(position(pg_temp.id('SRC_PAUSED')::text in public.get_cache
   'a paused service is not offered');
 select pg_temp.check(position(pg_temp.id('SRC_ARC')::text in public.get_cached_business_suggestions(pg_temp.id('BSUB'))::text) = 0,
   'an archived service is not offered');
+
+-- ── SECURITY REVIEW (2026-10-17) ───────────────────────────────────────────────────────────
+-- Fresh people and pages, so no count above moves.
+select pg_temp.act_none();
+do $$
+begin
+  perform pg_temp.usr('SEC_C'); perform pg_temp.usr('SEC_V'); perform pg_temp.usr('SEC_O'); perform pg_temp.usr('SEC_X');
+  perform pg_temp.usr('SEC_M'); perform pg_temp.usr('SEC_Z'); perform pg_temp.usr('SEC_Y');
+  perform pg_temp.biz('BSEC', 'SEC_O', 'active', 'Europe/Lisbon');
+  perform pg_temp.svc('SSEC', 'BSEC', 'Sessão segura');
+  perform pg_temp.svc('SSECV', 'BSEC', 'Sessão por vídeo', 'active', 60, 0, null, 'auto', 'optional');
+end $$;
+
+-- Booking and withdrawing in a loop stops after three withdrawals a day with one specialist.
+select pg_temp.act('SEC_C'); set local role authenticated;
+do $$
+declare v jsonb;
+begin
+  for i in 1 .. 3 loop
+    v := pg_temp.book('SSEC', pg_temp.day('D1'), lpad((8 + i)::text, 2, '0') || ':00');
+    perform public.booking_cancel((v->>'id')::uuid, null);
+  end loop;
+end $$;
+select pg_temp.expect_hint($q$select pg_temp.book('SSEC', pg_temp.day('D1'), '15:00')$q$, 'booking_limit_reached', '409', 'withdrawn');
+select pg_temp.check((select (pg_temp.book('SB2', pg_temp.day('D2'), '11:00'))->>'status') = 'pending', 'the withdrawal cap is per specialist');
+reset role;
+
+-- The same request twice returns the same booking (the replay), never a second one.
+select pg_temp.act('SEC_Y'); set local role authenticated;
+select pg_temp.check((select (pg_temp.book('SSEC', pg_temp.day('D2'), '16:00'))->>'id' = (pg_temp.book('SSEC', pg_temp.day('D2'), '16:00'))->>'id'),
+  'a repeated request returns the booking already made');
+reset role;
+
+-- Face-to-face sessions: three made a day per person, cancelled ones included; standard ones are not counted.
+update public.platform_settings set bool_value = true where key = 'mentoring_video_bookings';
+select pg_temp.act('SEC_V'); set local role authenticated;
+select set_config('test.v1', (pg_temp.book('SSECV', pg_temp.day('D2'), '09:00', 'video'))->>'id', false);
+select pg_temp.book('SSECV', pg_temp.day('D2'), '10:00', 'video');
+select pg_temp.book('SSECV', pg_temp.day('D2'), '11:00', 'video');
+select pg_temp.check((public.booking_cancel(current_setting('test.v1')::uuid, null))->>'status' = 'cancelled', 'a face-to-face session is cancelled');
+select pg_temp.expect_hint($q$select pg_temp.book('SSECV', pg_temp.day('D2'), '12:00', 'video')$q$, 'booking_limit_reached', '409', 'video_daily');
+select pg_temp.check((select (pg_temp.book('SSECV', pg_temp.day('D2'), '13:00', 'standard'))->>'status') = 'approved',
+  'the face-to-face cap leaves standard sessions alone');
+reset role;
+update public.platform_settings set bool_value = false where key = 'mentoring_video_bookings';
+
+-- Moderation: a member who is not staff is refused before anything happens — no notice, no charge.
+select set_config('test.notes_before', (select count(*)::text from public.notifications), false);
+select pg_temp.act('SEC_M'); set local role authenticated;
+select pg_temp.expect_state($q$select public.moderate_service(pg_temp.id('SSEC'), 'rejected', 'Mensagem falsa')$q$, '42501');
+select pg_temp.expect_state($q$select public.moderate_service(pg_temp.id('SSEC'), 'active', null, now())$q$, '42501');
+select pg_temp.expect_state($q$select * from public.fin_pending_approval_modules()$q$, '42501');
+reset role;
+select pg_temp.check((select count(*)::text from public.notifications) = current_setting('test.notes_before'),
+  'a refused moderation writes no notification');
+-- The moderator decides only on the version they reviewed: any other answers 409 service_changed.
+select pg_temp.act('AD'); set local role authenticated;
+select pg_temp.expect_hint(format($q$select public.moderate_service(pg_temp.id('SSEC'), 'rejected', null, %L::timestamptz)$q$,
+  (select updated_at - interval '1 second' from public.services where id = pg_temp.id('SSEC'))), 'service_changed', '409');
+select pg_temp.check((select (public.moderate_service(s.id, 'rejected', 'Reveja o texto', s.updated_at))->>'status' = 'rejected'
+                        from public.services s where s.id = pg_temp.id('SSEC')),
+  'the version the moderator reviewed is decided');
+reset role;
+
+-- A ban and a block read the same in the flags: neither approve nor message.
+select pg_temp.check((select bool_and(not (i.item->'can'->>'message')::boolean)
+                        from public.booking_items(array[pg_temp.id('F_BAN'), pg_temp.id('F_BM')], pg_temp.id('OW'), 'specialist') i),
+  'a banned customer and a customer who blocked the specialist read the same');
+select pg_temp.check((select (i.item->'can'->>'message')::boolean
+                        from public.booking_items(array[pg_temp.id('F_OK')], pg_temp.id('OW'), 'specialist') i),
+  'any other customer can be messaged');
+
+-- Pages: created and edited only by their owner (no page with someone else as its owner).
+alter table public.business_profiles enable row level security;
+grant select, insert, update on public.business_profiles to authenticated;
+create policy t_bp_select on public.business_profiles for select using (true);
+insert into public.business_profiles (id, owner_id, name, status) values (pg_temp.id('SEC_M'), pg_temp.id('SEC_V'), 'Página antiga', 'active');
+select pg_temp.act('SEC_X'); set local role authenticated;
+select pg_temp.expect_state(format($q$insert into public.business_profiles (id, owner_id, name) values (%L, %L, 'Página alheia')$q$,
+  pg_temp.id('SEC_X'), pg_temp.id('SEC_C')), '42501');
+insert into public.business_profiles (owner_id, name) values (pg_temp.id('SEC_X'), 'Página própria');
+reset role;
+select pg_temp.act('SEC_M'); set local role authenticated;
+update public.business_profiles set name = 'Tomada' where id = pg_temp.id('SEC_M');
+reset role;
+select pg_temp.check((select name = 'Página antiga' from public.business_profiles where id = pg_temp.id('SEC_M')),
+  'a page whose id is the caller''s own id is not theirs to edit');
+select pg_temp.check(exists (select 1 from public.business_profiles where owner_id = pg_temp.id('SEC_X')), 'a member creates their own page');
+drop policy t_bp_select on public.business_profiles;
+alter table public.business_profiles disable row level security;
+
+-- The schedule: a number that is not written as an integer is refused with the field's hint, not a cast error.
+select pg_temp.act('SEC_O'); set local role authenticated;
+select pg_temp.expect_hint($q$select pg_temp.save_avail(pg_temp.avail_with('Europe/Lisbon', null, '[]',
+  jsonb_build_object('min_notice_minutes', 240.0, 'max_advance_days', 90, 'buffer_minutes', 0, 'slot_step_minutes', 30)))$q$,
+  'availability_settings_invalid', '422', 'min_notice_minutes');
+select pg_temp.expect_hint($q$select pg_temp.save_avail(pg_temp.avail_with('Europe/Lisbon',
+  '[{"weekday": 1, "start_minute": 540.0, "end_minute": 600}]'::jsonb))$q$, 'availability_rules_invalid', '422');
+-- The zone list is read by members and written by nobody.
+select pg_temp.expect_state($q$insert into public.time_zone_names (name) values ('Mars/Olympus')$q$, '42501');
+select pg_temp.check(public.is_supported_time_zone('Europe/Lisbon') and not public.is_supported_time_zone('Mars/Olympus'),
+  'a member checks a zone against the list');
+reset role;
+
+-- Two legacy bookings that land on the same time once read in the zone (across the 2027-03-28 change in
+-- Lisbon) are not moved: the save succeeds, reports both, and the page takes no new booking until settled.
+select pg_temp.act_none();
+do $$
+begin
+  perform pg_temp.biz('BSECZ', 'SEC_Z', 'active', null, 'none');
+  perform pg_temp.svc('SSECZ', 'BSECZ', 'Antiga', 'active', 90);
+  perform pg_temp.mk_booking('Z_A', 'C1', 'BSECZ', 'SSECZ', 'approved', timestamp '2027-03-28 00:30' at time zone 'UTC', 90, 'UTC', null, null, true);
+  perform pg_temp.mk_booking('Z_B', 'C2', 'BSECZ', 'SSECZ', 'approved', timestamp '2027-03-28 02:00' at time zone 'UTC', 60, 'UTC', null, null, true);
+end $$;
+select pg_temp.act('SEC_Z'); set local role authenticated;
+select pg_temp.check((select (select count(*) from jsonb_array_elements(r->'conflicts') c
+                               where c->>'booking_id' in (pg_temp.id('Z_A')::text, pg_temp.id('Z_B')::text)) = 2
+                        from (select pg_temp.save_avail(pg_temp.avail_with('Europe/Lisbon')) as r) x),
+  'two legacy bookings that would collide in the zone are reported');
+reset role;
+select pg_temp.check((select bool_and(zone_assumed) from public.bookings where id in (pg_temp.id('Z_A'), pg_temp.id('Z_B'))),
+  'neither legacy booking moved');
+select pg_temp.act('C3'); set local role authenticated;
+select pg_temp.check((select (pg_temp.menu('BSECZ'))->>'reason') = 'no_schedule', 'the page takes no new booking until they are settled');
+reset role;
 
 do $$ begin raise notice 'ALL SCHEDULING V2 TESTS PASSED'; end $$;
 rollback;

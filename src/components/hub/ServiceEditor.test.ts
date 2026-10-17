@@ -159,6 +159,22 @@ describe('ServiceEditor: a new service', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('creates one service on a double click, since a create cannot be repeated safely', async () => {
+    let finish: (saved: ServiceOwner) => void = () => {};
+    harness.saveService.mockReturnValue(new Promise<ServiceOwner>((resolve) => { finish = resolve; }));
+    render(null);
+    act(() => setValue(fieldOf('serviceTitle'), 'Consulta'));
+    const save = buttonWith('save');
+    // Both clicks land before React re-renders the button as disabled.
+    await act(async () => {
+      save.click();
+      save.click();
+    });
+    expect(harness.saveService).toHaveBeenCalledTimes(1);
+    await act(async () => finish(owner({ status: 'pending' })));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('a paid service needs a value it can read in the currency’s decimals, and sends the currency with it', async () => {
     harness.saveService.mockResolvedValue(owner({ status: 'pending' }));
     render(null);
@@ -203,6 +219,21 @@ describe('ServiceEditor: an existing service', () => {
     expect(host!.textContent).toContain('Falta o preço.');
     act(() => switchWith('serviceFree').click());
     expect(buttonWith('serviceResubmit').disabled).toBe(false);
+  });
+
+  it('shows the moderator\'s message as written, dollar signs included', () => {
+    const message = 'Preço em $& e $\' e $` — reveja.';
+    render(owner({ status: 'rejected', adminMessage: message }));
+    expect(host!.textContent).toContain(`Mensagem da equipa: ${message}`);
+  });
+
+  it('can save again after a refusal', async () => {
+    harness.saveService.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(owner({ title: 'Novo título' }));
+    render(owner());
+    act(() => setValue(fieldOf('serviceTitle'), 'Novo título'));
+    await clickAsync(buttonWith('save'));
+    await clickAsync(buttonWith('save'));
+    expect(harness.saveService).toHaveBeenCalledTimes(2);
   });
 
   it('a pause alone does not resubmit a rejected service', () => {

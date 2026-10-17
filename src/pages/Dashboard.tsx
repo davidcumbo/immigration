@@ -260,7 +260,17 @@ export function Dashboard() {
                 {t('viewAll')}
               </Link>
             </div>
-            {upcomingItems.length === 0 ? (
+            {/* A failed read is said in red, never shown as "none" nor as the cards of an older read. */}
+            {upcoming.isPending ? (
+              <div className="flex justify-center py-6">
+                <Loader2 className="animate-spin text-accent" size={20} aria-label={t('loading')} />
+              </div>
+            ) : upcoming.isError ? (
+              <div className="flex flex-col items-start gap-3">
+                <p role="alert" className="text-sm font-semibold text-error">{t('hubLoadError')}</p>
+                <button type="button" className="ui-pill" onClick={() => void upcoming.refetch()}>{t('retry')}</button>
+              </div>
+            ) : upcomingItems.length === 0 ? (
               <p className="text-sm font-semibold text-muted-foreground">{t('hubNoUpcoming')}</p>
             ) : (
               <ul className="space-y-3">

@@ -39,7 +39,7 @@ import { ReviewStep } from './booking/ReviewStep';
 import { ServiceStep } from './booking/ServiceStep';
 import { SlotPicker } from './booking/SlotPicker';
 import { asksModality, modalityOf, nextStep, openingStep, previousStep, type BookingStep } from './booking/bookingSteps';
-import { buildSlotWeek, canGoBack, canShowWeek, defaultDay, emptyWeekNotice } from './booking/slotWeek';
+import { buildSlotWeek, canGoBack, canShowWeek, defaultDay, emptyWeekNotice, slotsWindowEnd } from './booking/slotWeek';
 
 /**
  * The booking flow, in one dialog: the service, the modality when it is a choice, the day and the
@@ -52,9 +52,11 @@ export function BookingModal() {
   if (!isOpen || !businessId) return null;
   // Signed out, the login prompt comes before any step: a booking is always made by a person.
   if (!user) return <LoginRequiredModal isOpen onClose={closeBooking} />;
+  // The account is part of the key: when another tab signs in as someone else, the flow starts over
+  // instead of carrying a typed note or a confirmation into the new account.
   return (
     <BookingFlow
-      key={`${businessId}:${serviceId ?? ''}`}
+      key={`${user.id}:${businessId}:${serviceId ?? ''}`}
       businessId={businessId}
       serviceId={serviceId}
       viewerId={user.id}
@@ -109,17 +111,20 @@ function BookingFlow({ businessId, serviceId, viewerId, onClose }: FlowProps) {
   const slotsKey = queryKeys.bookings.slots(viewerId, slotServiceId, week.fromIso);
   const slotsQuery = useQuery({
     queryKey: slotsKey,
-    queryFn: () => fetchSlots(slotServiceId, week.fromIso, week.toIso),
+    queryFn: () => fetchSlots(slotServiceId, week.fromIso, slotsWindowEnd(week.toIso, serverNow())),
     enabled: slotServiceId !== '' && (step === 'slot' || step === 'review'),
     ...sensitiveQueryOptions(),
   });
   const slotWindow = slotsQuery.data;
   const businessZone = slotWindow?.timeZone ?? menu?.business.timeZone ?? null;
   const now = serverNow();
-  const model = slotWindow
-    ? buildSlotWeek({ weekFromIso: week.fromIso, slots: slotWindow.slots, refused, viewerZone, now })
+  // A week that could not be read offers nothing, not the times an earlier read left behind; its
+  // strip still stands, so the customer can change week or ask again.
+  const offered = slotsQuery.isError ? [] : slotWindow?.slots;
+  const model = offered
+    ? buildSlotWeek({ weekFromIso: week.fromIso, slots: offered, refused, viewerZone, now })
     : null;
-  const nextAllowed = canShowWeek(shiftWeek(week.fromIso, viewerZone, 1).fromIso, slotWindow?.horizonEndsAt ?? null);
+  const nextAllowed = canShowWeek(shiftWeek(week.fromIso, viewerZone, 1).fromIso, slotWindow?.horizonEndsAt ?? null, now);
   const horizonDay = slotWindow?.horizonEndsAt ? localDayOf(slotWindow.horizonEndsAt, viewerZone) : null;
 
   // Focus follows the step, so a screen reader announces the step the customer moved to.
@@ -127,9 +132,16 @@ function BookingFlow({ businessId, serviceId, viewerId, onClose }: FlowProps) {
     titleRef.current?.focus();
   }, [step]);
 
+  // Set and read synchronously: TanStack's isPending reaches React a render late, and a second
+  // click inside that gap would send a second request.
+  const creating = useRef(false);
   const create = useMutation({
     mutationFn: createBooking,
+    onSettled: () => {
+      creating.current = false;
+    },
     onSuccess: async (item) => {
+      setNotice(null);
       setResult(item);
       await invalidateScheduling(queryClient, viewerId);
     },
@@ -173,7 +185,8 @@ function BookingFlow({ businessId, serviceId, viewerId, onClose }: FlowProps) {
     : undefined;
 
   const confirm = () => {
-    if (!service || !instant) return;
+    if (!service || !instant || creating.current) return;
+    creating.current = true;
     create.mutate({ serviceId: service.id, startsAt: instant, mode: modalityOf(service, mode), note: note.trim() || null });
   };
 
@@ -230,8 +243,7 @@ function BookingFlow({ businessId, serviceId, viewerId, onClose }: FlowProps) {
       return <ModeStep titleRef={titleRef} value={mode} onChange={setMode} />;
     }
     if (step === 'slot') {
-      if (slotsQuery.isError) return <p role="alert" className="text-error text-sm">{t(bookingErrorMessageKey(slotsQuery.error))}</p>;
-      if (!model || !businessZone) return <p className="ui-row-desc">{t('loading')}</p>;
+      if (!model) return <p className="ui-row-desc">{t('loading')}</p>;
       return (
         <SlotPicker
           titleRef={titleRef}
@@ -248,10 +260,12 @@ function BookingFlow({ businessId, serviceId, viewerId, onClose }: FlowProps) {
           canGoBack={canGoBack(week.fromIso, weekRange(now, viewerZone).fromIso)}
           canGoForward={nextAllowed}
           onWeek={moveWeek}
-          emptyNotice={emptyWeekNotice(model, nextAllowed)}
+          emptyNotice={emptyWeekNotice(model, nextAllowed, slotWindow?.reason ?? null)}
           horizonText={horizonDay ? formatLocalDay(horizonDay, locale, { day: 'numeric', month: 'long', year: 'numeric' }) : null}
           onMessage={messageOwner}
           busy={slotsQuery.isFetching}
+          failure={slotsQuery.isError ? t(bookingErrorMessageKey(slotsQuery.error)) : null}
+          onRetry={() => { void slotsQuery.refetch(); }}
         />
       );
     }
@@ -269,6 +283,7 @@ function BookingFlow({ businessId, serviceId, viewerId, onClose }: FlowProps) {
           service={service}
           mode={modalityOf(service, mode)}
           when={when}
+          customerZone={viewerZone}
           note={note}
           onNote={setNote}
         />
@@ -276,7 +291,7 @@ function BookingFlow({ businessId, serviceId, viewerId, onClose }: FlowProps) {
     }
     if (step === 'done' && result) {
       const when = formatBookingWhen(result, 'customer', viewerZone, locale, t);
-      const calendarEvent = result.can.calendar ? toBookingCalendarEvent(result, { origin: window.location.origin }) : null;
+      const calendarEvent = result.can.calendar ? toBookingCalendarEvent(result, { origin: window.location.origin, t }) : null;
       return <DoneStep titleRef={titleRef} item={result} when={when} calendarEvent={calendarEvent} onDone={onClose} />;
     }
     return null;

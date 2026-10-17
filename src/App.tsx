@@ -149,6 +149,7 @@ function BookingModalSlot() {
 // Wrapper for BusinessPage to provide real data from Supabase
 function BusinessPageWrapper() {
   const { id } = useParams();
+  const { t } = useLanguage();
   const { user } = useAuth();
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);

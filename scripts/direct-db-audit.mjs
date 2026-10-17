@@ -70,7 +70,16 @@ import path from 'node:path';
 // reads only that tab used (−9); AdComposerModal's `ad_plans` read and `advertisements` insert
 // (−2); lib/shortsAds.ts' two `advertisements` reads for the old ad page (−2); the professional
 // hub's `advertisements` read (−1).
-const BASELINE = 705;
+// 2026-10-17: 687 after services and scheduling v2: the browser no longer reads or writes `services`
+// and `bookings` itself — the owner's list, the public menu, the booking flow, the agenda and the
+// customer's bookings go through the scheduling RPCs (lib/serviceCatalog.ts, lib/availability.ts,
+// lib/bookings.ts: +11, booking_taken_slots −1). Gone: the `services` reads and writes of App,
+// BusinessPage, ServicesSection and servicesDirectory (−9), the `bookings` reads and writes of
+// BookingModal, BusinessPage, ScheduleSection, Dashboard, MessagesPage, MyReservationsPage and
+// ProfilePage (−12), their `business_profiles` lookups (−4) and BusinessPage's `notifications`
+// inserts (−3), which the database now writes; MyReservationsPage's event read moved to
+// lib/eventReservations.ts (±1).
+const BASELINE = 687;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.

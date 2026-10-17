@@ -602,7 +602,8 @@ body .ui-segmented > button {
   font-weight: 600;
 }
 body .ui-segmented > button[aria-pressed="true"],
-body .ui-segmented > button[aria-selected="true"] {
+body .ui-segmented > button[aria-selected="true"],
+body .ui-segmented > button[aria-checked="true"] {
   color: var(--color-foreground);
   background: var(--color-surface);
 }

@@ -3,6 +3,9 @@ import type { Json } from './database.types';
 import type { Currency } from './financeClient';
 import { formatMoney } from './money';
 import { rpcRefusal } from './rpcFallback';
+import {
+  isWireInteger, isWireIntegerOrNull, isWireRecord, isWireStringOrNull, wireOneOf, wireShapeError,
+} from './schedulingWire';
 import { WorkerApiError } from './socialApi';
 
 // A specialist's services: the types the scheduling RPCs speak (camelCase after the parsers),
@@ -114,55 +117,33 @@ export const SERVICE_FIELD_ERROR_KEYS: Record<keyof ServiceFields, string> = {
 // One per payload. A shape the contract does not promise is a bug to surface, never half-data
 // to render, so each throws an Error naming itself and the key.
 
-type Row = Record<string, unknown>;
-
-function isRow(raw: unknown): raw is Row {
-  return typeof raw === 'object' && raw !== null && !Array.isArray(raw);
-}
-
-function shapeError(parser: string, key: string): Error {
-  return new Error(`${parser}: unexpected ${key}`);
-}
-
-function oneOf<T extends string>(values: readonly T[], raw: unknown): T | undefined {
-  return values.find((value) => value === raw);
-}
-
 function isSessionMinutes(raw: unknown): raw is SessionMinutes {
   return SESSION_MINUTE_OPTIONS.some((minutes) => minutes === raw);
 }
 
-function stringOrNull(raw: unknown): raw is string | null {
-  return raw === null || typeof raw === 'string';
-}
-
-function integerOrNull(raw: unknown): raw is number | null {
-  return raw === null || (typeof raw === 'number' && Number.isInteger(raw));
-}
-
 export function parseServicePublic(raw: unknown): ServicePublic {
   const name = 'parseServicePublic';
-  if (!isRow(raw)) throw shapeError(name, 'row');
+  if (!isWireRecord(raw)) throw wireShapeError(name, 'row');
   const { id, title, description, session_minutes: sessionMinutes, turnaround_value: turnaroundValue, price, currency, paused, bookable } = raw;
-  const turnaroundUnit = raw.turnaround_unit === null ? null : oneOf(TURNAROUND_UNITS, raw.turnaround_unit);
-  const confirmation = oneOf(CONFIRMATIONS, raw.confirmation);
-  const videoMode = oneOf(VIDEO_MODES, raw.video_mode);
-  const status = oneOf(STATUSES, raw.status);
-  if (typeof id !== 'string') throw shapeError(name, 'id');
-  if (typeof title !== 'string') throw shapeError(name, 'title');
-  if (typeof description !== 'string') throw shapeError(name, 'description');
-  if (!isSessionMinutes(sessionMinutes)) throw shapeError(name, 'session_minutes');
-  if (!integerOrNull(turnaroundValue)) throw shapeError(name, 'turnaround_value');
-  if (turnaroundUnit === undefined) throw shapeError(name, 'turnaround_unit');
-  if ((turnaroundValue === null) !== (turnaroundUnit === null)) throw shapeError(name, 'turnaround');
-  if (typeof price !== 'number' || !(price >= 0)) throw shapeError(name, 'price');
-  if (!stringOrNull(currency)) throw shapeError(name, 'currency');
-  if (!confirmation) throw shapeError(name, 'confirmation');
-  if (!videoMode) throw shapeError(name, 'video_mode');
-  if (!status) throw shapeError(name, 'status');
-  if (typeof paused !== 'boolean') throw shapeError(name, 'paused');
+  const turnaroundUnit = raw.turnaround_unit === null ? null : wireOneOf(TURNAROUND_UNITS, raw.turnaround_unit);
+  const confirmation = wireOneOf(CONFIRMATIONS, raw.confirmation);
+  const videoMode = wireOneOf(VIDEO_MODES, raw.video_mode);
+  const status = wireOneOf(STATUSES, raw.status);
+  if (typeof id !== 'string') throw wireShapeError(name, 'id');
+  if (typeof title !== 'string') throw wireShapeError(name, 'title');
+  if (typeof description !== 'string') throw wireShapeError(name, 'description');
+  if (!isSessionMinutes(sessionMinutes)) throw wireShapeError(name, 'session_minutes');
+  if (!isWireIntegerOrNull(turnaroundValue)) throw wireShapeError(name, 'turnaround_value');
+  if (turnaroundUnit === undefined) throw wireShapeError(name, 'turnaround_unit');
+  if ((turnaroundValue === null) !== (turnaroundUnit === null)) throw wireShapeError(name, 'turnaround');
+  if (typeof price !== 'number' || !(price >= 0)) throw wireShapeError(name, 'price');
+  if (!isWireStringOrNull(currency)) throw wireShapeError(name, 'currency');
+  if (!confirmation) throw wireShapeError(name, 'confirmation');
+  if (!videoMode) throw wireShapeError(name, 'video_mode');
+  if (!status) throw wireShapeError(name, 'status');
+  if (typeof paused !== 'boolean') throw wireShapeError(name, 'paused');
   // Directory rows are read straight from the table and carry no `bookable`: absent means unknown.
-  if (bookable !== undefined && bookable !== null && typeof bookable !== 'boolean') throw shapeError(name, 'bookable');
+  if (bookable !== undefined && bookable !== null && typeof bookable !== 'boolean') throw wireShapeError(name, 'bookable');
   return {
     id, title, description, sessionMinutes,
     turnaroundValue, turnaroundUnit, price, currency, confirmation, videoMode, status, paused,
@@ -173,34 +154,34 @@ export function parseServicePublic(raw: unknown): ServicePublic {
 export function parseServiceOwner(raw: unknown): ServiceOwner {
   const name = 'parseServiceOwner';
   const service = parseServicePublic(raw);
-  if (!isRow(raw)) throw shapeError(name, 'row');
+  if (!isWireRecord(raw)) throw wireShapeError(name, 'row');
   const { admin_message: adminMessage, created_at: createdAt, updated_at: updatedAt, upcoming_count: upcomingCount } = raw;
-  if (service.bookable === null) throw shapeError(name, 'bookable');
-  if (!stringOrNull(adminMessage)) throw shapeError(name, 'admin_message');
-  if (typeof createdAt !== 'string') throw shapeError(name, 'created_at');
-  if (typeof updatedAt !== 'string') throw shapeError(name, 'updated_at');
-  if (typeof upcomingCount !== 'number' || !Number.isInteger(upcomingCount) || upcomingCount < 0) throw shapeError(name, 'upcoming_count');
+  if (service.bookable === null) throw wireShapeError(name, 'bookable');
+  if (!isWireStringOrNull(adminMessage)) throw wireShapeError(name, 'admin_message');
+  if (typeof createdAt !== 'string') throw wireShapeError(name, 'created_at');
+  if (typeof updatedAt !== 'string') throw wireShapeError(name, 'updated_at');
+  if (!isWireInteger(upcomingCount) || upcomingCount < 0) throw wireShapeError(name, 'upcoming_count');
   return { ...service, bookable: service.bookable, adminMessage, createdAt, updatedAt, upcomingCount };
 }
 
 function parseCurrency(raw: unknown): ServiceCurrency {
   const name = 'parseCurrency';
-  if (!isRow(raw)) throw shapeError(name, 'row');
+  if (!isWireRecord(raw)) throw wireShapeError(name, 'row');
   const { code, name: label, symbol, minor_units: minorUnits } = raw;
-  if (typeof code !== 'string' || typeof label !== 'string' || !stringOrNull(symbol)
-      || typeof minorUnits !== 'number' || !Number.isInteger(minorUnits)) throw shapeError(name, 'row');
+  if (typeof code !== 'string' || typeof label !== 'string' || !isWireStringOrNull(symbol)
+      || !isWireInteger(minorUnits)) throw wireShapeError(name, 'row');
   return { code, name: label, symbol, minor_units: minorUnits };
 }
 
 function parseMyServices(raw: unknown): MyServices {
   const name = 'parseMyServices';
-  if (!isRow(raw)) throw shapeError(name, 'row');
+  if (!isWireRecord(raw)) throw wireShapeError(name, 'row');
   const { business_id: businessId, ready, video_available: videoAvailable, services, currencies } = raw;
-  if (typeof businessId !== 'string') throw shapeError(name, 'business_id');
-  if (typeof ready !== 'boolean') throw shapeError(name, 'ready');
-  if (typeof videoAvailable !== 'boolean') throw shapeError(name, 'video_available');
-  if (!Array.isArray(services)) throw shapeError(name, 'services');
-  if (!Array.isArray(currencies)) throw shapeError(name, 'currencies');
+  if (typeof businessId !== 'string') throw wireShapeError(name, 'business_id');
+  if (typeof ready !== 'boolean') throw wireShapeError(name, 'ready');
+  if (typeof videoAvailable !== 'boolean') throw wireShapeError(name, 'video_available');
+  if (!Array.isArray(services)) throw wireShapeError(name, 'services');
+  if (!Array.isArray(currencies)) throw wireShapeError(name, 'currencies');
   return {
     businessId, ready, videoAvailable,
     services: services.map(parseServiceOwner),
@@ -243,8 +224,8 @@ export async function saveService(id: string | null, input: ServiceInput): Promi
 export async function removeService(id: string): Promise<'deleted' | 'archived'> {
   const { data, error } = await supabase.rpc('service_remove', { p_service_id: id });
   if (error) throw error;
-  const result = isRow(data) ? oneOf(['deleted', 'archived'] as const, data.result) : undefined;
-  if (!result) throw shapeError('removeService', 'result');
+  const result = isWireRecord(data) ? wireOneOf(['deleted', 'archived'] as const, data.result) : undefined;
+  if (!result) throw wireShapeError('removeService', 'result');
   return result;
 }
 
@@ -350,7 +331,7 @@ export function validateServiceInput(
     else if ((turnaroundValue === null) !== (turnaroundUnit === null)) errors.turnaroundValue = SERVICE_FIELD_ERROR_KEYS.turnaroundValue;
     else if (turnaroundValue !== null && (!Number.isInteger(turnaroundValue) || turnaroundValue < 1 || turnaroundValue > TURNAROUND_MAX)) {
       errors.turnaroundValue = SERVICE_FIELD_ERROR_KEYS.turnaroundValue;
-    } else if (turnaroundUnit !== null && !oneOf(TURNAROUND_UNITS, turnaroundUnit)) {
+    } else if (turnaroundUnit !== null && !wireOneOf(TURNAROUND_UNITS, turnaroundUnit)) {
       errors.turnaroundUnit = SERVICE_FIELD_ERROR_KEYS.turnaroundUnit;
     }
   }
@@ -367,10 +348,10 @@ export function validateServiceInput(
   else if (priced && !option && (mode === 'create' || currency !== undefined)) errors.currency = SERVICE_FIELD_ERROR_KEYS.currency;
   else if (priced && option && !errors.price && !hasAtMostDecimals(price, option.minor_units)) errors.price = 'serviceErrorPriceDecimals';
 
-  if (input.confirmation !== undefined && !oneOf(CONFIRMATIONS, input.confirmation)) {
+  if (input.confirmation !== undefined && !wireOneOf(CONFIRMATIONS, input.confirmation)) {
     errors.confirmation = SERVICE_FIELD_ERROR_KEYS.confirmation;
   }
-  if (input.videoMode !== undefined && !oneOf(VIDEO_MODES, input.videoMode)) {
+  if (input.videoMode !== undefined && !wireOneOf(VIDEO_MODES, input.videoMode)) {
     errors.videoMode = SERVICE_FIELD_ERROR_KEYS.videoMode;
   }
   return errors;
@@ -399,7 +380,7 @@ export function serviceStatusKey(service: Pick<ServicePublic, 'status' | 'paused
 // ── Errors ─────────────────────────────────────────────────────────────────────────────────
 
 function errorCode(error: unknown): string | null {
-  return isRow(error) && typeof error.code === 'string' ? error.code : null;
+  return isWireRecord(error) && typeof error.code === 'string' ? error.code : null;
 }
 
 const SHARED_HINT_KEYS: Record<string, string> = {

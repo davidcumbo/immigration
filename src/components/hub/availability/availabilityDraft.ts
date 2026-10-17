@@ -1,5 +1,5 @@
 import {
-  MAX_INTERVALS_PER_DAY, validateTimeOff, validateWeeklyRules,
+  MAX_INTERVALS_PER_DAY, validateTimeOff, validateTimeZone, validateWeeklyRules,
   type Availability, type AvailabilityInput, type BookingRules, type Weekday, type WeeklyRule,
 } from '../../../lib/availability';
 
@@ -97,10 +97,18 @@ export function optionsIncluding(presets: readonly number[], current: number): n
   return presets.includes(current) ? [...presets] : [...presets, current].sort((a, b) => a - b);
 }
 
+/**
+ * The zones the picker offers: the browser's list, plus the zone the editor opened on when the browser
+ * does not list it (Chrome lists Asia/Calcutta, not the Asia/Kolkata the server may hold).
+ */
+export function zonesIncluding(zones: readonly string[], opened: string): string[] {
+  return zones.includes(opened) ? [...zones] : [...zones, opened].sort();
+}
+
 // ── Validation ─────────────────────────────────────────────────────────────────────────────
 
 interface AvailabilityDraftErrors {
-  /** i18n key, or null when the zone is one the server accepts. */
+  /** i18n key, or null when the zone has a shape the server accepts and this browser can use. */
   timeZone: string | null;
   /** i18n key for "Marcar até N dias" outside 1..365; the other settings come from fixed options. */
   maxAdvanceDays: string | null;
@@ -110,13 +118,13 @@ interface AvailabilityDraftErrors {
 }
 
 /**
- * The editor's mirror of availability_save's checks. `zones` is the list of zones the server
- * accepts and `today` the business's local date: both are inputs so the rules stay pure.
+ * The editor's mirror of availability_save's checks. `today` is the business's local date, an input
+ * so the rules stay pure.
  */
-export function validateAvailabilityDraft(draft: AvailabilityInput, today: string, zones: readonly string[]): AvailabilityDraftErrors {
+export function validateAvailabilityDraft(draft: AvailabilityInput, today: string): AvailabilityDraftErrors {
   const { maxAdvanceDays } = draft.settings;
   return {
-    timeZone: zones.includes(draft.timeZone) ? null : 'availabilityErrorTimeZone',
+    timeZone: validateTimeZone(draft.timeZone),
     maxAdvanceDays: Number.isInteger(maxAdvanceDays) && maxAdvanceDays >= 1 && maxAdvanceDays <= 365 ? null : 'availabilityErrorMaxAdvance',
     rules: validateWeeklyRules(draft.rules),
     timeOff: draft.timeOff.map((range) => validateTimeOff(range, today)),

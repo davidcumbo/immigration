@@ -4,6 +4,7 @@ import type { BookingMode } from '../../lib/bookings';
 import type { ServicePublic } from '../../lib/serviceCatalog';
 import { formatServicePrice, formatSession } from '../../lib/serviceCatalog';
 import { localeTag } from '../../lib/i18n/language';
+import { fillCopy } from '../../lib/bookingTime';
 import { StepTitle } from './StepTitle';
 
 /** The longest note the server keeps: 500 characters, after trimming (booking_note_invalid past it). */
@@ -13,12 +14,14 @@ const NOTE_MAX_LENGTH = 500;
  * The last look before the request is sent: what is being booked, how it will be confirmed, and what
  * the customer should know about payment and video. Every line states a rule the server enforces.
  */
-export function ReviewStep({ titleRef, service, mode, when, note, onNote }: {
+export function ReviewStep({ titleRef, service, mode, when, customerZone, note, onNote }: {
   titleRef: React.RefObject<HTMLHeadingElement | null>;
   service: ServicePublic;
   mode: BookingMode;
   /** The moment, read in the customer's zone (formatBookingWhen). */
   when: string;
+  /** The device's zone, which the request carries so the specialist also sees the customer's clock. */
+  customerZone: string;
   note: string;
   onNote: (text: string) => void;
 }) {
@@ -51,6 +54,8 @@ export function ReviewStep({ titleRef, service, mode, when, note, onNote }: {
         {paid && <li>{t('bookingPaymentNote')}</li>}
         {service.confirmation === 'manual' && <li>{t('bookingHoldNote')}</li>}
         {mode === 'video' && <li>{t('bookingVideoNote')}</li>}
+        {/* The zone goes with the request (createBooking): the customer is told before sending it. */}
+        <li>{fillCopy(t('bookingZoneShared'), { zone: customerZone })}</li>
       </ul>
 
       <label className="block">

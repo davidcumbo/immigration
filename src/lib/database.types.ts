@@ -13422,10 +13422,20 @@ export type Database = {
         Args: { p_note?: string; p_post_id: string; p_status: string }
         Returns: Json
       }
-      moderate_service: {
-        Args: { p_note?: string; p_service_id: string; p_status: string }
-        Returns: Json
-      }
+      moderate_service:
+        | {
+            Args: { p_note?: string; p_service_id: string; p_status: string }
+            Returns: Json
+          }
+        | {
+            Args: {
+              p_note: string
+              p_seen_updated_at: string
+              p_service_id: string
+              p_status: string
+            }
+            Returns: Json
+          }
       my_blocked_users: { Args: never; Returns: Json }
       my_event_qr: { Args: { p_event_id: string }; Returns: Json }
       notify_new_follow: {

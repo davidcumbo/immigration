@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildSlotWeek, canGoBack, canShowWeek, defaultDay, emptyWeekNotice, offeredSlots } from './slotWeek';
+import { buildSlotWeek, canGoBack, canShowWeek, defaultDay, emptyWeekNotice, offeredSlots, slotsWindowEnd } from './slotWeek';
 
 // Monday 19 October 2026 in Lisbon (UTC+1) starts at 2026-10-18T23:00Z.
 const WEEK = '2026-10-18T23:00:00.000Z';
 const NOW = Date.parse('2026-10-20T08:00:00Z');
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 const NONE: ReadonlySet<number> = new Set();
 
 describe('buildSlotWeek', () => {
@@ -66,16 +68,43 @@ describe('week navigation', () => {
 
   it('shows a week only while it starts before the horizon', () => {
     const horizon = '2026-11-01T00:00:00.000Z';
-    expect(canShowWeek('2026-10-25T23:00:00.000Z', horizon)).toBe(true);
-    expect(canShowWeek('2026-11-01T00:00:00.000Z', horizon)).toBe(false);
-    expect(canShowWeek(WEEK, null)).toBe(false);
+    expect(canShowWeek('2026-10-25T23:00:00.000Z', horizon, NOW)).toBe(true);
+    expect(canShowWeek('2026-11-01T00:00:00.000Z', horizon, NOW)).toBe(false);
+    expect(canShowWeek(WEEK, null, NOW)).toBe(false);
+  });
+
+  it('never opens a week past the reach of the slots route, whatever the horizon says', () => {
+    // The Worker refuses a window ending more than 366 days after its clock (worker/bookings/api.ts).
+    const farHorizon = '2028-01-01T00:00:00.000Z';
+    const reach = NOW + 366 * DAY - HOUR;
+    expect(canShowWeek(new Date(reach - HOUR).toISOString(), farHorizon, NOW)).toBe(true);
+    expect(canShowWeek(new Date(reach).toISOString(), farHorizon, NOW)).toBe(false);
   });
 
   it('says what an empty week means: nothing this week, or nothing until the horizon', () => {
     const empty = buildSlotWeek({ weekFromIso: WEEK, slots: [], refused: NONE, viewerZone: 'Europe/Lisbon', now: NOW });
     const busy = buildSlotWeek({ weekFromIso: WEEK, slots: ['2026-10-21T08:00:00Z'], refused: NONE, viewerZone: 'Europe/Lisbon', now: NOW });
-    expect(emptyWeekNotice(empty, true)).toBe('nextWeek');
-    expect(emptyWeekNotice(empty, false)).toBe('untilHorizon');
-    expect(emptyWeekNotice(busy, true)).toBeNull();
+    expect(emptyWeekNotice(empty, true, null)).toBe('nextWeek');
+    expect(emptyWeekNotice(empty, false, null)).toBe('untilHorizon');
+    expect(emptyWeekNotice(busy, true, null)).toBeNull();
+  });
+
+  it('says why a window the server calls unbookable offers nothing, instead of naming a horizon it has not', () => {
+    const empty = buildSlotWeek({ weekFromIso: WEEK, slots: [], refused: NONE, viewerZone: 'Europe/Lisbon', now: NOW });
+    expect(emptyWeekNotice(empty, false, 'no_schedule')).toBe('noSchedule');
+    expect(emptyWeekNotice(empty, false, 'unavailable')).toBe('unavailable');
+  });
+});
+
+describe('slotsWindowEnd', () => {
+  it('keeps the week end while it lies inside the reach of the slots route', () => {
+    expect(slotsWindowEnd('2026-10-26T00:00:00.000Z', NOW)).toBe('2026-10-26T00:00:00.000Z');
+  });
+
+  it('cuts the last week at the reach, so the Worker never answers 400 for it', () => {
+    const lastWeekEnd = new Date(NOW + 372 * DAY).toISOString();
+    const end = Date.parse(slotsWindowEnd(lastWeekEnd, NOW));
+    expect(end).toBe(NOW + 366 * DAY - HOUR);
+    expect(end).toBeLessThanOrEqual(NOW + 366 * DAY);
   });
 });

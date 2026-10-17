@@ -24,8 +24,8 @@ export function BookingReasonDialog({ kind, pending, error, onConfirm, onClose }
   const [missing, setMissing] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
 
-  // The field takes the focus, not the heading: the dialog is there to be written in. Modal focuses the
-  // heading when it opens, and this effect runs after it.
+  // The field takes the focus, not the heading: the dialog is there to be written in. This effect runs
+  // before Modal's, and Modal leaves the focus alone once it is inside the dialog.
   useEffect(() => {
     field.current?.focus();
   }, []);

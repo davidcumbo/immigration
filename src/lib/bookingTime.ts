@@ -1,8 +1,8 @@
 /**
  * The one owner of zone logic for bookings (A62). An instant travels as an ISO string and is shown
  * in a zone chosen here. Every Intl call that takes a stored zone is guarded: a zone the runtime
- * does not know formats the same clock in UTC and shows the raw zone name, so no formatter throws
- * (A23). Pure: no React, no I/O.
+ * does not know is read, and labelled, as UTC, so no formatter throws and no clock is shown under a
+ * name it does not belong to (A23). Pure: no React, no I/O.
  */
 import type { BookingViewerRole } from './bookings';
 
@@ -10,10 +10,11 @@ const UTC = 'UTC';
 const MINUTE_MS = 60_000;
 
 /**
- * Mirrors public.is_supported_time_zone (A23): UTC, or a region/city name. The posix/ names, Factory
- * and the legacy aliases are refused by the server, so the picker never offers them.
+ * The name rule of public.time_zone_names (A23): UTC, or a region/city name. The posix/ names, Factory
+ * and the legacy aliases are refused by the server, so the picker never offers them and the schedule
+ * editor (lib/availability.ts) checks a zone against the same rule.
  */
-const TIME_ZONE_NAME = /^(Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific|Etc)\/[A-Za-z0-9_+-]+(\/[A-Za-z0-9_+-]+)?$/;
+export const TIME_ZONE_NAME = /^(Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific|Etc)\/[A-Za-z0-9_+-]+(\/[A-Za-z0-9_+-]+)?$/;
 
 /** The device's zone. UTC when the runtime cannot say; the server then stores no customer zone, which is not an error. */
 export function viewerTimeZone(): string {
@@ -68,15 +69,24 @@ function wallFormatter(timeZone: string): Intl.DateTimeFormat {
   return formatter;
 }
 
+/** Whether the runtime knows the zone. An older browser can lack a zone the server accepts. */
+function knowsZone(timeZone: string): boolean {
+  try {
+    wallFormatter(timeZone);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The zone an instant is actually read in: the zone itself, or UTC when the runtime does not know it. */
+function readableZone(timeZone: string): string {
+  return knowsZone(timeZone) ? timeZone : UTC;
+}
+
 /** The wall clock an instant reads in a zone. An unknown zone reads as UTC; no caller takes that as a fact about the zone. */
 function wallClock(ms: number, timeZone: string): WallClock {
-  let formatter: Intl.DateTimeFormat;
-  try {
-    formatter = wallFormatter(timeZone);
-  } catch {
-    formatter = wallFormatter(UTC);
-  }
-  const parts = formatter.formatToParts(ms);
+  const parts = wallFormatter(readableZone(timeZone)).formatToParts(ms);
   const value = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((part) => part.type === type)?.value);
   return {
     year: value('year'),
@@ -183,31 +193,42 @@ export function shiftWeek(fromIso: string, timeZone: string, weeks: number): { f
 // ── Words and clocks ────────────────────────────────────────────────────────────────────────
 
 /**
- * One Intl call for a stored zone. An unknown zone formats the same clock in UTC, and an unknown
- * locale formats with the runtime's own: the attempts run from the most to the least specific.
+ * One Intl formatter for a stored zone. The zone is the one the clock is really read in (UTC for a
+ * zone the runtime does not know), and an unknown locale falls back to the runtime's own.
  */
-function formatIn(instant: number, timeZone: string, locale: string, options: Intl.DateTimeFormatOptions): string {
-  const attempts: Array<[string | undefined, string]> = [[locale, timeZone], [locale, UTC], [undefined, UTC]];
-  for (const [attemptLocale, attemptZone] of attempts) {
+function formatterIn(timeZone: string, locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat | null {
+  for (const attemptLocale of [locale, undefined]) {
     try {
-      return new Intl.DateTimeFormat(attemptLocale, { ...options, timeZone: attemptZone }).format(instant);
+      return new Intl.DateTimeFormat(attemptLocale, { ...options, timeZone: readableZone(timeZone) });
     } catch {
       // The next attempt.
     }
   }
-  return new Date(instant).toISOString();
+  return null;
 }
 
-/** The short name a zone has at an instant ("WEST", "GMT+1"); the raw zone name when the runtime does not know the zone. */
+function formatIn(instant: number, timeZone: string, locale: string, options: Intl.DateTimeFormatOptions): string {
+  return formatterIn(timeZone, locale, options)?.format(instant) ?? new Date(instant).toISOString();
+}
+
+/**
+ * The short name a zone has at an instant ("WEST", "GMT+1"). A zone the runtime does not know is
+ * labelled UTC, because UTC is the clock formatIn printed for it.
+ */
 function zoneLabel(instant: number, timeZone: string, locale: string): string {
-  try {
-    const part = new Intl.DateTimeFormat(locale, { timeZone, timeZoneName: 'short' })
-      .formatToParts(instant)
-      .find((candidate) => candidate.type === 'timeZoneName');
-    return part?.value ?? timeZone;
-  } catch {
-    return timeZone;
-  }
+  const part = formatterIn(timeZone, locale, { timeZoneName: 'short' })
+    ?.formatToParts(instant)
+    .find((candidate) => candidate.type === 'timeZoneName');
+  return part?.value ?? readableZone(timeZone);
+}
+
+/**
+ * A translated sentence with its {name} placeholders filled, so each language keeps its own word
+ * order. Each value goes in through a function: a value holding "$&" or "$'" is written as it is,
+ * never expanded the way a replacement string would be. A placeholder with no value stays as written.
+ */
+export function fillCopy(template: string, values: Readonly<Record<string, string>>): string {
+  return template.replace(/\{(\w+)\}/g, (whole, name: string) => (Object.prototype.hasOwnProperty.call(values, name) ? values[name] : whole));
 }
 
 const CLOCK_OPTIONS: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
@@ -243,7 +264,8 @@ export interface BookingWhen {
 /**
  * A booking's time as one line: "terça-feira, 21 de outubro, 09:30–10:30 WEST". The customer reads it
  * in their own zone and the specialist in the business's. The other party's clock is added in brackets
- * only when it differs at that instant. A booking whose zone was never set reads as the wall clock it
+ * when it differs at that instant, and always when either zone is unknown to the runtime: its offset
+ * cannot be known, so agreement cannot be assumed. A booking whose zone was never set reads as the wall clock it
  * was agreed for, with no zone, and says it still has to be confirmed (A18).
  */
 export function formatBookingWhen(
@@ -262,7 +284,8 @@ export function formatBookingWhen(
   const home = role === 'customer' ? viewerTz : item.timeZone;
   const primary = `${formatIn(start, home, locale, DAY_OPTIONS)}, ${clockIn(start, home, locale)}–${clockIn(end, home, locale)} ${zoneLabel(start, home, locale)}`;
   const other = role === 'customer' ? item.timeZone : item.customerTimeZone;
-  if (!other || offsetMinutesAt(start, home) === offsetMinutesAt(start, other)) return primary;
+  if (!other) return primary;
+  if (knowsZone(home) && knowsZone(other) && offsetMinutesAt(start, home) === offsetMinutesAt(start, other)) return primary;
   const label = t(role === 'customer' ? 'bookingWhenSpecialist' : 'bookingWhenCustomer');
   return `${primary} (${label} ${clockIn(start, other, locale)} ${zoneLabel(start, other, locale)})`;
 }

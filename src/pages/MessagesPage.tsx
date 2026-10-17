@@ -57,6 +57,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { UserActionMenu } from '../components/UserActionMenu';
 import { BookingCard } from '../components/booking/BookingCard';
+import { ModalLayer } from '../components/ui/Modal';
 import { useBookingPages } from '../components/booking/useBookings';
 import type { BookingItem } from '../lib/bookings';
 import { StoryLightbox, type LightboxStory } from '../components/StoryLightbox';
@@ -215,12 +216,17 @@ function AppointmentsModal({
   open,
   onClose,
   loading,
+  failed,
+  onRetry,
   bookings,
   t,
 }: {
   open: boolean;
   onClose: () => void;
   loading: boolean;
+  /** The list could not be read: said so in red, never shown as "no bookings" nor as stale cards. */
+  failed: boolean;
+  onRetry: () => void;
   bookings: BookingItem[];
   t: (key: string) => string;
 }) {
@@ -259,26 +265,35 @@ function AppointmentsModal({
               </button>
             </div>
 
-            <div className="scrollbar-hide min-h-0 flex-1 overflow-y-auto px-4 py-4">
-              {loading ? (
-                <div className="flex justify-center py-12">
-                  <Loader2 className="animate-spin text-accent" size={24} />
-                </div>
-              ) : bookings.length === 0 ? (
-                <div className="py-16 text-center">
-                  <Calendar size={28} className="mx-auto mb-4 text-muted-foreground" />
-                  <p className="text-sm font-semibold text-muted-foreground">{t('noServiceScheduledBetween')}</p>
-                </div>
-              ) : (
-                <ul className="space-y-3">
-                  {bookings.map((booking) => (
-                    <li key={booking.id}>
-                      <BookingCard item={booking} variant="compact" />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+            {/* The dialogs a card opens (a reason, the calendar chooser) stack above this sheet. */}
+            <ModalLayer.Provider value="z-[10001]">
+              <div className="scrollbar-hide min-h-0 flex-1 overflow-y-auto px-4 py-4">
+                {loading ? (
+                  <div className="flex justify-center py-12">
+                    <Loader2 className="animate-spin text-accent" size={24} />
+                  </div>
+                ) : failed ? (
+                  <div className="flex flex-col items-center gap-3 py-12 text-center">
+                    <p role="alert" className="text-sm font-semibold text-error">{t('hubLoadError')}</p>
+                    <button type="button" className="ui-pill" onClick={onRetry}>{t('retry')}</button>
+                  </div>
+                ) : bookings.length === 0 ? (
+                  <div className="py-16 text-center">
+                    <Calendar size={28} className="mx-auto mb-4 text-muted-foreground" />
+                    <p className="text-sm font-semibold text-muted-foreground">{t('noServiceScheduledBetween')}</p>
+                  </div>
+                ) : (
+                  <ul className="space-y-3">
+                    {bookings.map((booking) => (
+                      <li key={booking.id}>
+                        {/* "Book again" opens the App-level booking dialog: the sheet closes first. */}
+                        <BookingCard item={booking} variant="compact" onBookAgain={onClose} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </ModalLayer.Provider>
           </motion.div>
         </div>
       )}
@@ -1825,6 +1840,8 @@ export function MessagesPage({
         open={showServices}
         onClose={() => setShowServices(false)}
         loading={loadingBookings}
+        failed={appointments.isError}
+        onRetry={() => void appointments.refetch()}
         bookings={bookings}
         t={t}
       />

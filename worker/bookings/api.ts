@@ -54,7 +54,7 @@ export interface BookingSlotsDeps {
   getUserId(token: string | null): Promise<string | null>;
   json(data: unknown, status?: number, extra?: Record<string, string>): Response;
   /** The strongly consistent per-account limiter (RateLimiter Durable Object); false = refuse. */
-  allowRateLimit(userId: string, bucket: string, windowSeconds: number, max: number): Promise<boolean>;
+  allowRateLimit(userId: string, bucket: string, windowSeconds: number, max: number, cost?: number): Promise<boolean>;
   /** The tier the weeks are shared through (worker/cache/cache.ts: KV first). */
   cache: RedisEnv;
   /** worker/cache/rpc.ts callSharedServiceRpc. It RESOLVES on a non-2xx: every use checks `ok`. */
@@ -191,13 +191,15 @@ function mergeWeeks(weeks: readonly SlotsWeek[], from: number, to: number) {
   }
   slots.sort((a, b) => a.at - b.at);
   const last = weeks[weeks.length - 1];
+  // Two weeks cached a minute apart can disagree (a pause in between): not bookable means no times.
+  const bookable = weeks.every((week) => week.bookable);
   return {
-    bookable: weeks.every((week) => week.bookable),
+    bookable,
     reason: weeks.find((week) => week.reason !== null)?.reason ?? null,
     time_zone: last.time_zone,
     session_minutes: last.session_minutes,
     horizon_ends_at: last.horizon_ends_at,
-    slots: slots.map((slot) => slot.iso),
+    slots: bookable ? slots.map((slot) => slot.iso) : [],
   };
 }
 
@@ -216,28 +218,33 @@ export async function handleBookingSlots(request: Request, deps: BookingSlotsDep
   const userId = await deps.getUserId(token);
   if (!userId || !token) return deps.json(UNAUTHORIZED, 401);
 
-  // Fail closed: a limiter that cannot answer refuses (a slot read is cheap to retry).
-  if (!(await deps.allowRateLimit(userId, 'booking-slots', BOOKING_SLOTS_RATE.windowSeconds, BOOKING_SLOTS_RATE.max).catch(() => false))) {
-    return deps.json(
-      { error: 'Too many requests. Please slow down.', code: 'RATE_LIMITED', retryAfterSeconds: BOOKING_SLOTS_RATE.windowSeconds },
-      429,
-      { 'Retry-After': String(BOOKING_SLOTS_RATE.windowSeconds) },
-    );
-  }
+  // Fail closed: a limiter that cannot answer refuses (a slot read is cheap to retry). Counted before
+  // the query is read, so a flood of junk counts too; every further week a request names is charged
+  // as well, since each can be a cache miss that reaches the database.
+  const limited = (cost: number) => deps.allowRateLimit(userId, 'booking-slots', BOOKING_SLOTS_RATE.windowSeconds, BOOKING_SLOTS_RATE.max, cost)
+    .then((allowed) => !allowed, () => true);
+  const rateLimited = () => deps.json(
+    { error: 'Too many requests. Please slow down.', code: 'RATE_LIMITED', retryAfterSeconds: BOOKING_SLOTS_RATE.windowSeconds },
+    429,
+    { 'Retry-After': String(BOOKING_SLOTS_RATE.windowSeconds) },
+  );
+  if (await limited(1)) return rateLimited();
 
   const clock = deps.now ?? Date.now;
   const query = readQuery(new URL(request.url), clock());
   if (!query) return deps.json(INVALID_INPUT, 400);
+  const weekStarts = weeksCovering(query.from, query.to);
+  if (weekStarts.length > 1 && await limited(weekStarts.length - 1)) return rateLimited();
 
   let weeks: SlotsWeek[];
   try {
-    weeks = await Promise.all(weeksCovering(query.from, query.to).map((weekStart) => loadWeek(deps, query.serviceId, weekStart)));
+    weeks = await Promise.all(weekStarts.map((weekStart) => loadWeek(deps, query.serviceId, weekStart)));
   } catch (error) {
     return weekFailure(deps, error);
   }
   return deps.json(
     { ...mergeWeeks(weeks, query.from, query.to), now: new Date(clock()).toISOString() },
     200,
-    { 'Cache-Control': 'private, max-age=0' },
+    { 'Cache-Control': 'no-store' },
   );
 }

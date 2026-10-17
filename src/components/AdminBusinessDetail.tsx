@@ -167,7 +167,7 @@ export function AdminBusinessDetail({
     status === 'deactivated'
       ? "bg-muted-foreground/10 text-muted-foreground border-muted-foreground/20"
       : status === 'pending'
-        ? "bg-amber-500/10 text-amber-500 border-amber-500/20"
+        ? "bg-muted-foreground/10 text-foreground border-border"
         : "bg-accent/10 text-accent border-accent/20"
   );
 
@@ -345,8 +345,8 @@ export function AdminBusinessDetail({
           )}
 
           {(business.deactivation_reason || business.deactivated_until) && (
-            <div className="px-8 py-6 border-t border-border bg-amber-500/[0.03]">
-              <p className="text-xs font-semibold text-amber-500 mb-2">{t('deactivated')}</p>
+            <div className="px-8 py-6 border-t border-border">
+              <p className="text-xs font-semibold text-error mb-2">{t('deactivated')}</p>
               {business.deactivation_reason && (
                 <p className="text-xs text-foreground leading-relaxed">{business.deactivation_reason}</p>
               )}
@@ -563,7 +563,7 @@ export function AdminBusinessDetail({
                     <button
                       onClick={() => deletePost(post.id)}
                       disabled={deletingPostId === post.id}
-                      className="p-2 shrink-0 text-muted-foreground hover:text-red-500 border border-transparent hover:border-red-500/20 hover:bg-red-500/10 rounded-sm transition-all active:scale-95 disabled:opacity-60"
+                      className="p-2 shrink-0 text-muted-foreground hover:text-danger border border-transparent hover:border-danger/30 hover:bg-surface-2 rounded-sm transition-all active:scale-95 disabled:opacity-60"
                       title={t('deletePost')}
                     >
                       {deletingPostId === post.id

@@ -170,6 +170,24 @@ describe('AvailabilitySection', () => {
     expect(alert?.querySelector('a')?.getAttribute('href')).toBe('/dashboard?section=schedule');
   });
 
+  it('takes a saved zone the browser does not list as valid, and offers it in the picker', async () => {
+    harness.fetchAvailability.mockResolvedValue(schedule({ timeZone: 'Asia/Kolkata' }));
+    await renderSection();
+    expect(fieldOf('availabilityTimeZone').value).toBe('Asia/Kolkata');
+    expect(host!.textContent).not.toContain('availabilityErrorTimeZone');
+    expect(Array.from(host!.querySelectorAll('datalist option')).map((option) => option.getAttribute('value'))).toContain('Asia/Kolkata');
+    act(() => host!.querySelector<HTMLButtonElement>('button[role="switch"][aria-label="terça-feira"]')!.click());
+    expect(buttonWith('save').disabled).toBe(false);
+  });
+
+  it('is not an unsaved edit when it opens on the device zone for a business with no zone yet', async () => {
+    harness.fetchAvailability.mockResolvedValue(schedule({ timeZone: null, ready: false }));
+    await renderSection();
+    expect(fieldOf('availabilityTimeZone').value).toBe('Europe/Lisbon');
+    expect(onDirtyChange).not.toHaveBeenCalledWith(true);
+    expect(host!.textContent).not.toContain('availabilityUnsaved');
+  });
+
   it('names a zone the server would refuse, and does not offer to save it', async () => {
     harness.fetchAvailability.mockResolvedValue(schedule());
     await renderSection();

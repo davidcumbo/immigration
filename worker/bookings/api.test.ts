@@ -113,7 +113,7 @@ describe('GET /api/bookings/slots — the gates, in order', () => {
       expect(response.status).toBe(429);
       expect(response.headers.get('Retry-After')).toBe('60');
       expect(await response.json()).toEqual({ error: 'Too many requests. Please slow down.', code: 'RATE_LIMITED', retryAfterSeconds: 60 });
-      expect(allowRateLimit).toHaveBeenCalledWith(USER, 'booking-slots', 60, 120);
+      expect(allowRateLimit).toHaveBeenCalledWith(USER, 'booking-slots', 60, 120, 1);
       expect(rpc).not.toHaveBeenCalled();
     }
     expect(BOOKING_SLOTS_RATE).toEqual({ windowSeconds: 60, max: 120 });
@@ -177,10 +177,21 @@ describe('GET /api/bookings/slots — the weeks read', () => {
   it('reads every ISO week an eight-day window touches: a Sunday start reaches three weeks, never a gap', async () => {
     // Sunday 2026-10-25 00:01Z to Monday 2026-11-02 00:01Z is exactly eight days, and it touches
     // three Mondays' weeks: a two-week read would leave the last minute of the window unread.
-    const { deps, rpc } = setup();
+    const { deps, rpc, allowRateLimit } = setup();
     const response = await handleBookingSlots(request(slotsQuery(Date.parse('2026-10-25T00:01:00Z'), Date.parse('2026-11-02T00:01:00Z'))), deps);
     expect(response.status).toBe(200);
     expect(rpc.mock.calls.map(([, body]) => body.p_week_start).sort()).toEqual([WEEK, NEXT_WEEK, '2026-11-02']);
+    // Each week read is charged: one before the query is read, the two others after.
+    expect(allowRateLimit.mock.calls.map((call) => call[4])).toEqual([1, 2]);
+  });
+
+  it('refuses a multi-week read the limiter cannot pay for, before the database', async () => {
+    let charges = 0;
+    // The first charge (before the query) passes; the extra week does not.
+    const { deps, rpc } = setup({ allowRateLimit: async () => (charges += 1) === 1 });
+    const response = await handleBookingSlots(request(slotsQuery(Date.parse('2026-10-24T00:00:00Z'), Date.parse('2026-10-27T00:00:00Z'))), deps);
+    expect(response.status).toBe(429);
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it('a window ending exactly on Monday 00:00Z does not read the next week', async () => {
@@ -336,7 +347,8 @@ describe('GET /api/bookings/slots — the answer', () => {
     });
 
     answers[NEXT_WEEK] = week(NEXT_WEEK, { bookable: false, reason: 'no_schedule', time_zone: null, horizon_ends_at: null });
-    expect(await read()).toMatchObject({ bookable: false, reason: 'no_schedule', time_zone: null, session_minutes: 60, horizon_ends_at: null, slots: ['2026-10-25T09:00:00+00:00'] });
+    // Not bookable means no times, even from a week cached before the change.
+    expect(await read()).toMatchObject({ bookable: false, reason: 'no_schedule', time_zone: null, session_minutes: 60, horizon_ends_at: null, slots: [] });
 
     answers[WEEK] = week(WEEK, { bookable: false, reason: 'unavailable', time_zone: null, session_minutes: null, horizon_ends_at: null });
     expect(await read()).toMatchObject({ bookable: false, reason: 'unavailable', time_zone: null, session_minutes: 60, slots: [] });
@@ -370,7 +382,7 @@ describe('GET /api/bookings/slots — the answer', () => {
     const { deps } = setup();
     const response = await handleBookingSlots(request(slotsQuery(NOW, NOW + DAY)), deps);
     expect(response.status).toBe(200);
-    expect(response.headers.get('Cache-Control')).toBe('private, max-age=0');
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
     const body = await response.json() as Record<string, unknown>;
     expect(Object.keys(body).sort()).toEqual(['bookable', 'horizon_ends_at', 'now', 'reason', 'session_minutes', 'slots', 'time_zone']);
     expect(body.now).toBe(NOW_ISO);

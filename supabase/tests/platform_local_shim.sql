@@ -534,3 +534,12 @@ alter table public.market_items
   add column organization_id uuid references public.organizations(id) on delete cascade,
   add column brand text,
   add column subcategory text;
+
+-- business_profiles' write policies as production has them before 20261017130000 (pg_policy read
+-- 2026-10-17), which narrows both to the owner. Inert here — the shim's table has no RLS;
+-- scheduling_v2.sql turns RLS on inside its own transaction to prove the narrowing.
+create policy business_profiles_insert on public.business_profiles for insert
+  with check ((owner_id = (select auth.uid())) or (id = (select auth.uid())));
+create policy business_profiles_update on public.business_profiles for update
+  using ((owner_id = (select auth.uid())) or (id = (select auth.uid())) or (select public.is_admin()))
+  with check ((owner_id = (select auth.uid())) or (id = (select auth.uid())) or (select public.is_admin()));

@@ -6,7 +6,7 @@ vi.mock('./supabase', () => ({ supabase: { rpc } }));
 import {
   TIME_OPTIONS, availabilityErrorMessageKey, copyDayToAll, describeWeeklyRules, fetchAvailability,
   hhmmToMinutes, isAvailabilityDirty, minutesToHHMM, parseAvailability, saveAvailability,
-  validateTimeOff, validateWeeklyRules, weekdayLabels, type Availability, type AvailabilityInput, type WeeklyRule,
+  validateTimeOff, validateTimeZone, validateWeeklyRules, weekdayLabels, type AvailabilityInput, type WeeklyRule,
 } from './availability';
 
 const SETTINGS = { minNoticeMinutes: 240, maxAdvanceDays: 90, bufferMinutes: 0, slotStepMinutes: 30 } as const;
@@ -190,12 +190,11 @@ describe('describeWeeklyRules', () => {
 });
 
 describe('isAvailabilityDirty', () => {
-  const saved: Availability = {
+  const saved: AvailabilityInput = {
     timeZone: 'Europe/Lisbon',
-    ready: true,
     settings: SETTINGS,
     rules: [MORNING(1), MORNING(2)],
-    timeOff: [{ id: 'off-1', startsOn: '2026-12-24', endsOn: '2026-12-26', note: 'Natal' }],
+    timeOff: [{ startsOn: '2026-12-24', endsOn: '2026-12-26', note: 'Natal' }],
   };
   const draft = (overrides: Partial<AvailabilityInput> = {}): AvailabilityInput => ({
     timeZone: 'Europe/Lisbon',
@@ -216,9 +215,22 @@ describe('isAvailabilityDirty', () => {
     expect(isAvailabilityDirty(saved, draft({ timeOff: [] }))).toBe(true);
   });
 
-  it('treats an unsaved zone as a change, and a note that differs only by spaces as none', () => {
-    expect(isAvailabilityDirty({ ...saved, timeZone: null }, draft())).toBe(true);
+  it('treats a note that differs only by spaces as no change', () => {
     expect(isAvailabilityDirty(saved, draft({ timeOff: [{ startsOn: '2026-12-24', endsOn: '2026-12-26', note: '  Natal ' }] }))).toBe(false);
+  });
+});
+
+describe('validateTimeZone', () => {
+  it('accepts UTC and the current region/city spellings, even those a browser does not list', () => {
+    for (const zone of ['UTC', 'Europe/Lisbon', 'Asia/Kolkata', 'Europe/Kyiv', 'America/Argentina/Buenos_Aires', 'Asia/Kathmandu', 'Asia/Ho_Chi_Minh', 'America/Nuuk']) {
+      expect(validateTimeZone(zone), zone).toBeNull();
+    }
+  });
+
+  it('refuses a shape the server refuses, and a name this browser cannot show clocks in', () => {
+    for (const zone of ['', 'US/Eastern', 'Cuba', 'posix/Europe/Lisbon', 'Europe/Not_A_Zone_Anywhere']) {
+      expect(validateTimeZone(zone), zone).toBe('availabilityErrorTimeZone');
+    }
   });
 });
 

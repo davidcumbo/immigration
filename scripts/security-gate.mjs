@@ -694,7 +694,8 @@ requireText('worker/botDefense.ts', ['if (pathname === "/api/internal/db-event")
     "export const BOOKING_SLOTS_ROUTE = '/api/bookings/slots'",
     "deps.callSharedServiceRpc('booking_slots_shared'",
     'cacheKeys.bookingSlots(serviceId, weekStart)',
-    'BOOKING_SLOTS_RATE.max).catch(() => false)',
+    // the limiter fails closed: a rejected check counts as limited
+    '.then((allowed) => !allowed, () => true)',
   ]);
   if (/SUPABASE_SERVICE_ROLE_KEY|rest\/v1|fetch\(/.test(fs.readFileSync(path.join(ROOT, 'worker/bookings/api.ts'), 'utf8'))) {
     fail('worker/bookings/api.ts: the route makes no request of its own — booking_slots_shared goes through callSharedServiceRpc (worker/cache/rpc.ts)');

@@ -2047,7 +2047,7 @@ function bookingSlotsDeps(env: Env): BookingSlotsDeps {
     getBearerToken,
     getUserId: (token) => getUserId(token, env),
     json,
-    allowRateLimit: (userId, bucket, windowSeconds, max) => allowRateLimit(userId, bucket, windowSeconds, max, env),
+    allowRateLimit: (userId, bucket, windowSeconds, max, cost) => allowRateLimit(userId, bucket, windowSeconds, max, env, cost),
     cache: env,
     callSharedServiceRpc: (functionName, body) => callSharedServiceRpc(env, functionName, body),
   };

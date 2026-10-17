@@ -285,7 +285,8 @@ export async function fetchSlots(serviceId: string, fromIso: string, toIso: stri
 
 /**
  * Asks for a booking. The viewer's zone goes with it, so the server can say how the customer reads
- * the time. A request that got no answer at all (status 0) may still have been stored: asking again
+ * the time; the review step tells the customer so before the request is sent (ReviewStep). A
+ * request that got no answer at all (status 0) may still have been stored: asking again
  * is safe, because the server answers a repeat of the same request with the booking it already holds.
  */
 export async function createBooking(input: CreateBookingInput): Promise<BookingItem> {

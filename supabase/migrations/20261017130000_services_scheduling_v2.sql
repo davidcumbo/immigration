@@ -214,19 +214,33 @@ $$;
 revoke all on function public.business_is_listed(text, timestamptz) from public, anon, authenticated;
 grant execute on function public.business_is_listed(text, timestamptz) to authenticated, service_role;
 
--- A zone every client can format: a canonical region name (or UTC) the database knows. The
--- posix/ copies, Factory and the legacy aliases (US/Eastern, Cuba, …) are refused, because Intl
--- throws on several of them. validate_business_timezone runs as the writer, hence the grant.
+-- The zones every client can format: the canonical region names (and UTC) the database knows,
+-- read from pg_timezone_names ONCE, here — that view re-reads every zone file on each query, and
+-- booking_create checks a zone on every call. The posix/ copies, Factory and the legacy aliases
+-- (US/Eastern, Cuba, …) are left out, because Intl throws on several of them. Reference data:
+-- members may read it (validate_business_timezone runs as the writer); nobody writes it.
+create table public.time_zone_names (
+  name text primary key
+);
+insert into public.time_zone_names (name)
+select z.name
+  from pg_catalog.pg_timezone_names z
+ where z.name = 'UTC'
+    or z.name ~ '^(Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific|Etc)/[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)?$';
+alter table public.time_zone_names enable row level security;
+revoke all on public.time_zone_names from anon, authenticated;
+grant select on public.time_zone_names to authenticated, service_role;
+create policy time_zone_names_select on public.time_zone_names for select to authenticated using (true);
+
+-- A zone every client can format: one primary-key lookup. validate_business_timezone runs as the
+-- writer, hence the grant.
 create function public.is_supported_time_zone(p_time_zone text)
 returns boolean
 language sql
 stable
 as $$
-  select coalesce(
-    (p_time_zone = 'UTC'
-     or p_time_zone ~ '^(Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific|Etc)/[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)?$')
-    and exists (select 1 from pg_catalog.pg_timezone_names z where z.name = p_time_zone),
-    false)
+  select p_time_zone is not null
+     and exists (select 1 from public.time_zone_names z where z.name = p_time_zone)
 $$;
 revoke all on function public.is_supported_time_zone(text) from public, anon, authenticated;
 grant execute on function public.is_supported_time_zone(text) to authenticated, service_role;
@@ -451,6 +465,8 @@ alter table public.mentoring_sessions
 
 -- One schedule per specialist relies on one business per owner (none has two today).
 create unique index business_profiles_one_per_owner on public.business_profiles (owner_id) where owner_id is not null;
+-- Housekeeping cancels the open bookings of a business that lost its owner: found by this index.
+create index business_profiles_ownerless_idx on public.business_profiles (id) where owner_id is null;
 
 -- The mentoring scanners and the reminders read approved bookings by start; housekeeping reads
 -- pending ones by start; the RPC lists read a business's or a customer's bookings by start.
@@ -459,6 +475,10 @@ create index bookings_pending_starts_idx on public.bookings (starts_at) where st
 create index bookings_open_business_starts_idx on public.bookings (business_id, starts_at) where status in ('pending', 'approved');
 create index bookings_business_starts_idx on public.bookings (business_id, starts_at);
 create index bookings_user_starts_idx on public.bookings (user_id, starts_at);
+-- The legacy rows read as UTC until their business's first availability_save (two today): a
+-- business holding one open takes no new booking (booking_business_state).
+create index bookings_zone_assumed_open_idx on public.bookings (business_id)
+  where zone_assumed and status in ('pending', 'approved');
 
 -- Superseded: the exclusion constraint replaces the one-confirmed-per-slot index, the
 -- per-customer caps of booking_create replace the anti-flood index, and the scanners read
@@ -769,6 +789,16 @@ alter policy services_select_public on public.services using (
 -- `business_id = auth.uid()` compared a business id with a person id: it never matched.
 alter policy bookings_select_public on public.bookings using (user_id = (select auth.uid()));
 
+-- A member creates and edits only a page they own. The `id = auth.uid()` branches let anyone
+-- create a page with someone else as its owner (giving the page their own id) and keep editing it;
+-- with one business per owner, that would also lock the real person out of registering their own.
+-- No page has id = owner_id (read 2026-10-17), so nothing relied on them.
+alter policy business_profiles_insert on public.business_profiles
+  with check (owner_id = (select auth.uid()));
+alter policy business_profiles_update on public.business_profiles
+  using (owner_id = (select auth.uid()) or (select public.is_admin()))
+  with check (owner_id = (select auth.uid()) or (select public.is_admin()));
+
 -- ---------------------------------------------------------------------------
 -- 10. Functions: internal helpers, the rewrites of live functions, the RPCs.
 -- ---------------------------------------------------------------------------
@@ -789,8 +819,9 @@ revoke all on function public.booking_settings_of(uuid) from public, anon, authe
 grant execute on function public.booking_settings_of(uuid) to service_role;
 
 -- Why a business takes no bookings, as one word a customer may see: 'unavailable' (missing,
--- unlisted, no owner, owner banned or deactivated) or 'no_schedule' (no zone or no weekly rule);
--- NULL when it takes bookings.
+-- unlisted, no owner, owner banned or deactivated) or 'no_schedule' (no zone, no weekly rule, or
+-- an open legacy booking still read as UTC: until availability_save re-anchors it, a new booking
+-- could land on the same wall-clock hour); NULL when it takes bookings.
 create function public.booking_business_state(p_business_id uuid)
 returns text
 language sql
@@ -804,7 +835,9 @@ as $$
              or bp.owner_id is null
              or public.business_account_blocked(bp.owner_id) then 'unavailable'
            when bp.timezone is null
-             or not exists (select 1 from public.availability_rules r where r.business_id = bp.id) then 'no_schedule'
+             or not exists (select 1 from public.availability_rules r where r.business_id = bp.id)
+             or exists (select 1 from public.bookings b
+                         where b.business_id = bp.id and b.zone_assumed and b.status in ('pending', 'approved')) then 'no_schedule'
          end
     from (select 1) as one
     left join public.business_profiles bp on bp.id = p_business_id;
@@ -907,9 +940,14 @@ as $$
                         and not public.users_are_blocked(bp.owner_id, b.user_id),
              'reject', r.viewer_role = 'specialist' and r.status = 'pending' and r.future,
              'calendar', r.status = 'approved' and b.ends_at > now(),
+             -- A block and a banned or deactivated counterpart read the same here, as in approve and
+             -- book_again: no flag may tell one from the other.
              'message', case r.viewer_role
-                          when 'customer' then bp.owner_id is not null and not public.users_are_blocked(p_viewer, bp.owner_id)
-                          else not public.users_are_blocked(p_viewer, b.user_id)
+                          when 'customer' then bp.owner_id is not null
+                                               and not public.business_account_blocked(bp.owner_id)
+                                               and not public.users_are_blocked(p_viewer, bp.owner_id)
+                          else not public.business_account_blocked(b.user_id)
+                               and not public.users_are_blocked(p_viewer, b.user_id)
                         end,
              'book_again', r.viewer_role = 'customer' and r.status in ('rejected', 'cancelled', 'completed')
                            and public.service_is_listed(s.status, s.paused, s.archived_at)
@@ -1218,7 +1256,14 @@ as $$
     link_path, scheduled_for, is_read, dedupe_key)
   select k.recipient, b.business_id, b.id,
          case when e.kind like 'reminder%' then 'appointment_reminder' else e.kind end,
-         m.subject, m.body, 'pending', 'pending', p.params, k.link_path,
+         m.subject, m.body, 'pending',
+         -- A request withdrawn before any decision is told in the app only: a book-and-withdraw loop
+         -- must not turn into a stream of e-mails to the specialist.
+         case when e.kind = 'booking_cancelled_owner' and b.decided_at is null then 'skip' else 'pending' end,
+         -- The e-mail never carries the other party's free text (a reason could carry a phishing
+         -- line sent from noreply@immitrip.com); the in-app row, rendered above, still does.
+         p.params - 'reason',
+         k.link_path,
          case e.kind
            when 'reminder_24h_customer' then b.starts_at - interval '24 hours'
            when 'reminder_24h_owner' then b.starts_at - interval '24 hours'
@@ -1286,9 +1331,10 @@ grant execute on function public.booking_notifications_write(uuid[], text[]) to 
 
 -- The e-mail sender. The only HTML sink of notifications: the body, the call to action and the
 -- link are escaped here (a name or a service title can carry markup); the subject stays plain
--- text with no line breaks. It renders in the language the in-app row was written in when the row
--- says so (email_params.lang), else in the recipient's preference as before. Live mode,
--- search_path and privileges kept.
+-- text with no line breaks; the link is a path on immitrip.com or the notifications page (a value
+-- like '@other.host/…' or '//other.host' would otherwise leave the site). It renders in the
+-- language the in-app row was written in when the row says so (email_params.lang), else in the
+-- recipient's preference as before. Live mode, search_path and privileges kept.
 create or replace function public.dispatch_notification_email(p_notification_id uuid)
  returns void
  language plpgsql
@@ -1346,7 +1392,7 @@ BEGIN
       'html',
         '<div style="font-family:sans-serif;font-size:15px;line-height:1.6;color:#1a1a1a">' ||
         '<p>' || public.html_escape(v_rendered.body) || '</p>' ||
-        '<p style="margin-top:24px"><a href="https://immitrip.com' || public.html_escape(COALESCE(v_row.link_path, '/notifications')) || '" style="color:#0f766e">' || public.html_escape(v_rendered.cta_text) || '</a></p>' ||
+        '<p style="margin-top:24px"><a href="https://immitrip.com' || public.html_escape(CASE WHEN v_row.link_path ~ '^/([^/\\]|$)' THEN v_row.link_path ELSE '/notifications' END) || '" style="color:#0f766e">' || public.html_escape(v_rendered.cta_text) || '</a></p>' ||
         '</div>'
     )
   );
@@ -1362,8 +1408,9 @@ $function$;
 -- Reminders, from the absolute start: 24 hours ahead for bookings starting within (now + 1 h,
 -- now + 24 h], 1 hour ahead within (now, now + 1 h] — the live windows — and only when the booking
 -- was decided early enough for the reminder to mean something (a same-day booking gets no 24-hour
--- reminder). One set-based write per tick over bookings_approved_starts_idx. Live mode,
--- search_path and privileges kept.
+-- reminder). One set-based write per tick over bookings_approved_starts_idx; a reminder already
+-- written (its live dedupe key, one unique-index probe) is not rendered again on the next tick.
+-- Live mode, search_path and privileges kept.
 create or replace function public.create_booking_reminders()
  returns void
  language plpgsql
@@ -1377,15 +1424,18 @@ begin
   select array_agg(b.id), array_agg(k.kind)
     into v_ids, v_kinds
     from public.bookings b
-    join (values ('reminder_24h_customer', interval '24 hours'), ('reminder_24h_owner', interval '24 hours'),
-                 ('reminder_1h_customer', interval '1 hour'), ('reminder_1h_owner', interval '1 hour')) as k(kind, lead)
+    join (values ('reminder_24h_customer', interval '24 hours', 'reminder_24h_'),
+                 ('reminder_24h_owner', interval '24 hours', 'reminder_24h_owner_'),
+                 ('reminder_1h_customer', interval '1 hour', 'reminder_1h_'),
+                 ('reminder_1h_owner', interval '1 hour', 'reminder_1h_owner_')) as k(kind, lead, key_prefix)
       on case when k.lead = interval '24 hours'
               then b.starts_at > now() + interval '1 hour' and b.decided_at <= b.starts_at - interval '24 hours'
               else b.starts_at <= now() + interval '1 hour' and b.decided_at <= b.starts_at - interval '2 hours'
          end
    where b.status = 'approved'
      and b.starts_at > now()
-     and b.starts_at <= now() + interval '24 hours';
+     and b.starts_at <= now() + interval '24 hours'
+     and not exists (select 1 from public.notifications x where x.dedupe_key = k.key_prefix || b.id);
 
   if v_ids is not null then
     perform public.booking_notifications_write(v_ids, v_kinds);
@@ -1412,7 +1462,7 @@ declare
   v_title text;
   v_body text;
 begin
-  if not (select public.fin_can_moderate()) then
+  if (select public.fin_can_moderate()) is distinct from true then
     raise exception 'Admin only' using errcode = '42501';
   end if;
   if p_status not in ('pending', 'active', 'rejected') then
@@ -1478,6 +1528,33 @@ begin
 end;
 $function$;
 
+-- The same decision, taken only on the version the moderator reviewed: an owner who edits a
+-- service while it waits in the queue must not have that edit approved unseen. The moderator sends
+-- the updated_at they read (the moderation trigger stamps it on every write); any other answers
+-- 409 service_changed. The three-argument form stays for clients built before this one.
+create function public.moderate_service(p_service_id uuid, p_status text, p_note text, p_seen_updated_at timestamptz)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_updated_at timestamptz;
+begin
+  if (select public.fin_can_moderate()) is distinct from true then
+    raise exception 'Admin only' using errcode = '42501';
+  end if;
+  select s.updated_at into v_updated_at from public.services s where s.id = p_service_id for update;
+  if found and v_updated_at is distinct from p_seen_updated_at then
+    perform public.booking_refuse(409, 'service_changed', 'The service changed after you opened it. Review it again.');
+  end if;
+  return public.moderate_service(p_service_id, p_status, p_note);
+end;
+$$;
+revoke all on function public.moderate_service(uuid, text, text, timestamptz) from public, anon, authenticated;
+grant execute on function public.moderate_service(uuid, text, text, timestamptz) to authenticated, service_role;
+
 -- An archived service has left moderation, so it no longer counts as waiting. Live mode,
 -- search_path and privileges kept.
 create or replace function public.fin_pending_approval_modules()
@@ -1487,7 +1564,7 @@ create or replace function public.fin_pending_approval_modules()
  set search_path to 'pg_catalog', 'public'
 as $function$
 begin
-  if not (select public.fin_can_moderate()) then
+  if (select public.fin_can_moderate()) is distinct from true then
     raise exception 'Not authorized' using errcode = '42501';
   end if;
 
@@ -1622,6 +1699,55 @@ begin
   return v_count;
 end;
 $function$;
+
+-- Provisioning spends the video provider's budget, so it too asks for a video booking: a session
+-- row left from before this release on a booking that is now 'standard' never gets a room (the
+-- join ticket already refuses it). Otherwise the live body, signature, mode, search_path and
+-- privileges, unchanged.
+create or replace function public.mentoring_provision_claim(p_limit integer, p_lease_seconds integer)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_limit integer  := least(500, greatest(1, coalesce(p_limit, 50)));
+  v_lease interval := make_interval(secs => least(600, greatest(5, coalesce(p_lease_seconds, 60))));
+  v_ids   uuid[];
+  v_out   jsonb;
+begin
+  with picked as (
+    select s.id
+      from public.mentoring_sessions s
+     where s.status = 'scheduled'
+       and s.provision_state = 'pending'
+       and s.next_attempt_at <= now()
+       and (s.lease_until is null or s.lease_until < now())
+       and s.ends_at + interval '15 minutes' > now()
+       and exists (select 1 from public.bookings b where b.id = s.booking_id and b.status = 'approved' and b.mode = 'video')
+     order by s.starts_at
+     limit v_limit
+       for update skip locked
+  ),
+  leased as (
+    update public.mentoring_sessions s
+       set lease_token = gen_random_uuid(),
+           lease_until = now() + v_lease,
+           attempts = s.attempts + 1,
+           updated_at = now()
+      from picked
+     where s.id = picked.id
+    returning s.id
+  )
+  select array_agg(id) into v_ids from leased;
+
+  select coalesce(jsonb_agg(public.mentoring_claim_fields(s.id) order by s.starts_at, s.id), '[]'::jsonb)
+    into v_out
+    from public.mentoring_sessions s
+   where s.id = any (coalesce(v_ids, '{}'::uuid[]));
+  return v_out;
+end;
+$$;
 
 -- The duration parser and the wall-clock converter served only the facts function above.
 drop function public.mentoring_starts_at(date, time without time zone, text);
@@ -2655,11 +2781,64 @@ $$;
 revoke all on function public.booking_menu(uuid) from public, anon, authenticated;
 grant execute on function public.booking_menu(uuid) to authenticated, service_role;
 
+-- What a booking request must satisfy apart from other bookings: the service and its business take
+-- bookings, the caller is neither its owner nor blocked, the mode is offered, and the time is one
+-- the schedule offers (rules, step, notice, horizon, days off — not who else booked). Raises the
+-- refusal, else returns the terms the booking copies. booking_create calls it before taking the
+-- business's lock, so a stream of refused requests (whose rate-limit counts roll back with them)
+-- never queues behind real ones, and again under the lock, where service_save and
+-- availability_save cannot change the answer and it is authoritative.
+create function public.booking_request_terms(p_uid uuid, p_service_id uuid, p_starts_at timestamptz, p_mode text)
+returns table (service_id uuid, business_id uuid, time_zone text, session_minutes integer, confirmation text,
+               price numeric, currency text)
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v record;
+begin
+  select s.id, s.business_id, s.status, s.paused, s.archived_at, s.session_minutes, s.confirmation, s.video_mode,
+         s.price, s.currency, bp.owner_id, bp.timezone
+    into v
+    from public.services s
+    join public.business_profiles bp on bp.id = s.business_id
+   where s.id = p_service_id;
+  if v.owner_id = p_uid then
+    perform public.booking_refuse(403, 'booking_own_service', 'This is your own service.');
+  end if;
+  if v.id is null
+     or public.service_is_listed(v.status, v.paused, v.archived_at) is distinct from true
+     or public.booking_business_state(v.business_id) is not null
+     or public.users_are_blocked(p_uid, v.owner_id) then
+    perform public.booking_refuse(404, 'booking_unavailable', 'This service takes no bookings.');
+  end if;
+  if (v.video_mode = 'off' and p_mode <> 'standard')
+     or (v.video_mode = 'only' and p_mode <> 'video')
+     or (p_mode = 'video' and public.video_bookings_open(v.business_id) is distinct from true) then
+    perform public.booking_refuse(422, 'booking_mode_invalid', 'This service is not offered in that mode.');
+  end if;
+  if not exists (select 1 from public.booking_slot_candidates(p_service_id, p_starts_at, p_starts_at + interval '1 minute', false) c
+                  where c.starts_at = p_starts_at) then
+    perform public.booking_refuse(422, 'booking_slot_invalid', 'That time is not offered.');
+  end if;
+  return query select v.id, v.business_id, v.timezone, v.session_minutes, v.confirmation, v.price, v.currency;
+end;
+$$;
+revoke all on function public.booking_request_terms(uuid, uuid, timestamptz, text) from public, anon, authenticated;
+grant execute on function public.booking_request_terms(uuid, uuid, timestamptz, text) to service_role;
+
 -- A booking request, or a confirmed booking for a service with automatic confirmation. The order
 -- is binding: arguments; an identical open booking of the caller is returned unchanged (a retry
--- after a lost response writes nothing and notifies nobody); the gates; then everything that
--- depends on other bookings runs under the business's advisory lock, so the per-customer caps and
--- the overlap check cannot race. The exclusion constraint stays the final guard.
+-- after a lost response writes nothing and notifies nobody); the gates; the terms; then everything
+-- that depends on other bookings runs under the business's advisory lock, so the per-customer caps
+-- and the overlap check cannot race. The exclusion constraint stays the final guard. The caps
+-- bound what one account can hold and churn: 3 requests waiting and 10 open bookings per
+-- specialist; after 3 bookings withdrawn from one specialist in 24 hours, no new one there until
+-- the day has passed (booking and withdrawing in a loop is how a specialist would be flooded);
+-- and 3 face-to-face sessions made in any 24 hours, cancelled ones included (each one prepares a
+-- room the platform pays for).
 create function public.booking_create(
   p_service_id uuid, p_starts_at timestamptz, p_mode text, p_note text default null, p_customer_time_zone text default null)
 returns jsonb
@@ -2674,7 +2853,7 @@ declare
   v_customer_zone text := btrim(p_customer_time_zone);
   v_id uuid;
   v_business uuid;
-  v_service record;
+  v_terms record;
   v_buffer integer;
   v_status text;
 begin
@@ -2711,68 +2890,62 @@ begin
     perform public.booking_refuse(403, 'account_blocked', 'This account cannot book.');
   end if;
 
-  select s.business_id into v_business from public.services s where s.id = p_service_id;
-  if v_business is null then
-    perform public.booking_refuse(404, 'booking_unavailable', 'This service takes no bookings.');
-  end if;
+  select t.business_id into v_business from public.booking_request_terms(v_uid, p_service_id, p_starts_at, p_mode) t;
   perform pg_advisory_xact_lock(hashtextextended('booking:' || v_business::text, 0));
+  -- The same request sent twice at once (a double click, a retry racing its original) waited on the
+  -- lock above while the first one wrote: it gets that booking back, not "just booked".
+  select b.id into v_id
+    from public.bookings b
+   where b.user_id = v_uid and b.service_id = p_service_id and b.starts_at = p_starts_at
+     and b.mode = p_mode and b.status in ('pending', 'approved')
+   limit 1;
+  if v_id is not null then
+    return (select i.item from public.booking_items(array[v_id], v_uid) i);
+  end if;
+  select * into v_terms from public.booking_request_terms(v_uid, p_service_id, p_starts_at, p_mode);
 
-  select s.id, s.business_id, s.status, s.paused, s.archived_at, s.session_minutes, s.confirmation, s.video_mode,
-         s.price, s.currency, bp.owner_id, bp.timezone
-    into v_service
-    from public.services s
-    join public.business_profiles bp on bp.id = s.business_id
-   where s.id = p_service_id;
-  if v_service.owner_id = v_uid then
-    perform public.booking_refuse(403, 'booking_own_service', 'This is your own service.');
-  end if;
-  if v_service.id is null
-     or public.service_is_listed(v_service.status, v_service.paused, v_service.archived_at) is distinct from true
-     or public.booking_business_state(v_service.business_id) is not null
-     or public.users_are_blocked(v_uid, v_service.owner_id) then
-    perform public.booking_refuse(404, 'booking_unavailable', 'This service takes no bookings.');
-  end if;
-  if (v_service.video_mode = 'off' and p_mode <> 'standard')
-     or (v_service.video_mode = 'only' and p_mode <> 'video')
-     or (p_mode = 'video' and public.video_bookings_open(v_service.business_id) is distinct from true) then
-    perform public.booking_refuse(422, 'booking_mode_invalid', 'This service is not offered in that mode.');
-  end if;
-
-  v_status := case when v_service.confirmation = 'auto' then 'approved' else 'pending' end;
+  v_status := case when v_terms.confirmation = 'auto' then 'approved' else 'pending' end;
   if v_status = 'pending' and (
        select count(*) from public.bookings b
-        where b.user_id = v_uid and b.business_id = v_service.business_id
+        where b.user_id = v_uid and b.business_id = v_terms.business_id
           and b.status = 'pending' and b.starts_at > now()) >= 3 then
     perform public.booking_refuse(409, 'booking_limit_reached', 'Too many requests waiting for this specialist.', 'pending');
   end if;
   if (select count(*) from public.bookings b
-       where b.user_id = v_uid and b.business_id = v_service.business_id
+       where b.user_id = v_uid and b.business_id = v_terms.business_id
          and b.status in ('pending', 'approved') and b.ends_at > now()) >= 10 then
     perform public.booking_refuse(409, 'booking_limit_reached', 'Too many future bookings with this specialist.', 'open');
   end if;
-
-  if not exists (select 1 from public.booking_slot_candidates(p_service_id, p_starts_at, p_starts_at + interval '1 minute', false) c
-                  where c.starts_at = p_starts_at) then
-    perform public.booking_refuse(422, 'booking_slot_invalid', 'That time is not offered.');
+  if (select count(*) from public.bookings b
+       where b.user_id = v_uid and b.business_id = v_terms.business_id
+         and b.status = 'cancelled' and b.cancelled_by = 'customer'
+         and b.cancelled_at > now() - interval '24 hours') >= 3 then
+    perform public.booking_refuse(409, 'booking_limit_reached', 'Too many bookings withdrawn with this specialist today.', 'withdrawn');
+  end if;
+  if p_mode = 'video' and (
+       select count(*) from public.bookings b
+        where b.user_id = v_uid and b.mode = 'video'
+          and b.created_at > now() - interval '24 hours') >= 3 then
+    perform public.booking_refuse(409, 'booking_limit_reached', 'Too many face-to-face sessions booked today.', 'video_daily');
   end if;
 
-  v_buffer := (public.booking_settings_of(v_service.business_id)).buffer_minutes;
+  v_buffer := (public.booking_settings_of(v_terms.business_id)).buffer_minutes;
   if exists (select 1 from public.bookings b
-              where b.business_id = v_service.business_id
+              where b.business_id = v_terms.business_id
                 and b.status in ('pending', 'approved')
                 and tstzrange(b.starts_at, b.busy_until, '[)')
-                    && tstzrange(p_starts_at, p_starts_at + make_interval(mins => v_service.session_minutes + v_buffer), '[)')) then
+                    && tstzrange(p_starts_at, p_starts_at + make_interval(mins => v_terms.session_minutes + v_buffer), '[)')) then
     perform public.booking_refuse(409, 'booking_slot_taken', 'That time was just booked.');
   end if;
 
   begin
     insert into public.bookings (user_id, business_id, service_id, status, starts_at, ends_at, busy_until, time_zone,
                                  customer_time_zone, duration_minutes, mode, price, currency, decided_at)
-    values (v_uid, v_service.business_id, v_service.id, v_status, p_starts_at,
-            p_starts_at + make_interval(mins => v_service.session_minutes),
-            p_starts_at + make_interval(mins => v_service.session_minutes + v_buffer),
-            v_service.timezone, v_customer_zone, v_service.session_minutes, p_mode,
-            v_service.price, v_service.currency, case when v_status = 'approved' then now() end)
+    values (v_uid, v_terms.business_id, v_terms.service_id, v_status, p_starts_at,
+            p_starts_at + make_interval(mins => v_terms.session_minutes),
+            p_starts_at + make_interval(mins => v_terms.session_minutes + v_buffer),
+            v_terms.time_zone, v_customer_zone, v_terms.session_minutes, p_mode,
+            v_terms.price, v_terms.currency, case when v_status = 'approved' then now() end)
     returning id into v_id;
   exception when exclusion_violation then
     perform public.booking_refuse(409, 'booking_slot_taken', 'That time was just booked.');
@@ -2839,14 +3012,17 @@ begin
     perform public.booking_refuse(409, 'booking_expired', 'This request has expired.');
   end if;
 
+  -- Rejecting frees a held slot, so it has a budget of its own, well above approving: a flood of
+  -- requests (several accounts holding a small specialist's week) must never leave the specialist
+  -- unable to clear it, nor use up the approvals of the genuine customers.
   if p_decision = 'approve' then
     if public.business_account_blocked(v_booking.user_id) or public.users_are_blocked(v_uid, v_booking.user_id) then
       perform public.booking_refuse(409, 'booking_unavailable', 'This request can no longer be accepted.');
     end if;
-    perform public.community_rate_limit('booking.decide', 60, 3600);
+    perform public.community_rate_limit('booking.approve', 60, 3600);
     update public.bookings set status = 'approved', decided_at = now() where id = v_booking.id;
   else
-    perform public.community_rate_limit('booking.decide', 60, 3600);
+    perform public.community_rate_limit('booking.reject', 300, 3600);
     update public.bookings set status = 'rejected', decided_at = now(), decision_reason = v_reason where id = v_booking.id;
   end if;
 
@@ -2904,7 +3080,8 @@ begin
     if v_reason is null or char_length(v_reason) < 3 then
       perform public.booking_refuse(422, 'booking_reason_required', 'Tell the customer why.');
     end if;
-    perform public.community_rate_limit('booking.cancel', 60, 3600);
+    -- The specialist's own budget: leaving a commitment must stay possible after a flood.
+    perform public.community_rate_limit('booking.cancel_specialist', 300, 3600);
     update public.bookings
        set status = 'cancelled', cancelled_by = 'specialist', cancel_reason = v_reason, cancelled_at = now()
      where id = v_booking.id;
@@ -3077,8 +3254,9 @@ grant execute on function public.service_list_mine() to authenticated, service_r
 
 -- Create a service in the caller's business, or update one of its services as a PATCH (absent
 -- keys keep their stored value). A foreign, archived or unknown id answers the same 404, so the
--- function cannot probe ids. Pausing takes the business's advisory lock before the row lock, the
--- order booking_create uses, so the two serialise without a deadlock. The moderation trigger
+-- function cannot probe ids. An update takes the business's advisory lock before the row lock, the
+-- order booking_create uses, so a booking never races a pause, a length, a face-to-face change or
+-- an edit that sends the service back to review — and the two cannot deadlock. The moderation trigger
 -- decides the status. While video is closed, a new service may only be 'off' and a stored mode
 -- may not change to anything else (re-sending the stored value is not a change).
 create function public.service_save(p_payload jsonb, p_service_id uuid default null)
@@ -3122,7 +3300,7 @@ begin
     v_service.video_mode := 'off';
     v_service.paused := false;
   else
-    if v_business is not null and jsonb_typeof(p_payload) = 'object' and p_payload -> 'paused' = 'true'::jsonb then
+    if v_business is not null then
       perform pg_advisory_xact_lock(hashtextextended('booking:' || v_business::text, 0));
     end if;
     select * into v_service
@@ -3456,8 +3634,10 @@ begin
     perform public.booking_refuse(422, 'availability_settings_invalid', 'Unknown booking rule.', v_key);
   end if;
   foreach v_key in array c_settings loop
-    v_number := case when jsonb_typeof(v_settings -> v_key) = 'number' then (v_settings ->> v_key)::numeric end;
-    if v_number is null or v_number <> trunc(v_number)
+    -- Digits only: a JSON 240.0 is equal to 240 but its text does not cast to integer below.
+    v_number := case when jsonb_typeof(v_settings -> v_key) = 'number' and (v_settings ->> v_key) ~ '^[0-9]+$'
+                     then (v_settings ->> v_key)::numeric end;
+    if v_number is null
        or (v_key = 'min_notice_minutes' and v_number not between 0 and 10080)
        or (v_key = 'max_advance_days' and v_number not between 1 and 365)
        or (v_key = 'buffer_minutes' and (v_number not between 0 and 120 or v_number % 5 <> 0))
@@ -3481,7 +3661,10 @@ begin
     end if;
     if jsonb_typeof(v_item -> 'weekday') is distinct from 'number'
        or jsonb_typeof(v_item -> 'start_minute') is distinct from 'number'
-       or jsonb_typeof(v_item -> 'end_minute') is distinct from 'number' then
+       or jsonb_typeof(v_item -> 'end_minute') is distinct from 'number'
+       or (v_item ->> 'weekday') !~ '^[0-9]+$'
+       or (v_item ->> 'start_minute') !~ '^[0-9]+$'
+       or (v_item ->> 'end_minute') !~ '^[0-9]+$' then
       perform public.booking_refuse(422, 'availability_rules_invalid', 'Invalid weekly interval.');
     end if;
     if (v_item ->> 'weekday')::numeric not in (1, 2, 3, 4, 5, 6, 7)
@@ -3543,6 +3726,11 @@ begin
 
   perform public.community_rate_limit('availability.save', 30, 3600);
 
+  -- The writes run under the business's lock, the one booking_create holds while it checks a time:
+  -- a booking never lands on a day off saved at the same moment, and two saves (two tabs) never
+  -- interleave their delete-and-insert.
+  perform pg_advisory_xact_lock(hashtextextended('booking:' || v_business::text, 0));
+
   insert into public.booking_settings (business_id, min_notice_minutes, max_advance_days, buffer_minutes, slot_step_minutes)
   values (v_business, (v_settings ->> 'min_notice_minutes')::integer, (v_settings ->> 'max_advance_days')::integer,
           (v_settings ->> 'buffer_minutes')::integer, (v_settings ->> 'slot_step_minutes')::integer)
@@ -3564,20 +3752,26 @@ begin
 
   -- The legacy rows of a zone-less business carry the agreed wall clock read as UTC: the same
   -- wall clock in the saved zone is what was agreed. The end and the buffer move by the start's
-  -- shift, so the length never changes, even across a daylight-saving change.
-  update public.bookings b
-     set starts_at = b.starts_at + (((b.starts_at at time zone 'UTC') at time zone v_zone) - b.starts_at),
-         ends_at = b.ends_at + (((b.starts_at at time zone 'UTC') at time zone v_zone) - b.starts_at),
-         busy_until = b.busy_until + (((b.starts_at at time zone 'UTC') at time zone v_zone) - b.starts_at),
-         time_zone = v_zone,
-         zone_assumed = false
-   where b.business_id = v_business
-     and b.zone_assumed
-     and b.status in ('pending', 'approved')
-     and b.starts_at > now();
+  -- shift, so the length never changes, even across a daylight-saving change. Should two of them
+  -- land on the same time once read in the zone, none moves: they are reported below for the
+  -- specialist to settle, and the business takes no new booking until they are.
+  begin
+    update public.bookings b
+       set starts_at = b.starts_at + (((b.starts_at at time zone 'UTC') at time zone v_zone) - b.starts_at),
+           ends_at = b.ends_at + (((b.starts_at at time zone 'UTC') at time zone v_zone) - b.starts_at),
+           busy_until = b.busy_until + (((b.starts_at at time zone 'UTC') at time zone v_zone) - b.starts_at),
+           time_zone = v_zone,
+           zone_assumed = false
+     where b.business_id = v_business
+       and b.zone_assumed
+       and b.status in ('pending', 'approved')
+       and b.starts_at > now();
+  exception when exclusion_violation then
+    null;
+  end;
 
-  -- A future open booking conflicts when its local day (in the saved zone) is a day off, or when
-  -- no rule of its local weekday contains it whole.
+  -- A future open booking conflicts when it is still read as UTC (above), when its local day (in
+  -- the saved zone) is a day off, or when no rule of its local weekday contains it whole.
   select coalesce(jsonb_agg(jsonb_build_object('booking_id', c.id, 'starts_at', c.starts_at, 'status', c.status)
                             order by c.starts_at, c.id), '[]'::jsonb)
     into v_conflicts
@@ -3589,8 +3783,9 @@ begin
        where b.business_id = v_business
          and b.status in ('pending', 'approved')
          and b.starts_at > now()
-         and (exists (select 1 from public.availability_time_off t
-                       where t.business_id = v_business and l.local_start::date between t.starts_on and t.ends_on)
+         and (b.zone_assumed
+              or exists (select 1 from public.availability_time_off t
+                          where t.business_id = v_business and l.local_start::date between t.starts_on and t.ends_on)
               or not exists (select 1 from public.availability_rules r
                               where r.business_id = v_business
                                 and r.weekday = extract(isodow from l.local_start)

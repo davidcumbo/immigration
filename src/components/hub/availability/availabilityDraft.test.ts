@@ -6,10 +6,10 @@ vi.mock('../../../lib/supabase', () => ({ supabase: {} }));
 import {
   NOTICE_PRESETS, addInterval, addTimeOff, changeInterval, dayIntervals, draftFromAvailability, draftIsValid,
   localDateIn, optionsIncluding, removeInterval, removeTimeOff, setDayOpen, validateAvailabilityDraft,
+  zonesIncluding,
 } from './availabilityDraft';
 
 const SETTINGS = { minNoticeMinutes: 240, maxAdvanceDays: 90, bufferMinutes: 0, slotStepMinutes: 30 } as const;
-const ZONES = ['Europe/Lisbon', 'Africa/Luanda', 'UTC'];
 const TODAY = '2026-10-17';
 
 const interval = (weekday: WeeklyRule['weekday'], startMinute: number, endMinute: number): WeeklyRule => ({ weekday, startMinute, endMinute });
@@ -108,25 +108,38 @@ describe('booking rules', () => {
   });
 });
 
+describe('zonesIncluding', () => {
+  it('offers the zone the editor opened on, even when the browser does not list it', () => {
+    expect(zonesIncluding(['Asia/Calcutta', 'UTC'], 'Asia/Kolkata')).toEqual(['Asia/Calcutta', 'Asia/Kolkata', 'UTC']);
+    expect(zonesIncluding(['Europe/Lisbon', 'UTC'], 'Europe/Lisbon')).toEqual(['Europe/Lisbon', 'UTC']);
+  });
+});
+
 describe('validateAvailabilityDraft', () => {
   it('accepts a draft the server would save', () => {
-    const errors = validateAvailabilityDraft(draft(), TODAY, ZONES);
+    const errors = validateAvailabilityDraft(draft(), TODAY);
     expect(errors).toEqual({ timeZone: null, maxAdvanceDays: null, rules: { byDay: {}, total: null }, timeOff: [] });
     expect(draftIsValid(errors)).toBe(true);
   });
 
-  it('refuses a zone the server does not accept, and a window outside one to 365 days', () => {
-    expect(validateAvailabilityDraft(draft({ timeZone: 'Asia/Calcutta-old' }), TODAY, ZONES).timeZone).toBe('availabilityErrorTimeZone');
-    expect(validateAvailabilityDraft(draft({ settings: { ...SETTINGS, maxAdvanceDays: 0 } }), TODAY, ZONES).maxAdvanceDays).toBe('availabilityErrorMaxAdvance');
-    expect(validateAvailabilityDraft(draft({ settings: { ...SETTINGS, maxAdvanceDays: 366 } }), TODAY, ZONES).maxAdvanceDays).toBe('availabilityErrorMaxAdvance');
-    expect(validateAvailabilityDraft(draft({ settings: { ...SETTINGS, maxAdvanceDays: 365 } }), TODAY, ZONES).maxAdvanceDays).toBeNull();
+  it('accepts a current zone spelling the browser may not list, and leaves its existence to the server', () => {
+    expect(validateAvailabilityDraft(draft({ timeZone: 'Asia/Kolkata' }), TODAY).timeZone).toBeNull();
+    expect(validateAvailabilityDraft(draft({ timeZone: 'Europe/Kyiv' }), TODAY).timeZone).toBeNull();
+  });
+
+  it('refuses a zone of a shape the server refuses, and a window outside one to 365 days', () => {
+    expect(validateAvailabilityDraft(draft({ timeZone: 'US/Eastern' }), TODAY).timeZone).toBe('availabilityErrorTimeZone');
+    expect(validateAvailabilityDraft(draft({ timeZone: 'Asia/Calcutta-old' }), TODAY).timeZone).toBe('availabilityErrorTimeZone');
+    expect(validateAvailabilityDraft(draft({ settings: { ...SETTINGS, maxAdvanceDays: 0 } }), TODAY).maxAdvanceDays).toBe('availabilityErrorMaxAdvance');
+    expect(validateAvailabilityDraft(draft({ settings: { ...SETTINGS, maxAdvanceDays: 366 } }), TODAY).maxAdvanceDays).toBe('availabilityErrorMaxAdvance');
+    expect(validateAvailabilityDraft(draft({ settings: { ...SETTINGS, maxAdvanceDays: 365 } }), TODAY).maxAdvanceDays).toBeNull();
   });
 
   it('reports the day that is wrong and the range that is wrong, and says the draft is not valid', () => {
     const errors = validateAvailabilityDraft(draft({
       rules: [interval(1, 540, 720), interval(1, 600, 660)],
       timeOff: [{ startsOn: '2026-10-01', endsOn: '2026-10-02', note: null }],
-    }), TODAY, ZONES);
+    }), TODAY);
     expect(errors.rules.byDay).toEqual({ 1: 'availabilityErrorOverlap' });
     expect(errors.timeOff).toEqual(['availabilityErrorTimeOffPast']);
     expect(draftIsValid(errors)).toBe(false);

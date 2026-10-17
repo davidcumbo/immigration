@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import { Video } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { localeTag } from '../../lib/i18n/language';
+import { fillCopy } from '../../lib/bookingTime';
 import {
+  CONFIRMATION_LABEL_KEYS,
   formatServicePrice,
   formatSession,
   formatTurnaround,
@@ -68,9 +70,9 @@ export function ServiceCard(props: ServiceCardProps) {
 
   const badges = (
     <>
-      <span className="ui-chip">{t(service.confirmation === 'auto' ? 'serviceConfirmAuto' : 'serviceConfirmManual')}</span>
+      <span className="ui-chip">{t(CONFIRMATION_LABEL_KEYS[service.confirmation])}</span>
       {props.videoOpen && service.videoMode !== 'off' && (
-        <span className="ui-chip" aria-label={t('serviceFaceAria')}>
+        <span className="ui-chip ui-chip--accent">
           <Video size={13} aria-hidden="true" />
           {t(service.videoMode === 'only' ? 'serviceFaceOnly' : 'serviceFaceOptional')}
         </span>
@@ -85,6 +87,12 @@ export function ServiceCard(props: ServiceCardProps) {
     </div>
   );
 
+  // What the customer reads before booking. Plain text, as typed (React escapes it; line breaks kept),
+  // clamped to a few lines. The owner's card stays compact: the editor shows the whole text.
+  const description = service.description.trim() !== '' && (
+    <p className="ui-row-desc line-clamp-3 whitespace-pre-line break-words">{service.description}</p>
+  );
+
   if (props.variant === 'select') {
     return (
       <button
@@ -94,6 +102,7 @@ export function ServiceCard(props: ServiceCardProps) {
         className={cn('ui-card ui-card--padded flex w-full flex-col gap-3 text-left', props.selected && 'border-accent')}
       >
         {header}
+        {description}
         <div className="flex flex-wrap gap-2">{badges}</div>
       </button>
     );
@@ -104,6 +113,7 @@ export function ServiceCard(props: ServiceCardProps) {
     return (
       <article className="ui-card ui-card--padded flex flex-col gap-3">
         {header}
+        {description}
         <div className="flex flex-wrap gap-2">{badges}</div>
         {props.notice && <p className="ui-row-desc">{props.notice}</p>}
         <div className="flex flex-wrap gap-2">
@@ -127,17 +137,21 @@ export function ServiceCard(props: ServiceCardProps) {
     );
   }
 
-  const upcoming = `${service.upcomingCount} ${t(service.upcomingCount === 1 ? 'bookingUpcomingOne' : 'bookingUpcomingMany')}`;
+  const owned = props.service;
+  const upcoming = fillCopy(
+    t(owned.upcomingCount === 1 ? 'bookingUpcomingCountOne' : 'bookingUpcomingCountMany'),
+    { count: String(owned.upcomingCount) },
+  );
   return (
     <article className="ui-card ui-card--padded flex flex-col gap-3">
       {header}
       <div className="flex flex-wrap items-center gap-2">
-        <span className="ui-chip">{t(serviceStatusKey(service))}</span>
+        <span className="ui-chip">{t(serviceStatusKey(owned))}</span>
         {badges}
         <span className="ui-row-desc">{upcoming}</span>
       </div>
-      {service.status === 'rejected' && service.adminMessage && (
-        <p className="text-error text-sm">{service.adminMessage}</p>
+      {owned.status === 'rejected' && owned.adminMessage && (
+        <p className="text-error text-sm">{owned.adminMessage}</p>
       )}
       <div className="flex flex-wrap gap-2">
         {props.onEdit && (
@@ -152,7 +166,7 @@ export function ServiceCard(props: ServiceCardProps) {
         )}
         {props.onTogglePause && (
           <button type="button" onClick={props.onTogglePause} disabled={props.busy} className="ui-pill ui-pill--keep-label">
-            {t(service.paused ? 'serviceResume' : 'servicePause')}
+            {t(owned.paused ? 'serviceResume' : 'servicePause')}
           </button>
         )}
         {props.onRemove && (

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -76,6 +76,9 @@ export function ServiceEditor({ service, myServices, onClose }: {
     setDraft((current) => setFree(current, free, currencies));
   };
 
+  // Creating a service is not idempotent, and `isPending` reaches the button a render late: a double
+  // click would send two creates. The ref closes the door synchronously, on the first click.
+  const inFlight = useRef(false);
   const save = useMutation({
     mutationFn: (): Promise<ServiceOwner> => {
       if (service) return saveService(service.id, review.input);
@@ -89,7 +92,15 @@ export function ServiceEditor({ service, myServices, onClose }: {
       onClose();
     },
     onError: (error) => setRefusal(serviceErrorMessageKey(error)),
+    onSettled: () => {
+      inFlight.current = false;
+    },
   });
+  const submit = () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    save.mutate();
+  };
 
   const blocked = save.isPending
     || Object.keys(review.errors).length > 0
@@ -105,7 +116,7 @@ export function ServiceEditor({ service, myServices, onClose }: {
       footer={
         <>
           <HubButton onClick={onClose}>{t('cancel')}</HubButton>
-          <HubButton variant="primary" disabled={blocked} onClick={() => save.mutate()}>
+          <HubButton variant="primary" disabled={blocked} onClick={submit}>
             {t(resubmitting ? 'serviceResubmit' : 'save')}
           </HubButton>
         </>
@@ -114,7 +125,8 @@ export function ServiceEditor({ service, myServices, onClose }: {
       <div className="space-y-5">
         {service?.status === 'rejected' && service.adminMessage && (
           <p className="text-xs font-semibold text-muted-foreground">
-            {t('serviceAdminMessage').replace('{message}', service.adminMessage)}
+            {/* A function replacement: the moderator's text is inserted as written, `$&` and all. */}
+            {t('serviceAdminMessage').replace('{message}', () => service.adminMessage ?? '')}
           </p>
         )}
         {refusal && !refusal.field && <FormError message={t(refusal.key)} />}
