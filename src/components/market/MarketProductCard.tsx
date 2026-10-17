@@ -5,7 +5,6 @@ import { useLanguage } from '../../lib/LanguageContext';
 import { cn } from '../../lib/utils';
 import type { MarketItem } from '../../lib/marketDirectory';
 import { Skeleton } from '../ui/Skeleton';
-import { VerifiedBadge } from '../VerifiedBadge';
 import { MarketPrice } from './MarketListingFacts';
 import type { MarketSaving } from './marketControls';
 import './market.css';
@@ -15,11 +14,6 @@ import './market.css';
  * square box with the cart control on its corner, then only the title and the price. The whole card
  * opens the listing, where everything else is. The cart control is the platform's save: a saved
  * product goes to the "Carrinho" collection in Guardados, and the symbol fills when it is there.
- *
- * Beside the cart, on the same corner, the platform's verification seal when HIMMIH verified the
- * organization that sells it (owner, 2026-10-17: "aí onde tem o carrinho no card, deve ter o símbolo de
- * verificado"). Where there is no cart (the reader's own product, or a reader not signed in), the seal
- * alone takes the corner.
  */
 export function MarketProductCard({
   item,
@@ -41,31 +35,24 @@ export function MarketProductCard({
   const { t } = useLanguage();
   const href = `/market/${item.id}`;
   const media = useRef<HTMLAnchorElement>(null);
-  const verified = item.organization?.verified === true;
-  const cart = canSave && !isOwn;
 
   return (
     <article className="market-cell">
       <Link ref={media} to={href} className="market-cell-media" aria-label={item.name}>
         <img src={item.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
       </Link>
-      {(verified || cart) && (
-        <div className="market-cell-corner">
-          {verified && <VerifiedBadge className="market-cell-verified" label={t('marketVerifiedOrg')} />}
-          {cart && (
-            <button
-              type="button"
-              className="ui-control market-cell-save"
-              aria-pressed={saved}
-              aria-label={saved ? t('marketInCart') : t('marketSaveToCart')}
-              title={saved ? t('marketInCart') : t('marketSaveToCart')}
-              disabled={saving}
-              onClick={() => onToggleSave(item, media.current)}
-            >
-              {saving ? <Loader2 size={18} className="animate-spin" /> : <ShoppingCart size={18} fill={saved ? 'currentColor' : 'none'} />}
-            </button>
-          )}
-        </div>
+      {canSave && !isOwn && (
+        <button
+          type="button"
+          className="ui-control market-cell-save"
+          aria-pressed={saved}
+          aria-label={saved ? t('marketInCart') : t('marketSaveToCart')}
+          title={saved ? t('marketInCart') : t('marketSaveToCart')}
+          disabled={saving}
+          onClick={() => onToggleSave(item, media.current)}
+        >
+          {saving ? <Loader2 size={18} className="animate-spin" /> : <ShoppingCart size={18} fill={saved ? 'currentColor' : 'none'} />}
+        </button>
       )}
       <Link to={href} className="market-cell-body">
         <span className="market-cell-title">{item.name}</span>
