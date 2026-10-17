@@ -1867,6 +1867,7 @@ const en: Record<string, string> = {
   "searchCountries": "Search countries...",
   "searchServices": "Search services...",
   "searchSpecialists": "Search specialists...",
+  "serviceBook": "Book",
   "specialistsResults": "Results",
   "findSpecialists": "Find Specialists",
   "allCategories": "All Categories",

@@ -69,5 +69,12 @@ describe('a service card shows nothing that does not exist', () => {
     expect(PAGE).toContain('{service.rating !== null && (');
     expect(PAGE).toContain('{service.businessVerified && (');
     expect(PAGE).toContain('<DirectoryFooter {...directory} />');
+    // The owner, 2026-10-17: "os serviços devem estar em forma duma lista com cards de altura reduzida".
+    expect(PAGE).toContain('<article key={service.id} className="service-row">');
+    expect(PAGE).toMatch(/className=\{`service-list transition-opacity/);
+    const CSS = readSource('src/components/services/services.css');
+    expect(CSS).toMatch(/\.service-list \{ display: flex; flex-direction: column; gap: 8px; \}/);
+    // Black, bold letters on the blue (AGENTS.md).
+    expect(CSS).toMatch(/\.service-row-book \{[^}]*color: #000000;[^}]*background: #1d9bf0;/);
   });
 });
