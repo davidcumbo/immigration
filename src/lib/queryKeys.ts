@@ -100,11 +100,6 @@ export const QUERY_ROOTS = Object.freeze([
 
 export type QueryRoot = (typeof QUERY_ROOTS)[number];
 
-/** The prefix every `recommendations.blockedAmong` answer of one call site shares. */
-function blockedAmongScope(viewerId: ViewerId, scope: string) {
-  return viewerScoped(['recommendations', 'blocked-among', scope], viewerId);
-}
-
 export const queryKeys = {
   /**
    * Home feed. The timeline key is NOT built here — it lives in feedQuery.ts,
@@ -394,9 +389,7 @@ export const queryKeys = {
      *  the id batch itself is part of the key since a different batch is a different
      *  question, not the same cached answer truncated. */
     blockedAmong: (viewerId: ViewerId, scope: string, ids: readonly string[]) =>
-      [...blockedAmongScope(viewerId, scope), ids] as const,
-    /** Every one of a call site's block answers, whichever ids they were about (a prefix). */
-    blockedAmongScope,
+      [...viewerScoped(['recommendations', 'blocked-among', scope], viewerId), ids] as const,
   },
 
   /**

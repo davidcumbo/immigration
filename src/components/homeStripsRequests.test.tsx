@@ -1618,3 +1618,96 @@ describe('the request table: what the strips ask for on their own, scenario by s
     expect(stripRequests()).toEqual(expected);
   });
 });
+
+describe('round 7: what the strip knew of a block is never lost, and a ranking decides by story', () => {
+  it('blocker 1: a clearance recorded while a fresh ranking applied brings back only what it drew — sX never on the strip nor in the viewer while the new author set is checked, and nothing extra is asked', async () => {
+    // The aggregator off: the strip's rows [s1, sX], cleared by its own check; the viewer is open on s1.
+    net.home = 'off';
+    net.rows = [S1, BLOCKED_STORY];
+    net.storyOrder = ['s1', 'sX'];
+    await openHome();
+    await advance(600);
+    expect(drawn('sX')).toBe(true);
+    openStory('s1');
+    expect(inViewer()).toEqual(['s1', 'sX']);
+    // uX blocks the viewer; a fresh ranking leaves sX out (the standing answer, about {u1, uX}, still says nobody).
+    net.blocked = ['uX'];
+    net.storyOrder = ['s1'];
+    act(() => { void client!.invalidateQueries({ queryKey: queryKeys.recommendations.surface(VIEWER, 'stories', HOME_STRIP_LIMIT) }); });
+    await advance(600);
+    expect(drawn('sX')).toBe(false);
+    expect(inViewer()).toEqual(['s1']);
+    // The rows are refetched with a new author set, and its check takes 600 ms.
+    net.asked = [];
+    net.rows = [S1, BLOCKED_STORY, NEW_STORY];
+    net.latency.block = 600;
+    act(() => { void client!.invalidateQueries({ queryKey: ['turismo-stories-strip'] }); });
+    let onStrip = false;
+    let inTheViewer = false;
+    for (let elapsed = 0; elapsed < 1500; elapsed += STEP_MS) {
+      await advance(STEP_MS);
+      if (drawn('sX')) onStrip = true;
+      if (inViewer()?.includes('sX')) inTheViewer = true;
+    }
+    expect(onStrip).toBe(false);
+    expect(inTheViewer).toBe(false);
+    expect(drawn('s1')).toBe(true);
+    expect(drawn('sY')).toBe(false); // checked, but the fresh ranking does not rank it: left out
+    expect(stripRequests()).toEqual(['rpc:get_paginated_turismo_posts', 'rpc:rec_blocked_among']);
+  });
+
+  it('blocker 2: the answer that named uX is collected from the cache, the rows go back to the older answer\'s authors — 400 s on the Home and sX is never drawn, nor shX, asking nothing', async () => {
+    // K1: the seed of PAGE_WITH_X (rows {u1, uX}, nobody blocked).
+    rememberServing();
+    net.payload = PAGE_WITH_X;
+    await openHome();
+    await advance(500);
+    expect(drawn('sX')).toBe(true);
+    // uX blocks the viewer; a refresh fails, and the strip's own rows {u1, u9, uX} get K2, which names uX.
+    net.blocked = ['uX'];
+    net.rows = [S1, OPEN_STORY, BLOCKED_STORY];
+    net.home = 'unavailable';
+    act(() => { void client!.invalidateQueries({ queryKey: ['turismo-stories-strip'] }); });
+    act(() => { void feed!.refresh(); });
+    await advance(800);
+    expect(stripRequests()).toContain('rpc:rec_blocked_among');
+    expect(drawn('sX')).toBe(false);
+    // The rows go back to {u1, uX}: K1's key. Nothing observes K2 any more.
+    net.rows = [S1, BLOCKED_STORY];
+    act(() => { void client!.invalidateQueries({ queryKey: ['turismo-stories-strip'] }); });
+    await advance(500);
+    net.asked = [];
+    let storySeen = drawn('sX');
+    let shortSeen = shortDrawn('shX');
+    for (let elapsed = 0; elapsed < 400_000; elapsed += 5_000) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+      if (drawn('sX')) storySeen = true;
+      if (shortDrawn('shX')) shortSeen = true;
+    }
+    expect(storySeen).toBe(false);
+    expect(shortSeen).toBe(false);
+    expect(drawn('s1')).toBe(true);
+    expect(stripRequests()).toEqual([]);
+  });
+
+  it('a fresh ranking that matches none of the held stories draws none of them, and the viewer closes — not the author fallback', async () => {
+    net.home = 'off';
+    net.rows = [BLOCKED_STORY];
+    net.storyOrder = ['sX'];
+    await openHome();
+    await advance(600);
+    expect(drawn('sX')).toBe(true);
+    openStory('sX');
+    expect(inViewer()).toEqual(['sX']);
+    // uX blocks the viewer; only the ranking is asked again, and it ranks a story the strip does not hold.
+    net.blocked = ['uX'];
+    net.storyOrder = ['s9'];
+    net.asked = [];
+    act(() => { void client!.invalidateQueries({ queryKey: queryKeys.recommendations.surface(VIEWER, 'stories', HOME_STRIP_LIMIT) }); });
+    await advance(400); // the ranking answers at 350 ms
+    expect(drawn('sX')).toBe(false);
+    expect(inViewer()).toBeNull();
+    expect(await everDrawn('sX', 60_000)).toBe(false);
+    expect(stripRequests()).toEqual(['rpc:rec_recommend']);
+  });
+});

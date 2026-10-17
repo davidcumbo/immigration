@@ -1,31 +1,23 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { LAST_CLEARANCE_MAX_AGE_MS, knownStoryBlocks } from '../lib/homeStrips';
+import { knownBlockedAt, knownBlocks, subscribeSessionBlocks } from '../lib/recommendations/blocking';
+import { useBefore } from './useBefore';
 
 const NO_ACCOUNTS: ReadonlySet<string> = new Set();
 
 /**
- * Whoever a stories-strip block answer names (lib/homeStrips.ts knownStoryBlocks), for every
- * surface the Home draws from an answer held in memory: the stories strip
- * (components/StoriesCoverflow.tsx) and the Shorts row (components/shorts/ViralShortsRow.tsx).
- * Counted: every answer given in the last LAST_CLEARANCE_MAX_AGE_MS, and every one given at or
- * after `since` — the moment the caller's own answer was given (Infinity: it holds none), since
- * that answer cannot know of a block named after it.
+ * Whoever this page lifetime knows is blocked with the viewer (lib/recommendations/blocking.ts
+ * knownBlocks) and still counts for a caller drawing from an answer given at `since` (Infinity: it
+ * draws from none) — for every surface the Home draws from an answer held in memory: the stories
+ * strip (components/StoriesCoverflow.tsx) and the Shorts row (components/shorts/ViralShortsRow.tsx).
  *
- * Read through the query cache's own events, so the caller is drawn again the moment such an
- * answer lands; reading it asks for nothing.
+ * The caller is drawn again the moment an entry is noted, and the moment one stops counting
+ * (knownBlockedAt's window); reading it asks for nothing.
  */
 export function useKnownStoryBlocks(viewerId: string | null | undefined, since: number): ReadonlySet<string> {
-  const queryClient = useQueryClient();
-  const subscribe = useCallback(
-    (onChange: () => void) => queryClient.getQueryCache().subscribe(onChange),
-    [queryClient],
-  );
-  const list = useSyncExternalStore(subscribe, () =>
-    knownStoryBlocks(
-      queryClient.getQueryCache(),
-      viewerId,
-      Math.min(Date.now() - LAST_CLEARANCE_MAX_AGE_MS, since),
-    ).join(','));
+  const getKnown = useCallback(() => knownBlocks(viewerId), [viewerId]);
+  const known = useSyncExternalStore(subscribeSessionBlocks, getKnown, getKnown);
+  const { blocked, lapsesAt } = knownBlockedAt(known, since, Date.now());
+  useBefore(lapsesAt ?? 0);
+  const list = blocked.join(',');
   return useMemo<ReadonlySet<string>>(() => (list === '' ? NO_ACCOUNTS : new Set(list.split(','))), [list]);
 }

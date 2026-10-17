@@ -6,13 +6,14 @@
  * was assembled). A story by an author who blocked the viewer, or whom the viewer blocked, is never
  * drawn — and a story whose author's block status is not known is not drawn either, unless the
  * ranker vouched for it in a fresh answer (rec_surface_stories and the aggregator's story_order
- * leave blocked and muted accounts out on the server). Pure, so every rule is tested without React.
+ * leave blocked and muted accounts out on the server), or the last standing answer cleared exactly
+ * that story while its re-check is on its way. Pure, so every rule is tested without React.
  *
  * After an unblock (by either side) the author returns within a bounded time, not at once: what
- * this session blocked lapses with unblockUser, in every tab (lib/recommendations/blocking.ts), but
- * a block answer a seed or a check gave keeps naming the author (lib/homeStrips.ts knownStoryBlocks)
- * for LAST_CLEARANCE_MAX_AGE_MS — five minutes. The author's story returns with the next first page
- * after that window. Accepted bound: hiding a little longer is the safe side.
+ * this session blocked lapses with unblockUser, in every tab, but whoever a block answer named keeps
+ * counting for LAST_CLEARANCE_MAX_AGE_MS — five minutes — and against every answer given before it
+ * (lib/recommendations/blocking.ts knownBlocks, `knownBlocked` below). The author's story returns
+ * with the next first page after that window. Accepted bound: hiding a little longer is the safe side.
  */
 
 import { withSessionBlocks } from './recommendations/blocking';
@@ -20,6 +21,16 @@ import { withSessionBlocks } from './recommendations/blocking';
 export interface StripStory {
   id: string;
   user_id: string;
+}
+
+/**
+ * What the last standing answer let the strip draw, kept for while the next author set is checked:
+ * by author when no ranking applied to that answer, by story when one did — so a story that ranking
+ * left out is never brought back by its author's clearance.
+ */
+export interface StoryClearance {
+  authors: ReadonlySet<string>;
+  stories: ReadonlySet<string>;
 }
 
 export interface StoriesStripInput<T extends StripStory> {
@@ -33,8 +44,8 @@ export interface StoriesStripInput<T extends StripStory> {
   /** Accounts the viewer blocked or muted in this session (lib/recommendations/blocking.ts). */
   sessionBlocks: ReadonlySet<string>;
   /**
-   * Accounts a block answer about ANOTHER author set names, given recently or after `answer`
-   * (lib/homeStrips.ts knownStoryBlocks): hidden whatever `answer`, a ranking or `cleared` says.
+   * Whoever the record of known blocks still counts against `answer` (lib/recommendations/blocking.ts
+   * knownBlockedAt): hidden whatever `answer`, a ranking or `cleared` says.
    */
   knownBlocked: ReadonlySet<string>;
   /** The ranker's order, story ids. */
@@ -42,27 +53,24 @@ export interface StoriesStripInput<T extends StripStory> {
   /** The ranking is a fresh answer (not stale, not invalidated): only then does it vouch for a story. */
   rankingFresh: boolean;
   /**
-   * Authors the last answer that stood cleared — passed only while a re-check is in flight, and
-   * only for an answer recent enough to rely on (the component decides both).
+   * The last standing answer's clearance (`StoriesStripDraw.clearance`) — passed only while a re-check
+   * is in flight, and only for an answer recent enough to rely on (the component decides both).
    */
-  cleared: ReadonlySet<string>;
+  cleared: StoryClearance | undefined;
 }
 
 /**
  * What may be shown right now, of ANY story — held by the strip or not: never one by an account
- * `blocked` names; otherwise one whose author a standing answer cleared (`authors`), or that a
- * fresh ranking vouched for (`stories`). A story no longer held is covered by neither unless one of
- * them names it, so its status is unknown and it is refused (`mayShow`).
+ * `blocked` names; otherwise one whose author is allowed (`authors`), or that is allowed by id
+ * (`stories`). A story no longer held is covered by neither unless one of them names it, so its
+ * status is unknown and it is refused (`mayShow`).
  */
 export interface StoryAllowance {
-  /** The standing answer's blocked authors, with the other answers' known blocks and this session's. */
+  /** The standing answer's blocked authors, with the known blocks and this session's. */
   blocked: ReadonlySet<string>;
-  /**
-   * Authors of held stories a standing answer cleared — or, while it is re-asked, the last one did.
-   * None while a ranking applies to a standing answer: then a story is allowed by id (`stories`).
-   */
+  /** Authors allowed whole: cleared by a standing answer no ranking applied to, or by that clearance while it is re-asked. */
   authors: ReadonlySet<string>;
-  /** Stories a fresh ranking vouched for — and, while a ranking applies to a standing answer, those the strip draws. */
+  /** Stories allowed by id: what a ranking that applied let the strip draw, and what a fresh ranking vouched for. */
   stories: ReadonlySet<string>;
 }
 
@@ -71,9 +79,12 @@ export interface StoriesStripDraw<T extends StripStory> {
   shown: T[];
   /** What the story viewer may still show of the list it froze when it opened (StoryLightbox). */
   allowance: StoryAllowance;
+  /** With a standing answer: what it let the strip draw, for while the next author set is checked. */
+  clearance: StoryClearance | undefined;
 }
 
 const NOBODY: ReadonlySet<string> = new Set();
+const NO_RANK: ReadonlyMap<string, number> = new Map();
 
 export function mayShow(allowance: StoryAllowance, story: StripStory): boolean {
   return !allowance.blocked.has(story.user_id)
@@ -83,46 +94,61 @@ export function mayShow(allowance: StoryAllowance, story: StripStory): boolean {
 const byRank = (rank: ReadonlyMap<string, number>) => (a: StripStory, b: StripStory) =>
   (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER);
 
+const union = (a: ReadonlySet<string>, b: ReadonlySet<string>): ReadonlySet<string> =>
+  (b.size === 0 ? a : a.size === 0 ? b : new Set([...a, ...b]));
+
 export function storiesStripDraw<T extends StripStory>(input: StoriesStripInput<T>): StoriesStripDraw<T> {
   const { stories, answer, sessionBlocks, knownBlocked, ranking, rankingFresh, cleared } = input;
   const rank = new Map(ranking.map((id, index) => [id, index]));
   const vouched: ReadonlySet<string> = rankingFresh ? new Set(ranking) : NOBODY;
-  // Known from other answers, or blocked in this session: hidden in both branches below.
-  const alwaysBlocked = withSessionBlocks(knownBlocked, sessionBlocks);
+  const blocked = withSessionBlocks(answer === undefined ? knownBlocked : union(answer, knownBlocked), sessionBlocks);
 
   if (answer === undefined) {
     // FAIL CLOSED. Shown are only the stories a fresh ranking vouched for, and — while their
-    // re-check is on its way — those whose author the last answer cleared. Ranked first, in the
-    // ranker's order. Nothing else from the held list, and never an author a block answer named.
-    const allowance: StoryAllowance = { blocked: alwaysBlocked, authors: cleared, stories: vouched };
+    // re-check is on its way — what the last standing answer let the strip draw: by author, or by
+    // story when a ranking applied to it. Ranked first, in the ranker's order. Nothing else from the
+    // held list, and never an account `blocked` names.
+    const allowance: StoryAllowance = {
+      blocked,
+      authors: cleared?.authors ?? NOBODY,
+      stories: union(cleared?.stories ?? NOBODY, vouched),
+    };
     return {
-      shown: stories.filter((story) => mayShow(allowance, story)).sort(byRank(rankingFresh ? rank : new Map())),
+      shown: stories.filter((story) => mayShow(allowance, story)).sort(byRank(rankingFresh ? rank : NO_RANK)),
       allowance,
+      clearance: undefined,
     };
   }
 
-  const blocked = withSessionBlocks(answer, alwaysBlocked);
   const notBlocked = blocked.size > 0 ? stories.filter((story) => !blocked.has(story.user_id)) : [...stories];
-  // Without a ranking that applies, the answer covers every author it did not name.
-  const byAnswer: StoriesStripDraw<T> = {
-    shown: notBlocked,
-    allowance: { blocked, authors: new Set(notBlocked.map((story) => story.user_id)), stories: vouched },
-  };
-  if (rank.size === 0) return byAnswer;
+  const ranked = notBlocked.filter((story) => rank.has(story.id));
+  // A ranking applies whenever it ranks anything, fresh or not: one that matches none of the held
+  // stories left every one of them out (on this surface its exclusions are blocks and mutes), so
+  // none is drawn, nor allowed by author — exactly as one that matches some leaves the rest out.
+  //
+  // The limit, accepted: with no ranking at all (engine off, viewer opted out, a failed request, an
+  // answer with no ids) the answer covers every author it did not name, so a block or a mute only
+  // the ranker knows of since that answer is not honoured until an answer names it.
+  if (rank.size === 0) {
+    const authors = new Set(notBlocked.map((story) => story.user_id));
+    return {
+      shown: notBlocked,
+      allowance: { blocked, authors, stories: vouched },
+      clearance: { authors, stories: NOBODY },
+    };
+  }
 
-  // Anything the ranker excluded is REMOVED, not just demoted. On this surface the exclusions are
-  // blocks and mutes, and a blocked account's story must not appear at the end of the strip — it
-  // must not appear.
-  const eligible = notBlocked.filter((story) => rank.has(story.id));
-  // If the ranker returned nothing recognisable (a shape change, a stale snapshot), fall back
-  // rather than emptying the strip — still block-filtered, via `notBlocked`.
-  if (eligible.length === 0) return byAnswer;
-  // The ranking applies, so the viewer is allowed exactly what the strip draws (and whatever a fresh
-  // ranking vouched for): never by author, which would keep a story the ranking left out — a block
-  // made since the answer, by the author — open in a viewer that froze it before.
+  // Anything the ranker excluded is REMOVED, not just demoted: a blocked account's story must not
+  // appear at the end of the strip — it must not appear. The viewer is allowed exactly what the strip
+  // draws (and whatever a fresh ranking vouched for), never by author, which would keep a story the
+  // ranking left out — a block made since the answer, by the author — open in a viewer that froze it
+  // before; and so is a re-check of the next author set (`clearance`).
+  const shown = ranked.sort(byRank(rank));
+  const drawnIds: ReadonlySet<string> = new Set(shown.map((story) => story.id));
   return {
-    shown: eligible.sort(byRank(rank)),
-    allowance: { blocked, authors: NOBODY, stories: new Set([...eligible.map((story) => story.id), ...vouched]) },
+    shown,
+    allowance: { blocked, authors: NOBODY, stories: union(drawnIds, vouched) },
+    clearance: { authors: NOBODY, stories: drawnIds },
   };
 }
 

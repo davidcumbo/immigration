@@ -36,8 +36,8 @@ import {
   withJourneyAnswer,
 } from '../lib/journeyViewerState';
 import { primePlaybackTokens } from '../lib/shortsClient';
-import { sessionBlocks } from '../lib/recommendations/blocking';
-import { HOME_STRIP_LIMIT, LAST_CLEARANCE_MAX_AGE_MS, homeStripAuthorIds, knownStoryBlocks } from '../lib/homeStrips';
+import { knownBlockedAt, knownBlocks, noteBlocked, sessionBlocks } from '../lib/recommendations/blocking';
+import { HOME_STRIP_LIMIT, homeStripAuthorIds } from '../lib/homeStrips';
 import {
   EMPTY_FEED_VIEW,
   MAX_SHOWN_PAGES,
@@ -164,21 +164,22 @@ function seedHomeStrips(
   // caches), so it may not know of a block this device has been told of since — by a check the strip
   // made itself, about whichever authors it held then, while the page before this one failed or was
   // late. Over everything the device knows it only ADDS who is blocked: those authors' stories, their
-  // place in the order and their Shorts are left out of the seed. Every answer the strip may still
-  // draw by counts (lib/homeStrips.ts knownStoryBlocks) — the strip's draw and the Shorts row hide the
-  // same accounts, so the seed and the draw never disagree.
+  // place in the order and their Shorts are left out of the seed. What still counts over an answer
+  // given now (lib/recommendations/blocking.ts knownBlockedAt: whoever was named in the last
+  // LAST_CLEARANCE_MAX_AGE_MS) — the strip's draw and the Shorts row hide the same accounts, so the
+  // seed and the draw never disagree.
   //
-  // The block answer written here says only what THIS page says (and what this session blocked):
-  // dating an older answer's names as of now would re-date them on every seed, and an account
-  // unblocked since — by either side — would stay hidden for as long as the pages kept coming less
-  // than LAST_CLEARANCE_MAX_AGE_MS apart. The older answers keep their own dates, so what they name
-  // stops counting once they are that old.
+  // The block answer written here says only what THIS page says (and what this session blocked), and
+  // only that is noted as named now: dating an older answer's names as of now would re-date them on
+  // every seed, and an account unblocked since — by either side — would stay hidden for as long as the
+  // pages kept coming less than LAST_CLEARANCE_MAX_AGE_MS apart. The older names keep their own dates
+  // in the record, so they stop counting once they are that old.
   const now = Date.now();
-  const sessionBlocked = sessionBlocks();
-  const pageBlocked = new Set([...payload.overlay.blocked, ...sessionBlocked]);
+  const pageBlocked = new Set([...payload.overlay.blocked, ...sessionBlocks()]);
+  noteBlocked(viewerId, pageBlocked, now);
   const blocked = new Set([
     ...pageBlocked,
-    ...knownStoryBlocks(queryClient.getQueryCache(), viewerId, now - LAST_CLEARANCE_MAX_AGE_MS),
+    ...knownBlockedAt(knownBlocks(viewerId), Number.POSITIVE_INFINITY, now).blocked,
   ]);
   const stories = payload.stories.filter((story) => !blocked.has(story.user_id));
   const leftOut = new Set(payload.stories.filter((story) => blocked.has(story.user_id)).map((story) => story.id));
@@ -194,6 +195,7 @@ function seedHomeStrips(
   queryClient.setQueryData<ReadonlySet<string>>(
     queryKeys.recommendations.blockedAmong(viewerId, 'stories', homeStripAuthorIds(stories)),
     pageBlocked,
+    { updatedAt: now },
   );
   // A Short whose author cannot be named is one no block answer can cover: left out (fail closed).
   const shorts = payload.shorts.rows.filter((row) =>

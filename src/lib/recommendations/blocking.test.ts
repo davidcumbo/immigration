@@ -18,11 +18,15 @@ vi.mock('../supabase', () => ({
 }));
 
 import { HOME_PAGE_MAX_AGE_MS } from '../homeAggregatorClient';
+import { LAST_CLEARANCE_MAX_AGE_MS } from '../homeStrips';
 import {
   adoptSessionBlocksViewer,
   blockUser,
   clearSessionBlocks,
   fetchBlockedAmong,
+  knownBlockedAt,
+  knownBlocks,
+  noteBlocked,
   sessionBlocks,
   subscribeSessionBlocks,
   unblockUser,
@@ -232,5 +236,63 @@ describe('a block outlives the page it was made on, for as long as a page from b
     window.localStorage.setItem('himmih.session.blocks', '{not json');
     adoptSessionBlocksViewer(VIEWER);
     expect(sessionBlocks().size).toBe(0);
+  });
+});
+
+describe('what this page lifetime knows is blocked, and since when (knownBlocks)', () => {
+  const VIEWER = 'viewer-a';
+  const W = LAST_CLEARANCE_MAX_AGE_MS;
+
+  it('keeps the latest time an answer named each account; an answer that names nobody, or names it earlier, changes nothing', () => {
+    noteBlocked(VIEWER, ['uX'], 1_000);
+    const record = knownBlocks(VIEWER);
+    noteBlocked(VIEWER, [], 5_000);
+    noteBlocked(VIEWER, ['uX'], 500);
+    expect(knownBlocks(VIEWER)).toBe(record);
+    noteBlocked(VIEWER, ['uX', 'uY'], 2_000);
+    expect([...knownBlocks(VIEWER)]).toEqual([['uX', 2_000], ['uY', 2_000]]);
+  });
+
+  it('belongs to one account: another account sees none of it, and a note for it starts it again', () => {
+    noteBlocked(VIEWER, ['uX'], 1_000);
+    expect(knownBlocks('viewer-b').size).toBe(0);
+    expect(knownBlocks(null).size).toBe(0);
+    noteBlocked('viewer-b', ['uZ'], 2_000);
+    expect(knownBlocks(VIEWER).size).toBe(0);
+    expect([...knownBlocks('viewer-b').keys()]).toEqual(['uZ']);
+  });
+
+  it('is forgotten with the rest of the session (sign-out, account switch)', () => {
+    noteBlocked(VIEWER, ['uX'], 1_000);
+    clearSessionBlocks();
+    expect(knownBlocks(VIEWER).size).toBe(0);
+  });
+
+  it('notes what this session blocks, in the same notification', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    adoptSessionBlocksViewer(VIEWER);
+    const listener = vi.fn();
+    const leave = subscribeSessionBlocks(listener);
+    await blockUser('uX');
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(knownBlocks(VIEWER).get('uX')).toBe(Date.now());
+    // An unblock lets go of the session block, not of the record: it lapses with time.
+    await unblockUser('uX');
+    expect(knownBlocks(VIEWER).has('uX')).toBe(true);
+    leave();
+  });
+
+  it('an entry counts for LAST_CLEARANCE_MAX_AGE_MS, and against any answer given before it for as long as it is kept', () => {
+    const known = new Map([['uX', 10_000], ['uY', 20_000]]);
+    // Drawing from no answer (Infinity): the window alone.
+    expect(knownBlockedAt(known, Number.POSITIVE_INFINITY, 10_000 + W - 1)).toEqual({ blocked: ['uX', 'uY'], lapsesAt: 10_000 + W });
+    expect(knownBlockedAt(known, Number.POSITIVE_INFINITY, 10_000 + W)).toEqual({ blocked: ['uY'], lapsesAt: 20_000 + W });
+    expect(knownBlockedAt(known, Number.POSITIVE_INFINITY, 20_000 + W)).toEqual({ blocked: [], lapsesAt: null });
+    // Drawing from an answer given at 15 s: uY was named after it — it counts however long ago.
+    expect(knownBlockedAt(known, 15_000, 20_000 + 10 * W)).toEqual({ blocked: ['uY'], lapsesAt: null });
+    // … and at it (the same answer) too.
+    expect(knownBlockedAt(known, 20_000, 20_000 + 10 * W).blocked).toEqual(['uY']);
+    // An answer given after both: only the window.
+    expect(knownBlockedAt(known, 30_000, 20_000 + W - 1)).toEqual({ blocked: ['uY'], lapsesAt: 20_000 + W });
   });
 });

@@ -13,6 +13,7 @@
 
 import { supabase } from '../supabase';
 import { HOME_PAGE_MAX_AGE_MS } from '../homeAggregatorClient';
+import { LAST_CLEARANCE_MAX_AGE_MS } from '../homeStrips';
 
 export type BlockKind = 'block' | 'mute';
 
@@ -56,15 +57,92 @@ export interface BlockedUser {
  * caches' lifetime, it may be served the same page from before the block.
  *
  * Accepted, deliberately: a block made BY the other person is not stored. Within a page lifetime it
- * is honoured once any answer names it (lib/homeStrips.ts knownStoryBlocks), but a reload within the
- * Worker's ten-second cache starts a page lifetime that knows of no answer, and may be served the
- * page assembled before that block — the story and the Short are drawn until the next page. Storing
+ * is honoured once any answer names it (knownBlocks below), but a reload within the Worker's
+ * ten-second cache starts a page lifetime that knows of no answer, and may be served the page
+ * assembled before that block — the story and the Short are drawn until the next page. Storing
  * who blocked the viewer would keep, on the device, a list the server never shows them
  * (fetchBlockedUsers below lists only the viewer's own actions); the window is bounded by that cache.
  */
 const NO_SESSION_BLOCKS: ReadonlySet<string> = new Set();
 let sessionBlockIds: ReadonlySet<string> = NO_SESSION_BLOCKS;
+/** Told of every change to sessionBlocks and to knownBlocks below. */
 const sessionBlockListeners = new Set<() => void>();
+
+/*
+ * ── What this page lifetime knows is blocked with the viewer, and since when ────────────────────
+ *
+ * Every account a stories block answer NAMED (the strip's own check, or the Home aggregator's seed:
+ * components/StoriesCoverflow.tsx, hooks/useHomeFeed.ts) or that this session blocked, with the latest
+ * moment that happened. ONE record, in memory, for every surface that draws from an answer given
+ * before (the stories strip, its viewer, the Shorts row): it does not live in the query cache, so no
+ * key change, no garbage collection and no answer about another author set can lose it, and an
+ * answer that names nobody never erases it — it only ever adds, or moves an entry later.
+ *
+ * An entry stops counting only with time (knownBlockedAt): LAST_CLEARANCE_MAX_AGE_MS after it was
+ * last named — and, even then, never against an answer given before it, which cannot know of it.
+ * That is the accepted bound after an unblock, by either side: the author returns once the entry is
+ * that old and an answer given after it (the next first page) says nobody is blocked.
+ *
+ * It belongs to one account: a note for another account starts it again, and clearSessionBlocks
+ * (sign-out, account switch) forgets it with the rest of the session.
+ */
+export type KnownBlocks = ReadonlyMap<string, number>;
+const NO_KNOWN_BLOCKS: KnownBlocks = new Map();
+let knownBlocksViewer: string | null = null;
+let knownBlockTimes: KnownBlocks = NO_KNOWN_BLOCKS;
+
+/** The record with `ids` named at `at`, or null when that changes nothing. */
+function withNamed(viewerId: string, ids: Iterable<string>, at: number): KnownBlocks | null {
+  const sameViewer = knownBlocksViewer === viewerId;
+  const next = new Map(sameViewer ? knownBlockTimes : NO_KNOWN_BLOCKS);
+  let changed = !sameViewer;
+  for (const id of ids) {
+    if (typeof id !== 'string' || id.length === 0 || (next.get(id) ?? Number.NEGATIVE_INFINITY) >= at) continue;
+    next.set(id, at);
+    changed = true;
+  }
+  return changed ? next : null;
+}
+
+function notifyBlockListeners(): void {
+  sessionBlockListeners.forEach((listener) => {
+    try { listener(); } catch { /* a listener never breaks a block */ }
+  });
+}
+
+/** A stories block answer for `viewerId` landed at `at`, naming `ids` (it may name nobody: nothing changes then). */
+export function noteBlocked(viewerId: string, ids: Iterable<string>, at: number): void {
+  const next = withNamed(viewerId, ids, at);
+  if (next === null) return;
+  knownBlocksViewer = viewerId;
+  knownBlockTimes = next;
+  notifyBlockListeners();
+}
+
+/** The record for `viewerId` (empty for any other account). Stable between changes. */
+export function knownBlocks(viewerId: string | null | undefined): KnownBlocks {
+  return viewerId && viewerId === knownBlocksViewer ? knownBlockTimes : NO_KNOWN_BLOCKS;
+}
+
+/**
+ * Who in `known` still counts at `now` for a caller drawing from an answer given at `since`
+ * (Infinity: it draws from none): everyone named in the last LAST_CLEARANCE_MAX_AGE_MS, and everyone
+ * named at or after `since`. And when the next of them stops counting (null: none will, before
+ * something else changes), so the caller is drawn again then.
+ */
+export function knownBlockedAt(known: KnownBlocks, since: number, now: number): { blocked: string[]; lapsesAt: number | null } {
+  const blocked: string[] = [];
+  let lapsesAt: number | null = null;
+  for (const [id, namedAt] of known) {
+    const until = namedAt + LAST_CLEARANCE_MAX_AGE_MS;
+    if (namedAt >= since) blocked.push(id);
+    else if (until > now) {
+      blocked.push(id);
+      lapsesAt = lapsesAt === null ? until : Math.min(lapsesAt, until);
+    }
+  }
+  return { blocked: blocked.sort(), lapsesAt };
+}
 /** The account whose blocks these are, once its session is adopted: what storage is read and written for. */
 let sessionBlocksViewer: string | null = null;
 let listeningToOtherTabs = false;
@@ -109,11 +187,16 @@ function writeStoredBlocks(entries: StoredBlock[]): void {
   } catch { /* best effort: this page lifetime still hides them */ }
 }
 
+/** A new set of this session's blocks: what it adds is noted as named now (knownBlocks), one notification for both. */
 function publishSessionBlocks(next: ReadonlySet<string>): void {
+  const added = [...next].filter((id) => !sessionBlockIds.has(id));
+  const known = sessionBlocksViewer !== null && added.length > 0 ? withNamed(sessionBlocksViewer, added, Date.now()) : null;
+  if (known !== null) {
+    knownBlocksViewer = sessionBlocksViewer;
+    knownBlockTimes = known;
+  }
   sessionBlockIds = next;
-  sessionBlockListeners.forEach((listener) => {
-    try { listener(); } catch { /* a listener never breaks a block */ }
-  });
+  notifyBlockListeners();
 }
 
 /**
@@ -162,13 +245,16 @@ export function subscribeSessionBlocks(listener: () => void): () => void {
 }
 
 /**
- * Sign-out and account switch (lib/AuthContext.tsx): this page lifetime forgets them, and nothing is
- * taken up until an account is adopted again — then only that account's. What the device stored is
- * kept for as long as it is stored (expired entries are dropped): the caches that can bring back a
- * page from before a block serve it to the same account if it signs in again within their lifetime.
+ * Sign-out and account switch (lib/AuthContext.tsx): this page lifetime forgets them, and what it knew
+ * of blocks (knownBlocks), and nothing is taken up until an account is adopted again — then only that
+ * account's. What the device stored is kept for as long as it is stored (expired entries are dropped):
+ * the caches that can bring back a page from before a block serve it to the same account if it signs
+ * in again within their lifetime.
  */
 export function clearSessionBlocks(): void {
   sessionBlocksViewer = null;
+  knownBlocksViewer = null;
+  knownBlockTimes = NO_KNOWN_BLOCKS;
   writeStoredBlocks(readStoredBlocks(Date.now()));
   publishSessionBlocks(NO_SESSION_BLOCKS);
 }

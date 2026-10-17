@@ -16,10 +16,10 @@ import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { fetchRecommendations } from '../lib/recommendations/client';
-import { fetchBlockedAmong } from '../lib/recommendations/blocking';
+import { fetchBlockedAmong, noteBlocked } from '../lib/recommendations/blocking';
 import { HOME_STRIP_LIMIT, LAST_CLEARANCE_MAX_AGE_MS, homeStripAuthorIds } from '../lib/homeStrips';
 import { useKnownStoryBlocks } from '../hooks/useKnownStoryBlocks';
-import { storiesStripDraw } from '../lib/storiesStrip';
+import { storiesStripDraw, type StoryClearance } from '../lib/storiesStrip';
 import { useReadyGate } from '../hooks/useReadyGate';
 import { useBefore } from '../hooks/useBefore';
 import { useHomeStripsGate } from '../hooks/useHomeStripsGate';
@@ -205,8 +205,13 @@ export function StoriesCoverflow() {
     ...perViewerOptions,
     queryKey: queryKeys.recommendations.blockedAmong(session?.user?.id, 'stories', storyAuthorIds),
     // An error, a malformed answer or an author it cannot ask about is a failure here, never
-    // "nobody is blocked".
-    queryFn: () => fetchBlockedAmong(storyAuthorIds, { failClosed: true }),
+    // "nobody is blocked". Whoever it names is noted in the record of known blocks
+    // (lib/recommendations/blocking.ts knownBlocks), which outlives this answer's key and cache entry.
+    queryFn: async () => {
+      const blocked = await fetchBlockedAmong(storyAuthorIds, { failClosed: true });
+      if (viewerId) noteBlocked(viewerId, blocked, Date.now());
+      return blocked;
+    },
     enabled: Boolean(viewerId) && checkNeeded && mayFetch,
   });
   // An answer older than LAST_CLEARANCE_MAX_AGE_MS — a seed kept from before a while away — stands
@@ -232,30 +237,24 @@ export function StoriesCoverflow() {
   const blockChecking = blockPending || (blockAnswer === undefined && blockFetchStatus === 'fetching');
   const sessionBlocked = useSessionBlocks();
 
-  // Whoever a block answer about ANOTHER author set names (lib/homeStrips.ts knownStoryBlocks): one
-  // given in the last LAST_CLEARANCE_MAX_AGE_MS, or after the answer that stands now. The answer for
-  // the authors held now can be older than one about other authors (the rows went back to an older
-  // set, or on to a new one still being checked or whose check failed); neither it, nor a ranking or
-  // a clearance from before, may draw an author that newer answer named. Read through the query
-  // cache's own events (hooks/useKnownStoryBlocks.ts, shared with the Shorts row), so the strip is
-  // drawn again the moment such an answer lands; reading it asks for nothing.
+  // Whoever any block answer named, or this session blocked (lib/recommendations/blocking.ts
+  // knownBlocks), that still counts against the answer that stands now: named in the last
+  // LAST_CLEARANCE_MAX_AGE_MS, or after that answer was given. The answer for the authors held now can
+  // be older than one about other authors (the rows went back to an older set, or on to a new one
+  // still being checked or whose check failed); neither it, nor a ranking or a clearance from before,
+  // may draw an author that newer answer named. The strip is drawn again the moment such an answer
+  // lands, and the moment an entry stops counting (hooks/useKnownStoryBlocks.ts, shared with the
+  // Shorts row); reading it asks for nothing.
   const knownBlocked = useKnownStoryBlocks(viewerId, blockAnswer === undefined ? Number.POSITIVE_INFINITY : blockAnsweredAt);
 
-  // The authors the last answer that stood cleared, and when it came: while a NEW author set is
-  // being checked (a refetch brought a new story), they stay on the strip — only the unchecked ones
-  // wait — so a refresh neither flashes the skeleton nor draws an unchecked story. Only while that
-  // check is in flight and none has failed (once one fails, they wait like the rest, through every
-  // later attempt until one answers), and only for an answer at most LAST_CLEARANCE_MAX_AGE_MS old.
-  // Written after commit, read on the next render.
-  const lastCheckRef = useRef<{ viewerId: string | null; cleared: ReadonlySet<string>; at: number } | null>(null);
-  useEffect(() => {
-    if (blockAnswer === undefined || !checkNeeded) return;
-    lastCheckRef.current = {
-      viewerId,
-      cleared: new Set(storyAuthorIds.filter((author) => !blockAnswer.has(author))),
-      at: blockAnsweredAt,
-    };
-  }, [blockAnswer, blockAnsweredAt, checkNeeded, storyAuthorIds, viewerId]);
+  // What the last standing answer let the strip draw (lib/storiesStrip.ts StoryClearance: by story
+  // when a ranking applied to it), and when that answer came: while a NEW author set is being checked
+  // (a refetch brought a new story), those stay on the strip — only the unchecked ones wait — so a
+  // refresh neither flashes the skeleton nor draws an unchecked story. Only while that check is in
+  // flight and none has failed (once one fails, they wait like the rest, through every later attempt
+  // until one answers), and only for an answer at most LAST_CLEARANCE_MAX_AGE_MS old. Written after
+  // commit (from `draw` below), read on the next render.
+  const lastCheckRef = useRef<{ viewerId: string | null; clearance: StoryClearance; at: number } | null>(null);
 
   /**
    * The strip is drawn once, in its final order. It used to paint the snapshot from the last
@@ -285,15 +284,15 @@ export function StoriesCoverflow() {
   const ready = useReadyGate(storiesCurrent && rankingSettled && blockedSettled, STRIP_READY_DEADLINE_MS, !waiting)
     && storiesHeld;
 
-  // What may be drawn, and in which order: lib/storiesStrip.ts. The last answer's cleared authors
-  // count only while the check for the authors held now is in flight, and only if that answer is
-  // recent enough (`lastCheckRef` above) — the strip is rendered again the moment it no longer is.
+  // What may be drawn, and in which order: lib/storiesStrip.ts. The last answer's clearance counts
+  // only while the check for the authors held now is in flight, and only if that answer is recent
+  // enough (`lastCheckRef` above) — the strip is rendered again the moment it no longer is.
   const lastCheck = lastCheckRef.current;
   const clearanceYoung = useBefore(lastCheck === null ? 0 : lastCheck.at + LAST_CLEARANCE_MAX_AGE_MS);
   const clearedWhileChecking = blockPending && blockFetchStatus === 'fetching'
     && lastCheck !== null && lastCheck.viewerId === viewerId && clearanceYoung
-    ? lastCheck.cleared
-    : NO_ACCOUNTS;
+    ? lastCheck.clearance
+    : undefined;
   const draw = useMemo(() => storiesStripDraw({
     stories: expiredFiltered,
     answer: blockAnswer,
@@ -303,6 +302,10 @@ export function StoriesCoverflow() {
     rankingFresh,
     cleared: clearedWhileChecking,
   }), [expiredFiltered, blockAnswer, sessionBlocked, knownBlocked, storyRanking, rankingFresh, clearedWhileChecking]);
+  useEffect(() => {
+    if (draw.clearance === undefined || !checkNeeded) return;
+    lastCheckRef.current = { viewerId, clearance: draw.clearance, at: blockAnsweredAt };
+  }, [draw.clearance, blockAnsweredAt, checkNeeded, viewerId]);
   const activeStories = draw.shown;
 
   // What each card says: only the author's name (the owner, 2026-10-08) — the avatar is drawn
