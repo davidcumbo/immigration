@@ -110,3 +110,9 @@ export async function fetchCountriesByContinent(continentId: string): Promise<Ge
 export async function fetchAllCountries(): Promise<GeoRow[]> {
   return (await loadGeo()).countries;
 }
+
+/** One country by its `countries.id`, from the same payload; null when there is no such row. */
+export async function countryById(id: string): Promise<GeoRow | null> {
+  const wanted = String(id);
+  return (await fetchAllCountries()).find((country) => String(country.id) === wanted) ?? null;
+}

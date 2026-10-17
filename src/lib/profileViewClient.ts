@@ -3,8 +3,7 @@
  * (`GET /api/profile/view`, see worker/cache/profileView.ts).
  *
  * ProfilePage.tsx fires independent public queries for profile, business summary, posts,
- * reposts and journeys. They can share one Worker response. Attendance statistics deliberately
- * stay direct and uncached because event_participants RLS is viewer-dependent. Without
+ * reposts and journeys. They can share one Worker response. Without
  * de-duplication here, several queryFns each calling
  * `fetch('/api/profile/view?...')` on mount would just turn 6 direct-to-Postgres round trips
  * into 6 direct-to-Worker round trips — this module collapses concurrent callers for the same

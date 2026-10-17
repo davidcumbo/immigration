@@ -210,7 +210,6 @@ export const queryKeys = {
   profiles: {
     all: ['profiles'] as const,
     detail: (profileId: string) => ['profiles', 'detail', profileId] as const,
-    communityStats: (profileId: string) => ['profiles', 'community-stats', profileId] as const,
     posts: (profileId: string) => ['profiles', 'posts', profileId] as const,
     reposts: (profileId: string) => ['profiles', 'reposts', profileId] as const,
     journeys: (profileId: string) => ['profiles', 'journeys', profileId] as const,
@@ -323,6 +322,8 @@ export const queryKeys = {
   reference: {
     all: ['reference'] as const,
     geo: () => ['reference', 'geo'] as const,
+    /** One country of the geography reference (lib/referenceGeo.ts), by `countries.id`. */
+    country: (countryId: string) => ['reference', 'country', countryId] as const,
     advertisement: (advertisementId: string) => ['reference', 'advertisement', advertisementId] as const,
     activeAdvertisements: () => ['reference', 'advertisements-active'] as const,
   },

@@ -370,8 +370,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const [activeSharePostId, setActiveSharePostId] = useState<string | null>(null);
   const [stampedPostIds, setStampedPostIds] = useState<Set<string>>(new Set());
   const [repostedPostIds, setRepostedPostIds] = useState<Set<string>>(new Set());
-  const [isActivating, setIsActivating] = useState(false);
-  const [activationRequestSent, setActivationRequestSent] = useState(false);
   const [showRejectedModal, setShowRejectedModal] = useState(false);
   const [newService, setNewService] = useState({
     name: '',
@@ -1072,7 +1070,8 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const checkOwnership = () => {
     const isPageOwner = !!viewer && viewer.id === profile.ownerId;
     setIsOwner(isPageOwner);
-    if (viewer && isPageOwner) {
+    // Only a page that is not active can have had its reactivation refused.
+    if (viewer && isPageOwner && profile.status !== 'active') {
       fetchActivationRequestStatus(viewer.id, profile.id);
     }
     setIsCheckingOwnership(false);
@@ -1090,13 +1089,8 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
         .limit(1)
         .maybeSingle();
 
-      if (data) {
-        if (data.status === 'pending') {
-          setActivationRequestSent(true);
-        } else if (data.status === 'rejected' && profile.status !== 'active') {
-          setShowRejectedModal(true);
-        }
-      }
+      // A newer pending request means not refused.
+      if (data?.status === 'rejected') setShowRejectedModal(true);
     } catch (err) {
       console.error('Error fetching activation request status:', err);
     }
@@ -1309,32 +1303,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       addToast(t('errorSendingMessage'), 'error');
     } finally {
       setSendingMessage(false);
-    }
-  };
-
-  const handleRequestActivation = async () => {
-    try {
-      setIsActivating(true);
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { error } = await supabase
-        .from('activation_requests')
-        .insert({
-          user_id: user.id,
-          business_id: profile.id,
-          status: 'pending',
-          reason: 'Owner requested reactivation via business page.'
-        });
-
-      if (error) throw error;
-      setActivationRequestSent(true);
-      addToast(t('activationRequestSent'), 'success');
-    } catch (err) {
-      console.error('Error requesting activation:', err);
-      addToast(t('errorRequestingActivation'), 'error');
-    } finally {
-      setIsActivating(false);
     }
   };
 
