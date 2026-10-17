@@ -1,4 +1,4 @@
-import { Institution } from '../pages/EducationPage';
+import type { Institution } from '../lib/educationDirectory';
 
 export   const mockInstitutions: Institution[] = [
     { 
