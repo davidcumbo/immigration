@@ -4,6 +4,8 @@ import { Briefcase, Home, Landmark, Loader2, Plane, Zap } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { runPanfiloTool } from '../../lib/relocationClient';
 import { safeExternalHref } from '../../lib/safeUrl';
+import type { ExternalJobsPayload } from '../../lib/externalJobsClient';
+import { ExternalJobsList } from '../jobs/ExternalJobs';
 import { CardHead } from './RelocationCards';
 import { formatMoney } from './format';
 
@@ -33,6 +35,8 @@ export function QuickActions({ userId, destination }: { userId: string; destinat
   const [busy, setBusy] = useState<Action | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [jobs, setJobs] = useState<JobMatch[] | null>(null);
+  // What the authorized external boards answered when the platform had nothing (null = not asked).
+  const [externalJobs, setExternalJobs] = useState<ExternalJobsPayload | null>(null);
   const [stays, setStays] = useState<Stay[] | null>(null);
   const [sources, setSources] = useState<Source[] | null>(null);
   const [travelPending, setTravelPending] = useState<string | null>(null);
@@ -48,7 +52,17 @@ export function QuickActions({ userId, destination }: { userId: string; destinat
       const outcome = await runPanfiloTool({ tool, args, language }, userId);
       if (outcome.status !== 'ok') throw new Error('message' in outcome ? outcome.message : t('relocToolError'));
       const result = outcome.result as Record<string, unknown>;
-      if (action === 'jobs') setJobs(Array.isArray(result.matches) ? result.matches as JobMatch[] : []);
+      if (action === 'jobs') {
+        setJobs(Array.isArray(result.matches) ? result.matches as JobMatch[] : []);
+        const external = result.external && typeof result.external === 'object' ? result.external as Partial<ExternalJobsPayload> : null;
+        setExternalJobs(external ? {
+          providers: Array.isArray(external.providers) ? external.providers : [],
+          jobs: Array.isArray(external.jobs) ? external.jobs : [],
+          errors: Array.isArray(external.errors) ? external.errors : [],
+          pending: external.pending === true,
+          message: typeof external.message === 'string' ? external.message : null,
+        } : null);
+      }
       if (action === 'housing') setStays(Array.isArray(result.matches) ? result.matches as Stay[] : []);
       if (action === 'sources') setSources(Array.isArray(result.sources) ? result.sources as Source[] : []);
       if (action === 'travel') setTravelPending(result.pending === true ? (typeof result.message === 'string' ? result.message : t('relocTravelPending')) : null);
@@ -79,7 +93,18 @@ export function QuickActions({ userId, destination }: { userId: string; destinat
       {active === 'jobs' && jobs && (
         <div>
           <p className="reloc-muted">{t('relocJobsSource')}</p>
-          {jobs.length === 0 ? <p className="reloc-muted mt-2">{t('relocJobsNone')}</p> : (
+          {jobs.length === 0 ? (
+            <div className="mt-2 flex flex-col gap-3">
+              <p className="reloc-muted">{t('relocJobsNone')}</p>
+              {externalJobs && (
+                <div>
+                  <p className="reloc-row-title">{t('relocExternalTitle')}</p>
+                  <p className="reloc-muted mb-2">{t('relocExternalDesc')}</p>
+                  <ExternalJobsList data={externalJobs} />
+                </div>
+              )}
+            </div>
+          ) : (
             <ul className="reloc-list mt-2">
               {jobs.map((job) => {
                 const to = internal(job.link);

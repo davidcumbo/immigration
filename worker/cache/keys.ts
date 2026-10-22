@@ -183,6 +183,13 @@ export const cacheKeys = {
   panfiloList: (list: PanfiloList): string => key('panfilo', list),
   panfiloJobs: (country: string | null): string => key('panfilo', 'jobs', country ?? 'all'),
   panfiloEvents: (day: string): string => key('panfilo', 'events', day),
+  /**
+   * Jobs from the authorized external boards (worker/jobs/external.ts), one entry per
+   * provider and search. GLOBAL: a public board answers everyone alike, nothing per viewer.
+   * `provider` is a compile-time id; `hash` is a hex digest of the normalized query the loader
+   * computed — no caller text reaches a key.
+   */
+  externalJobs: (provider: string, hash: string): string => key('jobs', 'external', provider, hash),
 
   /**
    * The Home aggregator's leaves (worker/feed/). The pools and the ranker settings are

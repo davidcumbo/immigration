@@ -3,6 +3,7 @@ import { VISA_PROCESS_STAGES } from "../../../src/lib/visaProcessStages";
 import type { PanfiloList } from "../../cache/keys";
 import type { RpcResult } from "../../supabaseRpc";
 import { foldWords, rankJobs, type MatchProfile, type MatchableJob } from "../../jobs/matching";
+import type { ExternalJobQuery, ExternalJobsResult } from "../../jobs/external";
 import { TRAVEL_PENDING_MESSAGE, type TravelKind, type TravelProvider } from "../../travel/providers";
 import type { ObjectSchema } from "./schema";
 
@@ -34,6 +35,8 @@ export interface ToolDeps {
   rpc(fn: string, args: Record<string, unknown>): Promise<RpcResult>;
   /** HIMMIH Talent's open jobs (platform cache), everywhere or in one ISO country. */
   openJobs(country: string | null): Promise<Array<Record<string, unknown>> | null>;
+  /** Jobs from the authorized external boards (worker/jobs/external.ts); `pending` when none is configured. */
+  externalJobs(query: Partial<ExternalJobQuery>): Promise<ExternalJobsResult>;
   /** One platform list from the cache (published accommodation…). */
   list(name: PanfiloList): Promise<Array<Record<string, unknown>> | null>;
   /** The travel providers configured right now (none until one is contracted). */
@@ -473,13 +476,14 @@ const DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: "search_jobs",
-    description: "Open jobs on HIMMIH Talent (the platform's only job source), ranked for the member's immigration situation: destination, visa sponsorship, openness to foreign candidates and their nationality, experience, languages and field. Reasons and blockers are codes.",
+    description: "Open jobs on HIMMIH Talent, ranked for the member's immigration situation: destination, visa sponsorship, openness to foreign candidates and their nationality, experience, languages and field. Reasons and blockers are codes. When the platform has no match, `external` carries jobs from the authorized external boards (Adzuna, Jooble, Remotive, Arbeitnow — never Google): each with its source and the board's own link; `external.pending` means no board is configured.",
     input: {
       type: "object",
       properties: {
         query: { type: "string", maxLength: 80, description: "Words of the job title or skills." },
         country: { type: "string", minLength: 2, maxLength: 60, description: "Country name or ISO code; the member's destination when omitted." },
         limit: { type: "integer", minimum: 1, maximum: 20 },
+        include_external: { type: "boolean", description: "Also search the external boards even when the platform has matches." },
       },
     },
     kind: "read",
@@ -491,11 +495,22 @@ const DEFINITIONS: ToolDefinition[] = [
       const country = typeof args.country === "string" ? countryCode(args.country, "country") : profile.destinationCode;
       const jobs = await deps.openJobs(country);
       if (jobs === null) throw new ToolError("unavailable", "Jobs are unavailable right now.");
-      const matches = rankJobs(jobs.map(toMatchableJob).filter((job): job is MatchableJob => job !== null), profile, typeof args.limit === "number" ? args.limit : 10);
+      const limit = typeof args.limit === "number" ? args.limit : 10;
+      const matches = rankJobs(jobs.map(toMatchableJob).filter((job): job is MatchableJob => job !== null), profile, limit);
+      // The platform first; the boards only when it has nothing (or when asked), with the words
+      // the member gave or, failing those, the profession the profile knows.
+      const external = matches.length === 0 || args.include_external === true
+        ? await deps.externalJobs({
+            text: typeof args.query === "string" && args.query.trim() ? args.query : profile.professionWords.slice(0, 3).join(" ") || null,
+            countryCode: country,
+            limit,
+          })
+        : null;
       return {
         source: "himmih_talent",
         country_code: country,
         total_open: jobs.length,
+        external,
         matches: matches.map(({ job, score, reasons, blockers }) => ({
           id: job.id,
           title: job.title,

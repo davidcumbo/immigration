@@ -5376,7 +5376,15 @@ const pt: Record<string, string> = {
   "mentoringSwapViews": "Trocar as imagens",
   "mentoringCallDropped": "A chamada caiu. Abra a sessão para voltar a entrar.",
   "mentoringRetrying": "Sem ligação ao servidor. A tentar de novo…",
-  "mentoringRetryingIn": "Muitas tentativas seguidas. A tentar de novo daqui a {seconds} s…"
+  "mentoringRetryingIn": "Muitas tentativas seguidas. A tentar de novo daqui a {seconds} s…",
+  "relocExternalTitle": "Vagas fora da plataforma",
+  "relocExternalDesc": "Nada no HIMMIH Talent para esta pesquisa, por isso procurámos em quadros de emprego autorizados (Adzuna, Jooble, Remotive, Arbeitnow). Cada vaga abre na página da fonte; a candidatura é feita lá.",
+  "relocExternalPending": "Nenhuma fonte externa de vagas está configurada neste momento. Quando houver uma, os resultados aparecem aqui — nada é inventado entretanto.",
+  "relocExternalNone": "As fontes externas também não têm vagas para esta pesquisa.",
+  "relocExternalSource": "Fonte: {name}",
+  "relocExternalUnavailable": "{name} não respondeu desta vez.",
+  "relocExternalRemote": "Remoto",
+  "relocExternalSearching": "A procurar nas fontes externas…",
 };
 
 export default pt;

@@ -5376,7 +5376,15 @@ const en: Record<string, string> = {
   "mentoringSwapViews": "Swap views",
   "mentoringCallDropped": "The call dropped. Open the session to join again.",
   "mentoringRetrying": "No connection to the server. Trying again…",
-  "mentoringRetryingIn": "Too many attempts in a row. Trying again in {seconds} s…"
+  "mentoringRetryingIn": "Too many attempts in a row. Trying again in {seconds} s…",
+  "relocExternalTitle": "Jobs beyond the platform",
+  "relocExternalDesc": "Nothing on HIMMIH Talent for this search, so we looked on authorized job boards (Adzuna, Jooble, Remotive, Arbeitnow). Each job opens on the source's page; you apply there.",
+  "relocExternalPending": "No external job source is configured right now. When one is, results appear here — nothing is invented in the meantime.",
+  "relocExternalNone": "The external sources have no jobs for this search either.",
+  "relocExternalSource": "Source: {name}",
+  "relocExternalUnavailable": "{name} did not answer this time.",
+  "relocExternalRemote": "Remote",
+  "relocExternalSearching": "Searching the external sources…",
 };
 
 export default en;

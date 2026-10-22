@@ -16,6 +16,9 @@ import { TalentTabs } from '../components/talentProfile/TalentTabs';
 import type { TalentProfile } from '../talentProfile/model';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { organizationPath } from '../lib/organizationPage';
+import { ExternalJobsFallback } from '../components/jobs/ExternalJobs';
+import { buildJobPosting } from '../lib/jobPostingSchema';
+import { useJsonLd } from '../lib/useJsonLd';
 
 /**
  * immitrip.com/jobs — HIMMIH Talent, the internal jobs board that replaces the legacy one.
@@ -239,7 +242,10 @@ function JobsList() {
         ) : error ? (
           <UiEmptyState icon={<Briefcase size={28} />} title={t('talentError')} />
         ) : visible.length === 0 ? (
-          <UiEmptyState icon={<Briefcase size={28} />} title={t('talentNoJobs')} desc={t('talentNoJobsDesc')} />
+          <>
+            <UiEmptyState icon={<Briefcase size={28} />} title={t('talentNoJobs')} desc={t('talentNoJobsDesc')} />
+            <ExternalJobsFallback query={query.trim()} location={location.trim()} userId={(session as { user?: { id?: string } } | null)?.user?.id} />
+          </>
         ) : (
           <>
             <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -438,6 +444,8 @@ function JobDetail({ id }: { id: string }) {
   const [job, setJob] = useState<PublicJob | null | undefined>(undefined);
   const [justApplied, setJustApplied] = useState(false);
   useEntityView('job', job?.id, 'jobs');
+  // The JobPosting block Google for Jobs reads from this public page (src/lib/jobPostingSchema.ts).
+  useJsonLd('jobposting', useMemo(() => (job ? buildJobPosting(job, `${window.location.origin}/jobs/${job.id}`) : null), [job]));
 
   async function load() {
     if (session) {

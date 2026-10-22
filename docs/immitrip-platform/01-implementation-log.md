@@ -21,7 +21,7 @@ no production migration was run; no production data was changed.
   notifications, latest assessment, audit trail, employer invitations.
 - Every change goes through a tool call; the member's own click is the confirmation.
 - No direct database call in any new page (`src/pages/relocationPages.test.ts` enforces it, and
-  the direct-DB ratchet stays at 705).
+  the direct-DB ratchet does not grow: 690 after the merge with `main`).
 
 ### AI Immigration Assessment (Stage C) — `/assessment`
 - `POST /api/ai/assessment` (`worker/ai/assessment.ts`): metered on `glm_chat`, per-tier monthly
@@ -40,6 +40,28 @@ no production migration was run; no production data was changed.
 - `search_travel_options` answers `pending: true` with an honest message: **no travel provider is
   contracted**. `worker/travel/providers.ts` defines the interface and reads credentials from env
   names only; `configuredTravelProviders()` returns `[]` until one exists.
+
+### External job boards and Google for Jobs (jobs "posted on Google")
+Google has no authorized API for reading its job listings (Google for Jobs is an index of other
+sites; scraping it or paying a scraper breaks its terms), so "jobs posted on Google" is served
+the two legitimate ways:
+- **Fallback to authorized boards** (`worker/jobs/external.ts`): when HIMMIH Talent has no match
+  (or the model asks `include_external: true`), `search_jobs`, the dashboard quick action and the
+  `/jobs` page empty state ask the boards with an API or a public feed: Adzuna and Jooble (need
+  keys, inert until the secrets exist), Remotive and Arbeitnow (keyless public feeds, on by default,
+  `EXTERNAL_JOBS_PUBLIC_BOARDS=off` disables them). `GET /api/jobs/external` (session, 30/10 min)
+  serves the page. Each result is plain text, names its source, keeps the board's attribution and
+  opens on the board's own https page (host allowlist per provider, re-checked by `safeExternalHref`);
+  salaries and dates come from the board or are omitted. Answers are cached per provider and query
+  (`EXTERNAL_JOBS`, 15 min) to protect quotas; a board that fails is reported by name, and with no
+  board configured the answer is `pending: true` with a message, never an invented job.
+  Tests: `worker/jobs/external.test.ts`.
+- **Structured data for Google** (`src/lib/jobPostingSchema.ts`, `useJsonLd`): the public job page
+  carries a schema.org `JobPosting` built from the stored job (title, description, datePosted,
+  hiringOrganization, country, telecommute for remote, validThrough, employmentType, baseSalary only
+  when the job states them; `directApply`), serialized so no description can close the script block.
+  This is what makes HIMMIH Talent jobs eligible for Google for Jobs. Tests:
+  `src/lib/jobPostingSchema.test.ts`.
 
 ### Immitrip for Business — relocation cases (Stage G)
 - Migration `20261022110000_himmih_business_relocation.sql`: switch `business.relocation.enabled`
@@ -80,7 +102,7 @@ no production migration was run; no production data was changed.
 | Area | State | What is missing |
 |---|---|---|
 | Travel marketplace | Interface only | A contracted provider and its credentials (names in `TravelEnv`). The tool answers "pending", never a fabricated option. |
-| External job sources | Not started | Only HIMMIH Talent is searched; an authorized external source would plug into `rankJobs`. |
+| External job sources | Authorized boards, keyed ones pending | Remotive and Arbeitnow answer with no credential; Adzuna and Jooble stay inert until `ADZUNA_APP_ID`/`ADZUNA_APP_KEY` and `JOOBLE_API_KEY` are set (a product decision: both have usage terms and quotas). Google is never read; HIMMIH jobs are offered to Google for Jobs through `JobPosting` structured data, and whether Google indexes them is Google's call, not confirmed here. |
 | Web retrieval for the knowledge layer | Not started | `official_sources` is a curated registry; the model cites ids, it does not browse. |
 | Source verification | Seeded, unverified | `verified_at` is null on all 47 rows; `official_sources_admin_upsert` exists for staff. |
 | Stripe live billing | Inert | Products/prices in Stripe, price ids on `ai_plans`, webhook events enabled for `invoice.paid`, `customer.subscription.updated/deleted`, `checkout.session.*`. Customer portal (self-service cancel) not built. |
@@ -108,14 +130,19 @@ RELOCATION_TEST_DATABASE_URL=postgresql://postgres@localhost:5432/relocation_tes
   (tool confirmation tokens), `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` (already configured
   for credits; subscriptions reuse the same webhook endpoint).
 - Travel (optional, pending): `TRAVEL_FLIGHTS_API_KEY`, `TRAVEL_FLIGHTS_API_BASE`.
+- External job boards (optional): `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` (Adzuna developer account),
+  `JOOBLE_API_KEY` (Jooble partner API); `EXTERNAL_JOBS_PUBLIC_BOARDS=off` switches the keyless
+  boards (Remotive, Arbeitnow) off. Nothing is read from Google.
 - Business flag to open the product: `business.relocation.enabled` in `business_settings` (staff,
   from the Business admin page).
 
 ## Gates run on this change
 - `npm run lint`, `npx tsc --noEmit -p worker/tsconfig.json`: pass.
-- `npm run security:check`: pass (route audit: 80 HIMMIH, 28 Business routes; direct-DB ratchet 705/705).
+- `npm run security:check`: pass (route audit: 80 HIMMIH, 28 Business routes; direct-DB ratchet 690/690
+  after the merge with `main`).
 - Disposable DB suites: Business (9 suites incl. relocation) and relocation (foundation + Stripe): pass.
-- Unit suites: see the session report for the full `vitest run` result and the build.
+- Unit suites: `vitest run` 394 files / 5161 tests pass (external boards and JobPosting included); the
+  production build passes.
 
 ## Deployment
 Not deployed. Production deployment and migrations require explicit approval and are run from
