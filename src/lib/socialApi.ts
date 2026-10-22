@@ -1,4 +1,6 @@
 import { supabase } from './supabase';
+import { normalizeUserText } from './textSecurity';
+import { safeHttpsHref } from './safeUrl';
 
 /**
  * Client for the Worker-mediated social toggle routes (production hardening).
@@ -70,7 +72,7 @@ async function authedWorkerPost<T>(path: string, body: unknown): Promise<T> {
   return payload as T;
 }
 
-async function authedWorkerGet<T>(path: string, headers: Record<string, string> = {}): Promise<T> {
+export async function authedWorkerGet<T>(path: string, headers: Record<string, string> = {}): Promise<T> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new WorkerApiError('You must be signed in.', 401, 'UNAUTHORIZED');
@@ -217,6 +219,10 @@ export interface MentoringJoinReady {
   /** endsAt + 15 min: when the player sends the person out by itself. */
   leaveAt: string;
   meetingId: string | null;
+  /** The call screen's header: the booked service, and the other party as the platform shows them ('' / null when absent). */
+  serviceTitle: string;
+  counterpartName: string;
+  counterpartAvatarUrl: string | null;
 }
 
 export type MentoringJoinFailureReason = 'unauthorized' | 'locked' | 'rateLimited' | 'invalid' | 'server' | 'network';
@@ -269,6 +275,8 @@ export interface MentoringUpcomingResponse {
 }
 
 const PREPARING_RETRY_AFTER_DEFAULT = 3;
+/** The longest service title or name the call header shows (the Worker's own bound is the same or lower). */
+const JOIN_TEXT_MAX = 120;
 const isMentoringRole = (value: unknown): value is MentoringRole => value === 'mentor' || value === 'client';
 /** A body's `now` stamp, read as data: the string it is, or nothing. */
 const serverNowOf = (body: Record<string, unknown>): string | undefined => (typeof body.now === 'string' ? body.now : undefined);
@@ -307,7 +315,7 @@ function readJoinRefusal(err: WorkerApiError): MentoringJoinOutcome {
  * Video mentoring — see worker/mentoring/api.ts. `join` hands back the caller's participant token
  * for an approved booking inside its window; the token lives in memory (lib/mentoring.ts) and is
  * never written to React Query, which persists to IndexedDB. `upcoming` is what the Join buttons
- * draw from; `setTimezone` is the business owner's IANA zone (bookings are stored as local time).
+ * draw from.
  */
 export const mentoringApi = {
   join: async (bookingId: string): Promise<MentoringJoinResult> => {
@@ -333,12 +341,14 @@ export const mentoringApi = {
       endsAt: data.endsAt,
       leaveAt: data.leaveAt,
       meetingId: typeof data.meetingId === 'string' ? data.meetingId : null,
+      // Shown as text and as an <img src>: bounded and cleaned here too, whatever the Worker sent.
+      serviceTitle: normalizeUserText(data.serviceTitle, JOIN_TEXT_MAX).trim(),
+      counterpartName: normalizeUserText(data.counterpartName, JOIN_TEXT_MAX).trim(),
+      counterpartAvatarUrl: safeHttpsHref(data.counterpartAvatarUrl) ?? null,
       ...(serverNow ? { serverNow } : {}),
     };
   },
   upcoming: () => authedWorkerGet<MentoringUpcomingResponse>('/api/mentoring/upcoming'),
-  // 204 on success: the helper's empty-body fallback resolves to {} — nothing to read.
-  setTimezone: (timeZone: string) => authedWorkerPost<unknown>('/api/mentoring/timezone', { timeZone }).then(() => undefined),
 };
 
 /** A short, user-facing message for a failed toggle — rate-limit-aware, falls back otherwise. */

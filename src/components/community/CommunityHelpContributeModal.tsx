@@ -3,7 +3,8 @@ import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
 import { CommunityModal } from './CommunityModal';
 import { useContributeToHelpRequest } from '../../hooks/queries/useCommunityManagement';
-import { errorMessage, fieldClass, formatMoney, primaryButtonClass, secondaryButtonClass } from './CommunityShared';
+import { errorMessage, fieldClass, primaryButtonClass, secondaryButtonClass } from './CommunityShared';
+import { formatMoney } from '../../lib/money';
 
 /**
  * The amount entered here is informational only until the server accepts it —

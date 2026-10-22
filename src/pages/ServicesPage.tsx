@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Briefcase, Star, Clock } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
+import { localeTag } from '../lib/i18n/language';
+import { formatServicePrice, formatSession } from '../lib/serviceCatalog';
 import { useBooking } from '../lib/BookingContext';
 import { Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -18,7 +20,8 @@ import {
 import '../components/services/services.css';
 
 export function ServicesPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const locale = localeTag(language);
   const { openBooking } = useBooking();
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState<ServiceFilters>(DEFAULT_SERVICE_FILTERS);
@@ -150,7 +153,7 @@ export function ServicesPage() {
                 <div className="min-w-0 flex-1">
                   <h3 className="service-row-title">{service.title}</h3>
                   <p className="service-row-meta">
-                    <Link to={`/specialists/${service.businessId}?tab=menu`} className="service-row-business" title={t('viewServiceMenu')}>
+                    <Link to={`/specialists/${service.businessId}?tab=services`} className="service-row-business" title={t('viewServiceMenu')}>
                       {service.businessName}
                     </Link>
                     {service.businessVerified && (
@@ -158,9 +161,7 @@ export function ServicesPage() {
                     )}
                   </p>
                   <p className="service-row-meta">
-                    {service.duration && (
-                      <span className="service-row-fact"><Clock size={12} aria-hidden="true" /> {service.duration} min</span>
-                    )}
+                    <span className="service-row-fact"><Clock size={12} aria-hidden="true" /> {formatSession(service.sessionMinutes, locale)}</span>
                     {/* The business's own reviews — no rating when it has none. */}
                     {service.rating !== null && (
                       <span className="service-row-fact"><Star size={12} className="fill-accent text-accent" aria-hidden="true" /> {service.rating.toFixed(1)} ({service.reviews})</span>
@@ -168,12 +169,7 @@ export function ServicesPage() {
                   </p>
                 </div>
                 <div className="service-row-side">
-                  {service.price !== null && (
-                    <span className="service-row-price">
-                      {service.currency === 'Euro' ? '€' : service.currency === 'Kwanza' ? 'Kz' : '$'}
-                      {service.price}
-                    </span>
-                  )}
+                  <span className="service-row-price">{formatServicePrice(service.price, service.currency, locale, t('serviceFree'))}</span>
                   <button type="button" onClick={() => openBooking(service.businessId, service.id)} className="service-row-book">
                     {t('serviceBook')}
                   </button>

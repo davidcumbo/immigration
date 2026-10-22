@@ -36,7 +36,7 @@ describe('cleanItemText', () => {
 describe('links', () => {
   it('knows the pages the platform builds for an item, and nothing else', () => {
     for (const link of [`/jobs/${UUID}`, `/accommodations/${UUID}`, `/chat-group/${UUID}`, `/specialists/${UUID}`,
-      `/specialists/${UUID}?tab=menu`, `/statistics/${UUID}`, `/eventos/${UUID}`, `/countries/${UUID}`, '/blog?slug=visto-de-estudo']) {
+      `/specialists/${UUID}?tab=menu`, `/specialists/${UUID}?tab=services`, `/statistics/${UUID}`, `/eventos/${UUID}`, `/countries/${UUID}`, '/blog?slug=visto-de-estudo']) {
       expect(isPlatformItemLink(link)).toBe(true);
     }
     for (const link of ['/jobs/123', `/jobs/${UUID}/apply`, `/admin/${UUID}`, `https://immitrip.com/jobs/${UUID}`,

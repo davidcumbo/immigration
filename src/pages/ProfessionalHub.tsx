@@ -1,7 +1,7 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, Users, Calendar, Package, MessageSquare, Image as ImageIcon,
+  LayoutDashboard, Users, Calendar, CalendarClock, Package, MessageSquare, Image as ImageIcon,
   Wallet, BarChart2, Building2, ExternalLink, Settings as SettingsIcon,
   MapPin, Loader2,
 } from 'lucide-react';
@@ -14,12 +14,14 @@ import {
 } from '../lib/professionalHub';
 import { StatusBadge } from '../components/hub/HubPrimitives';
 import { PageHeader } from '../components/ui/PageHeader';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 
 // Sections are code-split: opening the Hub loads Overview, not Analytics,
 // Finance and the whole CRM. Each section fetches its own data when mounted.
 const OverviewSection = lazy(() => import('../components/hub/OverviewSection'));
 const ClientsSection = lazy(() => import('../components/hub/ClientsSection'));
 const ScheduleSection = lazy(() => import('../components/hub/ScheduleSection'));
+const AvailabilitySection = lazy(() => import('../components/hub/AvailabilitySection'));
 const ServicesSection = lazy(() => import('../components/hub/ServicesSection'));
 const MessagesSection = lazy(() => import('../components/hub/MessagesSection'));
 const ContentSection = lazy(() => import('../components/hub/ContentSection'));
@@ -38,6 +40,7 @@ const SECTION_META: Record<HubSection, { icon: React.ComponentType<{ size?: numb
   overview: { icon: LayoutDashboard, labelKey: 'hubNavOverview', fallback: 'Visão geral' },
   clients: { icon: Users, labelKey: 'hubNavClients', fallback: 'Clientes' },
   schedule: { icon: Calendar, labelKey: 'hubNavSchedule', fallback: 'Agenda' },
+  availability: { icon: CalendarClock, labelKey: 'hubNavAvailability', fallback: 'Horário' },
   services: { icon: Package, labelKey: 'hubNavServices', fallback: 'Serviços' },
   messages: { icon: MessageSquare, labelKey: 'hubNavMessages', fallback: 'Mensagens' },
   content: { icon: ImageIcon, labelKey: 'hubNavContent', fallback: 'Conteúdo' },
@@ -90,7 +93,7 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
   // Section lives in the URL, so Back/Forward and deep links both work. `replace`
   // is deliberately false: moving between sections is navigation the user
   // expects to be able to undo with the browser Back button.
-  const goToSection = useCallback(
+  const moveTo = useCallback(
     (next: HubSection) => {
       const params = new URLSearchParams(searchParams);
       if (next === 'overview') params.delete('section');
@@ -99,6 +102,22 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
     },
     [searchParams, setSearchParams],
   );
+
+  // A section with edits it has not saved (the Horário editor) reports them, and leaving asks first:
+  // the section unmounts on the move, and its edits would go with it without a word.
+  const [sectionUnsaved, setSectionUnsaved] = useState(false);
+  const [pendingSection, setPendingSection] = useState<HubSection | null>(null);
+  const goToSection = useCallback(
+    (next: HubSection) => {
+      if (sectionUnsaved && next !== section) setPendingSection(next);
+      else moveTo(next);
+    },
+    [sectionUnsaved, section, moveTo],
+  );
+  const leaveUnsavedSection = () => {
+    if (pendingSection) moveTo(pendingSection);
+    setPendingSection(null);
+  };
 
   const displayName = business.name || business.business_name || (t('business') || 'Negócio');
   const category = useMemo(() => {
@@ -187,7 +206,7 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
             aria-label={t('hubNavLabel') || 'Secções do Hub Profissional'}
             className="lg:col-span-3 xl:col-span-2 py-3 lg:py-4"
           >
-            <ul className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible -mx-1 px-1 lg:mx-0 lg:px-0">
+            <ul className="flex lg:flex-col gap-1 overflow-x-auto scrollbar-hide lg:overflow-visible -mx-1 px-1 lg:mx-0 lg:px-0">
               {HUB_SECTIONS.map((id) => {
                 const meta = SECTION_META[id];
                 const Icon = meta.icon;
@@ -215,16 +234,25 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
           </nav>
 
           <main className="lg:col-span-9 xl:col-span-10 py-3 lg:py-4 min-w-0">
+            <ConfirmDialog
+              open={pendingSection !== null}
+              title={t('availabilityLeaveTitle')}
+              message={t('availabilityLeaveMessage')}
+              confirmLabel={t('availabilityLeaveConfirm')}
+              onConfirm={leaveUnsavedSection}
+              onCancel={() => setPendingSection(null)}
+            />
             <Suspense fallback={<SectionFallback />}>
               {section === 'overview' && (
                 <OverviewSection business={business} onNavigate={goToSection} />
               )}
               {section === 'clients' && <ClientsSection business={business} />}
-              {section === 'schedule' && <ScheduleSection business={business} />}
-              {section === 'services' && <ServicesSection business={business} />}
+              {section === 'schedule' && <ScheduleSection />}
+              {section === 'availability' && <AvailabilitySection onDirtyChange={setSectionUnsaved} />}
+              {section === 'services' && <ServicesSection />}
               {section === 'messages' && <MessagesSection business={business} />}
               {section === 'content' && <ContentSection business={business} />}
-              {section === 'finance' && <FinanceSection business={business} />}
+              {section === 'finance' && <FinanceSection />}
               {section === 'analytics' && <AnalyticsSection />}
               {section === 'mypage' && <MyPageSection business={business} />}
             </Suspense>

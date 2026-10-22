@@ -1,3 +1,5 @@
+import type { BookingScope } from './bookings';
+
 /**
  * Centralised, hierarchical query keys.
  *
@@ -211,12 +213,23 @@ export const queryKeys = {
     businessSummary: (profileId: string) => ['profiles', 'business-summary', profileId] as const,
   },
 
+  /**
+   * The booking flow and the schedules built on it. Every key is viewer-scoped: a booking, a
+   * menu's owner-only services and a slot read's answer all depend on who asks. The bookings root
+   * is private (PRIVATE_QUERY_ROOTS), so nothing here is ever persisted. invalidateScheduling
+   * (lib/bookings.ts) invalidates the whole root after a write.
+   */
   bookings: {
     all: ['bookings'] as const,
-    forUser: (viewerId: ViewerId) => viewerScoped(['bookings', 'for-user'], viewerId),
-    forBusiness: (businessId: string) => ['bookings', 'for-business', businessId] as const,
-    forConversation: (viewerId: ViewerId, conversationId: string) =>
-      viewerScoped(['bookings', 'for-conversation', conversationId], viewerId),
+    list: (viewerId: ViewerId, as: 'customer' | 'specialist', scope: BookingScope) =>
+      viewerScoped(['bookings', 'list', as, scope], viewerId),
+    withCounterpart: (viewerId: ViewerId, counterpartId: string) =>
+      viewerScoped(['bookings', 'counterpart', counterpartId], viewerId),
+    menu: (viewerId: ViewerId, businessId: string) => viewerScoped(['bookings', 'menu', businessId], viewerId),
+    slots: (viewerId: ViewerId, serviceId: string, weekFromIso: string) =>
+      viewerScoped(['bookings', 'slots', serviceId, weekFromIso], viewerId),
+    myServices: (viewerId: ViewerId) => viewerScoped(['bookings', 'my-services'], viewerId),
+    availability: (viewerId: ViewerId) => viewerScoped(['bookings', 'availability'], viewerId),
     eventReservations: (viewerId: ViewerId) =>
       viewerScoped(['bookings', 'event-reservations'], viewerId),
   },
@@ -239,7 +252,6 @@ export const queryKeys = {
   business: {
     all: ['business'] as const,
     profile: (ownerId: string) => ['business', 'profile', ownerId] as const,
-    services: (businessId: string) => ['business', 'services', businessId] as const,
     interactiveMenu: (businessId: string) => ['business', 'interactive-menu', businessId] as const,
     activationRequest: (businessId: string) => ['business', 'activation-request', businessId] as const,
     /** The page's verification as its owner sees it (masked tax ID). Never persisted. */

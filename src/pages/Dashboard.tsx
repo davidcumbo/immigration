@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { openSafeExternalUrl } from '../lib/safeUrl';
 import {
-  Calendar, MessageSquare, Settings, LogOut, Plus, ChevronRight, Clock,
-  CheckCircle2, Send, Image as ImageIcon, Loader2, XCircle, Shield, Users, Compass,
+  Calendar, MessageSquare, Settings, LogOut, Plus, Send, Image as ImageIcon, Loader2, XCircle, Shield, Users, Compass,
 } from 'lucide-react';
 import { DashboardSkeleton, MessageSkeleton } from '../components/ui/Skeleton';
 import { motion, AnimatePresence } from 'motion/react';
@@ -19,24 +18,15 @@ import { QUERY_TIMING } from '../lib/queryPolicy';
 import { useAuth } from '../lib/AuthContext';
 import { fetchSupportContactId } from '../lib/supportContact';
 import { ProfessionalHub, useHubBusinessProfile } from './ProfessionalHub';
-import { formatBookingSlot } from '../lib/professionalHub';
 import { PageHeader } from '../components/ui/PageHeader';
-import { JoinSessionButton } from '../components/mentoring/JoinSessionButton';
+import { BookingCard } from '../components/booking/BookingCard';
+import { useBookingPages } from '../components/booking/useBookings';
 
 // Shape returned by the `get_user_stats` RPC.
 interface UserStats {
   bookings?: number;
   messages?: number;
   groups?: number;
-}
-
-interface MyBooking {
-  id: string;
-  status: string | null;
-  booking_date: string | null;
-  booking_time: string | null;
-  business: { name: string | null; business_name: string | null } | null;
-  service: { title: string | null } | null;
 }
 
 /** Unique channel names: a re-subscribe must never be handed the channel still closing. */
@@ -91,25 +81,10 @@ export function Dashboard() {
     staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
   });
 
-  // The user's own upcoming consultations, as a client. This card used to
-  // render a hardcoded placeholder booking.
-  const { data: myBookings } = useQuery<MyBooking[]>({
-    queryKey: ['my-upcoming-bookings', user?.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('bookings')
-        .select(
-          'id, status, booking_date, booking_time, business:business_profiles(name, business_name), service:services(title)',
-        )
-        .eq('user_id', user!.id)
-        .order('booking_date', { ascending: true })
-        .limit(5);
-      if (error) throw error;
-      return (data ?? []) as unknown as MyBooking[];
-    },
-    enabled: !!user?.id && !businessProfile,
-    staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
-  });
+  // The user's own upcoming consultations, as a client. The card shows the first three rows of the list
+  // that "As minhas marcações" also reads, so the two screens share one cache entry and one page size.
+  const upcoming = useBookingPages({ as: 'customer', scope: 'upcoming' }, { enabled: !businessProfile });
+  const upcomingItems = (upcoming.data?.pages.flatMap((page) => page.items) ?? []).slice(0, 3);
 
   useEffect(() => {
     if (showChat && user && adminId) {
@@ -288,50 +263,26 @@ export function Dashboard() {
                 {t('viewAll')}
               </Link>
             </div>
-            {(myBookings?.length ?? 0) === 0 ? (
-              <p className="text-sm font-semibold text-muted-foreground">
-                {t('hubNoUpcoming') || 'Sem marcações agendadas.'}
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {myBookings!.map((booking) => (
-                  <div
-                    key={booking.id}
-                    className="p-4 bg-surface-2/30 border border-border rounded-sm has-[a:hover]:border-accent/30 transition-all"
-                  >
-                    {/* The card is the box; the Link is the row inside it, so the video session's
-                        button sits in the same card and never inside the Link. The hover look
-                        (name, chevron, border) follows the Link alone, not the button. */}
-                    <Link
-                      to="/reservations"
-                      className="group flex flex-wrap items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-4 min-w-0">
-                        <div className="w-11 h-11 rounded-sm bg-surface flex items-center justify-center text-accent border border-border shrink-0">
-                          <Calendar size={20} />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="font-semibold text-foreground group-hover:text-accent transition-colors text-sm break-words">
-                            {booking.business?.name || booking.business?.business_name || t('specialist') || 'Especialista'}
-                          </div>
-                          <div className="text-xs text-muted-foreground font-semibold flex items-center gap-2 mt-1">
-                            <Clock size={12} className="text-accent shrink-0" />
-                            {formatBookingSlot(booking.booking_date, booking.booking_time)}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-3 shrink-0">
-                        <div className="px-3 py-1.5 rounded-sm text-xs font-semibold flex items-center gap-2 border bg-accent/10 text-accent border-accent/20">
-                          {booking.status === 'approved' ? <CheckCircle2 size={12} /> : <Clock size={12} />}
-                          {booking.status === 'approved' ? t('confirmed') : t('pending')}
-                        </div>
-                        <ChevronRight size={18} className="text-muted-foreground group-hover:text-foreground transition-all" />
-                      </div>
-                    </Link>
-                    {booking.status === 'approved' && <JoinSessionButton bookingId={booking.id} className="mt-3 justify-end" />}
-                  </div>
-                ))}
+            {/* A failed read is said in red, never shown as "none" nor as the cards of an older read. */}
+            {upcoming.isPending ? (
+              <div className="flex justify-center py-6">
+                <Loader2 className="animate-spin text-accent" size={20} aria-label={t('loading')} />
               </div>
+            ) : upcoming.isError ? (
+              <div className="flex flex-col items-start gap-3">
+                <p role="alert" className="text-sm font-semibold text-error">{t('hubLoadError')}</p>
+                <button type="button" className="ui-pill" onClick={() => void upcoming.refetch()}>{t('retry')}</button>
+              </div>
+            ) : upcomingItems.length === 0 ? (
+              <p className="text-sm font-semibold text-muted-foreground">{t('hubNoUpcoming')}</p>
+            ) : (
+              <ul className="space-y-3">
+                {upcomingItems.map((item) => (
+                  <li key={item.id}>
+                    <BookingCard item={item} variant="compact" />
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
         </div>

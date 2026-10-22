@@ -19,26 +19,24 @@
  *
  * Groups:
  *   SETUP      synthetic people (no auth.users row is needed: profiles.id carries no such key), a
- *              business WITHOUT a zone, an active service (written as an admin: the moderation
- *              trigger parks anybody else's new service as pending, and the booking guard needs an
- *              active one), seven bookings requested by their customers under the authenticated
- *              role through the booking guard (born pending) and decided by the server path.
+ *              business WITHOUT a zone, an active service (written on the trusted path, which the
+ *              moderation trigger lets keep the status it is given), and seven video bookings written
+ *              on the trusted path, born pending and decided the way the owner decides (pending ->
+ *              approved -> completed). A business holds its pending and approved bookings without
+ *              overlap (bookings_no_overlap), so the synthetic slots run end to end.
  *   GRANTS     anon and PUBLIC hold EXECUTE on nothing; authenticated on exactly the four signed-in
  *              functions; service_role on every job function (aclexplode dump as INFO lines).
  *   TABLE      RLS on, zero policies, no client grants; a client's SELECT and a client's call to a
  *              job function are insufficient_privilege.
- *   REAL ROWS  the latest approved production booking with a distinct owner: a stranger and a
+ *   REAL ROWS  the latest approved video production booking with a distinct owner: a stranger and a
  *              random id read exactly alike; the customer is the client, the owner the mentor.
- *   CLOCK      no zone -> unavailable to both; after hub_set_timezone('Europe/Lisbon') as the owner
+ *   CLOCK      no zone -> unavailable to both; after the owner's zone is saved
  *              the states follow the database clock on the Lisbon wall clock.
  *   PAIR       a block between the pair, a banned customer and a self-booking: unavailable.
  *   SERVICE    materialize -> provision_claim -> provision_record (mentor, then client releasing
  *              the lease) -> ready; each party gets its own sealed token and never the other's;
  *              mark_joined; close_claim/close_record; a closed row no longer speaks for the
  *              booking and materialize creates a fresh one.
- *   TIMEZONE   an invalid zone is refused with hint timezone_invalid; a user without a business is
- *              refused; the 10-an-hour throttle refuses the eleventh call.
- *   DURATION   every distinct production services.duration parses into 15..180 minutes.
  *
  * Credentials: SUPABASE_ACCESS_TOKEN from the environment, else the gitignored .mcp.json of this
  * checkout, else the main checkout's (a git worktree has none). The token is never printed.
@@ -50,6 +48,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { schedulingInjection } from './scheduling_migrations.mjs';
 import { basename, dirname, resolve } from 'node:path';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -217,7 +216,6 @@ const setup = `
 do $g$
 declare
   v_t     timestamptz := date_trunc('minute', now());
-  v_ad    uuid := gen_random_uuid();
   v_ow    uuid := gen_random_uuid();
   v_cu    uuid := gen_random_uuid();
   v_c2    uuid := gen_random_uuid();
@@ -228,25 +226,23 @@ declare
   v_id    uuid;
   v_who   uuid;
   v_local timestamp;
-  v_hours text[] := '{}';
-  -- booking name, customer, slot as an offset from T (Lisbon wall clock), decided status
+  -- booking name, customer, slot as an offset from T (Lisbon wall clock), decided status. Each slot is
+  -- an hour (60 minutes), so the pending and approved ones of this business never overlap.
   v_plan  text[][] := array[
     array['early', 'cu', '2 hours',    'approved'],
     array['in',    'cu', '-5 minutes', 'approved'],
     array['done',  'cu', '-2 hours',   'completed'],
     array['pend',  'cu', '1 hour',     'pending'],
-    array['self',  'ow', '30 minutes', 'approved'],
-    array['blk',   'c2', '40 minutes', 'approved'],
-    array['ban',   'bu', '45 minutes', 'approved']];
+    array['self',  'ow', '3 hours',    'approved'],
+    array['blk',   'c2', '4 hours',    'approved'],
+    array['ban',   'bu', '5 hours',    'approved']];
   i int;
 begin
   perform pg_temp.svc();
   perform pg_temp.keep('t', v_t::text);
   insert into public.profiles (id, full_name) values
-    (v_ad, 'Mentoring Suite Admin'), (v_ow, 'Mentoring Suite Owner'), (v_cu, 'Mentoring Suite Customer'),
+    (v_ow, 'Mentoring Suite Owner'), (v_cu, 'Mentoring Suite Customer'),
     (v_c2, 'Mentoring Suite Blocker'), (v_bu, 'Mentoring Suite Banned'), (v_st, 'Mentoring Suite Stranger');
-  insert into public.user_roles (user_id, role) values (v_ad, 'admin');
-  perform pg_temp.keep('ad', v_ad::text);
   perform pg_temp.keep('ow', v_ow::text);
   perform pg_temp.keep('cu', v_cu::text);
   perform pg_temp.keep('c2', v_c2::text);
@@ -259,46 +255,43 @@ begin
   returning id into v_biz;
   perform pg_temp.keep('biz', v_biz::text);
 
-  -- The hours the bookings will take, as the service editor would list them.
-  for i in 1 .. array_length(v_plan, 1) loop
-    v_local := (v_t + v_plan[i][3]::interval) at time zone 'Europe/Lisbon';
-    v_hours := v_hours || to_char(v_local, 'HH24:MI');
-  end loop;
-
-  -- The service, written as an admin so enforce_service_moderation keeps it active.
-  perform set_config('request.jwt.claim.sub', v_ad::text, true);
-  perform set_config('request.jwt.claims', json_build_object('sub', v_ad, 'role', 'authenticated', 'aal', 'aal1')::text, true);
-  insert into public.services (business_id, title, status, duration, available_days, available_hours)
-  values (v_biz, 'Mentoria por video', 'active', '60 minutos', array['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], v_hours)
+  -- The service, written on the trusted path: the moderation trigger lets a server write keep the
+  -- status it is given, so the fixture is born active and open to video.
+  insert into public.services (business_id, title, status, video_mode)
+  values (v_biz, 'Mentoria por video', 'active', 'optional')
   returning id into v_svc;
-  perform pg_temp.svc();
   perform pg_temp.keep('svc', v_svc::text);
-  perform pg_temp.ok('SETUP', 'the fixture service is active (written as an admin)',
+  perform pg_temp.ok('SETUP', 'the fixture service is active (written on the trusted path)',
     (select s.status = 'active' from public.services s where s.id = v_svc));
 
-  -- The bookings: each customer asks under the authenticated role; the guard makes it pending;
-  -- the server path decides it (the owner's approval screen, in production).
+  -- The bookings. A customer's request goes through booking_create, and the grants refuse a direct
+  -- insert, so the trusted path writes it as a request (born pending), and the owner's decision
+  -- follows: pending -> approved, or approved -> completed. Video, so the booking is eligible for a room.
   for i in 1 .. array_length(v_plan, 1) loop
     v_who := pg_temp.id(v_plan[i][2]);
     v_local := (v_t + v_plan[i][3]::interval) at time zone 'Europe/Lisbon';
-    perform pg_temp.act(v_who);
-    insert into public.bookings (user_id, business_id, service_id, booking_date, booking_time)
-    values (v_who, v_biz, v_svc, v_local::date, v_local::time)
-    returning id into v_id;
     perform pg_temp.svc();
-    if v_plan[i][4] <> 'pending' then
-      update public.bookings set status = v_plan[i][4] where id = v_id;
+    insert into public.bookings (user_id, business_id, service_id, status, starts_at, ends_at, busy_until, time_zone, duration_minutes, mode)
+    values (v_who, v_biz, v_svc, 'pending', v_local at time zone 'Europe/Lisbon', (v_local at time zone 'Europe/Lisbon') + interval '60 minutes',
+            (v_local at time zone 'Europe/Lisbon') + interval '60 minutes', 'Europe/Lisbon', 60, 'video')
+    returning id into v_id;
+    -- bookings_enforce_transition allows pending -> approved and approved -> completed, never pending -> completed.
+    if v_plan[i][4] in ('approved', 'completed') then
+      update public.bookings set status = 'approved' where id = v_id;
+    end if;
+    if v_plan[i][4] = 'completed' then
+      update public.bookings set status = 'completed' where id = v_id;
     end if;
     perform pg_temp.keep(v_plan[i][1], v_id::text);
   end loop;
-  perform pg_temp.ok('SETUP', 'seven bookings through the guard: five approved, one completed, one pending',
+  perform pg_temp.ok('SETUP', 'seven bookings: five approved, one completed, one pending',
     (select count(*) from public.bookings b where b.business_id = v_biz) = 7
     and (select count(*) from public.bookings b where b.business_id = v_biz and b.status = 'approved') = 5
     and (select b.status from public.bookings b where b.id = pg_temp.id('done')) = 'completed'
     and (select b.status from public.bookings b where b.id = pg_temp.id('pend')) = 'pending');
   perform pg_temp.ok('SETUP', 'the business has no time zone yet',
     (select bp.timezone is null from public.business_profiles bp where bp.id = v_biz));
-  perform pg_temp.rec('SETUP', 'fixture', 'INFO - T=' || v_t::text || ' business=' || v_biz || ' service hours=' || array_to_string(v_hours, ','));
+  perform pg_temp.rec('SETUP', 'fixture', 'INFO - T=' || v_t::text || ' business=' || v_biz);
 exception when others then
   perform pg_temp.rec('SETUP', 'group aborted', 'FAIL - ' || sqlstate || ' ' || left(sqlerrm, 300));
 end $g$;`;
@@ -316,9 +309,13 @@ declare
   v_public text[] := '{}';
   v_auth   text[] := '{}';
   v_svc    text[] := '{}';
-  v_expected_auth text[] := array['hub_set_timezone', 'mentoring_join_ticket', 'mentoring_mark_joined', 'mentoring_upcoming'];
+  v_expected_auth text[] := array['mentoring_join_ticket', 'mentoring_mark_joined', 'mentoring_upcoming'];
   v_expected_svc  text[] := array['mentoring_close_claim', 'mentoring_close_record', 'mentoring_materialize_due', 'mentoring_on_demand_claim',
                                   'mentoring_provision_claim', 'mentoring_provision_fail', 'mentoring_provision_record'];
+  v_expected_all  text[] := array['mentoring_booking_facts', 'mentoring_claim_fields', 'mentoring_close_claim', 'mentoring_close_record',
+                                  'mentoring_join_ticket', 'mentoring_mark_joined', 'mentoring_materialize_due', 'mentoring_on_demand_claim',
+                                  'mentoring_provision_claim', 'mentoring_provision_fail', 'mentoring_provision_record', 'mentoring_refuse',
+                                  'mentoring_upcoming', 'validate_business_timezone'];
 begin
   perform pg_temp.svc();
   for r in
@@ -334,7 +331,7 @@ begin
       from pg_proc p
       join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public'
-       and (p.proname like 'mentoring\\_%' or p.proname in ('hub_set_timezone', 'validate_business_timezone'))
+       and (p.proname like 'mentoring\\_%' or p.proname = 'validate_business_timezone')
      order by p.proname
   loop
     v_all := v_all || r.proname;
@@ -344,13 +341,17 @@ begin
     if r.auth_x then v_auth := v_auth || r.proname; end if;
     if r.svc_x then v_svc := v_svc || r.proname; end if;
   end loop;
-  perform pg_temp.ok('GRANTS', 'the mentoring functions, hub_set_timezone and validate_business_timezone exist',
-    cardinality(v_all) >= 17, cardinality(v_all)::text || ' functions');
+  perform pg_temp.ok('GRANTS', 'the mentoring functions and validate_business_timezone are exactly the released set',
+    (select array_agg(x order by x) from unnest(v_all) x) = (select array_agg(x order by x) from unnest(v_expected_all) x),
+    array_to_string(v_all, ', '));
+  perform pg_temp.ok('GRANTS', 'the functions the scheduling release drops are gone (mentoring_starts_at, mentoring_duration_minutes)',
+    to_regprocedure('public.mentoring_starts_at(date,time without time zone,text)') is null
+    and to_regprocedure('public.mentoring_duration_minutes(text)') is null);
   perform pg_temp.ok('GRANTS', 'anon holds EXECUTE on none of them',
     cardinality(v_anon) = 0, coalesce(nullif(array_to_string(v_anon, ', '), ''), 'none'));
   perform pg_temp.ok('GRANTS', 'PUBLIC holds EXECUTE on none of them',
     cardinality(v_public) = 0, coalesce(nullif(array_to_string(v_public, ', '), ''), 'none'));
-  perform pg_temp.ok('GRANTS', 'authenticated holds EXECUTE on exactly mentoring_join_ticket, mentoring_mark_joined, mentoring_upcoming, hub_set_timezone',
+  perform pg_temp.ok('GRANTS', 'authenticated holds EXECUTE on exactly mentoring_join_ticket, mentoring_mark_joined, mentoring_upcoming',
     (select array_agg(x order by x) from unnest(v_auth) x) = v_expected_auth, array_to_string(v_auth, ', '));
   perform pg_temp.ok('GRANTS', 'service_role holds EXECUTE on every service function',
     v_expected_svc <@ v_svc, array_to_string(v_svc, ', '));
@@ -401,8 +402,9 @@ exception when others then
 end $g$;`;
 
 // ---------------------------------------------------------------------------
-// REAL ROWS — the latest approved production booking whose business has an owner distinct from
-// the customer (and an eligible pair). Only the ticket, which is read-only, is exercised as them.
+// REAL ROWS — the latest approved VIDEO production booking whose business has an owner distinct from
+// the customer (and an eligible pair). Only a video booking can hold a room, so a standard one is never
+// read here. Only the ticket, which is read-only, is exercised as them; until such a row exists the group skips.
 // ---------------------------------------------------------------------------
 const realRows = `
 do $g$
@@ -415,11 +417,12 @@ declare
 begin
   perform pg_temp.svc();
   select b.id as booking_id, b.user_id as client_id, bp.owner_id as mentor_id, bp.id as business_id,
-         bp.timezone, b.booking_date, b.booking_time
+         bp.timezone, b.starts_at, b.time_zone
     into v
     from public.bookings b
     join public.business_profiles bp on bp.id = b.business_id
    where b.status = 'approved'
+     and b.mode = 'video'
      and bp.owner_id is not null
      and bp.owner_id <> b.user_id
      and bp.id <> pg_temp.id('biz')
@@ -431,10 +434,10 @@ begin
    order by b.created_at desc
    limit 1;
   if v.booking_id is null then
-    perform pg_temp.rec('REAL ROWS', 'latest approved booking with a distinct owner', 'SKIP - none in this database');
+    perform pg_temp.rec('REAL ROWS', 'latest approved video booking with a distinct owner', 'SKIP - none in this database');
     return;
   end if;
-  perform pg_temp.rec('REAL ROWS', 'fixture', 'INFO - booking ' || v.booking_id || ' on ' || v.booking_date || ' ' || v.booking_time
+  perform pg_temp.rec('REAL ROWS', 'fixture', 'INFO - booking ' || v.booking_id || ' at ' || v.starts_at
     || ', business zone ' || coalesce(v.timezone, '<none>'));
 
   if v.timezone is null then
@@ -477,7 +480,7 @@ exception when others then
 end $g$;`;
 
 // ---------------------------------------------------------------------------
-// CLOCK — the synthetic business: no zone, then hub_set_timezone('Europe/Lisbon') as the owner.
+// CLOCK — the synthetic business: no zone, then the owner's zone is saved.
 // ---------------------------------------------------------------------------
 const clock = `
 do $g$
@@ -492,14 +495,12 @@ begin
     pg_temp.ticket('in') = '{"state":"unavailable"}'::jsonb);
 
   -- The owner records the zone through the Hub: their own business, never an id from the browser.
-  perform public.hub_set_timezone('Europe/Lisbon');
+  -- The zone is saved by the owner's schedule (availability_save, scheduling release); the bookings keep their instants.
   perform pg_temp.svc();
-  perform pg_temp.ok('CLOCK', 'hub_set_timezone stored Europe/Lisbon on the owner''s business',
+  update public.business_profiles set timezone = 'Europe/Lisbon' where id = pg_temp.id('biz');
+  perform pg_temp.svc();
+  perform pg_temp.ok('CLOCK', 'the zone is stored on the owner''s business',
     (select bp.timezone = 'Europe/Lisbon' from public.business_profiles bp where bp.id = pg_temp.id('biz')));
-  perform pg_temp.ok('CLOCK', 'the Lisbon wall clock converts: summer is UTC+1, winter is UTC',
-    public.mentoring_starts_at(date '2026-07-01', time '10:00', 'Europe/Lisbon') = timestamptz '2026-07-01 09:00:00+00'
-    and public.mentoring_starts_at(date '2026-12-01', time '10:00', 'Europe/Lisbon') = timestamptz '2026-12-01 10:00:00+00'
-    and public.mentoring_starts_at(date '2026-12-01', time '10:00', null) is null);
 
   perform pg_temp.act(pg_temp.id('cu'));
   v := pg_temp.ticket('early');
@@ -512,7 +513,7 @@ begin
     v ->> 'role' = 'client' and v -> 'session_id' = 'null'::jsonb and not (v ? 'token_sealed'));
   v := pg_temp.ticket('in');
   perform pg_temp.ok('CLOCK', 'inside the window, no room yet: not_provisioned', v ->> 'state' = 'not_provisioned', 'state ' || coalesce(v ->> 'state', '?'));
-  perform pg_temp.ok('CLOCK', 'ends_at = starts_at + the service''s 60 minutos',
+  perform pg_temp.ok('CLOCK', 'ends_at = starts_at + the 60-minute session',
     (v ->> 'ends_at')::timestamptz = pg_temp.t(interval '55 minutes') and (v ->> 'starts_at')::timestamptz = pg_temp.t(interval '-5 minutes'));
   perform pg_temp.ok('CLOCK', 'a completed booking: ended', pg_temp.ticket('done') ->> 'state' = 'ended');
   perform pg_temp.ok('CLOCK', 'a pending booking: not_approved', pg_temp.ticket('pend') ->> 'state' = 'not_approved');
@@ -588,7 +589,7 @@ begin
             and s.starts_at = pg_temp.t(interval '-5 minutes') and s.ends_at = pg_temp.t(interval '55 minutes')
             and s.mentor_id = pg_temp.id('ow') and s.client_id = pg_temp.id('cu')
        from public.mentoring_sessions s where s.id = v_sid));
-  perform pg_temp.ok('SERVICE', 'nothing else of this business got a row (self, blocked, banned, pending, completed, too far)',
+  perform pg_temp.ok('SERVICE', 'nothing else of this business got a row (self, blocked, banned, pending, completed)',
     (select count(*) from public.mentoring_sessions s where s.business_id = pg_temp.id('biz')) = 1);
 
   v_claim := public.mentoring_provision_claim(5, 60);
@@ -669,71 +670,6 @@ exception when others then
   perform pg_temp.rec('SERVICE', 'group aborted', 'FAIL - ' || sqlstate || ' ' || left(sqlerrm, 300));
 end $g$;`;
 
-// ---------------------------------------------------------------------------
-// TIMEZONE — hub_set_timezone: validation, ownership, the per-user throttle.
-// ---------------------------------------------------------------------------
-const timezone = `
-do $g$
-declare
-  v_ok      integer := 0;
-  v_refused text;
-  i         integer;
-begin
-  perform pg_temp.act(pg_temp.id('ow'));
-  perform pg_temp.refused('TIMEZONE', 'an invalid zone is refused with hint timezone_invalid',
-    $q$select public.hub_set_timezone('Mars/Olympus')$q$, 'timezone_invalid');
-  perform pg_temp.act(pg_temp.id('st'));
-  perform pg_temp.refused('TIMEZONE', 'a user without a business is refused',
-    $q$select public.hub_set_timezone('Europe/Lisbon')$q$, '42501');
-  perform pg_temp.svc();
-  perform pg_temp.ok('TIMEZONE', 'the refusals changed nothing: the zone is still Europe/Lisbon',
-    (select bp.timezone = 'Europe/Lisbon' from public.business_profiles bp where bp.id = pg_temp.id('biz')));
-
-  -- The throttle (community_rate_limit, 10 an hour): the owner's one successful call so far (CLOCK)
-  -- counts; a refused call rolls back with its hit. Nine more pass, the eleventh is refused.
-  perform pg_temp.act(pg_temp.id('ow'));
-  for i in 1 .. 11 loop
-    begin
-      perform public.hub_set_timezone('Europe/Lisbon');
-      v_ok := v_ok + 1;
-    exception when others then
-      v_refused := sqlstate || ' ' || left(sqlerrm, 80);
-      exit;
-    end;
-  end loop;
-  perform pg_temp.ok('TIMEZONE', 'the throttle lets nine more calls through and refuses the eleventh of the hour',
-    v_ok = 9 and v_refused ~* 'Too many requests', v_ok::text || ' passed, then ' || coalesce(v_refused, 'nothing refused'));
-  perform pg_temp.svc();
-  perform pg_temp.ok('TIMEZONE', 'ten hits recorded for the owner under mentoring.timezone',
-    (select r.hits from public.community_rate_limits r where r.actor_id = pg_temp.id('ow') and r.action = 'mentoring.timezone') = 10);
-exception when others then
-  perform pg_temp.rec('TIMEZONE', 'group aborted', 'FAIL - ' || sqlstate || ' ' || left(sqlerrm, 300));
-end $g$;`;
-
-// ---------------------------------------------------------------------------
-// DURATION — the parser over what production actually holds.
-// ---------------------------------------------------------------------------
-const duration = `
-do $g$
-declare
-  v_total integer;
-  v_bad   integer;
-  v_map   text;
-begin
-  perform pg_temp.svc();
-  select count(*),
-         count(*) filter (where public.mentoring_duration_minutes(x.d) not between 15 and 180),
-         string_agg(coalesce(x.d, '<null>') || '=' || public.mentoring_duration_minutes(x.d), ', ' order by x.d)
-    into v_total, v_bad, v_map
-    from (select distinct sv.duration as d from public.services sv where sv.id <> pg_temp.id('svc')) x;
-  perform pg_temp.ok('DURATION', 'every distinct production duration parses into 15..180 minutes',
-    v_total > 0 and v_bad = 0, v_total::text || ' distinct: ' || coalesce(v_map, '-'));
-  perform pg_temp.ok('DURATION', 'days and months read as an hour; minutes as written',
-    public.mentoring_duration_minutes('7 dias') = 60 and public.mentoring_duration_minutes('3 mois') = 60
-    and public.mentoring_duration_minutes('45 minutos') = 45 and public.mentoring_duration_minutes('45 mins') = 45);
-exception when others then
-  perform pg_temp.rec('DURATION', 'group aborted', 'FAIL - ' || sqlstate || ' ' || left(sqlerrm, 300));
-end $g$;`;
 
 async function main() {
   const migration = migrationText();
@@ -741,6 +677,7 @@ async function main() {
     'begin;',
     helpers,
     injection(migration),
+    schedulingInjection(),
     setup,
     grants,
     table,
@@ -748,8 +685,6 @@ async function main() {
     clock,
     pair,
     service,
-    timezone,
-    duration,
     'select grp, check_name, outcome from results order by ts, check_name;',
     'rollback;',
   ].join('\n');

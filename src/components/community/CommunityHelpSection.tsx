@@ -7,7 +7,8 @@ import { useHelpPublicList } from '../../hooks/queries/useCommunityManagement';
 import type { HelpPublicListRow } from '../../lib/communityClient';
 import { Avatar } from '../Avatar';
 import { CardSkeleton } from '../ui/Skeleton';
-import { formatMoney, helpStageLabel } from './CommunityShared';
+import { helpStageLabel } from './CommunityShared';
+import { formatMoney } from '../../lib/money';
 import { CommunityHelpCreateModal } from './CommunityHelpCreateModal';
 import { CommunityHelpContributeModal } from './CommunityHelpContributeModal';
 

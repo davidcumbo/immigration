@@ -16,7 +16,6 @@ import {
   Trash2,
   Bookmark,
   Zap,
-  Clock,
   X,
   Calendar,
   Landmark,
@@ -57,6 +56,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { UserActionMenu } from '../components/UserActionMenu';
+import { BookingCard } from '../components/booking/BookingCard';
+import { ModalLayer } from '../components/ui/Modal';
+import { useBookingPages } from '../components/booking/useBookings';
+import type { BookingItem } from '../lib/bookings';
 import { StoryLightbox, type LightboxStory } from '../components/StoryLightbox';
 import { getRouteUiState, setRouteUiState } from '../lib/routeState';
 import {
@@ -213,13 +216,18 @@ function AppointmentsModal({
   open,
   onClose,
   loading,
+  failed,
+  onRetry,
   bookings,
   t,
 }: {
   open: boolean;
   onClose: () => void;
   loading: boolean;
-  bookings: any[];
+  /** The list could not be read: said so in red, never shown as "no bookings" nor as stale cards. */
+  failed: boolean;
+  onRetry: () => void;
+  bookings: BookingItem[];
   t: (key: string) => string;
 }) {
   if (typeof document === 'undefined') return null;
@@ -257,41 +265,35 @@ function AppointmentsModal({
               </button>
             </div>
 
-            <div className="scrollbar-hide min-h-0 flex-1 overflow-y-auto px-4 py-4">
-              {loading ? (
-                <div className="flex justify-center py-12">
-                  <Loader2 className="animate-spin text-accent" size={24} />
-                </div>
-              ) : bookings.length === 0 ? (
-                <div className="py-16 text-center">
-                  <Calendar size={28} className="mx-auto mb-4 text-muted-foreground" />
-                  <p className="text-sm font-semibold text-muted-foreground">{t('noServiceScheduledBetween')}</p>
-                </div>
-              ) : (
-                <div className="divide-y divide-black/20 dark:divide-black/70">
-                  {bookings.map((booking) => (
-                    <div key={booking.id} className="py-4 text-left">
-                      <div className="mb-2 flex items-center justify-between gap-3">
-                        <h4 className="min-w-0 truncate text-sm font-bold text-foreground">
-                          {booking.service?.title || t('customServiceLabel')}
-                        </h4>
-                        <span className="shrink-0 rounded-sm border border-accent/20 bg-accent/10 px-2 py-1 text-[10px] font-bold text-accent">
-                          {booking.status === 'approved' ? t('confirmed') : booking.status === 'rejected' ? t('rejected') : t('pending')}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-muted-foreground">
-                        <span className="flex items-center gap-1.5"><Calendar size={12} className="text-accent" />{new Date(booking.booking_date).toLocaleDateString()}</span>
-                        <span className="flex items-center gap-1.5"><Clock size={12} className="text-accent" />{booking.booking_time}</span>
-                        <span className="ml-auto text-[10px]">#{booking.id.slice(0, 6).toUpperCase()}</span>
-                      </div>
-                      {booking.service?.price && (
-                        <p className="mt-3 text-sm font-black text-accent">{booking.service.price} {booking.service.currency}</p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            {/* The dialogs a card opens (a reason, the calendar chooser) stack above this sheet. */}
+            <ModalLayer.Provider value="z-[10001]">
+              <div className="scrollbar-hide min-h-0 flex-1 overflow-y-auto px-4 py-4">
+                {loading ? (
+                  <div className="flex justify-center py-12">
+                    <Loader2 className="animate-spin text-accent" size={24} />
+                  </div>
+                ) : failed ? (
+                  <div className="flex flex-col items-center gap-3 py-12 text-center">
+                    <p role="alert" className="text-sm font-semibold text-error">{t('hubLoadError')}</p>
+                    <button type="button" className="ui-pill" onClick={onRetry}>{t('retry')}</button>
+                  </div>
+                ) : bookings.length === 0 ? (
+                  <div className="py-16 text-center">
+                    <Calendar size={28} className="mx-auto mb-4 text-muted-foreground" />
+                    <p className="text-sm font-semibold text-muted-foreground">{t('noServiceScheduledBetween')}</p>
+                  </div>
+                ) : (
+                  <ul className="space-y-3">
+                    {bookings.map((booking) => (
+                      <li key={booking.id}>
+                        {/* "Book again" opens the App-level booking dialog: the sheet closes first. */}
+                        <BookingCard item={booking} variant="compact" onBookAgain={onClose} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </ModalLayer.Provider>
           </motion.div>
         </div>
       )}
@@ -463,8 +465,13 @@ export function MessagesPage({
     },
     enabled: selectedConv?.type === 'user',
   });
-  const [bookings, setBookings] = useState<any[]>([]);
-  const [loadingBookings, setLoadingBookings] = useState(false);
+  // Every booking between the two of you, in either role. Only a user conversation has one.
+  const appointments = useBookingPages(
+    { counterpart: selectedConv?.id ?? '' },
+    { enabled: selectedConv?.type === 'user' },
+  );
+  const bookings = appointments.data?.pages.flatMap((page) => page.items) ?? [];
+  const loadingBookings = appointments.isPending && appointments.fetchStatus !== 'idle';
 
   // "Pay" button (§17): only shown on the support conversation, and only when
   // an admin has activated payment assistance server-side for this user. The
@@ -483,78 +490,6 @@ export function MessagesPage({
       .then(({ data }) => setPaymentAssistanceActive(Boolean((data as { active?: boolean } | null)?.active)));
   }, [user, selectedConv?.type]);
 
-  useEffect(() => {
-    if (showServices && selectedConv && user) {
-      fetchBookings();
-    }
-  }, [showServices, selectedConv, user]);
-
-  const fetchBookings = async () => {
-    if (!selectedConv || !user) return;
-    const cacheKey = queryKeys.bookings.forConversation(user.id, selectedConv.id);
-    const cached = queryClient.getQueryData<any[]>(cacheKey);
-    if (cached) {
-      setBookings(cached);
-      setLoadingBookings(false);
-      return;
-    }
-    setLoadingBookings(true);
-    try {
-      const businessIdFromMap = userToBusinessMap.get(selectedConv.id);
-      
-      // Get my business profiles to check if I am the specialist
-      const { data: myBusinesses } = await supabase
-        .from('business_profiles')
-        .select('id')
-        .eq('owner_id', user.id);
-      
-      const myBusinessIds = new Set(myBusinesses?.map(b => b.id) || []);
-      
-      let query = supabase
-        .from('bookings')
-        .select(`
-          *,
-          service:services(title, price, currency)
-        `);
-
-      if (businessIdFromMap) {
-        if (myBusinessIds.has(businessIdFromMap)) {
-          // I am the specialist talking to a client
-          query = query.eq('business_id', businessIdFromMap).eq('user_id', selectedConv.id);
-        } else {
-          // I am the client talking to a specialist
-          query = query.eq('business_id', businessIdFromMap).eq('user_id', user.id);
-        }
-      } else {
-        // Fallback or legacy check: see if they have any business
-        const { data: theirBusiness } = await supabase
-          .from('business_profiles')
-          .select('id')
-          .eq('owner_id', selectedConv.id)
-          .maybeSingle();
-          
-        if (theirBusiness) {
-          query = query.eq('business_id', theirBusiness.id).eq('user_id', user.id);
-        } else if (myBusinesses && myBusinesses.length > 0) {
-          // Check if they booked with my first business (simplification)
-          query = query.eq('business_id', myBusinesses[0].id).eq('user_id', selectedConv.id);
-        } else {
-          setBookings([]);
-          return;
-        }
-      }
-
-      const { data, error } = await query.order('booking_date', { ascending: false });
-      if (error) throw error;
-      const nextBookings = data || [];
-      setBookings(nextBookings);
-      queryClient.setQueryData(cacheKey, nextBookings);
-    } catch (err) {
-      console.error('Error fetching bookings:', err);
-    } finally {
-      setLoadingBookings(false);
-    }
-  };
 
   useEffect(() => {
     if (user) {
@@ -1009,14 +944,13 @@ export function MessagesPage({
   // restores it, above); this reconciles it with the server. It used to trust a cached
   // thread outright, which was only safe while an app-wide channel kept every cached thread
   // patched from every page. Keyed on ids, not objects, so a refreshed list handing back a
-  // new object for the same conversation does not read the thread and its bookings again.
+  // new object for the same conversation does not read the thread again.
   useEffect(() => {
     if (!selectedConv || !user) return;
     const hasCachedThread = Boolean(
       queryClient.getQueryData<CachedMessageThread>(queryKeys.messages.thread(user.id, selectedConv.id)),
     );
     void fetchMessages({ skeleton: !hasCachedThread });
-    fetchBookings(); // Fetch bookings info for count/badge
   }, [selectedConv?.id, user?.id, queryClient]);
 
   // The list says this conversation has unread messages and it is the one on screen.
@@ -1906,6 +1840,8 @@ export function MessagesPage({
         open={showServices}
         onClose={() => setShowServices(false)}
         loading={loadingBookings}
+        failed={appointments.isError}
+        onRetry={() => void appointments.refetch()}
         bookings={bookings}
         t={t}
       />

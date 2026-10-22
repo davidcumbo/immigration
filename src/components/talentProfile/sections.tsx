@@ -12,6 +12,7 @@ import { CvDocument } from '../../talentProfile/CvDocument';
 import { CvFrame } from '../../talentProfile/CvFrame';
 import { OFFERED_STYLES, REGIONS, styleById, type Region } from '../../talentProfile/styles';
 import { useCvLabels } from './useCvLabels';
+import { Switch } from '../ui/Switch';
 import { isUnsavedDraft, type Issue } from '../../talentProfile/validate';
 import './editor.css';
 import {
@@ -607,12 +608,17 @@ export function DesignSection({ profile, patch, preview }: SectionProps & { prev
             return (
               <li key={key} className="flex items-center justify-between gap-3 px-3 py-2.5">
                 <span className="text-sm font-semibold">{t(`tpSection_${editor}`)}</span>
-                <button type="button" role="switch" aria-checked={shown} aria-label={`${t('tpShowOnCv')}: ${t(`tpSection_${editor}`)}`}
-                  onClick={() => patch({ hidden_sections: shown ? [...hidden, key] : [...hidden].filter((k) => k !== key) })}
-                  className="tp-choice tp-choice--sm">
-                  {shown ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}
-                  {shown ? t('tpShown') : t('tpHidden')}
-                </button>
+                <div className="flex items-center gap-3">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                    {shown ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}
+                    {shown ? t('tpShown') : t('tpHidden')}
+                  </span>
+                  <Switch
+                    checked={shown}
+                    label={`${t('tpShowOnCv')}: ${t(`tpSection_${editor}`)}`}
+                    onChange={(next) => patch({ hidden_sections: next ? [...hidden].filter((k) => k !== key) : [...hidden, key] })}
+                  />
+                </div>
               </li>
             );
           })}

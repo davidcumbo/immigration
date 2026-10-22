@@ -2,6 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import { useAuth } from './AuthContext';
 import { QUERY_TIMING } from './queryPolicy';
+import {
+  isWireInstant, isWireInteger, isWireRecord, isWireStringOrNull, wireShapeError,
+} from './schedulingWire';
 
 // Data layer for the Professional Hub.
 //
@@ -13,6 +16,7 @@ export const HUB_SECTIONS = [
   'overview',
   'clients',
   'schedule',
+  'availability',
   'services',
   'messages',
   'content',
@@ -78,8 +82,6 @@ export interface HubBusinessProfile {
   logo_url: string | null;
   address: string | null;
   status: string | null;
-  /** IANA zone the bookings' local date + time are read in (video mentoring); null = no sessions yet. */
-  timezone: string | null;
 }
 
 /**
@@ -99,7 +101,7 @@ export function useHubBusinessProfile() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('business_profiles')
-        .select('id, name, business_name, categories, is_verified, public_id, logo_url, address, status, timezone')
+        .select('id, name, business_name, categories, is_verified, public_id, logo_url, address, status')
         .eq('owner_id', user!.id)
         .maybeSingle();
       if (error) throw error;
@@ -122,28 +124,30 @@ export function isPublishingSpecialist(business: HubBusinessProfile | null | und
   return business?.status === 'active';
 }
 
+/** One upcoming booking on the Hub's overview. Instants stay ISO strings; the screens format them (bookingTime). */
 export interface HubUpcomingAppointment {
   id: string;
-  booking_date: string | null;
-  booking_time: string | null;
-  status: string | null;
-  client_id: string | null;
-  client_name: string | null;
-  client_avatar: string | null;
-  service_title: string | null;
+  status: string;
+  startsAt: string;
+  endsAt: string;
+  timeZone: string;
+  zoneAssumed: boolean;
+  mode: string;
+  clientId: string | null;
+  clientName: string | null;
+  clientAvatar: string | null;
+  serviceTitle: string | null;
 }
 
 export interface HubOverview {
-  business_id: string;
-  today_appointments: number;
-  pending_requests: number;
-  upcoming_appointments: HubUpcomingAppointment[];
-  active_clients: number;
-  new_leads: number;
-  services_count: number;
+  todayAppointments: number;
+  pendingRequests: number;
+  upcomingAppointments: HubUpcomingAppointment[];
+  activeClients: number;
+  newLeads: number;
+  servicesCount: number;
   rating: number | null;
-  reviews_count: number;
-  is_verified: boolean | null;
+  reviewsCount: number;
 }
 
 export interface HubClientRow {
@@ -160,49 +164,54 @@ export interface HubClientRow {
 
 export interface HubClientBooking {
   id: string;
-  status: string | null;
-  booking_date: string | null;
-  booking_time: string | null;
-  service_title: string | null;
-  service_price: string | null;
-  service_currency: string | null;
-  created_at: string | null;
+  status: string;
+  startsAt: string;
+  endsAt: string;
+  timeZone: string;
+  zoneAssumed: boolean;
+  mode: string;
+  serviceTitle: string | null;
+  price: number | null;
+  currency: string | null;
+  createdAt: string;
 }
 
 export interface HubClientNote {
   id: string;
   body: string;
-  created_at: string;
+  createdAt: string;
 }
 
 export interface HubClientDetail {
-  client: { id: string; full_name: string | null; avatar_url: string | null; username: string | null };
+  client: { id: string; fullName: string | null; avatarUrl: string | null; username: string | null };
   stage: string;
   bookings: HubClientBooking[];
   notes: HubClientNote[];
 }
 
+/** Earned money of one currency (completed bookings, priced by their snapshot) and what approved bookings still expect. */
 export interface HubCurrencyTotal {
   currency: string;
-  month_total: number | null;
-  all_time_total: number | null;
-  month_bookings: number;
+  monthTotal: number;
+  allTimeTotal: number;
+  monthBookings: number;
+  expectedTotal: number;
 }
 
 export interface HubFinanceRecent {
   id: string;
-  booking_date: string | null;
-  status: string | null;
-  service_title: string | null;
-  service_price: string | null;
-  currency: string;
-  client_name: string | null;
+  status: string;
+  startsAt: string;
+  timeZone: string;
+  serviceTitle: string | null;
+  price: number | null;
+  currency: string | null;
+  clientName: string | null;
 }
 
 export interface HubFinanceSummary {
-  currency_totals: HubCurrencyTotal[];
-  unpriced_bookings: number;
-  pending_requests: number;
+  currencyTotals: HubCurrencyTotal[];
+  freeBookings: number;
   recent: HubFinanceRecent[];
 }
 
@@ -228,7 +237,7 @@ export interface HubAnalytics {
 export async function fetchHubOverview(): Promise<HubOverview> {
   const { data, error } = await supabase.rpc('hub_overview');
   if (error) throw error;
-  return data as unknown as HubOverview;
+  return parseHubOverview(data);
 }
 
 export async function fetchHubClients(
@@ -248,7 +257,7 @@ export async function fetchHubClients(
 export async function fetchHubClientDetail(clientId: string): Promise<HubClientDetail> {
   const { data, error } = await supabase.rpc('hub_client_detail', { p_client_id: clientId });
   if (error) throw error;
-  return data as unknown as HubClientDetail;
+  return parseHubClientDetail(data);
 }
 
 export async function setHubClientStage(clientId: string, stage: ClientStage): Promise<void> {
@@ -275,7 +284,7 @@ export async function deleteHubClientNote(noteId: string): Promise<void> {
 export async function fetchHubFinance(): Promise<HubFinanceSummary> {
   const { data, error } = await supabase.rpc('hub_finance_summary');
   if (error) throw error;
-  return data as unknown as HubFinanceSummary;
+  return parseHubFinanceSummary(data);
 }
 
 export async function fetchHubAnalytics(): Promise<HubAnalytics> {
@@ -284,11 +293,174 @@ export async function fetchHubAnalytics(): Promise<HubAnalytics> {
   return data as unknown as HubAnalytics;
 }
 
-// bookings store a naive date + time. Render them as written rather than
-// shifting them into the viewer's zone, which would move an appointment the
-// professional agreed in local time.
-export function formatBookingSlot(date: string | null, time: string | null): string {
-  if (!date) return '—';
-  const hhmm = time ? time.slice(0, 5) : '';
-  return hhmm ? `${date} · ${hhmm}` : date;
+// ── Parsers ──────────────────────────────────────────────────────────────────────────────────
+// One parser per payload, read the way every scheduling payload is read (schedulingWire): each key
+// the contract names is checked, snake_case becomes camelCase, and a shape the contract does not
+// promise throws, naming the parser. No cast stands between the RPC and the screens.
+
+function isWireNumberOrNull(raw: unknown): raw is number | null {
+  return raw === null || typeof raw === 'number';
+}
+
+function parseUpcomingAppointment(raw: unknown): HubUpcomingAppointment {
+  const name = 'parseHubOverview';
+  if (!isWireRecord(raw)) throw wireShapeError(name, 'upcoming_appointments');
+  if (typeof raw.id !== 'string' || typeof raw.status !== 'string' || typeof raw.mode !== 'string') {
+    throw wireShapeError(name, 'upcoming_appointments');
+  }
+  if (!isWireInstant(raw.starts_at) || !isWireInstant(raw.ends_at)) throw wireShapeError(name, 'starts_at');
+  if (typeof raw.time_zone !== 'string' || typeof raw.zone_assumed !== 'boolean') {
+    throw wireShapeError(name, 'time_zone');
+  }
+  if (!isWireStringOrNull(raw.client_id) || !isWireStringOrNull(raw.client_name)
+      || !isWireStringOrNull(raw.client_avatar) || !isWireStringOrNull(raw.service_title)) {
+    throw wireShapeError(name, 'client');
+  }
+  return {
+    id: raw.id,
+    status: raw.status,
+    startsAt: raw.starts_at,
+    endsAt: raw.ends_at,
+    timeZone: raw.time_zone,
+    zoneAssumed: raw.zone_assumed,
+    mode: raw.mode,
+    clientId: raw.client_id,
+    clientName: raw.client_name,
+    clientAvatar: raw.client_avatar,
+    serviceTitle: raw.service_title,
+  };
+}
+
+export function parseHubOverview(raw: unknown): HubOverview {
+  const name = 'parseHubOverview';
+  if (!isWireRecord(raw)) throw wireShapeError(name, 'row');
+  if (!isWireInteger(raw.today_appointments)) throw wireShapeError(name, 'today_appointments');
+  if (!isWireInteger(raw.pending_requests)) throw wireShapeError(name, 'pending_requests');
+  if (!isWireInteger(raw.active_clients)) throw wireShapeError(name, 'active_clients');
+  if (!isWireInteger(raw.new_leads)) throw wireShapeError(name, 'new_leads');
+  if (!isWireInteger(raw.services_count)) throw wireShapeError(name, 'services_count');
+  if (!isWireInteger(raw.reviews_count)) throw wireShapeError(name, 'reviews_count');
+  if (!isWireNumberOrNull(raw.rating)) throw wireShapeError(name, 'rating');
+  if (!Array.isArray(raw.upcoming_appointments)) throw wireShapeError(name, 'upcoming_appointments');
+  return {
+    todayAppointments: raw.today_appointments,
+    pendingRequests: raw.pending_requests,
+    upcomingAppointments: raw.upcoming_appointments.map(parseUpcomingAppointment),
+    activeClients: raw.active_clients,
+    newLeads: raw.new_leads,
+    servicesCount: raw.services_count,
+    rating: raw.rating,
+    reviewsCount: raw.reviews_count,
+  };
+}
+
+function parseClientBooking(raw: unknown): HubClientBooking {
+  const name = 'parseHubClientDetail';
+  if (!isWireRecord(raw)) throw wireShapeError(name, 'bookings');
+  if (typeof raw.id !== 'string' || typeof raw.status !== 'string' || typeof raw.mode !== 'string'
+      || typeof raw.time_zone !== 'string' || typeof raw.zone_assumed !== 'boolean') {
+    throw wireShapeError(name, 'bookings');
+  }
+  if (!isWireInstant(raw.starts_at) || !isWireInstant(raw.ends_at) || !isWireInstant(raw.created_at)) {
+    throw wireShapeError(name, 'bookings');
+  }
+  if (!isWireStringOrNull(raw.service_title) || !isWireStringOrNull(raw.currency) || !isWireNumberOrNull(raw.price)) {
+    throw wireShapeError(name, 'bookings');
+  }
+  return {
+    id: raw.id,
+    status: raw.status,
+    startsAt: raw.starts_at,
+    endsAt: raw.ends_at,
+    timeZone: raw.time_zone,
+    zoneAssumed: raw.zone_assumed,
+    mode: raw.mode,
+    serviceTitle: raw.service_title,
+    price: raw.price,
+    currency: raw.currency,
+    createdAt: raw.created_at,
+  };
+}
+
+function parseClientNote(raw: unknown): HubClientNote {
+  const name = 'parseHubClientDetail';
+  if (!isWireRecord(raw) || typeof raw.id !== 'string' || typeof raw.body !== 'string' || !isWireInstant(raw.created_at)) {
+    throw wireShapeError(name, 'notes');
+  }
+  return { id: raw.id, body: raw.body, createdAt: raw.created_at };
+}
+
+export function parseHubClientDetail(raw: unknown): HubClientDetail {
+  const name = 'parseHubClientDetail';
+  if (!isWireRecord(raw)) throw wireShapeError(name, 'row');
+  const client = raw.client;
+  if (!isWireRecord(client) || typeof client.id !== 'string' || !isWireStringOrNull(client.full_name)
+      || !isWireStringOrNull(client.avatar_url) || !isWireStringOrNull(client.username)) {
+    throw wireShapeError(name, 'client');
+  }
+  if (typeof raw.stage !== 'string') throw wireShapeError(name, 'stage');
+  if (!Array.isArray(raw.bookings)) throw wireShapeError(name, 'bookings');
+  if (!Array.isArray(raw.notes)) throw wireShapeError(name, 'notes');
+  return {
+    client: {
+      id: client.id,
+      fullName: client.full_name,
+      avatarUrl: client.avatar_url,
+      username: client.username,
+    },
+    stage: raw.stage,
+    bookings: raw.bookings.map(parseClientBooking),
+    notes: raw.notes.map(parseClientNote),
+  };
+}
+
+function parseCurrencyTotal(raw: unknown): HubCurrencyTotal {
+  const name = 'parseHubFinanceSummary';
+  if (!isWireRecord(raw) || typeof raw.currency !== 'string' || typeof raw.month_total !== 'number'
+      || typeof raw.all_time_total !== 'number' || typeof raw.expected_total !== 'number'
+      || !isWireInteger(raw.month_bookings)) {
+    throw wireShapeError(name, 'currency_totals');
+  }
+  return {
+    currency: raw.currency,
+    monthTotal: raw.month_total,
+    allTimeTotal: raw.all_time_total,
+    monthBookings: raw.month_bookings,
+    expectedTotal: raw.expected_total,
+  };
+}
+
+function parseFinanceRecent(raw: unknown): HubFinanceRecent {
+  const name = 'parseHubFinanceSummary';
+  if (!isWireRecord(raw) || typeof raw.id !== 'string' || typeof raw.status !== 'string'
+      || typeof raw.time_zone !== 'string' || !isWireInstant(raw.starts_at)) {
+    throw wireShapeError(name, 'recent');
+  }
+  if (!isWireStringOrNull(raw.service_title) || !isWireNumberOrNull(raw.price)
+      || !isWireStringOrNull(raw.currency) || !isWireStringOrNull(raw.client_name)) {
+    throw wireShapeError(name, 'recent');
+  }
+  return {
+    id: raw.id,
+    status: raw.status,
+    startsAt: raw.starts_at,
+    timeZone: raw.time_zone,
+    serviceTitle: raw.service_title,
+    price: raw.price,
+    currency: raw.currency,
+    clientName: raw.client_name,
+  };
+}
+
+export function parseHubFinanceSummary(raw: unknown): HubFinanceSummary {
+  const name = 'parseHubFinanceSummary';
+  if (!isWireRecord(raw)) throw wireShapeError(name, 'row');
+  if (!Array.isArray(raw.currency_totals)) throw wireShapeError(name, 'currency_totals');
+  if (!isWireInteger(raw.free_bookings)) throw wireShapeError(name, 'free_bookings');
+  if (!Array.isArray(raw.recent)) throw wireShapeError(name, 'recent');
+  return {
+    currencyTotals: raw.currency_totals.map(parseCurrencyTotal),
+    freeBookings: raw.free_bookings,
+    recent: raw.recent.map(parseFinanceRecent),
+  };
 }

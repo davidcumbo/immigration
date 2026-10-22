@@ -24,8 +24,14 @@
  *                      (owner, admin, approvals) only adds rows — the query filters status=eq.active.
  *   business_profiles  business_profiles_select_public USING (status = 'active' OR owner OR admin),
  *                      plus a staff branch — the query filters status=eq.active.
- *   services           services_select_public USING (status = 'active' OR owner of the business OR
- *                      admin), plus a staff branch — the query filters status=eq.active.
+ *   services           services_select_public USING ((service_is_listed(status, paused, archived_at)
+ *                      AND business_is_listed(its business)) OR owner of the business OR admin),
+ *                      plus a staff branch (migration 20261017130000) — the query states every
+ *                      listing term itself: status=eq.active, paused=is.false, archived_at=is.null
+ *                      and, through the embedded business, status=eq.active. The last term
+ *                      (deactivated_until in the past, or none) compares with now, which a cached
+ *                      filter cannot, so a service of a business still deactivated is dropped
+ *                      after the read and before caching, with the embedded business row.
  *   community_groups   groups_select_public USING (true).
  *   scholarships       scholarships_public_read USING (true).
  *   events             events_select (authenticated) USING (true).
@@ -68,8 +74,32 @@ export const PANFILO_READ = {
   events: 30,
 } as const;
 
-/** What each list reads: the table, and the filters that make it the same for every caller. */
-const LISTS: Readonly<Record<PanfiloList, { table: string; params: Readonly<Record<string, string>>; ttl: number }>> = {
+/**
+ * business_is_listed's other half (deactivated_until IS NULL OR < now()), applied to the services
+ * read: a service whose business is still deactivated is dropped — an unreadable date too, so a
+ * doubt hides rather than shows. The embedded business row goes with it, so the cached list keeps
+ * the shape and the key every reader knows: {id, title, name, business_id}.
+ */
+function listedServices(rows: PlatformRow[]): PlatformRow[] {
+  const now = Date.now();
+  const listed: PlatformRow[] = [];
+  for (const { business_profiles: business, ...service } of rows) {
+    const until = typeof business === 'object' && business !== null && 'deactivated_until' in business ? business.deactivated_until : undefined;
+    if (until === null || (typeof until === 'string' && Date.parse(until) < now)) listed.push(service);
+  }
+  return listed;
+}
+
+/**
+ * What each list reads: the table, the filters that make it the same for every caller and, where a
+ * term cannot be a filter, `listed` — what is kept of the rows before they are cached.
+ */
+const LISTS: Readonly<Record<PanfiloList, {
+  table: string;
+  params: Readonly<Record<string, string>>;
+  ttl: number;
+  listed?: (rows: PlatformRow[]) => PlatformRow[];
+}>> = {
   accommodations: {
     table: 'accommodations',
     params: {
@@ -92,8 +122,16 @@ const LISTS: Readonly<Record<PanfiloList, { table: string; params: Readonly<Reco
   },
   services: {
     table: 'services',
-    params: { select: 'id,title,name,business_id', status: 'eq.active', limit: '200' },
+    params: {
+      select: 'id,title,name,business_id,business_profiles!inner(status,deactivated_until)',
+      status: 'eq.active',
+      paused: 'is.false',
+      archived_at: 'is.null',
+      'business_profiles.status': 'eq.active',
+      limit: '200',
+    },
     ttl: TTL.PANFILO_CATALOG,
+    listed: listedServices,
   },
   scholarships: {
     table: 'scholarships',
@@ -133,7 +171,10 @@ export function loadPanfiloList(env: PanfiloPlatformEnv, token: string, list: Pa
     ttlSeconds: spec.ttl,
     resource: `panfilo_${list}`,
     validate: isPlatformRows,
-    load: () => selectRows(env, token, spec.table, spec.params),
+    load: async () => {
+      const rows = await selectRows(env, token, spec.table, spec.params);
+      return spec.listed ? spec.listed(rows) : rows;
+    },
   });
 }
 

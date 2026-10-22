@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const calls: Array<[string, unknown[]]> = [];
 let rows: unknown[] = [];
 const builder: Record<string, unknown> = {};
-for (const method of ['select', 'eq', 'in', 'order', 'range', 'contains', 'lte']) {
+for (const method of ['select', 'eq', 'in', 'is', 'or', 'order', 'range', 'contains', 'lte', 'filter']) {
   builder[method] = (...args: unknown[]) => { calls.push([method, args]); return builder; };
 }
 builder.then = (resolve: (value: unknown) => unknown) => resolve({ data: rows, error: null });
@@ -13,46 +13,89 @@ vi.mock('./specialistsDirectory', () => ({
   fetchReviewSummaries: async () => new Map([['b1', { rating: 4.5, reviews: 2 }]]),
 }));
 
-import { DEFAULT_SERVICE_FILTERS, SERVICE_COLUMNS, durationMinutes, fetchServicesByIds, fetchServicesPage, matchesServiceFilters } from './servicesDirectory';
+import { DEFAULT_SERVICE_FILTERS, SERVICE_COLUMNS, fetchServicesByIds, fetchServicesPage, matchesServiceFilters } from './servicesDirectory';
 import { readSource } from '../test/readSource';
 
+const business = (over: Record<string, unknown> = {}) => ({
+  id: 'b1', business_name: 'Ana Advogada', name: null, is_verified: false, logo_url: null, status: 'active', deactivated_until: null, ...over,
+});
 const row = (over: Record<string, unknown> = {}) => ({
-  id: 's1', business_id: 'b1', title: 'Consulta', name: null, price: 50, currency: 'Euro', duration: '60',
-  business_profiles: { id: 'b1', business_name: 'Ana Advogada', name: null, is_verified: false, logo_url: null },
+  id: 's1',
+  business_id: 'b1',
+  title: 'Consulta',
+  description: '',
+  session_minutes: 60,
+  turnaround_value: null,
+  turnaround_unit: null,
+  price: 50,
+  currency: 'EUR',
+  confirmation: 'manual',
+  video_mode: 'off',
+  status: 'active',
+  paused: false,
+  created_at: '2026-10-01T10:00:00.000Z',
+  business_profiles: business(),
   ...over,
 });
 
-beforeEach(() => { calls.length = 0; rows = []; });
+beforeEach(() => {
+  calls.length = 0;
+  rows = [];
+});
 
 describe('what /services reads', () => {
-  it('only the columns a card draws, and only services of a page the reader may see', () => {
+  it('only the columns a card draws, and the business the service belongs to', () => {
     expect(SERVICE_COLUMNS).not.toContain('*');
     expect(SERVICE_COLUMNS).toContain('business_profiles!inner');
+    expect(SERVICE_COLUMNS).toContain('session_minutes');
     expect(SERVICE_COLUMNS).not.toMatch(/\brating\b/);
   });
 
-  it('a page of active services, newest first, by range', async () => {
+  it('lists only listed services: active, not paused, not archived, of a business that is listed (A13)', async () => {
     rows = [row()];
     await fetchServicesPage({ from: 24, to: 47 });
     expect(calls).toContainEqual(['eq', ['status', 'active']]);
+    expect(calls).toContainEqual(['eq', ['paused', false]]);
+    expect(calls).toContainEqual(['is', ['archived_at', null]]);
+    expect(calls).toContainEqual(['eq', ['business_profiles.status', 'active']]);
+    // Only what can be booked now: a specialist without a schedule is hidden until they set one.
+    expect(calls).toContainEqual(['filter', ['takes_bookings', 'eq', true]]);
+    const deactivation = calls.find(([method]) => method === 'or');
+    expect(deactivation?.[1][0]).toMatch(/^deactivated_until\.is\.null,deactivated_until\.lt\./);
+    expect(deactivation?.[1][1]).toEqual({ referencedTable: 'business_profiles' });
+  });
+
+  it('a page is newest first and read by range; a search reads the ranked ids, under the same rule', async () => {
+    rows = [row()];
+    await fetchServicesPage({ from: 24, to: 47 });
     expect(calls).toContainEqual(['order', ['created_at', { ascending: false, nullsFirst: false }]]);
     expect(calls).toContainEqual(['range', [24, 47]]);
+    calls.length = 0;
+    await fetchServicesByIds(['s1', 's2']);
+    expect(calls).toContainEqual(['in', ['id', ['s1', 's2']]]);
+    expect(calls).toContainEqual(['eq', ['paused', false]]);
+    expect(calls).toContainEqual(['filter', ['takes_bookings', 'eq', true]]);
   });
 
   // The owner, 2026-10-17: "com filtros completos".
-  it('the filters the database can apply, it applies', async () => {
+  it('the filters the database can apply, it applies — the session length included', async () => {
     rows = [row()];
-    await fetchServicesPage({ from: 0, to: 23 }, { ...DEFAULT_SERVICE_FILTERS, sort: 'price_asc', category: 'Imigração', location: 'Lisboa', currency: 'Euro', maxPrice: 250, verifiedOnly: true });
+    await fetchServicesPage({ from: 0, to: 23 }, {
+      ...DEFAULT_SERVICE_FILTERS, sort: 'price_asc', category: 'Imigração', location: 'Lisboa', currency: 'EUR', maxPrice: 250, maxDuration: 60, verifiedOnly: true,
+    });
     expect(calls).toContainEqual(['contains', ['business_profiles.categories', ['Imigração']]]);
     expect(calls).toContainEqual(['eq', ['business_profiles.address', 'Lisboa']]);
-    expect(calls).toContainEqual(['eq', ['currency', 'Euro']]);
+    expect(calls).toContainEqual(['eq', ['currency', 'EUR']]);
     expect(calls).toContainEqual(['lte', ['price', 250]]);
+    expect(calls).toContainEqual(['lte', ['session_minutes', 60]]);
     expect(calls).toContainEqual(['eq', ['business_profiles.is_verified', true]]);
     expect(calls).toContainEqual(['order', ['price', { ascending: true, nullsFirst: false }]]);
+    // The listing rule still holds under every filter.
+    expect(calls).toContainEqual(['eq', ['paused', false]]);
   });
 
-  it('every filter applies to what was read, the duration and the rating included', async () => {
-    rows = [row({ business_profiles: { id: 'b1', business_name: 'Ana', name: null, is_verified: true, logo_url: null, categories: ['Imigração'], address: 'Lisboa' } })];
+  it('every filter applies to what was read, the session length and the rating included', async () => {
+    rows = [row({ business_profiles: business({ business_name: 'Ana', is_verified: true, categories: ['Imigração'], address: 'Lisboa' }) })];
     const [service] = await fetchServicesPage({ from: 0, to: 23 });
     expect(service).toMatchObject({ businessCategories: ['Imigração'], businessLocation: 'Lisboa' });
     const f = DEFAULT_SERVICE_FILTERS;
@@ -65,31 +108,26 @@ describe('what /services reads', () => {
     expect(matchesServiceFilters(service, { ...f, category: 'Arrendamento' })).toBe(false);
     expect(matchesServiceFilters(service, { ...f, location: 'Porto' })).toBe(false);
     expect(matchesServiceFilters(service, { ...f, currency: 'USD' })).toBe(false);
-    expect(durationMinutes('1h30')).toBe(90);
-    expect(durationMinutes('45 min')).toBe(45);
-    expect(durationMinutes(null)).toBeNull();
-  });
-
-  it('a search reads the ranked ids, active only', async () => {
-    rows = [row()];
-    await fetchServicesByIds(['s1', 's2']);
-    expect(calls).toContainEqual(['in', ['id', ['s1', 's2']]]);
-    expect(calls).toContainEqual(['eq', ['status', 'active']]);
   });
 });
 
 describe('a service card shows nothing that does not exist', () => {
+  it('maps the row through the shared parser, with bookable unknown for a directory row (E27)', async () => {
+    rows = [row()];
+    const [listing] = await fetchServicesPage({ from: 0, to: 23 });
+    expect(listing).toMatchObject({ id: 's1', sessionMinutes: 60, price: 50, currency: 'EUR', videoMode: 'off', bookable: null, businessId: 'b1' });
+  });
+
   it('the business rating is its reviews, or none', async () => {
-    rows = [row(), row({ id: 's2', business_id: 'b2', business_profiles: { id: 'b2', business_name: 'Sem avaliações', name: null, is_verified: true, logo_url: null } })];
+    rows = [row(), row({ id: 's2', business_id: 'b2', business_profiles: business({ id: 'b2', business_name: 'Sem avaliações', is_verified: true }) })];
     const [rated, unrated] = await fetchServicesPage({ from: 0, to: 23 });
     expect(rated).toMatchObject({ rating: 4.5, reviews: 2, businessVerified: false });
     expect(unrated).toMatchObject({ rating: null, reviews: 0, businessVerified: true });
   });
 
-  it('a service without a title shows its name', async () => {
-    rows = [row({ title: '  ', name: 'Sessão' })];
-    const [service] = await fetchServicesPage({ from: 0, to: 23 });
-    expect(service.title).toBe('Sessão');
+  it('refuses a row the contract does not describe, rather than showing half of it', async () => {
+    rows = [row({ session_minutes: 61 })];
+    await expect(fetchServicesPage({ from: 0, to: 23 })).rejects.toThrow('unexpected session_minutes');
   });
 
   it('the page: server search, the rating only with reviews, "verified" only for a verified business', () => {
@@ -100,6 +138,10 @@ describe('a service card shows nothing that does not exist', () => {
     expect(PAGE).toContain('{service.rating !== null && (');
     expect(PAGE).toContain('{service.businessVerified && (');
     expect(PAGE).toContain('<DirectoryFooter {...directory} />');
+    expect(PAGE).toContain('?tab=services`}');
+    // The price and the length are the service's own, formatted once for every screen.
+    expect(PAGE).toContain('formatServicePrice(service.price, service.currency, locale, t(\'serviceFree\'))');
+    expect(PAGE).toContain('formatSession(service.sessionMinutes, locale)');
     // The owner, 2026-10-17: "os serviços devem estar em forma duma lista com cards de altura reduzida".
     expect(PAGE).toContain('<article key={service.id} className="service-row">');
     // The owner, 2026-10-17: "o input de pesquisa deve ser exactamente como o de especialistas"; "ponha o

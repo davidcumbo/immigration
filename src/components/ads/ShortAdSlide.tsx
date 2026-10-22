@@ -202,7 +202,7 @@ export function ShortAdSlide({
             onClick={() => trackAdOpen(choice, viewerId)}
             aria-label={`${adCtaLabel(t, unit.cta)} · ${unit.destinationHost}`}
             className={cn(
-              'ui-pill ui-pill--primary ui-pill--keep-label absolute inset-x-0 z-20 mx-3 !font-bold !text-black',
+              'ui-pill ui-pill--primary ui-pill--keep-label absolute inset-x-0 z-20 mx-3',
               'md:bottom-[calc(0.25rem+env(safe-area-inset-bottom))]',
               immersive ? 'bottom-[calc(0.25rem+env(safe-area-inset-bottom))]' : 'bottom-[calc(3.875rem+env(safe-area-inset-bottom))]',
             )}

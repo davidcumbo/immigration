@@ -35,6 +35,7 @@ vi.mock('./supabase', () => ({
   supabase: { auth: { getSession: async () => ({ data: { session: { access_token: 'session-token' } } }) } },
 }));
 import { clearMentoringJoins, recallJoin, rememberJoin } from './mentoring';
+import { clearActiveCall, getCallState, startCall } from './activeCall';
 import { beginHomeFirstPage, homeAggregatorState, homeFirstPageAnswer, resetHomeAggregator, settleHomeFirstPage } from './homeAggregatorClient';
 import { adoptSessionBlocksViewer, clearSessionBlocks, sessionBlocks } from './recommendations/blocking';
 
@@ -44,7 +45,7 @@ const USER_B = '22222222-2222-4222-8222-222222222222';
 /** A video-session join answer: the participant token and the moment it stops being usable. */
 const MENTORING_JOIN = {
   authToken: 'participant-jwt', role: 'client' as const, startsAt: '2026-10-15T14:00:00.000Z', endsAt: '2026-10-15T15:00:00.000Z',
-  leaveAt: '2026-10-15T15:15:00.000Z', meetingId: 'm1',
+  leaveAt: '2026-10-15T15:15:00.000Z', meetingId: 'm1', serviceTitle: 'Agendamento na VFS', counterpartName: 'Ana', counterpartAvatarUrl: null,
 };
 const MENTORING_NOW = Date.parse('2026-10-15T14:00:00.000Z');
 
@@ -55,6 +56,8 @@ function runSessionPurge(): void {
   // Module-scope token stores sit outside React Query's cache, so clearing it alone would leave
   // the previous account's still-valid authorization in memory (see AuthContext).
   clearMentoringJoins();
+  // And the call in progress, which carries such a token (lib/activeCall.ts).
+  clearActiveCall();
   // And the Home aggregator's memory and first pages, and this session's blocks.
   resetHomeAggregator();
   clearSessionBlocks();
@@ -149,6 +152,18 @@ describe('Test 1 — logout', () => {
     const auth = readSource('src/lib/AuthContext.tsx');
     expect(auth).toContain("import { clearMentoringJoins } from './mentoring';");
     expect(auth.match(/clearPlaybackTokenCache\(\);(?:\s*\/\/[^\n]*)*\s*clearMentoringJoins\(\);/g)).toHaveLength(2);
+  });
+
+  it('ends the call in progress at the same two sites — no call outlives the account that made it', () => {
+    startCall({ bookingId: 'booking-1', userId: USER_A, join: MENTORING_JOIN, media: { audio: true, video: true }, deviceError: null, readyAt: MENTORING_NOW });
+    expect(getCallState().call?.userId).toBe(USER_A);
+
+    runSessionPurge();
+
+    expect(getCallState()).toMatchObject({ call: null, shown: false, lastEnd: null });
+    const auth = readSource('src/lib/AuthContext.tsx');
+    expect(auth).toContain("import { clearActiveCall } from './activeCall';");
+    expect(auth.match(/clearMentoringJoins\(\);(?:\s*\/\/[^\n]*)*\s*clearActiveCall\(\);/g)).toHaveLength(2);
   });
 
   it('forgets whether the Home aggregator served this account, and what its first pages said', () => {

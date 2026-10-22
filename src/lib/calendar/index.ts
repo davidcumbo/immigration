@@ -16,9 +16,7 @@ export {
   toCalendarEvent,
   toBookingCalendarEvent,
   buildEventUrl,
-  buildBookingUrl,
   type EventRowForCalendar,
-  type BookingRowForCalendar,
 } from './normalize';
 export { buildGoogleCalendarUrl } from './google';
 export { buildIcs, buildIcsFilename, escapeIcsText, foldLine, buildUid } from './ics';

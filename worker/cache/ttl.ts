@@ -81,6 +81,14 @@ export const TTL = {
   BUSINESS_SUGGESTIONS: 10 * 60,
 
   /**
+   * One service-week of free booking times (worker/bookings/api.ts). The KV minimum: a time
+   * booked a moment ago can still be offered for up to a minute, and that is harmless — the
+   * exclusion constraint refuses the second booking (409 booking_slot_taken) and the picker
+   * never offers that instant again in the same modal. Longer would only widen that window.
+   */
+  BOOKING_SLOTS: 60,
+
+  /**
    * A story's public comment thread. Short-lived by design AND explicitly invalidated the
    * moment a new comment is written (see handleCommentCreate) — the TTL here only bounds
    * how stale a read can ever be if that invalidation is somehow missed (a Worker isolate

@@ -37,7 +37,9 @@ MIGRATIONS=(
   20261009260000_group_moderation_deletes.sql
   20261015120000_mentoring_video_sessions.sql
 )
-# 20261015190000_post_moderation_record.sql is applied after the suites below, on legacy rows of its own.
+# 20261015190000_post_moderation_record.sql is applied after the suites below, on legacy rows of its own,
+# and 20261017130000_services_scheduling_v2.sql on top of it, as production orders them (its search
+# projection reads post_moderation).
 
 "${PSQL[@]}" "$ADMIN_URL" -c "drop database if exists ${DB_NAME}" -c "create database ${DB_NAME}"
 
@@ -69,8 +71,8 @@ extract 20260813150000_workers_approvals_bridge.sql '^create or replace function
 # The moderation guard and its trigger, as production runs them next to the new one.
 extract 20260724000003_security_hardening.sql '^CREATE OR REPLACE FUNCTION public.enforce_business_moderation' \
   '^  FOR EACH ROW EXECUTE FUNCTION public.enforce_business_moderation();'
-# The Professional Hub's ownership helpers, which hub_set_timezone (mentoring) starts from, and
-# the community RPCs' per-user throttle it applies (its audit hook is stubbed in the shim).
+# The Professional Hub's ownership helpers, which the scheduling RPCs resolve the caller's business
+# with, and the community RPCs' per-user throttle they apply (its audit hook is stubbed in the shim).
 extract 20260911120000_professional_hub_crm.sql '^create or replace function public.hub_owned_business_id(' '^\$\$;'
 extract 20260911120000_professional_hub_crm.sql '^create or replace function public.hub_require_business(' '^\$\$;'
 extract 20260821130000_community_management_rpcs.sql '^create or replace function public.community_rate_limit(' '^\$\$;'
@@ -83,6 +85,20 @@ extract 20261004220000_himmih_business_talent_retire_legacy_jobs.sql '^CREATE OR
 extract 20261007101000_feed_page_help_restored.sql '^create or replace function public.get_cached_feed_page(' '^\$function\$;'
 extract 20261007110000_feed_aggregator_leaves.sql '^create or replace function public.feed_hydrate_posts(' '^\$function\$;'
 extract 20261009242000_profile_destination_read_paths.sql '^create or replace function public.get_cached_profile_view(' '^\$\$;'
+# The production bodies of the functions platform_local_shim.sql declares with their production
+# privileges, verbatim from the migration that last defined each one.
+extract 20260822100000_event_timezone_and_decision_notifications.sql '^create or replace function public.render_notification_email(' '^\$fn\$;'
+extract 20260814200000_rename_platform_to_himmih.sql '^CREATE OR REPLACE FUNCTION public.dispatch_notification_email(' '^\$function\$;'
+extract 20260807064500_booking_reminders_drop_rls_toggle.sql '^CREATE OR REPLACE FUNCTION public.create_booking_reminders(' '^\$function\$;'
+extract 20260731200000_service_menu_accommodation_moderation.sql '^create or replace function public.enforce_service_moderation(' '^\$\$;'
+extract 20260806130000_notification_deep_links.sql '^CREATE OR REPLACE FUNCTION public.notify_owner_pending_booking(' '^\$function\$;'
+extract 20260813150000_workers_approvals_bridge.sql '^create or replace function public.moderate_service(' '^\$function\$;'
+extract 20260813160000_financial_dashboard_rpcs.sql '^create or replace function public.fin_pending_approval_modules(' '^\$\$;'
+for fn in hub_overview hub_clients hub_client_detail hub_finance_summary hub_analytics; do
+  extract 20260911120000_professional_hub_crm.sql "^create or replace function public.$fn(" '^\$\$;'
+done
+extract 20261004220000_himmih_business_talent_retire_legacy_jobs.sql '^CREATE OR REPLACE FUNCTION public.search_hydrate_v1(' '^\$function\$;'
+extract 20260901133000_cached_shared_read_rpcs.sql '^create or replace function public.get_cached_business_suggestions(' '^\$function\$;'
 
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/ads_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/platform_local_shim.sql" >/dev/null
@@ -103,10 +119,7 @@ run_suite() {
   grep -q "$2" "$WORK/suite.log"
 }
 
-run_suite bookings_integrity.sql "ALL BOOKINGS INTEGRITY TESTS PASSED"
 run_suite dating_privacy.sql "ALL RELATIONSHIPS PRIVACY TESTS PASSED"
-run_suite specialist_verification.sql "ALL SPECIALIST VERIFICATION TESTS PASSED"
-run_suite search_directory_text.sql "ALL SEARCH DIRECTORY TEXT TESTS PASSED"
 run_suite person_name_normalization.sql "ALL PERSON NAME TESTS PASSED"
 run_suite market_cart.sql "ALL MARKET CART TESTS PASSED"
 run_suite discovery_profile.sql "ALL DISCOVERY PROFILE TESTS PASSED"
@@ -117,9 +130,8 @@ run_suite community_groups_links.sql "ALL COMMUNITY GROUP LINK TESTS PASSED"
 # The group moderation policies must be safe to apply twice.
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261009260000_group_moderation_deletes.sql" >/dev/null
 run_suite group_moderation.sql "ALL GROUP MODERATION TESTS PASSED"
-run_suite mentoring_sessions.sql "ALL MENTORING SESSIONS TESTS PASSED"
-# The moderation record moves decisions already written on posts, so it runs last: on committed
-# legacy rows (which the suites above must never see) written the way production wrote them.
+# The moderation record moves decisions already written on posts, so it runs after the suites above:
+# on committed legacy rows (which they must never see) written the way production wrote them.
 # It must also be safe to apply twice.
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/post_moderation_legacy_rows.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261015190000_post_moderation_record.sql" >/dev/null
@@ -135,3 +147,16 @@ if "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -1 -c "alter function public.moder
   exit 1
 fi
 grep -q "refusing to replace it" "$WORK/drift.log"
+# The scheduling release, on top of the moderation record as production has it, then the suites of what
+# it changes: bookings, services and their search projection, the specialist's verification, the video
+# sessions, the scheduling rules and their notifications.
+echo "applying 20261017130000_services_scheduling_v2.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261017130000_services_scheduling_v2.sql" >/dev/null
+echo "applying 20261017140000_mentoring_video_switch.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261017140000_mentoring_video_switch.sql" >/dev/null
+run_suite bookings_integrity.sql "ALL BOOKINGS INTEGRITY TESTS PASSED"
+run_suite specialist_verification.sql "ALL SPECIALIST VERIFICATION TESTS PASSED"
+run_suite search_directory_text.sql "ALL SEARCH DIRECTORY TEXT TESTS PASSED"
+run_suite mentoring_sessions.sql "ALL MENTORING SESSIONS TESTS PASSED"
+run_suite scheduling_v2.sql "ALL SCHEDULING V2 TESTS PASSED"
+run_suite scheduling_v2_notifications.sql "ALL SCHEDULING V2 NOTIFICATION TESTS PASSED"

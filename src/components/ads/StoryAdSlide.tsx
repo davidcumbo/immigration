@@ -199,7 +199,7 @@ export function StoryAdSlide({
             <button
               type="button"
               onClick={() => onOpen(choice)}
-              className="ui-pill ui-pill--primary ui-pill--keep-label mt-1 w-full !font-bold !text-black"
+              className="ui-pill ui-pill--primary ui-pill--keep-label mt-1 w-full"
             >
               {adCtaLabel(t, unit.cta)}
             </button>

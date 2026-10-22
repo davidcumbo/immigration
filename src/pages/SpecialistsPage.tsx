@@ -232,7 +232,7 @@ function SpecialistCard({ specialist }: { specialist: Specialist }) {
           </p>
         )}
         <div className="specialist-card-actions">
-          <Link to={`${href}?tab=menu`} onClick={viewed} className="specialist-card-menu">
+          <Link to={`${href}?tab=services`} onClick={viewed} className="specialist-card-menu">
             <span className="truncate">{t('viewServiceMenu')}</span>
             <ArrowRight size={14} className="shrink-0" aria-hidden="true" />
           </Link>

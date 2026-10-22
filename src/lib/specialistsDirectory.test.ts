@@ -116,7 +116,7 @@ describe('what /specialists reads', () => {
     // Stars only, no number; the place under them.
     expect(PAGE).not.toContain('specialist.rating.toFixed(1)} (');
     expect(PAGE).toContain('<span className="specialist-card-place">');
-    expect(PAGE).toContain("<Link to={`${href}?tab=menu`}");
+    expect(PAGE).toContain("<Link to={`${href}?tab=services`}");
     const CSS = readSource('src/components/specialists/specialists.css');
     expect(CSS).not.toMatch(/\.market-/);
     expect(CSS).toMatch(/\.specialist-card \{\s*container-type: inline-size;/);

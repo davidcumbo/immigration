@@ -107,7 +107,7 @@ export function CompactAdCard({ choice, viewerId, label, onNotRelevant }: {
             )}
 
             <div className="mt-3 flex min-w-0 items-center gap-3">
-              <span className="ui-pill ui-pill--primary ui-pill--keep-label shrink-0 !font-bold !text-black">
+              <span className="ui-pill ui-pill--primary ui-pill--keep-label shrink-0">
                 {adCtaLabel(t, unit.cta)}
               </span>
               <span className="min-w-0 truncate text-xs font-bold text-muted-foreground">{unit.destinationHost}</span>

@@ -51,13 +51,14 @@ const DELETE_ALLOWED = new Set(['src/pages/AdminPage.tsx']);
 /**
  * Surfaces that used to hold a channel, and what each reads instead. Named so a regression
  * is loud: the badge/notification/compliance surfaces ride the pulse; the owner's
- * appointments re-read on visibility.
+ * appointments moved to the Hub's agenda.
  */
 const FORMER_SUBSCRIBERS: Record<string, RegExp> = {
   'src/hooks/useUnreadCounts.ts': /useSessionPulse/,
   'src/pages/NotificationsPage.tsx': /useSessionPulse/,
   'src/components/ComplianceGate.tsx': /useSessionPulse/,
-  'src/components/BusinessPage.tsx': /useRefreshOnVisible/,
+  // Read when the agenda opens and after each decision, never on a timer (services and scheduling v2).
+  'src/components/BusinessPage.tsx': /\/dashboard\?section=schedule/,
 };
 
 /** The pulse is the one scheduled read for these; a second timer against the badge tables is the poll this removed. */

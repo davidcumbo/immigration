@@ -462,21 +462,29 @@ for (const relative of sourceFiles) {
 // Rules the database enforces, and the two ways the browser used to step around them
 // (architecture audit, 2026-10-05).
 //
-// Bookings: the hours already taken must come from booking_taken_slots(). Read from the
-// table, RLS shows a customer only their own rows, so a taken hour looks free.
+// Bookings: availability is read only through the Worker's slots route, which the shared cache
+// answers, so no screen asks the database for slots; bookings are written only through the
+// booking_* RPCs. Read from the table, RLS shows a customer only their own rows, and a direct
+// insert skips every rule the database enforces. booking_slots_shared is service-role only.
 // Relationships: another person's contacts come only from dating_matches(), after mutual
 // interest. Reading participants or received interests from the tables is what put every
 // participant's WhatsApp and Instagram in every browser.
 // The database refuses both on its own; this keeps the screens from drifting back.
 // ---------------------------------------------------------------------------
-requireText('src/lib/bookings.ts', ["rpc('booking_taken_slots'"]);
-requireText('src/components/BookingModal.tsx', ['fetchTakenSlots(', 'bookingErrorMessageKey(']);
+requireText('src/lib/bookings.ts', ["const BOOKING_SLOTS_PATH = '/api/bookings/slots'", '${BOOKING_SLOTS_PATH}?${query.toString()}', "rpc('booking_create'"]);
+requireText('src/components/BookingModal.tsx', ['fetchSlots(', 'bookingErrorMessageKey(']);
 requireText('src/pages/RelationshipsPage.tsx', ["rpc('dating_discover')", "rpc('dating_matches')"]);
 for (const relative of sourceFiles) {
   if (!relative.startsWith('src/')) continue;
   const text = fs.readFileSync(path.join(ROOT, relative), 'utf8');
   if (/\.from\(['"]bookings['"]\)\s*\.select\(['"]booking_time['"]\)/.test(text)) {
-    fail(`${relative}: taken booking hours must come from fetchTakenSlots (src/lib/bookings.ts), not from the bookings table`);
+    fail(`${relative}: taken booking hours must come from fetchSlots (src/lib/bookings.ts), not from the bookings table`);
+  }
+  if (/\.from\(['"]bookings['"]\)[\s\S]{0,200}?\.(insert|update|upsert|delete)\(/.test(text)) {
+    fail(`${relative}: bookings are written only through the booking_* RPCs (src/lib/bookings.ts), never from a table write`);
+  }
+  if (/rpc\(['"]booking_slots_shared['"]/.test(text)) {
+    fail(`${relative}: booking_slots_shared is service-role only; a screen reads slots from /api/bookings/slots`);
   }
   if (/\.eq\(['"]participating['"],\s*true\)/.test(text)) {
     fail(`${relative}: discovery must come from dating_discover(), not from a select over dating_profiles`);
@@ -626,7 +634,13 @@ requireText('worker/botDefense.ts', ['if (pathname === "/api/internal/db-event")
 {
   for (const file of ['worker/index.ts', 'public/_headers']) {
     const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
-    if (!text.includes('wss://socket-edge.realtime.cloudflare.com')) fail(`${file}: connect-src must name the RealtimeKit signalling socket (wss://socket-edge.realtime.cloudflare.com)`);
+    // The SDK's room socket is wss://api.realtime.cloudflare.com/ws (2.0.3): Chromium does not let
+    // https://api… cover it, and without it the call never joins ("Connection lost", Join disabled —
+    // measured 2026-10-17 with the real SDK under this policy). socket-edge is the provider's
+    // alternative socket host.
+    for (const host of ['wss://api.realtime.cloudflare.com', 'wss://socket-edge.realtime.cloudflare.com']) {
+      if (!text.includes(host)) fail(`${file}: connect-src must name the RealtimeKit socket ${host}`);
+    }
   }
   for (const relative of sourceFiles) {
     if (relative.startsWith('src/') && /REALTIMEKIT_API_TOKEN|MENTORING_TOKEN_KEY/.test(fs.readFileSync(path.join(ROOT, relative), 'utf8'))) {
@@ -670,6 +684,34 @@ requireText('worker/botDefense.ts', ['if (pathname === "/api/internal/db-event")
   for (const secret of ['REALTIMEKIT_API_TOKEN', 'MENTORING_TOKEN_KEY', 'MENTORING_TOKEN_KEY_PREVIOUS']) {
     if (secret in mentoringVars) fail(`wrangler.worker.jsonc: ${secret} is a secret (wrangler secret put), never a var`);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Booking times (worker/bookings/api.ts, GET /api/bookings/slots).
+//
+// The one booking read every visitor makes never reaches Postgres per viewer: one shared cache
+// entry per service-week, and on a miss booking_slots_shared — granted to service_role only — run
+// by the shared-read semaphore, which alone holds the key for it and bounds concurrent misses
+// across every colo. The route builds no request of its own, the semaphore's service allowlist
+// names exactly that one viewer-independent function, and the per-user limiter fails closed.
+// ---------------------------------------------------------------------------
+{
+  requireText('worker/bookings/api.ts', [
+    "export const BOOKING_SLOTS_ROUTE = '/api/bookings/slots'",
+    "deps.callSharedServiceRpc('booking_slots_shared'",
+    'cacheKeys.bookingSlots(serviceId, weekStart)',
+    // the limiter fails closed: a rejected check counts as limited
+    '.then((allowed) => !allowed, () => true)',
+  ]);
+  if (/SUPABASE_SERVICE_ROLE_KEY|rest\/v1|fetch\(/.test(fs.readFileSync(path.join(ROOT, 'worker/bookings/api.ts'), 'utf8'))) {
+    fail('worker/bookings/api.ts: the route makes no request of its own — booking_slots_shared goes through callSharedServiceRpc (worker/cache/rpc.ts)');
+  }
+  requireText('worker/cache/rpc.ts', ['export async function callSharedServiceRpc', "namespace.idFromName('shared-read-rpc:v1')"]);
+  requireText('worker/index.ts', [
+    'const SHARED_READ_SERVICE_RPC_FUNCTIONS = new Set(["booking_slots_shared"]);',
+    'handleBookingSlots(request, bookingSlotsDeps(env))',
+    'callSharedServiceRpc: (functionName, body) => callSharedServiceRpc(env, functionName, body)',
+  ]);
 }
 
 // ---------------------------------------------------------------------------

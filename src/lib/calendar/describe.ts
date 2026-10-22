@@ -66,15 +66,18 @@ export function sanitizeText(value: string | null | undefined, maxLength = MAX_F
  * Assembled from the normalized CalendarEvent rather than a raw database row,
  * so participant lists, QR secrets, contribution amounts and internal ids are
  * simply not reachable from here.
+ *
+ * The organizer's name stands on its own line, with no label: the generators have no language, and a
+ * label fixed in one would be wrong in the other three.
  */
-export function buildDescription(event: CalendarEvent, organizerLabel = 'Organizer'): string {
+export function buildDescription(event: CalendarEvent): string {
   const parts: string[] = [];
 
   const description = sanitizeText(event.description);
   if (description) parts.push(description);
 
   const organizer = sanitizeText(event.organizer, 200);
-  if (organizer) parts.push(`${organizerLabel}: ${organizer}`);
+  if (organizer) parts.push(organizer);
 
   const url = safeHttpUrl(event.url);
   if (url) parts.push(url);

@@ -210,23 +210,6 @@ export function displayName(row: { full_name: string | null; username: string | 
   return row.full_name?.trim() || row.username?.trim() || '—';
 }
 
-/**
- * Formats one amount in one currency.
- *
- * There is deliberately no helper that sums a list of amounts: an event fixes a
- * single currency, but a country-wide view can span several, and adding those
- * together would produce a number that means nothing. Callers render one line
- * per currency instead.
- */
-export function formatMoney(amount: number, currency: string, locale?: string): string {
-  try {
-    return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(amount);
-  } catch {
-    // An unknown or inactive currency code must still render a truthful number.
-    return `${amount.toFixed(2)} ${currency}`;
-  }
-}
-
 export const primaryButtonClass =
   'flex items-center justify-center gap-2 px-4 py-3 bg-cta text-cta-foreground border border-cta ' +
   'font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-40';

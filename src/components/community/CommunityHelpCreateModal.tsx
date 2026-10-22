@@ -8,7 +8,8 @@ import {
   calculateHelpSplit, fetchMyCommunityCountries, HELP_CATEGORIES,
   type HelpCategory, type HelpDraftInput, type HelpDraftResult, type HelpSplit, type MyCommunityCountry,
 } from '../../lib/communityClient';
-import { errorMessage, fieldClass, formatMoney, primaryButtonClass, secondaryButtonClass } from './CommunityShared';
+import { errorMessage, fieldClass, primaryButtonClass, secondaryButtonClass } from './CommunityShared';
+import { formatMoney } from '../../lib/money';
 
 const TITLE_MAX = 200;
 const DESCRIPTION_MAX = 5000;

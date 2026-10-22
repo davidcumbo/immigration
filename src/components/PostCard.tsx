@@ -928,7 +928,7 @@ const PostCardImpl: React.FC<{
                    e.stopPropagation();
                    handleAction(() => openBooking(post.author.id!));
                  }}
-                 className="ui-pill ui-pill--primary !h-6 !w-6 shrink-0 !gap-0 !p-0 !text-[11px] !text-black !font-bold !leading-none sm:!w-auto sm:!gap-1 sm:!px-2"
+                 className="ui-pill ui-pill--primary !h-6 !w-6 shrink-0 !gap-0 !p-0 !text-[11px] !leading-none sm:!w-auto sm:!gap-1 sm:!px-2"
               >
                 <Calendar size={13} className="shrink-0" />
                 <span className="hidden whitespace-nowrap sm:inline">{t('bookNow')}</span>

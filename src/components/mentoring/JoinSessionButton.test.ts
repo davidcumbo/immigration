@@ -74,17 +74,15 @@ describe('JoinSessionButton', () => {
     expect(host.textContent).toContain('mentoringStartsAt');
   });
 
-  it('is the primary button inside the window — blue with black bold type — and opens the session', () => {
+  it('is the platform primary pill inside the window — no local colour or weight — and opens the session', () => {
     setUpcoming(true, [session(5 * MIN)]);
     render();
     const button = host.querySelector('button')!;
     expect(button).not.toBeNull();
     expect(button.textContent).toContain('mentoringJoin');
-    expect(button.className).toContain('bg-[#1d9bf0]');
-    expect(button.className).toContain('hover:bg-[#1a8cd8]');
-    expect(button.className).toContain('text-black');
-    expect(button.className).toContain('font-bold');
-    expect(button.className).toContain('rounded-full');
+    // surface.css owns the blue, the hover blue and the black bold type of ui-pill--primary.
+    expect(button.className).toContain('ui-pill ui-pill--primary ui-pill--keep-label');
+    expect(button.className).not.toMatch(/bg-\[#1d9bf0\]|text-black|font-bold|hover:bg-/);
     act(() => button.click());
     expect(harness.navigate).toHaveBeenCalledWith(`/session/${BOOKING}`);
   });
@@ -112,8 +110,7 @@ describe('JoinSessionButton', () => {
     const button = host.querySelector('button')!;
     expect(button.getAttribute('aria-label')).toBe('mentoringJoin');
     expect(button.textContent).toBe('');
-    expect(button.className).toContain('bg-[#1d9bf0]');
-    expect(button.className).toContain('text-black');
+    expect(button.className).toContain('ui-control ui-control--primary');
   });
 
   it('fill takes a slot of an action row like the buttons beside it, the line included; without it nothing stretches', () => {

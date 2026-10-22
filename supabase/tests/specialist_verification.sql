@@ -68,7 +68,7 @@ declare
   n text;
   v uuid;
 begin
-  foreach n in array array['OW', 'O2', 'ST', 'AD', 'WV', 'WA', 'BL'] loop
+  foreach n in array array['OW', 'O2', 'O3', 'O4', 'ST', 'AD', 'WV', 'WA', 'BL'] loop
     v := gen_random_uuid();
     perform set_config('test.' || n, v::text, false);
     insert into auth.users (id, email) values (v, lower(n) || '-' || left(v::text, 8) || '@verification-test.invalid');
@@ -80,7 +80,8 @@ begin
 
   insert into public.business_profiles (owner_id, business_name, status) values (pg_temp.id('OW'), 'Ana Advogada', 'active') returning id into v;
   perform set_config('test.P', v::text, false);
-  insert into public.business_profiles (owner_id, business_name, status) values (pg_temp.id('OW'), 'Ainda em analise', 'pending') returning id into v;
+  -- One business per owner (business_profiles_one_per_owner, A46): the second page has its own owner.
+  insert into public.business_profiles (owner_id, business_name, status) values (pg_temp.id('O3'), 'Ainda em analise', 'pending') returning id into v;
   perform set_config('test.PP', v::text, false);
   insert into public.business_profiles (owner_id, business_name, status) values (pg_temp.id('O2'), 'Outro escritorio', 'active') returning id into v;
   perform set_config('test.Q', v::text, false);
@@ -93,7 +94,11 @@ select pg_temp.check(pg_temp.state_of('P') = 'UNVERIFIED', 'a page starts unveri
 select pg_temp.act('OW'); set local role authenticated;
 select pg_temp.expect_error(format('update public.business_profiles set is_verified = true where id = %L', pg_temp.id('P')),
   '(given only by a verification review|Only an admin can verify)');
-insert into public.business_profiles (owner_id, business_name, status, is_verified) values (pg_temp.id('OW'), 'Nova', 'pending', true);
+-- A second page for the same owner is refused by the unique index (one schedule per specialist, A46).
+select pg_temp.expect_error(format('insert into public.business_profiles (owner_id, business_name, status) values (%L, %L, %L)', pg_temp.id('OW'), 'Segunda', 'pending'),
+  'business_profiles_one_per_owner|duplicate key');
+select pg_temp.act('O4');
+insert into public.business_profiles (owner_id, business_name, status, is_verified) values (pg_temp.id('O4'), 'Nova', 'pending', true);
 select pg_temp.check((select not is_verified from public.business_profiles where business_name = 'Nova'), 'a new page is born without the badge');
 reset role;
 select pg_temp.act('AD'); set local role authenticated;
@@ -110,7 +115,7 @@ update public.business_profiles set status = 'pending' where id = pg_temp.id('PP
 select pg_temp.act('ST'); set local role authenticated;
 select pg_temp.expect_error(pg_temp.request_sql('P', '123456789'), 'not_found');
 reset role;
-select pg_temp.act('OW'); set local role authenticated;
+select pg_temp.act('O3'); set local role authenticated;
 select pg_temp.expect_error(pg_temp.request_sql('PP', '123456789'), 'page_not_active');
 reset role;
 select pg_temp.act('BL'); set local role authenticated;

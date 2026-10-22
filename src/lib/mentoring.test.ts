@@ -11,14 +11,13 @@ vi.mock('./supabase', () => ({
 }));
 
 import {
-  FRESH_READY_GRACE_MS, LEAVE_GRACE_MS, LEAVE_WARNING_MS, MAX_PREPARING_ATTEMPTS, MAX_TOO_EARLY_ATTEMPTS, MAX_TIMER_MS, RETRY_JITTER_MS,
-  TOO_EARLY_BACKOFF_MS, clampTimer, clearMentoringJoins, deviceErrorClearedBy, forgetJoin, formatSessionTime, isInAppBrowser, leaveSchedule,
+  ERROR_BACKOFF_MS, FRESH_READY_GRACE_MS, LEAVE_GRACE_MS, LEAVE_WARNING_MS, MAX_TOO_EARLY_ATTEMPTS, MAX_TIMER_MS, PREPARING_BACKOFF_MS,
+  RATE_LIMIT_JITTER_MS, RETRY_JITTER_MS, TOO_EARLY_BACKOFF_MS, clampTimer, clearMentoringJoins, deviceErrorClearedBy, forgetJoin, formatSessionTime, isInAppBrowser, leaveSchedule,
   mapDeviceError, nextJoinAttempt, nextPhaseChangeAt, noteServerClock, recallJoin, rememberJoin, resetServerClockForTests, serverNow,
   serverOffset, sessionPhase,
 } from './mentoring';
 import { localeTag } from './i18n/language';
 import { WorkerApiError, mentoringApi, mentoringJoinFailure } from './socialApi';
-import { RTK_PLATFORM_TOKENS, shade } from '../components/mentoring/rtkTheme';
 
 const T0 = Date.parse('2026-10-15T14:00:00Z');
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -38,7 +37,10 @@ const session = (status: string | null = null) => ({
 });
 
 /** A ready answer for the session above. */
-const join = () => ({ authToken: 'jwt', role: 'client' as const, startsAt: iso(T0), endsAt: iso(T0 + 60 * MIN), leaveAt: iso(T0 + 75 * MIN), meetingId: 'm1' });
+const join = () => ({
+  authToken: 'jwt', role: 'client' as const, startsAt: iso(T0), endsAt: iso(T0 + 60 * MIN), leaveAt: iso(T0 + 75 * MIN), meetingId: 'm1',
+  serviceTitle: 'Agendamento na VFS', counterpartName: 'Ana', counterpartAvatarUrl: null,
+});
 
 afterEach(() => {
   resetServerClockForTests();
@@ -166,16 +168,41 @@ describe('nextJoinAttempt: the automatic retries after 425 and 503', () => {
     expect(nextJoinAttempt(tooEarly(iso(T0 - MIN)), 0, undefined, () => 0)).toEqual({ reason: 'tooEarly', delayMs: 6.5 * MIN });
   });
 
-  it('a 503 PREPARING waits the Retry-After, a second at least, up to the cap', () => {
+  it('a 503 PREPARING is asked again without end: the Retry-After at least, climbing to one every twenty seconds', () => {
     expect(nextJoinAttempt(preparing(3), 0, T0)).toEqual({ reason: 'preparing', delayMs: 3000 });
-    expect(nextJoinAttempt(preparing(0), 4, T0)).toEqual({ reason: 'preparing', delayMs: 1000 });
-    expect(nextJoinAttempt(preparing(3), MAX_PREPARING_ATTEMPTS, T0)).toEqual({ reason: 'preparing', delayMs: null });
+    expect(nextJoinAttempt(preparing(0), 0, T0)).toEqual({ reason: 'preparing', delayMs: PREPARING_BACKOFF_MS[0] });
+    expect(nextJoinAttempt(preparing(30), 0, T0)).toEqual({ reason: 'preparing', delayMs: 30_000 });
+    expect(nextJoinAttempt(preparing(3), 3, T0)).toEqual({ reason: 'preparing', delayMs: 10_000 });
+    // Never a stop: the hundredth answer is asked again too, every twenty seconds.
+    expect(nextJoinAttempt(preparing(3), 100, T0)).toEqual({ reason: 'preparing', delayMs: 20_000 });
+    // Three a minute at most once it settles: inside the join limit.
+    expect(60_000 / PREPARING_BACKOFF_MS[PREPARING_BACKOFF_MS.length - 1]).toBeLessThanOrEqual(3);
+  });
+
+  it('the join limit waits exactly its Retry-After (plus a little jitter), and is asked again by itself', () => {
+    const limited = (retryAfterSeconds?: number) => ({ kind: 'error' as const, reason: 'rateLimited' as const, status: 429, retryAfterSeconds });
+    expect(nextJoinAttempt(limited(60), 0, T0, () => 0)).toEqual({ reason: 'retry', delayMs: 60_000 });
+    expect(nextJoinAttempt(limited(60), 9, T0, () => 0.5)).toEqual({ reason: 'retry', delayMs: 60_000 + RATE_LIMIT_JITTER_MS / 2 });
+    expect(nextJoinAttempt(limited(undefined), 0, T0, () => 0)).toEqual({ reason: 'retry', delayMs: 60_000 });
+  });
+
+  it('a server fault or a lost network is asked again without end, on a ladder', () => {
+    const fault = (reason: 'server' | 'network', retryAfterSeconds?: number) => ({ kind: 'error' as const, reason, status: reason === 'server' ? 503 : null, retryAfterSeconds });
+    expect(nextJoinAttempt(fault('network'), 0, T0)).toEqual({ reason: 'retry', delayMs: ERROR_BACKOFF_MS[0] });
+    expect(nextJoinAttempt(fault('server'), 2, T0)).toEqual({ reason: 'retry', delayMs: ERROR_BACKOFF_MS[2] });
+    expect(nextJoinAttempt(fault('server', 15), 0, T0)).toEqual({ reason: 'retry', delayMs: 15_000 });
+    expect(nextJoinAttempt(fault('network'), 50, T0)).toEqual({ reason: 'retry', delayMs: ERROR_BACKOFF_MS[ERROR_BACKOFF_MS.length - 1] });
   });
 
   it('every other answer is final', () => {
     expect(nextJoinAttempt({ kind: 'ready', ...join() }, 0, T0)).toBeNull();
     expect(nextJoinAttempt({ kind: 'ended' }, 0, T0)).toBeNull();
-    expect(nextJoinAttempt({ kind: 'error', reason: 'network', status: null }, 0, T0)).toBeNull();
+    expect(nextJoinAttempt({ kind: 'notApproved' }, 0, T0)).toBeNull();
+    expect(nextJoinAttempt({ kind: 'unavailable' }, 0, T0)).toBeNull();
+    expect(nextJoinAttempt({ kind: 'off' }, 0, T0)).toBeNull();
+    for (const reason of ['unauthorized', 'locked', 'invalid'] as const) {
+      expect(nextJoinAttempt({ kind: 'error', reason, status: 400 }, 0, T0)).toBeNull();
+    }
   });
 });
 
@@ -271,11 +298,14 @@ describe('the token store (memory only, per account)', () => {
     expect(auth.match(/clearPlaybackTokenCache\(\);(?:\s*\/\/[^\n]*)*\s*clearMentoringJoins\(\);/g)).toHaveLength(2);
   });
 
-  it('the call page remembers and recalls by the signed-in person, and forgets a spent token', () => {
+  it('the call page remembers and recalls by the signed-in person; the call forgets a spent or refused token', () => {
     const page = readSource('src/pages/MentoringCallPage.tsx');
     expect(page).toContain('recallJoin(userId, bookingId)');
     expect(page).toContain('rememberJoin(userId, bookingId, join)');
-    expect(page.match(/forgetJoin\(userId, bookingId\)/g)?.length).toBeGreaterThanOrEqual(3);
+    const runtime = readSource('src/components/mentoring/call/CallRuntime.tsx');
+    // Removed or out of time (spent), and refused by the room at init (useless): two sites.
+    expect(runtime).toContain("if (reason === 'removed' || reason === 'timeUp') forgetJoin(call.userId, call.bookingId);");
+    expect(runtime.match(/forgetJoin\(call\.userId, call\.bookingId\)/g)).toHaveLength(2);
   });
 });
 
@@ -306,12 +336,12 @@ describe('mapDeviceError', () => {
     expect(deviceErrorClearedBy('mentoringErrPermissionDenied', 'screenshare')).toBe(false);
   });
 
-  it('the call page ignores a cancelled screen-share picker and listens for the grant', () => {
-    const page = readSource('src/pages/MentoringCallPage.tsx');
-    expect(page).toContain("if (kind === 'screenshare') return;");
-    expect(page).toContain("self.on('mediaPermissionUpdate', onMediaUpdate)");
+  it('the call ignores a cancelled screen-share picker and listens for the grant', () => {
+    const runtime = readSource('src/components/mentoring/call/CallRuntime.tsx');
+    expect(runtime).toContain("if (kind === 'screenshare') return;");
+    expect(runtime).toContain("self.on('mediaPermissionUpdate', onMediaUpdate)");
     // A blocked camera beside a working microphone is a call with the microphone, not a refusal.
-    expect(page).toContain("'mentoringErrCameraBlocked'");
+    expect(readSource('src/pages/MentoringCallPage.tsx')).toContain("'mentoringErrCameraBlocked'");
   });
 
   it('recognises an in-app web view and leaves real browsers alone', () => {
@@ -330,7 +360,22 @@ describe('mentoringApi.join reads the contract by status', () => {
 
   it('200 is ready, with the token and the times', async () => {
     vi.stubGlobal('fetch', answer(200, { authToken: 'jwt', role: 'mentor', startsAt: iso(T0), endsAt: iso(T0 + 60 * MIN), leaveAt: iso(T0 + 75 * MIN), meetingId: 'm1' }));
-    expect(await mentoringApi.join('b1')).toEqual({ kind: 'ready', authToken: 'jwt', role: 'mentor', startsAt: iso(T0), endsAt: iso(T0 + 60 * MIN), leaveAt: iso(T0 + 75 * MIN), meetingId: 'm1' });
+    expect(await mentoringApi.join('b1')).toEqual({
+      kind: 'ready', authToken: 'jwt', role: 'mentor', startsAt: iso(T0), endsAt: iso(T0 + 60 * MIN), leaveAt: iso(T0 + 75 * MIN), meetingId: 'm1',
+      serviceTitle: '', counterpartName: '', counterpartAvatarUrl: null,
+    });
+  });
+
+  it('the header fields are read as untrusted data: cleaned, bounded, and an avatar only as a safe https URL', async () => {
+    const base = { authToken: 'jwt', role: 'client', startsAt: iso(T0), endsAt: iso(T0 + 60 * MIN), leaveAt: iso(T0 + 75 * MIN), meetingId: 'm1' };
+    vi.stubGlobal('fetch', answer(200, { ...base, serviceTitle: '  Agendamento na VFS\u0000 ', counterpartName: 'Ana'.repeat(100), counterpartAvatarUrl: 'https://cdn.example.com/a.jpg' }));
+    const ready = await mentoringApi.join('b1');
+    expect(ready).toMatchObject({ kind: 'ready', serviceTitle: 'Agendamento na VFS', counterpartAvatarUrl: 'https://cdn.example.com/a.jpg' });
+    expect(ready.kind === 'ready' && ready.counterpartName.length).toBeLessThanOrEqual(120);
+    for (const counterpartAvatarUrl of ['javascript:alert(1)', 'http://cdn.example.com/a.jpg', 'data:image/png;base64,AAAA', 42]) {
+      vi.stubGlobal('fetch', answer(200, { ...base, counterpartAvatarUrl }));
+      expect(await mentoringApi.join('b1')).toMatchObject({ counterpartAvatarUrl: null });
+    }
   });
 
   it('carries the server clock stamp of a 200 and of a refusal alike', async () => {
@@ -405,45 +450,6 @@ describe('mentoringApi.join reads the contract by status', () => {
   });
 });
 
-describe('the kit theme is the platform palette', () => {
-  const hexes = (value: unknown): string[] => {
-    if (typeof value === 'string') return /^#[0-9a-f]{6}$/i.test(value) ? [value] : [];
-    if (value && typeof value === 'object') return Object.values(value).flatMap(hexes);
-    return [];
-  };
-  const isReddish = (hex: string) => {
-    const r = Number.parseInt(hex.slice(1, 3), 16);
-    const g = Number.parseInt(hex.slice(3, 5), 16);
-    const b = Number.parseInt(hex.slice(5, 7), 16);
-    return r > 120 && r > g + 60 && r > b + 60;
-  };
-
-  it('uses the brand blues with black type on them, the black canvas and the grey danger — no red fill anywhere', () => {
-    const colors = RTK_PLATFORM_TOKENS.colors!;
-    expect(colors.brand).toMatchObject({ 500: '#1d9bf0', 600: '#1a8cd8' });
-    expect(colors['text-on-brand']).toBe('#000000');
-    expect(colors.text).toBe('#ffffff');
-    expect(colors.background).toEqual({ 1000: '#000000', 900: '#0A0A0B', 800: '#131315', 700: '#34353A', 600: '#34353A' });
-    expect(colors.danger).toBe('#818384');
-    expect(colors.warning).toBe('#818384');
-    expect(colors.success).toBe('#1d9bf0');
-    const all = hexes(RTK_PLATFORM_TOKENS);
-    expect(all.length).toBeGreaterThan(10);
-    expect(all.filter(isReddish)).toEqual([]);
-  });
-
-  it('derives the other brand shades from the two given, lighter above 500 and darker below 600', () => {
-    expect(shade('#1d9bf0', 0)).toBe('#1d9bf0');
-    expect(shade('#000000', 1)).toBe('#ffffff');
-    expect(shade('#ffffff', -1)).toBe('#000000');
-    const brand = RTK_PLATFORM_TOKENS.colors!.brand!;
-    const lum = (hex: string) => Number.parseInt(hex.slice(1, 3), 16) + Number.parseInt(hex.slice(3, 5), 16) + Number.parseInt(hex.slice(5, 7), 16);
-    expect(lum(brand[300]!)).toBeGreaterThan(lum(brand[400]!));
-    expect(lum(brand[400]!)).toBeGreaterThan(lum(brand[500]!));
-    expect(lum(brand[600]!)).toBeGreaterThan(lum(brand[700]!));
-  });
-});
-
 describe('the SDK stays in one lazy chunk', () => {
   const walk = (dir: string, out: string[] = []): string[] => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -454,49 +460,57 @@ describe('the SDK stays in one lazy chunk', () => {
     return out;
   };
 
-  it('only MentoringCallPage.tsx imports @cloudflare/realtimekit', () => {
-    const importers = walk(path.join(process.cwd(), 'src'))
-      .filter((file) => /from ['"]@cloudflare\/realtimekit/.test(readSource(file)))
-      .map((file) => path.relative(process.cwd(), file).split(path.sep).join('/'));
-    expect(importers).toEqual(['src/pages/MentoringCallPage.tsx']);
+  it('only the call runtime imports the SDK\'s code; elsewhere only its types, which the build erases', () => {
+    const files = walk(path.join(process.cwd(), 'src')).map((file) => [path.relative(process.cwd(), file).split(path.sep).join('/'), readSource(file)] as const);
+    const valueImporters = files.filter(([, text]) => /^import\s+(?!type\b)[^;]*?from ['"]@cloudflare\/realtimekit['"]/m.test(text)).map(([file]) => file);
+    expect(valueImporters).toEqual(['src/components/mentoring/call/CallRuntime.tsx']);
+    // The kit's prebuilt UI is gone: the call is the platform's own screen.
+    expect(files.filter(([, text]) => /@cloudflare\/realtimekit-(react|ui)/.test(text)).map(([file]) => file)).toEqual([]);
+    // The session page itself holds no SDK at all.
+    expect(readSource('src/pages/MentoringCallPage.tsx')).not.toContain('@cloudflare/realtimekit');
   });
 
-  it('is reached through a lazy route and no manual chunk', () => {
+  it('is reached through lazy chunks only, and no manual chunk', () => {
     const app = readSource('src/App.tsx');
     expect(app).toMatch(/const MentoringCallPage = lazy\(\(\) => import\('\.\/pages\/MentoringCallPage'\)/);
     expect(app).toContain('<Route path="/session/:bookingId"');
+    expect(app).toContain('{session && <ActiveCallHost />}');
+    expect(readSource('src/components/mentoring/call/loadCallRuntime.ts')).toContain("import('./CallRuntime')");
+    expect(readSource('src/components/mentoring/call/ActiveCallHost.tsx')).toMatch(/lazy\(\(\) => loadCallRuntime\(\)/);
     const vite = readSource('vite.config.ts');
     expect(vite).not.toContain('realtimekit');
   });
 
-  it('the call page holds the counted scroll lock and never writes overflow itself', () => {
-    const page = readSource('src/pages/MentoringCallPage.tsx');
-    expect(page).toContain("useScrollLock(true, 'mentoring-call')");
-    expect(page).not.toContain('style.overflow');
-    expect(page).not.toContain('dangerouslySetInnerHTML');
+  it('the call holds the counted scroll lock while it is full screen, and never writes overflow itself', () => {
+    const frame = readSource('src/components/mentoring/call/CallFrame.tsx');
+    expect(frame).toContain("useScrollLock(true, 'mentoring-call')");
+    for (const file of ['src/components/mentoring/call/CallFrame.tsx', 'src/components/mentoring/call/CallStage.tsx', 'src/components/mentoring/call/CallMini.tsx', 'src/pages/MentoringCallPage.tsx']) {
+      expect(readSource(file), file).not.toContain('style.overflow');
+      expect(readSource(file), file).not.toContain('dangerouslySetInnerHTML');
+    }
   });
 
-  it('the call page paints errors with the token on a dark host, never a named colour', () => {
-    const page = readSource('src/pages/MentoringCallPage.tsx');
-    expect(page).toContain('data-liquid="dark"');
-    expect(page).toContain('text-error');
-    expect(page).toContain('border-error');
-    expect(page).not.toContain('theme-error-on-dark');
+  it('the call paints errors and warnings with the token on a dark host, never a named colour', () => {
+    expect(readSource('src/components/mentoring/call/CallFrame.tsx')).toContain('data-liquid="dark"');
+    expect(readSource('src/components/mentoring/call/CallMini.tsx')).toContain('data-liquid="dark"');
+    const stage = readSource('src/components/mentoring/call/CallStage.tsx');
+    expect(stage).toContain('text-error');
+    expect(stage).toContain('border-error');
+    expect(readSource('src/components/mentoring/call/CallFrame.tsx')).toContain('text-error');
+    for (const file of ['CallFrame.tsx', 'CallStage.tsx', 'CallMini.tsx', 'CallRuntime.tsx', 'CallDevicesSheet.tsx', 'call.css']) {
+      const text = readSource(`src/components/mentoring/call/${file}`);
+      expect(text, file).not.toContain('theme-error-on-dark');
+      expect(text, file).not.toMatch(/(bg|text|border)-red-|#ff5a5f|#c81e1e|yellow|amber|gold/i);
+    }
     // The rule the host relies on, in surface.css.
     expect(readSource('src/components/ui/surface.css')).toContain('[data-liquid="dark"]) { --color-error: var(--theme-error-on-dark); }');
   });
 
-  it('the Join button is the X blue with black, bold type', () => {
+  it('the Join button is the platform primary pill, not a hand-rolled blue (surface.css paints it X blue, black and bold)', () => {
     const button = readSource('src/components/mentoring/JoinSessionButton.tsx');
-    expect(button).toContain('bg-[#1d9bf0]');
-    expect(button).toContain('hover:bg-[#1a8cd8]');
-    expect(button).toContain('text-black');
-    expect(button).toContain('font-bold');
-    expect(button).not.toMatch(/ui-pill--primary|ui-control--primary|text-white/);
-  });
-
-  it('the time zone card\'s Save is black bold lettering on the blue, like every button on the accent', () => {
-    const card = readSource('src/components/mentoring/TimezoneCard.tsx');
-    expect(card).toMatch(/variant="primary" className="!font-bold !text-black"/);
+    expect(button).toContain('ui-pill ui-pill--primary ui-pill--keep-label');
+    expect(button).toContain('ui-control ui-control--primary');
+    expect(button).not.toMatch(/bg-\[#1d9bf0\]|text-white/);
+    expect(readSource('src/components/ui/surface.css')).toMatch(/body \.ui-pill--primary \{[^}]*color: #000000;[^}]*font-weight: 700;/);
   });
 });

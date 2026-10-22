@@ -199,7 +199,7 @@ function HimmihAdDetail({ unit, preview }: { unit: AdUnit; preview: boolean }) {
               // page gets neither this window nor where the reader came from.
               rel="noopener noreferrer nofollow sponsored"
               onClick={leave}
-              className="ui-pill ui-pill--primary ui-pill--keep-label w-full !font-bold !text-black"
+              className="ui-pill ui-pill--primary ui-pill--keep-label w-full"
             >
               {adCtaLabel(t, unit.cta)}
               <ExternalLink size={14} />

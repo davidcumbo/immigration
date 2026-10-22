@@ -126,10 +126,25 @@ export const cacheKeys = {
    * The suggestions rail on one business/specialist page. Keyed by the subject business only:
    * the category that shapes the rail is read from that business's own row inside the loader,
    * never accepted from the caller, so no request can mint arbitrary keys. Safe as one shared
-   * entry because the loader forces status=eq.active on both business_profiles and services —
-   * see worker/cache/businessSuggestions.ts for the RLS proof.
+   * entry because get_cached_business_suggestions states every visibility term itself
+   * (service_is_listed, business_is_listed) — see worker/cache/businessSuggestions.ts.
+   *
+   * 'v2' (services & scheduling v2, 2026-10-16): the services it carries changed meaning — an ISO
+   * currency instead of a label, a derived duration — and entries live up to ten minutes, so an
+   * old entry must never be read by the new client (Intl throws on 'Kwanza'). The segment is
+   * this resource's own rollback path, the namespace version above being the platform-wide one.
    */
-  businessSuggestions: (businessId: string): string => key('business', 'suggestions', businessId),
+  businessSuggestions: (businessId: string): string => key('business', 'suggestions', 'v2', businessId),
+
+  /**
+   * One UTC ISO week (Monday 00:00Z, `weekStart` 'YYYY-MM-DD') of one service's free booking
+   * times (worker/bookings/api.ts). Shared by every viewer: booking_slots_shared reads nothing
+   * about the caller — instants, the business's zone, the session length and the horizon — and
+   * whether THIS viewer may book is decided by booking_menu and booking_create, never here. The
+   * service id is checked as a lowercase uuid and the week computed by the route; no caller text
+   * reaches the key.
+   */
+  bookingSlots: (serviceId: string, weekStart: string): string => key('booking', 'slots', serviceId, weekStart),
 
   /**
    * A story's public comment thread (worker/cache/storyComments.ts). Keyed by story only,

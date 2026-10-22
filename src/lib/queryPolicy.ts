@@ -46,6 +46,12 @@ export const INFINITE_QUERY_MAX_PAGES = Object.freeze({
    * far more than anyone scrolls through a directory before searching it instead.
    */
   directory: 10,
+  /**
+   * The booking lists (the Agenda, "As minhas marcações"): a page is 30 bookings, so 20 pages hold
+   * at most 600 rows. These lists page forward only, so the list ends at the ceiling instead of
+   * dropping its first pages (components/booking/useBookings.ts).
+   */
+  bookings: 20,
 });
 
 /**

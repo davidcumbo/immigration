@@ -14,8 +14,9 @@ import { CommunityModal } from './CommunityModal';
 import type { CommunityTabProps } from './types';
 import {
   Badge, EmptyState, MobileList, Pagination, ResponsiveTable, RoleBadge, SectionCard,
-  dangerButtonClass, displayName, errorMessage, fieldClass, formatDate, formatMoney, secondaryButtonClass,
+  dangerButtonClass, displayName, errorMessage, fieldClass, formatDate, secondaryButtonClass,
 } from './CommunityShared';
+import { formatMoney } from '../../lib/money';
 
 const PAGE_SIZE = 25;
 

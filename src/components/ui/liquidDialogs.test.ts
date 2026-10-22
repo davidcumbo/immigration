@@ -23,6 +23,11 @@ describe('liquid dialogs', () => {
     expect(surface).toMatch(/prefers-reduced-transparency: reduce\)[\s\S]*body \.ui-liquid-dialog \{ background: var\(--lg-solid\);/);
   });
 
+  // The booking flow draws its panel through the shared Modal (A39), which carries the liquid card.
+  it('BookingModal renders through the shared Modal, not a hand-built overlay', () => {
+    expect(readSource('src/components/BookingModal.tsx')).toContain('<Modal');
+  });
+
   it.each([
     'src/components/ui/Modal.tsx',
     'src/components/CommentSection.tsx',
@@ -32,7 +37,6 @@ describe('liquid dialogs', () => {
     'src/components/ShareMenu.tsx',
     'src/components/UserActionMenu.tsx',
     'src/components/PollResultsModal.tsx',
-    'src/components/BookingModal.tsx',
     'src/components/ImageCropperModal.tsx',
     'src/components/StoryLightbox.tsx',
   ])('%s renders its dialog panel as the liquid card', (file) => {

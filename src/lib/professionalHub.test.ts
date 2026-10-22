@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CLIENT_STAGES, HUB_SECTIONS, formatBookingSlot, hubQueryKeys, hubStageLabelKey, isHubSection,
+  CLIENT_STAGES, HUB_SECTIONS, hubQueryKeys, hubStageLabelKey, isHubSection,
 } from './professionalHub';
 import { legacySection } from '../pages/ProfessionalHub';
 
 describe('hub sections', () => {
-  it('exposes exactly the nine workspace sections', () => {
+  it('exposes exactly the ten workspace sections, with Horário beside Agenda', () => {
     expect([...HUB_SECTIONS]).toEqual([
-      'overview', 'clients', 'schedule', 'services', 'messages',
+      'overview', 'clients', 'schedule', 'availability', 'services', 'messages',
       'content', 'finance', 'analytics', 'mypage',
     ]);
+  });
+
+  it('opens Horário from the URL, as ?section=availability', () => {
+    expect(isHubSection('availability')).toBe(true);
   });
 
   it('accepts only known sections from the URL', () => {
@@ -80,18 +84,5 @@ describe('query keys', () => {
     expect(hubQueryKeys.clients('u', null, 'ana')).not.toEqual(
       hubQueryKeys.clients('u', null, 'bea'),
     );
-  });
-});
-
-describe('booking slot formatting', () => {
-  it('renders the stored wall-clock time, not a zone-shifted one', () => {
-    // Shifting these into the viewer's zone would move an appointment the
-    // professional agreed in local time.
-    expect(formatBookingSlot('2026-09-26', '05:00:00')).toBe('2026-09-26 · 05:00');
-  });
-
-  it('handles a missing time and a missing date', () => {
-    expect(formatBookingSlot('2026-09-26', null)).toBe('2026-09-26');
-    expect(formatBookingSlot(null, '05:00:00')).toBe('—');
   });
 });

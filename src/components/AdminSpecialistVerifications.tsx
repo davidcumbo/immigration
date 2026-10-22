@@ -25,6 +25,7 @@ import {
 } from '../lib/specialistVerification';
 import { Avatar } from './Avatar';
 import { VerifiedBadge } from './VerifiedBadge';
+import { Switch } from './ui/Switch';
 
 /**
  * The admin's "Verificações" tab — the HIMMIH Business verification review
@@ -221,12 +222,18 @@ function PolicyList({ policies, canChange }: { policies: VerificationPolicies; c
         {(Object.keys(POLICY_LABEL_KEYS) as Array<keyof VerificationPolicies>).map((key) => (
           <li key={key} className="p-4 sm:p-6 flex flex-wrap items-center justify-between gap-3">
             <span className="text-sm font-semibold text-foreground">{t(POLICY_LABEL_KEYS[key])}</span>
-            <button type="button" role="switch" aria-checked={policies[key]} aria-label={t(POLICY_LABEL_KEYS[key])}
-              disabled={!canChange || busy !== null} onClick={() => void toggle(key)}
-              className={cn('ui-pill min-w-[96px] justify-center', policies[key] && 'ui-pill--primary')}>
+            <div className="flex items-center gap-3">
               {busy === key && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
-              {policies[key] ? t('verifyAdminOn') || 'Ligada' : t('verifyAdminOff') || 'Desligada'}
-            </button>
+              <span className="text-xs font-semibold text-muted-foreground">
+                {policies[key] ? t('verifyAdminOn') : t('verifyAdminOff')}
+              </span>
+              <Switch
+                checked={policies[key]}
+                label={t(POLICY_LABEL_KEYS[key])}
+                disabled={!canChange || busy !== null}
+                onChange={() => void toggle(key)}
+              />
+            </div>
           </li>
         ))}
       </ul>

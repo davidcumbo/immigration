@@ -15,9 +15,30 @@ export function formatDate(dt: CalendarDateTime): string {
   return `${String(dt.year).padStart(4, '0')}${pad2(dt.month)}${pad2(dt.day)}`;
 }
 
-/** `YYYYMMDDTHHMMSS` — iCalendar DATE-TIME, no trailing Z (floating or TZID-anchored). */
+/**
+ * `YYYYMMDDTHHMMSS` — iCalendar DATE-TIME, no trailing Z (floating or TZID-anchored). A UTC instant
+ * (`utc`) is `YYYYMMDDTHHMMSSZ`, the form both calendar formats read as the same moment everywhere.
+ */
 export function formatDateTime(dt: CalendarDateTime): string {
-  return `${formatDate(dt)}T${pad2(dt.hour ?? 0)}${pad2(dt.minute ?? 0)}00`;
+  return `${formatDate(dt)}T${pad2(dt.hour ?? 0)}${pad2(dt.minute ?? 0)}00${dt.utc ? 'Z' : ''}`;
+}
+
+/**
+ * A real instant (an ISO-8601 string with its offset) as its UTC clock, flagged so it is written with
+ * the Z suffix. Null for anything that is not an instant: a malformed row never becomes a wrong entry.
+ */
+export function utcDateTimeOf(iso: string): CalendarDateTime | null {
+  const at = new Date(iso);
+  if (!Number.isFinite(at.getTime())) return null;
+  return {
+    year: at.getUTCFullYear(),
+    month: at.getUTCMonth() + 1,
+    day: at.getUTCDate(),
+    hour: at.getUTCHours(),
+    minute: at.getUTCMinutes(),
+    allDay: false,
+    utc: true,
+  };
 }
 
 /** `YYYYMMDDTHHMMSSZ` — a real UTC instant. Only used for DTSTAMP. */

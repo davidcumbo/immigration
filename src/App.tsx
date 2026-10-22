@@ -129,6 +129,7 @@ import logoImg from './assets/images/regenerated_image_1778660882384.png';
 import { QueryProvider } from './components/QueryProvider';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PublishSlot } from './components/publish/PublishSlot';
+import { ActiveCallHost } from './components/mentoring/call/ActiveCallHost';
 import { UpdateAvailableBanner } from './components/UpdateAvailableBanner';
 import { InstallPromptProvider } from './lib/InstallPromptContext';
 import { InstallPromptSheet } from './components/InstallPromptSheet';
@@ -188,19 +189,13 @@ function BusinessPageWrapper() {
           avatar: publicProfile.logo_url,
           cover: publicProfile.cover_url,
           coverBackgroundId: publicProfile.cover_background_id,
-          bio: publicProfile.bio || t('mockBusinessBio'),
-          location: publicProfile.address || t('portugal'),
+          bio: publicProfile.bio || null,
+          location: publicProfile.address || null,
           continent_id: publicProfile.continent_id,
           country_id: publicProfile.country_id,
-          experience: '10+ Years',
-          rating: 4.9,
-          reviewsCount: publicProfile.reviews_count ?? 128,
           isVerified: publicProfile.is_verified,
           status: 'active',
           public_id: publicProfile.public_id,
-          // Services require an authenticated read today; an anonymous visitor sees the
-          // profile without the services list rather than a broken query.
-          services: [],
         });
         return;
       }
@@ -233,14 +228,6 @@ function BusinessPageWrapper() {
         return;
       }
 
-      // Fetch services for this business
-      const { data: servicesData, error: servicesError } = await supabase
-        .from('services')
-        .select('*')
-        .eq('business_id', id);
-
-      if (servicesError) throw servicesError;
-
       setProfile({
         id: businessData.id,
         ownerId: businessData.owner_id,
@@ -251,26 +238,13 @@ function BusinessPageWrapper() {
         avatar: businessData.logo_url,
         cover: businessData.cover_url,
         coverBackgroundId: businessData.cover_background_id,
-        bio: businessData.bio || t('mockBusinessBio'),
-        location: businessData.address || t('portugal'),
+        bio: businessData.bio || null,
+        location: businessData.address || null,
         continent_id: businessData.continent_id,
         country_id: businessData.country_id,
-        experience: '10+ Years',
-        rating: 4.9,
-        reviewsCount: 128,
         isVerified: businessData.is_verified,
         status: businessData.status,
         public_id: businessData.public_id,
-        services: (servicesData ?? []).map((s: any) => ({
-          id: s.id,
-          title: s.title || s.name,
-          price: s.price,
-          currency: s.currency,
-          duration: s.duration || '45 mins',
-          description: s.description,
-          available_days: s.available_days,
-          available_hours: s.available_hours
-        }))
       });
     } catch (err) {
       console.error('Error fetching business profile:', err);
@@ -734,6 +708,9 @@ function AppContent() {
         {session && <Suspense fallback={null}><SaveToCollectionHost /></Suspense>}
         {/* Shorts and stories being published in the background — on every screen, until they finish. */}
         {session?.user?.id && <PublishSlot userId={session.user.id} />}
+        {/* The video call in progress: full screen on its /session page, a floating window on every
+            other one (lib/activeCall.ts). Draws nothing — and downloads nothing — without a call. */}
+        {session && <ActiveCallHost />}
         {/* Admin-issued photo/GPS demands lock the app until fulfilled (RLS-backed). */}
         {session && <ComplianceGate />}
       </BookingProvider>

@@ -1,132 +1,315 @@
+import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const rpc = vi.hoisted(() => vi.fn());
-vi.mock('./supabase', () => ({ supabase: { rpc } }));
+// The database and the Worker are stubbed at their edges: every call is recorded and answered from a
+// queue, so each test states exactly what the server said back.
+const state = vi.hoisted(() => ({
+  rpcCalls: [] as Array<{ fn: string; args: Record<string, unknown> }>,
+  rpcAnswers: [] as Array<{ data?: unknown; error?: unknown; status?: number }>,
+  workerPaths: [] as string[],
+  workerAnswer: null as unknown,
+  clock: [] as unknown[],
+}));
+
+vi.mock('./supabase', () => ({
+  supabase: {
+    rpc: async (fn: string, args: Record<string, unknown>) => {
+      state.rpcCalls.push({ fn, args });
+      const answer = state.rpcAnswers.shift() ?? { data: null };
+      return { data: answer.data ?? null, error: answer.error ?? null, status: answer.status ?? 200 };
+    },
+  },
+}));
+vi.mock('./socialApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./socialApi')>()),
+  authedWorkerGet: async (path: string) => {
+    state.workerPaths.push(path);
+    return state.workerAnswer;
+  },
+}));
+vi.mock('./mentoring', () => ({
+  noteServerClock: (now: unknown) => state.clock.push(now),
+  mentoringUpcomingKey: (userId: string) => ['mentoring-upcoming', userId],
+}));
+vi.mock('./professionalHub', () => ({ hubQueryKeys: { root: ['professional-hub'] } }));
 
 import {
-  BOOKING_REFUSAL_MESSAGE,
-  DEFAULT_BOOKING_HOURS,
-  bookingDateString,
   bookingErrorMessageKey,
-  bookingRefusal,
-  fetchTakenSlots,
-  serviceHours,
-  serviceOffersDate,
-  weekdayKey,
+  cancelBooking,
+  createBooking,
+  decideBooking,
+  fetchBookingMenu,
+  fetchSlots,
+  invalidateScheduling,
+  listBookings,
+  parseBookingItem,
+  parseBookingMenu,
+  parseSlots,
 } from './bookings';
-import en from './i18n/locales/en';
+import { WorkerApiError } from './socialApi';
 
-/**
- * The booking screen has to agree with the database about what can be booked
- * (supabase/migrations/20261005310000_bookings_integrity.sql). These pin the browser's half.
- */
-describe('which days a service offers', () => {
-  // 2026-10-05 is a Monday.
-  const monday = new Date(2026, 9, 5);
-  const tuesday = new Date(2026, 9, 6);
+const SERVICE_ROW = {
+  id: 'service-1',
+  title: 'Consulta',
+  description: '',
+  session_minutes: 60,
+  turnaround_value: null,
+  turnaround_unit: null,
+  price: 50,
+  currency: 'EUR',
+  confirmation: 'manual',
+  video_mode: 'optional',
+  status: 'active',
+  paused: false,
+  bookable: true,
+};
 
-  it('reads the business page editor (full English names)', () => {
-    expect(serviceOffersDate(['Monday', 'Wednesday'], monday)).toBe(true);
-    expect(serviceOffersDate(['Monday', 'Wednesday'], tuesday)).toBe(false);
+const BOOKING_ROW = {
+  id: 'booking-1',
+  status: 'approved',
+  mode: 'video',
+  starts_at: '2026-10-21T09:30:00+00:00',
+  ends_at: '2026-10-21T10:30:00+00:00',
+  time_zone: 'Europe/Lisbon',
+  customer_time_zone: 'UTC',
+  zone_assumed: false,
+  duration_minutes: 60,
+  price: 50,
+  currency: 'EUR',
+  customer_note: null,
+  decision_reason: null,
+  cancel_reason: null,
+  cancelled_by: null,
+  created_at: '2026-10-15T10:00:00+00:00',
+  decided_at: '2026-10-15T11:00:00+00:00',
+  viewer_role: 'customer',
+  service: { id: 'service-1', title: 'Consulta' },
+  business: { id: 'biz-1', name: 'Ana', logo_url: null, owner_id: 'owner-1' },
+  customer: null,
+  can: { cancel: true, approve: false, reject: false, calendar: true, message: true, book_again: false },
+};
+
+const MENU_ROW = {
+  business: { id: 'biz-1', name: 'Ana', logo_url: null, owner_id: 'owner-1', time_zone: 'Europe/Lisbon' },
+  bookable: true,
+  reason: null,
+  video_available: false,
+  services: [SERVICE_ROW],
+};
+
+const SLOTS_ROW = {
+  bookable: true,
+  reason: null,
+  time_zone: 'Europe/Lisbon',
+  session_minutes: 60,
+  horizon_ends_at: '2026-12-31T00:00:00+00:00',
+  slots: ['2026-10-21T09:30:00+00:00'],
+  now: '2026-10-17T10:00:00.000Z',
+};
+
+beforeEach(() => {
+  state.rpcCalls.length = 0;
+  state.rpcAnswers.length = 0;
+  state.workerPaths.length = 0;
+  state.workerAnswer = null;
+  state.clock.length = 0;
+});
+
+describe('parseBookingItem', () => {
+  it('maps a full row to the camelCase item', () => {
+    const item = parseBookingItem(BOOKING_ROW);
+    expect(item).toMatchObject({
+      id: 'booking-1',
+      status: 'approved',
+      mode: 'video',
+      startsAt: '2026-10-21T09:30:00+00:00',
+      timeZone: 'Europe/Lisbon',
+      customerTimeZone: 'UTC',
+      durationMinutes: 60,
+      viewerRole: 'customer',
+      service: { id: 'service-1', title: 'Consulta' },
+      business: { id: 'biz-1', name: 'Ana', logoUrl: null, ownerId: 'owner-1' },
+      customer: null,
+      can: { cancel: true, approve: false, reject: false, calendar: true, message: true, bookAgain: false },
+    });
   });
 
-  it('reads the Professional Hub editor (short keys) — these services used to offer no day at all', () => {
-    expect(serviceOffersDate(['mon', 'wed'], monday)).toBe(true);
-    expect(serviceOffersDate(['mon', 'wed'], tuesday)).toBe(false);
+  it('refuses a row that lacks a key the contract promises, naming the key', () => {
+    const { can: _omitted, ...withoutCan } = BOOKING_ROW;
+    expect(() => parseBookingItem(withoutCan)).toThrow('parseBookingItem: unexpected can');
   });
 
-  it('offers nothing when the service lists no days', () => {
-    expect(serviceOffersDate([], monday)).toBe(false);
-    expect(serviceOffersDate(null, monday)).toBe(false);
-    expect(serviceOffersDate(undefined, monday)).toBe(false);
+  it('refuses an unknown status instead of rendering it', () => {
+    expect(() => parseBookingItem({ ...BOOKING_ROW, status: 'reschedule_requested' })).toThrow('unexpected status');
   });
 
-  it('reduces both spellings the way the database does: three letters, lower case, trimmed', () => {
-    expect(weekdayKey('Thursday')).toBe('thu');
-    expect(weekdayKey(' thu ')).toBe('thu');
-    expect(weekdayKey('SUNDAY')).toBe('sun');
+  it('accepts a system cancellation and keeps its machine code', () => {
+    const item = parseBookingItem({ ...BOOKING_ROW, status: 'cancelled', cancelled_by: 'system', cancel_reason: 'expired' });
+    expect(item.cancelledBy).toBe('system');
+    expect(item.cancelReason).toBe('expired');
   });
 });
 
-describe('which hours a service offers', () => {
-  it('uses the hours the service lists', () => {
-    expect(serviceHours(['08:00', '13:00'])).toEqual(['08:00', '13:00']);
+describe('parseBookingMenu', () => {
+  it('maps the business and its services, and checks bookable against the reason', () => {
+    const menu = parseBookingMenu(MENU_ROW);
+    expect(menu.business).toEqual({ id: 'biz-1', name: 'Ana', logoUrl: null, ownerId: 'owner-1', timeZone: 'Europe/Lisbon' });
+    expect(menu.services[0]).toMatchObject({ id: 'service-1', sessionMinutes: 60, bookable: true });
   });
 
-  it('falls back to whole hours — the only ones the database accepts for a service without a list', () => {
-    expect(serviceHours(null)).toBe(DEFAULT_BOOKING_HOURS);
-    expect(serviceHours([])).toBe(DEFAULT_BOOKING_HOURS);
-    expect(DEFAULT_BOOKING_HOURS.every((hour) => /^\d{2}:00$/.test(hour))).toBe(true);
-  });
-});
-
-describe('the day as the database stores it', () => {
-  it('pads month and day', () => {
-    expect(bookingDateString(2026, 0, 5)).toBe('2026-01-05');
-    expect(bookingDateString(2026, 11, 31)).toBe('2026-12-31');
+  it('refuses a menu that says bookable while it names a reason', () => {
+    expect(() => parseBookingMenu({ ...MENU_ROW, reason: 'no_schedule' })).toThrow('unexpected bookable');
   });
 });
 
-describe('fetchTakenSlots', () => {
-  beforeEach(() => rpc.mockReset());
-
-  it('asks the database function, not the bookings table (which RLS empties for a customer)', async () => {
-    rpc.mockResolvedValue({ data: ['09:00', '14:00'], error: null });
-    await expect(fetchTakenSlots('service-1', '2026-10-05')).resolves.toEqual(['09:00', '14:00']);
-    expect(rpc).toHaveBeenCalledWith('booking_taken_slots', { p_service_id: 'service-1', p_date: '2026-10-05' });
+describe('parseSlots', () => {
+  it('accepts a bookable window and an unavailable one, which carries no slots', () => {
+    expect(parseSlots(SLOTS_ROW).slots).toEqual(['2026-10-21T09:30:00+00:00']);
+    const unavailable = { bookable: false, reason: 'unavailable', time_zone: null, session_minutes: null, horizon_ends_at: null, slots: [], now: SLOTS_ROW.now };
+    expect(parseSlots(unavailable)).toMatchObject({ bookable: false, reason: 'unavailable', slots: [] });
   });
 
-  it('compares as HH:MM whatever precision comes back', async () => {
-    rpc.mockResolvedValue({ data: ['09:00:00'], error: null });
-    await expect(fetchTakenSlots('service-1', '2026-10-05')).resolves.toEqual(['09:00']);
-  });
-
-  it('is empty when nothing is taken, and throws when the question could not be asked', async () => {
-    rpc.mockResolvedValue({ data: null, error: null });
-    await expect(fetchTakenSlots('service-1', '2026-10-05')).resolves.toEqual([]);
-    rpc.mockResolvedValue({ data: null, error: { message: 'offline' } });
-    await expect(fetchTakenSlots('service-1', '2026-10-05')).rejects.toEqual({ message: 'offline' });
+  it('refuses a bookable window without its zone, and a slot that is not an instant', () => {
+    expect(() => parseSlots({ ...SLOTS_ROW, time_zone: null })).toThrow('bookable window');
+    expect(() => parseSlots({ ...SLOTS_ROW, slots: ['09:30'] })).toThrow('unexpected slots');
   });
 });
 
-describe('reading a refusal', () => {
-  it('recognises each refusal the guards send, by its hint', () => {
-    expect(bookingRefusal({ code: '409', hint: 'booking_slot_taken', message: 'That hour is already booked.' })).toBe('slot_taken');
-    expect(bookingRefusal({ code: '409', hint: 'booking_already_requested' })).toBe('already_requested');
-    expect(bookingRefusal({ code: '422', hint: 'booking_invalid_slot' })).toBe('invalid_slot');
-    expect(bookingRefusal({ code: '409', hint: 'booking_unavailable' })).toBe('unavailable');
-    expect(bookingRefusal({ code: '403', hint: 'booking_forbidden' })).toBe('forbidden');
-    expect(bookingRefusal({ code: '429', hint: 'rate_limited' })).toBe('rate_limited');
+describe('fetchBookingMenu and the other calls', () => {
+  it('asks the booking_menu RPC for the business and parses its answer', async () => {
+    state.rpcAnswers.push({ data: MENU_ROW });
+    const menu = await fetchBookingMenu('biz-1');
+    expect(state.rpcCalls).toEqual([{ fn: 'booking_menu', args: { p_business_id: 'biz-1' } }]);
+    expect(menu.bookable).toBe(true);
   });
 
-  it('recognises the same two refusals when a race is settled by the unique indexes instead', () => {
-    expect(bookingRefusal({
-      code: '23505',
-      message: 'duplicate key value violates unique constraint "bookings_one_confirmed_per_slot"',
-    })).toBe('slot_taken');
-    expect(bookingRefusal({
-      code: '23505',
-      message: 'duplicate key value violates unique constraint "bookings_one_open_request_per_customer"',
-    })).toBe('already_requested');
+  it('throws the database error as it came, so the screen can map its hint', async () => {
+    const error = { code: '404', hint: 'booking_unavailable', message: 'x', details: null };
+    state.rpcAnswers.push({ error, status: 404 });
+    await expect(fetchBookingMenu('biz-1')).rejects.toBe(error);
   });
 
-  it('does not mistake anything else for a refusal', () => {
-    expect(bookingRefusal(null)).toBeNull();
-    expect(bookingRefusal('boom')).toBeNull();
-    expect(bookingRefusal(new TypeError('Failed to fetch'))).toBeNull();
-    expect(bookingRefusal({ code: '23505', message: 'duplicate key value violates unique constraint "profiles_pkey"' })).toBeNull();
-    expect(bookingRefusal({ code: '42501', message: 'new row violates row-level security policy' })).toBeNull();
-    expect(bookingRefusal({ hint: 'something_else' })).toBeNull();
+  it('reads the slots from the Worker route, with the window in the query, and passes the server clock on', async () => {
+    state.workerAnswer = SLOTS_ROW;
+    const window = await fetchSlots('service-1', '2026-10-19T00:00:00.000Z', '2026-10-26T00:00:00.000Z');
+    expect(state.workerPaths).toHaveLength(1);
+    const [path] = state.workerPaths;
+    expect(path.startsWith('/api/bookings/slots?')).toBe(true);
+    expect(new URLSearchParams(path.split('?')[1])).toEqual(new URLSearchParams({
+      service: 'service-1',
+      from: '2026-10-19T00:00:00.000Z',
+      to: '2026-10-26T00:00:00.000Z',
+    }));
+    expect(window.slots).toHaveLength(1);
+    expect(state.clock).toEqual([SLOTS_ROW.now]);
   });
 
-  it('gives each refusal its own message, and anything else the caller\'s general one', () => {
-    expect(bookingErrorMessageKey({ hint: 'booking_slot_taken' }, 'errorBooking')).toBe('bookingSlotTaken');
-    expect(bookingErrorMessageKey(new Error('network'), 'errorBooking')).toBe('errorBooking');
+  it('sends the viewer zone with a new request, and the service and mode as the server names them', async () => {
+    state.rpcAnswers.push({ data: BOOKING_ROW });
+    await createBooking({ serviceId: 'service-1', startsAt: '2026-10-21T09:30:00+00:00', mode: 'video', note: null });
+    const [call] = state.rpcCalls;
+    expect(call.fn).toBe('booking_create');
+    expect(call.args).toMatchObject({ p_service_id: 'service-1', p_starts_at: '2026-10-21T09:30:00+00:00', p_mode: 'video', p_note: null });
+    expect(typeof call.args.p_customer_time_zone).toBe('string');
+    expect((call.args.p_customer_time_zone as string).length).toBeGreaterThan(0);
   });
 
-  it('has a translation for every refusal', () => {
-    for (const key of Object.values(BOOKING_REFUSAL_MESSAGE)) {
-      expect(en[key], key).toBeTruthy();
+  it('retries a create once when no answer came back at all, and never on a refusal', async () => {
+    state.rpcAnswers.push({ error: { code: '', hint: '', message: 'Failed to fetch' }, status: 0 }, { data: BOOKING_ROW });
+    await expect(createBooking({ serviceId: 'service-1', startsAt: '2026-10-21T09:30:00+00:00', mode: 'standard' })).resolves.toMatchObject({ id: 'booking-1' });
+    expect(state.rpcCalls.map((call) => call.fn)).toEqual(['booking_create', 'booking_create']);
+
+    state.rpcCalls.length = 0;
+    state.rpcAnswers.push({ error: { code: '409', hint: 'booking_slot_taken', message: 'taken' }, status: 409 });
+    await expect(createBooking({ serviceId: 'service-1', startsAt: '2026-10-21T09:30:00+00:00', mode: 'standard' })).rejects.toMatchObject({ hint: 'booking_slot_taken' });
+    expect(state.rpcCalls).toHaveLength(1);
+  });
+
+  it('sends the decision, the reason and the booking id to the decide and cancel RPCs', async () => {
+    state.rpcAnswers.push({ data: BOOKING_ROW }, { data: BOOKING_ROW });
+    await decideBooking('booking-1', 'reject', 'Sem vaga');
+    await cancelBooking('booking-1');
+    expect(state.rpcCalls).toEqual([
+      { fn: 'booking_decide', args: { p_booking_id: 'booking-1', p_decision: 'reject', p_reason: 'Sem vaga' } },
+      { fn: 'booking_cancel', args: { p_booking_id: 'booking-1', p_reason: null } },
+    ]);
+  });
+
+  it('lists by role and scope, or by counterpart alone, and returns the opaque cursor', async () => {
+    state.rpcAnswers.push({ data: { items: [BOOKING_ROW], next_cursor: '2026-10-21T09:30:00.000000Z|booking-1' } });
+    const page = await listBookings({ as: 'customer', scope: 'upcoming' }, { limit: 1 });
+    expect(state.rpcCalls[0]).toEqual({
+      fn: 'booking_list',
+      args: { p_as: 'customer', p_scope: 'upcoming', p_limit: 1, p_cursor: undefined },
+    });
+    expect(page.nextCursor).toBe('2026-10-21T09:30:00.000000Z|booking-1');
+
+    state.rpcAnswers.push({ data: { items: [], next_cursor: null } });
+    await listBookings({ counterpart: 'user-2' }, { cursor: page.nextCursor });
+    expect(state.rpcCalls[1]).toEqual({
+      fn: 'booking_list',
+      args: { p_counterpart: 'user-2', p_limit: undefined, p_cursor: '2026-10-21T09:30:00.000000Z|booking-1' },
+    });
+  });
+});
+
+describe('bookingErrorMessageKey', () => {
+  it('names each booking hint with its own message', () => {
+    const expected: Array<[string, string]> = [
+      ['booking_own_service', 'bookingErrorOwnService'],
+      ['booking_unavailable', 'bookingErrorUnavailable'],
+      ['booking_slot_taken', 'bookingErrorSlotTaken'],
+      ['booking_slot_invalid', 'bookingErrorSlotInvalid'],
+      ['booking_state_invalid', 'bookingErrorStateInvalid'],
+      ['booking_expired', 'bookingErrorExpired'],
+      ['booking_mode_invalid', 'bookingErrorMode'],
+      ['booking_note_invalid', 'bookingErrorNote'],
+      ['booking_reason_required', 'bookingErrorReasonRequired'],
+      ['booking_reason_invalid', 'bookingErrorReasonInvalid'],
+      ['booking_decision_invalid', 'bookingErrorDecision'],
+      ['booking_list_invalid', 'bookingErrorList'],
+    ];
+    for (const [hint, key] of expected) {
+      expect(bookingErrorMessageKey({ code: '409', hint, message: 'x' }), hint).toBe(key);
     }
+  });
+
+  it('tells the two booking caps apart by their details', () => {
+    expect(bookingErrorMessageKey({ code: '409', hint: 'booking_limit_reached', details: 'pending' })).toBe('bookingErrorLimitPending');
+    expect(bookingErrorMessageKey({ code: '409', hint: 'booking_limit_reached', details: 'open' })).toBe('bookingErrorLimitOpen');
+  });
+
+  it('maps the three rate-limit shapes to one key', () => {
+    const shapes = [
+      { code: '429', hint: 'rate_limited', message: 'x' },
+      { code: '53400', hint: null, message: 'x' },
+      new WorkerApiError('Too many', 429, 'RATE_LIMITED', 60),
+    ];
+    for (const shape of shapes) expect(bookingErrorMessageKey(shape)).toBe('schedulingRateLimited');
+  });
+
+  it('maps the two text-safety codes to one key', () => {
+    expect(bookingErrorMessageKey({ code: '22001', message: 'x' })).toBe('schedulingTextInvalid');
+    expect(bookingErrorMessageKey({ code: '22023', message: 'x' })).toBe('schedulingTextInvalid');
+  });
+
+  it('maps the gates every RPC shares, and anything it does not name to the generic message', () => {
+    expect(bookingErrorMessageKey({ code: '403', hint: 'account_blocked', message: 'x' })).toBe('schedulingErrorAccountBlocked');
+    expect(bookingErrorMessageKey({ code: '423', hint: 'compliance_pending', message: 'x' })).toBe('schedulingErrorCompliance');
+    expect(bookingErrorMessageKey({ code: '422', hint: 'booking_range_invalid', message: 'x' })).toBe('bookingErrorGeneric');
+    expect(bookingErrorMessageKey(new Error('network'))).toBe('bookingErrorGeneric');
+  });
+});
+
+describe('invalidateScheduling', () => {
+  it('invalidates the bookings root, the Hub root and the viewer mentoring list', async () => {
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
+    await invalidateScheduling(queryClient, 'user-1');
+    expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([
+      ['bookings'],
+      ['professional-hub'],
+      ['mentoring-upcoming', 'user-1'],
+    ]);
   });
 });

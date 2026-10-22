@@ -36,10 +36,18 @@ export const RETRY_JITTER_MS = 30_000;
  * Consecutive 425s climb the ladder; the last step repeats.
  */
 export const TOO_EARLY_BACKOFF_MS = [20_000, 30_000, 60_000] as const;
-/** Automatic 425 retries before the page stops and leaves Retry to the person (ten, like PREPARING). */
+/** Automatic 425 retries before the page stops and leaves Retry to the person. */
 export const MAX_TOO_EARLY_ATTEMPTS = 10;
-/** Automatic 503 PREPARING retries before the page stops and leaves Retry to the person. */
-export const MAX_PREPARING_ATTEMPTS = 10;
+/**
+ * A 503 PREPARING is asked again without end, never sooner than the Worker's Retry-After nor
+ * than these steps: quick while the room is seconds away (the on-demand path takes ~1 s), then
+ * every twenty seconds — three a minute, well inside the join limit.
+ */
+export const PREPARING_BACKOFF_MS = [3_000, 3_000, 5_000, 10_000, 15_000, 20_000] as const;
+/** A server fault or no network: asked again without end on this ladder. */
+export const ERROR_BACKOFF_MS = [2_000, 5_000, 10_000, 20_000, 30_000] as const;
+/** A 429 waits its Retry-After plus up to this, so the people of one session do not return in step. */
+export const RATE_LIMIT_JITTER_MS = 2_000;
 /** A fresh "ready" answer is honoured for at least this long before the page may leave by itself, whatever the clocks say. */
 export const FRESH_READY_GRACE_MS = 30_000;
 /** setTimeout saturates past 2^31-1 ms (it fires at once). */
@@ -207,7 +215,12 @@ export function formatSessionTime(
 
 // ── Asking again, and leaving ────────────────────────────────────────────────────────────
 
-export type JoinRetryReason = 'tooEarly' | 'preparing';
+/**
+ * Why the page is waiting to ask again: the window has not opened (425), the room is being
+ * prepared (503 PREPARING), or an answer that a moment can change — the join limit (429), a
+ * server fault, no network.
+ */
+export type JoinRetryReason = 'tooEarly' | 'preparing' | 'retry';
 
 export interface JoinAttemptPlan {
   reason: JoinRetryReason;
@@ -215,11 +228,20 @@ export interface JoinAttemptPlan {
   delayMs: number | null;
 }
 
+/** The value of a ladder at `attempts`: consecutive answers climb it, the last step repeats. */
+const step = (ladder: readonly number[], attempts: number): number => ladder[Math.min(Math.max(0, attempts), ladder.length - 1)];
+
 /**
  * Whether a join answer is asked again by itself, and when. `attempts` is how many automatic
- * retries for that reason were already made in a row. A 425 waits for the opening moment by the
- * server-corrected clock — never less than the backoff step for that attempt — plus jitter; a
- * 503 PREPARING waits the Worker's Retry-After. Every other answer is final: null.
+ * retries for that reason were already made in a row.
+ *
+ * The owner, 2026-10-17: "a sessão nunca pode falhar, NUNCA!". So the page never gives up on an
+ * answer a moment can change: PREPARING, the join limit, a server fault and a lost network are
+ * asked again for as long as the page is open, climbing a ladder slow enough for the join limit
+ * (the Worker's own Retry-After is the floor, and a 429 waits exactly what it says). A 425 waits
+ * for the opening moment by the server-corrected clock — never less than its backoff step — plus
+ * jitter, ten times at most (a clock that cannot be corrected must not loop). Everything else is
+ * final: null — ended, not approved, unavailable, off, signed out, locked, a bad request.
  */
 export function nextJoinAttempt(
   result: MentoringJoinResult,
@@ -231,12 +253,18 @@ export function nextJoinAttempt(
     if (attempts >= MAX_TOO_EARLY_ATTEMPTS) return { reason: 'tooEarly', delayMs: null };
     const opens = result.joinOpensAt ? Date.parse(result.joinOpensAt) : NaN;
     const untilOpen = Number.isFinite(opens) ? opens - now : 0;
-    const floor = TOO_EARLY_BACKOFF_MS[Math.min(attempts, TOO_EARLY_BACKOFF_MS.length - 1)];
-    return { reason: 'tooEarly', delayMs: Math.max(untilOpen, floor) + Math.floor(random() * RETRY_JITTER_MS) };
+    return { reason: 'tooEarly', delayMs: Math.max(untilOpen, step(TOO_EARLY_BACKOFF_MS, attempts)) + Math.floor(random() * RETRY_JITTER_MS) };
   }
   if (result.kind === 'preparing') {
-    if (attempts >= MAX_PREPARING_ATTEMPTS) return { reason: 'preparing', delayMs: null };
-    return { reason: 'preparing', delayMs: Math.max(1, result.retryAfterSeconds) * 1000 };
+    return { reason: 'preparing', delayMs: Math.max(Math.max(1, result.retryAfterSeconds) * 1000, step(PREPARING_BACKOFF_MS, attempts)) };
+  }
+  if (result.kind === 'error') {
+    if (result.reason === 'rateLimited') {
+      return { reason: 'retry', delayMs: Math.max(1, result.retryAfterSeconds ?? 60) * 1000 + Math.floor(random() * RATE_LIMIT_JITTER_MS) };
+    }
+    if (result.reason === 'server' || result.reason === 'network') {
+      return { reason: 'retry', delayMs: Math.max((result.retryAfterSeconds ?? 0) * 1000, step(ERROR_BACKOFF_MS, attempts)) };
+    }
   }
   return null;
 }

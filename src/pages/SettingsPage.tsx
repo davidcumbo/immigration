@@ -15,6 +15,7 @@ import { CoinAmount } from '../components/CoinAmount';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
 import { UiPage, UiShell, UiSectionLabel, UiCard, UiField, UiRow, UiChips } from '../components/ui/Surface';
 import { PageHeader } from '../components/ui/PageHeader';
+import { Switch } from '../components/ui/Switch';
 import { TwoFactorSettings } from '../components/settings/TwoFactorSettings';
 import { BlockedAccounts } from '../components/settings/BlockedAccounts';
 import { ContentPreferences } from '../components/settings/ContentPreferences';
@@ -147,7 +148,7 @@ export function SettingsPage() {
                     className={cn(
                       "w-full flex items-center gap-3 px-4 h-[42px] rounded-full text-[13px] font-semibold transition-all",
                       activeSection === item.id
-                        ? "bg-[#1d9bf0] text-white"
+                        ? "bg-[#1d9bf0] text-black font-bold"
                         : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
                     )}
                   >
@@ -247,25 +248,12 @@ export function SettingsPage() {
                     title={datingParticipating ? t('relationshipModeVisible') : t('relationshipModeHidden')}
                     desc={t('relationshipModeDesc')}
                   >
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={datingParticipating === true}
-                      aria-label={t('relationshipMode')}
-                      onClick={toggleRelationshipMode}
+                    <Switch
+                      checked={datingParticipating === true}
+                      label={t('relationshipMode')}
                       disabled={!user || datingParticipating === undefined || savingDating}
-                      className={cn(
-                        'w-12 h-6 rounded-full relative shrink-0 transition-colors disabled:opacity-50',
-                        datingParticipating ? 'bg-accent' : 'bg-border'
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'absolute top-1 w-4 h-4 bg-white rounded-full transition-all',
-                          datingParticipating ? 'left-7' : 'left-1'
-                        )}
-                      />
-                    </button>
+                      onChange={() => void toggleRelationshipMode()}
+                    />
                   </UiRow>
                 </UiCard>
 

@@ -1,0 +1,70 @@
+import { supabase } from './supabase';
+import { isWireInteger, isWireRecord, isWireStringOrNull, wireShapeError } from './schedulingWire';
+
+/**
+ * The face-to-face (video) switch of the console (migration 20261017140000). Off stops everything
+ * video at once — new video bookings, rooms being prepared, the Entrar button and the call itself —
+ * with no deploy. On spends the platform's money, so it takes the security code; the code is set
+ * (and rotated) with the platform's generic admin_set_security_code, under this key.
+ */
+export const MENTORING_VIDEO_KEY = 'mentoring_video_bookings';
+
+export interface MentoringVideoState {
+  enabled: boolean;
+  hasCode: boolean;
+  /** Businesses a pilot limits video to; 0 means every business. */
+  pilotBusinesses: number;
+  updatedAt: string | null;
+  updatedByName: string | null;
+}
+
+/** Why the database said no, as an i18n key. */
+export type MentoringVideoRefusal = 'adminCodeLocked' | 'adminNoCodeSet' | 'adminInvalidCode' | 'adminCodeTooShort'
+  | 'adminInvalidCurrentCode' | 'adminModerationError';
+
+const REFUSALS: Record<string, MentoringVideoRefusal> = {
+  locked: 'adminCodeLocked',
+  no_code: 'adminNoCodeSet',
+  invalid_code: 'adminInvalidCode',
+  too_short: 'adminCodeTooShort',
+  invalid_current_code: 'adminInvalidCurrentCode',
+};
+
+export function parseMentoringVideoState(raw: unknown): MentoringVideoState {
+  const name = 'parseMentoringVideoState';
+  if (!isWireRecord(raw)) throw wireShapeError(name, 'row');
+  const { enabled, has_code: hasCode, pilot_businesses: pilot, updated_at: updatedAt, updated_by_name: updatedByName } = raw;
+  if (typeof enabled !== 'boolean') throw wireShapeError(name, 'enabled');
+  if (typeof hasCode !== 'boolean') throw wireShapeError(name, 'has_code');
+  if (!isWireInteger(pilot) || pilot < 0) throw wireShapeError(name, 'pilot_businesses');
+  if (!isWireStringOrNull(updatedAt)) throw wireShapeError(name, 'updated_at');
+  if (!isWireStringOrNull(updatedByName)) throw wireShapeError(name, 'updated_by_name');
+  return { enabled, hasCode, pilotBusinesses: pilot, updatedAt, updatedByName };
+}
+
+/** `{ok: true}` or the refusal's i18n key; anything else is a contract bug. */
+export function parseSwitchAnswer(raw: unknown): MentoringVideoRefusal | null {
+  if (!isWireRecord(raw) || typeof raw.ok !== 'boolean') throw wireShapeError('parseSwitchAnswer', 'ok');
+  if (raw.ok) return null;
+  return (typeof raw.reason === 'string' && REFUSALS[raw.reason]) || 'adminModerationError';
+}
+
+export async function fetchMentoringVideoState(): Promise<MentoringVideoState> {
+  const { data, error } = await supabase.rpc('admin_mentoring_video_state');
+  if (error) throw error;
+  return parseMentoringVideoState(data);
+}
+
+export async function setMentoringVideo(enabled: boolean, code: string | null): Promise<MentoringVideoRefusal | null> {
+  const { data, error } = await supabase.rpc('admin_set_mentoring_video', { p_enabled: enabled, p_code: code });
+  if (error) throw error;
+  return parseSwitchAnswer(data);
+}
+
+export async function setMentoringVideoCode(newCode: string, currentCode: string | null): Promise<MentoringVideoRefusal | null> {
+  const { data, error } = await supabase.rpc('admin_set_security_code', {
+    p_key: MENTORING_VIDEO_KEY, p_new_code: newCode, p_current_code: currentCode,
+  });
+  if (error) throw error;
+  return parseSwitchAnswer(data);
+}

@@ -107,7 +107,7 @@ const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 /** The pages search_hydrate_v1 builds for the item types Panfilo uses — nothing else is an item. */
 const ITEM_LINK = new RegExp(
   `^/(?:jobs|accommodations|chat-group|statistics|eventos|countries)/${UUID}$`
-  + `|^/specialists/${UUID}(?:\\?tab=menu)?$`
+  + `|^/specialists/${UUID}(?:\\?tab=(?:services|menu))?$`
   + `|^/blog\\?slug=[A-Za-z0-9_-]{1,160}$`,
 );
 

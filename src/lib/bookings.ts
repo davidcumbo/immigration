@@ -1,102 +1,392 @@
 /**
- * Bookings — what the browser asks for, and how it reads the database's answer.
+ * Bookings: what the browser asks the database and the Worker for, and how it reads the answers.
  *
- * The rules are enforced in the database (supabase/migrations/20261005310000_bookings_integrity.sql):
- * a request is born pending, only the business decides, one confirmed booking per service,
- * day and hour. Nothing here is a control. This file keeps the booking screen in step with
- * those rules, so that it offers what will be accepted and explains what was refused.
+ * The rules live in the database (the booking_* functions of
+ * supabase/migrations/20261017130000_services_scheduling_v2.sql). The browser holds no write on
+ * bookings and computes no availability of its own; the one slot read goes through the Worker's
+ * shared cache. This module keeps the screens in step with what the server accepts and says why it
+ * refused, and it is the one place these calls and their parsers live.
  */
+import type { QueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
+import { authedWorkerGet } from './socialApi';
+import { mentoringUpcomingKey, noteServerClock } from './mentoring';
+import { sharedSchedulingErrorKey, parseServicePublic, type ServicePublic } from './serviceCatalog';
+import { rpcRefusal } from './rpcFallback';
+import { hubQueryKeys } from './professionalHub';
+import { queryKeys } from './queryKeys';
+import { viewerTimeZone } from './bookingTime';
+import {
+  isWireInstant,
+  isWireInstantOrNull,
+  isWireInteger,
+  isWireIntegerOrNull,
+  isWireRecord,
+  isWireStringOrNull,
+  wireOneOf,
+  wireShapeError,
+} from './schedulingWire';
 
-const WEEKDAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
+/** The Worker route that answers a service's slots, through the shared cache (worker/bookings/api.ts). */
+const BOOKING_SLOTS_PATH = '/api/bookings/slots';
 
-/**
- * Two editors write a service's available days: the business page stores full English names
- * ('Monday'), the Professional Hub stores short keys ('mon'). Both reduce to the same three
- * letters — the database compares them the same way.
- */
-export function weekdayKey(value: string): string {
-  return value.trim().slice(0, 3).toLowerCase();
+export type BookingMode = 'standard' | 'video';
+export type BookingStatus = 'pending' | 'approved' | 'rejected' | 'cancelled' | 'completed';
+export type BookingViewerRole = 'customer' | 'specialist';
+export type BookingCancelledBy = 'customer' | 'specialist' | 'system';
+
+/** What the server allows the viewer to do with a booking. The UI never works the rules out itself. */
+export interface BookingCan {
+  cancel: boolean;
+  approve: boolean;
+  reject: boolean;
+  calendar: boolean;
+  message: boolean;
+  bookAgain: boolean;
 }
 
-export function serviceOffersDate(availableDays: readonly string[] | null | undefined, date: Date): boolean {
-  if (!availableDays || availableDays.length === 0) return false;
-  const key = WEEKDAY_KEYS[date.getDay()];
-  return availableDays.some((day) => weekdayKey(day) === key);
+export interface BookingItem {
+  id: string;
+  status: BookingStatus;
+  mode: BookingMode;
+  startsAt: string;
+  endsAt: string;
+  timeZone: string;
+  customerTimeZone: string | null;
+  zoneAssumed: boolean;
+  durationMinutes: number;
+  price: number | null;
+  currency: string | null;
+  customerNote: string | null;
+  decisionReason: string | null;
+  cancelReason: string | null;
+  cancelledBy: BookingCancelledBy | null;
+  createdAt: string;
+  decidedAt: string | null;
+  viewerRole: BookingViewerRole;
+  service: { id: string; title: string } | null;
+  business: { id: string; name: string | null; logoUrl: string | null; ownerId: string | null };
+  customer: { id: string; name: string | null; avatarUrl: string | null } | null;
+  can: BookingCan;
 }
 
-/** Offered for a service that lists no hours of its own. Whole hours: the database accepts no others for it. */
-export const DEFAULT_BOOKING_HOURS: readonly string[] = ['09:00', '10:00', '11:00', '14:00', '15:00', '16:00', '17:00'];
+export type BookingScope = 'upcoming' | 'past' | 'requests' | 'history';
 
-export function serviceHours(availableHours: readonly string[] | null | undefined): readonly string[] {
-  return availableHours && availableHours.length > 0 ? availableHours : DEFAULT_BOOKING_HOURS;
+export type BookingListQuery =
+  | { as: 'customer'; scope: 'upcoming' | 'past' }
+  | { as: 'specialist'; scope: 'requests' | 'upcoming' | 'history' }
+  | { counterpart: string };
+
+export interface BookingPage {
+  items: BookingItem[];
+  nextCursor: string | null;
 }
 
-/** The calendar day as the database stores it, built from the parts the screen holds. */
-export function bookingDateString(year: number, monthIndex: number, day: number): string {
-  return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+export type BookingMenuReason = 'own_service' | 'unavailable' | 'no_schedule';
+
+export interface BookingMenu {
+  business: { id: string; name: string | null; logoUrl: string | null; ownerId: string | null; timeZone: string | null };
+  bookable: boolean;
+  reason: BookingMenuReason | null;
+  videoAvailable: boolean;
+  services: ServicePublic[];
 }
 
-/**
- * The hours already confirmed for a service on a day, as 'HH:MM'.
- *
- * Asked through a database function because RLS hides other people's bookings from the
- * customer: read directly, a taken hour looks free. The function returns hours and nothing
- * else — never who booked.
- */
-export async function fetchTakenSlots(serviceId: string, date: string): Promise<string[]> {
-  const { data, error } = await supabase.rpc('booking_taken_slots', { p_service_id: serviceId, p_date: date });
-  if (error) throw error;
-  return (data ?? []).map((slot) => slot.slice(0, 5));
+/** One answer of the slots route: the instants of the window, in the business's zone and the service's session length. */
+export interface SlotsWindow {
+  bookable: boolean;
+  reason: 'unavailable' | 'no_schedule' | null;
+  timeZone: string | null;
+  sessionMinutes: number | null;
+  horizonEndsAt: string | null;
+  slots: string[];
+  now: string;
 }
 
-export type BookingRefusal =
-  | 'slot_taken'
-  | 'already_requested'
-  | 'invalid_slot'
-  | 'unavailable'
-  | 'rate_limited'
-  | 'forbidden';
+export interface CreateBookingInput {
+  serviceId: string;
+  startsAt: string;
+  mode: BookingMode;
+  note?: string | null;
+}
 
-const REFUSAL_BY_HINT: Record<string, BookingRefusal> = {
-  booking_slot_taken: 'slot_taken',
-  booking_already_requested: 'already_requested',
-  booking_invalid_slot: 'invalid_slot',
-  booking_unavailable: 'unavailable',
-  booking_forbidden: 'forbidden',
-  rate_limited: 'rate_limited',
-};
+// ── Parsers ─────────────────────────────────────────────────────────────────────────────────
+// One per payload. Every key the contract names is present (an absent value is null), so a
+// missing key is a contract bug and throws, naming the parser.
 
-/**
- * Why the database refused a booking write, or null when the error is not one of its refusals.
- *
- * The guards answer with a stable `hint`. When two writes race, the unique indexes answer
- * instead, with Postgres' own 23505 and the index name — the same two refusals, read here as
- * the same thing.
- */
-export function bookingRefusal(error: unknown): BookingRefusal | null {
-  if (!error || typeof error !== 'object') return null;
-  const { code, hint, message } = error as { code?: unknown; hint?: unknown; message?: unknown };
-  if (typeof hint === 'string' && REFUSAL_BY_HINT[hint]) return REFUSAL_BY_HINT[hint];
-  if (code === '23505' && typeof message === 'string') {
-    if (message.includes('bookings_one_confirmed_per_slot')) return 'slot_taken';
-    if (message.includes('bookings_one_open_request_per_customer')) return 'already_requested';
+const MODES = ['standard', 'video'] as const;
+const STATUSES = ['pending', 'approved', 'rejected', 'cancelled', 'completed'] as const;
+const CANCELLED_BY = ['customer', 'specialist', 'system'] as const;
+const VIEWER_ROLES = ['customer', 'specialist'] as const;
+const MENU_REASONS = ['own_service', 'unavailable', 'no_schedule'] as const;
+const SLOT_REASONS = ['unavailable', 'no_schedule'] as const;
+
+function isWirePriceOrNull(raw: unknown): raw is number | null {
+  return raw === null || (typeof raw === 'number' && raw >= 0);
+}
+
+function parseServiceRef(raw: unknown): BookingItem['service'] {
+  if (raw === null) return null;
+  if (!isWireRecord(raw) || typeof raw.id !== 'string' || typeof raw.title !== 'string') {
+    throw wireShapeError('parseBookingItem', 'service');
   }
-  return null;
+  return { id: raw.id, title: raw.title };
 }
 
-/** Translation key for each refusal. */
-export const BOOKING_REFUSAL_MESSAGE: Record<BookingRefusal, string> = {
-  slot_taken: 'bookingSlotTaken',
-  already_requested: 'bookingAlreadyRequested',
-  invalid_slot: 'bookingInvalidSlot',
-  unavailable: 'bookingUnavailable',
-  rate_limited: 'bookingRateLimited',
-  forbidden: 'bookingForbidden',
+function parseBusinessRef(raw: unknown, parser: string): BookingItem['business'] {
+  if (!isWireRecord(raw) || typeof raw.id !== 'string' || !isWireStringOrNull(raw.name)
+      || !isWireStringOrNull(raw.logo_url) || !isWireStringOrNull(raw.owner_id)) {
+    throw wireShapeError(parser, 'business');
+  }
+  return { id: raw.id, name: raw.name, logoUrl: raw.logo_url, ownerId: raw.owner_id };
+}
+
+function parseCustomerRef(raw: unknown): BookingItem['customer'] {
+  if (raw === null) return null;
+  if (!isWireRecord(raw) || typeof raw.id !== 'string' || !isWireStringOrNull(raw.name) || !isWireStringOrNull(raw.avatar_url)) {
+    throw wireShapeError('parseBookingItem', 'customer');
+  }
+  return { id: raw.id, name: raw.name, avatarUrl: raw.avatar_url };
+}
+
+function parseCan(raw: unknown): BookingCan {
+  if (!isWireRecord(raw)) throw wireShapeError('parseBookingItem', 'can');
+  const { cancel, approve, reject, calendar, message, book_again: bookAgain } = raw;
+  if (typeof cancel !== 'boolean' || typeof approve !== 'boolean' || typeof reject !== 'boolean'
+      || typeof calendar !== 'boolean' || typeof message !== 'boolean' || typeof bookAgain !== 'boolean') {
+    throw wireShapeError('parseBookingItem', 'can');
+  }
+  return { cancel, approve, reject, calendar, message, bookAgain };
+}
+
+export function parseBookingItem(raw: unknown): BookingItem {
+  const name = 'parseBookingItem';
+  if (!isWireRecord(raw)) throw wireShapeError(name, 'row');
+  const status = wireOneOf(STATUSES, raw.status);
+  const mode = wireOneOf(MODES, raw.mode);
+  const viewerRole = wireOneOf(VIEWER_ROLES, raw.viewer_role);
+  const cancelledBy = raw.cancelled_by === null ? null : wireOneOf(CANCELLED_BY, raw.cancelled_by);
+  if (typeof raw.id !== 'string') throw wireShapeError(name, 'id');
+  if (!status) throw wireShapeError(name, 'status');
+  if (!mode) throw wireShapeError(name, 'mode');
+  if (!isWireInstant(raw.starts_at)) throw wireShapeError(name, 'starts_at');
+  if (!isWireInstant(raw.ends_at)) throw wireShapeError(name, 'ends_at');
+  if (typeof raw.time_zone !== 'string') throw wireShapeError(name, 'time_zone');
+  if (!isWireStringOrNull(raw.customer_time_zone)) throw wireShapeError(name, 'customer_time_zone');
+  if (typeof raw.zone_assumed !== 'boolean') throw wireShapeError(name, 'zone_assumed');
+  if (!isWireInteger(raw.duration_minutes)) throw wireShapeError(name, 'duration_minutes');
+  if (!isWirePriceOrNull(raw.price)) throw wireShapeError(name, 'price');
+  if (!isWireStringOrNull(raw.currency)) throw wireShapeError(name, 'currency');
+  if (!isWireStringOrNull(raw.customer_note)) throw wireShapeError(name, 'customer_note');
+  if (!isWireStringOrNull(raw.decision_reason)) throw wireShapeError(name, 'decision_reason');
+  if (!isWireStringOrNull(raw.cancel_reason)) throw wireShapeError(name, 'cancel_reason');
+  if (cancelledBy === undefined) throw wireShapeError(name, 'cancelled_by');
+  if (!isWireInstant(raw.created_at)) throw wireShapeError(name, 'created_at');
+  if (!isWireInstantOrNull(raw.decided_at)) throw wireShapeError(name, 'decided_at');
+  if (!viewerRole) throw wireShapeError(name, 'viewer_role');
+  return {
+    id: raw.id,
+    status,
+    mode,
+    startsAt: raw.starts_at,
+    endsAt: raw.ends_at,
+    timeZone: raw.time_zone,
+    customerTimeZone: raw.customer_time_zone,
+    zoneAssumed: raw.zone_assumed,
+    durationMinutes: raw.duration_minutes,
+    price: raw.price,
+    currency: raw.currency,
+    customerNote: raw.customer_note,
+    decisionReason: raw.decision_reason,
+    cancelReason: raw.cancel_reason,
+    cancelledBy,
+    createdAt: raw.created_at,
+    decidedAt: raw.decided_at,
+    viewerRole,
+    service: parseServiceRef(raw.service),
+    business: parseBusinessRef(raw.business, name),
+    customer: parseCustomerRef(raw.customer),
+    can: parseCan(raw.can),
+  };
+}
+
+export function parseBookingMenu(raw: unknown): BookingMenu {
+  const name = 'parseBookingMenu';
+  if (!isWireRecord(raw)) throw wireShapeError(name, 'row');
+  const businessRow = raw.business;
+  if (!isWireRecord(businessRow) || !isWireStringOrNull(businessRow.time_zone)) throw wireShapeError(name, 'business');
+  const business = parseBusinessRef(businessRow, name);
+  const reason = raw.reason === null ? null : wireOneOf(MENU_REASONS, raw.reason);
+  if (reason === undefined) throw wireShapeError(name, 'reason');
+  if (typeof raw.bookable !== 'boolean' || raw.bookable !== (reason === null)) throw wireShapeError(name, 'bookable');
+  if (typeof raw.video_available !== 'boolean') throw wireShapeError(name, 'video_available');
+  if (!Array.isArray(raw.services)) throw wireShapeError(name, 'services');
+  return {
+    business: { ...business, timeZone: businessRow.time_zone },
+    bookable: raw.bookable,
+    reason,
+    videoAvailable: raw.video_available,
+    services: raw.services.map(parseServicePublic),
+  };
+}
+
+export function parseSlots(raw: unknown): SlotsWindow {
+  const name = 'parseSlots';
+  if (!isWireRecord(raw)) throw wireShapeError(name, 'row');
+  const reason = raw.reason === null ? null : wireOneOf(SLOT_REASONS, raw.reason);
+  if (reason === undefined) throw wireShapeError(name, 'reason');
+  if (typeof raw.bookable !== 'boolean' || raw.bookable !== (reason === null)) throw wireShapeError(name, 'bookable');
+  if (!isWireStringOrNull(raw.time_zone)) throw wireShapeError(name, 'time_zone');
+  if (!isWireIntegerOrNull(raw.session_minutes)) throw wireShapeError(name, 'session_minutes');
+  if (!isWireInstantOrNull(raw.horizon_ends_at)) throw wireShapeError(name, 'horizon_ends_at');
+  if (!Array.isArray(raw.slots) || !raw.slots.every(isWireInstant)) throw wireShapeError(name, 'slots');
+  if (!isWireInstant(raw.now)) throw wireShapeError(name, 'now');
+  // A bookable window carries its zone, length and horizon; an unbookable one carries no slots.
+  if (reason === null && (raw.time_zone === null || raw.session_minutes === null || raw.horizon_ends_at === null)) {
+    throw wireShapeError(name, 'bookable window');
+  }
+  return {
+    bookable: raw.bookable,
+    reason,
+    timeZone: raw.time_zone,
+    sessionMinutes: raw.session_minutes,
+    horizonEndsAt: raw.horizon_ends_at,
+    slots: raw.slots,
+    now: raw.now,
+  };
+}
+
+function parseBookingPage(raw: unknown): BookingPage {
+  const name = 'parseBookingPage';
+  if (!isWireRecord(raw) || !Array.isArray(raw.items)) throw wireShapeError(name, 'items');
+  if (!isWireStringOrNull(raw.next_cursor)) throw wireShapeError(name, 'next_cursor');
+  return { items: raw.items.map(parseBookingItem), nextCursor: raw.next_cursor };
+}
+
+// ── Calls ───────────────────────────────────────────────────────────────────────────────────
+
+/** A business's booking menu for the viewer: its services, whether it can be booked at all, and why not. */
+export async function fetchBookingMenu(businessId: string): Promise<BookingMenu> {
+  const { data, error } = await supabase.rpc('booking_menu', { p_business_id: businessId });
+  if (error) throw error;
+  return parseBookingMenu(data);
+}
+
+/**
+ * The offered instants in a window. The only caller of the slots route: the answer is shared by
+ * every viewer and cached at the edge, so the browser never asks the database for availability.
+ */
+export async function fetchSlots(serviceId: string, fromIso: string, toIso: string): Promise<SlotsWindow> {
+  const query = new URLSearchParams({ service: serviceId, from: fromIso, to: toIso });
+  const slots = parseSlots(await authedWorkerGet<unknown>(`${BOOKING_SLOTS_PATH}?${query.toString()}`));
+  noteServerClock(slots.now);
+  return slots;
+}
+
+/**
+ * Asks for a booking. The viewer's zone goes with it, so the server can say how the customer reads
+ * the time; the review step tells the customer so before the request is sent (ReviewStep). A
+ * request that got no answer at all (status 0) may still have been stored: asking again
+ * is safe, because the server answers a repeat of the same request with the booking it already holds.
+ */
+export async function createBooking(input: CreateBookingInput): Promise<BookingItem> {
+  const args = {
+    p_service_id: input.serviceId,
+    p_starts_at: input.startsAt,
+    p_mode: input.mode,
+    p_note: input.note ?? null,
+    p_customer_time_zone: viewerTimeZone(),
+  };
+  let result = await supabase.rpc('booking_create', args);
+  if (result.error && result.status === 0) result = await supabase.rpc('booking_create', args);
+  if (result.error) throw result.error;
+  return parseBookingItem(result.data);
+}
+
+/** The specialist's answer to a request: approve it, or reject it with an optional reason. */
+export async function decideBooking(id: string, decision: 'approve' | 'reject', reason?: string | null): Promise<BookingItem> {
+  const { data, error } = await supabase.rpc('booking_decide', { p_booking_id: id, p_decision: decision, p_reason: reason ?? null });
+  if (error) throw error;
+  return parseBookingItem(data);
+}
+
+/** Cancels a booking from either side. The server decides whether this party may, and whether a reason is needed. */
+export async function cancelBooking(id: string, reason?: string | null): Promise<BookingItem> {
+  const { data, error } = await supabase.rpc('booking_cancel', { p_booking_id: id, p_reason: reason ?? null });
+  if (error) throw error;
+  return parseBookingItem(data);
+}
+
+/**
+ * One page of a list, in the order the scope defines. The cursor is opaque: pass back what the last
+ * page returned, and nothing else. A page is at most 100 rows, so a long list is loaded page by page.
+ */
+export async function listBookings(
+  query: BookingListQuery,
+  page: { limit?: number; cursor?: string | null } = {},
+): Promise<BookingPage> {
+  const selector = 'counterpart' in query
+    ? { p_counterpart: query.counterpart }
+    : { p_as: query.as, p_scope: query.scope };
+  const { data, error } = await supabase.rpc('booking_list', {
+    ...selector,
+    p_limit: page.limit,
+    p_cursor: page.cursor ?? undefined,
+  });
+  if (error) throw error;
+  return parseBookingPage(data);
+}
+
+// ── Errors ──────────────────────────────────────────────────────────────────────────────────
+
+/** Each booking hint the server raises, as the message the customer or specialist reads. */
+const BOOKING_HINT_KEYS: Record<string, string> = {
+  booking_own_service: 'bookingErrorOwnService',
+  booking_unavailable: 'bookingErrorUnavailable',
+  booking_slot_taken: 'bookingErrorSlotTaken',
+  booking_slot_invalid: 'bookingErrorSlotInvalid',
+  booking_state_invalid: 'bookingErrorStateInvalid',
+  booking_expired: 'bookingErrorExpired',
+  booking_mode_invalid: 'bookingErrorMode',
+  booking_note_invalid: 'bookingErrorNote',
+  booking_reason_required: 'bookingErrorReasonRequired',
+  booking_reason_invalid: 'bookingErrorReasonInvalid',
+  booking_decision_invalid: 'bookingErrorDecision',
+  booking_list_invalid: 'bookingErrorList',
 };
 
-/** The message to show for a failed booking write: the refusal's own, or the caller's general one. */
-export function bookingErrorMessageKey(error: unknown, fallbackKey: string): string {
-  const refusal = bookingRefusal(error);
-  return refusal ? BOOKING_REFUSAL_MESSAGE[refusal] : fallbackKey;
+const BOOKING_GENERIC_KEY = 'bookingErrorGeneric';
+
+/**
+ * The message for a failed booking call. The shared rules (signed out, blocked, pending compliance,
+ * the three rate limits, text refused) come first, from the scheduling mapper they share with the
+ * service and availability screens. Anything the mapping does not name gets the generic message.
+ */
+export function bookingErrorMessageKey(error: unknown): string {
+  const shared = sharedSchedulingErrorKey(error);
+  if (shared) return shared;
+  const refusal = rpcRefusal(error);
+  if (!refusal) return BOOKING_GENERIC_KEY;
+  // The limit's details say which of its two caps was reached (A5): each has its own sentence.
+  if (refusal.hint === 'booking_limit_reached') {
+    if (refusal.details === 'pending') return 'bookingErrorLimitPending';
+    if (refusal.details === 'open') return 'bookingErrorLimitOpen';
+    return BOOKING_GENERIC_KEY;
+  }
+  return BOOKING_HINT_KEYS[refusal.hint] ?? BOOKING_GENERIC_KEY;
+}
+
+// ── Cache ───────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Brings every mounted view of the schedule up to date after a write. Only the queries on screen
+ * refetch (TanStack's default), so a write costs the reads it actually needs. There are no
+ * optimistic writes: the server's status and `can` are the only truth.
+ */
+export async function invalidateScheduling(queryClient: QueryClient, viewerId: string): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.bookings.all }),
+    queryClient.invalidateQueries({ queryKey: hubQueryKeys.root }),
+    queryClient.invalidateQueries({ queryKey: mentoringUpcomingKey(viewerId) }),
+  ]);
 }

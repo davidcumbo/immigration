@@ -182,4 +182,10 @@ describe('GET /api/business/suggestions — payload and caching', () => {
     expect(cacheKeys.businessSuggestions(BUSINESS_ID))
       .not.toBe(cacheKeys.businessSuggestions('another-business'));
   });
+
+  it('keys under its own v2 segment, so an entry written before the ISO-currency services is never read', () => {
+    // Entries live up to ten minutes and the old ones carry currency labels ('Kwanza') that the
+    // new client's Intl formatting throws on: the release orphans them instead of serving them.
+    expect(cacheKeys.businessSuggestions(BUSINESS_ID)).toBe(`himmi:v2:business:suggestions:v2:${BUSINESS_ID}`);
+  });
 });

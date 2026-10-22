@@ -23,6 +23,7 @@
  * .mcp.json. Project ref: SUPABASE_PROJECT_REF or the default below.
  */
 import { readFileSync } from 'node:fs';
+import { schedulingInjection } from './scheduling_migrations.mjs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
@@ -83,6 +84,7 @@ async function discoverActors() {
 function preamble() {
   return `
 begin;
+${schedulingInjection()}
 update public.recommendation_settings
    set recommendations_enabled = true, learning_enabled = true, rollout_percent = 100
  where id;
@@ -667,13 +669,25 @@ insert into results select 'fatigue hoist: communities still exclude a fatigued 
 select set_config('request.jwt.claims', '', true);
 select set_config('request.jwt.claim.sub', '', true);
 with svc as (select id, business_id from public.services where status='active' limit 1)
-insert into public.bookings (user_id, business_id, service_id, status, booking_date, booking_time)
-select '${a}', business_id, id, 'approved', current_date + 400, time '03:17' from svc where svc.id is not null;
+insert into public.bookings (user_id, business_id, service_id, status, starts_at, ends_at, busy_until, time_zone, duration_minutes, mode)
+select '${a}', business_id, id, 'approved', (current_date + 400 + time '03:17') at time zone 'UTC',
+       (current_date + 400 + time '04:17') at time zone 'UTC', (current_date + 400 + time '04:17') at time zone 'UTC', 'UTC', 60, 'standard'
+  from svc where svc.id is not null;
 ${actAs(a)}
 insert into results select 'an already-booked service is excluded from services recs',
   case when (select count(*) from public.services where status='active') = 0 or not exists (
     select 1 from jsonb_array_elements(public.rec_surface_services(50,0)->'items') i
     where (i->>'id')::uuid = (select id from public.services where status='active' limit 1)
+  ) then 'PASS' else 'FAIL' end;
+-- Paused and archived services are not recommended (the listed predicates of rec_surface_services, A13/A37).
+select set_config('request.jwt.claims', '', true);
+select set_config('request.jwt.claim.sub', '', true);
+update public.services set paused = true where id = (select id from public.services where status='active' order by id limit 1);
+${actAs(a)}
+insert into results select 'a paused service is excluded from services recs',
+  case when not exists (
+    select 1 from jsonb_array_elements(public.rec_surface_services(50,0)->'items') i
+    where (i->>'id')::uuid in (select id from public.services where paused)
   ) then 'PASS' else 'FAIL' end;
 
 -- Home Feed sessions rollout gate.

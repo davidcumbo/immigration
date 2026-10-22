@@ -133,7 +133,6 @@ body .market-search > .market-search-avatar {
 }
 :is(#root, body) .market-search > .ui-control { width: 34px; height: 34px; }
 :is(#root, body) .market-search > .ui-control > svg { width: 18px; height: 18px; }
-:is(#root, body) .market-search > .ui-control--primary { color: #000000; font-weight: 700; }
 :root:not([data-theme="light"]) .market-search { --color-muted-foreground: #d7dadc; }
 body .market-search > .ui-input::placeholder { color: var(--color-muted-foreground); opacity: 0.75; }
 body .market-search > .ui-input:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 1px; }

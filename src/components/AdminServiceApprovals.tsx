@@ -6,24 +6,52 @@ import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
+import { localeTag } from '../lib/i18n/language';
+import {
+  CONFIRMATION_LABEL_KEYS, VIDEO_MODE_LABEL_KEYS, formatServicePrice, formatSession,
+  type ServiceConfirmation, type ServiceVideoMode,
+} from '../lib/serviceCatalog';
+import { rpcRefusal } from '../lib/rpcFallback';
 import { Skeleton } from './ui/Skeleton';
+import { AdminMentoringVideoSwitch } from './AdminMentoringVideoSwitch';
 
 type QueueFilter = 'pending' | 'active' | 'rejected';
 
 interface QueueService {
   id: string;
   business_id: string | null;
-  title: string | null;
-  name: string | null;
+  title: string;
   description: string | null;
-  price: number | null;
-  amount: number | null;
+  price: number;
   currency: string | null;
-  duration: string | null;
+  session_minutes: number;
+  confirmation: ServiceConfirmation;
+  video_mode: ServiceVideoMode;
   status: QueueFilter;
   admin_message: string | null;
   created_at: string;
+  updated_at: string;
   business?: { business_name: string | null } | null;
+}
+
+const PILL_CLASS = 'text-xs font-bold text-muted-foreground bg-surface-2 border border-border px-2 py-0.5 rounded-sm';
+
+/**
+ * moderate_service refuses a service the moderator's own business owns (42501), one already archived
+ * (P0002) and one its owner edited after the moderator read it (409 service_changed). Each is a
+ * decision the moderator can understand and act on, so each gets its own sentence rather than the
+ * database's message; anything else is a failure to retry.
+ */
+function isServiceChanged(error: unknown): boolean {
+  return rpcRefusal(error)?.hint === 'service_changed';
+}
+
+function moderationErrorKey(error: unknown): string {
+  if (isServiceChanged(error)) return 'adminServiceChanged';
+  const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : null;
+  if (code === '42501') return 'adminServiceOwnBusiness';
+  if (code === 'P0002') return 'adminServiceArchived';
+  return 'adminModerationError';
 }
 
 /**
@@ -32,7 +60,7 @@ interface QueueService {
  * A new service is born 'pending' (the `enforce_service_moderation` trigger
  * forces it, whatever the client sends) and stays out of `services_select_public`
  * until an admin approves it here. Decision + owner notification + audit all
- * happen inside `moderate_service`.
+ * happen inside `moderate_service`. Archived services have left the queue.
  */
 interface AdminServiceApprovalsProps {
   /** Notified whenever this queue's pending count changes, so a parent tab bar can badge itself. */
@@ -40,8 +68,9 @@ interface AdminServiceApprovalsProps {
 }
 
 export const AdminServiceApprovals: React.FC<AdminServiceApprovalsProps> = ({ onPendingCountChange }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { addToast } = useToast();
+  const locale = localeTag(language);
 
   const [filter, setFilter] = useState<QueueFilter>('pending');
   const [services, setServices] = useState<QueueService[]>([]);
@@ -58,11 +87,12 @@ export const AdminServiceApprovals: React.FC<AdminServiceApprovalsProps> = ({ on
       const [{ data, error }, { count }] = await Promise.all([
         supabase
           .from('services')
-          .select('id, business_id, title, name, description, price, amount, currency, duration, status, admin_message, created_at, business:business_profiles(business_name)')
+          .select('id, business_id, title, description, price, currency, session_minutes, confirmation, video_mode, status, admin_message, created_at, updated_at, business:business_profiles(business_name)')
           .eq('status', filter)
+          .is('archived_at', null)
           .order('created_at', { ascending: filter === 'pending' })
           .limit(100),
-        supabase.from('services').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+        supabase.from('services').select('id', { count: 'exact', head: true }).eq('status', 'pending').is('archived_at', null),
       ]);
       if (error) throw error;
       setServices((data || []) as unknown as QueueService[]);
@@ -84,6 +114,8 @@ export const AdminServiceApprovals: React.FC<AdminServiceApprovalsProps> = ({ on
         p_service_id: service.id,
         p_status: status,
         p_note: notes[service.id]?.trim() || null,
+        // The version the moderator reviewed: an edit made since is refused, never approved unseen.
+        p_seen_updated_at: service.updated_at,
       });
       if (error) throw error;
       addToast(
@@ -95,9 +127,11 @@ export const AdminServiceApprovals: React.FC<AdminServiceApprovalsProps> = ({ on
       setNotes((prev) => { const next = { ...prev }; delete next[service.id]; return next; });
       setServices((prev) => prev.filter((s) => s.id !== service.id));
       setPendingCount((c) => Math.max(0, c - 1));
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error moderating service:', err);
-      addToast(err?.message || t('adminModerationError') || 'Erro ao moderar o serviço.', 'error');
+      addToast(t(moderationErrorKey(err)), 'error');
+      // The queue shows the owner's new text, to be reviewed again before any decision.
+      if (isServiceChanged(err)) void load();
     } finally {
       setBusyId(null);
     }
@@ -105,6 +139,8 @@ export const AdminServiceApprovals: React.FC<AdminServiceApprovalsProps> = ({ on
 
   return (
     <div className="bg-background border border-border rounded-sm overflow-hidden">
+      {/* Face-to-face is a mode of the services: its switch lives on top of their queue. */}
+      <AdminMentoringVideoSwitch />
       <div className="p-5 sm:p-6 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h3 className="text-sm font-semibold text-foreground">
@@ -157,7 +193,6 @@ export const AdminServiceApprovals: React.FC<AdminServiceApprovalsProps> = ({ on
         <div className="p-5 sm:p-6 space-y-4">
           {services.map((service) => {
             const isBusy = busyId === service.id;
-            const price = service.price ?? service.amount;
             return (
               <div key={service.id} className="bg-surface border border-border rounded-sm p-4 sm:p-5">
                 <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -165,7 +200,7 @@ export const AdminServiceApprovals: React.FC<AdminServiceApprovalsProps> = ({ on
                     <Briefcase size={14} className="text-muted-foreground" />
                   </div>
                   <span className="text-sm font-bold text-foreground">
-                    {service.title || service.name || t('anonymous') || 'Serviço'}
+                    {service.title}
                   </span>
                   {service.business_id && (
                     <a
@@ -188,15 +223,11 @@ export const AdminServiceApprovals: React.FC<AdminServiceApprovalsProps> = ({ on
                 )}
 
                 <div className="flex flex-wrap gap-2 mb-3">
-                  {price != null && (
-                    <span className="text-xs font-bold text-muted-foreground bg-surface-2 border border-border px-2 py-0.5 rounded-sm">
-                      {price} {service.currency || 'EUR'}
-                    </span>
-                  )}
-                  {service.duration && (
-                    <span className="text-xs font-bold text-muted-foreground bg-surface-2 border border-border px-2 py-0.5 rounded-sm">
-                      {service.duration}
-                    </span>
+                  <span className={PILL_CLASS}>{formatSession(service.session_minutes, locale)}</span>
+                  <span className={PILL_CLASS}>{formatServicePrice(service.price, service.currency, locale, t('serviceFree'))}</span>
+                  <span className={PILL_CLASS}>{t(CONFIRMATION_LABEL_KEYS[service.confirmation])}</span>
+                  {service.video_mode !== 'off' && (
+                    <span className={PILL_CLASS}>{`${t('adminServiceFaceToFace')} · ${t(VIDEO_MODE_LABEL_KEYS[service.video_mode])}`}</span>
                   )}
                 </div>
 

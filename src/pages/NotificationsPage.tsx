@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Bell, CalendarCheck, CheckCircle, ChevronRight, Clock, FileText, RotateCw, Trash2, UserPlus } from 'lucide-react';
+import { AlertCircle, Bell, CalendarCheck, CalendarClock, CalendarX, CheckCircle, ChevronRight, Clock, FileText, RotateCw, Trash2, UserPlus } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -273,7 +273,7 @@ function NotificationsSkeleton() {
 
 function NotificationRow({ notification, locale, removeLabel, onOpen, onDelete }: { notification: Notification; locale: string; removeLabel: string; onOpen: () => void; onDelete: () => void }) {
   const type = typeof notification.type === 'string' ? notification.type : '';
-  const Icon = type.includes('document') ? FileText : type.includes('reminder') ? Clock : type.includes('rejected') ? AlertCircle : type.includes('confirmed') || type.includes('approved') ? CheckCircle : type.includes('booking') || type.includes('appointment') ? CalendarCheck : type.includes('companion') ? UserPlus : Bell;
+  const Icon = type.includes('document') ? FileText : type.includes('reminder') ? Clock : type.includes('rejected') ? AlertCircle : type.includes('cancelled') || type.includes('expired') ? CalendarX : type === 'scheduling_setup' ? CalendarClock : type.includes('confirmed') || type.includes('approved') ? CheckCircle : type.includes('booking') || type.includes('appointment') ? CalendarCheck : type.includes('companion') ? UserPlus : Bell;
   const createdAt = new Date(notification.created_at);
   const hasValidDate = !Number.isNaN(createdAt.getTime());
   const time = hasValidDate

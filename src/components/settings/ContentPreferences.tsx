@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
-import { cn } from '../../lib/utils';
 import { UiSectionLabel, UiCard, UiRow, UiChips } from '../ui/Surface';
+import { Switch } from '../ui/Switch';
 import {
   fetchRecPreferences,
   fetchRecProfile,
@@ -43,41 +43,6 @@ const GOAL_OPTIONS: RecIntentType[] = [
   'settle_in_country',
   'start_business',
 ];
-
-/** Matches the toggle used by the relationship-mode switch directly above this panel. */
-function Toggle({
-  checked,
-  disabled,
-  onToggle,
-  label,
-}: {
-  checked: boolean;
-  disabled?: boolean;
-  onToggle: () => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={onToggle}
-      disabled={disabled}
-      className={cn(
-        'w-12 h-6 rounded-full relative shrink-0 transition-colors disabled:opacity-50',
-        checked ? 'bg-accent' : 'bg-border'
-      )}
-    >
-      <span
-        className={cn(
-          'absolute top-1 w-4 h-4 bg-white rounded-full transition-all',
-          checked ? 'left-7' : 'left-1'
-        )}
-      />
-    </button>
-  );
-}
 
 export function ContentPreferences() {
   const { t } = useLanguage();
@@ -154,21 +119,19 @@ export function ContentPreferences() {
       <UiSectionLabel>{t('recSectionTitle')}</UiSectionLabel>
       <UiCard>
         <UiRow title={t('recPersonalizedLabel')} desc={t('recPersonalizedDesc')}>
-          <Toggle
+          <Switch
             checked={prefs.personalizedRecommendations}
             disabled={saving}
             label={t('recPersonalizedLabel')}
-            onToggle={() =>
-              void patch({ personalizedRecommendations: !prefs.personalizedRecommendations })
-            }
+            onChange={(next) => void patch({ personalizedRecommendations: next })}
           />
         </UiRow>
         <UiRow title={t('recUseActivityLabel')} desc={t('recUseActivityDesc')}>
-          <Toggle
+          <Switch
             checked={prefs.useActivity}
             disabled={saving}
             label={t('recUseActivityLabel')}
-            onToggle={() => void patch({ useActivity: !prefs.useActivity })}
+            onChange={(next) => void patch({ useActivity: next })}
           />
         </UiRow>
       </UiCard>

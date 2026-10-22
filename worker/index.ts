@@ -23,13 +23,16 @@
  *   - POST /api/delete    → authenticated delete of an own R2 object
  *   - GET  /media/<key>   → serve a PUBLIC R2 object (long-cache); refuses private/ keys
  *   - GET  /private/<key> → serve a PRIVATE R2 object, only with a valid ?exp&sig signature
- *   - POST /api/mentoring/join, GET /api/mentoring/upcoming, POST /api/mentoring/timezone
+ *   - POST /api/mentoring/join, GET /api/mentoring/upcoming
  *                         → video mentoring (worker/mentoring/api.ts): the caller's OWN RealtimeKit
- *                           participant token for an approved booking's session, the sessions
- *                           ahead, the business's time zone. Who may join is the database's answer
- *                           on every request; the token is sealed in the row and opened here. Every
- *                           answer carries `now`, this Worker's clock, which the browser's timers
- *                           follow instead of the device's.
+ *                           participant token for an approved booking's session, and the sessions
+ *                           ahead. Who may join is the database's answer on every request; the
+ *                           token is sealed in the row and opened here. Every answer carries `now`,
+ *                           this Worker's clock, which the browser's timers follow instead of the
+ *                           device's.
+ *   - GET  /api/bookings/slots → a service's free booking times (worker/bookings/api.ts): one shared
+ *                           cache entry per service-week, filled through the shared-read semaphore,
+ *                           never a database read per viewer.
  *   - everything else     → static SPA assets (env.ASSETS, SPA fallback)
  *
  * AI credits: both AI routes above debit a per-user Postgres wallet (ai_credit_wallets, see
@@ -52,8 +55,10 @@
  *   system. In this file's own code SUPABASE_SERVICE_ROLE_KEY is used in exactly ONE code path —
  *   the webhook handler's calls to complete_credit_purchase()/expire_credit_purchase(); every
  *   other use goes through an allowlist of named functions: HIMMIH Ads' `adsServiceRpc` (see
- *   callServiceRoleRpc below for that list) and video mentoring's `mentoringServiceRpc`
- *   (worker/mentoring/api.ts, the lease functions only). Use `.dev.vars` (gitignored) with Stripe
+ *   callServiceRoleRpc below for that list), video mentoring's `mentoringServiceRpc`
+ *   (worker/mentoring/api.ts, the lease functions only) and the shared-read semaphore's
+ *   SHARED_READ_SERVICE_RPC_FUNCTIONS (the RateLimiter object below, reached only through
+ *   worker/cache/rpc.ts callSharedServiceRpc). Use `.dev.vars` (gitignored) with Stripe
  *   TEST keys for local `wrangler dev` (verify with `stripe listen --forward-to
  *   .../api/credits/webhook`); only `wrangler secret put` the live keys once ready to ship.
  *   REALTIMEKIT_API_TOKEN (an account-owned Cloudflare API token with ONLY the Realtime Admin
@@ -200,11 +205,12 @@ import {
 import { chatEventFromRow, chatHubMode, publishChatEvent, senderDisplayName } from './realtime/publish';
 import type { ChatTable } from '../src/lib/chatHub/protocol';
 import {
-  MENTORING_JOIN_ROUTE, MENTORING_TIMEZONE_ROUTE, MENTORING_UPCOMING_ROUTE,
-  handleMentoringJoin, handleMentoringTimezone, handleMentoringUpcoming, type MentoringDeps,
+  MENTORING_JOIN_ROUTE, MENTORING_UPCOMING_ROUTE, handleMentoringJoin, handleMentoringUpcoming, type MentoringDeps,
 } from './mentoring/api';
 import type { MentoringEnv } from './mentoring/config';
 import { runMentoringProvisioning } from './mentoring/provision';
+import { BOOKING_SLOTS_ROUTE, handleBookingSlots, type BookingSlotsDeps } from './bookings/api';
+import { callSharedServiceRpc } from './cache/rpc';
 
 /**
  * Video mentoring's own vars and secrets (MENTORING_VIDEO, REALTIMEKIT_*, MENTORING_TOKEN_KEY…)
@@ -320,8 +326,9 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   /**
    * "off" (default) | "on": run the database's recurring jobs from this Worker's cron instead of
    * pg_cron (worker/jobs/dbJobs.ts). Born off, and it MUST stay off until the matching pg_cron jobs
-   * are unscheduled — two of the three send email or advance advertising state, so running both
-   * schedulers at once fires them twice.
+   * are unscheduled — two of the three it took over send email or advance advertising state, so
+   * running both schedulers at once fires them twice. booking_housekeeping has no pg_cron
+   * counterpart: while this is off, nothing expires or completes bookings.
    */
   DB_JOBS?: string;
   /**
@@ -456,7 +463,6 @@ const POST_API_PATHS = new Set([
   CHAT_TICKET_ROUTE,
   CHAT_REVOKE_ROUTE,
   MENTORING_JOIN_ROUTE,
-  MENTORING_TIMEZONE_ROUTE,
 ]);
 
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
@@ -499,6 +505,7 @@ const GET_API_PATHS = new Set([
   "/api/social/ad-context",
   "/api/social/ad-inventory-preview",
   MENTORING_UPCOMING_ROUTE,
+  BOOKING_SLOTS_ROUTE,
 ]);
 
 /**
@@ -695,7 +702,7 @@ const CONTENT_SECURITY_POLICY = [
   "media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://rtk-assets.realtime.cloudflare.com",
   // The chat hub's WebSocket is same-site, but not every browser extends 'self' to wss:, so the
   // three hosts the app is served from are named. Additive — nothing else in the policy moves.
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://immitrip.com wss://www.immitrip.com wss://immi7.pages.dev https://challenges.cloudflare.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://api.realtime.cloudflare.com https://api-silos.realtime.cloudflare.com https://da-collector.realtime.cloudflare.com https://location.realtime.cloudflare.com wss://socket-edge.realtime.cloudflare.com https://rtk-assets.realtime.cloudflare.com",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://immitrip.com wss://www.immitrip.com wss://immi7.pages.dev https://challenges.cloudflare.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://api.realtime.cloudflare.com https://api-silos.realtime.cloudflare.com https://da-collector.realtime.cloudflare.com https://location.realtime.cloudflare.com wss://api.realtime.cloudflare.com wss://socket-edge.realtime.cloudflare.com https://rtk-assets.realtime.cloudflare.com",
   "frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com",
   "object-src 'none'",
   "base-uri 'self'",
@@ -1141,6 +1148,14 @@ const SHARED_READ_RPC_FUNCTIONS = new Set([
   "get_cached_short_context",
   "get_cached_short_hub",
 ]);
+/**
+ * Shared reads granted to service_role only (worker/cache/rpc.ts callSharedServiceRpc): the
+ * object, not the caller, authenticates upstream with SUPABASE_SERVICE_ROLE_KEY, so a function
+ * here needs no caller token and ignores any it receives. booking_slots_shared is the free-times
+ * generator behind GET /api/bookings/slots — viewer-independent, cached per service-week, and
+ * out of the browser's reach. Adding a name is a security review: the key bypasses RLS.
+ */
+const SHARED_READ_SERVICE_RPC_FUNCTIONS = new Set(["booking_slots_shared"]);
 
 /** A serialized, durable counter used for cost and abuse controls. */
 // The AI assistant's per-user conversation store. Durable Object classes must be exported
@@ -1182,11 +1197,23 @@ export class RateLimiter implements DurableObject {
       return Response.json({ error: "Invalid RPC request." }, { status: 400 });
     }
     const functionName = typeof input.functionName === "string" ? input.functionName : "";
-    if (!SHARED_READ_RPC_FUNCTIONS.has(functionName) || !input.body || typeof input.body !== "object" || Array.isArray(input.body)) {
+    const asService = SHARED_READ_SERVICE_RPC_FUNCTIONS.has(functionName);
+    if ((!asService && !SHARED_READ_RPC_FUNCTIONS.has(functionName)) || !input.body || typeof input.body !== "object" || Array.isArray(input.body)) {
       return Response.json({ error: "RPC not allowed." }, { status: 400 });
     }
-    const token = getBearerToken(request);
-    if (!token || token.length > 4096) return Response.json({ error: "Unauthorized." }, { status: 401 });
+    let apikey: string;
+    let bearer: string;
+    if (asService) {
+      const serviceKey = this.env.SUPABASE_SERVICE_ROLE_KEY;
+      if (!serviceKey) return Response.json({ error: "RPC coordinator unavailable." }, { status: 503 });
+      apikey = serviceKey;
+      bearer = serviceKey;
+    } else {
+      const token = getBearerToken(request);
+      if (!token || token.length > 4096) return Response.json({ error: "Unauthorized." }, { status: 401 });
+      apikey = this.env.SUPABASE_ANON_KEY;
+      bearer = token;
+    }
     const queuedAt = Date.now();
     try {
       await this.acquireSharedRpcSlot();
@@ -1198,8 +1225,8 @@ export class RateLimiter implements DurableObject {
       const response = await fetch(`${this.env.SUPABASE_URL}/rest/v1/rpc/${functionName}`, {
         method: "POST",
         headers: {
-          apikey: this.env.SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${token}`,
+          apikey,
+          Authorization: `Bearer ${bearer}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify(input.body),
@@ -2017,7 +2044,6 @@ function chatHubDeps(env: Env): ChatHubDeps {
  */
 function mentoringDeps(env: Env, ctx: ExecutionContext): MentoringDeps {
   return {
-    securityHeaders: SECURITY_HEADERS,
     getBearerToken,
     getUserId: (token) => getUserId(token, env),
     getUserIdFresh: (token) => getUserIdFresh(token, env),
@@ -2028,6 +2054,22 @@ function mentoringDeps(env: Env, ctx: ExecutionContext): MentoringDeps {
     hasPendingCompliance: (token) => hasPendingCompliance(token, env),
     complianceMessage: COMPLIANCE_LOCK_MESSAGE,
     waitUntil: (promise) => ctx.waitUntil(promise),
+  };
+}
+
+/**
+ * The booking-times route (worker/bookings/api.ts): the session check and the Durable Object
+ * limiter every route has, the platform's cache tier, and the one service-role read it may make —
+ * booking_slots_shared through the shared-read semaphore. Nothing per viewer reaches Postgres.
+ */
+function bookingSlotsDeps(env: Env): BookingSlotsDeps {
+  return {
+    getBearerToken,
+    getUserId: (token) => getUserId(token, env),
+    json,
+    allowRateLimit: (userId, bucket, windowSeconds, max, cost) => allowRateLimit(userId, bucket, windowSeconds, max, env, cost),
+    cache: env,
+    callSharedServiceRpc: (functionName, body) => callSharedServiceRpc(env, functionName, body),
   };
 }
 
@@ -7082,8 +7124,10 @@ const handlers = {
       if (pathname === MENTORING_UPCOMING_ROUTE && request.method === "GET") {
         return await handleMentoringUpcoming(request, env, mentoringDeps(env, ctx));
       }
-      if (pathname === MENTORING_TIMEZONE_ROUTE && request.method === "POST") {
-        return await handleMentoringTimezone(request, env, mentoringDeps(env, ctx));
+      // Booking times (worker/bookings/): a shared week per service from the cache, on a miss the
+      // service-role generator behind the shared-read semaphore — never a read per viewer.
+      if (pathname === BOOKING_SLOTS_ROUTE && request.method === "GET") {
+        return await handleBookingSlots(request, bookingSlotsDeps(env));
       }
       if (pathname === "/api/feed/page" && request.method === "GET") {
         return await handleFeedPage(request, url, env);
@@ -7214,7 +7258,7 @@ const handlers = {
     }
     // The database's own recurring jobs, moved off pg_cron (worker/jobs/dbJobs.ts). A no-op while
     // DB_JOBS is "off", which is where it stays until the pg_cron jobs are unscheduled: two of the
-    // three have outward side effects and running both schedulers would fire them twice.
+    // three it took over have outward side effects and running both schedulers would fire them twice.
     ctx.waitUntil(
       runDatabaseJobs(env).then(
         (outcome) => {

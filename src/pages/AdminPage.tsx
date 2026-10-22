@@ -1263,7 +1263,7 @@ export function AdminPage() {
         const [posts, business, services, menus, accommodations] = await Promise.all([
           supabase.from('posts').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
           supabase.from('business_profiles').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-          supabase.from('services').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+          supabase.from('services').select('id', { count: 'exact', head: true }).eq('status', 'pending').is('archived_at', null),
           supabase.from('interactive_menus').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
           supabase.from('accommodations').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
         ]);
