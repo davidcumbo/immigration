@@ -5376,15 +5376,7 @@ const fr: Record<string, string> = {
   "mentoringSwapViews": "Inverser les images",
   "mentoringCallDropped": "L'appel a été coupé. Ouvrez la session pour revenir.",
   "mentoringRetrying": "Pas de connexion au serveur. Nouvelle tentative…",
-  "mentoringRetryingIn": "Trop de tentatives d'affilée. Nouvelle tentative dans {seconds} s…",
-  "relocExternalTitle": "Offres hors de la plateforme",
-  "relocExternalDesc": "Rien sur HIMMIH Talent pour cette recherche : nous avons cherché sur des sites d'emploi autorisés (Adzuna, Jooble, Remotive, Arbeitnow). Chaque offre s'ouvre sur la page de la source ; la candidature se fait là-bas.",
-  "relocExternalPending": "Aucune source externe d'offres n'est configurée pour le moment. Dès qu'il y en aura une, les résultats apparaîtront ici — rien n'est inventé entre-temps.",
-  "relocExternalNone": "Les sources externes n'ont pas non plus d'offres pour cette recherche.",
-  "relocExternalSource": "Source : {name}",
-  "relocExternalUnavailable": "{name} n'a pas répondu cette fois.",
-  "relocExternalRemote": "À distance",
-  "relocExternalSearching": "Recherche dans les sources externes…",
+  "mentoringRetryingIn": "Trop de tentatives d'affilée. Nouvelle tentative dans {seconds} s…"
 };
 
 export default fr;

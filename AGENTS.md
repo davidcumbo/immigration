@@ -24,6 +24,13 @@ Always respect the following design instructions to maintain a cohesive, profess
   - Always ensure a professional, highly readable contrast between black text and blue backgrounds (`#1d9bf0`). All lettering/icons on blue backgrounds must be black (`text-black`).
   - Use thick, bold weights (`font-bold`, `font-black`) for letters above the blue accent color to guarantee readability.
 
+# Jobs
+
+- **HIMMIH Talent only** (owner's rule, 2026-10-22, "para evitar burlas"): every job a member or
+  Panfilo.ai sees is an opening posted by an organization on the platform. No route, tool, feed or
+  page reads an outside job board, aggregator or Google, and none may be added. HIMMIH's own jobs
+  may be published outward (JobPosting structured data on the public job page); nothing comes in.
+
 # Security Inheritance
 
 - Treat every text field, chat, comment, review, rich-text block, link, AI prompt,

@@ -153,13 +153,6 @@ export const TTL = {
    * article titles — they change on a human timescale, like the business suggestions rail.
    */
   PANFILO_CATALOG: 10 * 60,
-  /**
-   * Jobs from the authorized external boards (worker/jobs/external.ts), per provider and search.
-   * Boards refresh on a human timescale and every provider meters its API: fifteen minutes keeps
-   * a member's repeated searches, and the model's, from spending the quota, while a new posting
-   * still shows the same quarter hour.
-   */
-  EXTERNAL_JOBS: 15 * 60,
 
   /**
    * The Home aggregator's candidate pools (worker/feed/leaves.ts). Refreshed by the Worker's

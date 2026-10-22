@@ -44,7 +44,6 @@ function harness(world: World = {}) {
     openJobs: async () => (world.jobs === undefined ? [] : world.jobs),
     list: async (name) => world.lists?.[name] ?? [],
     travelProviders: () => [],
-    externalJobs: async () => ({ providers: [], jobs: [], errors: [], pending: true }),
   };
   const deps: ExecutorDeps = {
     tools,

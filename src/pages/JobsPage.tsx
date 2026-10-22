@@ -16,7 +16,6 @@ import { TalentTabs } from '../components/talentProfile/TalentTabs';
 import type { TalentProfile } from '../talentProfile/model';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { organizationPath } from '../lib/organizationPage';
-import { ExternalJobsFallback } from '../components/jobs/ExternalJobs';
 import { buildJobPosting } from '../lib/jobPostingSchema';
 import { useJsonLd } from '../lib/useJsonLd';
 
@@ -242,10 +241,7 @@ function JobsList() {
         ) : error ? (
           <UiEmptyState icon={<Briefcase size={28} />} title={t('talentError')} />
         ) : visible.length === 0 ? (
-          <>
-            <UiEmptyState icon={<Briefcase size={28} />} title={t('talentNoJobs')} desc={t('talentNoJobsDesc')} />
-            <ExternalJobsFallback query={query.trim()} location={location.trim()} userId={(session as { user?: { id?: string } } | null)?.user?.id} />
-          </>
+          <UiEmptyState icon={<Briefcase size={28} />} title={t('talentNoJobs')} desc={t('talentNoJobsDesc')} />
         ) : (
           <>
             <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">

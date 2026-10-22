@@ -121,7 +121,6 @@ import { handleAuthRequest, type AuthGatewayDeps } from './auth/gateway';
 import { applyAuthGuard, parseAuthGuardOp, type AuthGuardOp, type AuthGuardResult, type AuthGuardState } from './auth/guard';
 import { adsServiceRpc, handleAdsRequest, handleAdsStripeEvent, type AdsDeps } from './ads/api';
 import { AI_SUBSCRIPTION_PURPOSE, handleSubscriptionStripeEvent } from './billing/subscriptions';
-import { EXTERNAL_JOBS_PENDING_MESSAGE, searchExternalJobs, type ExternalJobsEnv } from './jobs/external';
 import { handleBusinessRequest } from './business/api';
 import { loadReferenceGeo } from './cache/referenceGeo';
 import { loadHomeSidebar } from './cache/homeSidebar';
@@ -218,7 +217,7 @@ import { callSharedServiceRpc } from './cache/rpc';
  * are declared, with their doc comments, in MentoringEnv (worker/mentoring/config.ts), the one
  * module that reads them — the same arrangement as the chat hub's ChatHubEnv.
  */
-export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsEnv, ChatHubEnv, MentoringEnv, ConfigBundleEnv, SessionPulseEnv, TravelEnv, ExternalJobsEnv {
+export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsEnv, ChatHubEnv, MentoringEnv, ConfigBundleEnv, SessionPulseEnv, TravelEnv {
   ASSETS: Fetcher;
   MEDIA: R2Bucket;
   /**
@@ -492,8 +491,6 @@ const GET_API_PATHS = new Set([
   "/api/ai/tools",
   // The Intelligent Immigration Dashboard, in one read as the member (relocation_dashboard_v1).
   "/api/relocation/dashboard",
-  // Jobs from the authorized external boards (worker/jobs/external.ts), when the platform has none.
-  "/api/jobs/external",
   // GET: the member's latest (or one, by id) stored assessment with its sources.
   "/api/ai/assessment",
   "/api/public/reference/geo",
@@ -3391,7 +3388,6 @@ function toolDepsFor(userId: string, token: string, language: string, env: Env):
     select: (query) => callUserSelect(query, token, env),
     rpc: (fn, args) => callUserRpc(fn, args, token, env),
     openJobs: (country) => sources.openJobs(country),
-    externalJobs: (query) => searchExternalJobs(env, query, { log: (name, details) => console.error(JSON.stringify({ event: name, ...details })) }),
     list: (name) => sources.list(name),
     travelProviders: () => configuredTravelProviders(env),
   };
@@ -3687,29 +3683,6 @@ async function handleRelocationEmployerInvitation(request: Request, env: Env): P
     return json({ error: "Não foi possível responder ao convite. Tenta novamente." }, 503);
   }
   return json({ status: "ok", result: result.data });
-}
-
-/**
- * GET /api/jobs/external?q=&country=&city=&remote= — jobs from the authorized external boards
- * (worker/jobs/external.ts), for the member whose search found nothing on HIMMIH Talent. The
- * boards are public data read on their own terms; the member's session is still required so the
- * providers' quotas are spent by accounts, not by the open internet, and the search is bounded
- * per member. Nothing here reads Google.
- */
-async function handleExternalJobs(request: Request, url: URL, env: Env): Promise<Response> {
-  const token = getBearerToken(request);
-  const userId = await getUserId(token, env);
-  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
-  if (!(await allowRateLimit(userId, "external-jobs", 600, 30, env))) return aiTooManyRequests(600);
-  const remoteParam = url.searchParams.get("remote");
-  const result = await searchExternalJobs(env, {
-    text: url.searchParams.get("q"),
-    countryCode: url.searchParams.get("country"),
-    city: url.searchParams.get("city"),
-    remote: remoteParam === "1" || remoteParam === "true" ? true : remoteParam === "0" || remoteParam === "false" ? false : undefined,
-    limit: Number(url.searchParams.get("limit")) || 10,
-  }, { log: (name, details) => console.error(JSON.stringify({ event: name, ...details })) });
-  return json({ status: "ok", ...result, message: result.pending ? EXTERNAL_JOBS_PENDING_MESSAGE : null });
 }
 
 /** A journey file from private storage, refused (unread) above the review size limit. */
@@ -7028,9 +7001,6 @@ const handlers = {
       }
       if (pathname === "/api/relocation/employer-invitation" && request.method === "POST") {
         return await handleRelocationEmployerInvitation(request, env);
-      }
-      if (pathname === "/api/jobs/external" && request.method === "GET") {
-        return await handleExternalJobs(request, url, env);
       }
       if (pathname === "/api/ai/assessment" && request.method === "POST") {
         return await handleAiAssessment(request, env);
