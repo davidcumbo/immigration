@@ -27,7 +27,7 @@ vi.mock('../lib/supabase', () => {
 });
 vi.mock('../lib/socialApi', () => ({ commentApi: {}, socialApi: {}, describeSocialError: () => 'erro' }));
 vi.mock('../lib/storyCommentsClient', () => ({ fetchStoryComments: vi.fn() }));
-vi.mock('../lib/safeUrl', () => ({ openSafeExternalUrl: vi.fn() }));
+vi.mock('../lib/openSafeExternalUrl', () => ({ openSafeExternalUrl: vi.fn() }));
 vi.mock('./Avatar', () => ({ Avatar: () => <span data-avatar /> }));
 vi.mock('./ui/Skeleton', () => ({ CommentSkeleton: () => <div data-skeleton /> }));
 vi.mock('../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));

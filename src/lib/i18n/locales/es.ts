@@ -5186,7 +5186,9 @@ const es: Record<string, string> = {
   "mentoringSwapViews": "Intercambiar imágenes",
   "mentoringCallDropped": "La llamada se cortó. Abre la sesión para volver a entrar.",
   "mentoringRetrying": "Sin conexión con el servidor. Reintentando…",
-  "mentoringRetryingIn": "Demasiados intentos seguidos. Reintentando en {seconds} s…"
+  "mentoringRetryingIn": "Demasiados intentos seguidos. Reintentando en {seconds} s…",
+  "adminVideoProviderAuthError": "El proveedor de vídeo rechaza las credenciales de la plataforma desde el {date}. No se puede preparar ninguna sesión hasta que se corrija.",
+  "adminVideoProviderConfigError": "El proveedor de vídeo rechaza la configuración de la plataforma (aplicación o presets) desde el {date}. No se puede preparar ninguna sesión hasta que se corrija."
 };
 
 export default es;

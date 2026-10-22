@@ -10,6 +10,10 @@
 --   LEASES       Scanners claim under a lease; a wrong lease changes nothing; failures back off.
 --   ONE LIVE ROW A closed row never blocks a fresh one; every lookup reads the scheduled row.
 --   NULL REFUSES The gates do not lean on the table's NOT NULLs: a NULL operand is refused.
+--   NEVER STRANDED (20261017160000) A failed row is claimed again; a retry never outlives the opening
+--                of the join; the ticket carries the call screen's header to the parties alone; the
+--                provider's health is written on change only, kept from members, shown to the console,
+--                and every admin hears of a refusal once.
 --
 -- now() is the transaction's start for the whole file, so every instant is T ± an offset.
 
@@ -249,9 +253,12 @@ declare
     'public.mentoring_provision_record(uuid, uuid, text, text, text, text, boolean)',
     'public.mentoring_provision_fail(uuid, uuid, integer, text, boolean)',
     'public.mentoring_close_claim(integer, integer)',
-    'public.mentoring_close_record(uuid, uuid, boolean)'];
+    'public.mentoring_close_record(uuid, uuid, boolean)',
+    'public.mentoring_provider_health_record(boolean, text)'];
+  -- admin_mentoring_video_state answers admins only, by its own check: the grant is authenticated's.
   signed_in text[] := array[
-    'public.mentoring_join_ticket(uuid)', 'public.mentoring_mark_joined(uuid)', 'public.mentoring_upcoming()'];
+    'public.mentoring_join_ticket(uuid)', 'public.mentoring_mark_joined(uuid)', 'public.mentoring_upcoming()',
+    'public.admin_mentoring_video_state()'];
   internal text[] := array[
     'public.mentoring_booking_facts(uuid)',
     'public.mentoring_claim_fields(uuid)', 'public.mentoring_refuse(integer, text, text)', 'public.validate_business_timezone()'];
@@ -471,6 +478,9 @@ select pg_temp.check(pg_temp.lease_of(current_setting('test.claim1')::jsonb, 'IN
 select pg_temp.check(pg_temp.claimed(current_setting('test.claim1')::jsonb, 'IN') ->> 'mentor_name' = (select full_name from public.profiles where id = pg_temp.id('MT'))
                      and pg_temp.claimed(current_setting('test.claim1')::jsonb, 'IN') ->> 'client_name' = (select full_name from public.profiles where id = pg_temp.id('CL')),
                      'the names the participants will be created with');
+select pg_temp.check(pg_temp.claimed(current_setting('test.claim1')::jsonb, 'IN') ->> 'service_title' = 'Sessao de 90'
+                     and pg_temp.claimed(current_setting('test.claim1')::jsonb, 'LIS') ->> 'service_title' = 'Uma hora',
+                     'and the title the meeting will be created with: the booking''s service (20261017160000)');
 select pg_temp.check((pg_temp.claimed(current_setting('test.claim1')::jsonb, 'IN') ->> 'has_mentor_token')::boolean = false
                      and (pg_temp.claimed(current_setting('test.claim1')::jsonb, 'IN') ->> 'has_client_token')::boolean = false
                      and pg_temp.claimed(current_setting('test.claim1')::jsonb, 'IN') -> 'provider_meeting_id' = 'null'::jsonb, 'nothing provisioned yet');
@@ -578,6 +588,7 @@ select set_config('test.od1', public.mentoring_on_demand_claim(pg_temp.id('C2'),
 reset role;
 select pg_temp.check(current_setting('test.od1')::jsonb ->> 'state' = 'claimed' and current_setting('test.od1')::jsonb ->> 'role' = 'client', 'claimed by the customer');
 select pg_temp.check(pg_temp.sid('NEW') is not null and (current_setting('test.od1')::jsonb ->> 'session_id')::uuid = pg_temp.sid('NEW'), 'the row was created on demand');
+select pg_temp.check(current_setting('test.od1')::jsonb ->> 'service_title' = 'Duas horas', 'the claim at the door carries the service''s title too');
 select pg_temp.check(pg_temp.sf('NEW', 'attempts') = '1' and (current_setting('test.od1')::jsonb ->> 'lease_token')::uuid = pg_temp.sf('NEW', 'lease_token')::uuid, 'under a lease');
 select pg_temp.check(pg_temp.sf('NEW', 'duration_minutes') = '120' and pg_temp.sf('NEW', 'ends_at')::timestamptz = pg_temp.t(interval '110 minutes'), 'with the service''s 2 hours');
 select pg_temp.check(current_setting('test.od1')::jsonb ->> 'client_name' = (select full_name from public.profiles where id = pg_temp.id('C2')), 'and the names');
@@ -868,6 +879,234 @@ select pg_temp.check(public.mentoring_provision_claim(500, 60) = '[]'::jsonb, 'o
 reset role;
 update public.platform_settings set bool_value = true where key = 'mentoring_video_bookings';
 select pg_temp.check((select f.eligible from public.mentoring_booking_facts(pg_temp.id('EARLY')) f), 'on again: the booking is eligible');
+
+-- ── NEVER STRANDED (20261017160000) ────────────────────────────────────────────────────────
+-- MF owns BF (no logo yet), whose service title is written with padding. AD1 (Portuguese) and AD2
+-- (English) are admins (user_roles, as is_admin() reads it; profiles.role for this shim's is_admin);
+-- NA holds another role. FAILD is CL's booking with BF at T+25 min: its window opens at T+15.
+select pg_temp.act_none();
+do $$
+declare
+  n text;
+  v uuid;
+begin
+  foreach n in array array['MF', 'AD1', 'AD2', 'NA'] loop
+    v := gen_random_uuid();
+    perform set_config('test.' || n, v::text, false);
+    insert into auth.users (id, email) values (v, lower(n) || '-' || left(v::text, 8) || '@mentoring-test.invalid');
+    insert into public.profiles (id, full_name) values (v, 'Pessoa ' || initcap(lower(n)));
+  end loop;
+  update public.profiles set avatar_url = '/media/avatars/mf.png' where id = pg_temp.id('MF');
+  update public.profiles set avatar_url = '/media/avatars/cl.png' where id = pg_temp.id('CL');
+  update public.profiles set preferred_language = 'pt', role = 'admin' where id = pg_temp.id('AD1');
+  update public.profiles set preferred_language = 'en', role = 'admin' where id = pg_temp.id('AD2');
+  insert into public.user_roles (user_id, role) values (pg_temp.id('AD1'), 'admin'), (pg_temp.id('AD2'), 'admin'), (pg_temp.id('NA'), 'user');
+  insert into public.business_profiles (owner_id, name, business_name, status, timezone)
+  values (pg_temp.id('MF'), 'Mentoria F', 'Mentoria F', 'active', 'UTC') returning id into v;
+  perform set_config('test.BF', v::text, false);
+  insert into public.services (business_id, title, status, duration) values (pg_temp.id('BF'), '  Mentoria de vistos  ', 'active', '60 minutos') returning id into v;
+  perform set_config('test.SF', v::text, false);
+end $$;
+select pg_temp.book('FAILD', 'CL', 'BF', 'SF', pg_temp.t(interval '25 minutes'), 'approved');
+select set_config('test.sid_failed', pg_temp.session_row('FAILD', 'BF', 'MF', 'CL', pg_temp.t(interval '25 minutes'), 60, null, false, false)::text, false);
+-- Parked the way the old Worker parked a refused token: failed, eight attempts, due.
+update public.mentoring_sessions
+   set provision_state = 'failed', attempts = 8, last_error = 'provider_client_error', next_attempt_at = now() - interval '1 minute'
+ where id = pg_temp.id('sid_failed');
+
+-- A failed row is claimed again, with the service's title (trimmed) for its meeting; the label stays.
+set local role service_role;
+select set_config('test.nc1', public.mentoring_provision_claim(500, 120)::text, false);
+reset role;
+select pg_temp.check(pg_temp.claimed(current_setting('test.nc1')::jsonb, 'FAILD') is not null
+                     and (pg_temp.claimed(current_setting('test.nc1')::jsonb, 'FAILD') ->> 'attempts')::integer = 9
+                     and pg_temp.sf('FAILD', 'lease_token')::uuid = pg_temp.lease_of(current_setting('test.nc1')::jsonb, 'FAILD'),
+                     'a failed row is claimed again, under a lease, the attempt counted');
+select pg_temp.check(pg_temp.claimed(current_setting('test.nc1')::jsonb, 'FAILD') ->> 'service_title' = 'Mentoria de vistos', 'its meeting will carry the service''s title, trimmed');
+select pg_temp.check(pg_temp.sf('FAILD', 'provision_state') = 'failed', 'failed stays a label for the operator, not a dead end');
+
+-- Near the window: even a terminal report and a half-hour back-off come back when the join opens.
+set local role service_role;
+select public.mentoring_provision_fail(pg_temp.id('sid_failed'), pg_temp.lease_of(current_setting('test.nc1')::jsonb, 'FAILD'), 1800, 'provider_auth_error', true);
+reset role;
+select pg_temp.check(pg_temp.sf('FAILD', 'next_attempt_at')::timestamptz = pg_temp.t(interval '15 minutes')
+                     and pg_temp.sf('FAILD', 'lease_token') is null and pg_temp.sf('FAILD', 'last_error') = 'provider_auth_error'
+                     and pg_temp.sf('FAILD', 'provision_state') = 'failed',
+                     'retry capped at the opening of the join (T+15), not T+30; lease released');
+set local role service_role;
+select pg_temp.check(pg_temp.claimed(public.mentoring_provision_claim(500, 120), 'FAILD') is null, 'not due yet: not claimed');
+reset role;
+-- Due again: claimed again. Inside the window a retry is a minute at the most.
+update public.mentoring_sessions set next_attempt_at = now() - interval '1 second', starts_at = pg_temp.t(interval '-5 minutes'), ends_at = pg_temp.t(interval '55 minutes')
+ where id = pg_temp.id('sid_failed');
+set local role service_role;
+select set_config('test.nc2', public.mentoring_provision_claim(500, 120)::text, false);
+select public.mentoring_provision_fail(pg_temp.id('sid_failed'), pg_temp.lease_of(current_setting('test.nc2')::jsonb, 'FAILD'), 1800, 'provider_server_error', false);
+reset role;
+select pg_temp.check(pg_temp.lease_of(current_setting('test.nc2')::jsonb, 'FAILD') is not null
+                     and pg_temp.sf('FAILD', 'next_attempt_at')::timestamptz = now() + interval '60 seconds' and pg_temp.sf('FAILD', 'attempts') = '10',
+                     'inside the window: claimed again, and retried within a minute');
+-- A shorter retry than the cap is kept as asked.
+update public.mentoring_sessions set next_attempt_at = now() - interval '1 second' where id = pg_temp.id('sid_failed');
+set local role service_role;
+select set_config('test.nc3', public.mentoring_provision_claim(500, 120)::text, false);
+select public.mentoring_provision_fail(pg_temp.id('sid_failed'), pg_temp.lease_of(current_setting('test.nc3')::jsonb, 'FAILD'), 30, 'provider_rate_limited', false);
+reset role;
+select pg_temp.check(pg_temp.sf('FAILD', 'next_attempt_at')::timestamptz = now() + interval '30 seconds', 'a retry sooner than the window is kept');
+-- Days ahead, the back-off is the Worker's as asked.
+update public.mentoring_sessions set next_attempt_at = now() - interval '1 second', starts_at = pg_temp.t(interval '3 days'), ends_at = pg_temp.t(interval '3 days 1 hour')
+ where id = pg_temp.id('sid_failed');
+set local role service_role;
+select set_config('test.nc4', public.mentoring_provision_claim(500, 120)::text, false);
+select public.mentoring_provision_fail(pg_temp.id('sid_failed'), pg_temp.lease_of(current_setting('test.nc4')::jsonb, 'FAILD'), 1800, 'provider_server_error', false);
+reset role;
+select pg_temp.check(pg_temp.sf('FAILD', 'next_attempt_at')::timestamptz = now() + interval '1800 seconds', 'three days ahead: the back-off as asked');
+update public.mentoring_sessions set starts_at = pg_temp.t(interval '25 minutes'), ends_at = pg_temp.t(interval '85 minutes') where id = pg_temp.id('sid_failed');
+
+-- The ticket carries the call screen's header to the parties, in every state that names a role,
+-- and to nobody else. The client faces the business (its logo, else its owner's avatar).
+select pg_temp.act('CL'); set local role authenticated;
+select pg_temp.check(pg_temp.ticket('FAILD') ->> 'state' = 'too_early'
+                     and pg_temp.ticket('FAILD') ->> 'service_title' = 'Mentoria de vistos'
+                     and pg_temp.ticket('FAILD') ->> 'counterpart_name' = 'Mentoria F'
+                     and pg_temp.ticket('FAILD') ->> 'counterpart_avatar_url' = '/media/avatars/mf.png',
+                     'the client: the service, the business by name, the owner''s avatar while the business has no logo');
+select pg_temp.check(pg_temp.ticket('IN') ->> 'service_title' = 'Sessao de 90' and pg_temp.ticket('IN') ->> 'counterpart_name' = 'Consultoria B'
+                     and pg_temp.ticket('PEND') ->> 'state' = 'not_approved' and pg_temp.ticket('PEND') ->> 'service_title' = 'Sessao de 60',
+                     'every state with a role carries it (ready, not_approved)');
+reset role;
+update public.business_profiles set logo_url = '/media/business_profile_images/bf.png' where id = pg_temp.id('BF');
+select pg_temp.act('CL'); set local role authenticated;
+select pg_temp.check(pg_temp.ticket('FAILD') ->> 'counterpart_avatar_url' = '/media/business_profile_images/bf.png', 'the business''s logo once it has one');
+reset role;
+select pg_temp.act('MF'); set local role authenticated;
+select pg_temp.check(pg_temp.ticket('FAILD') ->> 'role' = 'mentor'
+                     and pg_temp.ticket('FAILD') ->> 'counterpart_name' = (select full_name from public.profiles where id = pg_temp.id('CL'))
+                     and pg_temp.ticket('FAILD') ->> 'counterpart_avatar_url' = '/media/avatars/cl.png'
+                     and pg_temp.ticket('FAILD') ->> 'service_title' = 'Mentoria de vistos',
+                     'the mentor faces the client, as the upcoming list names them');
+reset role;
+select pg_temp.act('ST'); set local role authenticated;
+select pg_temp.check(pg_temp.ticket('FAILD') = '{"state": "unavailable"}'::jsonb, 'a stranger: unavailable and nothing else, no header');
+reset role;
+select pg_temp.act('OT'); set local role authenticated;
+select pg_temp.check(pg_temp.ticket('OTHER') ->> 'counterpart_name' = (select full_name from public.profiles where id = pg_temp.id('C2'))
+                     and pg_temp.ticket('OTHER') -> 'counterpart_avatar_url' = 'null'::jsonb, 'a counterpart without a picture: null');
+reset role;
+
+-- The provider's health: the first verdict is written, an unchanged one is not.
+select pg_temp.act_none();
+set local role service_role;
+select pg_temp.check(public.mentoring_provider_health_record(true, 'ok'), 'the first verdict is written');
+reset role;
+select pg_temp.check((select ps.bool_value and ps.jsonb_value ->> 'code' = 'ok' and (ps.jsonb_value ->> 'ok')::boolean
+                             and (ps.jsonb_value ->> 'since')::timestamptz = now() and (ps.jsonb_value ->> 'checked_at')::timestamptz = now()
+                        from public.platform_settings ps where ps.key = 'mentoring_provider_health'),
+                     'stored as {ok, code, since, checked_at}');
+select pg_temp.check(not exists (select 1 from public.notifications n where n.type = 'mentoring_provider_rejected'), 'healthy: nobody is told anything');
+update public.platform_settings set jsonb_value = jsonb_set(jsonb_value, '{checked_at}', '"2001-01-01T00:00:00+00:00"') where key = 'mentoring_provider_health';
+set local role service_role;
+select pg_temp.check(not public.mentoring_provider_health_record(true, 'ok'), 'the same verdict again: false');
+reset role;
+select pg_temp.check((select ps.jsonb_value ->> 'checked_at' from public.platform_settings ps where ps.key = 'mentoring_provider_health') = '2001-01-01T00:00:00+00:00',
+                     'and nothing was written');
+
+-- Healthy -> failing: written; every admin told once, in their own language; nobody else.
+set local role service_role;
+select pg_temp.check(public.mentoring_provider_health_record(false, 'auth_error'), 'a refusal is written');
+reset role;
+select pg_temp.check((select not ps.bool_value and ps.jsonb_value ->> 'code' = 'auth_error' and not (ps.jsonb_value ->> 'ok')::boolean
+                             and (ps.jsonb_value ->> 'since')::timestamptz = now()
+                        from public.platform_settings ps where ps.key = 'mentoring_provider_health'), 'failing since now');
+select pg_temp.check((select count(*) from public.notifications n where n.type = 'mentoring_provider_rejected')
+                     = (select count(*) from public.user_roles ur join public.profiles p on p.id = ur.user_id where ur.role = 'admin')
+                     and (select count(*) from public.notifications n where n.type = 'mentoring_provider_rejected' and n.user_id = pg_temp.id('AD1')) = 1
+                     and (select count(*) from public.notifications n where n.type = 'mentoring_provider_rejected' and n.user_id = pg_temp.id('AD2')) = 1,
+                     'one notification for every admin');
+select pg_temp.check(not exists (select 1 from public.notifications n where n.type = 'mentoring_provider_rejected' and n.user_id in (pg_temp.id('NA'), pg_temp.id('CL'))),
+                     'nobody else is told');
+select pg_temp.check((select n.title = 'Videochamadas em risco' and n.content like '%credenciais da plataforma (token da API)%'
+                        from public.notifications n where n.type = 'mentoring_provider_rejected' and n.user_id = pg_temp.id('AD1'))
+                     and (select n.title = 'Video calls at risk' and n.content like '%credentials (API token)%'
+                        from public.notifications n where n.type = 'mentoring_provider_rejected' and n.user_id = pg_temp.id('AD2')),
+                     'in each admin''s language, naming the credentials');
+select pg_temp.check((select bool_and(n.status = 'sent' and not n.is_read and n.link_path is null and n.scheduled_for is null
+                                      and n.dedupe_key = 'mentoring_provider:auth_error:' || to_char(now() at time zone 'UTC', 'YYYY-MM-DD') || ':' || n.user_id)
+                        from public.notifications n where n.type = 'mentoring_provider_rejected'),
+                     'sent now, unread, with no link (the console has no public address), one key per admin, code and day');
+
+-- Members never read the health row (they still read the switches) nor call the recorder.
+select pg_temp.act('CL'); set local role authenticated;
+select pg_temp.check((select count(*) from public.platform_settings ps where ps.key = 'mentoring_provider_health') = 0, 'a member does not read the provider''s health');
+select pg_temp.check((select count(*) from public.platform_settings ps where ps.key = 'mentoring_video_bookings') = 1, 'but still reads the switches');
+select pg_temp.expect_error($q$select public.mentoring_provider_health_record(true, 'ok')$q$, 'permission denied');
+select pg_temp.expect_error('select public.admin_mentoring_video_state()', 'Admin only');
+reset role;
+set local role anon;
+select pg_temp.expect_error($q$select public.mentoring_provider_health_record(true, 'ok')$q$, 'permission denied');
+reset role;
+
+-- Failing -> failing: the same code writes nothing; another code is written as the same outage and
+-- tells nobody again.
+update public.platform_settings set jsonb_value = jsonb_set(jsonb_value, '{since}', '"2001-01-01T00:00:00+00:00"') where key = 'mentoring_provider_health';
+set local role service_role;
+select pg_temp.check(not public.mentoring_provider_health_record(false, 'auth_error'), 'the same refusal again: false');
+select pg_temp.check(public.mentoring_provider_health_record(false, 'config_error'), 'another refusal is written');
+reset role;
+select pg_temp.check((select ps.jsonb_value ->> 'code' = 'config_error' and ps.jsonb_value ->> 'since' = '2001-01-01T00:00:00+00:00'
+                        from public.platform_settings ps where ps.key = 'mentoring_provider_health'), 'the same outage: since is kept');
+select pg_temp.check((select count(*) from public.notifications n where n.type = 'mentoring_provider_rejected' and n.user_id = pg_temp.id('AD1')) = 1,
+                     'failing to failing: nobody is told again');
+
+-- Failing -> healthy: written, healthy since now. Failing again the same day with the same code (a
+-- provider that flaps): written, and the admins already told today are not told again.
+set local role service_role;
+select pg_temp.check(public.mentoring_provider_health_record(true, 'ok'), 'the recovery is written');
+reset role;
+select pg_temp.check((select ps.bool_value and (ps.jsonb_value ->> 'since')::timestamptz = now()
+                        from public.platform_settings ps where ps.key = 'mentoring_provider_health'), 'healthy since now');
+set local role service_role;
+select pg_temp.check(public.mentoring_provider_health_record(false, 'auth_error'), 'failing again is written');
+reset role;
+select pg_temp.check((select count(*) from public.notifications n where n.type = 'mentoring_provider_rejected' and n.user_id = pg_temp.id('AD1')) = 1,
+                     'a flapping provider cannot flood the admins: one per admin, code and day');
+set local role service_role;
+select public.mentoring_provider_health_record(true, 'ok');
+select pg_temp.check(public.mentoring_provider_health_record(false, 'config_error'), 'healthy -> config_error is written');
+reset role;
+select pg_temp.check((select count(*) from public.notifications n where n.type = 'mentoring_provider_rejected' and n.user_id = pg_temp.id('AD1')) = 2
+                     and (select n.content like '%configuração da plataforma (aplicação ou presets)%' from public.notifications n
+                           where n.type = 'mentoring_provider_rejected' and n.user_id = pg_temp.id('AD1') and n.dedupe_key like 'mentoring_provider:config_error:%'),
+                     'another kind of refusal is told once too, naming the configuration');
+
+-- Only the Worker's verdicts, and only consistent ones.
+set local role service_role;
+select pg_temp.expect_error($q$select public.mentoring_provider_health_record(true, 'auth_error')$q$, 'provider verdict');
+select pg_temp.expect_error($q$select public.mentoring_provider_health_record(false, 'ok')$q$, 'provider verdict');
+select pg_temp.expect_error($q$select public.mentoring_provider_health_record(null, 'ok')$q$, 'provider verdict');
+select pg_temp.expect_error($q$select public.mentoring_provider_health_record(false, 'timeout')$q$, 'provider verdict');
+select pg_temp.expect_error($q$select public.mentoring_provider_health_record(false, null)$q$, 'provider verdict');
+reset role;
+
+-- The console sees it. (The security-code table of 20260731180000, which the console's state reads,
+-- is not part of this disposable database: it stands here with production's shape.)
+create table if not exists public.platform_security_codes (key text primary key, code_hash text not null, updated_at timestamptz not null default now());
+alter table public.platform_security_codes enable row level security;
+revoke all on public.platform_security_codes from anon, authenticated;
+select pg_temp.act('AD1'); set local role authenticated;
+select pg_temp.check(public.admin_mentoring_video_state() -> 'provider_health' ->> 'code' = 'config_error'
+                     and (public.admin_mentoring_video_state() -> 'provider_health' ->> 'ok')::boolean = false
+                     and public.admin_mentoring_video_state() -> 'provider_health' ? 'since'
+                     and public.admin_mentoring_video_state() -> 'provider_health' ? 'checked_at'
+                     and (public.admin_mentoring_video_state() ->> 'enabled')::boolean,
+                     'the console reads the provider''s health beside the switch');
+reset role;
+select pg_temp.act_none();
+delete from public.platform_settings where key = 'mentoring_provider_health';
+select pg_temp.act('AD1'); set local role authenticated;
+select pg_temp.check(public.admin_mentoring_video_state() -> 'provider_health' = 'null'::jsonb, 'null until the Worker first records it');
+reset role;
+select pg_temp.act_none();
 
 do $$ begin raise notice 'ALL MENTORING SESSIONS TESTS PASSED'; end $$;
 rollback;

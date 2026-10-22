@@ -254,6 +254,14 @@ export const cacheKeys = {
   mentoringMaterializedDay: (day: string): string => key('mentoring', 'materialized', day),
 
   /**
+   * The last verdict on the video provider the Worker recorded in the database (worker/mentoring/
+   * api.ts recordProviderHealth): 'ok', 'auth_error' or 'config_error'. A memory of what was sent,
+   * so an unchanged verdict costs no database call; it expires on its own and the database
+   * function dedupes anyway. Global; holds a short code and nothing else.
+   */
+  mentoringProviderHealth: (): string => key('mentoring', 'provider-health'),
+
+  /**
    * The session pulse (worker/session/pulse.ts). PER-VIEWER, keyed by the VERIFIED account id
    * only (rule 2): the route builds the key from the token it verified, and the database's change
    * events (worker/events/pulseEvents.ts) drop it by the same id. `sessionPulse` holds the

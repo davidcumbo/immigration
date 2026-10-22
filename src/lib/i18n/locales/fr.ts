@@ -5186,7 +5186,9 @@ const fr: Record<string, string> = {
   "mentoringSwapViews": "Inverser les images",
   "mentoringCallDropped": "L'appel a été coupé. Ouvrez la session pour revenir.",
   "mentoringRetrying": "Pas de connexion au serveur. Nouvelle tentative…",
-  "mentoringRetryingIn": "Trop de tentatives d'affilée. Nouvelle tentative dans {seconds} s…"
+  "mentoringRetryingIn": "Trop de tentatives d'affilée. Nouvelle tentative dans {seconds} s…",
+  "adminVideoProviderAuthError": "Le fournisseur vidéo refuse les identifiants de la plateforme depuis le {date}. Aucune session ne peut être préparée tant que ce n'est pas corrigé.",
+  "adminVideoProviderConfigError": "Le fournisseur vidéo refuse la configuration de la plateforme (application ou presets) depuis le {date}. Aucune session ne peut être préparée tant que ce n'est pas corrigé."
 };
 
 export default fr;

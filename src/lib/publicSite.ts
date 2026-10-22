@@ -3,9 +3,9 @@
  * and serves no public page, so a staff screen links to a member's profile, a post or an article
  * HERE, in a new tab — never as a path on the console itself.
  *
- * Render the result through src/lib/safeUrl.ts (`safeExternalHref` for an href,
- * `openSafeExternalUrl` for window.open) with rel="noopener noreferrer": the console's address
- * must never travel in a Referer header or be reachable through window.opener.
+ * Render the result through src/lib/safeUrl.ts (`safeExternalHref` for an href) or
+ * src/lib/openSafeExternalUrl.ts (for window.open) with rel="noopener noreferrer": the console's
+ * address must never travel in a Referer header or be reachable through window.opener.
  */
 export const PUBLIC_SITE_ORIGIN = 'https://immitrip.com';
 

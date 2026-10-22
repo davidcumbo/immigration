@@ -5186,7 +5186,9 @@ const en: Record<string, string> = {
   "mentoringSwapViews": "Swap views",
   "mentoringCallDropped": "The call dropped. Open the session to join again.",
   "mentoringRetrying": "No connection to the server. Trying again…",
-  "mentoringRetryingIn": "Too many attempts in a row. Trying again in {seconds} s…"
+  "mentoringRetryingIn": "Too many attempts in a row. Trying again in {seconds} s…",
+  "adminVideoProviderAuthError": "The video provider has been rejecting the platform's credentials since {date}. No session can be prepared until this is fixed.",
+  "adminVideoProviderConfigError": "The video provider has been rejecting the platform's configuration (app or presets) since {date}. No session can be prepared until this is fixed."
 };
 
 export default en;
