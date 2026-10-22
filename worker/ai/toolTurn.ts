@@ -80,7 +80,7 @@ export function platformItemsFromToolResult(tool: string, result: unknown): Plat
   if (!result || typeof result !== "object") return [];
   const matches = (result as { matches?: unknown }).matches;
   if (!Array.isArray(matches)) return [];
-  const kind = tool === "search_jobs" ? "job" : tool === "search_accommodation" ? "accommodation" : tool === "search_groups" ? "community_group" : null;
+  const kind = tool === "search_jobs" ? "job" : tool === "search_accommodation" ? "accommodation" : tool === "search_groups" ? "community_group" : tool === "search_specialists" ? "specialist" : null;
   if (!kind) return [];
   return matches.flatMap((row) => {
     if (!row || typeof row !== "object") return [];

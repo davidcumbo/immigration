@@ -61,7 +61,7 @@ describe('the registry', () => {
       'get_user_profile', 'get_relocation_plan', 'get_dashboard_summary', 'get_pending_tasks', 'create_or_update_task',
       'create_or_update_milestone', 'create_or_update_budget_item',
       'get_document_checklist', 'get_budget_summary', 'search_immigration_sources', 'compare_destinations', 'search_jobs',
-      'search_travel_options', 'search_accommodation', 'search_groups', 'get_booking_status', 'create_relocation_plan',
+      'search_travel_options', 'search_accommodation', 'search_groups', 'search_specialists', 'get_booking_status', 'create_relocation_plan',
     ]);
     for (const tool of toolsForModel(TOOL_DEFINITIONS)) {
       expect(tool.type).toBe('function');
@@ -194,6 +194,35 @@ describe('runTool — the one path every caller takes', () => {
     expect(france.result.matches.map((m: { name: string }) => m.name)).toEqual(['Cabo-verdianos na França', 'Angolanos no Exterior', 'Angolanos em Portugal']);
     expect(france.result.matches.map((m: { reasons: string[] }) => m.reasons)).toEqual([['destination_match'], ['origin_match', 'worldwide'], ['origin_match']]);
     expect(await runTool({ name: 'search_groups', args: { origin: 'Atlantis' } }, deps)).toMatchObject({ status: 'error', code: 'invalid' });
+  });
+
+  it('"advogado de emigração" finds the exact specialist first (lawyer listed for visas, in the destination, verified) and links them', async () => {
+    const ANA = '6f5e4d3c-2b1a-4f9e-8d7c-6b5a4f3e2d1c';
+    const RITA = '7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2e';
+    const KIALA = '8b7c6d5e-4f3a-4b2c-8d9e-8f7a6b5c4d3f';
+    const { deps } = harness({
+      selects: { 'journey_profiles?': ok([{ destination_country: 'Portugal', nationality: 'Angola' }]) },
+      lists: {
+        businesses: [
+          { id: RITA, business_name: 'Rita Traduções', categories: ['translation'], address: 'Porto, Portugal', is_verified: false },
+          { id: KIALA, business_name: 'Consultoria Kiala', category: 'consultant', address: 'Luanda, Angola', is_verified: true },
+          { id: ANA, business_name: 'Ana Advogada', categories: ['lawyer', 'visaSpecialist'], address: 'Lisboa, Portugal', is_verified: true },
+        ],
+        services: [{ id: STAY, business_id: ANA, title: 'Visto de trabalho D1' }, { id: JOB, business_id: KIALA, title: 'Apoio à imigração' }],
+      },
+    });
+    const outcome = await runTool({ name: 'search_specialists', args: { query: 'Advogado da Emigração' } }, deps) as any;
+    expect(outcome.status).toBe('ok');
+    expect(outcome.result).toMatchObject({ source: 'himmih_specialists', destination_code: 'PT', kinds_asked: ['lawyer', 'visa'], total_specialists: 3, exact_specialist_exists: true });
+    expect(outcome.result.matches.map((m: { id: string }) => m.id)).toEqual([ANA, KIALA]);
+    expect(outcome.result.matches[0]).toMatchObject({ name: 'Ana Advogada', exact: true, verified: true, kinds: ['lawyer', 'visa'], services: ['Visto de trabalho D1'], reasons: ['exact_match', 'in_destination', 'verified'], link: `/specialists/${ANA}` });
+    expect(outcome.result.matches[1]).toMatchObject({ exact: false, reasons: ['kind_match', 'verified'] });
+
+    // An explicit kind, and a city: the translator in Porto.
+    const translator = await runTool({ name: 'search_specialists', args: { kind: 'translator', city: 'Porto' } }, deps) as any;
+    expect(translator.result.matches.map((m: { name: string }) => m.name)).toEqual(['Rita Traduções']);
+    expect(translator.result.matches[0].reasons).toEqual(['exact_match', 'in_destination', 'in_city']);
+    expect(await runTool({ name: 'search_specialists', args: { kind: 'plumber' } }, deps)).toMatchObject({ status: 'refused', code: 'invalid_args' });
   });
 
   it('says a travel search is pending while no provider is configured — never an invented option', async () => {

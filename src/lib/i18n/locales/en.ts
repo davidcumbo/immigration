@@ -5388,6 +5388,21 @@ const en: Record<string, string> = {
   "relocGroupReason_origin_match": "Your nationality",
   "relocGroupReason_worldwide": "Worldwide",
   "relocGroupReason_name_match": "By name",
+  "relocFindSpecialists": "Specialists for me",
+  "relocSpecialistsSource": "HIMMIH specialists for your destination: immigration lawyers, consultants, translators and agencies. Those verified by the platform first.",
+  "relocSpecialistsNone": "No specialists are listed for your destination yet.",
+  "relocSpecialistReason_exact_match": "Exactly what you asked for",
+  "relocSpecialistReason_kind_match": "In the right field",
+  "relocSpecialistReason_in_destination": "In your destination",
+  "relocSpecialistReason_in_city": "In your city",
+  "relocSpecialistReason_verified": "Verified by the platform",
+  "relocSpecialistKind_lawyer": "Lawyer",
+  "relocSpecialistKind_translator": "Translation",
+  "relocSpecialistKind_consultant": "Consulting",
+  "relocSpecialistKind_agency": "Agency",
+  "relocSpecialistKind_language": "Languages",
+  "relocSpecialistKind_visa": "Visas and immigration",
+  "relocSpecialistKind_banking": "Banking and finance",
 };
 
 export default en;

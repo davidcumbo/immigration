@@ -196,8 +196,10 @@ describe('platformItemsFromToolResult', () => {
     expect(platformItemsFromToolResult('search_jobs', null)).toEqual([]);
   });
 
-  it('a community group the groups tool returned is linkable by its name', () => {
+  it('a community group or a specialist a tool returned is linkable by its name', () => {
     expect(platformItemsFromToolResult('search_groups', { matches: [{ name: 'Angolanos em Portugal', link: `/chat-group/${JOB}` }, { name: 'bad', link: `/jobs/x` }] }))
       .toEqual([{ kind: 'community_group', title: 'Angolanos em Portugal', link: `/chat-group/${JOB}`, facts: [] }]);
+    expect(platformItemsFromToolResult('search_specialists', { matches: [{ name: 'Ana Advogada', link: `/specialists/${JOB}` }] }))
+      .toEqual([{ kind: 'specialist', title: 'Ana Advogada', link: `/specialists/${JOB}`, facts: [] }]);
   });
 });

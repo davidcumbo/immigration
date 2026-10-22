@@ -7,7 +7,7 @@ no production migration was run; no production data was changed.
 ## What is real (works end to end once the migrations are applied)
 
 ### Panfilo.AI typed tools (Stage B)
-- `worker/ai/tools/` — registry of 17 tools (13 reads, 4 writes), closed-object input validation
+- `worker/ai/tools/` — registry of 18 tools (14 reads, 4 writes), closed-object input validation
   (`schema.ts`), HMAC confirmation tokens for consequential writes (`confirm.ts`, 10-minute TTL,
   bound to user + tool + canonical args), executor with entitlement and rate checks (`executor.ts`).
 - `POST /api/ai/tools/run` (reads: 120/min, writes: 60/h) and `GET /api/ai/tools`.
@@ -45,6 +45,14 @@ no production migration was run; no production data was changed.
   `/chat-group/:id` and says whether the member is already in it (read as the member). The
   dashboard's "Grupos para mim" quick action runs the same tool; the dashboard prompt
   (`dashboard@2`) tells the model to use it and never to name a group it did not return.
+- `search_specialists` (owner's ask, 2026-10-22) suggests the exact specialist first: "advogado
+  de emigração" asks for two kinds of help (lawyer, visa) and a specialist listed for both is the
+  exact answer, one listed for one of them is "of the right area", anyone else is left out. Kinds
+  come from the directory's category keys, the name and the listed services' titles
+  (`worker/specialists/matching.ts`, the stems table shared with the discovery chat); then the
+  member's destination and city (from the listed address) and the platform's verification. Each
+  match links to `/specialists/:id`. The dashboard's "Especialistas para mim" quick action runs it
+  with no kind (destination's verified specialists first).
 - `search_travel_options` answers `pending: true` with an honest message: **no travel provider is
   contracted**. `worker/travel/providers.ts` defines the interface and reads credentials from env
   names only; `configuredTravelProviders()` returns `[]` until one exists.

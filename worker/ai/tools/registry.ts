@@ -4,6 +4,7 @@ import type { PanfiloList } from "../../cache/keys";
 import type { RpcResult } from "../../supabaseRpc";
 import { rankGroups, toMatchableGroup, type MatchableGroup } from "../../groups/matching";
 import { foldWords, rankJobs, type MatchProfile, type MatchableJob } from "../../jobs/matching";
+import { HELP_KIND_IDS, kindsAsked, rankSpecialists, toMatchableSpecialist, toSpecialistService, type HelpKind, type MatchableSpecialist, type SpecialistService } from "../../specialists/matching";
 import { TRAVEL_PENDING_MESSAGE, type TravelKind, type TravelProvider } from "../../travel/providers";
 import type { ObjectSchema } from "./schema";
 
@@ -639,6 +640,58 @@ const DEFINITIONS: ToolDefinition[] = [
           score,
           reasons,
           link: `/chat-group/${group.id}`,
+        })),
+      };
+    },
+  },
+  {
+    name: "search_specialists",
+    description: "HIMMIH specialists (immigration lawyers, visa specialists, translators, consultants, agencies, language schools, banking) for what the member asks, the exact one first: 'advogado de emigração' finds a lawyer listed for visas before a lawyer listed for anything else. Then the member's destination (and city) and the platform's verification. Reasons are codes; each match carries the specialist's page link. Only specialists listed on the platform; never promise an outcome.",
+    input: {
+      type: "object",
+      properties: {
+        query: { type: "string", maxLength: 120, description: "The help asked for, in the member's words ('advogado de emigração', 'tradutora juramentada')." },
+        kind: { type: "string", enum: HELP_KIND_IDS, description: "The kind of help, when known." },
+        country: { type: "string", minLength: 2, maxLength: 60, description: "Country name or ISO code; the member's destination when omitted." },
+        city: { type: "string", maxLength: 80 },
+        limit: { type: "integer", minimum: 1, maximum: 20 },
+      },
+    },
+    kind: "read",
+    consequential: false,
+    async run(args, deps) {
+      const destinationCode = typeof args.country === "string" ? countryCode(args.country, "country") : countryCodeFromText((await loadJourneyProfile(deps))?.destination_country);
+      const kinds = [...new Set<HelpKind>([
+        ...(typeof args.kind === "string" ? [args.kind as HelpKind] : []),
+        ...kindsAsked(typeof args.query === "string" ? foldWords(args.query) : []),
+      ])];
+      const [businesses, services] = await Promise.all([deps.list("businesses"), deps.list("services")]);
+      if (businesses === null) throw new ToolError("unavailable", "Specialists are unavailable right now.");
+      const matches = rankSpecialists(
+        businesses.map(toMatchableSpecialist).filter((row): row is MatchableSpecialist => row !== null),
+        (services ?? []).map(toSpecialistService).filter((row): row is SpecialistService => row !== null),
+        { destinationCode, cityWords: typeof args.city === "string" ? foldWords(args.city) : [], kinds },
+        typeof args.limit === "number" ? args.limit : 10,
+      );
+      return {
+        source: "himmih_specialists",
+        destination_code: destinationCode,
+        kinds_asked: kinds,
+        total_specialists: businesses.length,
+        exact_specialist_exists: matches.some((match) => match.exact),
+        matches: matches.map(({ specialist, kinds: offered, services: listed, country, score, reasons, exact }) => ({
+          id: specialist.id,
+          name: specialist.name,
+          categories: specialist.categories,
+          kinds: offered,
+          services: listed,
+          address: specialist.address,
+          country_code: country,
+          verified: specialist.verified,
+          exact,
+          score,
+          reasons,
+          link: `/specialists/${specialist.id}`,
         })),
       };
     },
