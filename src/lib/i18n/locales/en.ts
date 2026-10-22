@@ -5376,7 +5376,18 @@ const en: Record<string, string> = {
   "mentoringSwapViews": "Swap views",
   "mentoringCallDropped": "The call dropped. Open the session to join again.",
   "mentoringRetrying": "No connection to the server. Trying again…",
-  "mentoringRetryingIn": "Too many attempts in a row. Trying again in {seconds} s…"
+  "mentoringRetryingIn": "Too many attempts in a row. Trying again in {seconds} s…",
+  "relocFindGroups": "Groups for me",
+  "relocGroupsSource": "HIMMIH community groups for your nationality and destination, the exact group first.",
+  "relocGroupsNone": "No groups for your profile. Set your nationality and destination in the plan so we can find your group.",
+  "relocGroupMembers": "{count} members",
+  "relocGroupMemberOne": "1 member",
+  "relocGroupMember": "You are a member",
+  "relocGroupReason_exact_match": "Your nationality in your destination",
+  "relocGroupReason_destination_match": "In your destination",
+  "relocGroupReason_origin_match": "Your nationality",
+  "relocGroupReason_worldwide": "Worldwide",
+  "relocGroupReason_name_match": "By name",
 };
 
 export default en;

@@ -5376,7 +5376,18 @@ const pt: Record<string, string> = {
   "mentoringSwapViews": "Trocar as imagens",
   "mentoringCallDropped": "A chamada caiu. Abra a sessão para voltar a entrar.",
   "mentoringRetrying": "Sem ligação ao servidor. A tentar de novo…",
-  "mentoringRetryingIn": "Muitas tentativas seguidas. A tentar de novo daqui a {seconds} s…"
+  "mentoringRetryingIn": "Muitas tentativas seguidas. A tentar de novo daqui a {seconds} s…",
+  "relocFindGroups": "Grupos para mim",
+  "relocGroupsSource": "Grupos da comunidade HIMMIH para a tua nacionalidade e o teu destino, o grupo exato primeiro.",
+  "relocGroupsNone": "Sem grupos para o teu perfil. Define a nacionalidade e o destino no plano para encontrarmos o teu grupo.",
+  "relocGroupMembers": "{count} membros",
+  "relocGroupMemberOne": "1 membro",
+  "relocGroupMember": "Já és membro",
+  "relocGroupReason_exact_match": "A tua nacionalidade no teu destino",
+  "relocGroupReason_destination_match": "No teu destino",
+  "relocGroupReason_origin_match": "A tua nacionalidade",
+  "relocGroupReason_worldwide": "Em todo o mundo",
+  "relocGroupReason_name_match": "Pelo nome",
 };
 
 export default pt;

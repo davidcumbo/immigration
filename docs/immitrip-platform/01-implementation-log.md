@@ -7,7 +7,7 @@ no production migration was run; no production data was changed.
 ## What is real (works end to end once the migrations are applied)
 
 ### Panfilo.AI typed tools (Stage B)
-- `worker/ai/tools/` — registry of 16 tools (12 reads, 4 writes), closed-object input validation
+- `worker/ai/tools/` — registry of 17 tools (13 reads, 4 writes), closed-object input validation
   (`schema.ts`), HMAC confirmation tokens for consequential writes (`confirm.ts`, 10-minute TTL,
   bound to user + tool + canonical args), executor with entitlement and rate checks (`executor.ts`).
 - `POST /api/ai/tools/run` (reads: 120/min, writes: 60/h) and `GET /api/ai/tools`.
@@ -37,6 +37,14 @@ no production migration was run; no production data was changed.
   blocker codes (visa sponsorship, nationality, experience, language, remote, verified
   organization); the page translates codes, never free text from the model.
 - `search_accommodation` reads the platform's own listings.
+- `search_groups` (owner's ask, 2026-10-22) suggests the member's exact community group first
+  ("Angolanos em Portugal" for an Angolan going to Portugal), then the destination's groups and the
+  nationality's worldwide group, from the cached `community_groups` list with its ISO links
+  (`origin_country_code`, `host_country_code`; an unlinked row falls back to the name rule in
+  `src/lib/communityGeo.ts`). Reasons are codes (`worker/groups/matching.ts`); each match links to
+  `/chat-group/:id` and says whether the member is already in it (read as the member). The
+  dashboard's "Grupos para mim" quick action runs the same tool; the dashboard prompt
+  (`dashboard@2`) tells the model to use it and never to name a group it did not return.
 - `search_travel_options` answers `pending: true` with an honest message: **no travel provider is
   contracted**. `worker/travel/providers.ts` defines the interface and reads credentials from env
   names only; `configuredTravelProviders()` returns `[]` until one exists.

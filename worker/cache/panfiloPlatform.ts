@@ -112,7 +112,8 @@ const LISTS: Readonly<Record<PanfiloList, {
   },
   groups: {
     table: 'community_groups',
-    params: { select: 'id,name,country_code,members_count,member_count', order: 'members_count.desc.nullslast', limit: '1000' },
+    // origin/host: the ISO links of migration 20261009245000 ("Angolanos em Portugal" → AO in PT), read by search_groups.
+    params: { select: 'id,name,country_code,origin_country_code,host_country_code,members_count,member_count', order: 'members_count.desc.nullslast', limit: '1000' },
     ttl: TTL.PANFILO_CATALOG,
   },
   businesses: {

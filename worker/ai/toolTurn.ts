@@ -75,18 +75,20 @@ export interface DashboardPlanDeps extends TextModelDeps {
   maxRounds?: number;
 }
 
-/** The items a tool answer carries, so the model may link them (jobs, accommodation). */
+/** The items a tool answer carries, so the model may link them (jobs, accommodation, community groups). */
 export function platformItemsFromToolResult(tool: string, result: unknown): PlatformItem[] {
   if (!result || typeof result !== "object") return [];
   const matches = (result as { matches?: unknown }).matches;
   if (!Array.isArray(matches)) return [];
-  const kind = tool === "search_jobs" ? "job" : tool === "search_accommodation" ? "accommodation" : null;
+  const kind = tool === "search_jobs" ? "job" : tool === "search_accommodation" ? "accommodation" : tool === "search_groups" ? "community_group" : null;
   if (!kind) return [];
   return matches.flatMap((row) => {
     if (!row || typeof row !== "object") return [];
-    const { title, link } = row as { title?: unknown; link?: unknown };
-    if (typeof title !== "string" || typeof link !== "string" || !isPlatformItemLink(link)) return [];
-    return [{ kind, title, link, facts: [] }];
+    const { title, name, link } = row as { title?: unknown; name?: unknown; link?: unknown };
+    // Jobs and listings have a title; a group has a name.
+    const label = typeof title === "string" ? title : typeof name === "string" ? name : null;
+    if (label === null || typeof link !== "string" || !isPlatformItemLink(link)) return [];
+    return [{ kind, title: label, link, facts: [] }];
   });
 }
 

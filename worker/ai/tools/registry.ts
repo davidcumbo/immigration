@@ -2,6 +2,7 @@ import { countryCodeFromText } from "../../../src/lib/ads/geoNames";
 import { VISA_PROCESS_STAGES } from "../../../src/lib/visaProcessStages";
 import type { PanfiloList } from "../../cache/keys";
 import type { RpcResult } from "../../supabaseRpc";
+import { rankGroups, toMatchableGroup, type MatchableGroup } from "../../groups/matching";
 import { foldWords, rankJobs, type MatchProfile, type MatchableJob } from "../../jobs/matching";
 import { TRAVEL_PENDING_MESSAGE, type TravelKind, type TravelProvider } from "../../travel/providers";
 import type { ObjectSchema } from "./schema";
@@ -590,6 +591,56 @@ const DEFINITIONS: ToolDefinition[] = [
           link: `/accommodations/${row.id}`,
         }));
       return { source: "himmih_accommodations", country_code: country, total_published: listings.length, matches };
+    },
+  },
+  {
+    name: "search_groups",
+    description: "HIMMIH community groups for the member's nationality and destination, the exact group first ('Angolanos em Portugal' for an Angolan going to Portugal), then the destination's groups and the nationality's worldwide group. Reasons are codes; each match carries the group's link to suggest joining. Only groups that exist on the platform.",
+    input: {
+      type: "object",
+      properties: {
+        query: { type: "string", maxLength: 80, description: "Words of a group's name, when the member asks for one by name." },
+        origin: { type: "string", minLength: 2, maxLength: 60, description: "Nationality or origin country (name or ISO code); the member's when omitted." },
+        destination: { type: "string", minLength: 2, maxLength: 60, description: "Country name or ISO code; the member's destination when omitted." },
+        limit: { type: "integer", minimum: 1, maximum: 20 },
+      },
+    },
+    kind: "read",
+    consequential: false,
+    async run(args, deps) {
+      const [journey, account] = await Promise.all([loadJourneyProfile(deps), loadAccountProfile(deps)]);
+      const profile = matchProfileOf(journey, account, null);
+      const originCode = typeof args.origin === "string" ? countryCode(args.origin, "origin") : profile.originCode;
+      const destinationCode = typeof args.destination === "string" ? countryCode(args.destination, "destination") : profile.destinationCode;
+      const groups = await deps.list("groups");
+      if (groups === null) throw new ToolError("unavailable", "Groups are unavailable right now.");
+      // The member's own memberships, read as the member: a group they are in is said so, not suggested as new.
+      const memberships = await deps.select(`group_members?select=group_id&user_id=eq.${encodeURIComponent(deps.userId)}&limit=500`);
+      const mine = new Set(rows(memberships).map((row) => String(row.group_id)));
+      const matches = rankGroups(
+        groups.map(toMatchableGroup).filter((group): group is MatchableGroup => group !== null),
+        { originCode, destinationCode, queryWords: typeof args.query === "string" ? foldWords(args.query) : undefined },
+        typeof args.limit === "number" ? args.limit : 10,
+      );
+      return {
+        source: "himmih_groups",
+        origin_code: originCode,
+        destination_code: destinationCode,
+        total_groups: groups.length,
+        exact_group_exists: matches.some((match) => match.exact),
+        matches: matches.map(({ group, origin, host, score, reasons, exact }) => ({
+          id: group.id,
+          name: group.name,
+          origin_country_code: origin,
+          host_country_code: host,
+          members: group.members,
+          member: mine.has(group.id),
+          exact,
+          score,
+          reasons,
+          link: `/chat-group/${group.id}`,
+        })),
+      };
     },
   },
   {

@@ -61,7 +61,7 @@ describe('the registry', () => {
       'get_user_profile', 'get_relocation_plan', 'get_dashboard_summary', 'get_pending_tasks', 'create_or_update_task',
       'create_or_update_milestone', 'create_or_update_budget_item',
       'get_document_checklist', 'get_budget_summary', 'search_immigration_sources', 'compare_destinations', 'search_jobs',
-      'search_travel_options', 'search_accommodation', 'get_booking_status', 'create_relocation_plan',
+      'search_travel_options', 'search_accommodation', 'search_groups', 'get_booking_status', 'create_relocation_plan',
     ]);
     for (const tool of toolsForModel(TOOL_DEFINITIONS)) {
       expect(tool.type).toBe('function');
@@ -162,6 +162,38 @@ describe('runTool — the one path every caller takes', () => {
     const outcome = await runTool({ name: 'search_accommodation', args: { country: 'Portugal', city: 'lisboa', max_price: 500 } }, deps) as any;
     expect(outcome.result).toMatchObject({ source: 'himmih_accommodations', country_code: 'PT', total_published: 2 });
     expect(outcome.result.matches).toEqual([expect.objectContaining({ id: STAY, link: `/accommodations/${STAY}`, price: 450 })]);
+  });
+
+  it('suggests the member\'s exact community group first ("Angolanos em Portugal"), says which they are in, and links each one', async () => {
+    const GROUP_PT = '3c2d1e0f-9a8b-4c7d-8e6f-5a4b3c2d1e0f';
+    const GROUP_BR = '4d3e2f1a-0b9c-4d8e-9f7a-6b5c4d3e2f1a';
+    const GROUP_WORLD = '5e4f3a2b-1c0d-4e9f-8a8b-7c6d5e4f3a2b';
+    const { deps, selects } = harness({
+      selects: {
+        'journey_profiles?': ok([{ destination_country: 'Portugal', nationality: 'Angola' }]),
+        'group_members?': ok([{ group_id: GROUP_WORLD }]),
+      },
+      lists: { groups: [
+        { id: GROUP_BR, name: 'Brasileiros em Portugal', origin_country_code: 'BR', host_country_code: 'PT', members_count: 9000 },
+        { id: GROUP_WORLD, name: 'Angolanos no Exterior', origin_country_code: 'AO', host_country_code: null, members_count: 4000 },
+        { id: GROUP_PT, name: 'Angolanos em Portugal', origin_country_code: 'AO', host_country_code: 'PT', members_count: 1200 },
+        { id: STAY, name: 'Cabo-verdianos na França', origin_country_code: 'CV', host_country_code: 'FR', members_count: 50 },
+      ] },
+    });
+    const outcome = await runTool({ name: 'search_groups', args: {} }, deps) as any;
+    expect(outcome.status).toBe('ok');
+    expect(outcome.result).toMatchObject({ source: 'himmih_groups', origin_code: 'AO', destination_code: 'PT', total_groups: 4, exact_group_exists: true });
+    expect(outcome.result.matches.map((m: { id: string }) => m.id)).toEqual([GROUP_PT, GROUP_BR, GROUP_WORLD]);
+    expect(outcome.result.matches[0]).toMatchObject({ name: 'Angolanos em Portugal', exact: true, member: false, reasons: ['exact_match'], link: `/chat-group/${GROUP_PT}` });
+    expect(outcome.result.matches[2]).toMatchObject({ exact: false, member: true, reasons: ['origin_match', 'worldwide'] });
+    expect(selects.find((query) => query.startsWith('group_members?'))).toContain(`user_id=eq.${USER}`);
+
+    // Asked for another destination by name: that country's groups first, then the member's nationality worldwide and elsewhere.
+    const france = await runTool({ name: 'search_groups', args: { destination: 'França', limit: 5 } }, deps) as any;
+    expect(france.result.destination_code).toBe('FR');
+    expect(france.result.matches.map((m: { name: string }) => m.name)).toEqual(['Cabo-verdianos na França', 'Angolanos no Exterior', 'Angolanos em Portugal']);
+    expect(france.result.matches.map((m: { reasons: string[] }) => m.reasons)).toEqual([['destination_match'], ['origin_match', 'worldwide'], ['origin_match']]);
+    expect(await runTool({ name: 'search_groups', args: { origin: 'Atlantis' } }, deps)).toMatchObject({ status: 'error', code: 'invalid' });
   });
 
   it('says a travel search is pending while no provider is configured — never an invented option', async () => {

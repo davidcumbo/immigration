@@ -5376,7 +5376,18 @@ const fr: Record<string, string> = {
   "mentoringSwapViews": "Inverser les images",
   "mentoringCallDropped": "L'appel a été coupé. Ouvrez la session pour revenir.",
   "mentoringRetrying": "Pas de connexion au serveur. Nouvelle tentative…",
-  "mentoringRetryingIn": "Trop de tentatives d'affilée. Nouvelle tentative dans {seconds} s…"
+  "mentoringRetryingIn": "Trop de tentatives d'affilée. Nouvelle tentative dans {seconds} s…",
+  "relocFindGroups": "Groupes pour moi",
+  "relocGroupsSource": "Groupes de la communauté HIMMIH pour ta nationalité et ta destination, le groupe exact d'abord.",
+  "relocGroupsNone": "Aucun groupe pour ton profil. Indique ta nationalité et ta destination dans le plan pour que nous trouvions ton groupe.",
+  "relocGroupMembers": "{count} membres",
+  "relocGroupMemberOne": "1 membre",
+  "relocGroupMember": "Tu es déjà membre",
+  "relocGroupReason_exact_match": "Ta nationalité dans ta destination",
+  "relocGroupReason_destination_match": "Dans ta destination",
+  "relocGroupReason_origin_match": "Ta nationalité",
+  "relocGroupReason_worldwide": "Dans le monde entier",
+  "relocGroupReason_name_match": "Par le nom",
 };
 
 export default fr;

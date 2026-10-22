@@ -114,7 +114,7 @@ describe('the dashboard assistant turn', () => {
 
     // Money: reserved for every round, settled from the streamed answer's usage plus the rounds'.
     expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 4096 + MAX_TOOL_ROUNDS * 1024 }));
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 500 + 1000 + 1100, outputTokens: 60 + 30 + 20, promptVersion: 'dashboard@1' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 500 + 1000 + 1100, outputTokens: 60 + 30 + 20, promptVersion: 'dashboard@2' }));
   });
 
   it('turns a write into a proposal the browser receives before the answer — nothing is written by the model', async () => {
@@ -194,5 +194,10 @@ describe('platformItemsFromToolResult', () => {
       .toEqual([{ kind: 'job', title: 'Pedreiro', link: `/jobs/${JOB}`, facts: [] }]);
     expect(platformItemsFromToolResult('get_pending_tasks', { matches: [{ title: 'x', link: `/jobs/${JOB}` }] })).toEqual([]);
     expect(platformItemsFromToolResult('search_jobs', null)).toEqual([]);
+  });
+
+  it('a community group the groups tool returned is linkable by its name', () => {
+    expect(platformItemsFromToolResult('search_groups', { matches: [{ name: 'Angolanos em Portugal', link: `/chat-group/${JOB}` }, { name: 'bad', link: `/jobs/x` }] }))
+      .toEqual([{ kind: 'community_group', title: 'Angolanos em Portugal', link: `/chat-group/${JOB}`, facts: [] }]);
   });
 });
